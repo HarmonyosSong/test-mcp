@@ -8,7 +8,7 @@ setup: check-node
 
 # 首次部署/本地运行：把 sources.json 全部版本窗的壳+组件快照物化到运行时缓存
 # （默认 .data/workspaces），诊断时直接命中。幂等，可随时重跑。
-# 大仓库建议 HARMONY_AGENT_GITLAB_TIMEOUT_MS=300000 make bootstrap-sources
+# 默认超时 180s 已覆盖聚合仓（cloudlearning 实测 ~87s）；更慢网络可 HARMONY_AGENT_GITLAB_TIMEOUT_MS=300000 make bootstrap-sources
 bootstrap-sources: check-node
 	npx tsx code-index/warm-runtime-cache.ts
 
@@ -25,7 +25,7 @@ code-index-build: check-node
 
 # 首次部署一键初始化：运行时快照预热 → 代码索引生成 → 知识库校验。
 # 幂等，版本登记表/sources.json 更新后整条重跑即可。
-# 大仓库建议 HARMONY_AGENT_GITLAB_TIMEOUT_MS=300000 make bootstrap
+# 同上，超时默认 180s，更慢网络可 HARMONY_AGENT_GITLAB_TIMEOUT_MS=300000
 bootstrap: bootstrap-sources code-index-build knowledge-validate
 	@echo "bootstrap: 源码快照、代码索引、知识库校验全部就绪"
 

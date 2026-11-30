@@ -34,6 +34,29 @@ test('串行 dispatch：并发调用按序执行', async () => {
   assert.deepEqual(order, ['start:a', 'end:a', 'start:b', 'end:b']);
 });
 
+test('非法工具参数（mastra JSON 转换失败的 undefined）返回可操作提示，不进调度不计失败', async () => {
+  const guard = guardWith();
+  let calls = 0;
+  const tool = guard.wrap(fakeTool(async () => {
+    calls += 1;
+    return { ok: true };
+  }), 'agent', 'prepare_source');
+
+  for (const bad of [undefined, null, 'string-args', 42, []]) {
+    const result = await tool.execute(bad as unknown as Record<string, unknown>, undefined) as Record<string, unknown>;
+    assert.equal(result.error, true);
+    assert.equal(result.retryable, true);
+    assert.equal(result.invalid_arguments, true);
+    assert.match(String(result.message), /prepare_source.*不是合法 JSON 对象/);
+  }
+  assert.equal(calls, 0, '非法参数不触达工具实现');
+  assert.equal(guard.stats.attempts, 0, '非法参数不计调用次数');
+  assert.equal(guard.stats.failures, 0, '非法参数不计失败次数');
+  // 拦截后正常调用不受影响
+  const ok = await tool.execute({ hint: '正常' }, undefined);
+  assert.deepEqual(ok, { ok: true });
+});
+
 test('可复用工具同签名命中缓存；观测 ID 失效时真重读', async () => {
   const observations = new ObservationRegistry();
   const guard = guardWith({ observations });

@@ -233,6 +233,18 @@ export class RoundGuard {
     return {
       ...tool,
       execute: async (args: Record<string, unknown>, context: unknown) => {
+        // 模型输出的工具参数 JSON 解析失败时，mastra 流层会把 args 置为 undefined
+        // （见其 "Error converting tool call input to JSON" 日志）。给模型返回可操作
+        // 的明确提示让它重新生成参数，而不是让裸 Error 在深处炸成 {"name":"Error"}。
+        // 此拦截不进调度、不计失败——非法参数不是一次真实调用。
+        if (args === undefined || args === null || typeof args !== 'object' || Array.isArray(args)) {
+          return {
+            error: true,
+            retryable: true,
+            invalid_arguments: true,
+            message: `工具 ${name} 收到的参数不是合法 JSON 对象（空或被截断）。请重新生成完整合法的 JSON 参数后再调用本工具，字段要求见工具描述。`,
+          };
+        }
         const previous = guard.dispatch;
         let release!: () => void;
         const lock = new Promise<void>((resolve) => {

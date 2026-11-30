@@ -153,7 +153,7 @@ HARMONY_MASTRA_SERVE_WEB=true npm --prefix runtime start
 | `HARMONY_AGENT_DIST_INDEX_FILE` | `dist-index/release-index.json.gz` | 分发平台 Release 包索引（仓库内置 gzip 产物，随镜像分发）；未登记版本的旁证来源，文件缺失时降级为无索引 |
 | `HARMONY_AGENT_GITLAB_BASE_URL` | `https://git.100tal.com` | 版本快照 GitLab API 地址 |
 | `HARMONY_AGENT_GITLAB_TOKEN` | 空 | GitLab API 只读 token；为空时只复用已有精确快照，禁止提交到仓库 |
-| `HARMONY_AGENT_GITLAB_TIMEOUT_MS` | `30000` | GitLab commit/archive 请求超时 |
+| `HARMONY_AGENT_GITLAB_TIMEOUT_MS` | `180000` | GitLab commit/archive 请求超时（聚合组件仓快照实测 ~87s，默认 3 分钟留余量） |
 | `HARMONY_AGENT_KNOWLEDGE_ROOT` | `knowledge` | 知识 MCP 根目录 |
 | `HARMONY_AGENT_KNOWLEDGE_RETRIEVAL_MODE` | `legacy` | 知识召回模式：`legacy` 或实验性的 `v2`；`shadow` 尚未支持 |
 | `HARMONY_AGENT_KNOWLEDGE_PREVIEW_STRATEGY` | 随召回模式 | 知识正文预览策略：`legacy` 或 `ranked` |

@@ -95,7 +95,7 @@ export const runtimeConfigSchema = z.object({
   distIndexFile: z.string().default('dist-index/release-index.json.gz'),
   gitlabBaseUrl: z.string().default('https://git.100tal.com'),
   gitlabToken: z.string().default(''),
-  gitlabTimeoutMs: z.coerce.number().int().min(100).max(600_000).default(30_000),
+  gitlabTimeoutMs: z.coerce.number().int().min(100).max(600_000).default(180_000),
   maxConcurrentRuns: z.coerce.number().int().min(1).max(100).default(4),
   investigationMaxSeconds: z.coerce.number().int().min(10).max(3_600).default(900),
   investigationMaxRemoteCalls: z.coerce.number().int().min(0).max(10).default(4),
