@@ -27,6 +27,7 @@ description: 依据既有事实组织的候选入口，尚待真实案例验证
 - [[cloudlearn-h5-surfaces]]：云学习 H5 在 xesapp 里的挂载面
 - [[classlearn-spoken-island-entry]]：语音评测：单入口，四链路
 - [[classlearn-h5-bridge-contract]]：云学习 H5 与 xesapp 的 JSBridge 契约
+- [[h5-app-source-repos]]：绘本/磨耳朵/答题的 H5 前端源码仓（滚动发布，可按需挂载对照）
 
 ## 区分它们需要什么
 
