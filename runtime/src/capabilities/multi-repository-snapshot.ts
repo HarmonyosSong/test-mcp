@@ -74,7 +74,8 @@ function validateMountPath(mountPath: string): string {
 
 function validateInputs(inputs: readonly CompositeRepositoryInput[]): CompositeRepositoryManifestEntry[] {
   const shells = inputs.filter((item) => item.role === 'shell');
-  if (shells.length !== 1) throw new MultiRepositorySnapshotError('组合快照必须且只能有一个 shell 仓库');
+  // shell 至多一个；允许 0 个（H5 仓先行挂载、App 尚未绑定的纯挂载点组合场景）。
+  if (shells.length > 1) throw new MultiRepositorySnapshotError('组合快照至多一个 shell 仓库');
   const mounts = new Set<string>();
   const entries = inputs.map((item) => {
     const mountPath = item.role === 'shell' ? '' : validateMountPath(item.mountPath);
@@ -183,8 +184,8 @@ export async function materializeMultiRepositorySnapshot(options: {
     created_at: new Date().toISOString(),
   };
   try {
-    const shell = options.repositories.find((item) => item.role === 'shell')!;
-    await copyTree(shell.snapshot.workspace_path, stage);
+    const shell = options.repositories.find((item) => item.role === 'shell');
+    if (shell) await copyTree(shell.snapshot.workspace_path, stage);
     for (const item of options.repositories) {
       if (item.role === 'shell') continue;
       const mountPath = validateMountPath(item.mountPath);

@@ -86,3 +86,36 @@ test('组合快照拒绝不安全挂载、文件冲突和符号链接', async ()
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('组合快照支持无 shell 的纯挂载点组合（H5 先行挂载场景），双 shell 仍拒绝', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'multi-repository-no-shell-'));
+  try {
+    const book = join(root, 'book');
+    const ear = join(root, 'ear');
+    await mkdir(book, { recursive: true });
+    await mkdir(ear, { recursive: true });
+    await writeFile(join(book, 'index.ts'), 'export const book = 1;\n');
+    await writeFile(join(ear, 'player.ts'), 'export const player = 1;\n');
+    const manifest = await materializeMultiRepositorySnapshot({
+      snapshotRoot: root,
+      repositories: [
+        { snapshot: snapshot('repo-book', 'book', book, commit('a')), role: 'component', mountPath: 'h5/english_book' },
+        { snapshot: snapshot('repo-ear', 'ear', ear, commit('b')), role: 'component', mountPath: 'h5/grinding_ear' },
+      ],
+    });
+    assert.equal(await readFile(join(manifest.workspace_path, 'h5/english_book/index.ts'), 'utf8'), 'export const book = 1;\n');
+    assert.equal(await readFile(join(manifest.workspace_path, 'h5/grinding_ear/player.ts'), 'utf8'), 'export const player = 1;\n');
+    await assert.rejects(
+      materializeMultiRepositorySnapshot({
+        snapshotRoot: root,
+        repositories: [
+          { snapshot: snapshot('repo-shell-1', 's1', book, commit('c')), role: 'shell', mountPath: '' },
+          { snapshot: snapshot('repo-shell-2', 's2', ear, commit('d')), role: 'shell', mountPath: '' },
+        ],
+      }),
+      MultiRepositorySnapshotError,
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

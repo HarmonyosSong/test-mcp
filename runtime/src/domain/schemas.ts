@@ -111,6 +111,22 @@ export const SourceRepositoryBindingSchema = z.strictObject({
   }
 });
 
+/**
+ * H5 前端仓挂载（独立槽位，绝不混入 App 的 source_repositories——轮首完整性校验、
+ * App 换绑重建、组件解析链都只认 source_repositories 的语义）。
+ * 滚动发布仓无 tag 无版本对齐，口径即 branch HEAD 快照。
+ */
+export const H5SourceBindingSchema = z.strictObject({
+  key: z.string().trim().min(1).max(40),
+  name: z.string().trim().min(1).max(200),
+  repository_id: z.string().trim().min(1).max(300),
+  branch: z.string().trim().min(1).max(200),
+  resolved_commit: z.string().trim().min(1).max(128),
+  committed_date: nullableText.default(null),
+  mount_path: z.string().trim().min(1).max(500),
+  bound_at: isoDateTime.default(nowIsoDateTime),
+});
+
 export const EvidenceSchema = z.strictObject({
   id: z.string().default(defaultEvidenceId),
   kind: EvidenceKindSchema,
@@ -335,6 +351,8 @@ export const ConversationRecordSchema = z.object({
   source_repositories: z.array(SourceRepositoryBindingSchema).default([]),
   source_completeness: SourceCompletenessSchema.nullable().optional().default(null),
   source_limitations: z.array(z.string()).default([]),
+  /** App WebView 内嵌 H5 仓的按需挂载（独立槽位；App 换绑后自动重组保留）。 */
+  h5_sources: z.array(H5SourceBindingSchema).default([]),
   compare_source: CompareSourceBindingSchema.nullable().optional().default(null),
   platform: ClientPlatformSchema.nullable().optional().default(null),
   product_line: ClientProductLineSchema.nullable().optional().default(null),
@@ -525,6 +543,7 @@ export type ChatMessage = z.infer<typeof ChatMessageSchema>;
 export type ExternalConsultation = z.infer<typeof ExternalConsultationSchema>;
 export type SlotAudit = z.infer<typeof SlotAuditSchema>;
 export type ConversationRecord = z.infer<typeof ConversationRecordSchema>;
+export type H5SourceBinding = z.infer<typeof H5SourceBindingSchema>;
 export type CompareSourceBinding = z.infer<typeof CompareSourceBindingSchema>;
 export type ModelConfigRequest = z.infer<typeof ModelConfigRequestSchema>;
 export type RepositoryRecord = z.infer<typeof RepositoryRecordSchema>;
