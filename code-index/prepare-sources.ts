@@ -8,6 +8,7 @@ import { VersionRegistry } from '../runtime/src/capabilities/version-registry.js
 import { resolveVersionSource } from '../runtime/src/capabilities/version-source.js';
 import { materializeComponentSnapshots, resolvePlatformComponents } from '../runtime/src/capabilities/component-resolution.js';
 import { materializeMultiRepositorySnapshot } from '../runtime/src/capabilities/multi-repository-snapshot.js';
+import { loadH5AppRules, prepareH5Snapshot } from '../runtime/src/capabilities/h5-source.js';
 import { loadRuntimeConfig } from '../runtime/src/config.js';
 
 type Profile = {
@@ -125,6 +126,43 @@ for (const profile of profiles) {
         limitations,
       });
       process.stdout.write(`prepared ${key} ${shell.expected_commit.slice(0, 12)} (+${snapshots.length - 1} components)\n`);
+    } catch (error) {
+      failures.push({ key, status: 'prepare_failed', message: error instanceof Error ? error.message : 'unknown error' });
+      process.stderr.write(`failed ${key}\n`);
+    }
+  }
+}
+
+// ===== H5 前端仓（滚动发布、无 tag、无 App 版本对齐；合成版本常量 "master"） =====
+// 版本维度：IndexEntry.version 必填，H5 条目固定 "master" 并在 version-scope.json 的
+// default/hd 两组手工登记；「HEAD 即版本」的诚实口径由 entry 的 resolved_commit 承担。
+// 单仓失败进 failures 不阻塞整体。
+{
+  const h5Rules = await loadH5AppRules(resolve(root, 'runtime/contracts'));
+  for (const rule of h5Rules) {
+    const key = `h5/${rule.key}`;
+    try {
+      const h5Repositories = new RepositoryCapability({ snapshotDir: resolve(snapshotDir, 'h5', rule.key) });
+      const { commit, snapshot } = await prepareH5Snapshot({
+        rule,
+        client,
+        repositories: h5Repositories,
+        gitlabBaseUrl: config.gitlabBaseUrl,
+      });
+      sources.push({
+        platform: 'h5',
+        product_line: null,
+        form_factor: null,
+        version: 'master',
+        build: null,
+        repository_id: rule.repository_id,
+        ref: rule.branch,
+        resolved_commit: commit.id,
+        workspace: snapshot.workspace_path,
+        components: [],
+        limitations: [`滚动发布仓：${rule.branch} 分支 HEAD 快照，无 App 版本对齐，属近似现场`],
+      });
+      process.stdout.write(`prepared ${key} ${commit.id.slice(0, 12)}\n`);
     } catch (error) {
       failures.push({ key, status: 'prepare_failed', message: error instanceof Error ? error.message : 'unknown error' });
       process.stderr.write(`failed ${key}\n`);
