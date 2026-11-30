@@ -15,6 +15,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 import { GitLabArchiveClient } from '../runtime/src/capabilities/gitlab-archive.js';
+import { DistIndex } from '../runtime/src/capabilities/dist-index.js';
 import { RepositoryCapability } from '../runtime/src/capabilities/repository.js';
 import { VersionRegistry } from '../runtime/src/capabilities/version-registry.js';
 import { resolveVersionSource } from '../runtime/src/capabilities/version-source.js';
@@ -35,6 +36,7 @@ if (!config.gitlabToken) throw new Error('未配置 GitLab 凭据（.env 的 HAR
 const { profiles } = JSON.parse(await readFile(resolve(root, 'code-index/sources.json'), 'utf8')) as { profiles: Profile[] };
 const registry = new VersionRegistry(resolve(root, config.versionRegistryRoot));
 await registry.load();
+const distIndex = await DistIndex.load(resolve(root, config.distIndexFile));
 const client = new GitLabArchiveClient({
   baseUrl: config.gitlabBaseUrl,
   token: config.gitlabToken,
@@ -84,6 +86,15 @@ for (const profile of profiles) {
         client,
         gitlabBaseUrl: config.gitlabBaseUrl,
         contractsDir: resolve(root, 'runtime/contracts'),
+        distVersions: profile.platform === 'android'
+          ? distIndex?.androidModuleVersions({
+            platform: profile.platform,
+            productLine: profile.product_line,
+            formFactor: profile.form_factor,
+            version: selection.entry.version,
+            build: selection.build.build,
+          })
+          : undefined,
       });
       const materialized = await materializeComponentSnapshots({ componentRepositories, prepareRepository });
       const downloadedCount = [shellPrepared, ...materialized.snapshots].filter((item) => item.outcome === 'downloaded').length;

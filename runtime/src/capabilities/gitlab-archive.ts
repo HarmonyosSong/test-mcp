@@ -53,6 +53,11 @@ export class GitLabArchiveClient {
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 
+  /** 配置的 GitLab origin（如 https://git.100tal.com），供组件仓库 URL 归属校验。 */
+  get origin(): string {
+    return this.baseUrl.origin;
+  }
+
   public async verifyCommit(
     repositoryId: string,
     expectedCommit: string,

@@ -91,6 +91,8 @@ export const runtimeConfigSchema = z.object({
   /** jadx 可执行文件路径（反编译快照内三方 SDK 二进制用）；缺省按 PATH 查找。 */
   jadxPath: z.string().trim().default('jadx'),
   versionRegistryRoot: z.string().default('version-registry'),
+  /** 分发平台 Release 包索引（仓库内置 gzip 产物，随镜像分发）；文件缺失时按无索引降级。 */
+  distIndexFile: z.string().default('dist-index/release-index.json.gz'),
   gitlabBaseUrl: z.string().default('https://git.100tal.com'),
   gitlabToken: z.string().default(''),
   gitlabTimeoutMs: z.coerce.number().int().min(100).max(600_000).default(30_000),
@@ -214,6 +216,7 @@ export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env): Runtime
     snapshotDir: optionalEnvPath(env.HARMONY_MASTRA_SNAPSHOT_DIR),
     jadxPath: env.HARMONY_AGENT_JADX_PATH,
     versionRegistryRoot: env.HARMONY_AGENT_VERSION_REGISTRY_ROOT,
+    distIndexFile: env.HARMONY_AGENT_DIST_INDEX_FILE,
     gitlabBaseUrl: env.HARMONY_AGENT_GITLAB_BASE_URL,
     gitlabToken: env.HARMONY_AGENT_GITLAB_TOKEN ?? env.ANALYSIS_GIT_TOKEN,
     gitlabTimeoutMs: env.HARMONY_AGENT_GITLAB_TIMEOUT_MS,
@@ -333,6 +336,7 @@ export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env): Runtime
     codeIndexScopeFile: fromRoot(config.codeIndexScopeFile),
     snapshotDir: underDataRoot(config.snapshotDir, 'workspaces'),
     versionRegistryRoot: fromRoot(config.versionRegistryRoot),
+    distIndexFile: fromRoot(config.distIndexFile),
     gitlabBaseUrl: (config.gitlabBaseUrl.trim() || 'https://git.100tal.com').replace(/\/+$/, ''),
     gitlabToken: config.gitlabToken.trim(),
     databaseUrl: config.databaseUrl || `file:${resolve(dataDir, 'runtime.db')}`,

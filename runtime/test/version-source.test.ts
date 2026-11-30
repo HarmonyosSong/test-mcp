@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { GitLabArchiveClient } from '../src/capabilities/gitlab-archive.js';
+import { DistIndex } from '../src/capabilities/dist-index.js';
 import { VersionRegistry } from '../src/capabilities/version-registry.js';
 import { resolveVersionSource } from '../src/capabilities/version-source.js';
 
@@ -129,6 +130,142 @@ test('鸿蒙未登记版本按精确 tag 解析；不存在、无凭据或构建
     await assert.rejects(() => resolveVersionSource(registry, client, input), /没有鸿蒙 7\.105\.0 的精确发布 tag/);
     status = 403;
     await assert.rejects(() => resolveVersionSource(registry, client, input), /HTTP 403/);
+  });
+});
+
+test('安卓未登记版本引用分发索引旁证：区分「已出包未登记」与「尚未发版」', async () => {
+  await withRegistry(async (registry) => {
+    await mkdir(join(registry.root, 'android'));
+    await writeFile(join(registry.root, 'android/xueersi.yaml'), JSON.stringify([{
+      version: '7.106.0', form_factor: 'phone', builds: [{
+        build: '99', tag: 'V7.106.0-99-TEST', source: 'tag-scan', verified: true,
+        repos: [{ repository_id: 'xueersi/phone', role: 'shell', ref: 'new', expected_commit: 'a'.repeat(40) }],
+      }],
+    }]));
+    await registry.load();
+    const dir = await mkdtemp(join(tmpdir(), 'dist-index-'));
+    try {
+      await writeFile(join(dir, 'release-index.json'), JSON.stringify([{
+        app_name: '学而思App', platform: 'android', version: '7.107.0',
+        latest: { package_id: 52198, build: '55418', branch: 'origin/release/261201', env: 'Release', upload_time: '2026-11-25 18:35' },
+        builds: [{ package_id: 52198, build: '55418', branch: 'origin/release/261201', env: 'Release', upload_time: '2026-11-25 18:35' }],
+      }]));
+      const distIndex = await DistIndex.load(join(dir, 'release-index.json'));
+      const client = new GitLabArchiveClient({
+        baseUrl: 'https://git.example.test', token: 'fixture',
+        fetchImpl: async () => Response.json([]),
+      });
+      // 索引有记录：已出 Release 包但代码仓库无 tag → 证据含分支与出包时间
+      await assert.rejects(
+        () => resolveVersionSource(registry, client, { platform: 'android', productLine: 'xueersi', version: '7.107.0' }, undefined, distIndex),
+        /没有 7\.107\.0 的匹配发布 tag；分发平台有 学而思App 7\.107\.0 的 Release 包记录（共 1 次构建；最新为 build 55418（2026-11-25 18:35，分支 origin\/release\/261201））。未改用其它版本/,
+      );
+      // 索引无记录：版本可能尚未发版
+      await assert.rejects(
+        () => resolveVersionSource(registry, client, { platform: 'android', productLine: 'xueersi', version: '7.200.0' }, undefined, distIndex),
+        /分发平台亦无该版本 Release 包记录，版本可能尚未发版。未改用其它版本/,
+      );
+      // 不传索引：报错保持原文案
+      await assert.rejects(
+        () => resolveVersionSource(registry, client, { platform: 'android', productLine: 'xueersi', version: '7.107.0' }),
+        /没有 7\.107\.0 的匹配发布 tag；未改用其它版本/,
+      );
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+test('iOS tag-scan 命中后用分发索引 module_info 补全组件精确 commit', async () => {
+  await withRegistry(async (registry) => {
+    await writeFile(join(registry.root, 'ios/xueersi.yaml'), JSON.stringify([{
+      version: '7.106.0', form_factor: 'phone', builds: [{
+        build: '1', tag: 'XesApp_v7.106.0_1_20261105', source: 'tag-scan', verified: true,
+        repos: [{ repository_id: 'group/ios', role: 'shell', ref: 'XesApp_v7.106.0_1_20261105', expected_commit: 'a'.repeat(40) }],
+      }],
+    }]));
+    await registry.load();
+    const dir = await mkdtemp(join(tmpdir(), 'dist-index-'));
+    try {
+      const module = (name: string, commit: string, repo = `peiyou_xueersiapp_XesAppModuleiOS/${name}Code`) => ({
+        module_name: name, module_version: '1.0.0',
+        git_repo_url: `https://git.example.test/${repo}.git`, commit, branch: 'releaseV/20261201',
+      });
+      await writeFile(join(dir, 'release-index.json'), JSON.stringify([{
+        app_name: '学而思App-iOS', platform: 'ios', version: '7.107.0',
+        latest: { package_id: 52198, build: '2', branch: 'releaseV/20261201', env: 'AppStore', upload_time: '2026-11-29 10:00' },
+        builds: [{
+          package_id: 52198, build: '2', branch: 'releaseV/20261201', env: 'AppStore', upload_time: '2026-11-29 10:00',
+          module_info: [
+            module('XesAppNetworking', 'f'.repeat(40)),
+            module('BadCommit', 'short-sha'),
+            module('ShellSelf', 'b'.repeat(40), 'group/ios'),
+          ],
+        }],
+      }]));
+      const distIndex = await DistIndex.load(join(dir, 'release-index.json'));
+      const client = new GitLabArchiveClient({
+        baseUrl: 'https://git.example.test', token: 'fixture',
+        fetchImpl: async () => Response.json([{ name: 'XesApp_v7.107.0_2_20261129', commit: { id: COMMIT } }]),
+      });
+      const result = await resolveVersionSource(registry, client, {
+        platform: 'ios', productLine: 'xueersi', formFactor: 'phone', version: '7.107.0', build: '2',
+      }, undefined, distIndex);
+      const repos = result.selection.repositories;
+      assert.equal(repos.find((r) => r.role === 'shell')?.expected_commit, COMMIT);
+      const networking = repos.find((r) => r.repository_id === 'peiyou_xueersiapp_XesAppModuleiOS/XesAppNetworkingCode');
+      assert.equal(networking?.role, 'component');
+      assert.equal(networking?.mount_path, 'components/XesAppNetworking');
+      assert.equal(networking?.expected_commit, 'f'.repeat(40));
+      assert.equal(networking?.ref, 'releaseV/20261201', '组件 ref 用出包分支');
+      assert.ok(!repos.some((r) => r.repository_id === 'BadCommit' || r.mount_path === 'components/BadCommit'), '无效 commit 不挂载');
+      assert.equal(repos.filter((r) => r.repository_id === 'group/ios').length, 1, '壳仓库不被索引组件重复挂载');
+      assert.match(result.limitations.join(), /BadCommit.*不是完整 SHA/);
+      // 不给 build 时按各 build 各自的 module_info 对齐
+      const latest = await resolveVersionSource(registry, client, {
+        platform: 'ios', productLine: 'xueersi', formFactor: 'phone', version: '7.107.0',
+      }, undefined, distIndex);
+      assert.ok(latest.selection.repositories.some((r) => r.mount_path === 'components/XesAppNetworking'));
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+test('iOS 索引中多个应用命中同版本时放弃组件补强，不混合清单', async () => {
+  await withRegistry(async (registry) => {
+    await writeFile(join(registry.root, 'ios/xueersi.yaml'), JSON.stringify([{
+      version: '7.106.0', form_factor: 'phone', builds: [{
+        build: '1', tag: 'XesApp_v7.106.0_1_20261105', source: 'tag-scan', verified: true,
+        repos: [{ repository_id: 'group/ios', role: 'shell', ref: 'XesApp_v7.106.0_1_20261105', expected_commit: 'a'.repeat(40) }],
+      }],
+    }]));
+    await registry.load();
+    const dir = await mkdtemp(join(tmpdir(), 'dist-index-'));
+    try {
+      const entry = (appName: string) => ({
+        app_name: appName, platform: 'ios', version: '7.107.0',
+        latest: { package_id: 1, build: '2', branch: 'b', env: 'AppStore', upload_time: '2026-11-29 10:00' },
+        builds: [{
+          package_id: 1, build: '2', branch: 'b', env: 'AppStore', upload_time: '2026-11-29 10:00',
+          module_info: [{ module_name: 'X', module_version: '1', git_repo_url: 'https://git.example.test/g/XCode.git', commit: 'f'.repeat(40) }],
+        }],
+      });
+      // 不给 formFactor：手机与 HD 两条线同时命中
+      await writeFile(join(dir, 'release-index.json'), JSON.stringify([entry('学而思App-iOS'), entry('学而思HD-iOS')]));
+      const distIndex = await DistIndex.load(join(dir, 'release-index.json'));
+      const client = new GitLabArchiveClient({
+        baseUrl: 'https://git.example.test', token: 'fixture',
+        fetchImpl: async () => Response.json([{ name: 'XesApp_v7.107.0_2_20261129', commit: { id: COMMIT } }]),
+      });
+      const result = await resolveVersionSource(registry, client, {
+        platform: 'ios', productLine: 'xueersi', version: '7.107.0', build: '2',
+      }, undefined, distIndex);
+      assert.equal(result.selection.repositories.length, 1, '多应用命中时只保留壳，组件不混合');
+      assert.match(result.limitations.join(), /多个应用命中 iOS 7\.107\.0.*未做索引补强/);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
 

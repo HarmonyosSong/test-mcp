@@ -167,6 +167,40 @@ test('同仓库不同 commit 的组件分别挂载并以 commit 后缀区分', a
   });
 });
 
+test('分发平台出包记录补未钉组件版本并交叉验证已钉版本', async () => {
+  const settings = `
+project(':course').setProjectDir(new File('../XesApp_Business_Modules/course'))
+project(':gametask').setProjectDir(new File('../XesApp_Business_Modules/gametask'))
+project(':common_ktx').setProjectDir(new File('../XesApp_Business_Modules/common_ktx'))
+project(':sobot').setProjectDir(new File('../XesApp_Business_Modules/sobot'))
+`;
+  await workspace(async (path) => {
+    const client = mockClient({
+      'course-V7.106.0.0': [{ name: 'course-V7.106.0.0-100', commit: SHA_A }],
+      'gametask-V7.106.0.0': [{ name: 'gametask-V7.106.0.0-100', commit: SHA_A }],
+      'common_ktx-V7.106.0.0': [{ name: 'common_ktx-V7.106.0.0-100', commit: SHA_A }],
+    });
+    const result = await resolveAndroidComponents({
+      workspacePath: path,
+      client,
+      rules: RULES,
+      // key 为归一化模块名（小写、-/_ 不敏感）：common-ktx 坐标对应 common_ktx 模块
+      distVersions: new Map([
+        ['course', '9.9.9.9'],
+        ['gametask', '7.106.0.0'],
+        ['commonktx', '7.106.0.0'],
+      ]),
+    });
+    // course 以钉版本为准（7.106.0.0 而非出包记录的 9.9.9.9）
+    assert.equal(result.repositories.length, 1, '三个组件同 commit 合并为一份快照');
+    assert.equal(result.repositories[0]!.expected_commit, SHA_A);
+    const text = result.limitations.join();
+    assert.match(text, /course 钉版本 7\.106\.0\.0 与出包记录 9\.9\.9\.9 不一致；以钉版本为准/);
+    assert.match(text, /钉版本取自分发平台出包记录（gradle\.properties 未钉）：gametask、common_ktx/);
+    assert.match(text, /没有钉版本（gradle\.properties），未挂载：sobot/, '出包记录也没有的组件保持未挂载');
+  }, { settings, properties: 'course_PACKAGE_VERSION=7.106.0.0\n' });
+});
+
 test('只有 SNAPSHOT tag 时挂载并标注；模块无 tag 记为缺口', async () => {
   await workspace(async (path) => {
     const client = mockClient({

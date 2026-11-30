@@ -121,7 +121,7 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 
 /** Only the configured GitLab host receives credentials; external URLs are not fetched. */
-function gitlabRepository(raw: string, baseUrl: string): string {
+export function gitlabRepository(raw: string, baseUrl: string): string {
   const base = new URL(baseUrl);
   const scp = /^git@([^:]+):(.+)$/.exec(raw);
   const url = new URL(scp ? `https://${scp[1]}/${scp[2]}` : raw);

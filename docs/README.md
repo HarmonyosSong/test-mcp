@@ -10,6 +10,7 @@
 | [orchestration-layer-design.md](orchestration-layer-design.md) | （已被 0004 去编排化取代，历史参考）旧调查计划、观察门禁、Agent Slot 与联合报告细则 |
 | [business-knowledge-and-code-search-research.md](business-knowledge-and-code-search-research.md) | 业务知识与代码索引分层、三端开源检索方案比较，以及 Repository MCP 内部 CBM 适配边界 |
 | [multi-platform-version-snapshot-design.md](multi-platform-version-snapshot-design.md) | 三端版本登记、commit 校验、GitLab archive 快照、组件物化与会话源码选择（已上线） |
+| [ios-version-binding-flow.md](ios-version-binding-flow.md) | iOS 版本绑定与组件解析全链路：注册表/tag-scan/Podfile.lock/组件映射，含分发索引 module_info 旁证位置 |
 | [../spec/compass-a2a-integration.md](../spec/compass-a2a-integration.md) | Compass A2A 传输、槽位、审批与真实联调边界 |
 | [../spec/sso-login-design.md](../spec/sso-login-design.md) | 知音楼网页 SSO、local/server 模式和安全边界 |
 | [../spec/yach-im-lightweight.md](../spec/yach-im-lightweight.md) | 知音楼 IM 渠道接入契约 |

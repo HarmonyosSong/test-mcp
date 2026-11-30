@@ -22,6 +22,8 @@ export async function resolvePlatformComponents(options: {
   gitlabBaseUrl: string;
   contractsDir: string;
   signal?: AbortSignal;
+  /** 出包记录的组件版本表（安卓补未钉组件用），见 DistIndex.androidModuleVersions。 */
+  distVersions?: ReadonlyMap<string, string>;
 }): Promise<{ componentRepositories: VersionRegistryRepository[]; limitations: string[] }> {
   const limitations: string[] = [];
   const componentRepositories = options.selectionRepositories.filter((item) => item.role !== 'shell');
@@ -51,6 +53,7 @@ export async function resolvePlatformComponents(options: {
         client: options.client,
         rules: await loadAndroidComponentRules(resolve(options.contractsDir, 'android-components.yaml')),
         signal: options.signal,
+        distVersions: options.distVersions,
       });
       limitations.push(...components.limitations);
       for (const component of components.repositories) {

@@ -150,6 +150,7 @@ HARMONY_MASTRA_SERVE_WEB=true npm --prefix runtime start
 | `HARMONY_MASTRA_SKILLS_DIR` | `skills` | Skill Markdown 目录 |
 | `HARMONY_MASTRA_SNAPSHOT_DIR` | `<data-root>/workspaces` | 版本登记表选中的 GitLab archive 快照目录 |
 | `HARMONY_AGENT_VERSION_REGISTRY_ROOT` | `version-registry` | 多端版本登记表根目录；只加载 `verified: true` 的精确 commit 映射 |
+| `HARMONY_AGENT_DIST_INDEX_FILE` | `dist-index/release-index.json.gz` | 分发平台 Release 包索引（仓库内置 gzip 产物，随镜像分发）；未登记版本的旁证来源，文件缺失时降级为无索引 |
 | `HARMONY_AGENT_GITLAB_BASE_URL` | `https://git.100tal.com` | 版本快照 GitLab API 地址 |
 | `HARMONY_AGENT_GITLAB_TOKEN` | 空 | GitLab API 只读 token；为空时只复用已有精确快照，禁止提交到仓库 |
 | `HARMONY_AGENT_GITLAB_TIMEOUT_MS` | `30000` | GitLab commit/archive 请求超时 |

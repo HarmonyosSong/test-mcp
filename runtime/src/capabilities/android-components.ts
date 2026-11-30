@@ -103,12 +103,15 @@ async function resolveModuleTag(
  * 安卓组件解析：壳工程快照的 settings.gradle 声明本地组件（../仓库目录/模块），
  * gradle.properties 钉住各组件版本；per-module tag 定位 commit。
  * 发布列车下同版本模块共享 commit——按（仓库, commit）分组，每组只物化一份快照。
+ * distVersions（分发平台出包记录）补 gradle.properties 未钉的组件，并交叉验证已钉版本。
  */
 export async function resolveAndroidComponents(options: {
   workspacePath: string;
   client: GitLabArchiveClient | null;
   rules: AndroidComponentRules;
   signal?: AbortSignal;
+  /** 出包记录的组件版本（归一化模块名 → 版本，见 DistIndex.androidModuleVersions）。 */
+  distVersions?: ReadonlyMap<string, string>;
 }): Promise<{ repositories: VersionRegistryRepository[]; limitations: string[] }> {
   let settings: string;
   let properties: string;
@@ -130,16 +133,31 @@ export async function resolveAndroidComponents(options: {
   const limitations: string[] = [];
   const unmappedRepos = new Set<string>();
   const unpinned: string[] = [];
+  const distFilled: string[] = [];
   const resolvable: Array<{ module: string; repositoryId: string; version: string }> = [];
+  const normalizeModule = (name: string) => name.toLowerCase().replace(/[-_]/g, '');
   for (const { repoDir, module } of localModules) {
     const repositoryId = options.rules.repo_map[repoDir];
     if (!repositoryId) { unmappedRepos.add(repoDir); continue; }
     const version = pinned.get(module);
-    if (!version) { unpinned.push(module); continue; }
+    const distVersion = options.distVersions?.get(normalizeModule(module));
+    if (!version) {
+      if (distVersion) {
+        resolvable.push({ module, repositoryId, version: distVersion });
+        distFilled.push(module);
+      } else {
+        unpinned.push(module);
+      }
+      continue;
+    }
+    if (distVersion && distVersion !== version) {
+      limitations.push(`组件 ${module} 钉版本 ${version} 与出包记录 ${distVersion} 不一致；以钉版本为准，出包记录供对照。`);
+    }
     resolvable.push({ module, repositoryId, version });
   }
   if (unmappedRepos.size) limitations.push(`以下组件目录未配置仓库映射，未挂载：${[...unmappedRepos].join('、')}。`);
   if (unpinned.length) limitations.push(`以下组件没有钉版本（gradle.properties），未挂载：${unpinned.join('、')}。`);
+  if (distFilled.length) limitations.push(`以下组件的钉版本取自分发平台出包记录（gradle.properties 未钉）：${distFilled.join('、')}。`);
   const maxComponents = options.rules.max_components ?? 40;
   if (resolvable.length > maxComponents) {
     limitations.push(`组件数量超过上限 ${maxComponents}，未处理：${resolvable.slice(maxComponents).map((item) => item.module).join('、')}。`);

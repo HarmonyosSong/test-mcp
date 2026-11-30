@@ -56,6 +56,7 @@ import {
 import { RepositoryGitError } from './capabilities/repository.js';
 import { VersionRegistryError } from './capabilities/version-registry.js';
 import { resolveVersionSource } from './capabilities/version-source.js';
+import { DistIndex } from './capabilities/dist-index.js';
 import { materializeComponentSnapshots, resolvePlatformComponents } from './capabilities/component-resolution.js';
 import type { BoundSourceContext } from './capabilities/source-binding.js';
 
@@ -94,6 +95,8 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
     const repositories = new RepositoryCapability({ snapshotDir: config.snapshotDir });
     const versionRegistry = new VersionRegistry(config.versionRegistryRoot);
     await versionRegistry.load();
+    // 分发平台 Release 索引（可选）：未登记版本的旁证来源，缺失时降级为无索引。
+    const distIndex = await DistIndex.load(config.distIndexFile);
     const gitlabArchiveClient = config.gitlabToken
       ? new GitLabArchiveClient({
         baseUrl: config.gitlabBaseUrl,
@@ -188,7 +191,7 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
           formFactor: formFactor ?? undefined,
           version,
           build,
-        }, signal);
+        }, signal, distIndex);
         const versionFallback = limitations.length > 0;
         const prepareRepository = async (registryRepository: VersionRegistryRepository) => {
           const repository = await repositories.ensureRegistryRepository(
@@ -229,6 +232,12 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
           gitlabBaseUrl: config.gitlabBaseUrl,
           contractsDir: resolve(config.projectRoot, 'runtime/contracts'),
           signal,
+          distVersions: platform === 'android' && typeof selection.entry.version === 'string'
+            ? distIndex?.androidModuleVersions({
+              platform, productLine: productLine ?? undefined, formFactor: formFactor ?? undefined,
+              version: selection.entry.version, build: selection.build.build ?? null,
+            })
+            : undefined,
         });
         limitations.push(...resolveLimitations);
         const materialized = await materializeComponentSnapshots({ componentRepositories, prepareRepository, signal });
