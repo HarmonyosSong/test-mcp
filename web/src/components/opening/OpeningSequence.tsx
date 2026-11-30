@@ -149,8 +149,8 @@ export function OpeningSequence({ onComplete }: OpeningSequenceProps) {
         .to('.opening-scene', { opacity: 0, y: -8, scale: 0.985, duration: 0.22 }, 1.34)
         .to(root, { opacity: 0, duration: 0.22 }, 1.54);
 
-      // 完整版约 3 秒，给扫描与证据收敛留出阅读时间；当天短版约 0.9 秒。
-      timeline.timeScale(mode === 'short' ? 1.9 : 0.58);
+      // 完整版约 4 秒，给扫描与证据收敛留出阅读时间；当天短版约 0.9 秒。
+      timeline.timeScale(mode === 'short' ? 1.9 : 0.44);
     }, root);
 
     return () => {
