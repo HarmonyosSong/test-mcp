@@ -153,6 +153,7 @@ export function createSimulationLoginTools(
       id: 'get_simulation_login_token',
       description:
         '查询学员模拟登录 Token。仅当用户明确要求模拟登录/学员登录 Token/扫码登录凭据时调用；'
+        + '已通过 lookup_learner 查过学员档案时不要再调——其结果已自动附带 Token。'
         + '传入用户原始标识（学员编号或 uid 数字字符串），服务端会先核实身份再查 Token。'
         + '不要把原始 identifier 直接当 uid；不要用于普通排障或仅查档案。',
       inputSchema: z.object({

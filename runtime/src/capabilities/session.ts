@@ -137,8 +137,8 @@ export function createRoundCapabilitySession(provider: CapabilityMcp, context: C
   registrations.push({
     id: 'learner',
     optional: true,
-    create: async ({ abortSignal }) => {
-      const session = await provider.createLearnerLookupTools?.({ abortSignal });
+    create: async ({ abortSignal, messageId }) => {
+      const session = await provider.createLearnerLookupTools?.({ abortSignal, messageId });
       return session ? { toolsets: { learner: session.tools } } : null;
     },
   });

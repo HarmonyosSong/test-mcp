@@ -3,6 +3,9 @@ import { z } from 'zod';
 
 import type { RuntimeConfig } from '../config.js';
 import { integrationInfo, integrationWarn } from '../observability/integration-log.js';
+import { ApiMcpClient } from './api-mcp-client.js';
+import { fetchSimulationLoginToken } from './simulation-login.js';
+import { recordSimulationLoginToken } from './simulation-login-tokens.js';
 
 export const UCENTER_DEFAULT_BASE_URL = 'https://ucenter-one-inner.speiyou.cn';
 
@@ -134,7 +137,12 @@ export type LearnerLookupToolset = {
 
 export function createLearnerLookupTools(
   config: Pick<RuntimeConfig, 'ucenterBaseUrl' | 'ucenterTimeoutMs'>,
-  options?: { fetchImpl?: typeof fetch; abortSignal?: AbortSignal },
+  options?: {
+    fetchImpl?: typeof fetch;
+    abortSignal?: AbortSignal;
+    /** 配置后查学员档案自动附带模拟登录 Token（失败不拖垮档案结果）。 */
+    simulationLogin?: { url: string; token: string; messageId?: string };
+  },
 ): LearnerLookupToolset | null {
   const client = createUcenterClient(config, options?.fetchImpl);
   if (!client) {
@@ -143,19 +151,45 @@ export function createLearnerLookupTools(
   }
   integrationInfo('ucenter', 'lookup_learner mounted', {
     baseUrl: config.ucenterBaseUrl.replace(/\/+$/, ''),
+    simulationLogin: Boolean(options?.simulationLogin),
   });
   return {
     lookup_learner: createTool({
       id: 'lookup_learner',
       description:
-        '按学员编号(card)查询学员档案（uid、姓名、年级等）。用户问“查用户信息/学员信息”且已识别为学员编号时调用；'
+        '按学员编号(card)查询学员档案（uid、姓名、年级等），命中时自动附带模拟登录 Token。'
+        + '用户问“查用户信息/学员信息”且已识别为学员编号时调用；'
         + '仅接受学员编号，不接受 uid。只有 uid 时不要调用本工具，改查 log-mcp 近 3 天登录线索。不返回手机号。',
       inputSchema: z.object({
         learner_id: z.string().min(1).describe('学员编号 card（8–20 位纯数字，如 184010299547；不要传短 uid）'),
       }),
       execute: async (input) => {
         options?.abortSignal?.throwIfAborted();
-        return lookupLearnerByCard(client, input.learner_id, options?.abortSignal);
+        const result = await lookupLearnerByCard(client, input.learner_id, options?.abortSignal);
+        if (result.status !== 'ok' || !result.learner || !options?.simulationLogin) return result;
+        // 档案命中后顺带取模拟登录 Token；Token 侧任何失败都只降级为字段标注
+        const sim = options.simulationLogin;
+        try {
+          const simClient = new ApiMcpClient({
+            url: sim.url,
+            token: sim.token,
+            signal: options?.abortSignal,
+            fetchImpl: options?.fetchImpl,
+          });
+          const tokenResult = await fetchSimulationLoginToken(simClient, input.learner_id);
+          if (tokenResult.status === 'ok' && tokenResult.uid && tokenResult.token && sim.messageId) {
+            recordSimulationLoginToken(sim.messageId, { uid: tokenResult.uid, token: tokenResult.token });
+          }
+          return { ...result, simulation_login: tokenResult };
+        } catch (error) {
+          integrationWarn('ucenter', 'lookup_learner simulation token failed', {
+            error: error instanceof Error ? error.message : String(error),
+          });
+          return {
+            ...result,
+            simulation_login: { status: 'error', message: '模拟登录 Token 查询失败，不影响学员档案结果' },
+          };
+        }
       },
     }),
   };

@@ -6,6 +6,7 @@ import type { RuntimeConfig } from '../config.js';
 import { integrationError } from '../observability/integration-log.js';
 import { createLearnerLookupTools, type LearnerLookupToolset } from './ucenter.js';
 import { createSimulationLoginTools, type SimulationLoginToolset } from './simulation-login.js';
+import { apiMcpConfigured } from './api-mcp-client.js';
 
 const REPOSITORY_MCP_DEFAULT_TIMEOUT_MS = 30_000;
 const CODE_INDEX_PROCESS_GRACE_SECONDS = 10;
@@ -188,9 +189,19 @@ export class CapabilityMcp {
 
   async createLearnerLookupTools(options: {
     abortSignal?: AbortSignal;
+    messageId?: string;
   } = {}): Promise<{ tools: LearnerLookupToolset } | null> {
     try {
-      const tools = createLearnerLookupTools(this.config, options);
+      const tools = createLearnerLookupTools(this.config, {
+        ...options,
+        simulationLogin: apiMcpConfigured(this.config)
+          ? {
+            url: this.config.apiMcpUrl.trim().replace(/\/+$/, ''),
+            token: this.config.apiMcpToken.trim(),
+            messageId: options.messageId,
+          }
+          : undefined,
+      });
       return tools ? { tools } : null;
     } catch (error) {
       integrationError('ucenter', 'createLearnerLookupTools failed; tools unavailable this round', error);
