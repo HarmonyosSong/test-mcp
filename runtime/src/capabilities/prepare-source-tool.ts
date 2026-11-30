@@ -28,9 +28,33 @@ export function createPrepareSourceTool(options: {
   holder: LazySourceHolder;
   /** 本轮用户消息原文；日志/平台提取的当前输入。 */
   content: string;
+  /**
+   * App 事故端绑定/换绑成功后、holder.bind 之前的 H5 重组钩子：
+   * 已挂 H5（conversation.h5_sources 非空）时重组工作区保留 H5 挂载，
+   * 由装配侧（run-round）注入 rematerializeWorkspaceWithH5 闭包；未配置则不动。
+   */
+  rematerializeH5?: () => Promise<string | null>;
   abortSignal?: AbortSignal;
 }): ReturnType<typeof createTool> {
   const { conversation, bind, holder, content, abortSignal } = options;
+
+  /**
+   * App 绑定成功后保留 H5：重组失败（App 侧快照恢复异常）记 limitation 并继续——
+   * H5 是附属挂载，不得拖垮 App 主绑定；H5 条目自身的失效由重组内部降级移除。
+   */
+  async function rematerializeH5IfNeeded(): Promise<void> {
+    if (!options.rematerializeH5 || !(conversation.h5_sources?.length)) return;
+    try {
+      await options.rematerializeH5();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '未知错误';
+      conversation.source_limitations = [
+        ...(conversation.source_limitations ?? []),
+        `已挂 H5 仓随 App 换绑重组失败：${message}；本轮工作区仅含 App 侧快照，如需 H5 对照请重新调用 prepare_h5_source。`,
+      ];
+    }
+  }
+
   return createTool({
     id: 'prepare_source',
     description:
@@ -96,7 +120,8 @@ export function createPrepareSourceTool(options: {
         };
       }
 
-      await holder.bind(workspacePath);
+      await rematerializeH5IfNeeded();
+      await holder.bind(conversation.workspace_path ?? workspacePath);
       return {
         status: 'bound',
         platform: conversation.platform ?? null,
@@ -155,6 +180,7 @@ export function createPrepareSourceTool(options: {
       // 显式纠正的形态也要落会话：bind 返回不含 scope 字段时，残留的错误形态不得留存。
       Object.assign(conversation, { platform, version, form_factor: formFactor });
       Object.assign(conversation, source);
+      await rematerializeH5IfNeeded();
       await holder.bind(conversation.workspace_path!);
       return {
         status: 'bound',

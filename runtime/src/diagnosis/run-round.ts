@@ -9,6 +9,10 @@ import { createRoundCapabilitySession, type CapabilitySession, type CapabilityCo
 import type { ToolsetsInput } from '@mastra/core/agent';
 import { createLazySourceToolset, LazySourceHolder } from '../capabilities/lazy-source.js';
 import { createPrepareSourceTool } from '../capabilities/prepare-source-tool.js';
+import { createPrepareH5SourceTool } from '../capabilities/prepare-h5-source-tool.js';
+import { rematerializeWorkspaceWithH5 } from '../capabilities/h5-source.js';
+import type { GitLabArchiveClient } from '../capabilities/gitlab-archive.js';
+import type { RepositoryCapability } from '../capabilities/repository.js';
 import { createDecompileBinaryTool } from '../capabilities/decompile-binary-tool.js';
 import {
   composeFollowupMessage,
@@ -69,6 +73,17 @@ export interface RunDiagnosisRoundOptions {
     jadxPath: string;
     /** 反编译产物缓存根（按二进制内容哈希分桶，跨版本复用）。 */
     cacheRoot: string;
+  };
+  /**
+   * H5 仓挂载依赖：与 createConversationSource 同配（gitlabArchiveClient 存在）才
+   * 装配 prepare_h5_source，并给 prepare_source 注入「绑定成功后自动重组保留 H5」钩子。
+   */
+  h5Source?: {
+    client: GitLabArchiveClient;
+    repositories: RepositoryCapability;
+    gitlabBaseUrl: string;
+    contractsDir: string;
+    snapshotDir: string;
   };
 }
 
@@ -455,8 +470,26 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
         bind: options.createConversationSource,
         holder: sourceHolder,
         content,
+        rematerializeH5: options.h5Source
+          ? () => rematerializeWorkspaceWithH5({
+            conversation,
+            repositories: options.h5Source!.repositories,
+            snapshotDir: options.h5Source!.snapshotDir,
+            gitlabBaseUrl: options.h5Source!.gitlabBaseUrl,
+            signal: abortSignal,
+          })
+          : undefined,
         abortSignal,
       });
+      if (options.h5Source) {
+        roundTools.prepare_h5_source = createPrepareH5SourceTool({
+          conversation,
+          holder: sourceHolder,
+          saveConversation,
+          deps: options.h5Source,
+          abortSignal,
+        });
+      }
     }
     if (options.decompileBinary) {
       roundTools.decompile_binary = createDecompileBinaryTool({

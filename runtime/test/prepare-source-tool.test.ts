@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 
 import { createPrepareSourceTool } from '../src/capabilities/prepare-source-tool.js';
+import { mountH5ToConversation, rematerializeWorkspaceWithH5 } from '../src/capabilities/h5-source.js';
 import { LazySourceHolder } from '../src/capabilities/lazy-source.js';
+import { RepositoryCapability } from '../src/capabilities/repository.js';
 import { ConversationRecordSchema } from '../src/domain/schemas.js';
 
 const timestamp = '2026-11-17T00:00:00.000Z';
@@ -402,4 +408,145 @@ test('显式重绑：事故平台已定、传同平台+版本时按显式版本�
   assert.equal(bindInputs.length, 1);
   assert.equal(bindInputs[0]!.version, '7.105.0');
   assert.equal(conversation.version, '7.105.0');
+});
+
+// ===== H5 重组联动（App 绑定/换绑成功后自动保留已挂 H5） =====
+
+async function tarFixture(files: Record<string, string>): Promise<Uint8Array> {
+  const root = await mkdtemp(join(tmpdir(), 'pst-fixture-'));
+  try {
+    for (const [path, content] of Object.entries(files)) {
+      const target = join(root, path);
+      await mkdir(dirname(target), { recursive: true });
+      await writeFile(target, content);
+    }
+    const archivePath = join(root, 'fixture.tar.gz');
+    execFileSync('tar', ['-czf', archivePath, '-C', root, ...Object.keys(files)]);
+    return new Uint8Array(await readFile(archivePath));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+test('已挂 H5 的会话绑定 App 后自动重组：工作区同时含壳与 h5 挂载', async () => {
+  const snapshotDir = await mkdtemp(join(tmpdir(), 'pst-h5-snapshot-'));
+  try {
+    const repositories = new RepositoryCapability({ snapshotDir });
+    const baseUrl = 'https://git.example.test';
+    // 会话先挂 H5（直接落 h5_sources + 快照，模拟 prepare_h5_source 已成功）
+    const h5Record = await repositories.ensureRegistryRepository('group/h5-book', { baseUrl, ref: 'master' });
+    const h5Snapshot = await repositories.prepareArchiveSnapshot(
+      h5Record.id, 'master', 'a'.repeat(40),
+      await tarFixture({ 'book-src/packages/book/index.ts': 'export const book = 1;\n' }),
+    );
+    const conversation = makeConversation('iOS 7.106.0 绘本白屏');
+    await mountH5ToConversation({
+      conversation,
+      rule: { key: 'english_book', name: '英语绘本', repository_id: 'group/h5-book', branch: 'master', aliases: [] },
+      commit: { id: 'a'.repeat(40), short_id: 'aaaaaaaa', committed_date: '2026-11-29T10:00:00.000+08:00' },
+      snapshot: h5Snapshot,
+      repositories, snapshotDir, gitlabBaseUrl: baseUrl,
+    });
+
+    // App 绑定（bind mock 返回壳快照字段，形态同 createConversationSource）
+    const shellRecord = await repositories.ensureRegistryRepository('group/ios-shell', { baseUrl, ref: 'release-7.106.0' });
+    const shellSnapshot = await repositories.prepareArchiveSnapshot(
+      shellRecord.id, 'release-7.106.0', 'c'.repeat(40),
+      await tarFixture({ 'shell-src/App/main.m': 'int main() {}\n' }),
+    );
+    const log: string[] = [];
+    const holder = new LazySourceHolder(fakeProvider(log), conversation.id);
+    const tool = createPrepareSourceTool({
+      conversation,
+      holder,
+      content: 'iOS 7.106.0 绘本白屏',
+      bind: async () => ({
+        workspace_path: shellSnapshot.workspace_path,
+        platform: 'ios' as const,
+        version: '7.106.0',
+        source_repositories: [{
+          repository_id: shellRecord.id,
+          repository_name: 'group/ios-shell',
+          requested_ref: 'release-7.106.0',
+          resolved_commit: 'c'.repeat(40),
+          role: 'shell' as const,
+          mount_path: '',
+        }],
+      }),
+      rematerializeH5: () => rematerializeWorkspaceWithH5({
+        conversation, repositories, snapshotDir, gitlabBaseUrl: baseUrl,
+      }),
+    });
+    const result = await executeTool(tool, { platform: 'ios', version: '7.106.0' });
+    assert.equal(result.status, 'bound');
+    const boundPath = log.find((entry) => entry.startsWith('bind:'))!.slice(5);
+    assert.notEqual(boundPath, shellSnapshot.workspace_path);
+    assert.equal(await readFile(join(boundPath, 'App/main.m'), 'utf8'), 'int main() {}\n');
+    assert.equal(await readFile(join(boundPath, 'h5/english_book/packages/book/index.ts'), 'utf8'), 'export const book = 1;\n');
+    assert.equal(conversation.h5_sources.length, 1);
+  } finally {
+    await rm(snapshotDir, { recursive: true, force: true });
+  }
+});
+
+test('H5 快照被清理时 App 绑定照常成功：h5_sources 清空并记 limitation', async () => {
+  const snapshotDir = await mkdtemp(join(tmpdir(), 'pst-h5-gone-'));
+  try {
+    const repositories = new RepositoryCapability({ snapshotDir });
+    const baseUrl = 'https://git.example.test';
+    const h5Record = await repositories.ensureRegistryRepository('group/h5-book', { baseUrl, ref: 'master' });
+    const h5Snapshot = await repositories.prepareArchiveSnapshot(
+      h5Record.id, 'master', 'a'.repeat(40),
+      await tarFixture({ 'book-src/index.ts': 'export const book = 1;\n' }),
+    );
+    const conversation = makeConversation('iOS 7.106.0 绘本白屏');
+    await mountH5ToConversation({
+      conversation,
+      rule: { key: 'english_book', name: '英语绘本', repository_id: 'group/h5-book', branch: 'master', aliases: [] },
+      commit: { id: 'a'.repeat(40), short_id: 'aaaaaaaa', committed_date: null },
+      snapshot: h5Snapshot,
+      repositories, snapshotDir, gitlabBaseUrl: baseUrl,
+    });
+
+    // H5 快照目录被清理
+    await rm(join(snapshotDir, h5Record.id, 'a'.repeat(40)), { recursive: true, force: true });
+
+    const shellRecord = await repositories.ensureRegistryRepository('group/ios-shell', { baseUrl, ref: 'release-7.106.0' });
+    const shellSnapshot = await repositories.prepareArchiveSnapshot(
+      shellRecord.id, 'release-7.106.0', 'c'.repeat(40),
+      await tarFixture({ 'shell-src/App/main.m': 'int main() {}\n' }),
+    );
+    const log: string[] = [];
+    const holder = new LazySourceHolder(fakeProvider(log), conversation.id);
+    const tool = createPrepareSourceTool({
+      conversation,
+      holder,
+      content: 'iOS 7.106.0 绘本白屏',
+      bind: async () => ({
+        workspace_path: shellSnapshot.workspace_path,
+        platform: 'ios' as const,
+        version: '7.106.0',
+        source_repositories: [{
+          repository_id: shellRecord.id,
+          repository_name: 'group/ios-shell',
+          requested_ref: 'release-7.106.0',
+          resolved_commit: 'c'.repeat(40),
+          role: 'shell' as const,
+          mount_path: '',
+        }],
+      }),
+      rematerializeH5: () => rematerializeWorkspaceWithH5({
+        conversation, repositories, snapshotDir, gitlabBaseUrl: baseUrl,
+      }),
+    });
+    const result = await executeTool(tool, { platform: 'ios', version: '7.106.0' });
+    assert.equal(result.status, 'bound');
+    assert.equal(conversation.h5_sources.length, 0);
+    assert.ok(conversation.source_limitations.some((value) => value.includes('english_book') && value.includes('失效')));
+    // 工作区退回纯 App 壳快照
+    const boundPath = log.find((entry) => entry.startsWith('bind:'))!.slice(5);
+    assert.equal(boundPath, shellSnapshot.workspace_path);
+  } finally {
+    await rm(snapshotDir, { recursive: true, force: true });
+  }
 });
