@@ -47,18 +47,15 @@ export default defineConfig(({ mode }) => {
       : undefined,
   };
 
-  // Bind 127.0.0.1 (not localhost) so printed/open URLs match SSO PUBLIC_BASE_URL and cookies.
-  const devOrigin = `${https ? 'https' : 'http'}://127.0.0.1:5174`;
-
   return {
     base: `${APP_PREFIX}/`,
     plugins: [react()],
     server: {
+      // CLI 的 --host/--port 优先；不要写死 open，交给 Kimi Work 打开实际预览地址。
       host: '127.0.0.1',
       port: 5174,
       strictPort: true,
       https,
-      open: `${devOrigin}${APP_PREFIX}/`,
       proxy: {
         [`${APP_PREFIX}/api`]: authApiProxy,
         [`${APP_PREFIX}/auth`]: authApiProxy,
