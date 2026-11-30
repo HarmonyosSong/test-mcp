@@ -18,6 +18,7 @@ import {
   runDiagnosisRound,
   type InvestigationBudget,
   type PreparedDiagnosisRound,
+  type RunDiagnosisRoundOptions,
 } from '../diagnosis/run-round.js';
 import { CapabilityMcp } from '../capabilities/mcp.js';
 import type { ModelConfiguration } from '../model/configuration.js';
@@ -57,6 +58,8 @@ interface ConversationRouteOptions {
     jadxPath: string;
     cacheRoot: string;
   };
+  /** H5 仓挂载依赖（prepare_h5_source 与 prepare_source 的 H5 重组钩子）；无 GitLab client 时不装配。 */
+  h5Source?: RunDiagnosisRoundOptions['h5Source'];
 }
 
 function publicConversation(value: ReturnType<typeof ConversationRecordSchema.parse>) {
@@ -161,6 +164,7 @@ export function createConversationRoutes(
               investigationBudget: options.investigationBudget,
               createConversationSource: options.createConversationSource,
               decompileBinary: options.decompileBinary,
+              h5Source: options.h5Source,
               onCompassFollowupSettled: ({ conversation: settled, message: followupMessage }) => {
                 send(sse('STATE_SNAPSHOT', runId, {
                   conversation_id: id,

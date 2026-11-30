@@ -345,6 +345,14 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
         maxRemoteCalls: config.investigationMaxRemoteCalls,
       },
       createConversationSource,
+      // H5 仓挂载与 App 绑定共用快照设施；无 GitLab token 时整体降级（工具不装配）。
+      h5Source: gitlabArchiveClient ? {
+        client: gitlabArchiveClient,
+        repositories,
+        gitlabBaseUrl: config.gitlabBaseUrl,
+        contractsDir: resolve(config.projectRoot, 'runtime/contracts'),
+        snapshotDir: config.snapshotDir,
+      } : undefined,
       decompileBinary: {
         jadxPath: config.jadxPath,
         // 反编译产物按内容哈希缓存，与快照同根（快照目录已在 dataRoot 下）。
