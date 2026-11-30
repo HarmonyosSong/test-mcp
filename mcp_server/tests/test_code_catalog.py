@@ -139,6 +139,40 @@ async def test_search_merges_same_module_across_versions(tmp_path: Path) -> None
 
 
 @pytest.mark.asyncio
+async def test_search_keeps_same_module_from_distinct_repositories(tmp_path: Path) -> None:
+    """H5 三仓同 platform 多仓单版本：同一模块在每个仓的指针都必须幸存，versions 不重复。
+
+    回归：去重键曾不含 repository_id，H5 形态下（platform=h5、version=master、
+    product_line/form_factor 为空）同模块只幸存一个仓，召回静默折损。
+    """
+    index = tmp_path / "index.jsonl"
+    index.write_text(
+        "\n".join(
+            [
+                '{"entry_id":"h5-home-book","title":"首页 Home","module_id":"home","aliases":["home"],"platform":"h5","version":"master","repository_id":"group/cloud_learning_h5","resolved_commit":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","paths":[{"path":"packages/home/index.ts"}]}',
+                '{"entry_id":"h5-home-app","title":"首页 Home","module_id":"home","aliases":["home"],"platform":"h5","version":"master","repository_id":"group/xes_app_h5","resolved_commit":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","paths":[{"path":"src/pages/home/index.ts"}]}',
+                '{"entry_id":"h5-home-book-alt","title":"首页 Home","module_id":"home","aliases":["home"],"platform":"h5","version":"master","repository_id":"group/cloud_learning_h5","resolved_commit":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","paths":[{"path":"packages/home/list.ts"}]}',
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    scope = tmp_path / "scope.json"
+    scope.write_text('{"default":["master"],"hd":["master"]}', encoding="utf-8")
+    async with Client(create_code_index_server(index, scope)) as client:
+        result = await client.call_tool("search_code_index", {"query": "home"})
+    data = result.structured_content
+    assert data["status"] == "ok"
+    repos = sorted(row["repository_id"] for row in data["results"])
+    assert repos == ["group/cloud_learning_h5", "group/xes_app_h5"], (
+        "同一模块在不同仓的条目不得互相合并"
+    )
+    for row in data["results"]:
+        # 同仓同版本的重复条目并入 versions 时不得出现重复值
+        assert row["versions"] == ["master"]
+
+
+@pytest.mark.asyncio
 async def test_symbol_only_query_returns_no_match(tmp_path: Path) -> None:
     """回归：😭/？？？ 类查询归一化为空串，不得因 '' in haystack 恒真而全部命中。"""
     index, scope = write_fixture(tmp_path)

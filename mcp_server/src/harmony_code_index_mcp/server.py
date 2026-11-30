@@ -326,15 +326,25 @@ def create_code_index_server(
                 return len(ordered_allowed)
 
         candidates.sort(key=lambda item: (-item[0], _version_rank(item[1]), item[1].entry_id))
-        # 同一模块跨版本重复命中时只保留分数最高的版本作代表，其余版本并入 versions，
-        # 否则 top-N 会被同一条目的多版本副本占满，挤掉其它模块。
+        # 同一模块在同一仓内跨版本重复命中时只保留分数最高的版本作代表，其余版本并入
+        # versions，否则 top-N 会被同一条目的多版本副本占满，挤掉其它模块。
+        # 去重键含 repository_id：H5 滚动发布形态下同 platform 多仓单版本（master），
+        # 不含仓会让同一模块只幸存一个仓的指针，召回静默折损。
         merged: list[tuple[int, IndexEntry, list[str]]] = []
-        seen_modules: dict[tuple[str, str, str, str], int] = {}
+        seen_modules: dict[tuple[str | None, ...], int] = {}
         for score, entry in candidates:
-            key = (entry.module_id, entry.platform, entry.product_line, entry.form_factor)
+            key = (
+                entry.module_id,
+                entry.platform,
+                entry.product_line,
+                entry.form_factor,
+                entry.repository_id,
+            )
             existing = seen_modules.get(key)
             if existing is not None:
-                merged[existing][2].append(entry.version)
+                merged_versions = merged[existing][2]
+                if entry.version not in merged_versions:
+                    merged_versions.append(entry.version)
                 continue
             seen_modules[key] = len(merged)
             merged.append((score, entry, [entry.version]))

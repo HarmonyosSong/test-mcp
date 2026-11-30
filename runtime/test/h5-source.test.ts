@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import { GitLabArchiveClient } from '../src/capabilities/gitlab-archive.js';
+import { prepareRoundStartSource } from '../src/capabilities/prepare-source.js';
 import {
   loadH5AppRules,
   mountH5ToConversation,
@@ -269,6 +270,121 @@ test('App 换绑后重组保留 H5；H5 快照被清理则降级移除不阻塞'
   }
 });
 
+test('重组失败整体回滚：h5_sources/limitations/workspace 不留脏绑定', async () => {
+  const fixture = await makeH5Fixture();
+  try {
+    // App 侧绑定指向从未物化的快照：rematerialize 恢复 App 条目时必抛。
+    const missingRecord = await fixture.repositories.ensureRegistryRepository(
+      'group/ios-shell', { baseUrl: GITLAB_BASE_URL, ref: 'release-9.9.9' },
+    );
+    const conversation = ConversationRecordSchema.parse({});
+    conversation.workspace_path = 'placeholder-app-workspace';
+    conversation.source_repositories = [{
+      repository_id: missingRecord.id, repository_name: 'group/ios-shell',
+      requested_ref: 'release-9.9.9', resolved_commit: 'f'.repeat(40), role: 'shell', mount_path: '',
+    }];
+    conversation.source_limitations = ['既有 App 侧 limitation'];
+    const before = {
+      h5: structuredClone(conversation.h5_sources),
+      limitations: [...conversation.source_limitations],
+      workspace: conversation.workspace_path,
+    };
+
+    const prepared = await prepareH5Snapshot({
+      rule: ENGLISH_BOOK_RULE, client: fixture.client,
+      repositories: fixture.repositories, gitlabBaseUrl: GITLAB_BASE_URL,
+    });
+    await assert.rejects(() => mountH5ToConversation({
+      conversation, rule: ENGLISH_BOOK_RULE, commit: prepared.commit, snapshot: prepared.snapshot,
+      repositories: fixture.repositories, snapshotDir: fixture.snapshotDir, gitlabBaseUrl: GITLAB_BASE_URL,
+    }));
+    assert.deepEqual(conversation.h5_sources, before.h5);
+    assert.deepEqual(conversation.source_limitations, before.limitations);
+    assert.equal(conversation.workspace_path, before.workspace);
+  } finally {
+    await rm(fixture.snapshotDir, { recursive: true, force: true });
+  }
+});
+
+test('幂等短路校验工作区实际含挂载：工作区被重写为纯 App 后重挂同 key 会真实重组', async () => {
+  const fixture = await makeH5Fixture();
+  try {
+    const shell = await prepareAppRepo(
+      fixture.repositories, 'group/ios-shell', 'release-7.106.0', 'c'.repeat(40),
+      { 'shell-src/App/main.m': 'int main() {}\n' },
+    );
+    const conversation = ConversationRecordSchema.parse({});
+    conversation.source_repositories = [shell.binding];
+    const prepared = await prepareH5Snapshot({
+      rule: GRINDING_EAR_RULE, client: fixture.client,
+      repositories: fixture.repositories, gitlabBaseUrl: GITLAB_BASE_URL,
+    });
+    const mounted = await mountH5ToConversation({
+      conversation, rule: GRINDING_EAR_RULE, commit: prepared.commit, snapshot: prepared.snapshot,
+      repositories: fixture.repositories, snapshotDir: fixture.snapshotDir, gitlabBaseUrl: GITLAB_BASE_URL,
+    });
+    assert.equal(await readFile(join(mounted.workspace_path, 'h5/grinding_ear/src/player.ts'), 'utf8'), 'export const player = 1;\n');
+
+    // 模拟轮首 App 重绑把会话工作区重写为纯 App 快照（h5_sources 记录仍在）。
+    conversation.workspace_path = shell.snapshot.workspace_path;
+    const remounted = await mountH5ToConversation({
+      conversation, rule: GRINDING_EAR_RULE, commit: prepared.commit, snapshot: prepared.snapshot,
+      repositories: fixture.repositories, snapshotDir: fixture.snapshotDir, gitlabBaseUrl: GITLAB_BASE_URL,
+    });
+    assert.equal(remounted.rematerialized, true, '工作区缺 h5 挂载时不得幂等短路');
+    assert.notEqual(remounted.workspace_path, shell.snapshot.workspace_path);
+    assert.equal(await readFile(join(remounted.workspace_path, 'App/main.m'), 'utf8'), 'int main() {}\n');
+    assert.equal(await readFile(join(remounted.workspace_path, 'h5/grinding_ear/src/player.ts'), 'utf8'), 'export const player = 1;\n');
+    assert.equal(conversation.h5_sources.length, 1);
+  } finally {
+    await rm(fixture.snapshotDir, { recursive: true, force: true });
+  }
+});
+
+test('重组为存活绑定幂等补齐口径 limitation：App 重绑整体替换 limitations 后如实恢复', async () => {
+  const fixture = await makeH5Fixture();
+  try {
+    const shell = await prepareAppRepo(
+      fixture.repositories, 'group/ios-shell', 'release-7.106.0', 'c'.repeat(40),
+      { 'shell-src/App/main.m': 'int main() {}\n' },
+    );
+    const conversation = ConversationRecordSchema.parse({});
+    conversation.source_repositories = [shell.binding];
+    const prepared = await prepareH5Snapshot({
+      rule: GRINDING_EAR_RULE, client: fixture.client,
+      repositories: fixture.repositories, gitlabBaseUrl: GITLAB_BASE_URL,
+    });
+    await mountH5ToConversation({
+      conversation, rule: GRINDING_EAR_RULE, commit: prepared.commit, snapshot: prepared.snapshot,
+      repositories: fixture.repositories, snapshotDir: fixture.snapshotDir, gitlabBaseUrl: GITLAB_BASE_URL,
+    });
+    const original = conversation.source_limitations.find((value) => value.includes('(grinding_ear)'));
+    assert.ok(original);
+
+    // App 重绑整体替换 source_limitations（createConversationSource 只回 App 侧条目）。
+    conversation.source_limitations = ['App 侧新绑定的 limitation'];
+    await rematerializeWorkspaceWithH5({
+      conversation, repositories: fixture.repositories,
+      snapshotDir: fixture.snapshotDir, gitlabBaseUrl: GITLAB_BASE_URL,
+    });
+    const restored = conversation.source_limitations.filter((value) => value.includes('(grinding_ear)'));
+    assert.deepEqual(restored, [original], '存活绑定的滚动发布口径必须按绑定字段原样补回');
+    assert.ok(conversation.source_limitations.includes('App 侧新绑定的 limitation'));
+
+    // 幂等：再重组一次不多一条、文案不变。
+    await rematerializeWorkspaceWithH5({
+      conversation, repositories: fixture.repositories,
+      snapshotDir: fixture.snapshotDir, gitlabBaseUrl: GITLAB_BASE_URL,
+    });
+    assert.deepEqual(
+      conversation.source_limitations.filter((value) => value.includes('(grinding_ear)')),
+      [original],
+    );
+  } finally {
+    await rm(fixture.snapshotDir, { recursive: true, force: true });
+  }
+});
+
 test('h5_sources 为空时 rematerializeWorkspaceWithH5 返回 null 且不动物化', async () => {
   const fixture = await makeH5Fixture();
   try {
@@ -280,6 +396,118 @@ test('h5_sources 为空时 rematerializeWorkspaceWithH5 返回 null 且不动物
     });
     assert.equal(result, null);
     assert.equal(conversation.workspace_path, 'keep-me');
+  } finally {
+    await rm(fixture.snapshotDir, { recursive: true, force: true });
+  }
+});
+
+// ===== 轮首准备（prepareRoundStartSource）保留 H5 =====
+
+test('轮首准备恢复 H5-only 工作区：完整性清理抹掉 workspace 后重组恢复挂载与口径', async () => {
+  const fixture = await makeH5Fixture();
+  try {
+    const prepared = await prepareH5Snapshot({
+      rule: ENGLISH_BOOK_RULE, client: fixture.client,
+      repositories: fixture.repositories, gitlabBaseUrl: GITLAB_BASE_URL,
+    });
+    const conversation = ConversationRecordSchema.parse({});
+    await mountH5ToConversation({
+      conversation, rule: ENGLISH_BOOK_RULE, commit: prepared.commit, snapshot: prepared.snapshot,
+      repositories: fixture.repositories, snapshotDir: fixture.snapshotDir, gitlabBaseUrl: GITLAB_BASE_URL,
+    });
+    const h5Workspace = conversation.workspace_path!;
+
+    // 新一轮无平台信息：App 绑定不完整（无 repository_id）被完整性清理抹掉 workspace，
+    // 但 H5 挂载必须恢复——否则 H5-only 会话跨轮即丢现场。
+    let bindCalled = false;
+    await prepareRoundStartSource({
+      conversation,
+      content: '继续看看',
+      bind: async () => { bindCalled = true; throw new Error('不应触发绑定'); },
+      h5: { repositories: fixture.repositories, snapshotDir: fixture.snapshotDir, gitlabBaseUrl: GITLAB_BASE_URL },
+    });
+    assert.equal(bindCalled, false);
+    assert.equal(conversation.workspace_path, h5Workspace);
+    assert.equal(await readFile(join(h5Workspace, 'packages/book/index.ts'), 'utf8'), 'export const book = 1;\n');
+    assert.ok(conversation.source_limitations.some((value) => value.includes('(english_book)') && value.includes('滚动发布')));
+  } finally {
+    await rm(fixture.snapshotDir, { recursive: true, force: true });
+  }
+});
+
+test('轮首重绑 App 成功时重组保留 H5 挂载与口径', async () => {
+  const fixture = await makeH5Fixture();
+  try {
+    const shell = await prepareAppRepo(
+      fixture.repositories, 'group/harmony-shell', '7.105.0', 'c'.repeat(40),
+      { 'shell-src/App/entry.ets': '// entry\n' },
+    );
+    const prepared = await prepareH5Snapshot({
+      rule: ENGLISH_BOOK_RULE, client: fixture.client,
+      repositories: fixture.repositories, gitlabBaseUrl: GITLAB_BASE_URL,
+    });
+    const conversation = ConversationRecordSchema.parse({});
+    await mountH5ToConversation({
+      conversation, rule: ENGLISH_BOOK_RULE, commit: prepared.commit, snapshot: prepared.snapshot,
+      repositories: fixture.repositories, snapshotDir: fixture.snapshotDir, gitlabBaseUrl: GITLAB_BASE_URL,
+    });
+    conversation.platform = 'harmony';
+    conversation.version = '7.105.0';
+
+    // 新版本发问触发重绑：bind 返回纯 App 快照（真实代码里 source_limitations 也随之整体替换）。
+    await prepareRoundStartSource({
+      conversation,
+      content: '鸿蒙端7.105.0学而思app 绘本打不开',
+      bind: async () => ({
+        workspace_path: shell.snapshot.workspace_path,
+        source_repositories: [shell.binding],
+        source_limitations: [],
+      }),
+      h5: { repositories: fixture.repositories, snapshotDir: fixture.snapshotDir, gitlabBaseUrl: GITLAB_BASE_URL },
+    });
+    const workspace = conversation.workspace_path!;
+    assert.notEqual(workspace, shell.snapshot.workspace_path, '重组后应为组合工作区而非纯 App 快照');
+    assert.equal(await readFile(join(workspace, 'App/entry.ets'), 'utf8'), '// entry\n');
+    assert.equal(await readFile(join(workspace, 'h5/english_book/packages/book/index.ts'), 'utf8'), 'export const book = 1;\n');
+    assert.equal(conversation.h5_sources.length, 1);
+    assert.ok(conversation.source_limitations.some((value) => value.includes('(english_book)') && value.includes('滚动发布')));
+  } finally {
+    await rm(fixture.snapshotDir, { recursive: true, force: true });
+  }
+});
+
+test('轮首重组失败不阻断：保留纯 App 工作区并记 limitation，h5_sources 不丢', async () => {
+  const fixture = await makeH5Fixture();
+  try {
+    const prepared = await prepareH5Snapshot({
+      rule: ENGLISH_BOOK_RULE, client: fixture.client,
+      repositories: fixture.repositories, gitlabBaseUrl: GITLAB_BASE_URL,
+    });
+    const conversation = ConversationRecordSchema.parse({});
+    await mountH5ToConversation({
+      conversation, rule: ENGLISH_BOOK_RULE, commit: prepared.commit, snapshot: prepared.snapshot,
+      repositories: fixture.repositories, snapshotDir: fixture.snapshotDir, gitlabBaseUrl: GITLAB_BASE_URL,
+    });
+    // bind 成功但返回的 App 条目指向未物化快照 → 重组恢复 App 条目时抛错。
+    const missingRecord = await fixture.repositories.ensureRegistryRepository(
+      'group/harmony-shell', { baseUrl: GITLAB_BASE_URL, ref: '7.105.0' },
+    );
+    await prepareRoundStartSource({
+      conversation,
+      content: '鸿蒙端7.105.0学而思app 绘本打不开',
+      bind: async () => ({
+        workspace_path: '/pure-app-workspace',
+        source_repositories: [{
+          repository_id: missingRecord.id, repository_name: 'group/harmony-shell',
+          requested_ref: '7.105.0', resolved_commit: 'f'.repeat(40), role: 'shell' as const, mount_path: '',
+        }],
+        source_limitations: [],
+      }),
+      h5: { repositories: fixture.repositories, snapshotDir: fixture.snapshotDir, gitlabBaseUrl: GITLAB_BASE_URL },
+    });
+    assert.equal(conversation.workspace_path, '/pure-app-workspace');
+    assert.equal(conversation.h5_sources.length, 1);
+    assert.ok(conversation.source_limitations.some((value) => value.includes('重组失败') && value.includes('prepare_h5_source')));
   } finally {
     await rm(fixture.snapshotDir, { recursive: true, force: true });
   }

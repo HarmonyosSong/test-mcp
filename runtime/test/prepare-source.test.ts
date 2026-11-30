@@ -57,6 +57,30 @@ test('下一轮文本给出新版本时按新版本重试（不被上轮残留�
   assert.equal(conversation.version, '7.106.0');
 });
 
+test('绑定失败转 limitation 时保留 H5 挂载口径条目（整体替换只换绑定类条目）', async () => {
+  // 完整绑定 + iOS 缺组件 → 轮首会尝试补齐重绑；bind 抛错进入 catch 分支。
+  const conversation = makeConversation('iOS 7.106.0 学而思app 绘本打不开');
+  conversation.platform = 'ios';
+  conversation.workspace_path = '/tmp/ws-ios';
+  conversation.repository_id = 'reg-ios-shell';
+  conversation.resolved_commit = 'c'.repeat(40);
+  conversation.source_repositories = [{
+    repository_id: 'reg-ios-shell', repository_name: 'group/ios-shell',
+    requested_ref: 'release-7.106.0', resolved_commit: 'c'.repeat(40), role: 'shell', mount_path: '',
+  }];
+  conversation.source_limitations = [
+    'H5 仓「英语绘本」(english_book)挂载为 master 分支 HEAD 快照（commit aaaaaaaa，提交于 2026-11-29），滚动发布无版本对齐，属近似现场，请按问题时间核对分支提交历史后再下结论。',
+  ];
+  await prepareConversationSource(conversation, conversation.messages[0]!.content, async () => {
+    throw new Error('git clone timeout');
+  });
+  assert.ok(
+    conversation.source_limitations.some((value) => value.startsWith('H5 仓「英语绘本」(english_book)')),
+    'H5 挂载口径条目必须保留',
+  );
+  assert.ok(conversation.source_limitations.some((value) => value.includes('git clone timeout')));
+});
+
 test('内容无平台信息时不触发绑定', async () => {
   const conversation = makeConversation('支付失败怎么回事');
   let bindCalled = false;

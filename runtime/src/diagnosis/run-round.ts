@@ -27,7 +27,7 @@ import {
 } from '../orchestration/consultation.js';
 import type { RemoteConclusion } from '../domain/schemas.js';
 import type { BoundSourceContext } from '../capabilities/source-binding.js';
-import { prepareConversationSource } from '../capabilities/prepare-source.js';
+import { prepareConversationSource, prepareRoundStartSource } from '../capabilities/prepare-source.js';
 import type { ModelConfiguration } from '../model/configuration.js';
 import type { ProductStore } from '../product/store.js';
 import { redactRecord, redactRecordInPlace, redactSensitiveText } from '../security/redaction.js';
@@ -424,7 +424,15 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
 
   try {
     // 轮首最佳努力绑定：显式带版本的提问省一轮工具往返；歧义/缺口转为 limitations。
-    await prepareConversationSource(conversation, content, options.createConversationSource, abortSignal);
+    // H5 挂载由 prepareRoundStartSource 在 App 准备后无条件重组恢复——
+    // 完整性清理会抹掉 H5-only 工作区、App 重绑会把工作区重写为纯 App，两者都幂等恢复。
+    await prepareRoundStartSource({
+      conversation,
+      content,
+      bind: options.createConversationSource,
+      h5: options.h5Source,
+      signal: abortSignal,
+    });
     await saveConversation(conversation);
 
     sourceHolder = new LazySourceHolder(capabilities, conversation.id);

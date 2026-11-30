@@ -4,7 +4,7 @@ import { createTool } from '@mastra/core/tools';
 
 import type { ConversationRecord } from '../domain/schemas.js';
 import type { GitLabArchiveClient } from './gitlab-archive.js';
-import { loadH5AppRules, mountH5ToConversation, prepareH5Snapshot } from './h5-source.js';
+import { loadH5AppRules, mountH5ToConversation, prepareH5Snapshot, type H5AppRule } from './h5-source.js';
 import type { LazySourceHolder } from './lazy-source.js';
 import type { RepositoryCapability } from './repository.js';
 
@@ -47,7 +47,19 @@ export function createPrepareH5SourceTool(options: {
     }),
     execute: async (args) => {
       abortSignal?.throwIfAborted();
-      const rules = await loadH5AppRules(deps.contractsDir);
+      // 登记文件读取必须走同一降级合同：缺失由 loadH5AppRules 归一为 []，
+      // 语法错误/schema 校验失败在这里捕获成 unavailable——任何登记异常都不裸抛给模型。
+      let rules: H5AppRule[];
+      try {
+        rules = await loadH5AppRules(deps.contractsDir);
+      } catch (error) {
+        abortSignal?.throwIfAborted();
+        const message = error instanceof Error ? error.message : '未知错误';
+        return {
+          status: 'unavailable',
+          limitation: `H5 仓登记文件（h5-apps.yaml）解析失败：${message}；本轮无法挂载 H5 源码，可继续 App 侧分析。`,
+        };
+      }
       const rule = rules.find((item) => item.key === args.app);
       if (!rule) {
         return {

@@ -158,6 +158,46 @@ test('h5-apps.yaml 缺失：返回 unavailable 说明', async () => {
   }
 });
 
+test('h5-apps.yaml 畸形：返回 unavailable 说明而非裸抛（登记损坏不得炸到模型）', async () => {
+  const fixture = await makeFixture();
+  const brokenContracts = await mkdtemp(join(tmpdir(), 'h5-tool-contracts-bad-'));
+  try {
+    // YAML 语法错误与 schema 校验失败都必须走降级路径。
+    await writeFile(join(brokenContracts, 'h5-apps.yaml'), '- key: [unclosed\n');
+    const conversation = makeConversation();
+    const holder = new LazySourceHolder(fakeProvider([]), conversation.id);
+    const tool = createPrepareH5SourceTool({
+      conversation,
+      holder,
+      saveConversation: async () => { throw new Error('不应落库'); },
+      deps: {
+        client: fixture.client,
+        repositories: fixture.repositories,
+        gitlabBaseUrl: GITLAB_BASE_URL,
+        contractsDir: brokenContracts,
+        snapshotDir: fixture.snapshotDir,
+      },
+    });
+    const syntaxBad = await tool.execute!({ app: 'english_book' }, {} as never) as Record<string, unknown>;
+    assert.equal(syntaxBad.status, 'unavailable');
+    assert.match(String(syntaxBad.limitation), /h5-apps\.yaml/);
+    assert.equal(conversation.h5_sources.length, 0);
+    assert.equal(conversation.workspace_path, null);
+
+    await writeFile(
+      join(brokenContracts, 'h5-apps.yaml'),
+      '- key: english_book\n  name: 英语绘本\n  branch: master\n',
+    );
+    const schemaBad = await tool.execute!({ app: 'english_book' }, {} as never) as Record<string, unknown>;
+    assert.equal(schemaBad.status, 'unavailable');
+    assert.match(String(schemaBad.limitation), /h5-apps\.yaml/);
+    assert.equal(conversation.h5_sources.length, 0);
+  } finally {
+    await rm(fixture.snapshotDir, { recursive: true, force: true });
+    await rm(brokenContracts, { recursive: true, force: true });
+  }
+});
+
 test('未知 app key 被 input schema 拒绝', () => {
   const conversation = makeConversation();
   const holder = new LazySourceHolder(fakeProvider([]), conversation.id);

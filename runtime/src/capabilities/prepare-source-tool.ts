@@ -4,6 +4,7 @@ import { createTool } from '@mastra/core/tools';
 
 import type { ConversationRecord } from '../domain/schemas.js';
 import type { RunDiagnosisRoundOptions } from '../diagnosis/run-round.js';
+import { rematerializeH5PreservingAppBinding } from './h5-source.js';
 import { prepareConversationSource } from './prepare-source.js';
 import { clearIncompleteSourceBinding } from './source-binding.js';
 import type { LazySourceHolder } from './lazy-source.js';
@@ -39,20 +40,13 @@ export function createPrepareSourceTool(options: {
   const { conversation, bind, holder, content, abortSignal } = options;
 
   /**
-   * App 绑定成功后保留 H5：重组失败（App 侧快照恢复异常）记 limitation 并继续——
-   * H5 是附属挂载，不得拖垮 App 主绑定；H5 条目自身的失效由重组内部降级移除。
+   * App 绑定成功后保留 H5：委托共享钩子重组工作区；重组失败（App 侧快照恢复异常）
+   * 记 limitation 并继续——H5 是附属挂载，不得拖垮 App 主绑定；
+   * H5 条目自身的失效由重组内部降级移除。
    */
   async function rematerializeH5IfNeeded(): Promise<void> {
-    if (!options.rematerializeH5 || !(conversation.h5_sources?.length)) return;
-    try {
-      await options.rematerializeH5();
-    } catch (error) {
-      const message = error instanceof Error ? error.message : '未知错误';
-      conversation.source_limitations = [
-        ...(conversation.source_limitations ?? []),
-        `已挂 H5 仓随 App 换绑重组失败：${message}；本轮工作区仅含 App 侧快照，如需 H5 对照请重新调用 prepare_h5_source。`,
-      ];
-    }
+    if (!options.rematerializeH5) return;
+    await rematerializeH5PreservingAppBinding(conversation, options.rematerializeH5);
   }
 
   return createTool({
