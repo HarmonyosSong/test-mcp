@@ -65,3 +65,80 @@ test('GitLab archive client 拒绝非法 commit 和不匹配的 commit 响应', 
     (error: unknown) => error instanceof GitLabArchiveError && error.code === 'invalid_response',
   );
 });
+
+/** 模拟大仓打包慢：挂起直到请求方 abort（客户端超时或外层取消）。轮询保活事件循环。 */
+function hangUntilAbort(init?: RequestInit): Promise<Response> {
+  return new Promise<Response>((_resolve, reject) => {
+    const timer = setInterval(() => {
+      if (init?.signal?.aborted) {
+        clearInterval(timer);
+        reject(init.signal.reason);
+      }
+    }, 5);
+  });
+}
+
+const COMMIT_OK_RESPONSE = () => new Response(
+  JSON.stringify({ id: COMMIT, short_id: COMMIT.slice(0, 8), committed_date: null }),
+  { status: 200 },
+);
+
+test('archive 首次打包超时后自动重试，服务端缓存就绪后成功', async () => {
+  let archiveCalls = 0;
+  const client = new GitLabArchiveClient({
+    baseUrl: 'https://git.example.test', token: 'fixture', timeoutMs: 100, retryDelayMs: 1,
+    fetchImpl: async (input, init) => {
+      const url = String(input);
+      if (url.includes('/commits/')) return COMMIT_OK_RESPONSE();
+      archiveCalls += 1;
+      // 第一次模拟打包慢到客户端超时；此后服务端缓存就绪秒回
+      if (archiveCalls === 1) return hangUntilAbort(init);
+      return new Response(new Uint8Array([31, 139, 8, 0]), { status: 200 });
+    },
+  });
+  const result = await client.downloadArchive('group/app', COMMIT);
+  assert.deepEqual([...result.archive], [31, 139, 8, 0]);
+  assert.equal(archiveCalls, 2);
+});
+
+test('archive 连续超时最终在第三次后报错；HTTP 错误不重试', async () => {
+  let archiveCalls = 0;
+  const client = new GitLabArchiveClient({
+    baseUrl: 'https://git.example.test', token: 'fixture', timeoutMs: 100, retryDelayMs: 1,
+    fetchImpl: async (input, init) => {
+      if (String(input).includes('/commits/')) return COMMIT_OK_RESPONSE();
+      archiveCalls += 1;
+      return hangUntilAbort(init);
+    },
+  });
+  await assert.rejects(() => client.downloadArchive('group/app', COMMIT), /取消或超时/);
+  assert.equal(archiveCalls, 3);
+
+  let httpCalls = 0;
+  const httpClient = new GitLabArchiveClient({
+    baseUrl: 'https://git.example.test', token: 'fixture', timeoutMs: 100, retryDelayMs: 1,
+    fetchImpl: async (input) => {
+      if (String(input).includes('/commits/')) return COMMIT_OK_RESPONSE();
+      httpCalls += 1;
+      return new Response('boom', { status: 500 });
+    },
+  });
+  await assert.rejects(() => httpClient.downloadArchive('group/app', COMMIT), /HTTP 500/);
+  assert.equal(httpCalls, 1);
+});
+
+test('archive 下载期间外层取消不重试', async () => {
+  const controller = new AbortController();
+  let archiveCalls = 0;
+  const client = new GitLabArchiveClient({
+    baseUrl: 'https://git.example.test', token: 'fixture', timeoutMs: 60_000, retryDelayMs: 1,
+    fetchImpl: async (input, init) => {
+      if (String(input).includes('/commits/')) return COMMIT_OK_RESPONSE();
+      archiveCalls += 1;
+      setTimeout(() => controller.abort(), 20);
+      return hangUntilAbort(init);
+    },
+  });
+  await assert.rejects(() => client.downloadArchive('group/app', COMMIT, controller.signal));
+  assert.equal(archiveCalls, 1);
+});

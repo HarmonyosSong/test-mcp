@@ -1,6 +1,6 @@
 /** Lightweight integration diagnostics for packaged/production deploys. Never log secrets. */
 
-export type IntegrationChannel = 'sso' | 'ucenter' | 'a2a' | 'auth' | 'yach' | 'log-mcp' | 'api-mcp' | 'usage';
+export type IntegrationChannel = 'sso' | 'ucenter' | 'a2a' | 'auth' | 'yach' | 'log-mcp' | 'api-mcp' | 'usage' | 'gitlab';
 
 function stamp(channel: IntegrationChannel): string {
   return `[integration:${channel}]`;

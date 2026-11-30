@@ -1,9 +1,28 @@
+import { integrationWarn } from '../observability/integration-log.js';
+
 const COMMIT_PATTERN = /^[0-9a-f]{40,64}$/;
+
+/** archive 下载最多尝试次数：大仓首次打包慢，但产物按 sha 缓存，超时重试通常命中缓存。 */
+const ARCHIVE_DOWNLOAD_ATTEMPTS = 3;
+/** 重试前等待：服务端打包仍在进行，稍等让其完成或落缓存。 */
+const ARCHIVE_RETRY_DELAY_MS = 5_000;
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve(), ms);
+    signal?.addEventListener('abort', () => {
+      clearTimeout(timer);
+      reject(signal.reason instanceof Error ? signal.reason : new Error('GitLab API 请求已取消'));
+    }, { once: true });
+  });
+}
 
 export type GitLabArchiveClientOptions = {
   baseUrl: string;
   token: string;
   timeoutMs?: number;
+  /** archive 超时重试间隔，默认 5s；测试可注入更小值。 */
+  retryDelayMs?: number;
   fetchImpl?: typeof fetch;
 };
 
@@ -30,6 +49,7 @@ export class GitLabArchiveClient {
   private readonly baseUrl: URL;
   private readonly token: string;
   private readonly timeoutMs: number;
+  private readonly retryDelayMs: number;
   private readonly fetchImpl: typeof fetch;
 
   public constructor(options: GitLabArchiveClientOptions) {
@@ -50,6 +70,7 @@ export class GitLabArchiveClient {
     this.baseUrl = parsed;
     this.token = options.token.trim();
     this.timeoutMs = timeoutMs;
+    this.retryDelayMs = options.retryDelayMs ?? ARCHIVE_RETRY_DELAY_MS;
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 
@@ -134,13 +155,33 @@ export class GitLabArchiveClient {
   ): Promise<{ commit: GitLabCommit; archive: Uint8Array }> {
     const commit = await this.verifyCommit(repositoryId, expectedCommit, signal);
     const path = `/api/v4/projects/${encodeURIComponent(repositoryId)}/repository/archive.tar.gz?sha=${encodeURIComponent(expectedCommit)}`;
-    const response = await this.request(path, signal);
-    if (!response.ok) {
-      throw new GitLabArchiveError('archive_unavailable', `GitLab archive 下载失败（HTTP ${response.status}）`);
+    // 大仓首次打 archive 包较慢（cloudlearning 35MB 实测曾超 180s），但产物按 sha 缓存：
+    // 客户端超时断开通常不取消服务端打包，重试会命中缓存或等到进行中的打包完成，故超时/网络错误重试；
+    // HTTP 错误（4xx/5xx）是确定性失败，不重试。
+    let lastError: unknown;
+    for (let attempt = 1; attempt <= ARCHIVE_DOWNLOAD_ATTEMPTS; attempt += 1) {
+      try {
+        const response = await this.request(path, signal);
+        if (!response.ok) {
+          throw new GitLabArchiveError('archive_unavailable', `GitLab archive 下载失败（HTTP ${response.status}）`);
+        }
+        const archive = new Uint8Array(await response.arrayBuffer());
+        if (archive.length === 0) throw new GitLabArchiveError('invalid_response', 'GitLab archive 为空');
+        return { commit, archive };
+      } catch (error) {
+        // HTTP 错误是确定性失败，不重试；外层取消也不重试
+        if (signal?.aborted) throw error;
+        if (error instanceof GitLabArchiveError && /HTTP \d+/.test(error.message)) throw error;
+        lastError = error;
+        if (attempt < ARCHIVE_DOWNLOAD_ATTEMPTS) {
+          integrationWarn('gitlab', 'archive download failed; retrying after delay', {
+            repositoryId, attempt, error: error instanceof Error ? error.message : String(error),
+          });
+          await sleep(this.retryDelayMs, signal);
+        }
+      }
     }
-    const archive = new Uint8Array(await response.arrayBuffer());
-    if (archive.length === 0) throw new GitLabArchiveError('invalid_response', 'GitLab archive 为空');
-    return { commit, archive };
+    throw lastError;
   }
 
   private async request(path: string, signal?: AbortSignal): Promise<Response> {
