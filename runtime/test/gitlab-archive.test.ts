@@ -142,3 +142,37 @@ test('archive 下载期间外层取消不重试', async () => {
   await assert.rejects(() => client.downloadArchive('group/app', COMMIT, controller.signal));
   assert.equal(archiveCalls, 1);
 });
+
+test('resolveBranch 解析分支 HEAD 并校验 commit 身份', async () => {
+  const client = new GitLabArchiveClient({
+    baseUrl: 'https://git.example.test', token: 'fixture',
+    fetchImpl: async (input) => {
+      const url = String(input);
+      assert.match(url, /repository\/branches\/master/);
+      return Response.json({ name: 'master', commit: { id: COMMIT, committed_date: '2026-11-30T01:00:00.000+08:00' } });
+    },
+  });
+  const commit = await client.resolveBranch('group/h5', 'master');
+  assert.equal(commit.id, COMMIT);
+  assert.equal(commit.committed_date, '2026-11-30T01:00:00.000+08:00');
+});
+
+test('resolveBranch 对 404 与畸形响应如实报错', async () => {
+  const notFound = new GitLabArchiveClient({
+    baseUrl: 'https://git.example.test', token: 'fixture',
+    fetchImpl: async () => new Response('not found', { status: 404 }),
+  });
+  await assert.rejects(
+    () => notFound.resolveBranch('group/h5', 'master'),
+    (error: unknown) => error instanceof GitLabArchiveError
+      && error.code === 'archive_unavailable' && error.message.includes('master'),
+  );
+  const malformed = new GitLabArchiveClient({
+    baseUrl: 'https://git.example.test', token: 'fixture',
+    fetchImpl: async () => Response.json({ name: 'master', commit: { id: 'master' } }),
+  });
+  await assert.rejects(
+    () => malformed.resolveBranch('group/h5', 'master'),
+    (error: unknown) => error instanceof GitLabArchiveError && error.code === 'invalid_response',
+  );
+});

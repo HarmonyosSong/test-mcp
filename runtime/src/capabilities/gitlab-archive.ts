@@ -148,6 +148,30 @@ export class GitLabArchiveClient {
     return { name: tag, commit: value.commit.id };
   }
 
+  /** 解析分支 HEAD commit（H5 仓滚动发布无 tag，绑定口径即分支 HEAD）。 */
+  public async resolveBranch(repositoryId: string, branch: string, signal?: AbortSignal): Promise<GitLabCommit> {
+    const response = await this.request(
+      `/api/v4/projects/${encodeURIComponent(repositoryId)}/repository/branches/${encodeURIComponent(branch)}`,
+      signal,
+    );
+    if (response.status === 404) {
+      throw new GitLabArchiveError('archive_unavailable', `GitLab 未找到分支 ${repositoryId}@${branch}`);
+    }
+    if (!response.ok) {
+      throw new GitLabArchiveError('archive_unavailable', `GitLab 分支查询失败（HTTP ${response.status}）`);
+    }
+    const value = await this.json(response, 'branch');
+    if (!isObject(value) || value.name !== branch || !isObject(value.commit)
+      || typeof value.commit.id !== 'string' || !COMMIT_PATTERN.test(value.commit.id)) {
+      throw new GitLabArchiveError('invalid_response', 'GitLab 分支响应缺少一致的 commit 身份');
+    }
+    return {
+      id: value.commit.id,
+      short_id: typeof value.commit.short_id === 'string' ? value.commit.short_id : value.commit.id.slice(0, 8),
+      committed_date: typeof value.commit.committed_date === 'string' ? value.commit.committed_date : null,
+    };
+  }
+
   public async downloadArchive(
     repositoryId: string,
     expectedCommit: string,
