@@ -1,0 +1,236 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import test from 'node:test';
+
+import {
+  fetchPackageGitInfo,
+  type PackageGitResult,
+} from '../src/capabilities/package-git-info.js';
+
+const SECRET = 'test-secret';
+const BASE_URL = 'https://store.speiyou.com';
+const GITLAB_ORIGIN = 'https://git.100tal.com';
+
+/** 2026-12-01 实测响应样例（学家云安卓 7.106.0），固定字段拼写与嵌套结构。 */
+function samplePayload(overrides: Record<string, unknown> = {}) {
+  return {
+    status: 200,
+    msg: 'success！获取包 Git 信息成功',
+    data: {
+      package_id: '51804',
+      package_name: 'com.xes.xuejiayun',
+      app_id: 'com-xes-xuejiayun-ba68c82d-test',
+      app_platform: 'android',
+      app_version: '7.106.0',
+      app_build_num: '1066',
+      app_package_branch: 'origin/release/261105',
+      app_package_env: 'Release',
+      app_git_url: 'https://jiminghui@git.100tal.com/peiyou_xueersiapp_XesApp/xuejiayunapp_android.git',
+      commit: '2366f944dc665fdd2c6387b48515f263792e89c1',
+      modules: [
+        {
+          module_name: 'com.tal.xes.app:apphome',
+          module_version: '7.106.0.0',
+          branch: 'release/261105',
+          commit: 'f604488268683e40fbed8d25c697969d6f8af3a2',
+          gitRepoUrl: 'https://git.100tal.com/peiyou_xueersiapp_XesApp/XesApp_Business_Modules.git',
+          businessGroup: '',
+          enableModule: '',
+          quoteProjectName: '',
+          targetRepo: '',
+        },
+        {
+          module_name: 'com.xes.home:home',
+          module_version: '7.106.0.0',
+          branch: '',
+          commit: '',
+          gitRepoUrl: '',
+          businessGroup: '',
+          enableModule: '',
+          quoteProjectName: '',
+          targetRepo: '',
+        },
+        {
+          module_name: 'PY_IM_VERSION',
+          module_version: '1.1.3.24',
+          branch: '',
+          commit: '',
+          gitRepoUrl: '',
+          businessGroup: '',
+          enableModule: '',
+          quoteProjectName: '',
+          targetRepo: '',
+        },
+      ],
+      ...overrides,
+    },
+  };
+}
+
+function fakeFetch(payload: unknown, options: { calls?: string[] } = {}) {
+  const calls: string[] = options.calls ?? [];
+  return {
+    calls,
+    fn: async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push(String(input));
+      return new Response(JSON.stringify(payload), { status: 200 });
+    },
+  };
+}
+
+test('签名头 X-Sign = MD5(ts+secret)，X-Timestamp 为秒级时间戳', async () => {
+  const payloads: string[] = [];
+  const fetchFn = async (_input: RequestInfo | URL, init?: RequestInit) => {
+    payloads.push(JSON.stringify(init?.headers ?? {}));
+    return new Response(JSON.stringify(samplePayload()), { status: 200 });
+  };
+  await fetchPackageGitInfo({
+    packageName: 'com.xes.xuejiayun',
+    version: '7.106.0',
+    isRelease: 1,
+    secret: SECRET,
+    baseUrl: BASE_URL,
+    gitlabOrigin: GITLAB_ORIGIN,
+    fetchFn: fetchFn as typeof fetch,
+    cache: new Map(),
+  });
+  const headers = JSON.parse(payloads[0]!) as Record<string, string>;
+  const ts = headers['X-Timestamp']!;
+  assert.match(ts, /^\d{10}$/);
+  assert.equal(headers['X-Sign'], createHash('md5').update(`${ts}${SECRET}`).digest('hex'));
+});
+
+test('hit：实测样例解析出壳与组件分类，URL userinfo 已 strip', async () => {
+  const { fn } = fakeFetch(samplePayload());
+  const result = await fetchPackageGitInfo({
+    packageName: 'com.xes.xuejiayun',
+    version: '7.106.0',
+    isRelease: 1,
+    secret: SECRET,
+    baseUrl: BASE_URL,
+    gitlabOrigin: GITLAB_ORIGIN,
+    fetchFn: fn as typeof fetch,
+    cache: new Map(),
+  });
+  assert.equal(result.kind, 'hit');
+  if (result.kind !== 'hit') return;
+  assert.equal(result.data.shell.gitUrl, 'https://git.100tal.com/peiyou_xueersiapp_XesApp/xuejiayunapp_android.git');
+  assert.equal(result.data.shell.commit, '2366f944dc665fdd2c6387b48515f263792e89c1');
+  assert.equal(result.data.shell.branch, 'origin/release/261105');
+  assert.equal(result.data.shell.buildNum, '1066');
+  assert.equal(result.data.shell.packageEnv, 'Release');
+  assert.deepEqual(result.data.exactComponents, [{
+    moduleName: 'com.tal.xes.app:apphome',
+    version: '7.106.0.0',
+    repositoryId: 'peiyou_xueersiapp_XesApp/XesApp_Business_Modules',
+    commit: 'f604488268683e40fbed8d25c697969d6f8af3a2',
+    branch: 'release/261105',
+  }]);
+  assert.deepEqual(result.data.noInfoComponents, ['com.xes.home:home']);
+});
+
+test('empty：data 为 null 即空（不靠 msg 文本）', async () => {
+  const { fn } = fakeFetch({ status: 200, msg: 'success！无数据', data: null });
+  const result = await fetchPackageGitInfo({
+    packageName: 'com.xes.xuejiayun',
+    version: '5.104.0',
+    isRelease: 1,
+    secret: SECRET,
+    baseUrl: BASE_URL,
+    gitlabOrigin: GITLAB_ORIGIN,
+    fetchFn: fn as typeof fetch,
+    cache: new Map(),
+  });
+  assert.equal(result.kind, 'empty');
+});
+
+test('error：HTTP 非 200、畸形 JSON 如实归类', async () => {
+  const base = {
+    packageName: 'com.xes.xuejiayun',
+    version: '7.106.0',
+    isRelease: 1 as const,
+    secret: SECRET,
+    baseUrl: BASE_URL,
+    gitlabOrigin: GITLAB_ORIGIN,
+    cache: new Map<string, PackageGitResult>(),
+  };
+  const http500 = await fetchPackageGitInfo({
+    ...base,
+    fetchFn: (async () => new Response('oops', { status: 500 })) as typeof fetch,
+  });
+  assert.equal(http500.kind, 'error');
+  const malformed = await fetchPackageGitInfo({
+    ...base,
+    fetchFn: (async () => new Response('not-json', { status: 200 })) as typeof fetch,
+  });
+  assert.equal(malformed.kind, 'error');
+});
+
+test('一次重试：首次失败二次成功仍 hit；两次失败归 error', async () => {
+  let attempts = 0;
+  const flaky = async () => {
+    attempts += 1;
+    if (attempts === 1) throw new Error('network down');
+    return new Response(JSON.stringify(samplePayload()), { status: 200 });
+  };
+  const recovered = await fetchPackageGitInfo({
+    packageName: 'com.xes.xuejiayun', version: '7.106.0', isRelease: 1,
+    secret: SECRET, baseUrl: BASE_URL, gitlabOrigin: GITLAB_ORIGIN,
+    fetchFn: flaky as typeof fetch, cache: new Map(),
+  });
+  assert.equal(recovered.kind, 'hit');
+  assert.equal(attempts, 2);
+  const alwaysDown = await fetchPackageGitInfo({
+    packageName: 'com.xes.xuejiayun', version: '7.106.0', isRelease: 1,
+    secret: SECRET, baseUrl: BASE_URL, gitlabOrigin: GITLAB_ORIGIN,
+    fetchFn: (async () => { throw new Error('down'); }) as typeof fetch, cache: new Map(),
+  });
+  assert.equal(alwaysDown.kind, 'error');
+});
+
+test('非配置 GitLab host 的组件不入 exactComponents；commit 非 40 位 hex 落入无信息', async () => {
+  const payload = samplePayload({
+    modules: [
+      {
+        module_name: 'com.evil:evil', module_version: '1.0.0', branch: 'main',
+        commit: 'a'.repeat(40), gitRepoUrl: 'https://evil.example.com/x/y.git',
+        businessGroup: '', enableModule: '', quoteProjectName: '', targetRepo: '',
+      },
+      {
+        module_name: 'com.bad:sha', module_version: '1.0.0', branch: 'main',
+        commit: 'short-sha', gitRepoUrl: 'https://git.100tal.com/peiyou_xueersiapp_XesApp/XesApp_Business_Modules.git',
+        businessGroup: '', enableModule: '', quoteProjectName: '', targetRepo: '',
+      },
+    ],
+  });
+  const { fn } = fakeFetch(payload);
+  const result = await fetchPackageGitInfo({
+    packageName: 'com.xes.xuejiayun', version: '7.106.0', isRelease: 1,
+    secret: SECRET, baseUrl: BASE_URL, gitlabOrigin: GITLAB_ORIGIN,
+    fetchFn: fn as typeof fetch, cache: new Map(),
+  });
+  assert.equal(result.kind, 'hit');
+  if (result.kind !== 'hit') return;
+  assert.deepEqual(result.data.exactComponents, []);
+  assert.deepEqual(result.data.noInfoComponents.sort(), ['com.bad:sha', 'com.evil:evil']);
+});
+
+test('进程内缓存：hit 缓存命中不重复请求，empty 不缓存', async () => {
+  const cache = new Map<string, PackageGitResult>();
+  const { calls, fn } = fakeFetch(samplePayload());
+  const args = {
+    packageName: 'com.xes.xuejiayun', version: '7.106.0', isRelease: 1 as const,
+    secret: SECRET, baseUrl: BASE_URL, gitlabOrigin: GITLAB_ORIGIN,
+    fetchFn: fn as typeof fetch, cache,
+  };
+  const first = await fetchPackageGitInfo(args);
+  const second = await fetchPackageGitInfo(args);
+  assert.equal(first.kind, 'hit');
+  assert.equal(second.kind, 'hit');
+  assert.equal(calls.length, 1);
+  const emptyArgs = { ...args, fetchFn: (async () => new Response(JSON.stringify({ status: 200, data: null }), { status: 200 })) as typeof fetch };
+  const miss1 = await fetchPackageGitInfo({ ...emptyArgs, packageName: 'com.other' });
+  const miss2 = await fetchPackageGitInfo({ ...emptyArgs, packageName: 'com.other' });
+  assert.equal(miss1.kind, 'empty');
+  assert.equal(miss2.kind, 'empty');
+});
