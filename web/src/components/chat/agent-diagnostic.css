@@ -1,0 +1,372 @@
+.chat-thread-main {
+  container-name: chat-main;
+  container-type: inline-size;
+}
+
+.chat-trace-toggle {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.agent-diagnostic-status {
+  --core-state: var(--sun-deep);
+  flex: 0 0 auto;
+  --core-bright: var(--sun);
+  --core-soft: var(--sun-tint);
+  display: grid;
+  grid-template-columns: minmax(210px, 0.78fr) minmax(390px, 1.22fr);
+  align-items: center;
+  gap: 20px;
+  min-height: 72px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink-soft);
+}
+
+.agent-state-waiting {
+  --core-state: var(--amber-ink);
+  --core-bright: var(--amber);
+  --core-soft: var(--amber-soft);
+}
+
+.agent-state-success {
+  --core-state: var(--green);
+  --core-bright: var(--green);
+  --core-soft: var(--green-soft);
+}
+
+.agent-state-error {
+  --core-state: var(--red);
+  --core-bright: var(--red);
+  --core-soft: var(--red-soft);
+}
+
+[data-theme='dark'] .agent-diagnostic-status:not(.agent-state-success):not(.agent-state-error):not(.agent-state-waiting) {
+  --core-state: var(--ink);
+  --core-bright: var(--ink);
+  --core-soft: var(--accent-soft);
+}
+
+.agent-status-primary {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.agent-status-copy {
+  min-width: 0;
+}
+
+.agent-status-kicker {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--muted-light);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 1.5px;
+  line-height: 1.2;
+}
+
+.agent-status-text {
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.decode-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* AI 状态核心：DOM + CSS，无额外渲染依赖。 */
+.agent-status-core {
+  position: relative;
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  place-items: center;
+  color: var(--core-state);
+}
+
+.agent-core-body {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--core-state) 48%, var(--border));
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 0 0 5px var(--core-soft);
+  transition: color 180ms ease-out, border-color 180ms ease-out, box-shadow 180ms ease-out;
+}
+
+.agent-core-orbit {
+  position: absolute;
+  z-index: 1;
+  inset: 1px;
+  border: 1px dashed color-mix(in srgb, var(--core-state) 42%, transparent);
+  border-radius: 50%;
+}
+
+.agent-core-orbit i {
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--core-bright);
+  box-shadow: 0 0 7px var(--core-state);
+}
+
+.agent-core-orbit i:nth-child(2) {
+  top: auto;
+  right: 1px;
+  bottom: 5px;
+  left: auto;
+  width: 3px;
+  height: 3px;
+  opacity: 0.65;
+}
+
+.agent-core-orbit i:nth-child(3) {
+  top: 7px;
+  right: auto;
+  bottom: auto;
+  left: 1px;
+  width: 2px;
+  height: 2px;
+  opacity: 0.45;
+}
+
+.agent-core-ripple {
+  position: absolute;
+  inset: 4px;
+  border: 1px solid var(--core-state);
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.agent-core-idle .agent-core-body {
+  animation: agent-core-breathe 3.6s ease-in-out infinite;
+}
+
+.agent-core-thinking .agent-core-orbit {
+  animation: agent-core-spin 2.8s linear infinite;
+}
+
+.agent-core-thinking .agent-core-body,
+.agent-core-evidence .agent-core-body,
+.agent-core-waiting .agent-core-body {
+  animation: agent-core-breathe 1.8s ease-in-out infinite;
+}
+
+.agent-core-tool .agent-core-orbit {
+  animation: agent-core-spin 0.95s linear infinite;
+}
+
+.agent-core-tool .agent-core-orbit i {
+  animation: agent-particle-pulse 0.95s ease-in-out infinite alternate;
+}
+
+.agent-core-evidence .agent-core-orbit,
+.agent-core-waiting .agent-core-orbit {
+  animation: agent-core-spin 5s linear infinite reverse;
+}
+
+.agent-core-success .agent-core-ripple {
+  animation: agent-success-ripple 1.2s ease-out both;
+}
+
+.agent-core-success .agent-core-body {
+  background: var(--green-soft);
+}
+
+.agent-core-error .agent-core-body {
+  background: var(--red-soft);
+  animation: agent-error-shake 240ms ease-out 2;
+}
+
+@keyframes agent-core-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes agent-core-breathe {
+  50% { transform: scale(1.06); opacity: 0.82; }
+}
+
+@keyframes agent-particle-pulse {
+  to { transform: scale(1.8); opacity: 0.45; }
+}
+
+@keyframes agent-success-ripple {
+  0% { transform: scale(0.8); opacity: 0.65; }
+  100% { transform: scale(1.75); opacity: 0; }
+}
+
+@keyframes agent-error-shake {
+  25% { transform: translateX(-2px); }
+  75% { transform: translateX(2px); }
+}
+
+/* 五段证据链：细线 + 节点，流光仅经过已经到达的路径。 */
+.evidence-chain {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.evidence-node {
+  position: relative;
+  display: flex;
+  min-width: 48px;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted-light);
+  font-size: 10px;
+  line-height: 14px;
+  white-space: nowrap;
+}
+
+.evidence-node:last-child {
+  flex: 0 0 48px;
+}
+
+.evidence-node-icon {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  transition: color 180ms ease-out, border-color 180ms ease-out, background 180ms ease-out, transform 180ms ease-out;
+}
+
+.evidence-node.complete {
+  color: var(--ink-soft);
+}
+
+.evidence-node.complete .evidence-node-icon {
+  border-color: color-mix(in srgb, var(--core-state) 55%, var(--border));
+  background: var(--core-soft);
+  color: var(--core-state);
+}
+
+.evidence-node.active {
+  color: var(--core-state);
+  font-weight: 650;
+}
+
+.evidence-node.active .evidence-node-icon {
+  border-color: var(--core-state);
+  background: var(--core-soft);
+  box-shadow: 0 0 0 4px var(--core-soft);
+  color: var(--core-state);
+  transform: translateY(-1px);
+}
+
+.evidence-node.failed,
+.evidence-node.failed .evidence-node-icon {
+  color: var(--red);
+}
+
+.evidence-connector {
+  position: absolute;
+  z-index: 0;
+  top: 11px;
+  left: calc(50% + 16px);
+  width: calc(100% - 32px);
+  height: 2px;
+  overflow: hidden;
+  background: var(--border);
+}
+
+.evidence-connector-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--core-state);
+  opacity: 0.48;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 240ms ease-out;
+}
+
+.evidence-connector.complete .evidence-connector-fill {
+  transform: scaleX(1);
+}
+
+.evidence-connector-pulse {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--core-bright), transparent);
+  opacity: 0;
+  transform: translateX(-100%);
+}
+
+.evidence-connector.flowing .evidence-connector-pulse {
+  opacity: 0.9;
+  animation: evidence-flow 1.8s ease-in-out infinite;
+}
+
+@keyframes evidence-flow {
+  to { transform: translateX(100%); }
+}
+
+@container chat-main (max-width: 690px) {
+  .agent-diagnostic-status {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding-top: 10px;
+    padding-bottom: 12px;
+  }
+
+  .agent-status-primary {
+    justify-content: center;
+  }
+
+  .agent-status-copy {
+    max-width: min(420px, calc(100% - 54px));
+  }
+}
+
+@media (max-width: 480px) {
+  .agent-diagnostic-status {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .evidence-node-label {
+    font-size: 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-status-core *,
+  .evidence-connector-pulse {
+    animation: none !important;
+  }
+
+  .evidence-connector.flowing .evidence-connector-pulse {
+    opacity: 0;
+  }
+}

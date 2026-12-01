@@ -18,6 +18,7 @@ import type {
   ModelStatus,
 } from '../../types';
 import { PenguinHarnessPanel } from './AiTracePanel';
+import { AgentDiagnosticStatus } from './AgentDiagnosticStatus';
 import { PixelOrb } from '../PixelOrb';
 import { ChatComposer } from './ChatComposer';
 import { MarkdownContent } from './MarkdownContent';
@@ -462,19 +463,12 @@ export function ChatThread({
           </button>
         </header>
 
-        {progress && (
-          <div className="investigation-progress investigation-progress-active" role="status">
-            <LoaderCircle className="spin" size={15} aria-hidden="true" />
-            <span>{progress.text}</span>
-          </div>
-        )}
-
-        {followupPending && !progress && (
-          <div className="investigation-progress investigation-progress-waiting" role="status">
-            <LoaderCircle className="spin" size={15} aria-hidden="true" />
-            <span>服务端协查进行中，结果出来后会自动同步到本会话，无需重复提问。</span>
-          </div>
-        )}
+        <AgentDiagnosticStatus
+          messages={conversation.messages}
+          sending={sending}
+          progressText={progress?.text}
+          followupPending={followupPending}
+        />
 
         <div className="chat-messages scroll-region">
           {conversation.messages.length === 0 ? (
