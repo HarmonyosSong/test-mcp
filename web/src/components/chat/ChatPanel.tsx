@@ -1,6 +1,7 @@
-import { MessageSquare, Plus, Trash2 } from 'lucide-react';
+import { FolderGit2, MessageSquare, Plus, Trash2 } from 'lucide-react';
 import { formatDate } from '../../format';
 import type { ChatConversationSummary } from '../../types';
+import './chat-card.css';
 
 interface ChatPanelProps {
   summaries: ChatConversationSummary[];
@@ -36,15 +37,20 @@ export function ChatPanel({ summaries, activeId, onSelect, onCreate, onDelete }:
                 <span className="case-card-topline">
                   <span className="chat-card-title">
                     <MessageSquare size={13} aria-hidden="true" />
-                    <strong>{item.title}</strong>
-                    {item.channel === 'yach_im' && <span className="chat-channel-badge">知音楼</span>}
+                    <strong title={item.title}>{item.title}</strong>
                   </span>
-                  <span className="case-date">{formatDate(item.updated_at)}</span>
+                  {item.channel === 'yach_im' && <span className="chat-channel-badge">知音楼</span>}
                 </span>
                 <span className="case-card-meta">
-                  <span>{item.message_count} 条消息</span>
-                  {item.repository_name && <span>{item.repository_name}</span>}
+                  <span className="case-date">{formatDate(item.updated_at)}</span>
+                  <span className="chat-card-count">{item.message_count} 条消息</span>
                 </span>
+                {item.repository_name && (
+                  <span className="chat-card-repository" title={item.repository_name}>
+                    <FolderGit2 size={12} aria-hidden="true" />
+                    <span>{item.repository_name}</span>
+                  </span>
+                )}
               </button>
               <button
                 type="button"
