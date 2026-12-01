@@ -37,13 +37,17 @@ export function createPrepareH5SourceTool(options: {
       '问题涉及 App 内 H5 页面时，把对应 H5 前端仓源码挂进当前诊断工作区（h5/<app>/ 目录），' +
       '与 App 侧 JSBridge 实现两端对照。' +
       '路由：english_book=英语绘本/绘本听书（云学习公共业务库 cloud_learning_h5）；' +
-      'grinding_ear=磨耳朵 C 端；app_h5=通用答题 H5（新任务答题/个性化作业）。' +
-      '口径：三仓均为 master 滚动发布（无版本对齐），挂载取分支 HEAD 快照，返回提交时间——' +
+      'grinding_ear=磨耳朵 C 端；app_h5=通用答题 H5（新任务答题/个性化作业）；' +
+      'oral_island=口语岛；learn_word=认字识字；dress_up_mall=换装商城（彼芯/素养虚拟商城）；ai_chat=小思AI（AI 聊天，亦称蛋君）。' +
+      '口径：各仓均为滚动发布（无版本对齐），挂载取分支 HEAD 快照，返回提交时间——' +
       '按用户问题发生时间核对是否近似现场，结论按「近似现场」表述，不得当作精确现场版本。',
     inputSchema: z.object({
-      app: z.enum(['english_book', 'grinding_ear', 'app_h5']).describe(
-        'H5 应用 key：english_book（英语绘本/绘本听书）/ grinding_ear（磨耳朵）/ app_h5（通用答题、任务答题、个性化作业）',
-      ),
+      app: z
+        .enum(['english_book', 'grinding_ear', 'app_h5', 'oral_island', 'learn_word', 'dress_up_mall', 'ai_chat'])
+        .describe(
+          'H5 应用 key：english_book（英语绘本/绘本听书）/ grinding_ear（磨耳朵）/ app_h5（通用答题、任务答题、个性化作业）' +
+            '/ oral_island（口语岛）/ learn_word（认字识字）/ dress_up_mall（换装商城、虚拟商城）/ ai_chat（小思AI、AI 聊天、蛋君）',
+        ),
     }),
     execute: async (args) => {
       abortSignal?.throwIfAborted();
