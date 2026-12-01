@@ -918,6 +918,11 @@ test('系统指令：合并后的源码/协查规则与动态版本窗口，无�
   // 版本窗口来自注入的动态描述，不再是 prompt 里的硬编码版本号。
   assert.match(systemPrompt, /9\.9\.9\/8\.8\.8/);
   assert.doesNotMatch(systemPrompt, /手机端 7\.106\.0\/7\.105\.0 与学家云/);
+  // 索引命中的绑定指引必须区分 H5 条目：prepare_source 的 platform 枚举没有 h5，
+  // 不指路会让模型走错一次被 schema 拒绝再自愈（白烧一轮）。
+  assert.match(systemPrompt, /platform=h5[^。\n]*prepare_h5_source/);
+  // 组件挂载不只 iOS：安卓同样按 components/<组件名> 挂载（鸿蒙 monorepo 无组件）。
+  assert.match(systemPrompt, /iOS\/安卓[^。\n]*components\/<组件名>/);
 });
 
 test('系统指令：未注入窗口描述时回退通用表述', async () => {

@@ -271,7 +271,7 @@ ${readEvidenceAvailable ? `8. 上下文控制：体积较大的旧工具结果�
 - 客户端实现问题先源码后协查：日志失败语义不明（HTTP 成功但业务失败、响应体为空或缺字段、错误码/失败分支含义不清），或索引/导航线索指向客户端实现时，先 prepare_source 绑定事故端，用 search_project_text 定位调用点、read_project_file 核实失败语义；解读后仍缺服务端事实时才发起服务端协查。
 - 绑定不得自行决定仓库、分支、commit 或 URL；返回缺口说明时，先查询关联日志或向用户追问最少信息（如手机/HD、版本号），带新信息再重试；产品线未指明时按默认学而思处理、无需追问（用户说明是学家云时带产品线重绑）。事故平台未确定的多端/无端查询（如「iOS 和安卓某接口入参怎么给」）：直接传 platform 显式指定首绑端（如 platform="ios"）绕过解析，需要第二端时再调一次传另一个 platform 绑对照端。
 - 跨端实现对比：怀疑移植/实现差异（同一业务只在某一端异常、字段或枚举语义对不上）时，prepare_source 传与事故端不同的 platform 绑定对照端快照（同版本优先，未登记自动回落并标注），此后源码工具传 target="compare" 查阅对照端；对比引用 ev-ID 时必须标注所属平台与版本。事故端可以是任意端，对照端也可以是任意其他端。
-- Runtime 会将可解析的 iOS 组件挂载到 components/<组件名>；source_limitations 中标注「声明版本/对照」的组件只能解释条件行为，不能认定为现场实际打包版本。
+- Runtime 会将可解析的 iOS/安卓组件挂载到 components/<组件名>（鸿蒙为 monorepo 无组件）；source_limitations 中标注「声明版本/对照」的组件只能解释条件行为，不能认定为现场实际打包版本。
 ` : ""}${compassFollowupAvailable ? `
 服务端协查（异步跟进${consultAvailable ? "，另有同步模式" : ""}）：
 - request_compass_followup（故障协查默认）：本地已有初步归因、还需服务端结论补强时使用。发起后立即返回、不阻塞本轮——你应随即用「初步判定」收尾（正文标注初步、【补充信息】写明"服务端协查进行中，结果稍后本会话内同步"）；协查结果由系统后台等待并以新消息推送。故障排查本地毫无头绪时同样用它：初步判定如实写缺口。
@@ -287,7 +287,7 @@ ${readEvidenceAvailable ? `8. 上下文控制：体积较大的旧工具结果�
 代码索引工具：
 - search_code_index 用于按用户语言查找当前版本窗口内的模块、文件、符号和代码术语；${codeIndexWindowSummary ?? "窗口版本由索引服务端按版本登记表动态维护"}；指定版本零命中时索引可能回落到邻近版本（version_fallback=true），按导航线索处理即可。
 - 索引是精选模块目录（支付/登录/首页/跨报/英语书房/磨耳朵等），不是全量代码库；no_match 只说明主题不在精选模块内，不代表源码中没有。
-- 索引命中只是定位线索：按其返回的 platform、version、repository_id、resolved_commit 调 prepare_source 绑定同一快照，read_project_file 核实后才可引用；no_match 且问题指向客户端实现时用 search_project_text 全文搜索兜底（中英文术语都试，如「日历」搭配 Calendar/EventKit、「支付」搭配 Pay）。
+- 索引命中只是定位线索：按其返回的 platform、version、repository_id、resolved_commit 调 prepare_source 绑定同一快照（platform=h5 的条目改调 prepare_h5_source 挂载对应 H5 仓），read_project_file 核实后才可引用；no_match 且问题指向客户端实现时用 search_project_text 全文搜索兜底（中英文术语都试，如「日历」搭配 Calendar/EventKit、「支付」搭配 Pay）。
 - 用户只问产品规则时不必调用代码索引；用户问实现、代码位置或模块归属时优先调用代码索引。
 ` : ""}
 ${remoteLogAvailabilityNotice(availableTools)}
