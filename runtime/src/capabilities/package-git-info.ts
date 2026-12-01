@@ -68,8 +68,6 @@ function parseData(payload: unknown, gitlabOrigin: string): PackageGitData | nul
     const module = item as Record<string, unknown>;
     const moduleName = String(module.module_name ?? '');
     if (!moduleName) continue;
-    // 合成标记条目（PY_IM_VERSION 等，无冒号）不参与任何集合与覆盖率分母。
-    if (!moduleName.includes(':')) continue;
     const commit = String(module.commit ?? '');
     const gitRepoUrl = String(module.gitRepoUrl ?? '');
     let repositoryId = '';
@@ -80,6 +78,8 @@ function parseData(payload: unknown, gitlabOrigin: string): PackageGitData | nul
       repositoryId = '';
     }
     if (COMMIT_SHA.test(commit) && repositoryId) {
+      // 带有效 git 信息一律是真实组件：安卓 module_name 是 group:artifact 带冒号，
+      // iOS 是 Pod 名无冒号（实测 cloudlearn 42 modules 全无冒号、31 个带 git），不能按冒号剔除。
       exactComponents.push({
         moduleName,
         version: String(module.module_version ?? ''),
@@ -87,9 +87,11 @@ function parseData(payload: unknown, gitlabOrigin: string): PackageGitData | nul
         commit,
         branch: String(module.branch ?? ''),
       });
-    } else {
+    } else if (moduleName.includes(':')) {
+      // 带冒号但无有效 git 信息：安卓形态真实组件但平台未录入，计入 noInfo 分母。
       noInfoComponents.push(moduleName);
     }
+    // 无冒号且无有效 git 信息：合成标记（PY_IM_VERSION 型）或 iOS 三方/本地路径 Pod，剔除不进任何集合与分母。
   }
   return { shell, exactComponents, noInfoComponents };
 }

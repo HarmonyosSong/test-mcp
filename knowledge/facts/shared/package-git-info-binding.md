@@ -28,7 +28,11 @@ aliases:
 `version`、`isRelease=1`，签名 `MD5(X-Timestamp + secret)` 放 `X-Sign` 头（secret 在项目 `.env` 的
 `HARMONY_AGENT_PACKAGE_GIT_SECRET`，不进 git）。命中判定只认 `data` 非 null，不看 msg 文本；
 `data: null` = 未录入（empty）。响应含壳的 `app_git_url`/`commit`/`app_package_branch`/`app_build_num`
-与 `modules[]`（`module_name` 形如 `group:artifact`，无冒号的是合成标记条目，剔除不计入覆盖率分母）。
+与 `modules[]`。`module_name` 形态按端不同：**安卓是 `group:artifact` 带冒号，iOS 是 Pod 名
+无冒号**（实测 com.xes.cloudlearn@7.106.0：42 modules 全无冒号、31 个带 git 信息）。
+合成标记剔除判定（`PY_IM_VERSION` 型）：带有效 gitRepoUrl+commit 一律是真实组件；否则有冒号
+进 noInfo 集合（平台未录入的安卓组件），无冒号剔除（合成标记、iOS 三方/本地路径 Pod）。
+**不能按有无冒号剔除**——那会误杀全部 iOS 组件（2026-12-01 修复的线上 bug）。
 实现见 `runtime/src/capabilities/package-git-info.ts` 的 `fetchPackageGitInfo`。
 
 ## 包名矩阵（登记表 runtime/contracts/app-packages.yaml，12 组合）

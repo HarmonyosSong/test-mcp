@@ -82,8 +82,11 @@ code-index 构建输出统计）：
    达标。删链门槛仅剩：活跃例外清单（ahome/subjectivequestion）经实测迁移或确认
    仍活 → settings.gradle/Podfile 解析链、tag 反查、dist 回填可删，兜底链仅保留
    例外清单条目（届时重新评估是否还需要）。
-   分母口径：只含含 `:` 的真实组件条目，剔除 `PY_IM_VERSION` 类合成标记（判定
-   规则：module_name 不含 `:` 即为合成条目）。
+   分母口径：**带有效 git 信息一律计入**（exact）；其余有冒号的进 noInfo（安卓平台未录入
+   组件），无冒号的剔除（`PY_IM_VERSION` 类合成标记、iOS 三方/本地路径 Pod）。
+   **不能按有无冒号判定合成条目**——安卓 module_name 是 `group:artifact` 带冒号，iOS 是
+   Pod 名无冒号（2026-12-01 实测 cloudlearn 42 modules 全无冒号、31 带 git），按冒号剔除
+   会误杀全部 iOS 组件（该 bug 已在线上复现并修复）。
 3. dist-index 的「版本发现」职能（哪些版本存在）不在接口能力内，保留不受删链影响。
 
 ## 目标
@@ -112,7 +115,9 @@ code-index 构建输出统计）：
 - `app_git_url` 带打包人账号前缀（`https://jiminghui@...`）——解析时 strip userinfo
   归一化，且只信任配置内 GitLab host（复用 ios-components 的 `gitlabRepository()`
   校验思路）
-- modules 含合成标记条目（`PY_IM_VERSION` 等，无 `:` 且 git 字段恒空）；
+- modules 含合成标记条目（`PY_IM_VERSION` 等）：无 `:` 且 git 字段恒空；iOS 三方/本地路径
+  Pod 同样无 `:` 无 git 信息，两者一并剔除不进覆盖率分母。判定按「有无有效 git 信息 +
+  有无冒号」组合，不按冒号一刀切（iOS Pod 名全部无冒号）；
   `businessGroup`/`enableModule`/`quoteProjectName`/`targetRepo` 四字段当前为空（预留）
 - 限流未知——客户端保守设计（15s 超时 + 一次重试）；code-index 批量构建持久缓存；
   运行时低频实时调用（见运行时缓存节）

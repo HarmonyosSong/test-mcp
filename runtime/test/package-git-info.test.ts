@@ -193,6 +193,56 @@ test('一次重试：首次失败二次成功仍 hit；两次失败归 error', a
   assert.equal(alwaysDown.kind, 'error');
 });
 
+test('iOS Pod 形态：module_name 无冒号但带有效 git 信息归 exactComponents，无 git 信息的无冒号条目剔除', async () => {
+  // 2026-12-01 实测 com.xes.cloudlearn@7.106.0：42 modules 全部无冒号（Pod 名形态），31 个带 git 信息。
+  // 判定不能按冒号区分合成标记——带有效 git 信息一律是真实组件；
+  // 无冒号且无 git 信息的（PY_IM_VERSION 型合成标记、iOS 三方/本地路径 Pod）剔除不进 noInfo 分母。
+  const payload = samplePayload({
+    modules: [
+      {
+        module_name: 'XesAppCategory', module_version: '5.106.0', branch: 'release/261105',
+        commit: 'fd30da59' + '0'.repeat(32),
+        gitRepoUrl: 'https://git.100tal.com/peiyou_xueersiapp_cloudlearning/XesAppCategory.git',
+        businessGroup: '', enableModule: '', quoteProjectName: '', targetRepo: '',
+      },
+      {
+        // iOS 无 git 信息的无冒号条目：剔除（不进 exact 也不进 noInfo）
+        module_name: 'CloudLearning_LocalPod', module_version: '5.106.0', branch: '',
+        commit: '', gitRepoUrl: '',
+        businessGroup: '', enableModule: '', quoteProjectName: '', targetRepo: '',
+      },
+      {
+        // 安卓合成标记：同样剔除
+        module_name: 'PY_IM_VERSION', module_version: '1.1.3.24', branch: '',
+        commit: '', gitRepoUrl: '',
+        businessGroup: '', enableModule: '', quoteProjectName: '', targetRepo: '',
+      },
+      {
+        // 安卓形态真实组件但平台未录入 git：仍进 noInfo
+        module_name: 'com.xes.home:home', module_version: '7.106.0.0', branch: '',
+        commit: '', gitRepoUrl: '',
+        businessGroup: '', enableModule: '', quoteProjectName: '', targetRepo: '',
+      },
+    ],
+  });
+  const { fn } = fakeFetch(payload);
+  const result = await fetchPackageGitInfo({
+    packageName: 'com.xes.cloudlearn', version: '7.106.0', isRelease: 1,
+    secret: SECRET, baseUrl: BASE_URL, gitlabOrigin: GITLAB_ORIGIN,
+    fetchFn: fn as typeof fetch, cache: new Map(),
+  });
+  assert.equal(result.kind, 'hit');
+  if (result.kind !== 'hit') return;
+  assert.deepEqual(result.data.exactComponents, [{
+    moduleName: 'XesAppCategory',
+    version: '5.106.0',
+    repositoryId: 'peiyou_xueersiapp_cloudlearning/XesAppCategory',
+    commit: 'fd30da59' + '0'.repeat(32),
+    branch: 'release/261105',
+  }]);
+  assert.deepEqual(result.data.noInfoComponents, ['com.xes.home:home']);
+});
+
 test('非配置 GitLab host 的组件不入 exactComponents；commit 非 40 位 hex 落入无信息', async () => {
   const payload = samplePayload({
     modules: [

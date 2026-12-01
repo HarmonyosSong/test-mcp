@@ -200,6 +200,93 @@ CHECKOUT OPTIONS:
   });
 });
 
+test('iOS 三分：接口 repo id 与推断 id namespace 不同时按 Pod 名归一化跳过，不误报「未挂载」', async () => {
+  // 真实形态（2026-12-01 实测）：接口 gitRepoUrl 归一化 peiyou_xueersiapp_cloudlearning/XesAppCategory，
+  // Podfile 推断经 ios-components.yaml 映射为 peiyou_xueersiapp_XesAppModuleiOS/XesAppCategoryCode——
+  // repo id 精确匹配必然失效，须按 Pod 名（mount_path basename）匹配接口集合的仓名。
+  const podfile = `
+pod 'XesAppCategory', :git => 'https://git.example.test/peiyou_xueersiapp_XesAppModuleiOS/XesAppCategoryCode.git'
+`;
+  const lockfile = `
+PODS:
+  - XesAppCategory (5.106.0)
+DEPENDENCIES:
+  - XesAppCategory
+EXTERNAL SOURCES:
+  XesAppCategory:
+    :git: https://git.example.test/peiyou_xueersiapp_XesAppModuleiOS/XesAppCategoryCode.git
+CHECKOUT OPTIONS:
+  XesAppCategory:
+    :git: https://git.example.test/peiyou_xueersiapp_XesAppModuleiOS/XesAppCategoryCode.git
+    :tag: 5.106.0
+`;
+  await fixture({
+    'Podfile': podfile,
+    'Podfile.lock': lockfile,
+    'contracts/ios-components.yaml': 'rules: []\n',
+  }, async ({ workspace, contractsDir }) => {
+    const client = mockClient({ '5.106.0': [{ name: '5.106.0', commit: SHA_POD }] });
+    const result = await resolvePlatformComponents({
+      platform: 'ios',
+      shellWorkspacePath: workspace,
+      selectionRepositories: [
+        SHELL,
+        { repository_id: 'peiyou_xueersiapp_cloudlearning/XesAppCategory', role: 'component', mount_path: 'components/XesAppCategory', ref: 'release/261105', expected_commit: SHA_IF },
+      ],
+      client,
+      gitlabBaseUrl: 'https://git.example.test',
+      contractsDir,
+      packageExactRepoIds: new Set(['peiyou_xueersiapp_cloudlearning/XesAppCategory']),
+    });
+    const ids = result.componentRepositories.map((repo) => repo.repository_id);
+    assert.deepEqual(ids, ['peiyou_xueersiapp_cloudlearning/XesAppCategory'], '推断同 Pod 组件应跳过，接口组件保留');
+    const text = result.limitations.join('\n');
+    assert.equal(/未挂载：XesAppCategory/.test(text), false, 'Pod 名命中接口集合的推断组件不得误报「未挂载」');
+    assert.match(text, /commit 来自分发平台打包记录/);
+  });
+});
+
+test('接口 hit 但零精确组件（空集合）：推断组件丢弃且丢弃行不被门控吞掉', async () => {
+  // 空集合 truthy：分类执行（推断组件全部丢弃），文案门控必须与分类条件一致——
+  // 否则就是 iOS 绑定「零挂载无日志」的静默全丢弃 bug 形态。
+  const podfile = `
+pod 'GhostPod', :git => 'https://git.example.test/group/GhostPod.git'
+`;
+  const lockfile = `
+PODS:
+  - GhostPod (5.106.0)
+DEPENDENCIES:
+  - GhostPod
+EXTERNAL SOURCES:
+  GhostPod:
+    :git: https://git.example.test/group/GhostPod.git
+CHECKOUT OPTIONS:
+  GhostPod:
+    :git: https://git.example.test/group/GhostPod.git
+    :tag: 5.106.0
+`;
+  await fixture({
+    'Podfile': podfile,
+    'Podfile.lock': lockfile,
+    'contracts/ios-components.yaml': 'rules: []\n',
+  }, async ({ workspace, contractsDir }) => {
+    const client = mockClient({ '5.106.0': [{ name: '5.106.0', commit: SHA_POD }] });
+    const result = await resolvePlatformComponents({
+      platform: 'ios',
+      shellWorkspacePath: workspace,
+      selectionRepositories: [SHELL],
+      client,
+      gitlabBaseUrl: 'https://git.example.test',
+      contractsDir,
+      packageExactRepoIds: new Set(),
+    });
+    assert.deepEqual(result.componentRepositories, [], '空集合下推断组件全部丢弃');
+    const text = result.limitations.join('\n');
+    assert.match(text, /不在打包记录 git 清单内（平台未录入或已废弃），未挂载：GhostPod/);
+    assert.equal(/commit 来自分发平台打包记录/.test(text), false, '零精确组件时不输出 provenance 行');
+  });
+});
+
 test('packageExactRepoIdsOf：接口 hit 提取组件集合，非接口来源返回 undefined', () => {
   const hitSelection = {
     entry: { platform: 'android' as const, product_line: 'xuejiayun' as const, form_factor: 'phone' as const, version: '7.106.0', builds: [] },

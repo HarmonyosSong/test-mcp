@@ -61,12 +61,19 @@ export async function resolvePlatformComponents(options: {
         signal: options.signal,
       });
       limitations.push(...components.limitations);
+      // 接口 repo id 与 Podfile 推断 id 形态不同（接口 gitRepoUrl 归一化
+      // peiyou_xueersiapp_cloudlearning/XesAppCategory，推断经 ios-components.yaml 映射为
+      // peiyou_xueersiapp_XesAppModuleiOS/XesAppCategoryCode）——repo id 精确匹配必然失效，
+      // 补 Pod 名（mount_path basename）与接口仓名集合的归一化匹配。
+      const exactRepoNames = options.packageExactRepoIds
+        ? new Set([...options.packageExactRepoIds].map((id) => id.split('/').pop()!))
+        : undefined;
       // Explicit registry mappings take precedence over inferred dependencies.
       for (const component of components.repositories) {
         if (options.packageExactRepoIds) {
-          // 接口已注入同仓组件：跳过推断结果，防同仓双 commit。
-          if (options.packageExactRepoIds.has(component.repository_id)) continue;
           const pod = (component.mount_path ?? '').split('/').pop()!;
+          // 接口已注入同仓/同 Pod 组件：跳过推断结果，防双挂与误导「未挂载」文案。
+          if (options.packageExactRepoIds.has(component.repository_id) || exactRepoNames?.has(pod)) continue;
           if ((options.activeExceptions ?? []).includes(pod)) {
             exceptionKept.push(pod);
           } else {
@@ -100,8 +107,10 @@ export async function resolvePlatformComponents(options: {
       limitations.push(`安卓组件解析失败，保留主工程：${error instanceof Error ? error.message : '未知错误'}。`);
     }
   }
-  if (options.packageExactRepoIds?.size) {
-    limitations.push(`以下组件的 commit 来自分发平台打包记录（接口精确注入）：${[...options.packageExactRepoIds].join('、')}。`);
+  // 文案门控与分类执行条件一致（undefined 判定）：空集合 truthy 时分类照常执行，
+  // 丢弃行必须输出——否则接口 hit 但零精确组件时推断组件被静默全丢弃（零挂载无日志）。
+  if (options.packageExactRepoIds) {
+    if (options.packageExactRepoIds.size) limitations.push(`以下组件的 commit 来自分发平台打包记录（接口精确注入）：${[...options.packageExactRepoIds].join('、')}。`);
     if (exceptionKept.length) limitations.push(`以下活跃例外组件经 tag 反查近似绑定：${exceptionKept.join('、')}。`);
     if (dropped.length) limitations.push(`该模块不在打包记录 git 清单内（平台未录入或已废弃），未挂载：${dropped.join('、')}。`);
   }
