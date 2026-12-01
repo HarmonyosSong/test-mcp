@@ -392,7 +392,7 @@ test('接口 hit 合成 selection：壳/组件以接口为准，registry 已登�
     assert.equal(shell.repository_id, 'peiyou_xueersiapp_cloudlearning/XesApp_SeniorHD');
     assert.equal(shell.expected_commit, PKG_SHELL_COMMIT);
     const component = result.selection.repositories.find((repo) => repo.role === 'component')!;
-    assert.equal(component.mount_path, 'components/apphome');
+    assert.equal(component.mount_path, 'components/CloudLearning_BaseLib');
     assert.equal(component.repository_id, 'peiyou_xueersiapp_cloudlearning/CloudLearning_BaseLib');
     assert.equal(component.expected_commit, PKG_COMPONENT_COMMIT);
     assert.equal(result.selection.build.source, 'package-git-info');
@@ -487,5 +487,34 @@ test('接口 hit：approximate=false（接口 build 是精确身份）', async (
     const options = packageGitOptions(async () => Response.json(packageGitPayload()));
     const result = await resolveVersionSource(registry, null, PKG_INPUT, undefined, undefined, options);
     assert.equal(result.approximate, false);
+  });
+});
+
+test('接口同仓多 commit 按 repo+commit 分组挂载，保留全部精确 commit', async () => {
+  await withRegistry(async (registry) => {
+    const moduleOf = (name: string, commit: string) => ({
+      module_name: `com.tal.xes.app:${name}`, module_version: '5.106.0', branch: 'release/261105',
+      commit,
+      gitRepoUrl: 'https://git.100tal.com/peiyou_xueersiapp_cloudlearning/CloudLearning_BaseLib.git',
+      businessGroup: '', enableModule: '', quoteProjectName: '', targetRepo: '',
+    });
+    const payload = packageGitPayload({ modules: [
+      moduleOf('apphome', PKG_COMPONENT_COMMIT),
+      moduleOf('course', PKG_COMPONENT_COMMIT),
+      moduleOf('classlearn', 'e'.repeat(40)),
+    ] });
+    const options = packageGitOptions(async () => Response.json(payload));
+    const result = await resolveVersionSource(registry, null, PKG_INPUT, undefined, undefined, options);
+    const mounts = result.selection.repositories.filter((repo) => repo.role === 'component');
+    assert.deepEqual(
+      mounts.map((repo) => `${repo.mount_path}@${repo.expected_commit.slice(0, 8)}`).sort(),
+      [
+        `components/CloudLearning_BaseLib__${PKG_COMPONENT_COMMIT.slice(0, 8)}@${PKG_COMPONENT_COMMIT.slice(0, 8)}`,
+        `components/CloudLearning_BaseLib__${'e'.repeat(8)}@${'e'.repeat(8)}`,
+      ].sort(),
+    );
+    // 同 commit 的两个模块合并为一份快照；无冲突 limitation。
+    assert.equal(mounts.length, 2);
+    assert.equal(result.limitations.some((line) => line.includes('多个 commit')), false);
   });
 });

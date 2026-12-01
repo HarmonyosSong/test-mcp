@@ -167,12 +167,14 @@ limitation 如实标注「接口未录入/不可用，按 registry tag 近似绑
 以接口为准（打包时刻权威）。无 package_name 登记的表项保持 registry 现状。
 
 **组件合并（component-resolution.ts）**：resolvePlatformComponents 输入增加接口
-结果。合并策略（**判重键 = repository_id，整仓覆盖，防同仓双 commit**）：
+结果。合并策略：
 
-- 接口「精确组件」：gitRepoUrl 归一化 → repository_id，连同 commit 生成绑定
-- 现有链解析出的组件按 repository_id 分组后：凡接口已给出该 repository_id 的
-  commit，整组以接口为准（现有链结果丢弃）——同一仓在工作区只能有一个 commit，
-  不存在逐模块混合
+- 接口「精确组件」：gitRepoUrl 归一化 → repository_id，按 **repo+commit 分组**挂载
+  （同仓同 commit 合并一份快照；同仓多 commit 分挂并加 commit 后缀，与 legacy 安卓链
+  同款语义）——接口实测同仓模块确实携带多个 commit，保留全部精确 commit（2026-12-01
+  真实链路验证后用户拍板，取代初稿的 repository_id 整仓 dedupe）
+- 现有链解析出的组件：凡接口已给出该 repository_id 的 commit，整组以接口为准跳过
+  （防接口与兜底链同仓双 commit 双挂）
 - 接口「无数据」组件分两类：
   - **活跃例外清单**（contracts 登记，初值 `com.xes.home:home`（ahome）、
     subjectivequestion）：经实测确认活跃但平台未录入——ahome 有正式出包 tag

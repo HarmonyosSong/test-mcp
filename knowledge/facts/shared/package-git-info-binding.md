@@ -48,7 +48,9 @@ aliases:
 接口 hit 永远为准（含登记表已登记版本，接口覆盖 registry commit）；合成 selection 后不再做
 dist 索引补强。推断组件（Podfile/settings.gradle 解析链）三分：
 
-1. repository_id 在接口精确集合内 → 跳过（防同仓双 commit），commit 来自打包记录；
+1. repository_id 在接口精确集合内 → 跳过（防接口与兜底链同仓双挂），commit 来自打包记录；
+   接口自身同仓模块按 repo+commit 分组挂载（同 commit 合并一份，多 commit 分挂加后缀），
+   保留全部精确 commit；
 2. 模块名在活跃例外清单（安卓 contracts/android-components.yaml 的 `active_exceptions`：
    ahome、subjectivequestion）→ 放行走 tag 反查兜底，标注「tag 反查近似」；
 3. 其余 → 不挂载 + limitation「不在打包记录 git 清单内（平台未录入或已废弃）」。
