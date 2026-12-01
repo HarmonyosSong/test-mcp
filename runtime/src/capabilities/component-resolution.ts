@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 
 import type { GitLabArchiveClient } from './gitlab-archive.js';
 import { loadAndroidComponentRules, resolveAndroidComponents } from './android-components.js';
-import { loadIosComponentRules, resolveIosComponents } from './ios-components.js';
+import { loadIosComponentRules, normalizePodName, resolveIosComponents } from './ios-components.js';
 import type { VersionRegistryRepository } from './version-registry.js';
 
 /**
@@ -53,27 +53,26 @@ export async function resolvePlatformComponents(options: {
   const dropped: string[] = [];
   if (options.platform === 'ios') {
     try {
+      // 接口 repo id 与 Podfile 推断 id 命名差异（源码仓 Code 后缀/大小写/Framework 仓）——
+      // 归一化 Pod 名集合供推断链 skipPods 与三分跳过共用同一匹配口径。
+      const exactPodNames = options.packageExactRepoIds
+        ? new Set([...options.packageExactRepoIds].map((id) => normalizePodName(id.split('/').pop()!)))
+        : undefined;
       const components = await resolveIosComponents({
         workspacePath: options.shellWorkspacePath,
         client: options.client,
         gitlabBaseUrl: options.gitlabBaseUrl,
         rules: await loadIosComponentRules(resolve(options.contractsDir, 'ios-components.yaml')),
         signal: options.signal,
+        skipPods: exactPodNames,
       });
       limitations.push(...components.limitations);
-      // 接口 repo id 与 Podfile 推断 id 形态不同（接口 gitRepoUrl 归一化
-      // peiyou_xueersiapp_cloudlearning/XesAppCategory，推断经 ios-components.yaml 映射为
-      // peiyou_xueersiapp_XesAppModuleiOS/XesAppCategoryCode）——repo id 精确匹配必然失效，
-      // 补 Pod 名（mount_path basename）与接口仓名集合的归一化匹配。
-      const exactRepoNames = options.packageExactRepoIds
-        ? new Set([...options.packageExactRepoIds].map((id) => id.split('/').pop()!))
-        : undefined;
       // Explicit registry mappings take precedence over inferred dependencies.
       for (const component of components.repositories) {
         if (options.packageExactRepoIds) {
           const pod = (component.mount_path ?? '').split('/').pop()!;
           // 接口已注入同仓/同 Pod 组件：跳过推断结果，防双挂与误导「未挂载」文案。
-          if (options.packageExactRepoIds.has(component.repository_id) || exactRepoNames?.has(pod)) continue;
+          if (options.packageExactRepoIds.has(component.repository_id) || exactPodNames?.has(normalizePodName(pod))) continue;
           if ((options.activeExceptions ?? []).includes(pod)) {
             exceptionKept.push(pod);
           } else {

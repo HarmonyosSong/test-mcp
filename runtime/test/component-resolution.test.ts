@@ -246,6 +246,51 @@ CHECKOUT OPTIONS:
   });
 });
 
+test('iOS 三分：接口 Code 后缀源码仓与 Podfile 声明的 Framework 仓按归一化 Pod 名匹配跳过', async () => {
+  // 真实形态（2026-12-01 复验实证）：Podfile :git 指向 Framework 仓 .../XesAppMain（无 Code），
+  // 接口注入源码仓 .../XesAppMainCode——repo id 不同，但归一化 Pod 名（小写+strip 尾 code）相同。
+  // 归一化不足时推断组件误进 dropped 并误报「未挂载」（复验实测 XesAppMain/XesAppSocial/XesAppMemberShip）。
+  const podfile = `
+pod 'XesAppMain', :git => 'https://git.example.test/group/XesAppMain.git'
+`;
+  const lockfile = `
+PODS:
+  - XesAppMain (5.106.0)
+DEPENDENCIES:
+  - XesAppMain
+EXTERNAL SOURCES:
+  XesAppMain:
+    :git: https://git.example.test/group/XesAppMain.git
+CHECKOUT OPTIONS:
+  XesAppMain:
+    :git: https://git.example.test/group/XesAppMain.git
+    :tag: 5.106.0
+`;
+  await fixture({
+    'Podfile': podfile,
+    'Podfile.lock': lockfile,
+    'contracts/ios-components.yaml': 'rules: []\n',
+  }, async ({ workspace, contractsDir }) => {
+    const client = mockClient({ '5.106.0': [{ name: '5.106.0', commit: SHA_POD }] });
+    const result = await resolvePlatformComponents({
+      platform: 'ios',
+      shellWorkspacePath: workspace,
+      selectionRepositories: [
+        SHELL,
+        { repository_id: 'group/XesAppMainCode', role: 'component', mount_path: 'components/XesAppMain', ref: 'release/261105', expected_commit: SHA_IF },
+      ],
+      client,
+      gitlabBaseUrl: 'https://git.example.test',
+      contractsDir,
+      packageExactRepoIds: new Set(['group/XesAppMainCode']),
+    });
+    const ids = result.componentRepositories.map((repo) => repo.repository_id);
+    assert.deepEqual(ids, ['group/XesAppMainCode'], '归一化同 Pod 推断组件应跳过，接口组件保留');
+    const text = result.limitations.join('\n');
+    assert.equal(/未挂载：XesAppMain/.test(text), false, '归一化命中的推断组件不得误报「未挂载」');
+  });
+});
+
 test('接口 hit 但零精确组件（空集合）：推断组件丢弃且丢弃行不被门控吞掉', async () => {
   // 空集合 truthy：分类执行（推断组件全部丢弃），文案门控必须与分类条件一致——
   // 否则就是 iOS 绑定「零挂载无日志」的静默全丢弃 bug 形态。

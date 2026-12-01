@@ -21,6 +21,15 @@ export async function loadIosComponentRules(path: string): Promise<IosComponentR
   return RulesSchema.parse(parseYaml(await readFile(path, 'utf8'))).rules;
 }
 
+/**
+ * Pod 名归一化：接口打包记录 repo id 的仓名与 Podfile Pod 名的命名差异归一。
+ * 内网惯例：源码仓带 Code 后缀（XesAppMainCode ↔ Pod 名 XesAppMain）、大小写不一
+ * （cloudlearning_online_baselib ↔ CloudLearning_Online_BaseLib）。小写化后 strip 尾部 code。
+ */
+export function normalizePodName(name: string): string {
+  return name.toLowerCase().replace(/code$/, '');
+}
+
 export type IosDependency = {
   name: string;
   version: string | null;
@@ -153,6 +162,8 @@ export async function resolveIosComponents(options: {
   rules: IosComponentRules;
   signal?: AbortSignal;
   maxComponents?: number;
+  /** 打包记录接口已精确绑定的 Pod（归一化集合）：跳过 findTag 与失败文案，防接口已挂载却误报「未挂载」。 */
+  skipPods?: ReadonlySet<string>;
 }): Promise<{ repositories: VersionRegistryRepository[]; limitations: string[] }> {
   const paths = await findPodfiles(options.workspacePath);
   if (paths.length !== 1) return { repositories: [], limitations: [paths.length ? '存在多个 Podfile，组件依赖范围不唯一。' : '主工程未包含 Podfile，无法自动解析 iOS 组件。'] };
@@ -166,7 +177,10 @@ export async function resolveIosComponents(options: {
     : [];
   const mapped: Array<{ dependency: IosDependency; repositoryId: string }> = [];
   const unmapped: string[] = [];
+  const skipped: string[] = [];
   for (const dependency of dependencies) {
+    // 打包记录接口已精确绑定的 Pod：推断链跳过（不 findTag、不产失败文案），防接口已挂载却误报「未挂载」。
+    if (options.skipPods?.has(normalizePodName(dependency.name))) { skipped.push(dependency.name); continue; }
     const rule = options.rules.find((candidate) => dependency.name.startsWith(candidate.prefix));
     if (!dependency.git && !rule) { unmapped.push(dependency.name); continue; }
     try {
@@ -183,6 +197,7 @@ export async function resolveIosComponents(options: {
     }
   }
   if (unmapped.length) limitations.push(`以下依赖没有源码仓库映射，未挂载：${unmapped.join('、')}。`);
+  if (skipped.length) limitations.push(`以下组件已由分发平台打包记录精确绑定，推断链跳过：${skipped.join('、')}。`);
   const maxComponents = options.maxComponents ?? 40;
   if (mapped.length > maxComponents) limitations.push(`组件数量超过本轮上限 ${maxComponents}，未处理：${mapped.slice(maxComponents).map((item) => item.dependency.name).join('、')}。`);
   const repositories: VersionRegistryRepository[] = [];
