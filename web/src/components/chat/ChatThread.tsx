@@ -20,9 +20,11 @@ import type {
 import { PenguinHarnessPanel } from './AiTracePanel';
 import { AgentDiagnosticStatus } from './AgentDiagnosticStatus';
 import { PixelOrb } from '../PixelOrb';
+import { MagneticButton } from '../MagneticButton';
 import { ChatComposer } from './ChatComposer';
 import { MarkdownContent } from './MarkdownContent';
 import { ReportCard } from './ReportCard';
+import { shouldRevealDiagnosticResult } from './resultReveal';
 import { ToolStepList } from './ToolStepList';
 
 interface ChatThreadProps {
@@ -86,15 +88,17 @@ function UserMessage({ message }: { message: ChatMessage }) {
         <div className="chat-bubble" id={`user-bubble-${message.id}`}>
           {message.content}
         </div>
-        <button
+        <MagneticButton
           type="button"
           className="chat-copy-button"
           onClick={copyContent}
           title={copied ? '已复制' : '复制'}
           aria-label={copied ? '已复制' : '复制这条消息'}
         >
-          {copied ? <Check size={14} /> : <Copy size={14} />}
-        </button>
+          <span className="copy-icon-swap" key={copied ? 'copied' : 'copy'}>
+            {copied ? <Check size={14} /> : <Copy size={14} />}
+          </span>
+        </MagneticButton>
       </div>
       <time className="chat-message-time">{formatDate(message.created_at)}</time>
     </div>
@@ -233,6 +237,18 @@ function AssistantMessage({
   showFeedback: boolean;
 }) {
   const interrupted = message.status === 'failed' || (message.status === 'streaming' && !live);
+  const previousStatus = useRef(message.status);
+  const [revealResult, setRevealResult] = useState(false);
+
+  useEffect(() => {
+    const completedLive = shouldRevealDiagnosticResult(previousStatus.current, message.status);
+    previousStatus.current = message.status;
+    if (!completedLive) return;
+    setRevealResult(true);
+    const timeout = window.setTimeout(() => setRevealResult(false), 1100);
+    return () => window.clearTimeout(timeout);
+  }, [message.status]);
+
   return (
     <div className={`chat-message chat-message-assistant chat-message-${message.status}`}>
       {message.steps.length > 0 && (
@@ -241,11 +257,11 @@ function AssistantMessage({
         </div>
       )}
       {message.content && (
-        <div className="chat-bubble">
+        <div className={`chat-bubble${revealResult && !message.report ? ' chat-answer-reveal' : ''}`}>
           <MarkdownContent content={message.content} />
         </div>
       )}
-      {message.report && <ReportCard report={message.report} />}
+      {message.report && <ReportCard report={message.report} reveal={revealResult} />}
       {message.status === 'streaming' && live && !message.content && (
         <div className="chat-bubble chat-thinking">正在思考…</div>
       )}
@@ -451,7 +467,7 @@ export function ChatThread({
               {conversation.repository_name} @ {conversation.requested_ref}
             </span>
           )}
-          <button
+          <MagneticButton
             type="button"
             className={`chat-trace-toggle pixel-orb-toggle${showTrace ? ' active' : ''}${progress ? ' thinking' : ''}`}
             onClick={() => setShowTrace((value) => !value)}
@@ -460,7 +476,7 @@ export function ChatThread({
           >
             <PixelOrb active={!!progress} size={20} />
             <span>AI 调试</span>
-          </button>
+          </MagneticButton>
         </header>
 
         <AgentDiagnosticStatus

@@ -1,5 +1,6 @@
 import { SendHorizonal, Square } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import { MagneticButton } from '../MagneticButton';
 
 interface ChatComposerProps {
   disabled: boolean;
@@ -48,7 +49,7 @@ export function ChatComposer({
         {toolbarExtra}
         <span className="chat-composer-spacer" />
         {sending ? (
-          <button
+          <MagneticButton
             type="button"
             className="chat-stop-button"
             onClick={onStop}
@@ -56,9 +57,9 @@ export function ChatComposer({
           >
             <Square size={14} />
             <span>停止</span>
-          </button>
+          </MagneticButton>
         ) : (
-          <button
+          <MagneticButton
             type="button"
             className="chat-send-button"
             onClick={submit}
@@ -66,7 +67,7 @@ export function ChatComposer({
           >
             <SendHorizonal size={15} />
             <span>发送</span>
-          </button>
+          </MagneticButton>
         )}
       </div>
     </div>

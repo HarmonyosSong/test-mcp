@@ -1,5 +1,6 @@
 import { FolderGit2, MessageSquare, Plus, Trash2 } from 'lucide-react';
 import { formatDate } from '../../format';
+import { MagneticButton } from '../MagneticButton';
 import type { ChatConversationSummary } from '../../types';
 import './chat-card.css';
 
@@ -15,10 +16,10 @@ export function ChatPanel({ summaries, activeId, onSelect, onCreate, onDelete }:
   return (
     <div className="queue-pane" aria-label="聊天会话列表">
       <div className="queue-controls">
-        <button className="new-chat-button" type="button" onClick={onCreate}>
+        <MagneticButton className="new-chat-button" type="button" onClick={onCreate}>
           <Plus size={15} />
           <span>新建会话</span>
-        </button>
+        </MagneticButton>
       </div>
 
       <div className="queue-list scroll-region">

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { severityLabel } from '../../format';
 import type { DiagnosticReport } from '../../types';
+import './report-reveal.css';
 
 const VERDICT_LABELS = {
   located: '已定位',
@@ -25,9 +26,12 @@ function percent(value: number): number {
 }
 
 /** 嵌入聊天消息的结构化诊断报告卡片：已通过服务端证据校验。 */
-export function ReportCard({ report }: { report: DiagnosticReport }) {
+export function ReportCard({ report, reveal = false }: { report: DiagnosticReport; reveal?: boolean }) {
   return (
-    <div className={`report-card verdict-border-${report.verdict}`} aria-label="诊断报告">
+    <div
+      className={`report-card verdict-border-${report.verdict}${reveal ? ' report-result-reveal' : ''}`}
+      aria-label="诊断报告"
+    >
       <section className="diagnosis-summary">
         <div className="diagnosis-badges">
           <span className={`severity-badge severity-${report.severity.toLowerCase()}`}>
@@ -54,7 +58,7 @@ export function ReportCard({ report }: { report: DiagnosticReport }) {
       )}
 
       {report.root_cause_candidates.length > 0 && (
-        <section className="report-section">
+        <section className="report-section root-cause-section">
           <div className="report-section-title">
             <FileSearch size={16} />
             <h3>根因假设</h3>

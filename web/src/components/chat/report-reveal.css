@@ -1,0 +1,62 @@
+/* 只在本轮 streaming → completed 时挂载，历史报告保持静态。 */
+.report-result-reveal .diagnosis-summary {
+  animation: report-section-in 240ms ease-out both;
+}
+
+.report-result-reveal .root-cause-section {
+  animation: report-section-in 240ms 140ms ease-out both;
+}
+
+.report-result-reveal .root-cause {
+  animation: report-cause-in 240ms ease-out both;
+}
+
+.report-result-reveal .root-cause:nth-child(1) { animation-delay: 220ms; }
+.report-result-reveal .root-cause:nth-child(2) { animation-delay: 280ms; }
+.report-result-reveal .root-cause:nth-child(3) { animation-delay: 340ms; }
+.report-result-reveal .root-cause:nth-child(n+4) { animation-delay: 400ms; }
+
+.report-result-reveal .likely-location {
+  animation: report-section-in 240ms 420ms ease-out both;
+}
+
+.report-result-reveal .likely-location code {
+  animation: report-location-in 260ms 480ms ease-out both;
+}
+
+.report-result-reveal .report-section:not(.root-cause-section):not(.likely-location) {
+  animation: report-section-in 240ms 540ms ease-out both;
+}
+
+.chat-answer-reveal {
+  animation: report-section-in 260ms ease-out both;
+}
+
+@keyframes report-section-in {
+  from { transform: translateY(7px) scale(0.985); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+@keyframes report-cause-in {
+  from { transform: translateX(-6px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes report-location-in {
+  0% { transform: scaleX(0.96); opacity: 0; }
+  100% { transform: scaleX(1); opacity: 1; }
+}
+
+.report-result-reveal .likely-location code {
+  display: block;
+  transform-origin: left;
+  background: var(--amber-soft);
+  color: var(--amber-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .report-result-reveal *,
+  .chat-answer-reveal {
+    animation: none !important;
+  }
+}
