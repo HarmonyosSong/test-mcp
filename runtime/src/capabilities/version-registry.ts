@@ -27,7 +27,7 @@ const RegistryBuildSchema = z.strictObject({
   build: z.string().trim().min(1).max(100).nullable().optional(),
   tag: z.string().trim().min(1).max(500),
   repos: z.array(RegistryRepositorySchema).min(1),
-  source: z.enum(['tag-scan', 'manual']),
+  source: z.enum(['tag-scan', 'manual', 'package-git-info']),
   verified: z.boolean(),
 }).superRefine((value, ctx) => {
   const shells = value.repos.filter((repository) => repository.role === 'shell');

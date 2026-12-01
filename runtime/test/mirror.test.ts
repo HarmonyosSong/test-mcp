@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, rm, writeFile, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import test from 'node:test';
 
-import { ensureMirror, listModuleTagCommit, materializeWorktree } from '../src/capabilities/mirror.js';
+import { ensureMirror, listModuleTagCommit, materializeMirrorSnapshot, materializeWorktree } from '../src/capabilities/mirror.js';
+import { RepositoryCapability } from '../src/capabilities/repository.js';
 
 const run = promisify(execFile);
 
@@ -112,5 +113,42 @@ test('listModuleTagCommit：per-module tag 本地命中与 miss', async () => {
   } finally {
     await rm(source.dir, { recursive: true, force: true });
     await rm(mirrorDir, { recursive: true, force: true });
+  }
+});
+
+test('materializeMirrorSnapshot：物化 worktree 并写元数据；getPreparedSnapshot 二次命中', async () => {
+  const source = await setupSourceRepo();
+  const mirrorDir = await mkdtemp(join(tmpdir(), 'mirror-root-'));
+  const snapshotDir = await mkdtemp(join(tmpdir(), 'mirror-snap-'));
+  try {
+    const capability = new RepositoryCapability({ snapshotDir });
+    const record = await capability.ensureRegistryRepository('group/repo', { baseUrl: 'https://git.example.test', ref: 'release/test' });
+    const options = {
+      mirrorDir,
+      snapshotDir,
+      repositoryId: 'group/repo',
+      recordId: record.id,
+      cloneUrl: source.dir,
+      commit: source.commitA,
+      requestedRef: 'release/test',
+    };
+    const snapshot = await materializeMirrorSnapshot(options);
+    assert.equal(snapshot.resolved_commit, source.commitA);
+    assert.equal(snapshot.source, 'git');
+    assert.equal(snapshot.requested_ref, 'release/test');
+    const metadata = JSON.parse(await readFile(join(snapshot.workspace_path, '.harmony-agent-snapshot.json'), 'utf8'));
+    assert.equal(metadata.resolved_commit, source.commitA);
+    assert.equal(metadata.repository_id, record.id);
+    // 幂等：同 commit 二次调用复用同一工作区。
+    const again = await materializeMirrorSnapshot(options);
+    assert.equal(again.workspace_path, snapshot.workspace_path);
+    // 与 RepositoryCapability 的既有快照发现链打通：miss 不再触发 archive 兜底。
+    const prepared = await capability.getPreparedSnapshot(record.id, 'release/test', source.commitA);
+    assert.equal(prepared.resolved_commit, source.commitA);
+    assert.equal(prepared.source, 'git');
+  } finally {
+    await rm(source.dir, { recursive: true, force: true });
+    await rm(mirrorDir, { recursive: true, force: true });
+    await rm(snapshotDir, { recursive: true, force: true });
   }
 });

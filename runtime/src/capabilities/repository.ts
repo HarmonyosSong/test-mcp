@@ -187,10 +187,27 @@ export class RepositoryCapability {
     if (!COMMIT_PATTERN.test(parsed.resolved_commit)) {
       throw new RepositoryGitError('snapshot has an invalid commit identifier');
     }
-    if (parsed.source !== 'gitlab-api-archive') {
-      throw new SnapshotNotReadyError('仅支持版本登记表生成的 GitLab archive 快照');
+    if (parsed.source === 'gitlab-api-archive') {
+      return validateArchiveSnapshot(parsed, this.snapshotDir);
     }
-    return validateArchiveSnapshot(parsed, this.snapshotDir);
+    if (parsed.source === 'git') {
+      return this.validateGitSnapshot(parsed);
+    }
+    throw new SnapshotNotReadyError('仅支持版本登记表生成或本地 mirror 物化的快照');
+  }
+
+  /** mirror worktree 快照校验：路径身份一致 + metadata 与输入一致（复刻 archive 的安全口径）。 */
+  private async validateGitSnapshot(parsed: RepositorySnapshot): Promise<RepositorySnapshot> {
+    const workspace = resolve(this.snapshotDir, parsed.repository_id, parsed.resolved_commit);
+    this.assertWithin(this.snapshotDir, workspace, 'git snapshot path');
+    if (resolve(parsed.workspace_path) !== workspace || !(await this.pathExists(workspace))) {
+      throw new SnapshotNotReadyError('mirror 快照路径不存在或身份不一致');
+    }
+    const stored = await this.readSnapshotMetadata(resolve(workspace, '.harmony-agent-snapshot.json'));
+    if (JSON.stringify(stored) !== JSON.stringify(parsed)) {
+      throw new SnapshotNotReadyError('mirror 快照 metadata 与输入不一致');
+    }
+    return parsed;
   }
 
   async verifySnapshot(snapshot: RepositorySnapshot): Promise<RepositorySnapshot> {

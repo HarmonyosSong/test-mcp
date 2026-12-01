@@ -335,3 +335,124 @@ test('安卓按精确版本和构建查询，按实际 tag 区分手机/平板�
     await assert.rejects(() => resolveVersionSource(registry, client, input), /HTTP 403/);
   });
 });
+
+// ===== Task 5：packageGitInfo 接口注入 =====
+
+const PKG_SHELL_COMMIT = '29b39dcaaaaabbbbccccddddeeeeffff00001111'.slice(0, 40).replace(/[^0-9a-f]/g, 'a');
+const PKG_COMPONENT_COMMIT = 'c'.repeat(40);
+
+function packageGitPayload(overrides: Record<string, unknown> = {}) {
+  return {
+    status: 200,
+    msg: 'success！获取包 Git 信息成功',
+    data: {
+      package_id: '1', package_name: 'com.haibian.HBLiveHD',
+      app_platform: 'ios', app_version: '5.106.0', app_build_num: '20261105140515',
+      app_package_branch: 'origin/release/261105', app_package_env: 'Release',
+      app_git_url: 'https://jiminghui@git.100tal.com/peiyou_xueersiapp_cloudlearning/XesApp_SeniorHD.git',
+      commit: PKG_SHELL_COMMIT,
+      modules: [
+        {
+          module_name: 'com.tal.xes.app:apphome', module_version: '5.106.0', branch: 'release/261105',
+          commit: PKG_COMPONENT_COMMIT,
+          gitRepoUrl: 'https://git.100tal.com/peiyou_xueersiapp_cloudlearning/CloudLearning_BaseLib.git',
+          businessGroup: '', enableModule: '', quoteProjectName: '', targetRepo: '',
+        },
+        {
+          module_name: 'com.xes.home:home', module_version: '5.106.0', branch: '', commit: '',
+          gitRepoUrl: '', businessGroup: '', enableModule: '', quoteProjectName: '', targetRepo: '',
+        },
+      ],
+      ...overrides,
+    },
+  };
+}
+
+function packageGitOptions(fetchImpl: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>) {
+  return {
+    rules: [{
+      platform: 'ios' as const, productLine: 'xuejiayun' as const, formFactor: 'pad' as const,
+      packageName: 'com.haibian.HBLiveHD',
+    }],
+    secret: 'test-secret',
+    baseUrl: 'https://store.speiyou.com',
+    gitlabOrigin: 'https://git.100tal.com',
+    cache: new Map(),
+    fetchFn: fetchImpl as typeof fetch,
+  };
+}
+
+const PKG_INPUT = { platform: 'ios' as const, productLine: 'xuejiayun' as const, formFactor: 'pad' as const, version: '5.106.0' };
+
+test('接口 hit 合成 selection：壳/组件以接口为准，registry 已登记 commit 被覆盖', async () => {
+  await withRegistry(async (registry) => {
+    const options = packageGitOptions(async () => Response.json(packageGitPayload()));
+    const result = await resolveVersionSource(registry, null, PKG_INPUT, undefined, undefined, options);
+    const shell = result.selection.repositories.find((repo) => repo.role === 'shell')!;
+    assert.equal(shell.repository_id, 'peiyou_xueersiapp_cloudlearning/XesApp_SeniorHD');
+    assert.equal(shell.expected_commit, PKG_SHELL_COMMIT);
+    const component = result.selection.repositories.find((repo) => repo.role === 'component')!;
+    assert.equal(component.mount_path, 'components/apphome');
+    assert.equal(component.repository_id, 'peiyou_xueersiapp_cloudlearning/CloudLearning_BaseLib');
+    assert.equal(component.expected_commit, PKG_COMPONENT_COMMIT);
+    assert.equal(result.selection.build.source, 'package-git-info');
+    assert.equal(result.selection.build.build, '20261105140515');
+  });
+});
+
+test('接口 hit + 现场 build 与打包记录不一致：如实 limitation 仍绑接口 commit', async () => {
+  await withRegistry(async (registry) => {
+    const options = packageGitOptions(async () => Response.json(packageGitPayload()));
+    const result = await resolveVersionSource(registry, null, { ...PKG_INPUT, build: '999' }, undefined, undefined, options);
+    assert.equal(result.selection.repositories[0]!.expected_commit, PKG_SHELL_COMMIT);
+    assert.equal(result.limitations.some((line) => line.includes('打包记录 build=20261105140515') && line.includes('现场 build=999')), true);
+  });
+});
+
+test('接口 empty 回退 registry 链并标注近似来源', async () => {
+  await withRegistry(async (registry) => {
+    const options = packageGitOptions(async () => Response.json({ status: 200, msg: 'success！无数据', data: null }));
+    const result = await resolveVersionSource(registry, null, PKG_INPUT, undefined, undefined, options);
+    assert.equal(result.selection.entry.version, '5.106.0');
+    assert.equal(result.selection.repositories[0]!.expected_commit, 'a'.repeat(40));
+    assert.equal(result.limitations.some((line) => line.includes('打包记录接口未录入') && line.includes('近似绑定')), true);
+  });
+});
+
+test('接口 error 回退 registry 链并标注近似来源', async () => {
+  await withRegistry(async (registry) => {
+    const options = packageGitOptions(async () => new Response('oops', { status: 500 }));
+    const result = await resolveVersionSource(registry, null, PKG_INPUT, undefined, undefined, options);
+    assert.equal(result.selection.repositories[0]!.expected_commit, 'a'.repeat(40));
+    assert.equal(result.limitations.some((line) => line.includes('打包记录接口不可用') && line.includes('近似绑定')), true);
+  });
+});
+
+test('registry 未登记该版本时接口 hit 照样合成绑定', async () => {
+  await withRegistry(async (registry) => {
+    const options = packageGitOptions(async () => Response.json(packageGitPayload({ app_version: '5.107.0' })));
+    const result = await resolveVersionSource(registry, null, { ...PKG_INPUT, version: '5.107.0' }, undefined, undefined, options);
+    assert.equal(result.selection.repositories[0]!.expected_commit, PKG_SHELL_COMMIT);
+    assert.equal(result.selection.entry.version, '5.107.0');
+  });
+});
+
+test('接口 hit 后 dist enrich 不追加：repositories 只有接口壳与接口组件', async () => {
+  await withRegistry(async (registry) => {
+    const options = packageGitOptions(async () => Response.json(packageGitPayload()));
+    const result = await resolveVersionSource(registry, null, PKG_INPUT, undefined, null, options);
+    assert.deepEqual(
+      result.selection.repositories.map((repo) => repo.repository_id).sort(),
+      ['peiyou_xueersiapp_cloudlearning/CloudLearning_BaseLib', 'peiyou_xueersiapp_cloudlearning/XesApp_SeniorHD'].sort(),
+    );
+  });
+});
+
+test('登记表为空时保持现状链（等同未传 packageGit）', async () => {
+  await withRegistry(async (registry) => {
+    const options = { ...packageGitOptions(async () => Response.json(packageGitPayload())), rules: [] };
+    const result = await resolveVersionSource(registry, null, PKG_INPUT, undefined, undefined, options);
+    assert.equal(result.selection.repositories[0]!.expected_commit, 'a'.repeat(40));
+    assert.deepEqual(result.limitations, []);
+  });
+});

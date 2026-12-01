@@ -61,6 +61,8 @@ import {
 import { RepositoryGitError } from './capabilities/repository.js';
 import { VersionRegistryError } from './capabilities/version-registry.js';
 import { resolveVersionSource } from './capabilities/version-source.js';
+import { gitlabCloneUrl, materializeMirrorSnapshot } from './capabilities/mirror.js';
+import { loadAppPackageRules, type PackageGitResult } from './capabilities/package-git-info.js';
 import { DistIndex } from './capabilities/dist-index.js';
 import { materializeComponentSnapshots, resolvePlatformComponents } from './capabilities/component-resolution.js';
 import type { BoundSourceContext } from './capabilities/source-binding.js';
@@ -110,6 +112,16 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
         timeoutMs: config.gitlabTimeoutMs,
       })
       : null;
+    // packageGitInfo 接口探针：secret 存在才装配；登记表缺失归一为 [] 时探针空转（现状链）。
+    const packageGit = config.packageGitSecret.trim()
+      ? {
+        rules: await loadAppPackageRules(resolve(config.projectRoot, 'runtime/contracts')),
+        secret: config.packageGitSecret.trim(),
+        baseUrl: config.packageGitBaseUrl,
+        gitlabOrigin: config.gitlabBaseUrl,
+        cache: new Map<string, PackageGitResult>(),
+      }
+      : undefined;
     const capabilities = new CapabilityMcp(config);
     const skills = new SkillRegistry(config.skillsDir);
     await skills.load();
@@ -197,7 +209,7 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
           formFactor: formFactor ?? undefined,
           version,
           build,
-        }, signal, distIndex);
+        }, signal, distIndex, packageGit);
         const versionFallback = limitations.length > 0;
         const prepareRepository = async (registryRepository: VersionRegistryRepository) => {
           const repository = await repositories.ensureRegistryRepository(
@@ -209,19 +221,38 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
             snapshot = await repositories.getPreparedSnapshot(repository.id, registryRepository.ref, registryRepository.expected_commit);
           } catch (error) {
             if (!(error instanceof SnapshotNotReadyError)) throw error;
-            if (!gitlabArchiveClient) {
-              throw new RepositoryGitError(
-                `当前部署没有 ${registryRepository.repository_id}@${registryRepository.ref} 的本地快照，且未配置 HARMONY_AGENT_GITLAB_TOKEN（或 ANALYSIS_GIT_TOKEN），无法从 GitLab 下载源码`,
-                { cause: error },
-              );
+            // mirror 优先：配置 mirrorDir 时先从本地 mirror 物化 worktree 快照，失败再回退 archive。
+            if (config.mirrorDir) {
+              try {
+                snapshot = await materializeMirrorSnapshot({
+                  mirrorDir: config.mirrorDir,
+                  snapshotDir: config.snapshotDir,
+                  repositoryId: registryRepository.repository_id,
+                  recordId: repository.id,
+                  cloneUrl: gitlabCloneUrl(config.gitlabBaseUrl, registryRepository.repository_id, config.gitlabToken),
+                  commit: registryRepository.expected_commit,
+                  requestedRef: registryRepository.ref,
+                  signal,
+                });
+              } catch {
+                snapshot = undefined;
+              }
             }
-            const { archive } = await gitlabArchiveClient.downloadArchive(registryRepository.repository_id, registryRepository.expected_commit, signal);
-            snapshot = await repositories.prepareArchiveSnapshot(
-                repository.id,
-                registryRepository.ref,
-                registryRepository.expected_commit,
-                archive,
-              );
+            if (!snapshot) {
+              if (!gitlabArchiveClient) {
+                throw new RepositoryGitError(
+                  `当前部署没有 ${registryRepository.repository_id}@${registryRepository.ref} 的本地快照，且未配置 HARMONY_AGENT_GITLAB_TOKEN（或 ANALYSIS_GIT_TOKEN），无法从 GitLab 下载源码`,
+                  { cause: error },
+                );
+              }
+              const { archive } = await gitlabArchiveClient.downloadArchive(registryRepository.repository_id, registryRepository.expected_commit, signal);
+              snapshot = await repositories.prepareArchiveSnapshot(
+                  repository.id,
+                  registryRepository.ref,
+                  registryRepository.expected_commit,
+                  archive,
+                );
+            }
           }
           await store.saveSnapshot(snapshot);
           return { registryRepository, repository, snapshot };

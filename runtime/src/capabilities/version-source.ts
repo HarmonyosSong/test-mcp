@@ -2,9 +2,18 @@ import type { GitLabArchiveClient } from './gitlab-archive.js';
 import type { DistIndex } from './dist-index.js';
 import { gitlabRepository } from './ios-components.js';
 import {
+  fetchPackageGitInfo,
+  resolvePackageName,
+  type AppPackageRule,
+  type PackageGitData,
+  type PackageGitResult,
+} from './package-git-info.js';
+import {
   normalizeClientVersion,
   selectVersionRegistryEntry,
   VersionRegistryError,
+  type FormFactor,
+  type ProductLine,
   type VersionRegistry,
   type VersionRegistryBuild,
   type VersionRegistryEntry,
@@ -13,8 +22,128 @@ import {
   type VersionSelectionInput,
 } from './version-registry.js';
 
-/** Repository identity comes from the registry; missing releases come from observed GitLab tags. */
+/** packageGitInfo 接口探针的装配参数（无 rules 或 secret 时整条探针关闭）。 */
+export type PackageGitProbeOptions = {
+  rules: AppPackageRule[];
+  secret: string;
+  baseUrl: string;
+  gitlabOrigin: string;
+  cache: Map<string, PackageGitResult>;
+  fetchFn?: typeof fetch;
+};
+
+/**
+ * 接口优先的绑定入口：命中打包记录接口时以接口为准合成 selection（含 registry 已登记版本）；
+ * empty/error 回退现状 registry/tag 链并标注近似来源。接口 hit 永远为准（Review Focus #4）。
+ */
 export async function resolveVersionSource(
+  registry: VersionRegistry,
+  client: GitLabArchiveClient | null,
+  input: VersionSelectionInput,
+  signal?: AbortSignal,
+  distIndex?: DistIndex | null,
+  packageGit?: PackageGitProbeOptions,
+): Promise<{ selection: VersionSelection; limitations: string[] }> {
+  if (!packageGit || !packageGit.rules.length || !packageGit.secret.trim() || !input.version) {
+    return resolveLegacyVersionSource(registry, client, input, signal, distIndex);
+  }
+  const resolved = resolvePackageName(packageGit.rules, input);
+  if (!resolved) return resolveLegacyVersionSource(registry, client, input, signal, distIndex);
+  const version = normalizeClientVersion(input.version);
+  const probe = await fetchPackageGitInfo({
+    packageName: resolved.packageName,
+    version,
+    isRelease: 1,
+    secret: packageGit.secret,
+    baseUrl: packageGit.baseUrl,
+    gitlabOrigin: packageGit.gitlabOrigin,
+    fetchFn: packageGit.fetchFn,
+    cache: packageGit.cache,
+    signal,
+  });
+  if (probe.kind === 'hit') {
+    const limitations: string[] = [];
+    if (resolved.note) limitations.push(`${resolved.note}。`);
+    if (input.build?.trim() && probe.data.shell.buildNum && input.build.trim() !== probe.data.shell.buildNum) {
+      limitations.push(`打包记录 build=${probe.data.shell.buildNum}，现场 build=${input.build.trim()}，按打包记录绑定源码；build 差异可能来自同版本多次打包。`);
+    }
+    const productLine = (input.productLine ?? packageGit.rules.find(
+      (rule) => rule.platform === input.platform && rule.packageName === resolved.packageName,
+    )?.productLine) as ProductLine;
+    const synthesized = synthesizePackageGitSelection(probe.data, input, version, productLine, packageGit.gitlabOrigin);
+    return { selection: synthesized.selection, limitations: [...limitations, ...synthesized.limitations] };
+  }
+  const reason = probe.kind === 'empty'
+    ? `打包记录接口未录入 ${resolved.packageName}@${version} 的 Git 信息`
+    : `打包记录接口不可用（${probe.message}）`;
+  const legacy = await resolveLegacyVersionSource(registry, client, input, signal, distIndex);
+  return { selection: legacy.selection, limitations: [...legacy.limitations, `${reason}，按 registry/tag 近似绑定。`] };
+}
+
+/**
+ * 接口数据合成 selection：壳以接口 commit 为准；组件按 moduleName artifact 挂载，
+ * 判重键=repository_id（整仓覆盖，防同仓双 commit）。直接构造绕过 select 的 build 选择语义
+ * （合成条目只有单构建，现场 build 与打包记录不一致时以 limitation 标注而非拒绝）。
+ */
+function synthesizePackageGitSelection(
+  data: PackageGitData,
+  input: VersionSelectionInput,
+  version: string,
+  productLine: ProductLine,
+  gitlabOrigin: string,
+): { selection: VersionSelection; limitations: string[] } {
+  const limitations: string[] = [];
+  const shellRepositoryId = gitlabRepository(data.shell.gitUrl, gitlabOrigin);
+  const shell: VersionRegistryRepository = {
+    repository_id: shellRepositoryId,
+    role: 'shell',
+    mount_path: '',
+    ref: data.shell.branch || data.shell.commit,
+    expected_commit: data.shell.commit,
+  };
+  const repositories: VersionRegistryRepository[] = [shell];
+  const seen = new Map<string, string>([[shellRepositoryId, data.shell.commit]]);
+  const usedMountPaths = new Set<string>(['']);
+  for (const component of data.exactComponents) {
+    const existing = seen.get(component.repositoryId);
+    if (existing !== undefined) {
+      if (existing !== component.commit) {
+        limitations.push(`打包记录中 ${component.repositoryId} 出现多个 commit（${existing.slice(0, 8)}、${component.commit.slice(0, 8)}），按首条整仓绑定。`);
+      }
+      continue;
+    }
+    seen.set(component.repositoryId, component.commit);
+    const artifact = component.moduleName.split(':')[1]!;
+    let mountPath = `components/${artifact}`;
+    if (usedMountPaths.has(mountPath)) mountPath = `${mountPath}__${component.commit.slice(0, 8)}`;
+    usedMountPaths.add(mountPath);
+    repositories.push({
+      repository_id: component.repositoryId,
+      role: 'component',
+      mount_path: mountPath,
+      ref: component.branch || component.commit,
+      expected_commit: component.commit,
+    });
+  }
+  const build: VersionRegistryBuild = {
+    build: data.shell.buildNum || undefined,
+    tag: data.shell.branch || '(package-git-info)',
+    source: 'package-git-info',
+    verified: true,
+    repos: repositories,
+  };
+  const entry: VersionRegistryEntry = {
+    platform: input.platform,
+    product_line: productLine,
+    form_factor: (input.formFactor as FormFactor | undefined) ?? 'universal',
+    version,
+    builds: [build],
+  };
+  return { selection: { entry, build, repositories }, limitations };
+}
+
+/** 现状链：registry 精确命中优先，未登记时按平台走 tag 发现/近似绑定。 */
+async function resolveLegacyVersionSource(
   registry: VersionRegistry,
   client: GitLabArchiveClient | null,
   input: VersionSelectionInput,

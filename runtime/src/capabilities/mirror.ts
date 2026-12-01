@@ -1,7 +1,9 @@
 import { execFile } from 'node:child_process';
-import { mkdir, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
+
+import { RepositorySnapshotSchema, type RepositorySnapshot } from '../domain/schemas.js';
 
 /** 模块级 keyed 锁：同一 key（mirrorPath/destDir）串行，防并发物化互相踩踏。 */
 const locks = new Map<string, Promise<void>>();
@@ -125,4 +127,62 @@ export async function listModuleTagCommit(options: ListModuleTagOptions): Promis
   if (!tag) return null;
   const commit = await git(['-C', options.mirrorPath, 'rev-parse', `${tag}^{commit}`], { signal: options.signal });
   return { tag, commit };
+}
+
+/** clone URL 拼装：token 以 oauth2 userinfo 注入，任何对外文案禁止携带该 URL（见 sanitize）。 */
+export function gitlabCloneUrl(baseUrl: string, repositoryId: string, token: string): string {
+  const url = new URL(`${baseUrl.replace(/\/+$/, '')}/`);
+  if (token.trim()) {
+    url.username = 'oauth2';
+    url.password = token.trim();
+  }
+  url.pathname = `/${repositoryId}.git`;
+  return url.toString();
+}
+
+export type MaterializeMirrorSnapshotOptions = {
+  mirrorDir: string;
+  snapshotDir: string;
+  /** 远端 group/repo：mirror 目录命名与错误脱敏用。 */
+  repositoryId: string;
+  /** registry-<hash> 内部 id：快照目录布局与 metadata.repository_id 用（与 repository.ts 布局一致）。 */
+  recordId: string;
+  cloneUrl: string;
+  commit: string;
+  requestedRef: string;
+  signal?: AbortSignal;
+};
+
+/**
+ * mirror → worktree → 快照元数据一条龙：产物布局与 archive 快照一致
+ * （snapshotDir/recordId/commit + .harmony-agent-snapshot.json），getPreparedSnapshot 二次命中。
+ * 元数据已存在且 commit 一致时直接复用（保留首次物化时的 ref）。
+ */
+export async function materializeMirrorSnapshot(options: MaterializeMirrorSnapshotOptions): Promise<RepositorySnapshot> {
+  options.signal?.throwIfAborted();
+  const destDir = resolve(options.snapshotDir, options.recordId, options.commit);
+  const { mirrorPath } = await ensureMirror({
+    mirrorDir: options.mirrorDir,
+    repositoryId: options.repositoryId,
+    cloneUrl: options.cloneUrl,
+    signal: options.signal,
+  });
+  await materializeWorktree({ mirrorPath, commit: options.commit, destDir, signal: options.signal });
+  const metadataPath = join(destDir, '.harmony-agent-snapshot.json');
+  try {
+    const stored = RepositorySnapshotSchema.parse(JSON.parse(await readFile(metadataPath, 'utf8')));
+    if (stored.resolved_commit === options.commit) return stored;
+  } catch {
+    // 元数据缺失/畸形：重写。
+  }
+  const snapshot = RepositorySnapshotSchema.parse({
+    repository_id: options.recordId,
+    repository_name: options.repositoryId,
+    requested_ref: options.requestedRef,
+    resolved_commit: options.commit,
+    workspace_path: destDir,
+    source: 'git',
+  });
+  await writeFile(metadataPath, JSON.stringify(snapshot, null, 2));
+  return snapshot;
 }
