@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import test from 'node:test';
 
 import {
+  loadAndroidComponentRules,
   parsePinnedModuleVersions,
   parseSettingsGradleModules,
   resolveAndroidComponents,
@@ -14,6 +15,7 @@ import { GitLabArchiveClient } from '../src/capabilities/gitlab-archive.js';
 const SHA_A = 'a'.repeat(40);
 const SHA_B = 'b'.repeat(40);
 const RULES = { repo_map: { XesApp_Business_Modules: 'group/XesApp_Business_Modules' } };
+const REAL_CONTRACTS_DIR = resolve(import.meta.dirname, '..', 'contracts');
 
 const SETTINGS = `
 include ':app'
@@ -224,4 +226,20 @@ test('缺少构建文件或未配置凭据时不抛错，返回缺口说明', as
     assert.equal(noClient.repositories.length, 0);
     assert.match(noClient.limitations.join(), /未配置 GitLab API 凭据/);
   });
+});
+
+test('真实 android-components.yaml 解析出活跃例外清单', async () => {
+  const rules = await loadAndroidComponentRules(resolve(REAL_CONTRACTS_DIR, 'android-components.yaml'));
+  assert.deepEqual(rules.activeExceptions.sort(), ['ahome', 'subjectivequestion'].sort());
+});
+
+test('缺省 active_exceptions 字段时为空数组', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'android-rules-'));
+  try {
+    await writeFile(join(dir, 'rules.yaml'), 'repo_map: { cloudlearning: group/repo }\n');
+    const rules = await loadAndroidComponentRules(join(dir, 'rules.yaml'));
+    assert.deepEqual(rules.activeExceptions, []);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

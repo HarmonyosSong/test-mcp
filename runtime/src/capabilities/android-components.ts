@@ -14,11 +14,13 @@ const PINNED_VERSION = /^\d+(?:\.\d+){2,4}(?:-SNAPSHOT)?$/;
 const RulesSchema = z.object({
   repo_map: z.record(z.string().regex(REPO_DIR), z.string().regex(REPOSITORY_ID)),
   max_components: z.number().int().min(1).max(200).optional(),
+  active_exceptions: z.array(z.string().min(1)).default([]),
 });
-export type AndroidComponentRules = z.infer<typeof RulesSchema>;
+export type AndroidComponentRules = Omit<z.infer<typeof RulesSchema>, 'active_exceptions'> & { activeExceptions: string[] };
 
 export async function loadAndroidComponentRules(path: string): Promise<AndroidComponentRules> {
-  return RulesSchema.parse(parseYaml(await readFile(path, 'utf8')));
+  const { active_exceptions, ...rest } = RulesSchema.parse(parseYaml(await readFile(path, 'utf8')));
+  return { ...rest, activeExceptions: active_exceptions };
 }
 
 /** 从 settings.gradle 提取本地组件声明（只读文本，绝不执行 Groovy）。
