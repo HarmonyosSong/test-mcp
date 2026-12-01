@@ -73,6 +73,10 @@ ahome（学家云 App 首页组件，cloudlearning 聚合仓 `ahome/` 模块）�
 `git clone --mirror`（非 --bare：bare 的 fetch 只同步 refs/remotes 且 HEAD symref 不跟进）+ 增量
 fetch + `git worktree add --detach` 物化到快照目录（source:'git' 元数据），与 archive 快照同布局，
 `getPreparedSnapshot` 二次命中；mirror 失败静默回退 archive。Docker 初始化跑
-`scripts/mirror-init.mjs`（幂等增量，contracts 派生仓列表）。clone 凭证 URL 不进日志与 limitation。
+`scripts/mirror-init.mjs`（幂等增量）。初始化仓集合两段：**contracts 静态枚举**（android repo_map +
+h5-apps + registry builds repos）+ **打包记录接口动态枚举**（secret 存在时对 registry 已登记版本
+12 组合查询，hit 组件 gitRepoUrl 归一化并入——iOS/安卓接口组件仓只能从此枚举，静态 contracts
+枚举不到；实测补充 47 仓）。接口缓存复用 code-index 持久缓存（.data/package-git-info，卷上续用）。
+clone 凭证 URL 不进日志与 limitation。
 
 相关：H5 前端仓归属见 [[h5-app-source-repos]]。

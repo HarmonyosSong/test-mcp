@@ -207,9 +207,13 @@ limitation 如实标注「接口未录入/不可用，按 registry tag 近似绑
   仍走 archive 按需
 - **附带能力**：`.git` 历史解锁跨版本 `git diff` / `git blame` 诊断姿势（archive
   快照无历史，此前不可得）
-- **交付物**：`scripts/` 下 Docker 初始化脚本（部署时执行）：clone 列表从
-  contracts（app-packages.yaml + h5-apps.yaml + android/ios-components.yaml）派生，
-  逐个 mirror clone + 首次全量物化白名单版本快照；脚本幂等可重跑（增量 fetch）
+- **交付物**：`scripts/` 下 Docker 初始化脚本（部署时执行）：clone 列表两段——
+  contracts 静态枚举（app-packages.yaml + h5-apps.yaml + android/ios-components.yaml +
+  registry builds repos）+ **打包记录接口动态枚举**（secret 存在时对 registry 已登记
+  版本 12 组合查询，hit 组件 gitRepoUrl 归一化并入；接口组件仓 id 只能从此枚举，
+  静态 contracts 不可知——iOS pod 群「随接口数据枚举」的落地）；接口结果复用
+  code-index 持久缓存（.data/package-git-info，卷上续用），逐个 mirror clone +
+  首次全量物化白名单版本快照；脚本幂等可重跑（增量 fetch）
 - 凭证：沿用 ANALYSIS_GIT_TOKEN（https clone 嵌入 URL），与 archive 客户端同配置
 
 ### 5. code-index 构建（code-index/prepare-sources.ts）

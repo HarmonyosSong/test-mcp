@@ -17,6 +17,8 @@ import { resolve } from 'node:path';
 import { loadAndroidComponentRules } from './capabilities/android-components.js';
 import { loadH5AppRules } from './capabilities/h5-source.js';
 import { ensureMirror, gitlabCloneUrl, materializeMirrorSnapshot, mirrorPathFor } from './capabilities/mirror.js';
+import { PersistentPackageGitCache } from './capabilities/package-git-cache.js';
+import { fetchPackageGitInfo, loadAppPackageRules, type PackageGitResult } from './capabilities/package-git-info.js';
 import { registryRecordId } from './capabilities/repository.js';
 import { VersionRegistry } from './capabilities/version-registry.js';
 import { loadRuntimeConfig } from './config.js';
@@ -37,6 +39,38 @@ function loadDotenv(path: string): void {
   } catch {
     // .env 不存在：依赖外部注入的环境变量。
   }
+}
+
+// ===== 派生全量仓列表 =====
+
+/**
+ * 接口枚举段：iOS/安卓接口组件仓只能从打包记录数据动态枚举（gitRepoUrl 归一化），
+ * 静态 contracts 枚举不到——hit 的组件 repo 并入初始化集合，empty/error 跳过不阻塞初始化。
+ * 打包记录不可变：同 (package, version) 去重只调一次；cache 复用 code-index 持久缓存（卷上续用）。
+ */
+export async function collectPackageGitRepos(options: {
+  builds: Array<{ packageName: string; version: string }>;
+  secret: string;
+  baseUrl: string;
+  gitlabOrigin: string;
+  fetchFn?: typeof fetch;
+  cache: Map<string, PackageGitResult>;
+}): Promise<Set<string>> {
+  const repos = new Set<string>();
+  const seen = new Set<string>();
+  for (const build of options.builds) {
+    const key = `${build.packageName}@${build.version}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const result = await fetchPackageGitInfo({
+      packageName: build.packageName, version: build.version, isRelease: 1,
+      secret: options.secret, baseUrl: options.baseUrl, gitlabOrigin: options.gitlabOrigin,
+      fetchFn: options.fetchFn, cache: options.cache,
+    });
+    if (result.kind !== 'hit') continue;
+    for (const component of result.data.exactComponents) repos.add(component.repositoryId);
+  }
+  return repos;
 }
 
 export async function main(argv: string[]): Promise<number> {
@@ -74,6 +108,28 @@ export async function main(argv: string[]): Promise<number> {
         registryRepos.push({ repo });
       }
     }
+  }
+  // 接口枚举段：secret 存在时对 registry 已登记版本查打包记录，接口组件仓并入集合。
+  // universal entry 同时映射 phone/pad 包名（鸿蒙 monorepo 同数据，去重后重复键只调一次）。
+  if (configWithEnv.packageGitSecret.trim()) {
+    const appRules = await loadAppPackageRules(contractsDir);
+    const builds: Array<{ packageName: string; version: string }> = [];
+    for (const entry of registry.entries()) {
+      for (const rule of appRules) {
+        if (rule.platform !== entry.platform || rule.productLine !== entry.product_line) continue;
+        if (entry.form_factor !== 'universal' && rule.formFactor !== entry.form_factor) continue;
+        builds.push({ packageName: rule.packageName, version: entry.version });
+      }
+    }
+    const interfaceRepos = await collectPackageGitRepos({
+      builds,
+      secret: configWithEnv.packageGitSecret.trim(),
+      baseUrl: configWithEnv.packageGitBaseUrl,
+      gitlabOrigin: configWithEnv.gitlabBaseUrl,
+      cache: new PersistentPackageGitCache(resolve(configWithEnv.projectRoot, '.data/package-git-info')),
+    });
+    for (const repositoryId of interfaceRepos) repoIds.add(repositoryId);
+    process.stdout.write(`mirror-init: 接口枚举补充 ${interfaceRepos.size} 仓（${new Set(builds.map((b) => `${b.packageName}@${b.version}`)).size} 条打包记录查询）\n`);
   }
   process.stdout.write(`mirror-init: ${repoIds.size} 仓待初始化（mirrorDir=${mirrorDir}）\n`);
 
