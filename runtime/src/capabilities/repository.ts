@@ -64,7 +64,8 @@ function normalizeRemoteRepositoryId(value: string): string {
   }
 }
 
-function registryRecordId(remoteRepositoryId: string): string {
+/** registry 内部记录 id（snapshot 目录布局与 ensureRegistryRepository 共用；脚本预热复用）。 */
+export function registryRecordId(remoteRepositoryId: string): string {
   return `registry-${createHash('sha256').update(remoteRepositoryId).digest('hex').slice(0, 20)}`;
 }
 

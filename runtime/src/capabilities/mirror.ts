@@ -32,7 +32,8 @@ async function git(args: string[], options: { cwd?: string; signal?: AbortSignal
   return stdout.trim();
 }
 
-function mirrorPathFor(mirrorDir: string, repositoryId: string): string {
+/** mirror 落盘路径：repositoryId 的 / 换成 __ 加 .git 后缀（与 ensureMirror 内部一致，脚本预检复用）。 */
+export function mirrorPathFor(mirrorDir: string, repositoryId: string): string {
   return join(mirrorDir, `${repositoryId.replace(/\//g, '__')}.git`);
 }
 
