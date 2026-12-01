@@ -64,7 +64,7 @@ import { resolveVersionSource } from './capabilities/version-source.js';
 import { gitlabCloneUrl, materializeMirrorSnapshot } from './capabilities/mirror.js';
 import { loadAppPackageRules, type PackageGitResult } from './capabilities/package-git-info.js';
 import { DistIndex } from './capabilities/dist-index.js';
-import { materializeComponentSnapshots, resolvePlatformComponents } from './capabilities/component-resolution.js';
+import { materializeComponentSnapshots, packageExactRepoIdsOf, resolvePlatformComponents } from './capabilities/component-resolution.js';
 import type { BoundSourceContext } from './capabilities/source-binding.js';
 
 export interface RuntimeApp {
@@ -189,28 +189,34 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
       signal?: AbortSignal;
     }) => {
       try {
-        const { selection, limitations } = boundSource ? {
-          selection: {
-            entry: { product_line: productLine, version },
-            build: { build },
-            repositories: boundSource.repositories.map((repository) => ({
-              repository_id: repository.repository_name,
-              ref: repository.requested_ref,
-              expected_commit: repository.resolved_commit,
-              role: repository.role,
-              mount_path: repository.mount_path,
-            })),
-          },
-          // Recompute component gaps, retaining any shell version mismatch.
-          limitations: boundSource.limitations.filter((value) => /现场.*版本.*对照/.test(value)),
-        } : await resolveVersionSource(versionRegistry, gitlabArchiveClient, {
-          platform,
-          productLine: productLine ?? undefined,
-          formFactor: formFactor ?? undefined,
-          version,
-          build,
-        }, signal, distIndex, packageGit);
-        const versionFallback = limitations.length > 0;
+        // approximate 只来自绑定链自身判定：探针降级注记不触发 versionFallback，
+        // 登记表已登记 build 在接口故障期不丢失；boundSource 路径保持原口径。
+        const versionSourceResult = boundSource
+          ? {
+            selection: {
+              entry: { product_line: productLine, version },
+              build: { build },
+              repositories: boundSource.repositories.map((repository) => ({
+                repository_id: repository.repository_name,
+                ref: repository.requested_ref,
+                expected_commit: repository.resolved_commit,
+                role: repository.role,
+                mount_path: repository.mount_path,
+              })),
+            },
+            // Recompute component gaps, retaining any shell version mismatch.
+            limitations: boundSource.limitations.filter((value) => /现场.*版本.*对照/.test(value)),
+            approximate: boundSource.limitations.filter((value) => /现场.*版本.*对照/.test(value)).length > 0,
+          }
+          : await resolveVersionSource(versionRegistry, gitlabArchiveClient, {
+            platform,
+            productLine: productLine ?? undefined,
+            formFactor: formFactor ?? undefined,
+            version,
+            build,
+          }, signal, distIndex, packageGit);
+        const { selection, limitations, approximate } = versionSourceResult;
+        const versionFallback = approximate;
         const prepareRepository = async (registryRepository: VersionRegistryRepository) => {
           const repository = await repositories.ensureRegistryRepository(
             registryRepository.repository_id,
@@ -270,9 +276,7 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
           contractsDir: resolve(config.projectRoot, 'runtime/contracts'),
           signal,
           // 接口 hit 时把接口精确注入的组件集合传入三分合并（跳过推断、防同仓双 commit）。
-          packageExactRepoIds: selection.build.source === 'package-git-info'
-            ? new Set(selection.repositories.filter((repo) => repo.role === 'component').map((repo) => repo.repository_id))
-            : undefined,
+          packageExactRepoIds: packageExactRepoIdsOf(selection),
           distVersions: platform === 'android' && typeof selection.entry.version === 'string'
             ? distIndex?.androidModuleVersions({
               platform, productLine: productLine ?? undefined, formFactor: formFactor ?? undefined,

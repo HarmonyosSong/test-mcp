@@ -56,6 +56,10 @@ function parseData(payload: unknown, gitlabOrigin: string): PackageGitData | nul
     buildNum: String(record.app_build_num ?? ''),
     packageEnv: String(record.app_package_env ?? ''),
   };
+  // 壳是绑定的根：字段漂移导致 commit 非法时归 error 走 legacy 回退，不能带病合成 selection。
+  if (!COMMIT_SHA.test(shell.commit)) {
+    throw new Error(`打包记录接口返回非法壳 commit（${shell.commit.slice(0, 12) || '(空)'}），字段可能漂移`);
+  }
   const modules = Array.isArray(record.modules) ? record.modules : [];
   const exactComponents: PackageGitData['exactComponents'] = [];
   const noInfoComponents: string[] = [];
@@ -106,7 +110,10 @@ export async function fetchPackageGitInfo(options: PackageGitOptions): Promise<P
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Timestamp': ts, 'X-Sign': sign },
       body: JSON.stringify({ package_name: options.packageName, version: options.version, isRelease: options.isRelease }),
-      signal: options.signal ?? AbortSignal.timeout(TIMEOUT_MS),
+      // caller signal 与 15s 超时组合：生产路径（会话 signal 长存活）下超时依然生效。
+      signal: options.signal
+        ? AbortSignal.any([options.signal, AbortSignal.timeout(TIMEOUT_MS)])
+        : AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!response.ok) return { kind: 'error', message: `HTTP ${response.status}` };
     let payload: unknown;

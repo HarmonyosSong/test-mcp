@@ -6,6 +6,23 @@ import { loadIosComponentRules, resolveIosComponents } from './ios-components.js
 import type { VersionRegistryRepository } from './version-registry.js';
 
 /**
+ * 接口 hit 的 selection 提取精确注入组件集合（三分合并跳过键）；非接口来源返回 undefined（现状链）。
+ * 运行时（app.ts）与离线索引（prepare-sources.ts）共用同一提取逻辑，口径不得分叉。
+ * 入参取结构子集：app.ts 的 boundSource 合成 selection（无 build.source）也兼容。
+ */
+export function packageExactRepoIdsOf(selection: {
+  /** 结构兼容占位：boundSource 合成 selection 的 entry 形状不同，不参与判定。 */
+  entry?: unknown;
+  build: { source?: 'tag-scan' | 'manual' | 'package-git-info'; build?: string | null };
+  repositories: Array<{ role: 'shell' | 'component' | 'config'; repository_id: string }>;
+}): ReadonlySet<string> | undefined {
+  if (selection.build.source !== 'package-git-info') return undefined;
+  return new Set(selection.repositories
+    .filter((repo) => repo.role !== 'shell')
+    .map((repo) => repo.repository_id));
+}
+
+/**
  * 平台组件解析与物化：运行时绑定（app.ts）与离线索引生成（code-index/prepare-sources.ts）
  * 共用同一条链路，保证诊断现场与 code-index 看到的源码范围一致。
  */

@@ -286,3 +286,47 @@ test('登记表缺失归一为 []，畸形条目如实抛错', async () => {
     await rm(emptyDir, { recursive: true, force: true });
   }
 });
+
+test('传入 caller signal 时与 15s 超时组合：caller abort 传播为 error，且不是 caller 原值', async () => {
+  const controller = new AbortController();
+  const seen: Array<AbortSignal | undefined> = [];
+  const pending = fetchPackageGitInfo({
+    packageName: 'com.xes.app', version: '1.0.0', isRelease: 1, secret: 's',
+    baseUrl: 'https://store.example.test', gitlabOrigin: 'https://git.example.test',
+    cache: new Map(),
+    signal: controller.signal,
+    fetchFn: ((_input: RequestInfo | URL, init?: RequestInit) => {
+      const signal = init?.signal as AbortSignal | undefined;
+      seen.push(signal);
+      // 真实 fetch 对已 abort 的 signal 立即 reject。
+      if (signal?.aborted) return Promise.reject(new Error('aborted'));
+      return new Promise<Response>((_resolve, reject) => {
+        signal!.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+      });
+    }) as typeof fetch,
+  });
+  controller.abort();
+  // caller 取消按既有语义抛 AbortError（取消传播），不是 error kind。
+  await assert.rejects(pending, /aborted/);
+  assert.notEqual(seen[0], controller.signal, '生产路径必须用组合 signal，caller 传入不能吞掉 15s 超时');
+  assert.equal(seen[0]?.aborted, true, 'caller abort 必须传播到组合 signal');
+});
+
+test('壳 commit 非 40 位 hex 时归 error 而非带病合成（接口字段漂移防护）', async () => {
+  const payload = {
+    status: 200, msg: 'success！获取包 Git 信息成功',
+    data: {
+      app_git_url: 'https://git.example.test/group/app.git',
+      commit: 'abc123',
+      app_package_branch: 'release/x', app_build_num: '100', app_package_env: 'Release',
+      modules: [],
+    },
+  };
+  const result = await fetchPackageGitInfo({
+    packageName: 'com.xes.app', version: '1.0.0', isRelease: 1, secret: 's',
+    baseUrl: 'https://store.example.test', gitlabOrigin: 'https://git.example.test', cache: new Map(),
+    fetchFn: (async () => Response.json(payload)) as typeof fetch,
+  });
+  assert.equal(result.kind, 'error');
+  assert.match(result.kind === 'error' ? result.message : '', /壳 commit/);
+});

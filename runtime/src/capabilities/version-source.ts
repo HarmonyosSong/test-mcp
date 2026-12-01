@@ -34,7 +34,9 @@ export type PackageGitProbeOptions = {
 
 /**
  * 接口优先的绑定入口：命中打包记录接口时以接口为准合成 selection（含 registry 已登记版本）；
- * empty/error 回退现状 registry/tag 链并标注近似来源。接口 hit 永远为准（Review Focus #4）。
+ * empty/error 回退现状 registry/tag 链并标注来源。接口 hit 永远为准（Review Focus #4）。
+ * approximate 只反映「绑定身份是否近似」（legacy 自身 limitation），探针降级注记不参与——
+ * 接口故障/未录入期登记表已登记的 build 是精确数据，不能因探针注记丢失。
  */
 export async function resolveVersionSource(
   registry: VersionRegistry,
@@ -43,12 +45,16 @@ export async function resolveVersionSource(
   signal?: AbortSignal,
   distIndex?: DistIndex | null,
   packageGit?: PackageGitProbeOptions,
-): Promise<{ selection: VersionSelection; limitations: string[] }> {
+): Promise<{ selection: VersionSelection; limitations: string[]; approximate: boolean }> {
   if (!packageGit || !packageGit.rules.length || !packageGit.secret.trim() || !input.version) {
-    return resolveLegacyVersionSource(registry, client, input, signal, distIndex);
+    const legacy = await resolveLegacyVersionSource(registry, client, input, signal, distIndex);
+    return { ...legacy, approximate: legacy.limitations.length > 0 };
   }
   const resolved = resolvePackageName(packageGit.rules, input);
-  if (!resolved) return resolveLegacyVersionSource(registry, client, input, signal, distIndex);
+  if (!resolved) {
+    const legacy = await resolveLegacyVersionSource(registry, client, input, signal, distIndex);
+    return { ...legacy, approximate: legacy.limitations.length > 0 };
+  }
   const version = normalizeClientVersion(input.version);
   const probe = await fetchPackageGitInfo({
     packageName: resolved.packageName,
@@ -71,13 +77,17 @@ export async function resolveVersionSource(
       (rule) => rule.platform === input.platform && rule.packageName === resolved.packageName,
     )?.productLine) as ProductLine;
     const synthesized = synthesizePackageGitSelection(probe.data, input, version, productLine, packageGit.gitlabOrigin);
-    return { selection: synthesized.selection, limitations: [...limitations, ...synthesized.limitations] };
+    return { selection: synthesized.selection, limitations: [...limitations, ...synthesized.limitations], approximate: false };
   }
   const reason = probe.kind === 'empty'
     ? `打包记录接口未录入 ${resolved.packageName}@${version} 的 Git 信息`
     : `打包记录接口不可用（${probe.message}）`;
   const legacy = await resolveLegacyVersionSource(registry, client, input, signal, distIndex);
-  return { selection: legacy.selection, limitations: [...legacy.limitations, `${reason}，按 registry/tag 近似绑定。`] };
+  // 文案区分：登记表精确命中不是近似，近似只出现在 legacy 自身已降级时。
+  const tail = legacy.limitations.length === 0
+    ? `${reason}，按登记表绑定。`
+    : `${reason}，按 registry/tag 近似绑定。`;
+  return { selection: legacy.selection, limitations: [...legacy.limitations, tail], approximate: legacy.limitations.length > 0 };
 }
 
 /**

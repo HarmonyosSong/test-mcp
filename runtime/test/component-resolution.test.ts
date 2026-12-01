@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { resolvePlatformComponents } from '../src/capabilities/component-resolution.js';
+import { packageExactRepoIdsOf, resolvePlatformComponents } from '../src/capabilities/component-resolution.js';
 import { GitLabArchiveClient } from '../src/capabilities/gitlab-archive.js';
 import type { VersionRegistryRepository } from '../src/capabilities/version-registry.js';
 
@@ -198,4 +198,19 @@ CHECKOUT OPTIONS:
     assert.match(text, /tag 反查近似绑定：ExceptionPod/);
     assert.match(text, /不在打包记录 git 清单内（平台未录入或已废弃），未挂载：ObsoletePod/);
   });
+});
+
+test('packageExactRepoIdsOf：接口 hit 提取组件集合，非接口来源返回 undefined', () => {
+  const hitSelection = {
+    entry: { platform: 'android' as const, product_line: 'xuejiayun' as const, form_factor: 'phone' as const, version: '7.106.0', builds: [] },
+    build: { tag: 'release/x', source: 'package-git-info' as const, verified: true, repos: [] },
+    repositories: [
+      { repository_id: 'group/app', role: 'shell' as const, mount_path: '', ref: 'release/x', expected_commit: SHA_B },
+      { repository_id: 'group/BusinessModules', role: 'component' as const, mount_path: 'components/BusinessModules', ref: 'release/x', expected_commit: SHA_IF },
+      { repository_id: 'group/config', role: 'config' as const, mount_path: 'config', ref: 'release/x', expected_commit: SHA_AHOME },
+    ],
+  };
+  assert.deepEqual(packageExactRepoIdsOf(hitSelection), new Set(['group/BusinessModules', 'group/config']));
+  const legacySelection = { ...hitSelection, build: { ...hitSelection.build, source: 'manual' as const } };
+  assert.equal(packageExactRepoIdsOf(legacySelection), undefined);
 });

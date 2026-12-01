@@ -409,22 +409,22 @@ test('接口 hit + 现场 build 与打包记录不一致：如实 limitation 仍
   });
 });
 
-test('接口 empty 回退 registry 链并标注近似来源', async () => {
+test('接口 empty 回退 registry 链并标注按登记表绑定', async () => {
   await withRegistry(async (registry) => {
     const options = packageGitOptions(async () => Response.json({ status: 200, msg: 'success！无数据', data: null }));
     const result = await resolveVersionSource(registry, null, PKG_INPUT, undefined, undefined, options);
     assert.equal(result.selection.entry.version, '5.106.0');
     assert.equal(result.selection.repositories[0]!.expected_commit, 'a'.repeat(40));
-    assert.equal(result.limitations.some((line) => line.includes('打包记录接口未录入') && line.includes('近似绑定')), true);
+    assert.equal(result.limitations.some((line) => line.includes('打包记录接口未录入') && line.includes('按登记表绑定')), true);
   });
 });
 
-test('接口 error 回退 registry 链并标注近似来源', async () => {
+test('接口 error 回退 registry 链并标注按登记表绑定', async () => {
   await withRegistry(async (registry) => {
     const options = packageGitOptions(async () => new Response('oops', { status: 500 }));
     const result = await resolveVersionSource(registry, null, PKG_INPUT, undefined, undefined, options);
     assert.equal(result.selection.repositories[0]!.expected_commit, 'a'.repeat(40));
-    assert.equal(result.limitations.some((line) => line.includes('打包记录接口不可用') && line.includes('近似绑定')), true);
+    assert.equal(result.limitations.some((line) => line.includes('打包记录接口不可用') && line.includes('按登记表绑定')), true);
   });
 });
 
@@ -454,5 +454,38 @@ test('登记表为空时保持现状链（等同未传 packageGit）', async () 
     const result = await resolveVersionSource(registry, null, PKG_INPUT, undefined, undefined, options);
     assert.equal(result.selection.repositories[0]!.expected_commit, 'a'.repeat(40));
     assert.deepEqual(result.limitations, []);
+  });
+});
+
+test('接口 empty 回退且登记表精确命中：标注按登记表绑定（非近似），approximate=false 保留已登记 build', async () => {
+  await withRegistry(async (registry) => {
+    const options = packageGitOptions(async () => Response.json({ status: 200, msg: 'success！无数据', data: null }));
+    const result = await resolveVersionSource(registry, null, PKG_INPUT, undefined, undefined, options);
+    assert.equal(result.approximate, false);
+    const text = result.limitations.join();
+    assert.match(text, /打包记录接口未录入/);
+    assert.match(text, /按登记表绑定/, text);
+    assert.equal(/近似绑定/.test(text), false, '登记表精确命中不得标注近似');
+  });
+});
+
+test('接口 error 回退且登记表未近似：approximate=false；legacy 近似场景 approximate=true', async () => {
+  await withRegistry(async (registry) => {
+    const errorOptions = packageGitOptions(async () => new Response('oops', { status: 500 }));
+    const registered = await resolveVersionSource(registry, null, PKG_INPUT, undefined, undefined, errorOptions);
+    assert.equal(registered.approximate, false);
+    // legacy 近似：请求未登记的 5.99.0 且无 client，回退模板并标注对照（probe 未命中同版本）。
+    const missOptions = packageGitOptions(async () => Response.json({ status: 200, msg: 'success！无数据', data: null }));
+    const approximate = await resolveVersionSource(registry, null, { ...PKG_INPUT, version: '5.99.0' }, undefined, undefined, missOptions);
+    assert.equal(approximate.approximate, true);
+    assert.match(approximate.limitations.join(), /近似绑定/);
+  });
+});
+
+test('接口 hit：approximate=false（接口 build 是精确身份）', async () => {
+  await withRegistry(async (registry) => {
+    const options = packageGitOptions(async () => Response.json(packageGitPayload()));
+    const result = await resolveVersionSource(registry, null, PKG_INPUT, undefined, undefined, options);
+    assert.equal(result.approximate, false);
   });
 });

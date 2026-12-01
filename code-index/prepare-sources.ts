@@ -6,7 +6,7 @@ import { DistIndex } from '../runtime/src/capabilities/dist-index.js';
 import { RepositoryCapability } from '../runtime/src/capabilities/repository.js';
 import { VersionRegistry, normalizeClientVersion } from '../runtime/src/capabilities/version-registry.js';
 import { resolveVersionSource, type PackageGitProbeOptions } from '../runtime/src/capabilities/version-source.js';
-import { materializeComponentSnapshots, resolvePlatformComponents } from '../runtime/src/capabilities/component-resolution.js';
+import { materializeComponentSnapshots, packageExactRepoIdsOf, resolvePlatformComponents } from '../runtime/src/capabilities/component-resolution.js';
 import { materializeMultiRepositorySnapshot } from '../runtime/src/capabilities/multi-repository-snapshot.js';
 import { loadH5AppRules, prepareH5Snapshot } from '../runtime/src/capabilities/h5-source.js';
 import { loadRuntimeConfig } from '../runtime/src/config.js';
@@ -130,6 +130,8 @@ for (const profile of profiles) {
         client,
         gitlabBaseUrl: config.gitlabBaseUrl,
         contractsDir: resolve(root, 'runtime/contracts'),
+        // 与运行时同一三分合并口径：接口 hit 时精确注入集合跳过推断、防同仓双 commit。
+        packageExactRepoIds: packageExactRepoIdsOf(selection),
         distVersions: profile.platform === 'android'
           ? distIndex?.androidModuleVersions({
             platform: profile.platform,
