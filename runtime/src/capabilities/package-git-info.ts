@@ -135,3 +135,62 @@ export async function fetchPackageGitInfo(options: PackageGitOptions): Promise<P
     }
   }
 }
+
+// ===== 包名登记表（Task 2） =====
+
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { parse as parseYaml } from 'yaml';
+import { z } from 'zod';
+
+export type AppPackageRule = {
+  platform: 'harmony' | 'android' | 'ios';
+  productLine: 'xueersi' | 'xuejiayun';
+  formFactor: 'phone' | 'pad';
+  packageName: string;
+};
+
+const AppPackageRulesSchema = z.array(z.object({
+  platform: z.enum(['harmony', 'android', 'ios']),
+  product_line: z.enum(['xueersi', 'xuejiayun']),
+  form_factor: z.enum(['phone', 'pad']),
+  package_name: z.string().min(1),
+}));
+
+/** 登记表加载合同与 h5-apps.yaml 同款：文件缺失归一为 []，畸形条目如实抛错。 */
+export async function loadAppPackageRules(contractsDir: string): Promise<AppPackageRule[]> {
+  let text: string;
+  try {
+    text = await readFile(join(contractsDir, 'app-packages.yaml'), 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
+  }
+  return AppPackageRulesSchema.parse(parseYaml(text)).map((item) => ({
+    platform: item.platform,
+    productLine: item.product_line,
+    formFactor: item.form_factor,
+    packageName: item.package_name,
+  }));
+}
+
+/**
+ * universal 匹配：formFactor=phone/pad 直查；缺失或 universal 时取 phone 条目并附 note。
+ * productLine 缺失导致跨产品线歧义时返回 null（不静默猜产品线）。
+ */
+export function resolvePackageName(
+  rules: AppPackageRule[],
+  input: { platform: 'harmony' | 'android' | 'ios'; productLine?: string; formFactor?: string },
+): { packageName: string; note?: string } | null {
+  const candidates = rules.filter((rule) => rule.platform === input.platform
+    && (!input.productLine || rule.productLine === input.productLine));
+  const formFactor = input.formFactor === 'phone' || input.formFactor === 'pad' ? input.formFactor : undefined;
+  const pick = (formFactor ?? 'phone');
+  const matches = candidates.filter((rule) => rule.formFactor === pick);
+  const productLines = new Set(matches.map((rule) => rule.productLine));
+  if (matches.length === 0 || productLines.size > 1) return null;
+  return {
+    packageName: matches[0]!.packageName,
+    ...(formFactor ? {} : { note: '未分形态按手机包名查打包记录' }),
+  };
+}

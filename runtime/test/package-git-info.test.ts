@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import test from 'node:test';
 
 import {
   fetchPackageGitInfo,
+  loadAppPackageRules,
+  resolvePackageName,
   type PackageGitResult,
 } from '../src/capabilities/package-git-info.js';
 
@@ -233,4 +238,51 @@ test('进程内缓存：hit 缓存命中不重复请求，empty 不缓存', asyn
   const miss2 = await fetchPackageGitInfo({ ...emptyArgs, packageName: 'com.other' });
   assert.equal(miss1.kind, 'empty');
   assert.equal(miss2.kind, 'empty');
+});
+
+// ===== Task 2：包名登记表加载与 universal 匹配 =====
+
+const REAL_CONTRACTS_DIR = resolve(import.meta.dirname, '..', 'contracts');
+
+test('加载真实 app-packages.yaml：12 组合齐全', async () => {
+  const rules = await loadAppPackageRules(REAL_CONTRACTS_DIR);
+  assert.equal(rules.length, 12);
+  const hd = rules.find((rule) => rule.packageName === 'com.haibian.HBLiveHD')!;
+  assert.equal(hd.platform, 'ios');
+  assert.equal(hd.productLine, 'xuejiayun');
+  assert.equal(hd.formFactor, 'pad');
+});
+
+test('resolvePackageName：phone/pad 直查命中', async () => {
+  const rules = await loadAppPackageRules(REAL_CONTRACTS_DIR);
+  assert.equal(
+    resolvePackageName(rules, { platform: 'android', productLine: 'xueersi', formFactor: 'phone' })?.packageName,
+    'com.xes.jazhanghui.activity',
+  );
+  assert.equal(
+    resolvePackageName(rules, { platform: 'harmony', productLine: 'xuejiayun', formFactor: 'pad' })?.packageName,
+    'com.xes.xuejia.harmonyHD',
+  );
+});
+
+test('resolvePackageName：formFactor 缺失/universal 取 phone 并带 note', async () => {
+  const rules = await loadAppPackageRules(REAL_CONTRACTS_DIR);
+  const resolved = resolvePackageName(rules, { platform: 'harmony', productLine: 'xueersi' });
+  assert.equal(resolved?.packageName, 'com.xes.harmonyapp');
+  assert.match(resolved?.note ?? '', /未分形态按手机包名/);
+});
+
+test('resolvePackageName：空登记表返回 null', () => {
+  assert.equal(resolvePackageName([], { platform: 'ios', productLine: 'xueersi', formFactor: 'phone' }), null);
+});
+
+test('登记表缺失归一为 []，畸形条目如实抛错', async () => {
+  const emptyDir = await mkdtemp(join(tmpdir(), 'app-packages-empty-'));
+  try {
+    assert.deepEqual(await loadAppPackageRules(emptyDir), []);
+    await writeFile(join(emptyDir, 'app-packages.yaml'), '- platform: ios\n  formFactor: phone\n');
+    await assert.rejects(() => loadAppPackageRules(emptyDir));
+  } finally {
+    await rm(emptyDir, { recursive: true, force: true });
+  }
 });
