@@ -269,6 +269,10 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
           gitlabBaseUrl: config.gitlabBaseUrl,
           contractsDir: resolve(config.projectRoot, 'runtime/contracts'),
           signal,
+          // 接口 hit 时把接口精确注入的组件集合传入三分合并（跳过推断、防同仓双 commit）。
+          packageExactRepoIds: selection.build.source === 'package-git-info'
+            ? new Set(selection.repositories.filter((repo) => repo.role === 'component').map((repo) => repo.repository_id))
+            : undefined,
           distVersions: platform === 'android' && typeof selection.entry.version === 'string'
             ? distIndex?.androidModuleVersions({
               platform, productLine: productLine ?? undefined, formFactor: formFactor ?? undefined,

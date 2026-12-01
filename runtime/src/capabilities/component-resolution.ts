@@ -24,9 +24,16 @@ export async function resolvePlatformComponents(options: {
   signal?: AbortSignal;
   /** 出包记录的组件版本表（安卓补未钉组件用），见 DistIndex.androidModuleVersions。 */
   distVersions?: ReadonlyMap<string, string>;
+  /** 打包记录接口已精确注入的仓库集合（接口 hit 时由调用方从 selection 提取）；未提供时保持现状链。 */
+  packageExactRepoIds?: ReadonlySet<string>;
+  /** 活跃例外组件名（iOS 侧按 Pod 名匹配；安卓例外随 android-components.yaml 内部加载）。 */
+  activeExceptions?: string[];
 }): Promise<{ componentRepositories: VersionRegistryRepository[]; limitations: string[] }> {
   const limitations: string[] = [];
   const componentRepositories = options.selectionRepositories.filter((item) => item.role !== 'shell');
+  // 来源分列汇总（仅接口注入时）：接口精确 / 例外 tag 反查近似 / 未录入或疑似废弃丢弃。
+  const exceptionKept: string[] = [];
+  const dropped: string[] = [];
   if (options.platform === 'ios') {
     try {
       const components = await resolveIosComponents({
@@ -39,6 +46,17 @@ export async function resolvePlatformComponents(options: {
       limitations.push(...components.limitations);
       // Explicit registry mappings take precedence over inferred dependencies.
       for (const component of components.repositories) {
+        if (options.packageExactRepoIds) {
+          // 接口已注入同仓组件：跳过推断结果，防同仓双 commit。
+          if (options.packageExactRepoIds.has(component.repository_id)) continue;
+          const pod = (component.mount_path ?? '').split('/').pop()!;
+          if ((options.activeExceptions ?? []).includes(pod)) {
+            exceptionKept.push(pod);
+          } else {
+            dropped.push(pod);
+            continue;
+          }
+        }
         if (!options.selectionRepositories.some((item) => item.repository_id === component.repository_id)) componentRepositories.push(component);
       }
     } catch (error) {
@@ -54,6 +72,7 @@ export async function resolvePlatformComponents(options: {
         rules: await loadAndroidComponentRules(resolve(options.contractsDir, 'android-components.yaml')),
         signal: options.signal,
         distVersions: options.distVersions,
+        exactRepoIds: options.packageExactRepoIds,
       });
       limitations.push(...components.limitations);
       for (const component of components.repositories) {
@@ -63,6 +82,11 @@ export async function resolvePlatformComponents(options: {
       options.signal?.throwIfAborted();
       limitations.push(`安卓组件解析失败，保留主工程：${error instanceof Error ? error.message : '未知错误'}。`);
     }
+  }
+  if (options.packageExactRepoIds?.size) {
+    limitations.push(`以下组件的 commit 来自分发平台打包记录（接口精确注入）：${[...options.packageExactRepoIds].join('、')}。`);
+    if (exceptionKept.length) limitations.push(`以下活跃例外组件经 tag 反查近似绑定：${exceptionKept.join('、')}。`);
+    if (dropped.length) limitations.push(`该模块不在打包记录 git 清单内（平台未录入或已废弃），未挂载：${dropped.join('、')}。`);
   }
   return { componentRepositories, limitations };
 }

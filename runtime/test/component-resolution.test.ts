@@ -1,0 +1,201 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+
+import { resolvePlatformComponents } from '../src/capabilities/component-resolution.js';
+import { GitLabArchiveClient } from '../src/capabilities/gitlab-archive.js';
+import type { VersionRegistryRepository } from '../src/capabilities/version-registry.js';
+
+const SHA_IF = 'a'.repeat(40);
+const SHA_B = 'b'.repeat(40);
+const SHA_AHOME = 'c'.repeat(40);
+const SHA_POD = 'd'.repeat(40);
+
+function mockClient(tagsBySearch: Record<string, Array<{ name: string; commit: string }>>): GitLabArchiveClient {
+  return new GitLabArchiveClient({
+    baseUrl: 'https://git.example.test',
+    token: 'fixture',
+    fetchImpl: async (input) => {
+      const url = new URL(String(input));
+      const single = /\/repository\/tags\/([^?]+)$/.exec(url.pathname);
+      if (single) {
+        const name = decodeURIComponent(single[1]!);
+        for (const tags of Object.values(tagsBySearch)) {
+          const hit = tags.find((tag) => tag.name === name);
+          if (hit) return Response.json({ name: hit.name, commit: { id: hit.commit } });
+        }
+        return Response.json({ message: 'not found' }, { status: 404 });
+      }
+      const search = url.searchParams.get('search') ?? '';
+      const tags = tagsBySearch[search] ?? [];
+      return Response.json(tags.map((tag) => ({ name: tag.name, commit: { id: tag.commit } })));
+    },
+  });
+}
+
+const ANDROID_SETTINGS = `
+project(':apphome').setProjectDir(new File('../XesApp_Business_Modules/apphome'))
+project(':ahome').setProjectDir(new File('../cloudlearning/ahome'))
+project(':classlearn').setProjectDir(new File('../cloudlearning/classlearn'))
+`;
+const ANDROID_PROPERTIES = `
+apphome_PACKAGE_VERSION=7.105.0.5
+ahome_PACKAGE_VERSION=5.105.0.2
+classlearn_PACKAGE_VERSION=5.105.0.2
+`;
+const ANDROID_RULES = `
+repo_map:
+  XesApp_Business_Modules: group/BusinessModules
+  cloudlearning: group/cloudlearning
+active_exceptions: [ahome]
+`;
+
+const SHELL: VersionRegistryRepository = {
+  repository_id: 'group/app', role: 'shell', mount_path: '', ref: 'release/261105', expected_commit: 'f'.repeat(40),
+};
+const INTERFACE_COMPONENT: VersionRegistryRepository = {
+  repository_id: 'group/BusinessModules', role: 'component', mount_path: 'components/BusinessModules',
+  ref: 'release/261105', expected_commit: SHA_IF,
+};
+
+async function fixture(files: Record<string, string>, run: (paths: { workspace: string; contractsDir: string }) => Promise<void>): Promise<void> {
+  const workspace = await mkdtemp(join(tmpdir(), 'cr-workspace-'));
+  const contractsDir = await mkdtemp(join(tmpdir(), 'cr-contracts-'));
+  try {
+    for (const [name, content] of Object.entries(files)) {
+      const target = name.startsWith('contracts/') ? join(contractsDir, name.slice('contracts/'.length)) : join(workspace, name);
+      await writeFile(target, content);
+    }
+    await run({ workspace, contractsDir });
+  } finally {
+    await rm(workspace, { recursive: true, force: true });
+    await rm(contractsDir, { recursive: true, force: true });
+  }
+}
+
+test('安卓三分合并：接口精确跳过 / 例外放行走 tag 反查 / 其余不挂载，limitation 三分齐', async () => {
+  await fixture({
+    'settings.gradle': ANDROID_SETTINGS,
+    'gradle.properties': ANDROID_PROPERTIES,
+    'contracts/android-components.yaml': ANDROID_RULES,
+  }, async ({ workspace, contractsDir }) => {
+    const client = mockClient({
+      'apphome-V7.105.0.5': [{ name: 'apphome-V7.105.0.5-2771', commit: SHA_B }],
+      'ahome-V5.105.0.2': [{ name: 'ahome-V5.105.0.2-290', commit: SHA_AHOME }],
+      'classlearn-V5.105.0.2': [{ name: 'classlearn-V5.105.0.2-291', commit: SHA_AHOME }],
+    });
+    const result = await resolvePlatformComponents({
+      platform: 'android',
+      shellWorkspacePath: workspace,
+      selectionRepositories: [SHELL, INTERFACE_COMPONENT],
+      client,
+      gitlabBaseUrl: 'https://git.example.test',
+      contractsDir,
+      packageExactRepoIds: new Set(['group/BusinessModules']),
+    });
+    // 接口组件保留一份（不重复挂载），例外 ahome 经 tag 反查挂载；classlearn 同仓但被丢弃。
+    assert.deepEqual(
+      result.componentRepositories.map((repo) => `${repo.repository_id}@${repo.expected_commit.slice(0, 4)}`).sort(),
+      ['group/BusinessModules@aaaa', 'group/cloudlearning@cccc'].sort(),
+    );
+    assert.equal(result.componentRepositories.filter((repo) => repo.repository_id === 'group/BusinessModules').length, 1);
+    const text = result.limitations.join('\n');
+    assert.match(text, /commit 来自分发平台打包记录/);
+    assert.match(text, /tag 反查近似绑定：ahome/);
+    assert.match(text, /不在打包记录 git 清单内（平台未录入或已废弃），未挂载：classlearn/);
+    assert.equal(/apphome 未挂载/.test(text), false, '接口仓内组件应静默跳过而非记缺口');
+  });
+});
+
+test('未注入接口集合时保持现状链：全部推断组件照常 tag 反查挂载', async () => {
+  await fixture({
+    'settings.gradle': ANDROID_SETTINGS,
+    'gradle.properties': ANDROID_PROPERTIES,
+    'contracts/android-components.yaml': ANDROID_RULES,
+  }, async ({ workspace, contractsDir }) => {
+    const client = mockClient({
+      'apphome-V7.105.0.5': [{ name: 'apphome-V7.105.0.5-2771', commit: SHA_B }],
+      'ahome-V5.105.0.2': [{ name: 'ahome-V5.105.0.2-290', commit: SHA_AHOME }],
+      'classlearn-V5.105.0.2': [{ name: 'classlearn-V5.105.0.2-291', commit: SHA_AHOME }],
+    });
+    const result = await resolvePlatformComponents({
+      platform: 'android',
+      shellWorkspacePath: workspace,
+      selectionRepositories: [SHELL, INTERFACE_COMPONENT],
+      client,
+      gitlabBaseUrl: 'https://git.example.test',
+      contractsDir,
+    });
+    const ids = result.componentRepositories.map((repo) => repo.repository_id).sort();
+    assert.deepEqual(ids, ['group/BusinessModules', 'group/BusinessModules', 'group/cloudlearning'].sort());
+    const text = result.limitations.join('\n');
+    assert.equal(/打包记录 git 清单/.test(text), false);
+  });
+});
+
+test('iOS 三分合并：接口精确跳过 / activeExceptions 放行 / 其余按未录入丢弃', async () => {
+  const podfile = `
+pod 'GoodPod', :git => 'https://git.example.test/group/GoodPod.git'
+pod 'ObsoletePod', :git => 'https://git.example.test/group/ObsoletePod.git'
+pod 'ExceptionPod', :git => 'https://git.example.test/group/ExceptionPod.git'
+`;
+  const lockfile = `
+PODS:
+  - GoodPod (5.106.0)
+  - ObsoletePod (5.106.0)
+  - ExceptionPod (5.106.0)
+DEPENDENCIES:
+  - GoodPod
+  - ObsoletePod
+  - ExceptionPod
+EXTERNAL SOURCES:
+  GoodPod:
+    :git: https://git.example.test/group/GoodPod.git
+  ObsoletePod:
+    :git: https://git.example.test/group/ObsoletePod.git
+  ExceptionPod:
+    :git: https://git.example.test/group/ExceptionPod.git
+CHECKOUT OPTIONS:
+  GoodPod:
+    :git: https://git.example.test/group/GoodPod.git
+    :tag: 5.106.0
+  ObsoletePod:
+    :git: https://git.example.test/group/ObsoletePod.git
+    :tag: 5.106.0
+  ExceptionPod:
+    :git: https://git.example.test/group/ExceptionPod.git
+    :tag: 5.106.0
+`;
+  await fixture({
+    'Podfile': podfile,
+    'Podfile.lock': lockfile,
+    'contracts/ios-components.yaml': 'rules: []\n',
+  }, async ({ workspace, contractsDir }) => {
+    const client = mockClient({
+      '5.106.0': [
+        { name: '5.106.0', commit: SHA_POD },
+      ],
+    });
+    const result = await resolvePlatformComponents({
+      platform: 'ios',
+      shellWorkspacePath: workspace,
+      selectionRepositories: [
+        SHELL,
+        { repository_id: 'group/GoodPod', role: 'component', mount_path: 'components/GoodPod', ref: 'release/261105', expected_commit: SHA_IF },
+      ],
+      client,
+      gitlabBaseUrl: 'https://git.example.test',
+      contractsDir,
+      packageExactRepoIds: new Set(['group/GoodPod']),
+      activeExceptions: ['ExceptionPod'],
+    });
+    const ids = result.componentRepositories.map((repo) => repo.repository_id).sort();
+    assert.deepEqual(ids, ['group/ExceptionPod', 'group/GoodPod'].sort());
+    const text = result.limitations.join('\n');
+    assert.match(text, /commit 来自分发平台打包记录/);
+    assert.match(text, /tag 反查近似绑定：ExceptionPod/);
+    assert.match(text, /不在打包记录 git 清单内（平台未录入或已废弃），未挂载：ObsoletePod/);
+  });
+});
