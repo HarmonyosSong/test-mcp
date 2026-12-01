@@ -9,6 +9,7 @@
 }
 
 .agent-diagnostic-status {
+  overflow: hidden; /* 进度条不能越界盖住右侧 AI 轨迹面板。 */
   --core-state: var(--sun-deep);
   flex: 0 0 auto;
   --core-bright: var(--sun);
@@ -346,6 +347,24 @@
 
   .agent-status-copy {
     max-width: min(420px, calc(100% - 54px));
+  }
+}
+
+/* 轨迹面板挤压聊天列时，五个节点一起收缩，不能伸出状态栏。 */
+@container chat-main (max-width: 360px) {
+  .agent-diagnostic-status {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .evidence-node,
+  .evidence-node:last-child {
+    min-width: 0;
+    flex: 1 1 0;
+  }
+
+  .evidence-node-label {
+    font-size: 9px;
   }
 }
 
