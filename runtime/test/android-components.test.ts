@@ -14,7 +14,7 @@ import { GitLabArchiveClient } from '../src/capabilities/gitlab-archive.js';
 
 const SHA_A = 'a'.repeat(40);
 const SHA_B = 'b'.repeat(40);
-const RULES = { repo_map: { XesApp_Business_Modules: 'group/XesApp_Business_Modules' } };
+const RULES = { repo_map: { XesApp_Business_Modules: 'group/XesApp_Business_Modules' }, activeExceptions: [] };
 const REAL_CONTRACTS_DIR = resolve(import.meta.dirname, '..', 'contracts');
 
 const SETTINGS = `
@@ -115,7 +115,7 @@ project(':padhome').setProjectDir(new File('../xesApp_Pad_Android/padhome'))
     const result = await resolveAndroidComponents({
       workspacePath: path,
       client,
-      rules: { repo_map: { xesApp_Pad_Android: 'group/xesApp_Pad_Android' } },
+      rules: { repo_map: { xesApp_Pad_Android: 'group/xesApp_Pad_Android' }, activeExceptions: [] },
     });
     assert.equal(result.repositories.length, 1);
     assert.equal(result.repositories[0]!.ref, 'padhome-V5.106.0.2-SNAPSHOT-1325');
