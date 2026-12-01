@@ -55,9 +55,9 @@ export function SessionGate({ children }: { children: ReactNode }) {
   const navigation = useRef<ReturnType<typeof createLoginNavigation> | null>(null);
 
   useEffect(() => {
-    // SSO cookies are host-only. localhost and 127.0.0.1 are different sites;
-    // keep the browser on 127.0.0.1 to match HARMONY_AGENT_PUBLIC_BASE_URL / platform callback.
-    if (window.location.hostname === 'localhost') {
+    // SSO 开发端口保持 127.0.0.1，匹配 PUBLIC_BASE_URL / 平台回调与 host-only Cookie。
+    // 其他端口可能是 Kimi Work 分配的 localhost 预览，不能重定向到未监听的地址。
+    if (window.location.hostname === 'localhost' && window.location.port === '5174') {
       const next = new URL(window.location.href);
       next.hostname = '127.0.0.1';
       window.location.replace(next.toString());
