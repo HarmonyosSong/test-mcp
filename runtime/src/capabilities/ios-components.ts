@@ -226,7 +226,7 @@ export async function resolveIosComponents(options: {
     });
   }
   if (lockfile === undefined && repositories.length) {
-    limitations.push(`主工程未包含 Podfile.lock；以下推断链挂载组件的版本取自 Podfile 静态声明（可能位于未启用的分支），仅供实现对照，不能确认是现场实际打包版本：${repositories.map((repo) => repo.mount_path.replace(/^components\//, '')).join('、')}。`);
+    limitations.push(`主工程未包含 Podfile.lock；以下推断链挂载组件的版本取自 Podfile 静态声明（可能位于未启用的分支），仅供实现对照，不能确认是现场实际打包版本：${repositories.map((repo) => (repo.mount_path ?? '').replace(/^components\//, '') || repo.repository_id).join('、')}。`);
   }
   return { repositories, limitations };
 }
