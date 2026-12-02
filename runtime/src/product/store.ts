@@ -44,6 +44,7 @@ export interface ConversationSummary {
   id: string;
   title: string;
   channel: 'web' | 'yach_im';
+  eval_bug_id: string | null;
   repository_name: string | null;
   message_count: number;
   updated_at: string;
@@ -75,6 +76,7 @@ export class ProductStore {
         id: conversation.id,
         title: conversation.title,
         channel: conversation.channel ?? 'web',
+        eval_bug_id: conversation.eval_bug_id ?? null,
         repository_name: conversation.repository_name,
         message_count: conversation.messages.length,
         updated_at: conversation.updated_at,

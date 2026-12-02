@@ -17,12 +17,18 @@ import {
   navigateToChat,
   navigateToUsage,
 } from './usage';
+import {
+  EvaluationPage,
+  isEvaluationRoute,
+  navigateToEvaluation,
+} from './evaluation';
 import type {
   ConnectionState,
   MetaResponse,
   ModelProviderPreset,
   ModelStatus,
 } from './types';
+import type { SidebarNav } from './components/Sidebar';
 
 const EMPTY_META: MetaResponse = {
   mode: 'demo',
@@ -56,7 +62,11 @@ function App() {
   const [modelStatus, setModelStatus] = useState<ModelStatus>(OFFLINE_MODEL_STATUS);
   const [refreshing, setRefreshing] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [onUsagePage, setOnUsagePage] = useState(() => isUsageRoute());
+  const [activeNav, setActiveNav] = useState<SidebarNav>(() => {
+    if (isUsageRoute()) return 'usage';
+    if (isEvaluationRoute()) return 'eval';
+    return 'chat';
+  });
   const initialized = useRef(false);
 
   const chat = useChatSessions({
@@ -65,7 +75,11 @@ function App() {
   });
 
   useEffect(() => {
-    const syncRoute = () => setOnUsagePage(isUsageRoute());
+    const syncRoute = () => {
+      if (isUsageRoute()) setActiveNav('usage');
+      else if (isEvaluationRoute()) setActiveNav('eval');
+      else setActiveNav('chat');
+    };
     window.addEventListener('popstate', syncRoute);
     return () => window.removeEventListener('popstate', syncRoute);
   }, []);
@@ -161,14 +175,18 @@ function App() {
           connection={connection}
           refreshing={refreshing}
           identityLabel={session?.identity.displayName || session?.identity.subject}
-          activeNav={onUsagePage ? 'usage' : 'chat'}
+          activeNav={activeNav}
           onNavigateChat={() => {
             navigateToChat();
-            setOnUsagePage(false);
+            setActiveNav('chat');
           }}
           onNavigateUsage={() => {
             navigateToUsage();
-            setOnUsagePage(true);
+            setActiveNav('usage');
+          }}
+          onNavigateEval={() => {
+            navigateToEvaluation();
+            setActiveNav('eval');
           }}
           onRefresh={() => void refreshWorkspace()}
           onModelSettings={openModelSettings}
@@ -185,7 +203,7 @@ function App() {
 
         <main className="main-area">
           <SunSky />
-          {onUsagePage ? (
+          {activeNav === 'usage' ? (
             connection !== 'connected' ? (
               <div className="chat-guide" role="status">
                 <h2>
@@ -202,6 +220,24 @@ function App() {
               </div>
             ) : (
               <UsageStatsPage />
+            )
+          ) : activeNav === 'eval' ? (
+            connection !== 'connected' ? (
+              <div className="chat-guide" role="status">
+                <h2>
+                  <Typewriter text="评测需要连接诊断服务" />
+                </h2>
+                <p>连接服务后即可拉取线上问题源数据并管理评测集。</p>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => void loadWorkspace(true)}
+                >
+                  重新连接
+                </button>
+              </div>
+            ) : (
+              <EvaluationPage />
             )
           ) : (
             <>

@@ -1,11 +1,15 @@
 # 线上问题评测数据模块设计
 
-> 状态：已定稿待实现（Spec v1）  
+> 状态：入库/双 Tab 已实现；评测对接约定已定稿；**§11.3 已落地（run/SSE/灰按钮/角标/规则打分）**  
+
+
 > 日期：2026-12-02  
-> 目标：宙斯线上反馈列表 → 人工挑选入库 → 评测集展示；支持多轮评测记录落库  
-> 范围：Web「评测」页、源数据/评测数据双 Tab、LibSQL 源表与评测记录表、Zeus 列表代理  
-> 本期不做：评测执行链路（不接入、不改现有 DiagnosisAgent / live-eval）；知音楼推送与文档  
-> 相关：现有 CLI/`make live-eval` 见 [`docs/triage-feedback-and-evaluation.md`](../docs/triage-feedback-and-evaluation.md)（本模块不替代、本期不改动）
+> 目标：宙斯列表 → 人工入库 → 评测集；多轮记录；异步规则打分对接现有 Agent（不改 Agent 流程）  
+> 范围：评测页、Zeus 代理、`eval_*` 表、评测会话角标、`POST .../run` + SSE、规则打分  
+> 硬约束：不改 DiagnosisAgent；无 `reason` 点击评测弹提示且服务端 422；知音楼推送/文档不做  
+
+> 相关：[`docs/triage-feedback-and-evaluation.md`](../docs/triage-feedback-and-evaluation.md)  
+> 代码入口：`runtime/src/bug-evaluation/`、`web/src/evaluation/`；页面 `/xesapp-agent/evaluation`
 
 对齐现状：Runtime = Hono + LibSQL（[`runtime/src/product/store.ts`](../runtime/src/product/store.ts)、[`runtime/src/migration/legacy.ts`](../runtime/src/migration/legacy.ts)）；Web = React + 侧边导航（[`web/src/components/Sidebar.tsx`](../web/src/components/Sidebar.tsx)，参考 [`web/src/usage/`](../web/src/usage/)）。
 
@@ -50,14 +54,36 @@ https://pmp.speiyou.cn/index.php?m=feedback&f=view&feedbackID={bugId}
 ## 4. 交互
 
 - 入口：左侧 menu「评测」
-- 双 Tab：**源数据** | **评测数据**
+- 双 Tab：**评测数据**（默认首位）| **源数据**
 - **源数据**：日历筛选 → 只展示远程列表，默认不落库；按 `bugId` 合并本地已入库回显；可在行内展开列表字段详情（不跳本站二级页）
 - **点击 BugId**：新开（或跳转）宙斯详情页，URL 按 §3 规则拼接，例如  
   `https://pmp.speiyou.cn/index.php?m=feedback&f=view&feedbackID=65610`
 - 源表操作互斥：未入库仅 **入库**；已入库仅 **删除**
 - 已入库：源 Tab 显示状态，且出现在评测 Tab
 - **评测数据**：已入库列表；展示最近评测状态摘要；可查看该 bug 的 **多轮评测记录**
-- 「评测」按钮与跑测链路：**后续另梳理**；本期 UI 可预留入口，但 **不调用、不改** 现有诊断能力
+- 评测数据行操作顺序：**问题详情 → 评测 → 评测记录 → 删除**
+  - **问题详情**：打开宙斯详情页（`feedbackID={bugId}`）
+  - **评测**：有非空 `reason` 时可点并异步发起评测；**无 `reason` 时点击弹出提示「无标准答案（reason），不能评测」**（不旁注常驻文案）
+  - **评测记录**：展开该 bug 的 `eval_run_records` 表格（不展示宙斯详情）；终态由 SSE 推送后刷新该行；支持单条删除
+  - **删除**：删除入库记录及关联评测记录
+
+### 4.1 有效评测样本口径（已确认）
+
+入库后一条有效样本至少包含：
+
+| 角色 | 字段 | 用途 |
+| --- | --- | --- |
+| Agent 输入 | `title` + `steps`（问题描述，HTML 洗成纯文本再喂模型） | 只描述现象与上下文，**禁止**把 `reason` / `solution_desc` 给模型 |
+| 标准答案 | `reason`（主）；`solution_desc` 仅可选辅助，试运行可不参与打分 | 评测结束后与 Agent 结论比对、打分 |
+
+- **前置不可评（数据集侧，不改 Agent）**：`reason` 去空白后为空 → 点击「评测」弹出提示，服务端 `POST .../run` 亦返回 422。不可评**不是** Agent 自判。
+- 通过前置后：排查过程与线上一致（同一 DiagnosisAgent / 工具 / 收束），**禁止为了评测改 Agent 提示词或流程**；只改评测数据集、编排、打分与展示。
+
+### 4.2 评测会话展示（已确认）
+
+- 评测会创建真实 `conversation`，**出现在左侧聊天会话列表**。
+- 强标记：列表角标文案「评测」（可与标题前缀 `[评测]#bugId` 并用）。
+- 实现落在会话元数据/列表 UI（产品数据层），不改 Agent 内部逻辑。
 
 ## 5. 数据流
 
@@ -80,15 +106,24 @@ flowchart TD
   apiCases --> dbRead
   uiEval --> apiRuns["GET .../runs 多轮记录"]
   apiRuns --> dbRuns[读 eval_run_records]
+  uiEval --> apiRun["POST .../run 前置校验reason"]
+  apiRun --> gate{reason非空?}
+  gate -->|否| reject[422或点击弹提示]
+  gate -->|是| insertRun[INSERT run=running]
+  insertRun --> conv[创建评测会话角标评测]
+  conv --> agent[现有DiagnosisAgent流程不改]
+  agent --> score[规则比对reason打分]
+  score --> sse[SSE推送completed/failed]
+  sse --> dbRuns
 ```
 
 要点：
 
 1. 远程列表是瞬时视图；本地只存「已入库」集合。
-2. 入库 = 将该条 Zeus 列表字段快照写入 `eval_source_bugs`。
+2. 入库 = 将该条 Zeus 列表字段快照写入 `eval_source_bugs`（含 `steps` + `reason`）。
 3. 删除源表行时 **级联删除** 该 `bug_id` 下全部 `eval_run_records`。
-4. 每次评测（未来）新增一条 `eval_run_records`，不覆盖历史。
-5. 本期不跑 Agent；记录表先建好供后续写入与本期只读展示（无记录则空列表）。
+4. 每次评测新增一条 `eval_run_records`，不覆盖历史；可关联 `conversation_id`。
+5. 异步跑测：禁止前端死轮询；用 **SSE** 推送该 run 终态（与现有聊天流式同族方案）。
 
 ## 6. 数据库
 
@@ -138,16 +173,20 @@ flowchart TD
 | `id` | TEXT PK | 本地生成（如 UUID） |
 | `bug_id` | TEXT NOT NULL | FK → `eval_source_bugs.bug_id` |
 | `run_no` | INTEGER NOT NULL | 该 bug 下从 1 递增的轮次号 |
+| `conversation_id` | TEXT | 本轮评测对应会话；列表角标「评测」靠会话标记关联 |
+| `agent_input` | TEXT | 本轮喂给 Agent 的用户问题（title + steps 纯文本） |
 | `eval_status` | TEXT NOT NULL | `pending` \| `running` \| `completed` \| `failed` |
 | `eval_result` | TEXT | `found` \| `not_found` \| `wrong`；未完成 NULL |
 | `eval_score` | REAL | 0–100；未完成 NULL |
-| `eval_summary` | TEXT | 本轮结论摘要 |
+| `eval_summary` | TEXT | 本轮结论摘要（可含 Agent「判定：」摘录） |
 | `eval_error` | TEXT | 失败原因 |
 | `started_at` | TEXT | |
 | `finished_at` | TEXT | |
 | `created_at` | TEXT NOT NULL | |
 | `created_by` | TEXT | 触发人，可空 |
 | `updated_at` | TEXT NOT NULL | |
+
+> 若库已建缺列：迁移时 `ALTER TABLE ... ADD COLUMN conversation_id TEXT` / `agent_input TEXT`。
 
 约束与索引：
 
@@ -185,6 +224,8 @@ CREATE TABLE IF NOT EXISTS eval_run_records (
   id TEXT PRIMARY KEY,
   bug_id TEXT NOT NULL,
   run_no INTEGER NOT NULL,
+  conversation_id TEXT,
+  agent_input TEXT,
   eval_status TEXT NOT NULL,
   eval_result TEXT,
   eval_score REAL,
@@ -208,10 +249,11 @@ CREATE INDEX IF NOT EXISTS idx_eval_run_bug_created
 | 操作 | 规则 |
 | --- | --- |
 | 入库 | `INSERT` into `eval_source_bugs`；`product_id` 写 129；已存在 → 409「已入库」 |
-| 删除 | 删除 `eval_source_bugs` 行，并删除该 `bug_id` 全部 `eval_run_records`；不存在 → 404 |
-| 新增评测轮次 | （后续链路）`INSERT` 新 run：`run_no = max(run_no)+1`，初始 `running` 或 `pending` |
-| 轮次完成 | 更新该 run 行：`completed` + result/score/summary/finished_at；**不覆盖**其它轮次 |
-| 轮次失败 | 该 run：`failed` + `eval_error` |
+| 删除源 | 删除 `eval_source_bugs` 行，并删除该 `bug_id` 全部 `eval_run_records`；不存在 → 404 |
+| 删除评测记录 | 删除单条 `eval_run_records`；不删源 bug / 会话；不存在 → 404 |
+| 开始评测 | 前置 `reason` 非空否则 422；`INSERT` 新 run（`running`）+ 创建评测会话并写 `conversation_id` |
+| 轮次完成 | 更新该 run：`completed` + result/score/summary/finished_at；**不覆盖**其它轮次；SSE 通知 |
+| 轮次失败 | 该 run：`failed` + `eval_error`；SSE 通知 |
 
 ## 7. 环境配置
 
@@ -241,8 +283,11 @@ HARMONY_AGENT_ZEUS_ONLINE_BUG_TIMEOUT_MS=15000
 | GET | `/api/eval/cases` | 评测 Tab 列表（可带最新 run 摘要） |
 | GET | `/api/eval/cases/:bugId` | 单条源快照 |
 | GET | `/api/eval/cases/:bugId/runs` | 该 bug 多轮评测记录（按时间/run_no 倒序） |
+| POST | `/api/eval/cases/:bugId/run` | 前置校验后异步开跑；立刻返回 `{ run_id, conversation_id, eval_status: "running" }` |
+| DELETE | `/api/eval/runs/:runId` | 删除单轮评测记录（不删源 bug / 会话） |
+| GET | `/api/eval/runs/:runId/events` | **SSE**：推送该 run 状态直至 `completed`/`failed` 后结束 |
 
-本期 **不提供** `POST .../run` 的真实执行（或仅返回 501/占位说明）；跑测链路后续 Spec 再定。
+`POST .../run`：`reason` 为空 → **422**（与前端灰按钮一致）。
 
 ### 8.1 `GET /source` 项示意
 
@@ -269,25 +314,73 @@ HARMONY_AGENT_ZEUS_ONLINE_BUG_TIMEOUT_MS=15000
 
 ## 9. 前端结构
 
-- [`Sidebar.tsx`](../web/src/components/Sidebar.tsx)：`SidebarNav` 增加 `'eval'`
-- 新模块 `web/src/evaluation/`（对齐 `usage/`：`route.ts`、`api.ts`、页面）
-- 路由：`/xesapp-agent/evaluation`
-- 源数据 Tab：日期范围、查询、表格、行内展开、入库/删除互斥；**BugId 列为链接**，指向宙斯详情页（`target=_blank` 推荐）
-- 评测数据 Tab：已入库表；可展开/抽屉查看 **评测记录列表**（多轮）；评测按钮本期禁用或标注「后续接入」
+- [`Sidebar.tsx`](../web/src/components/Sidebar.tsx)：`SidebarNav` 含 `'eval'`
+- 模块 `web/src/evaluation/`；路由 `/xesapp-agent/evaluation`
+- 源数据 Tab：日历、入库/删除互斥、详情（宙斯外链/iframe）
+- 评测数据 Tab：操作 **问题详情 / 评测 / 评测记录 / 删除**
+  - 无 `reason`：点「评测」→ 弹出提示「无标准答案（reason），不能评测」
+  - 有 `reason`：点「评测」→ `POST .../run` → 订阅 `GET .../runs/:runId/events`（SSE）→ 更新最近状态/记录表
+- 聊天列表：评测会话显示角标「评测」（见 §4.2）
 
-## 10. 评测执行（明确延期）
+## 10. 评测执行（已确认；施工依据）
 
-- 多轮记录的 **表结构与查询 API** 本期落地
-- **评测链路**（喂 Agent、比对 reason/solution_desc、自动打标）后续单独梳理
-- 本期 **不接入、不修改** 现有诊断与 `live-eval` 功能
-- 结果枚举预留：`found` / `not_found` / `wrong`；`eval_score` 预留 0–100
+### 10.1 硬约束
 
-## 11. 实现顺序（本期）
+- **不修改** DiagnosisAgent 提示词、工具装配、收束与线上排查流程。
+- 只改：评测数据集、`eval_*` 表、评测 API/SSE、会话列表标记、打分模块。
 
-1. `ensureEvalSchema`（两表）+ 环境配置（产品固定 129）
-2. Zeus 代理 + import/delete + source/cases/runs 查询
-3. Web 双 Tab：回显、互斥入库/删除、BugId 跳转宙斯、评测记录只读展示
-4. （后续另开）评测执行链路 + 写 `eval_run_records`
+### 10.2 流程
+
+```text
+点「评测」（仅 reason 非空）
+  → POST /api/eval/cases/:bugId/run
+  → 服务端前置：reason 空则 422
+  → INSERT eval_run_records(run_no+1, running, started_at)
+  → createConversation：标题如「[评测]#65618 标题…」，会话带评测标记（供角标）
+  → 用户消息 = title + steps 洗纯文本（不含 reason/solution_desc）
+  → 复用现有发消息/跑 round（与线上一致）
+  → 主轮终态后：若有服务端协查（compass followup），**继续保持 running**，等协查 settle（或超时）
+  → 取终态正文：优先会话最新助手消息（含协查回执）中的「判定：」/结论
+  → 规则打分 vs reason → found|not_found|wrong + score
+  → UPDATE run = completed|failed；SSE 推终态并结束流
+```
+
+> 注意：不可在主轮 `runDiagnosisRound` 刚返回时就标 completed——后台协查此时往往仍在进行；对齐网页 SSE 的 `FOLLOWUP_PENDING` 等待策略。
+
+
+### 10.3 试运行打分标准（规则版；先跑再改）
+
+不另开「裁判大模型」做第一版。步骤：
+
+1. 从 Agent 终态取出比正文：优先含「判定：」的段落，否则取最后一条助手消息纯文本。
+2. 将结论与 `reason` 规范化（小写、去空白、去常见标点）。
+3. 粗分：
+   - 结论过短 / 明显仅在要版本、要日志、无根因表述 → `not_found`，分数偏低（如 0–40）
+   - 与 `reason` 关键词/子串重合度高或同向 → `found`，分数偏高（如 70–100）
+   - 有明确根因表述但与 `reason` 明显冲突 → `wrong`，分数中低（如 20–50）
+4. `eval_summary` 保存：判定摘录 + 简短比对说明。
+
+后续若规则不准，再加可选「轻量裁判模型」：只吃（reason, agent结论）输出标签与分，仍不改排查 Agent。
+
+### 10.4 异步与 SSE
+
+- `POST .../run` 立即返回，不阻塞到 Agent 结束。
+- 前端用 **SSE** 订阅该 `run_id`，禁止对状态接口死轮询。
+- 用户也可在会话列表打开该评测会话，查看与线上一致的流式过程（现有聊天 SSE）。
+
+### 10.5 结果枚举
+
+- `found`：排查对（与 reason 同向）
+- `not_found`：未给出有效根因/未排查出
+- `wrong`：给了根因但与 reason 不符
+- `eval_score`：0–100
+
+## 11. 实现顺序
+
+1. ~~库表 + Zeus 代理 + 入库/删除 + 双 Tab UI~~（已完成）
+2. Spec 本轮对接约定（本文 §4 / §10）— **已定稿**
+3. ~~施工：`conversation_id` 列、评测标记会话、前置 reason、`POST .../run`、规则打分、SSE、前端灰按钮 + 订阅~~（已完成）
+4. 试运行后按样本改进打分规则（必要时再加裁判模型）
 
 ## 12. 附录：宙斯 HTML 服务端爬取（不做）
 

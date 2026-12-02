@@ -150,6 +150,14 @@ export const runtimeConfigSchema = z.object({
   usageDigestCron: z.string().default('0 10 * * *'),
   usageDigestTz: z.string().default('Asia/Shanghai'),
   usageDigestLinkPic: z.string().default(''),
+  /** 宙斯线上问题列表（评测源数据）；产品固定学而思 APP=129。 */
+  zeusOnlineBugBaseUrl: z
+    .string()
+    .default('https://flow.speiyou.cn/cloudstream/thirdApi/getZeusOnlineBugThird'),
+  zeusOnlineBugAuth: z.string().default(''),
+  zeusOnlineBugMode: z.string().default('testMode'),
+  zeusOnlineBugProductId: z.coerce.number().int().positive().default(129),
+  zeusOnlineBugTimeoutMs: z.coerce.number().int().min(1_000).max(120_000).default(15_000),
 });
 
 export type RuntimeConfig = Omit<
@@ -264,6 +272,11 @@ export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env): Runtime
     usageDigestCron: env.HARMONY_AGENT_USAGE_DIGEST_CRON,
     usageDigestTz: env.HARMONY_AGENT_USAGE_DIGEST_TZ,
     usageDigestLinkPic: env.HARMONY_AGENT_USAGE_DIGEST_LINK_PIC,
+    zeusOnlineBugBaseUrl: env.HARMONY_AGENT_ZEUS_ONLINE_BUG_BASE_URL,
+    zeusOnlineBugAuth: env.HARMONY_AGENT_ZEUS_ONLINE_BUG_AUTH,
+    zeusOnlineBugMode: env.HARMONY_AGENT_ZEUS_ONLINE_BUG_MODE,
+    zeusOnlineBugProductId: env.HARMONY_AGENT_ZEUS_ONLINE_BUG_PRODUCT_ID,
+    zeusOnlineBugTimeoutMs: env.HARMONY_AGENT_ZEUS_ONLINE_BUG_TIMEOUT_MS,
   });
   const projectRoot = resolve(repositoryRoot, config.projectRoot);
   const fromRoot = (path: string) => resolve(projectRoot, path);

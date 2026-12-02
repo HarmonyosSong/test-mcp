@@ -15,6 +15,11 @@ import { ProductStore } from './product/store.js';
 import { ModelConfiguration } from './model/configuration.js';
 import { createModelRoutes } from './http/models.js';
 import { createUsageModule, USAGE_API_MOUNT, type UsageModule } from './usage/index.js';
+import {
+  BUG_EVAL_API_MOUNT,
+  createBugEvaluationModule,
+  type BugEvaluationModule,
+} from './bug-evaluation/index.js';
 import { RepositoryCapability, SnapshotNotReadyError } from './capabilities/repository.js';
 import { CapabilityMcp } from './capabilities/mcp.js';
 import { loadCodeIndexScopeSummary } from './capabilities/code-index-scope.js';
@@ -75,6 +80,7 @@ export interface RuntimeApp {
   identityProvider: IdentityProvider;
   yachChannel: YachChannel | null;
   usageModule: UsageModule;
+  bugEvaluationModule: BugEvaluationModule;
 }
 
 export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeApp> {
@@ -362,6 +368,40 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
     app.route('/api', createModelRoutes(modelConfiguration));
     const usageModule = createUsageModule({ store, config });
     app.route(USAGE_API_MOUNT, usageModule.routes);
+    const diagnosisRoundOptions = {
+      knowledgeQueryLog: config.knowledgeQueryLog,
+      caseArchiveDir: config.caseArchiveDir,
+      slotRegistry,
+      compassAvailable: isCompassA2AConfigured(config.a2aToken),
+      investigationBudget: {
+        maxSeconds: config.investigationMaxSeconds,
+        maxRemoteCalls: config.investigationMaxRemoteCalls,
+      },
+      createConversationSource,
+      h5Source: gitlabArchiveClient ? {
+        client: gitlabArchiveClient,
+        repositories,
+        gitlabBaseUrl: config.gitlabBaseUrl,
+        contractsDir: resolve(config.projectRoot, 'runtime/contracts'),
+        snapshotDir: config.snapshotDir,
+      } : undefined,
+      decompileBinary: {
+        jadxPath: config.jadxPath,
+        cacheRoot: resolve(config.snapshotDir, 'derived'),
+      },
+    };
+    const bugEvaluationModule = createBugEvaluationModule({
+      client: database,
+      config,
+      productStore: store,
+      diagnosisAgent,
+      capabilities,
+      modelConfiguration,
+      admission,
+      diagnosisOptions: diagnosisRoundOptions,
+    });
+    await bugEvaluationModule.store.initialize();
+    app.route(BUG_EVAL_API_MOUNT, bugEvaluationModule.routes);
 
     if (config.serveWeb) {
       const webRoot = resolve(config.projectRoot, config.webDist);
@@ -444,6 +484,7 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
       identityProvider,
       yachChannel,
       usageModule,
+      bugEvaluationModule,
     };
   } catch (error) {
     await Promise.allSettled([
