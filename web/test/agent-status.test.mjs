@@ -66,3 +66,10 @@ test('完成与失败分别点亮结论和错误节点', () => {
   assert.equal(failed.state, 'error');
   assert.equal(failed.text, '连接中断');
 });
+
+test('后台 streaming（评测/重进会话，sending=false）仍视为进行中，不误报中断', () => {
+  const model = resolve([assistant({ status: 'streaming', content: '' })]);
+  assert.equal(model.state, 'thinking');
+  assert.equal(model.stage, 1);
+  assert.match(model.text, /规划排查/);
+});

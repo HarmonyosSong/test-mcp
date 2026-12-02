@@ -31,8 +31,10 @@ export function resolveAgentStatus({
   followupPending,
 }: ResolveAgentStatusInput): AgentVisualModel {
   const assistant = [...messages].reverse().find((message) => message.role === 'assistant');
+  // 评测后台开跑 / 刷新重进：消息仍是 streaming，但本页 sending=false，不能当成中断。
+  const inFlight = sending || assistant?.status === 'streaming';
 
-  if (sending) {
+  if (inFlight) {
     if (assistant?.content) {
       return {
         state: 'evidence',
@@ -63,7 +65,7 @@ export function resolveAgentStatus({
     };
   }
 
-  if (assistant?.status === 'failed' || assistant?.status === 'streaming') {
+  if (assistant?.status === 'failed') {
     return {
       state: 'error',
       stage: assistant.content ? 3 : assistant.steps.length ? 2 : 1,

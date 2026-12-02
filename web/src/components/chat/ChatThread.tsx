@@ -228,7 +228,10 @@ function AssistantMessage({
   showFeedback,
 }: {
   message: ChatMessage;
-  /** 是否为本会话正在进行的回复；否则 streaming 视为中断的遗留消息 */
+  /**
+   * 本页是否正在观察这条流式回复（本页 SSE，或后台评测/重进会话后的轮询）。
+   * streaming 且非 live 才视为遗留中断；failed 一律中断。
+   */
   live: boolean;
   /** 本轮花费估算文本；无价格数据时为 null */
   cost: string | null;
@@ -236,7 +239,8 @@ function AssistantMessage({
   /** 是否展示归档评价条（最近一条可归档终稿，或历史上已归档的消息） */
   showFeedback: boolean;
 }) {
-  const interrupted = message.status === 'failed' || (message.status === 'streaming' && !live);
+  const streaming = message.status === 'streaming';
+  const interrupted = message.status === 'failed' || (streaming && !live);
   const previousStatus = useRef(message.status);
   const [revealResult, setRevealResult] = useState(false);
 
@@ -262,10 +266,10 @@ function AssistantMessage({
         </div>
       )}
       {message.report && <ReportCard report={message.report} reveal={revealResult} />}
-      {message.status === 'streaming' && live && !message.content && (
+      {streaming && live && !message.content && (
         <div className="chat-bubble chat-thinking">正在思考…</div>
       )}
-      {message.status === 'streaming' && live && message.content && (
+      {streaming && live && message.content && (
         <span className="chat-cursor" aria-hidden="true" />
       )}
       {interrupted && (
@@ -500,7 +504,10 @@ export function ChatThread({
                 <AssistantMessage
                 key={message.id}
                 message={message}
-                live={sending && index === conversation.messages.length - 1}
+                live={
+                  index === conversation.messages.length - 1 &&
+                  (sending || message.status === 'streaming')
+                }
                 conversationId={conversation.id}
                 showFeedback={
                   message.id === lastArchivableId || message.analysis_feedback != null

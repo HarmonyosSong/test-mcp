@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { streamChatMessage } from '../agui/client';
 import type { AguiEvent } from '../agui/events';
 import { api } from '../api';
-import { hasPendingFollowup } from '../lib/followup';
+import { hasActiveAssistantStream, hasPendingFollowup } from '../lib/followup';
 import { loadSessionState } from '../sessionFlow';
 import type {
   ChatConversation,
@@ -19,6 +19,10 @@ export interface ChatProgress {
 /** 协查中轮询：5s 一次；上限略大于服务端协查等待上限（660s），超时收敛提示避免永久悬置。 */
 const FOLLOWUP_POLL_INTERVAL_MS = 5_000;
 const FOLLOWUP_POLL_MAX_MS = 12 * 60_000;
+
+/** 后台流式（评测开跑 / 刷新重进）：无本页 SSE 时轮询会话快照，避免误显「回复中断」。 */
+const STREAM_POLL_INTERVAL_MS = 3_000;
+const STREAM_POLL_MAX_MS = 30 * 60_000;
 
 interface UseChatSessionsOptions {
   connection: ConnectionState;
@@ -132,6 +136,30 @@ export function useChatSessions({
     }, FOLLOWUP_POLL_INTERVAL_MS);
     return () => window.clearInterval(timer);
   }, [followupPending, activeId, refreshSummaries]);
+
+  // 后台 streaming 轮询：评测入口开跑、或刷新后点进仍在跑的会话——没有本页 SSE。
+  const streamPending = hasActiveAssistantStream(active);
+  useEffect(() => {
+    if (!streamPending || !activeId || sending) return;
+    const id = activeId;
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      if (busyRef.current) return;
+      if (Date.now() - startedAt > STREAM_POLL_MAX_MS) return;
+      void api
+        .getConversation(id)
+        .then((detail) => {
+          if (activeIdRef.current !== id || busyRef.current) return;
+          setActive(detail);
+          setFollowupPending(hasPendingFollowup(detail));
+          if (!hasActiveAssistantStream(detail)) void refreshSummaries();
+        })
+        .catch(() => {
+          // 网络抖动不致命，下个周期再试。
+        });
+    }, STREAM_POLL_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [streamPending, activeId, sending, refreshSummaries]);
 
   const select = useCallback(
     (id: string) => {
