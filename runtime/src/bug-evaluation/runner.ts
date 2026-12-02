@@ -18,6 +18,20 @@ import {
 } from './store.js';
 import type { EvalRunRecord, EvalSourceBug } from './types.js';
 
+/** 跑测中途若用户删了 run，写回失败不应打崩进程。 */
+async function safeUpdateRun(
+  store: EvalStore,
+  runId: string,
+  patch: Parameters<EvalStore['updateRun']>[1],
+): Promise<EvalRunRecord | null> {
+  try {
+    return await store.updateRun(runId, patch);
+  } catch (error) {
+    if (error instanceof EvalNotFoundError) return null;
+    throw error;
+  }
+}
+
 /** 与网页 SSE 对齐：协查等待上限 = 远端 invoke 超时 + 收尾余量。 */
 const COMPASS_FOLLOWUP_WAIT_MS = 660_000;
 
@@ -155,14 +169,14 @@ export async function executeEvalRunInBackground(
         const latest = await deps.productStore.getConversation(conversationId);
         agentText = pickAgentTextForScoring(latest, agentText);
         const scored = finalizeEvalScore(agentText, source.reason);
-        const completed = await deps.evalStore.updateRun(run.id, {
+        const completed = await safeUpdateRun(deps.evalStore, run.id, {
           eval_status: 'completed',
           eval_result: scored.result,
           eval_score: scored.score,
           eval_summary: `服务端协查等待超时。${scored.summary}`,
           finished_at: new Date().toISOString(),
         });
-        evalRunEventBus.emit(run.id, { type: 'completed', run: completed });
+        if (completed) evalRunEventBus.emit(run.id, { type: 'completed', run: completed });
         return;
       }
       const latest = await deps.productStore.getConversation(conversationId);
@@ -170,22 +184,24 @@ export async function executeEvalRunInBackground(
     }
 
     const scored = finalizeEvalScore(agentText, source.reason);
-    const completed = await deps.evalStore.updateRun(run.id, {
+    const completed = await safeUpdateRun(deps.evalStore, run.id, {
       eval_status: 'completed',
       eval_result: scored.result,
       eval_score: scored.score,
       eval_summary: scored.summary,
       finished_at: new Date().toISOString(),
     });
-    evalRunEventBus.emit(run.id, { type: 'completed', run: completed });
+    if (completed) evalRunEventBus.emit(run.id, { type: 'completed', run: completed });
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    const failed = await deps.evalStore.updateRun(run.id, {
-      eval_status: 'failed',
-      eval_error: message.slice(0, 2000),
-      finished_at: new Date().toISOString(),
-    });
-    evalRunEventBus.emit(run.id, { type: 'failed', run: failed });
+    if (!(error instanceof EvalNotFoundError)) {
+      const message = error instanceof Error ? error.message : String(error);
+      const failed = await safeUpdateRun(deps.evalStore, run.id, {
+        eval_status: 'failed',
+        eval_error: message.slice(0, 2000),
+        finished_at: new Date().toISOString(),
+      });
+      if (failed) evalRunEventBus.emit(run.id, { type: 'failed', run: failed });
+    }
     await deps.admission.release(acquired.grant.runId);
   }
 }
