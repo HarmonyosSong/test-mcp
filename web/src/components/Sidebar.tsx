@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  ClipboardList,
   LoaderCircle,
   LogOut,
   MessageSquare,
@@ -12,7 +13,7 @@ import type { ConnectionState } from '../types';
 import { ThemeToggle } from './ThemeToggle';
 import { Typewriter } from './Typewriter';
 
-export type SidebarNav = 'chat' | 'usage';
+export type SidebarNav = 'chat' | 'usage' | 'eval';
 
 interface SidebarProps {
   connection: ConnectionState;
@@ -21,6 +22,7 @@ interface SidebarProps {
   activeNav?: SidebarNav;
   onNavigateChat?: () => void;
   onNavigateUsage?: () => void;
+  onNavigateEval?: () => void;
   onRefresh: () => void;
   onModelSettings: () => void;
   onLogout?: () => void;
@@ -34,6 +36,7 @@ export function Sidebar({
   activeNav = 'chat',
   onNavigateChat,
   onNavigateUsage,
+  onNavigateEval,
   onRefresh,
   onModelSettings,
   onLogout,
@@ -75,6 +78,15 @@ export function Sidebar({
         >
           <BarChart3 size={16} />
           <span>使用统计</span>
+        </button>
+        <button
+          type="button"
+          className={activeNav === 'eval' ? 'selected' : ''}
+          aria-current={activeNav === 'eval' ? 'page' : undefined}
+          onClick={onNavigateEval}
+        >
+          <ClipboardList size={16} />
+          <span>评测</span>
         </button>
       </nav>
 

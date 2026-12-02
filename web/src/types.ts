@@ -171,6 +171,8 @@ export interface ChatConversationSummary {
   repository_name?: string | null;
   /** 渠道：web=工作台创建；yach_im=知音楼接入（同步展示便于排查 IM 侧问题）。 */
   channel?: 'web' | 'yach_im';
+  /** 非空表示评测会话，侧栏展示「评测」角标。 */
+  eval_bug_id?: string | null;
   message_count: number;
   updated_at: string;
 }

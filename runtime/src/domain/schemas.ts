@@ -340,6 +340,8 @@ export const ConversationRecordSchema = z.object({
   id: z.string().default(defaultConversationId),
   title: z.string().default('新会话'),
   channel: z.enum(['web', 'yach_im']).optional().default('web'),
+  /** 评测会话关联的 Zeus bug_id；非空时侧栏展示「评测」角标。 */
+  eval_bug_id: nullableText.optional().default(null),
   owner_subject: nullableText.optional().default(null),
   /** SSO / 知音楼展示名；旧会话缺省 null，统计展示回退工号。 */
   owner_display_name: nullableText.optional().default(null),
@@ -375,6 +377,7 @@ export const ConversationSummarySchema = z.object({
   id: z.string(),
   title: z.string(),
   channel: z.enum(['web', 'yach_im']).optional().default('web'),
+  eval_bug_id: nullableText.optional().default(null),
   repository_name: nullableText.default(null),
   message_count: z.number().int(),
   updated_at: isoDateTime,
