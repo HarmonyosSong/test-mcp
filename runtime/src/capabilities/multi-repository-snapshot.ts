@@ -6,8 +6,10 @@ import {
   mkdtemp,
   readdir,
   readFile,
+  realpath,
   rename,
   rm,
+  stat,
   writeFile,
 } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -109,23 +111,55 @@ async function pathExists(path: string): Promise<boolean> {
 async function copyTree(sourceRoot: string, destinationRoot: string, relativePath = ''): Promise<void> {
   const source = resolve(sourceRoot, relativePath);
   const sourceStat = await lstat(source);
-  if (sourceStat.isSymbolicLink()) throw new MultiRepositorySnapshotError(`源码快照包含不允许的符号链接: ${relativePath || '.'}`);
+  if (sourceStat.isSymbolicLink()) throw new MultiRepositorySnapshotError(`源码快照根不允许是符号链接: ${relativePath || '.'}`);
   if (!sourceStat.isDirectory()) throw new MultiRepositorySnapshotError(`源码快照根目录不是目录: ${source}`);
+  // realpath 归一（macOS /tmp→/private/tmp 等）：符号链接目标 realpath 与根同基准才能做前缀越界判定。
+  const [sourceRootAbs, destinationRootAbs] = await Promise.all([realpath(sourceRoot), realpath(destinationRoot)]);
+  const sourceAbs = relativePath ? join(sourceRootAbs, relativePath) : sourceRootAbs;
+  const destinationAbs = relativePath ? join(destinationRootAbs, relativePath) : destinationRootAbs;
+  await copyTreeEntries(sourceAbs, destinationAbs, sourceRootAbs, destinationRootAbs, relativePath);
+}
 
-  for (const entry of await readdir(source, { withFileTypes: true })) {
+/**
+ * 递归复制条目。符号链接按「防逃逸」语义处理：realpath 解析后仍在快照根（sourceRootAbs）内的
+ * 仓内相对链接（iOS Pods 工程常规产物，如 _Pods.xcodeproj → Pods.xcodeproj）复制目标实体；
+ * 越界/死链/循环链接仍拒绝——仓内符号链接一刀切拒绝会让 iOS 壳绑定整体失败。
+ */
+async function copyTreeEntries(sourceAbs: string, destinationAbs: string, sourceRootAbs: string, destinationRootAbs: string, relativePath: string): Promise<void> {
+  for (const entry of await readdir(sourceAbs, { withFileTypes: true })) {
     if (entry.name === '.git' || entry.name === '.harmony-agent-snapshot.json') continue;
     const childRelative = relativePath ? join(relativePath, entry.name) : entry.name;
-    const sourceChild = resolve(sourceRoot, childRelative);
-    const destinationChild = resolve(destinationRoot, childRelative);
-    if (!isWithin(resolve(sourceRoot), sourceChild) || !isWithin(resolve(destinationRoot), destinationChild)) {
+    const sourceChild = resolve(sourceAbs, entry.name);
+    const destinationChild = resolve(destinationAbs, entry.name);
+    if (!isWithin(sourceRootAbs, sourceChild) || !isWithin(destinationRootAbs, destinationChild)) {
       throw new MultiRepositorySnapshotError(`源码快照路径越界: ${childRelative}`);
     }
     if (entry.isSymbolicLink()) {
-      throw new MultiRepositorySnapshotError(`源码快照包含不允许的符号链接: ${childRelative}`);
+      let realTarget: string;
+      try {
+        realTarget = await realpath(sourceChild);
+      } catch {
+        throw new MultiRepositorySnapshotError(`源码快照符号链接无法解析（死链或循环）: ${childRelative}`);
+      }
+      if (!isWithin(sourceRootAbs, realTarget)) {
+        throw new MultiRepositorySnapshotError(`源码快照包含越界符号链接: ${childRelative}`);
+      }
+      const targetStat = await stat(realTarget);
+      if (targetStat.isDirectory()) {
+        await mkdir(destinationChild, { recursive: true, mode: 0o700 });
+        await copyTreeEntries(realTarget, destinationChild, sourceRootAbs, destinationRootAbs, childRelative);
+        continue;
+      }
+      if (targetStat.isFile()) {
+        await mkdir(dirname(destinationChild), { recursive: true, mode: 0o700 });
+        await copyFile(realTarget, destinationChild);
+        continue;
+      }
+      throw new MultiRepositorySnapshotError(`源码快照符号链接目标类型不支持: ${childRelative}`);
     }
     if (entry.isDirectory()) {
       await mkdir(destinationChild, { recursive: true, mode: 0o700 });
-      await copyTree(sourceRoot, destinationRoot, childRelative);
+      await copyTreeEntries(sourceChild, destinationChild, sourceRootAbs, destinationRootAbs, childRelative);
       continue;
     }
     if (!entry.isFile()) throw new MultiRepositorySnapshotError(`源码快照包含不支持的文件类型: ${childRelative}`);
