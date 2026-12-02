@@ -109,6 +109,67 @@ test('安卓三分合并：接口精确跳过 / 例外放行走 tag 反查 / 其
   });
 });
 
+test('安卓三分：活跃例外组件无钉版本时不报「近似绑定」，如实记未挂载（矛盾文案修复）', async () => {
+  // conv-1b6f0aaaed 实测：学而思 gradle.properties 无 ahome/subjectivequestion 钉版本，
+  // 「没有钉版本未挂载」与「例外放行 tag 反查近似绑定」两条矛盾文案并存且实际未挂载——
+  // 无版本则 tag 反查无从谈起，例外放行只在真能反查（有钉版本）时才成立。
+  await fixture({
+    'settings.gradle': ANDROID_SETTINGS,
+    'gradle.properties': 'apphome_PACKAGE_VERSION=7.105.0.5\n', // ahome/classlearn 均未钉
+    'contracts/android-components.yaml': ANDROID_RULES,
+  }, async ({ workspace, contractsDir }) => {
+    const client = mockClient({
+      'apphome-V7.105.0.5': [{ name: 'apphome-V7.105.0.5-2771', commit: SHA_B }],
+    });
+    const result = await resolvePlatformComponents({
+      platform: 'android',
+      shellWorkspacePath: workspace,
+      selectionRepositories: [SHELL, INTERFACE_COMPONENT],
+      client,
+      gitlabBaseUrl: 'https://git.example.test',
+      contractsDir,
+      packageExactRepoIds: new Set(['group/BusinessModules']),
+    });
+    assert.deepEqual(
+      result.componentRepositories.map((repo) => repo.repository_id),
+      ['group/BusinessModules'],
+      '例外组件无钉版本不得挂载',
+    );
+    const text = result.limitations.join('\n');
+    assert.equal(/tag 反查近似绑定/.test(text), false, '无钉版本的例外组件不得报「近似绑定」');
+    assert.match(text, /没有钉版本（gradle\.properties），未挂载：ahome/);
+    assert.match(text, /不在打包记录 git 清单内（平台未录入或已废弃），未挂载：classlearn/);
+  });
+});
+
+test('安卓三分：例外组件无钉版本但出包记录有版本时按出包记录挂载，不报「近似绑定」', async () => {
+  await fixture({
+    'settings.gradle': ANDROID_SETTINGS,
+    'gradle.properties': 'apphome_PACKAGE_VERSION=7.105.0.5\n',
+    'contracts/android-components.yaml': ANDROID_RULES,
+  }, async ({ workspace, contractsDir }) => {
+    const client = mockClient({
+      'apphome-V7.105.0.5': [{ name: 'apphome-V7.105.0.5-2771', commit: SHA_B }],
+      'ahome-V5.105.0.9': [{ name: 'ahome-V5.105.0.9-300', commit: SHA_AHOME }],
+    });
+    const result = await resolvePlatformComponents({
+      platform: 'android',
+      shellWorkspacePath: workspace,
+      selectionRepositories: [SHELL, INTERFACE_COMPONENT],
+      client,
+      gitlabBaseUrl: 'https://git.example.test',
+      contractsDir,
+      packageExactRepoIds: new Set(['group/BusinessModules']),
+      distVersions: new Map([['ahome', '5.105.0.9']]),
+    });
+    const ids = result.componentRepositories.map((repo) => `${repo.repository_id}@${repo.expected_commit.slice(0, 4)}`).sort();
+    assert.deepEqual(ids, ['group/BusinessModules@aaaa', 'group/cloudlearning@cccc'].sort(), '出包记录版本兜底挂载');
+    const text = result.limitations.join('\n');
+    assert.equal(/tag 反查近似绑定/.test(text), false, '按出包记录精确版本挂载不得报「近似绑定」');
+    assert.match(text, /钉版本取自分发平台出包记录.*ahome/);
+  });
+});
+
 test('未注入接口集合时保持现状链：全部推断组件照常 tag 反查挂载', async () => {
   await fixture({
     'settings.gradle': ANDROID_SETTINGS,

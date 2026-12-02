@@ -147,10 +147,13 @@ export async function resolveAndroidComponents(options: {
     const repositoryId = options.rules.repo_map[repoDir];
     if (!repositoryId) { unmappedRepos.add(repoDir); continue; }
     // 三分合并（仅接口注入集合存在时生效）：接口已绑仓跳过，活跃例外放行，其余按未录入/疑似废弃丢弃。
+    // 例外放行只标记资格——无钉版本时 tag 反查无从谈起，落入 unpinned/distFilled 如实记，
+    // 不得同时报「经 tag 反查近似绑定」（conv-1b6f0aaaed 实测两条矛盾文案并存且实际未挂载）。
+    let exception = false;
     if (options.exactRepoIds) {
       if (options.exactRepoIds.has(repositoryId)) { interfaceBound.push(module); continue; }
       if (options.rules.activeExceptions.includes(module)) {
-        exceptionModules.push(module);
+        exception = true;
       } else {
         notInPackageList.push(module);
         continue;
@@ -170,6 +173,7 @@ export async function resolveAndroidComponents(options: {
     if (distVersion && distVersion !== version) {
       limitations.push(`组件 ${module} 钉版本 ${version} 与出包记录 ${distVersion} 不一致；以钉版本为准，出包记录供对照。`);
     }
+    if (exception) exceptionModules.push(module);
     resolvable.push({ module, repositoryId, version });
   }
   if (unmappedRepos.size) limitations.push(`以下组件目录未配置仓库映射，未挂载：${[...unmappedRepos].join('、')}。`);
