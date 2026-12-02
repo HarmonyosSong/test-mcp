@@ -179,6 +179,7 @@ function App() {
           onNavigateChat={() => {
             navigateToChat();
             setActiveNav('chat');
+            void chat.refreshList();
           }}
           onNavigateUsage={() => {
             navigateToUsage();
@@ -237,7 +238,11 @@ function App() {
                 </button>
               </div>
             ) : (
-              <EvaluationPage />
+              <EvaluationPage
+                onConversationsChanged={() => {
+                  void chat.refreshList();
+                }}
+              />
             )
           ) : (
             <>

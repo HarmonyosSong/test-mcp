@@ -37,6 +37,8 @@ export interface ChatController {
   select: (id: string) => void;
   createNew: (input?: CreateConversationInput) => Promise<boolean>;
   refresh: () => Promise<boolean>;
+  /** 仅刷新侧栏会话摘要（不重载当前详情）。 */
+  refreshList: () => Promise<void>;
   remove: (id: string) => Promise<void>;
   send: (content: string) => Promise<void>;
   stop: () => void;
@@ -279,6 +281,7 @@ export function useChatSessions({
     select,
     createNew,
     refresh: load,
+    refreshList: refreshSummaries,
     remove,
     send,
     stop,

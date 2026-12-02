@@ -62,24 +62,24 @@ test('EvalStore imports by bug id, lists cases, and cascades delete runs', async
     assert.equal(run.conversation_id, 'conv-eval-1');
     assert.match(run.agent_input ?? '', /知识树不变绿/);
 
-    await assert.rejects(
-      () =>
-        store.createRunningRun({
-          bugId: '65610',
-          conversationId: 'conv-x',
-          agentInput: '线上问题评测 #65610',
-          createdBy: null,
-        }),
-      /不能评测/,
-    );
+    // 无 reason 也允许开跑（尚未形成结论的线上问题）。
+    const running = await store.createRunningRun({
+      bugId: '65610',
+      conversationId: 'conv-x',
+      agentInput: '线上问题评测 #65610',
+      createdBy: null,
+    });
+    assert.equal(running.eval_status, 'running');
+    assert.equal(running.conversation_id, 'conv-x');
 
     const cases = await store.listCases();
     assert.equal(cases.length, 1);
-    assert.equal(cases[0]?.latest_run?.eval_result, 'found');
+    assert.equal(cases[0]?.latest_run?.eval_status, 'running');
 
     const runs = await store.listRuns('65610');
-    assert.equal(runs.length, 1);
+    assert.equal(runs.length, 2);
 
+    await store.deleteRun(running.id);
     const deletedRun = await store.deleteRun(run.id);
     assert.equal(deletedRun.id, run.id);
     assert.equal(deletedRun.bug_id, '65610');

@@ -11,10 +11,9 @@ import type { RunAdmission } from '../orchestration/admission.js';
 import type { ProductStore } from '../product/store.js';
 import { evalRunEventBus } from './events.js';
 import { buildEvalUserMessage } from './input.js';
-import { scoreAgainstReason } from './score.js';
+import { finalizeEvalScore } from './score.js';
 import {
   EvalNotFoundError,
-  EvalUnprocessableError,
   type EvalStore,
 } from './store.js';
 import type { EvalRunRecord, EvalSourceBug } from './types.js';
@@ -152,15 +151,15 @@ export async function executeEvalRunInBackground(
       });
       const waitResult = await waitWithTimeout(followupDone, COMPASS_FOLLOWUP_WAIT_MS);
       if (waitResult === 'timeout') {
-        // 协查超时：仍用当前会话最新助手正文打分，并在摘要里标明未等回协查。
+        // 协查超时：仍用当前会话最新助手正文收束，并在摘要里标明未等回协查。
         const latest = await deps.productStore.getConversation(conversationId);
         agentText = pickAgentTextForScoring(latest, agentText);
-        const scored = scoreAgainstReason(agentText, source.reason ?? '');
+        const scored = finalizeEvalScore(agentText, source.reason);
         const completed = await deps.evalStore.updateRun(run.id, {
           eval_status: 'completed',
           eval_result: scored.result,
           eval_score: scored.score,
-          eval_summary: `服务端协查等待超时，按已有结论打分。${scored.summary}`,
+          eval_summary: `服务端协查等待超时。${scored.summary}`,
           finished_at: new Date().toISOString(),
         });
         evalRunEventBus.emit(run.id, { type: 'completed', run: completed });
@@ -170,7 +169,7 @@ export async function executeEvalRunInBackground(
       agentText = pickAgentTextForScoring(latest, agentText);
     }
 
-    const scored = scoreAgainstReason(agentText, source.reason ?? '');
+    const scored = finalizeEvalScore(agentText, source.reason);
     const completed = await deps.evalStore.updateRun(run.id, {
       eval_status: 'completed',
       eval_result: scored.result,
@@ -207,9 +206,6 @@ export async function startEvalRun(
   const source = await deps.evalStore.getSourceBug(input.bugId);
   if (!source) {
     throw new EvalNotFoundError(`未找到已入库记录: ${input.bugId}`);
-  }
-  if (!source.reason?.trim()) {
-    throw new EvalUnprocessableError('无标准答案（reason），不能评测');
   }
 
   const conversation = await deps.productStore.createConversation({

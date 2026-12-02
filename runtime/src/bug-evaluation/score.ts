@@ -1,8 +1,8 @@
 import type { EvalRunResult } from './types.js';
 
 export type RuleScoreOutcome = {
-  result: EvalRunResult;
-  score: number;
+  result: EvalRunResult | null;
+  score: number | null;
   summary: string;
   verdict_excerpt: string;
 };
@@ -66,6 +66,25 @@ function looksLikeRootCause(text: string): boolean {
   return /原因|根因|导致|因为|由于|bug|缺陷|空指针|崩溃|兼容|配置错误|逻辑错误|判定/.test(
     text,
   );
+}
+
+/**
+ * 无标准答案时也允许开跑：只归档排查结论，不做 found/wrong 比对。
+ */
+export function finalizeEvalScore(
+  agentText: string,
+  reason: string | null | undefined,
+): RuleScoreOutcome {
+  const verdict = extractVerdictText(agentText);
+  if (!reason?.trim()) {
+    return {
+      result: null,
+      score: null,
+      summary: `无标准答案（reason），已完成排查未比对。摘录：${verdict.slice(0, 160) || '（空）'}`,
+      verdict_excerpt: verdict.slice(0, 400),
+    };
+  }
+  return scoreAgainstReason(agentText, reason);
 }
 
 /**

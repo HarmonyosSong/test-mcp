@@ -64,24 +64,47 @@
 .eval-toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: center;
   gap: 0.75rem 1rem;
 }
 
-.eval-field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  font-size: 0.8rem;
-}
-
-.eval-field input {
-  min-width: 9.5rem;
-  padding: 0.4rem 0.55rem;
+.eval-date-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.35rem;
   border-radius: 8px;
   border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
   background: color-mix(in srgb, canvas 90%, transparent);
+}
+
+.eval-date-range input[type='date'] {
+  appearance: none;
+  border: 0;
+  background: transparent;
   color: inherit;
+  padding: 0.25rem 0.2rem;
+  font: inherit;
+  font-size: 0.85rem;
+  min-width: 8.5rem;
+}
+
+.eval-date-sep {
+  opacity: 0.45;
+  user-select: none;
+}
+
+.eval-hint {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.4;
+  opacity: 0.7;
+}
+
+.eval-loading-slot {
+  min-height: 1.25rem;
+  display: flex;
+  align-items: center;
 }
 
 .eval-note {
@@ -147,15 +170,23 @@
   background: color-mix(in srgb, #16a34a 22%, transparent);
 }
 
+.eval-col-actions {
+  width: 22rem;
+  min-width: 22rem;
+  max-width: 22rem;
+  vertical-align: top;
+}
+
 .eval-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 0.35rem;
   align-items: center;
+  min-height: 2rem;
+  min-width: 20.5rem;
 }
 
 .eval-actions button,
-.eval-actions .eval-action-link,
 .eval-toolbar button {
   appearance: none;
   border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
@@ -170,21 +201,21 @@
   align-items: center;
 }
 
+.eval-actions button:hover:not(:disabled),
+.eval-toolbar button:hover:not(:disabled) {
+  background: color-mix(in srgb, currentColor 8%, canvas);
+}
+
+.eval-actions button.active {
+  background: color-mix(in srgb, currentColor 14%, canvas);
+  border-color: color-mix(in srgb, currentColor 28%, transparent);
+  font-weight: 600;
+}
+
 .eval-actions button:disabled,
 .eval-toolbar button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-}
-
-.eval-actions button.primary,
-.eval-toolbar button.primary {
-  background: color-mix(in srgb, #2563eb 18%, canvas);
-  border-color: color-mix(in srgb, #2563eb 35%, transparent);
-}
-
-.eval-actions button.danger {
-  background: color-mix(in srgb, #dc2626 12%, canvas);
-  border-color: color-mix(in srgb, #dc2626 30%, transparent);
 }
 
 .eval-detail-row td {

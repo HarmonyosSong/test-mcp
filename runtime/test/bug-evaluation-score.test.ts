@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { extractVerdictText, scoreAgainstReason } from '../src/bug-evaluation/score.js';
+import {
+  extractVerdictText,
+  finalizeEvalScore,
+  scoreAgainstReason,
+} from '../src/bug-evaluation/score.js';
 import { buildEvalUserMessage, htmlToPlainText } from '../src/bug-evaluation/input.js';
 
 test('htmlToPlainText strips tags and keeps readable steps', () => {
@@ -33,7 +37,7 @@ test('scoreAgainstReason marks high overlap as found', () => {
     '知识树缓存未刷新导致不变绿',
   );
   assert.equal(scored.result, 'found');
-  assert.ok(scored.score >= 70);
+  assert.ok((scored.score ?? 0) >= 70);
 });
 
 test('scoreAgainstReason marks asking-more as not_found', () => {
@@ -42,5 +46,12 @@ test('scoreAgainstReason marks asking-more as not_found', () => {
     '知识树缓存未刷新导致不变绿',
   );
   assert.equal(scored.result, 'not_found');
-  assert.ok(scored.score <= 40);
+  assert.ok((scored.score ?? 100) <= 40);
+});
+
+test('finalizeEvalScore skips compare when reason missing', () => {
+  const scored = finalizeEvalScore('判定：版本校验逻辑误判导致上传失败', null);
+  assert.equal(scored.result, null);
+  assert.equal(scored.score, null);
+  assert.match(scored.summary, /未比对/);
 });

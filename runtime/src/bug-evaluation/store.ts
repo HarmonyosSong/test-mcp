@@ -283,9 +283,7 @@ export class EvalStore {
     await this.initialize();
     const source = await this.getSourceBug(input.bugId);
     if (!source) throw new EvalNotFoundError(`未找到已入库记录: ${input.bugId}`);
-    if (!source.reason?.trim()) {
-      throw new EvalUnprocessableError('无标准答案（reason），不能评测');
-    }
+    // 无 reason（尚未形成结论）也允许开跑；比对打分在收束时按有无标准答案分支。
     const latest = await this.getLatestRun(input.bugId);
     const now = new Date().toISOString();
     const record: EvalRunRecord = {
