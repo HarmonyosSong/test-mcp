@@ -923,6 +923,9 @@ test('系统指令：合并后的源码/协查规则与动态版本窗口，无�
   assert.match(systemPrompt, /platform=h5[^。\n]*prepare_h5_source/);
   // 组件挂载不只 iOS：安卓同样按 components/<组件名> 挂载（鸿蒙 monorepo 无组件）。
   assert.match(systemPrompt, /iOS\/安卓[^。\n]*components\/<组件名>/);
+  // 绑定来源口径：打包记录精确 commit 永远为准，tag 反查只是近似兜底，未录入/疑似废弃组件默认不挂载。
+  assert.match(systemPrompt, /打包记录[^。\n]*永远为准/);
+  assert.match(systemPrompt, /未录入或已废弃/);
 });
 
 test('系统指令：未注入窗口描述时回退通用表述', async () => {

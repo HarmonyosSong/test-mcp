@@ -177,6 +177,7 @@ test("product store owns conversation CRUD and repairs stale streaming messages"
     title: "store test",
     channel: "web",
     repository_name: null,
+    eval_bug_id: null,
     message_count: followed.messages.length,
     updated_at: followed.updated_at,
   });

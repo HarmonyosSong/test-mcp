@@ -15,6 +15,11 @@ import { ProductStore } from './product/store.js';
 import { ModelConfiguration } from './model/configuration.js';
 import { createModelRoutes } from './http/models.js';
 import { createUsageModule, USAGE_API_MOUNT, type UsageModule } from './usage/index.js';
+import {
+  BUG_EVAL_API_MOUNT,
+  createBugEvaluationModule,
+  type BugEvaluationModule,
+} from './bug-evaluation/index.js';
 import { RepositoryCapability, SnapshotNotReadyError } from './capabilities/repository.js';
 import { CapabilityMcp } from './capabilities/mcp.js';
 import { loadCodeIndexScopeSummary } from './capabilities/code-index-scope.js';
@@ -56,8 +61,10 @@ import {
 import { RepositoryGitError } from './capabilities/repository.js';
 import { VersionRegistryError } from './capabilities/version-registry.js';
 import { resolveVersionSource } from './capabilities/version-source.js';
+import { gitlabCloneUrl, materializeMirrorSnapshot } from './capabilities/mirror.js';
+import { loadAppPackageRules, type PackageGitResult } from './capabilities/package-git-info.js';
 import { DistIndex } from './capabilities/dist-index.js';
-import { materializeComponentSnapshots, resolvePlatformComponents } from './capabilities/component-resolution.js';
+import { materializeComponentSnapshots, packageExactRepoIdsOf, resolvePlatformComponents } from './capabilities/component-resolution.js';
 import type { BoundSourceContext } from './capabilities/source-binding.js';
 
 export interface RuntimeApp {
@@ -75,6 +82,7 @@ export interface RuntimeApp {
   identityProvider: IdentityProvider;
   yachChannel: YachChannel | null;
   usageModule: UsageModule;
+  bugEvaluationModule: BugEvaluationModule;
 }
 
 export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeApp> {
@@ -104,6 +112,16 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
         timeoutMs: config.gitlabTimeoutMs,
       })
       : null;
+    // packageGitInfo 接口探针：secret 存在才装配；登记表缺失归一为 [] 时探针空转（现状链）。
+    const packageGit = config.packageGitSecret.trim()
+      ? {
+        rules: await loadAppPackageRules(resolve(config.projectRoot, 'runtime/contracts')),
+        secret: config.packageGitSecret.trim(),
+        baseUrl: config.packageGitBaseUrl,
+        gitlabOrigin: config.gitlabBaseUrl,
+        cache: new Map<string, PackageGitResult>(),
+      }
+      : undefined;
     const capabilities = new CapabilityMcp(config);
     const skills = new SkillRegistry(config.skillsDir);
     await skills.load();
@@ -171,28 +189,34 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
       signal?: AbortSignal;
     }) => {
       try {
-        const { selection, limitations } = boundSource ? {
-          selection: {
-            entry: { product_line: productLine, version },
-            build: { build },
-            repositories: boundSource.repositories.map((repository) => ({
-              repository_id: repository.repository_name,
-              ref: repository.requested_ref,
-              expected_commit: repository.resolved_commit,
-              role: repository.role,
-              mount_path: repository.mount_path,
-            })),
-          },
-          // Recompute component gaps, retaining any shell version mismatch.
-          limitations: boundSource.limitations.filter((value) => /现场.*版本.*对照/.test(value)),
-        } : await resolveVersionSource(versionRegistry, gitlabArchiveClient, {
-          platform,
-          productLine: productLine ?? undefined,
-          formFactor: formFactor ?? undefined,
-          version,
-          build,
-        }, signal, distIndex);
-        const versionFallback = limitations.length > 0;
+        // approximate 只来自绑定链自身判定：探针降级注记不触发 versionFallback，
+        // 登记表已登记 build 在接口故障期不丢失；boundSource 路径保持原口径。
+        const versionSourceResult = boundSource
+          ? {
+            selection: {
+              entry: { product_line: productLine, version },
+              build: { build },
+              repositories: boundSource.repositories.map((repository) => ({
+                repository_id: repository.repository_name,
+                ref: repository.requested_ref,
+                expected_commit: repository.resolved_commit,
+                role: repository.role,
+                mount_path: repository.mount_path,
+              })),
+            },
+            // Recompute component gaps, retaining any shell version mismatch.
+            limitations: boundSource.limitations.filter((value) => /现场.*版本.*对照/.test(value)),
+            approximate: boundSource.limitations.filter((value) => /现场.*版本.*对照/.test(value)).length > 0,
+          }
+          : await resolveVersionSource(versionRegistry, gitlabArchiveClient, {
+            platform,
+            productLine: productLine ?? undefined,
+            formFactor: formFactor ?? undefined,
+            version,
+            build,
+          }, signal, distIndex, packageGit);
+        const { selection, limitations, approximate } = versionSourceResult;
+        const versionFallback = approximate;
         const prepareRepository = async (registryRepository: VersionRegistryRepository) => {
           const repository = await repositories.ensureRegistryRepository(
             registryRepository.repository_id,
@@ -203,19 +227,38 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
             snapshot = await repositories.getPreparedSnapshot(repository.id, registryRepository.ref, registryRepository.expected_commit);
           } catch (error) {
             if (!(error instanceof SnapshotNotReadyError)) throw error;
-            if (!gitlabArchiveClient) {
-              throw new RepositoryGitError(
-                `当前部署没有 ${registryRepository.repository_id}@${registryRepository.ref} 的本地快照，且未配置 HARMONY_AGENT_GITLAB_TOKEN（或 ANALYSIS_GIT_TOKEN），无法从 GitLab 下载源码`,
-                { cause: error },
-              );
+            // mirror 优先：配置 mirrorDir 时先从本地 mirror 物化 worktree 快照，失败再回退 archive。
+            if (config.mirrorDir) {
+              try {
+                snapshot = await materializeMirrorSnapshot({
+                  mirrorDir: config.mirrorDir,
+                  snapshotDir: config.snapshotDir,
+                  repositoryId: registryRepository.repository_id,
+                  recordId: repository.id,
+                  cloneUrl: gitlabCloneUrl(config.gitlabBaseUrl, registryRepository.repository_id, config.gitlabToken),
+                  commit: registryRepository.expected_commit,
+                  requestedRef: registryRepository.ref,
+                  signal,
+                });
+              } catch {
+                snapshot = undefined;
+              }
             }
-            const { archive } = await gitlabArchiveClient.downloadArchive(registryRepository.repository_id, registryRepository.expected_commit, signal);
-            snapshot = await repositories.prepareArchiveSnapshot(
-                repository.id,
-                registryRepository.ref,
-                registryRepository.expected_commit,
-                archive,
-              );
+            if (!snapshot) {
+              if (!gitlabArchiveClient) {
+                throw new RepositoryGitError(
+                  `当前部署没有 ${registryRepository.repository_id}@${registryRepository.ref} 的本地快照，且未配置 HARMONY_AGENT_GITLAB_TOKEN（或 ANALYSIS_GIT_TOKEN），无法从 GitLab 下载源码`,
+                  { cause: error },
+                );
+              }
+              const { archive } = await gitlabArchiveClient.downloadArchive(registryRepository.repository_id, registryRepository.expected_commit, signal);
+              snapshot = await repositories.prepareArchiveSnapshot(
+                  repository.id,
+                  registryRepository.ref,
+                  registryRepository.expected_commit,
+                  archive,
+                );
+            }
           }
           await store.saveSnapshot(snapshot);
           return { registryRepository, repository, snapshot };
@@ -232,6 +275,8 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
           gitlabBaseUrl: config.gitlabBaseUrl,
           contractsDir: resolve(config.projectRoot, 'runtime/contracts'),
           signal,
+          // 接口 hit 时把接口精确注入的组件集合传入三分合并（跳过推断、防同仓双 commit）。
+          packageExactRepoIds: packageExactRepoIdsOf(selection),
           distVersions: platform === 'android' && typeof selection.entry.version === 'string'
             ? distIndex?.androidModuleVersions({
               platform, productLine: productLine ?? undefined, formFactor: formFactor ?? undefined,
@@ -251,16 +296,23 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
           role: registryRepository.role,
           mount_path: registryRepository.mount_path ?? '',
         }));
-        const workspacePath = snapshots.length === 1
-          ? shell.snapshot.workspace_path
-          : (await materializeMultiRepositorySnapshot({
+        let workspacePath = shell.snapshot.workspace_path;
+        if (snapshots.length > 1) {
+          const composite = await materializeMultiRepositorySnapshot({
             snapshotRoot: config.snapshotDir,
             repositories: snapshots.map(({ registryRepository, snapshot }) => ({
               snapshot,
               role: registryRepository.role,
               mountPath: registryRepository.mount_path ?? '',
             })),
-          })).workspace_path;
+          });
+          workspacePath = composite.workspace_path;
+          // 死链符号链接（CocoaPods 构建产物常见）已跳过不复制——透出让诊断知晓快照与仓的差异。
+          if (composite.skipped_symlinks?.length) {
+            const list = composite.skipped_symlinks;
+            limitations.push(`源码快照含 ${list.length} 条无法解析的符号链接（目标已删除的构建产物死链常见），已跳过：${list.slice(0, 5).join('、')}${list.length > 5 ? ` 等 ${list.length} 条` : ''}。`);
+          }
+        }
         // 鸿蒙是 monorepo：壳仓库即全量源码，没有组件概念；iOS/安卓才有组件挂载。
         const componentsApplicable = platform !== 'harmony';
         const missingComponents = componentsApplicable && snapshots.length === 1;
@@ -362,6 +414,40 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
     app.route('/api', createModelRoutes(modelConfiguration));
     const usageModule = createUsageModule({ store, config });
     app.route(USAGE_API_MOUNT, usageModule.routes);
+    const diagnosisRoundOptions = {
+      knowledgeQueryLog: config.knowledgeQueryLog,
+      caseArchiveDir: config.caseArchiveDir,
+      slotRegistry,
+      compassAvailable: isCompassA2AConfigured(config.a2aToken),
+      investigationBudget: {
+        maxSeconds: config.investigationMaxSeconds,
+        maxRemoteCalls: config.investigationMaxRemoteCalls,
+      },
+      createConversationSource,
+      h5Source: gitlabArchiveClient ? {
+        client: gitlabArchiveClient,
+        repositories,
+        gitlabBaseUrl: config.gitlabBaseUrl,
+        contractsDir: resolve(config.projectRoot, 'runtime/contracts'),
+        snapshotDir: config.snapshotDir,
+      } : undefined,
+      decompileBinary: {
+        jadxPath: config.jadxPath,
+        cacheRoot: resolve(config.snapshotDir, 'derived'),
+      },
+    };
+    const bugEvaluationModule = createBugEvaluationModule({
+      client: database,
+      config,
+      productStore: store,
+      diagnosisAgent,
+      capabilities,
+      modelConfiguration,
+      admission,
+      diagnosisOptions: diagnosisRoundOptions,
+    });
+    await bugEvaluationModule.store.initialize();
+    app.route(BUG_EVAL_API_MOUNT, bugEvaluationModule.routes);
 
     if (config.serveWeb) {
       const webRoot = resolve(config.projectRoot, config.webDist);
@@ -444,6 +530,7 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
       identityProvider,
       yachChannel,
       usageModule,
+      bugEvaluationModule,
     };
   } catch (error) {
     await Promise.allSettled([

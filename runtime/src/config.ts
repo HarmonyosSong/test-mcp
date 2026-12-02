@@ -96,6 +96,19 @@ export const runtimeConfigSchema = z.object({
   gitlabBaseUrl: z.string().default('https://git.100tal.com'),
   gitlabToken: z.string().default(''),
   gitlabTimeoutMs: z.coerce.number().int().min(100).max(600_000).default(180_000),
+  packageGitSecret: z.string().default(''),
+  packageGitBaseUrl: z.string().default('https://store.speiyou.com'),
+  /** 本地 git mirror 根目录；缺省 = mirror 链路整体关闭，快照准备回落 archive-only。 */
+  mirrorDir: z.string().default(''),
+  /** 快照 GC（分层配额清理 workspaces 下的组合/单仓/derived；mirror 层不清）。 */
+  snapshotGcEnabled: booleanFromEnvDefaultTrue,
+  /** 会话保护窗口：窗口内有活动的会话引用的快照一律豁免清理。 */
+  snapshotGcProtectHours: z.coerce.number().int().min(1).max(24 * 365).default(72),
+  snapshotGcMultiQuotaMb: z.coerce.number().int().min(0).default(4096),
+  snapshotGcRepoQuotaMb: z.coerce.number().int().min(0).default(6144),
+  snapshotGcDerivedQuotaMb: z.coerce.number().int().min(0).default(2048),
+  /** 定时清理间隔；0 = 仅服务启动时清理一次。 */
+  snapshotGcIntervalHours: z.coerce.number().int().min(0).max(24 * 30).default(6),
   maxConcurrentRuns: z.coerce.number().int().min(1).max(100).default(4),
   investigationMaxSeconds: z.coerce.number().int().min(10).max(3_600).default(900),
   investigationMaxRemoteCalls: z.coerce.number().int().min(0).max(10).default(4),
@@ -150,6 +163,14 @@ export const runtimeConfigSchema = z.object({
   usageDigestCron: z.string().default('0 10 * * *'),
   usageDigestTz: z.string().default('Asia/Shanghai'),
   usageDigestLinkPic: z.string().default(''),
+  /** 宙斯线上问题列表（评测源数据）；产品固定学而思 APP=129。 */
+  zeusOnlineBugBaseUrl: z
+    .string()
+    .default('https://flow.speiyou.cn/cloudstream/thirdApi/getZeusOnlineBugThird'),
+  zeusOnlineBugAuth: z.string().default(''),
+  zeusOnlineBugMode: z.string().default('testMode'),
+  zeusOnlineBugProductId: z.coerce.number().int().positive().default(129),
+  zeusOnlineBugTimeoutMs: z.coerce.number().int().min(1_000).max(120_000).default(15_000),
 });
 
 export type RuntimeConfig = Omit<
@@ -220,6 +241,15 @@ export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env): Runtime
     gitlabBaseUrl: env.HARMONY_AGENT_GITLAB_BASE_URL,
     gitlabToken: env.HARMONY_AGENT_GITLAB_TOKEN ?? env.ANALYSIS_GIT_TOKEN,
     gitlabTimeoutMs: env.HARMONY_AGENT_GITLAB_TIMEOUT_MS,
+    packageGitSecret: env.HARMONY_AGENT_PACKAGE_GIT_SECRET,
+    packageGitBaseUrl: env.HARMONY_AGENT_PACKAGE_GIT_BASE_URL,
+    mirrorDir: env.HARMONY_AGENT_MIRROR_DIR,
+    snapshotGcEnabled: env.HARMONY_AGENT_SNAPSHOT_GC_ENABLED,
+    snapshotGcProtectHours: env.HARMONY_AGENT_SNAPSHOT_GC_PROTECT_HOURS,
+    snapshotGcMultiQuotaMb: env.HARMONY_AGENT_SNAPSHOT_GC_MULTI_QUOTA_MB,
+    snapshotGcRepoQuotaMb: env.HARMONY_AGENT_SNAPSHOT_GC_REPO_QUOTA_MB,
+    snapshotGcDerivedQuotaMb: env.HARMONY_AGENT_SNAPSHOT_GC_DERIVED_QUOTA_MB,
+    snapshotGcIntervalHours: env.HARMONY_AGENT_SNAPSHOT_GC_INTERVAL_HOURS,
     maxConcurrentRuns: env.HARMONY_AGENT_MAX_CONCURRENT_RUNS,
     investigationMaxSeconds: env.HARMONY_AGENT_INVESTIGATION_MAX_SECONDS,
     investigationMaxRemoteCalls: env.HARMONY_AGENT_INVESTIGATION_MAX_REMOTE_CALLS,
@@ -264,6 +294,11 @@ export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env): Runtime
     usageDigestCron: env.HARMONY_AGENT_USAGE_DIGEST_CRON,
     usageDigestTz: env.HARMONY_AGENT_USAGE_DIGEST_TZ,
     usageDigestLinkPic: env.HARMONY_AGENT_USAGE_DIGEST_LINK_PIC,
+    zeusOnlineBugBaseUrl: env.HARMONY_AGENT_ZEUS_ONLINE_BUG_BASE_URL,
+    zeusOnlineBugAuth: env.HARMONY_AGENT_ZEUS_ONLINE_BUG_AUTH,
+    zeusOnlineBugMode: env.HARMONY_AGENT_ZEUS_ONLINE_BUG_MODE,
+    zeusOnlineBugProductId: env.HARMONY_AGENT_ZEUS_ONLINE_BUG_PRODUCT_ID,
+    zeusOnlineBugTimeoutMs: env.HARMONY_AGENT_ZEUS_ONLINE_BUG_TIMEOUT_MS,
   });
   const projectRoot = resolve(repositoryRoot, config.projectRoot);
   const fromRoot = (path: string) => resolve(projectRoot, path);
@@ -339,6 +374,13 @@ export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env): Runtime
     distIndexFile: fromRoot(config.distIndexFile),
     gitlabBaseUrl: (config.gitlabBaseUrl.trim() || 'https://git.100tal.com').replace(/\/+$/, ''),
     gitlabToken: config.gitlabToken.trim(),
+    mirrorDir: config.mirrorDir.trim(),
+    snapshotGcEnabled: Boolean(config.snapshotGcEnabled),
+    snapshotGcProtectHours: config.snapshotGcProtectHours,
+    snapshotGcMultiQuotaMb: config.snapshotGcMultiQuotaMb,
+    snapshotGcRepoQuotaMb: config.snapshotGcRepoQuotaMb,
+    snapshotGcDerivedQuotaMb: config.snapshotGcDerivedQuotaMb,
+    snapshotGcIntervalHours: config.snapshotGcIntervalHours,
     databaseUrl: config.databaseUrl || `file:${resolve(dataDir, 'runtime.db')}`,
     host: config.runMode === 'local' ? '127.0.0.1' : config.host,
     authMode,

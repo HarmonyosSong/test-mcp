@@ -14,11 +14,13 @@ const PINNED_VERSION = /^\d+(?:\.\d+){2,4}(?:-SNAPSHOT)?$/;
 const RulesSchema = z.object({
   repo_map: z.record(z.string().regex(REPO_DIR), z.string().regex(REPOSITORY_ID)),
   max_components: z.number().int().min(1).max(200).optional(),
+  active_exceptions: z.array(z.string().min(1)).default([]),
 });
-export type AndroidComponentRules = z.infer<typeof RulesSchema>;
+export type AndroidComponentRules = Omit<z.infer<typeof RulesSchema>, 'active_exceptions'> & { activeExceptions: string[] };
 
 export async function loadAndroidComponentRules(path: string): Promise<AndroidComponentRules> {
-  return RulesSchema.parse(parseYaml(await readFile(path, 'utf8')));
+  const { active_exceptions, ...rest } = RulesSchema.parse(parseYaml(await readFile(path, 'utf8')));
+  return { ...rest, activeExceptions: active_exceptions };
 }
 
 /** 从 settings.gradle 提取本地组件声明（只读文本，绝不执行 Groovy）。
@@ -112,6 +114,8 @@ export async function resolveAndroidComponents(options: {
   signal?: AbortSignal;
   /** 出包记录的组件版本（归一化模块名 → 版本，见 DistIndex.androidModuleVersions）。 */
   distVersions?: ReadonlyMap<string, string>;
+  /** 打包记录接口已精确注入的仓库集合：命中即跳过（防同仓双 commit）；集合出现时非例外模块默认不挂载。 */
+  exactRepoIds?: ReadonlySet<string>;
 }): Promise<{ repositories: VersionRegistryRepository[]; limitations: string[] }> {
   let settings: string;
   let properties: string;
@@ -134,11 +138,27 @@ export async function resolveAndroidComponents(options: {
   const unmappedRepos = new Set<string>();
   const unpinned: string[] = [];
   const distFilled: string[] = [];
+  const interfaceBound: string[] = [];
+  const notInPackageList: string[] = [];
+  const exceptionModules: string[] = [];
   const resolvable: Array<{ module: string; repositoryId: string; version: string }> = [];
   const normalizeModule = (name: string) => name.toLowerCase().replace(/[-_]/g, '');
   for (const { repoDir, module } of localModules) {
     const repositoryId = options.rules.repo_map[repoDir];
     if (!repositoryId) { unmappedRepos.add(repoDir); continue; }
+    // 三分合并（仅接口注入集合存在时生效）：接口已绑仓跳过，活跃例外放行，其余按未录入/疑似废弃丢弃。
+    // 例外放行只标记资格——无钉版本时 tag 反查无从谈起，落入 unpinned/distFilled 如实记，
+    // 不得同时报「经 tag 反查近似绑定」（conv-1b6f0aaaed 实测两条矛盾文案并存且实际未挂载）。
+    let exception = false;
+    if (options.exactRepoIds) {
+      if (options.exactRepoIds.has(repositoryId)) { interfaceBound.push(module); continue; }
+      if (options.rules.activeExceptions.includes(module)) {
+        exception = true;
+      } else {
+        notInPackageList.push(module);
+        continue;
+      }
+    }
     const version = pinned.get(module);
     const distVersion = options.distVersions?.get(normalizeModule(module));
     if (!version) {
@@ -153,11 +173,15 @@ export async function resolveAndroidComponents(options: {
     if (distVersion && distVersion !== version) {
       limitations.push(`组件 ${module} 钉版本 ${version} 与出包记录 ${distVersion} 不一致；以钉版本为准，出包记录供对照。`);
     }
+    if (exception) exceptionModules.push(module);
     resolvable.push({ module, repositoryId, version });
   }
   if (unmappedRepos.size) limitations.push(`以下组件目录未配置仓库映射，未挂载：${[...unmappedRepos].join('、')}。`);
   if (unpinned.length) limitations.push(`以下组件没有钉版本（gradle.properties），未挂载：${unpinned.join('、')}。`);
   if (distFilled.length) limitations.push(`以下组件的钉版本取自分发平台出包记录（gradle.properties 未钉）：${distFilled.join('、')}。`);
+  if (interfaceBound.length) limitations.push(`以下组件所在仓库已由分发平台打包记录绑定 commit，跳过 tag 反查：${interfaceBound.join('、')}。`);
+  if (notInPackageList.length) limitations.push(`该模块不在打包记录 git 清单内（平台未录入或已废弃），未挂载：${notInPackageList.join('、')}。`);
+  if (exceptionModules.length) limitations.push(`以下活跃例外组件经 tag 反查近似绑定：${exceptionModules.join('、')}。`);
   const maxComponents = options.rules.max_components ?? 40;
   if (resolvable.length > maxComponents) {
     limitations.push(`组件数量超过上限 ${maxComponents}，未处理：${resolvable.slice(maxComponents).map((item) => item.module).join('、')}。`);

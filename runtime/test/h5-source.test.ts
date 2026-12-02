@@ -20,13 +20,25 @@ import { ConversationRecordSchema } from '../src/domain/schemas.js';
 
 const REAL_CONTRACTS_DIR = fileURLToPath(new URL('../contracts', import.meta.url));
 
-test('加载真实 h5-apps.yaml：三仓规则齐全且别名可用于路由', async () => {
+test('加载真实 h5-apps.yaml：七仓规则齐全且别名可用于路由', async () => {
   const rules = await loadH5AppRules(REAL_CONTRACTS_DIR);
-  assert.deepEqual(rules.map((rule) => rule.key).sort(), ['app_h5', 'english_book', 'grinding_ear']);
+  assert.deepEqual(rules.map((rule) => rule.key).sort(), [
+    'ai_chat',
+    'app_h5',
+    'dress_up_mall',
+    'english_book',
+    'grinding_ear',
+    'learn_word',
+    'oral_island',
+  ]);
   const englishBook = rules.find((rule) => rule.key === 'english_book')!;
   assert.equal(englishBook.repository_id, 'peiyou_yingyu_xes_cloudlearning_English/cloud_learning_h5');
   assert.equal(englishBook.branch, 'master');
   assert.ok(englishBook.aliases.includes('英语绘本'));
+  // learn-word-fe 的 GitLab 默认分支 develop 已废弃，登记必须钉 master。
+  const learnWord = rules.find((rule) => rule.key === 'learn_word')!;
+  assert.equal(learnWord.repository_id, 'peiyou_yingyu_xes_cloudlearning_English/learn-word-fe');
+  assert.equal(learnWord.branch, 'master');
 });
 
 test('contracts 目录下没有 h5-apps.yaml 时返回空规则列表', async () => {

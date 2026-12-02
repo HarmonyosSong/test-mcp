@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { GitLabArchiveClient } from '../src/capabilities/gitlab-archive.js';
-import { parseIosDependencies, resolveIosComponents, type IosComponentRules } from '../src/capabilities/ios-components.js';
+import { normalizePodName, parseIosDependencies, resolveIosComponents, type IosComponentRules } from '../src/capabilities/ios-components.js';
 
 const RULES: IosComponentRules = [{ prefix: 'XesApp', namespace: 'group/ios', suffix: 'Code' }];
 const SHA = 'a'.repeat(40);
@@ -110,6 +110,30 @@ test('锁文件中的 git+commit 可解析未配置命名映射的组件，版�
     assert.deepEqual(result.limitations, []);
   }, `PODS:\n  - Player (1.0.0)\nCHECKOUT OPTIONS:\n  Player:\n    :git: git@git.example.test:group/player.git\n    :commit: ${SHA}\n`);
   assert.throws(() => parseIosDependencies("pod 'XesAppA', '1.0.0'", 'PODS: invalid'), /PODS/);
+});
+
+test('skipPods：接口已覆盖 Pod 不跑 findTag 不产误导「未挂载」文案，汇总注记透出', async () => {
+  await workspace("pod 'XesAppJSBridge', '3.4.4'\npod 'XesAppMissing', '1.0.0'", async (path) => {
+    let requests = 0;
+    const client = new GitLabArchiveClient({ baseUrl: 'https://git.example.test', token: 'fixture', fetchImpl: async () => { requests++; return new Response('', { status: 404 }); } });
+    const result = await resolveIosComponents({
+      workspacePath: path, client, gitlabBaseUrl: 'https://git.example.test', rules: RULES,
+      skipPods: new Set(['xesappjsbridge']),
+    });
+    assert.deepEqual(result.repositories, [], '接口已覆盖 Pod 不再产出推断 repository');
+    assert.equal(requests, 1, '跳过集合内 Pod 不请求 GitLab；集合外的 XesAppMissing 照常 findTag 一次');
+    const text = result.limitations.join('\n');
+    assert.match(text, /已由分发平台打包记录精确绑定，推断链跳过：XesAppJSBridge/);
+    assert.match(text, /XesAppMissing 未挂载：仓库或精确 tag/, '集合外 Pod 照常走 findTag 与失败文案');
+    assert.equal(/XesAppJSBridge 未挂载/.test(text), false, '跳过 Pod 不产误导「未挂载」文案');
+  });
+});
+
+test('normalizePodName：小写归一并 strip 尾部 Code 后缀惯例（接口源码仓 XxxCode ↔ Pod 名 Xxx）', () => {
+  assert.equal(normalizePodName('XesAppMain'), 'xesappmain');
+  assert.equal(normalizePodName('XesAppMainCode'), 'xesappmain');
+  assert.equal(normalizePodName('xesappsocialcode'), 'xesappsocial');
+  assert.equal(normalizePodName('CloudLearning_BaseLib'), 'cloudlearning_baselib');
 });
 
 test('组件数量受限，取消信号不中途转为成功', async () => {

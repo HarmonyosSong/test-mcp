@@ -41,6 +41,7 @@ export function ChatPanel({ summaries, activeId, onSelect, onCreate, onDelete }:
                     <strong title={item.title}>{item.title}</strong>
                   </span>
                   {item.channel === 'yach_im' && <span className="chat-channel-badge">知音楼</span>}
+                  {item.eval_bug_id ? <span className="chat-channel-badge chat-eval-badge">评测</span> : null}
                 </span>
                 <span className="case-card-meta">
                   <span className="case-date">{formatDate(item.updated_at)}</span>
