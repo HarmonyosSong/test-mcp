@@ -257,3 +257,24 @@ async def test_mcp_server_exposes_and_calls_read_only_tools(tmp_path: Path) -> N
     assert "Index.ets" in str(result)
     assert "matches" in str(result)
     assert "next_line" in str(read)
+
+
+def test_search_file_glob_normalizes_to_recursive(tmp_path: Path) -> None:
+    """file_glob 宽容化（2026-12-02 线上假阴性 conv-906e7c6fc7）：模型按直觉传
+    "*"/"*.h"/"null"/None，pathlib glob 不递归导致只扫根目录一层（scanned_files=6），
+    全仓搜索假空被误判「iOS 无该实现」。归一为 ripgrep 语义：无斜杠 pattern 补 **/ 前缀。"""
+    project = tmp_path / "project"
+    (project / "components" / "CompCode").mkdir(parents=True)
+    (project / "root.h").write_text("// root target\n", encoding="utf-8")
+    (project / "components" / "CompCode" / "Impl.h").write_text("// nested target\n", encoding="utf-8")
+    inspector = ProjectInspector(project)
+
+    for glob_value in ("*", "*.h", "null", None):
+        page = inspector.search_project_text("target", glob_value)  # type: ignore[arg-type]
+        paths = {match.path for match in page.matches}
+        assert "components/CompCode/Impl.h" in paths, f"file_glob={glob_value!r} 应递归命中子目录文件"
+        assert page.scanned_files >= 2, f"file_glob={glob_value!r} 应扫描多个文件而非根目录一层"
+
+    # 已含斜杠的 pattern 保持原语义不改动
+    nested = inspector.search_project_text("target", "**/*.h")
+    assert {m.path for m in nested.matches} == {"components/CompCode/Impl.h", "root.h"}

@@ -115,11 +115,26 @@ class ProjectInspector:
     def list_project_files(self, pattern: str = "**/*", limit: int = 100) -> list[str]:
         safe_limit = max(1, min(limit, 500))
         files: list[str] = []
-        for path in self._iter_project_files(pattern):
+        for path in self._iter_project_files(self._normalize_file_glob(pattern)):
             files.append(str(path.relative_to(self.root)))
             if len(files) >= safe_limit:
                 break
         return sorted(files)
+
+    @staticmethod
+    def _normalize_file_glob(file_glob: str | None) -> str:
+        """file_glob 归一为递归形态（ripgrep 语义）。
+
+        pathlib glob 不递归："*"/"*.h" 只匹配根目录一层——模型按直觉这么传会让全仓搜索
+        只扫几个根目录文件（2026-12-02 conv-906e7c6fc7 假阴性：iOS 对照端 scanned_files=6
+        被误判「无该实现」）。无斜杠 pattern 补 **/ 前缀；"null"/None/空按默认全量。
+        """
+        value = (file_glob or "").strip()
+        if not value or value.lower() in {"null", "none"}:
+            return "**/*"
+        if "/" not in value:
+            return f"**/{value}"
+        return value
 
     def search_project_text(
         self,
@@ -136,6 +151,7 @@ class ProjectInspector:
         if not query.strip():
             raise ValueError("query cannot be empty")
         safe_limit = max(1, min(limit, MAX_SEARCH_LIMIT))
+        file_glob = self._normalize_file_glob(file_glob)
         skip = self._decode_cursor(cursor, query=query, file_glob=file_glob) if cursor else 0
         needle = query.casefold()
         # 候选集先定界再排序:顺序确定,续查页才不会漏行或重复
