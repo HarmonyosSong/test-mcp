@@ -4,14 +4,16 @@
  *
  * 用法：
  *   npm --prefix runtime run mirror-init                          # 编译后等价 node dist/src/mirror-init.js
- *   node dist/src/mirror-init.js --mirror-dir=<path> [--snapshot-dir=<path>] [--worktree-warm]
+ *   node dist/src/mirror-init.js --mirror-dir=<path> [--snapshot-dir=<path>] [--worktree-warm] [--concurrency=N]
  *
+ * 并发：默认 floor(CPU核数 * 0.8)（至少 1），可用 --concurrency=N 或环境变量 MIRROR_INIT_CONCURRENCY 覆盖。
  * 幂等：mirror 已存在时 ensureMirror 只走 fetch --all --prune；第二遍运行无 clone。
  * 仓库集合来源（静态可枚举）：android-components repo_map、h5-apps、version-registry builds repos。
  * app-packages 是包名不是仓库、iOS namespace+pod 运行时才可知，两者不产生仓 id。
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
+import { cpus } from 'node:os';
 import { resolve } from 'node:path';
 
 import { loadAndroidComponentRules } from './capabilities/android-components.js';
@@ -39,6 +41,42 @@ function loadDotenv(path: string): void {
   } catch {
     // .env 不存在：依赖外部注入的环境变量。
   }
+}
+
+/** 默认占用约 80% CPU 核数，给机器留余量做别的事。 */
+export function defaultConcurrency(cpuCount = cpus().length): number {
+  return Math.max(1, Math.floor(cpuCount * 0.8));
+}
+
+function resolveConcurrency(raw: string | boolean | undefined): number {
+  if (typeof raw === 'string' && raw.trim()) {
+    const n = Number.parseInt(raw, 10);
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  const fromEnv = process.env.MIRROR_INIT_CONCURRENCY?.trim();
+  if (fromEnv) {
+    const n = Number.parseInt(fromEnv, 10);
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  return defaultConcurrency();
+}
+
+/** 固定并发池：同时跑最多 `limit` 个任务。 */
+export async function mapPool<T>(
+  items: readonly T[],
+  limit: number,
+  worker: (item: T, index: number) => Promise<void>,
+): Promise<void> {
+  const concurrency = Math.max(1, Math.min(limit, items.length || 1));
+  let next = 0;
+  const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      await worker(items[index]!, index);
+    }
+  });
+  await Promise.all(runners);
 }
 
 // ===== 派生全量仓列表 =====
@@ -131,13 +169,15 @@ export async function main(argv: string[]): Promise<number> {
     for (const repositoryId of interfaceRepos) repoIds.add(repositoryId);
     process.stdout.write(`mirror-init: 接口枚举补充 ${interfaceRepos.size} 仓（${new Set(builds.map((b) => `${b.packageName}@${b.version}`)).size} 条打包记录查询）\n`);
   }
-  process.stdout.write(`mirror-init: ${repoIds.size} 仓待初始化（mirrorDir=${mirrorDir}）\n`);
+  const concurrency = resolveConcurrency(args.get('concurrency'));
+  process.stdout.write(`mirror-init: ${repoIds.size} 仓待初始化（mirrorDir=${mirrorDir}，concurrency=${concurrency}）\n`);
 
-  // ===== 逐个 ensureMirror（幂等） =====
+  // ===== 并发 ensureMirror（幂等；不同仓互不影响） =====
   let cloned = 0;
   let fetched = 0;
   let failed = 0;
-  for (const repositoryId of [...repoIds].sort()) {
+  const sortedRepos = [...repoIds].sort();
+  await mapPool(sortedRepos, concurrency, async (repositoryId) => {
     let action = 'clone';
     try {
       action = statSync(mirrorPathFor(mirrorDir, repositoryId)).isDirectory() ? 'fetch' : 'clone';
@@ -157,12 +197,12 @@ export async function main(argv: string[]): Promise<number> {
       failed += 1;
       process.stderr.write(`[fail] ${repositoryId}：${error instanceof Error ? error.message : '未知错误'}\n`);
     }
-  }
+  });
 
   // ===== 可选 worktree 预热：registry 已登记版本的 repo@commit 物化 =====
   let warmed = 0;
   if (args.get('worktree-warm')) {
-    for (const { repo } of registryRepos) {
+    await mapPool(registryRepos, concurrency, async ({ repo }) => {
       try {
         await materializeMirrorSnapshot({
           mirrorDir,
@@ -177,7 +217,7 @@ export async function main(argv: string[]): Promise<number> {
       } catch (error) {
         process.stderr.write(`[warm-fail] ${repo.repository_id}@${repo.expected_commit.slice(0, 8)}：${error instanceof Error ? error.message : '未知错误'}\n`);
       }
-    }
+    });
   }
 
   let disk = '未知';

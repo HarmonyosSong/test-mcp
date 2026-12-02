@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { collectPackageGitRepos } from '../src/mirror-init.js';
+import { collectPackageGitRepos, defaultConcurrency, mapPool } from '../src/mirror-init.js';
 import type { PackageGitResult } from '../src/capabilities/package-git-info.js';
 
 const SHA = 'a'.repeat(40);
@@ -48,6 +48,28 @@ function hit(packageName: string, repos: string[]): PackageGitResult {
     },
   };
 }
+
+test('默认并发：约 80% CPU 核数，至少 1', () => {
+  assert.equal(defaultConcurrency(1), 1);
+  assert.equal(defaultConcurrency(2), 1);
+  assert.equal(defaultConcurrency(8), 6);
+  assert.equal(defaultConcurrency(10), 8);
+});
+
+test('mapPool：并发上限生效且每项只跑一次', async () => {
+  let inFlight = 0;
+  let peak = 0;
+  const seen: number[] = [];
+  await mapPool([1, 2, 3, 4, 5], 2, async (item) => {
+    inFlight += 1;
+    peak = Math.max(peak, inFlight);
+    seen.push(item);
+    await new Promise((r) => setTimeout(r, 20));
+    inFlight -= 1;
+  });
+  assert.deepEqual(seen.sort((a, b) => a - b), [1, 2, 3, 4, 5]);
+  assert.ok(peak <= 2, `peak concurrency ${peak} > 2`);
+});
 
 test('接口枚举：hit 组件 repo 并入集合；empty/error 跳过；重复 (package, version) 去重只调一次', async () => {
   const { calls, fn } = fakeFetch({

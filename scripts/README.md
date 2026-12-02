@@ -7,10 +7,11 @@
 
 ```bash
 # 缺省读 .env 的 HARMONY_AGENT_MIRROR_DIR，再缺省 .data/mirrors
+# 默认并发 = floor(CPU核数 * 0.8)，可用 --concurrency=N 或 MIRROR_INIT_CONCURRENCY 覆盖
 npx tsx scripts/mirror-init.mjs
 
 # 显式指定 mirror 目录 + registry 已登记版本快照预热
-npx tsx scripts/mirror-init.mjs --mirror-dir=/data/mirrors --worktree-warm
+npx tsx scripts/mirror-init.mjs --mirror-dir=/data/mirrors --worktree-warm --concurrency=8
 ```
 
 - **幂等增量**：mirror 已存在时只走 `fetch --all --prune`，重复执行无 clone，可放进部署镜像的
