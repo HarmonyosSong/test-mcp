@@ -79,7 +79,7 @@ test('动态绑定源码仓精确 tag；缺失组件隔离；不请求 latest �
     assert.deepEqual(result.repositories, [{ repository_id: 'group/ios/XesAppJSBridgeCode', role: 'component', ref: '3.4.4', expected_commit: SHA, mount_path: 'components/XesAppJSBridge' }]);
     assert.equal(urls.length, 2);
     assert.match(urls[0]!, /repository\/tags\/3\.4\.4$/);
-    assert.match(result.limitations.join(), /仅供实现对照/);
+    assert.match(result.limitations.join(), /仅供实现对照.*XesAppJSBridge/, '声明口径文案限定到真正推断挂载的组件');
     assert.match(result.limitations.join(), /XesAppMissing/);
     assert.match(result.limitations.join(), /TALPlayer/);
   });
@@ -126,6 +126,7 @@ test('skipPods：接口已覆盖 Pod 不跑 findTag 不产误导「未挂载」�
     assert.match(text, /已由分发平台打包记录精确绑定，推断链跳过：XesAppJSBridge/);
     assert.match(text, /XesAppMissing 未挂载：仓库或精确 tag/, '集合外 Pod 照常走 findTag 与失败文案');
     assert.equal(/XesAppJSBridge 未挂载/.test(text), false, '跳过 Pod 不产误导「未挂载」文案');
+    assert.equal(/仅供实现对照/.test(text), false, '推断链零挂载时不产声明口径文案（conv-490d0c513f 接口精确绑定被误判「邻近参考」）');
   });
 });
 

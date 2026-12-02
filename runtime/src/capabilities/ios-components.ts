@@ -172,9 +172,10 @@ export async function resolveIosComponents(options: {
   try { lockfile = await readFile(join(dirname(podfilePath), 'Podfile.lock'), 'utf8'); }
   catch (error) { if (!(error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT')) throw error; }
   const dependencies = parseIosDependencies(await readFile(podfilePath, 'utf8'), lockfile);
-  const limitations: string[] = lockfile === undefined
-    ? ['主工程未包含 Podfile.lock；组件取自 Podfile 的静态版本声明（可能位于未启用的分支），仅供实现对照，不能确认是现场实际打包版本。']
-    : [];
+  // 「无 Podfile.lock 按声明口径」文案只对真正经推断链挂载的组件产出（见文件尾部）——
+  // 接口精确绑定的组件 commit 来自打包记录即现场版本，无条件产出会让模型误判整个快照
+  // 都是「邻近参考」（conv-490d0c513f：40 个接口精确组件被一句文案全打成声明口径）。
+  const limitations: string[] = [];
   const mapped: Array<{ dependency: IosDependency; repositoryId: string }> = [];
   const unmapped: string[] = [];
   const skipped: string[] = [];
@@ -223,6 +224,9 @@ export async function resolveIosComponents(options: {
       if (result.status === 'fulfilled') repositories.push(result.value);
       else limitations.push(`${batch[index]!.dependency.name} 未挂载：${result.reason instanceof Error ? result.reason.message : '解析失败'}。`);
     });
+  }
+  if (lockfile === undefined && repositories.length) {
+    limitations.push(`主工程未包含 Podfile.lock；以下推断链挂载组件的版本取自 Podfile 静态声明（可能位于未启用的分支），仅供实现对照，不能确认是现场实际打包版本：${repositories.map((repo) => repo.mount_path.replace(/^components\//, '')).join('、')}。`);
   }
   return { repositories, limitations };
 }
