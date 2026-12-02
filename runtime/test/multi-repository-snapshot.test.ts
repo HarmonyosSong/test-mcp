@@ -72,6 +72,8 @@ test('组合快照拒绝不安全挂载、文件冲突和符号链接', async ()
 
     const linked = join(root, 'linked');
     await mkdir(linked);
+    // 越界链接：目标真实存在但在快照根外——复制实体会泄露宿主机文件，拒绝。
+    await mkdir(join(root, 'outside'));
     await symlink(join(root, 'outside'), join(linked, 'escape'));
     await assert.rejects(
       materializeMultiRepositorySnapshot({
@@ -87,7 +89,7 @@ test('组合快照拒绝不安全挂载、文件冲突和符号链接', async ()
   }
 });
 
-test('组合快照放行仓内相对符号链接（复制实体），越界与死链接仍拒绝', async () => {
+test('组合快照放行仓内相对符号链接（复制实体），越界链接仍拒绝', async () => {
   // 真实场景：iOS 学而思壳 xuesApp_iOS 含 _Pods.xcodeproj 仓内符号链接（CocoaPods 常规产物），
   // mirror worktree 物化原样落盘——一刀切拒绝会让 iOS 对照端绑定整体失败。
   const root = await mkdtemp(join(tmpdir(), 'multi-repository-symlink-'));
@@ -111,9 +113,10 @@ test('组合快照放行仓内相对符号链接（复制实体），越界与�
     assert.equal(await readFile(join(manifest.workspace_path, '_Pods/Manifest.lock'), 'utf8'), 'lock\n');
     assert.equal((await lstat(join(manifest.workspace_path, '_Pods'))).isSymbolicLink(), false);
 
-    // 越界符号链接（指向快照根外）仍拒绝
+    // 越界符号链接（目标真实存在但在快照根外）仍拒绝
     const outside = join(root, 'outside-shell');
     await mkdir(outside, { recursive: true });
+    await mkdir(join(root, 'outside'));
     await symlink(join(root, 'outside'), join(outside, 'escape'));
     await assert.rejects(
       materializeMultiRepositorySnapshot({
@@ -124,6 +127,39 @@ test('组合快照放行仓内相对符号链接（复制实体），越界与�
       }),
       MultiRepositorySnapshotError,
     );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('组合快照跳过无法解析的符号链接（死链）并记录 manifest，越界仍拒绝', async () => {
+  // 真实场景（2026-12-02 实测）：TALAPMLog 仓 Example/Pods/Headers/Private/... 相对符号链接
+  // 指向已删除的源文件（pod install 产物提交进 git 后源文件改名）——CocoaPods 产物死链对诊断
+  // 无价值且复制不了任何内容，跳过即可；一刀切拒绝会让 iOS 对照端绑定整体失败。
+  const root = await mkdtemp(join(tmpdir(), 'multi-repository-deadlink-'));
+  try {
+    const shell = join(root, 'shell');
+    const component = join(root, 'component');
+    await mkdir(shell, { recursive: true });
+    await mkdir(component, { recursive: true });
+    await writeFile(join(shell, 'Real.h'), 'real\n');
+    await writeFile(join(component, 'Impl.mm', ), 'impl\n');
+    await symlink('../nonexistent/Dead.h', join(shell, 'DeadLink.h'));
+    await symlink('gone', join(component, 'GoneLink.mm'));
+    const input = [
+      { snapshot: snapshot('repo-shell', 'shell', shell, commit('a')), role: 'shell' as const, mountPath: '' },
+      { snapshot: snapshot('repo-component', 'component', component, commit('b')), role: 'component' as const, mountPath: 'components/comp' },
+    ];
+    const manifest = await materializeMultiRepositorySnapshot({ snapshotRoot: root, repositories: input });
+    // 正常文件照复制，死链条目不落盘
+    assert.equal(await readFile(join(manifest.workspace_path, 'Real.h'), 'utf8'), 'real\n');
+    assert.equal(await readFile(join(manifest.workspace_path, 'components/comp/Impl.mm'), 'utf8'), 'impl\n');
+    await assert.rejects(lstat(join(manifest.workspace_path, 'DeadLink.h')), { code: 'ENOENT' });
+    await assert.rejects(lstat(join(manifest.workspace_path, 'components/comp/GoneLink.mm')), { code: 'ENOENT' });
+    // 死链记录带挂载前缀（壳无前缀），复用时随 manifest 读回
+    assert.deepEqual(manifest.skipped_symlinks, ['DeadLink.h', 'components/comp/GoneLink.mm']);
+    const reused = await materializeMultiRepositorySnapshot({ snapshotRoot: root, repositories: input });
+    assert.deepEqual(reused.skipped_symlinks, ['DeadLink.h', 'components/comp/GoneLink.mm']);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

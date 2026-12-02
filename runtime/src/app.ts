@@ -296,16 +296,23 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
           role: registryRepository.role,
           mount_path: registryRepository.mount_path ?? '',
         }));
-        const workspacePath = snapshots.length === 1
-          ? shell.snapshot.workspace_path
-          : (await materializeMultiRepositorySnapshot({
+        let workspacePath = shell.snapshot.workspace_path;
+        if (snapshots.length > 1) {
+          const composite = await materializeMultiRepositorySnapshot({
             snapshotRoot: config.snapshotDir,
             repositories: snapshots.map(({ registryRepository, snapshot }) => ({
               snapshot,
               role: registryRepository.role,
               mountPath: registryRepository.mount_path ?? '',
             })),
-          })).workspace_path;
+          });
+          workspacePath = composite.workspace_path;
+          // 死链符号链接（CocoaPods 构建产物常见）已跳过不复制——透出让诊断知晓快照与仓的差异。
+          if (composite.skipped_symlinks?.length) {
+            const list = composite.skipped_symlinks;
+            limitations.push(`源码快照含 ${list.length} 条无法解析的符号链接（目标已删除的构建产物死链常见），已跳过：${list.slice(0, 5).join('、')}${list.length > 5 ? ` 等 ${list.length} 条` : ''}。`);
+          }
+        }
         // 鸿蒙是 monorepo：壳仓库即全量源码，没有组件概念；iOS/安卓才有组件挂载。
         const componentsApplicable = platform !== 'harmony';
         const missingComponents = componentsApplicable && snapshots.length === 1;

@@ -38,6 +38,8 @@ export type CompositeRepositoryManifest = {
   workspace_path: string;
   repositories: CompositeRepositoryManifestEntry[];
   created_at: string;
+  /** 物化时跳过的死链/循环符号链接（组件仓带挂载路径前缀）；无则缺省。 */
+  skipped_symlinks?: string[];
 };
 
 export class MultiRepositorySnapshotError extends Error {
@@ -108,24 +110,49 @@ async function pathExists(path: string): Promise<boolean> {
   }
 }
 
-async function copyTree(sourceRoot: string, destinationRoot: string, relativePath = ''): Promise<void> {
+/**
+ * 复制源码树到组合快照，返回跳过项。符号链接三类结局一次定义：
+ *
+ * 1. realpath 解析失败（死链/循环）→ 跳过并记入 skippedSymlinks，不复制、不拒绝。
+ *    链接指向的内容根本不存在，复制不了任何字节，无安全风险；而 CocoaPods 产物仓
+ *    （Example/Pods/Headers/... 提交进 git 后源文件改名）死链真实存在，拒绝会炸掉整个绑定。
+ * 2. realpath 成功但越出快照根（sourceRootAbs）→ 拒绝。
+ *    复制实体会把宿主机任意文件（如 /etc/passwd）带进快照，这是唯一真实的攻击面。
+ * 3. realpath 成功且在根内 → 复制目标实体（文件复制内容、目录递归），
+ *    仓内相对链接是 CocoaPods 常规产物（_Pods.xcodeproj → Pods.xcodeproj）。
+ */
+async function copyTree(sourceRoot: string, destinationRoot: string, relativePath = ''): Promise<{ skippedSymlinks: string[] }> {
   const source = resolve(sourceRoot, relativePath);
   const sourceStat = await lstat(source);
   if (sourceStat.isSymbolicLink()) throw new MultiRepositorySnapshotError(`源码快照根不允许是符号链接: ${relativePath || '.'}`);
   if (!sourceStat.isDirectory()) throw new MultiRepositorySnapshotError(`源码快照根目录不是目录: ${source}`);
   // realpath 归一（macOS /tmp→/private/tmp 等）：符号链接目标 realpath 与根同基准才能做前缀越界判定。
   const [sourceRootAbs, destinationRootAbs] = await Promise.all([realpath(sourceRoot), realpath(destinationRoot)]);
-  const sourceAbs = relativePath ? join(sourceRootAbs, relativePath) : sourceRootAbs;
-  const destinationAbs = relativePath ? join(destinationRootAbs, relativePath) : destinationRootAbs;
-  await copyTreeEntries(sourceAbs, destinationAbs, sourceRootAbs, destinationRootAbs, relativePath);
+  const skippedSymlinks: string[] = [];
+  await copyTreeEntries({
+    sourceAbs: relativePath ? join(sourceRootAbs, relativePath) : sourceRootAbs,
+    destinationAbs: relativePath ? join(destinationRootAbs, relativePath) : destinationRootAbs,
+    sourceRootAbs,
+    destinationRootAbs,
+    relativePath,
+    skippedSymlinks,
+  });
+  return { skippedSymlinks };
 }
 
-/**
- * 递归复制条目。符号链接按「防逃逸」语义处理：realpath 解析后仍在快照根（sourceRootAbs）内的
- * 仓内相对链接（iOS Pods 工程常规产物，如 _Pods.xcodeproj → Pods.xcodeproj）复制目标实体；
- * 越界/死链/循环链接仍拒绝——仓内符号链接一刀切拒绝会让 iOS 壳绑定整体失败。
- */
-async function copyTreeEntries(sourceAbs: string, destinationAbs: string, sourceRootAbs: string, destinationRootAbs: string, relativePath: string): Promise<void> {
+async function copyTreeEntries(context: {
+  /** 当前遍历的源目录（realpath 基准下） */
+  sourceAbs: string;
+  destinationAbs: string;
+  /** 源树根（realpath 归一）：越界判定基准 */
+  sourceRootAbs: string;
+  destinationRootAbs: string;
+  /** 当前目录相对快照根的路径（错误与跳过记录用） */
+  relativePath: string;
+  /** 死链/循环链接的相对路径收集器（跨递归共享） */
+  skippedSymlinks: string[];
+}): Promise<void> {
+  const { sourceAbs, destinationAbs, sourceRootAbs, destinationRootAbs, relativePath, skippedSymlinks } = context;
   for (const entry of await readdir(sourceAbs, { withFileTypes: true })) {
     if (entry.name === '.git' || entry.name === '.harmony-agent-snapshot.json') continue;
     const childRelative = relativePath ? join(relativePath, entry.name) : entry.name;
@@ -139,15 +166,19 @@ async function copyTreeEntries(sourceAbs: string, destinationAbs: string, source
       try {
         realTarget = await realpath(sourceChild);
       } catch {
-        throw new MultiRepositorySnapshotError(`源码快照符号链接无法解析（死链或循环）: ${childRelative}`);
+        // 结局 1：死链/循环——跳过并记录。
+        skippedSymlinks.push(childRelative);
+        continue;
       }
+      // 结局 2：越界——拒绝。
       if (!isWithin(sourceRootAbs, realTarget)) {
         throw new MultiRepositorySnapshotError(`源码快照包含越界符号链接: ${childRelative}`);
       }
+      // 结局 3：仓内链接——复制目标实体。
       const targetStat = await stat(realTarget);
       if (targetStat.isDirectory()) {
         await mkdir(destinationChild, { recursive: true, mode: 0o700 });
-        await copyTreeEntries(realTarget, destinationChild, sourceRootAbs, destinationRootAbs, childRelative);
+        await copyTreeEntries({ ...context, sourceAbs: realTarget, destinationAbs: destinationChild, relativePath: childRelative });
         continue;
       }
       if (targetStat.isFile()) {
@@ -159,7 +190,7 @@ async function copyTreeEntries(sourceAbs: string, destinationAbs: string, source
     }
     if (entry.isDirectory()) {
       await mkdir(destinationChild, { recursive: true, mode: 0o700 });
-      await copyTreeEntries(sourceChild, destinationChild, sourceRootAbs, destinationRootAbs, childRelative);
+      await copyTreeEntries({ ...context, sourceAbs: sourceChild, destinationAbs: destinationChild, relativePath: childRelative });
       continue;
     }
     if (!entry.isFile()) throw new MultiRepositorySnapshotError(`源码快照包含不支持的文件类型: ${childRelative}`);
@@ -218,16 +249,19 @@ export async function materializeMultiRepositorySnapshot(options: {
     created_at: new Date().toISOString(),
   };
   try {
+    const skippedSymlinks: string[] = [];
     const shell = options.repositories.find((item) => item.role === 'shell');
-    if (shell) await copyTree(shell.snapshot.workspace_path, stage);
+    if (shell) skippedSymlinks.push(...(await copyTree(shell.snapshot.workspace_path, stage)).skippedSymlinks);
     for (const item of options.repositories) {
       if (item.role === 'shell') continue;
       const mountPath = validateMountPath(item.mountPath);
       const mountRoot = resolve(stage, mountPath);
       if (!isWithin(stage, mountRoot)) throw new MultiRepositorySnapshotError(`组合挂载路径越界: ${mountPath}`);
       await mkdir(mountRoot, { recursive: true, mode: 0o700 });
-      await copyTree(item.snapshot.workspace_path, mountRoot);
+      const { skippedSymlinks: skipped } = await copyTree(item.snapshot.workspace_path, mountRoot);
+      skippedSymlinks.push(...skipped.map((path) => `${mountPath}/${path}`));
     }
+    if (skippedSymlinks.length) manifest.skipped_symlinks = skippedSymlinks;
     await writeFile(join(stage, MANIFEST_NAME), `${JSON.stringify(manifest, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
     try {
       await rename(stage, workspace);
