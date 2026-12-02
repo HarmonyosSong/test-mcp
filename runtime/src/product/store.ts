@@ -84,6 +84,16 @@ export class ProductStore {
     });
   }
 
+  /**
+   * 全量会话原始 data（解析后对象）——快照 GC 使用索引反推等运维扫描用；
+   * 不走 schema parse（容忍旧数据缺字段，GC 只做字段存在性提取）。
+   */
+  async listConversationData(): Promise<unknown[]> {
+    await this.initialize();
+    const result = await this.client.execute("SELECT data FROM product_conversations");
+    return result.rows.map((row) => parseData<unknown>(row.data));
+  }
+
   async getConversation(id: string): Promise<ConversationRecord> {
     await this.initialize();
     const result = await this.client.execute({
