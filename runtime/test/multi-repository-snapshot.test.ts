@@ -197,3 +197,27 @@ test('组合快照支持无 shell 的纯挂载点组合（H5 先行挂载场景�
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('组合快照物化失败时 message 带底层原因（cause 不被吞）', async () => {
+  // 2026-12-02 线上首部署教训：prepare-source-tool 的 catch 只取 message，
+  // 包装时吞 cause 会让线上只剩「组合快照物化失败」无法定位。
+  const root = await mkdtemp(join(tmpdir(), 'multi-repository-fail-detail-'));
+  try {
+    const missing = join(root, 'not-exist');
+    await assert.rejects(
+      materializeMultiRepositorySnapshot({
+        snapshotRoot: root,
+        repositories: [
+          { snapshot: snapshot('repo-x', 'x', missing, commit('a')), role: 'shell', mountPath: '' },
+        ],
+      }),
+      (error: unknown) => {
+        assert.ok(error instanceof MultiRepositorySnapshotError);
+        assert.match(error.message, /组合快照物化失败：ENOENT/, 'message 必须带底层原因');
+        return true;
+      },
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

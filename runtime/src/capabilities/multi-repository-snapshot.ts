@@ -276,7 +276,10 @@ export async function materializeMultiRepositorySnapshot(options: {
   } catch (error) {
     await rm(stage, { recursive: true, force: true });
     if (error instanceof MultiRepositorySnapshotError) throw error;
-    throw new MultiRepositorySnapshotError('组合快照物化失败', { cause: error });
+    // cause 拼进 message：prepare-source-tool 的 catch 只取 message，吞掉 cause 线上只剩
+    // 「组合快照物化失败」8 个字无法定位（2026-12-02 线上首部署并发撞车排查教训）。
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new MultiRepositorySnapshotError(`组合快照物化失败：${detail}`, { cause: error });
   }
 }
 
