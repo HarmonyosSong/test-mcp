@@ -219,3 +219,73 @@ test('协查未完成时不触发综合轮', async () => {
   input.outcome = makeOutcome({ state: 'failed', text: '', error: 'A2A timeout' });
   assert.equal(await synthesizeYachFollowupReply(input), null);
 });
+
+test('张冠李戴防护：协查等待期间用户问了新问题，分析与综合必须锚定原问题与发起轮初步判定', async () => {
+  // 审查复刻：协查在途时用户问 Q2 且轮 2 已完成，settle 时 lastUserText 取到 Q2、
+  // preliminaryAnswer 取到 A2——Q1 的协查结论被嫁接到 Q2 推送进群（2026-12-03 三方审查 P0）。
+  const conversation = ConversationRecordSchema.parse({
+    id: 'conv-anchor',
+    title: 'IM群 · 张三',
+    channel: 'yach_im',
+    workspace_path: '/tmp/workspace',
+    messages: [
+      { id: 'msg-u1', role: 'user', content: 'Q1 支付页面打不开', created_at: timestamp },
+      { id: 'msg-a1', role: 'assistant', content: '判定：可能定位（初步）\n初步指向服务端支付接口。', created_at: timestamp },
+      { id: 'msg-u2', role: 'user', content: 'Q2 登录验证码收不到', created_at: timestamp },
+      { id: 'msg-a2', role: 'assistant', content: '判定：已定位\nQ2 是短信通道问题。', created_at: timestamp },
+    ],
+    created_at: timestamp,
+    updated_at: timestamp,
+  });
+
+  // 分析轮：锚定 question 优先于最后一条 user 消息。
+  await analyzeFollowupWithSource({
+    modelConfiguration: null as never,
+    capabilities: null as never,
+    conversation,
+    outcome: makeOutcome(),
+    question: 'Q1 支付页面打不开',
+    runRound: async (prompt) => {
+      assert.match(prompt, /用户问题原文：Q1 支付页面打不开/);
+      assert.ok(!prompt.includes('Q2 登录验证码'), '分析轮不得混入新问题');
+      return { text: '无需客户端分析：纯服务端问题。', inputTokens: 1, outputTokens: 1 };
+    },
+  });
+
+  // 综合轮：question 锚定原问题，preliminaryMessageId 锚定发起轮初步判定（而非最后一条 assistant）。
+  const synthesis = await synthesizeYachFollowupReply({
+    modelConfiguration: null as never,
+    conversation,
+    outcome: makeOutcome(),
+    question: 'Q1 支付页面打不开',
+    preliminaryMessageId: 'msg-a1',
+    runRound: async (prompt) => {
+      assert.match(prompt, /用户问题原文：Q1 支付页面打不开/);
+      assert.match(prompt, /初步指向服务端支付接口/);
+      assert.ok(!prompt.includes('Q2 登录验证码'), '综合轮不得混入新问题');
+      assert.ok(!prompt.includes('Q2 是短信通道问题'), '综合轮不得混入新一轮判定');
+      return {
+        text: '判定：已定位\n\n**【给支持老师】**该问题归属服务端。\n\n**【问题原因】**\n- 略',
+        inputTokens: 1,
+        outputTokens: 1,
+      };
+    },
+  });
+  assert.ok(synthesis);
+});
+
+test('锚点缺失时回退会话尾部素材（兼容旧调用方）', async () => {
+  // preliminaryMessageId 指向不存在的消息：回退「最后一条非协查回执的 assistant」。
+  const result = await synthesizeYachFollowupReply(
+    synthesisInput(async (prompt) => {
+      assert.match(prompt, /用户问题原文：支付过程中出现问题2/);
+      assert.match(prompt, /初步指向服务端/);
+      return {
+        text: '判定：已定位\n\n**【给支持老师】**该问题归属服务端。\n\n**【问题原因】**\n- 略',
+        inputTokens: 1,
+        outputTokens: 1,
+      };
+    }),
+  );
+  assert.ok(result);
+});

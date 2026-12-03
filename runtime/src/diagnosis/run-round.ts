@@ -197,12 +197,19 @@ function scheduleCompassFollowupSettle(input: {
   analyzeFollowup?: (info: {
     conversation: ConversationRecord;
     outcome: CompassFollowupOutcome;
+    /** 发起协查时的原问题（handle.question）：协查在途期间会话可能已推进到新问题，
+     *  分析与综合必须锚定原问题，不得取会话尾部素材（张冠李戴防护）。 */
+    question: string;
+    /** 发起协查那一轮的 assistant 消息 id：锚定「客户端侧初步判定」。 */
+    preliminaryMessageId?: string;
   }) => Promise<{ text: string; inputTokens: number | null; outputTokens: number | null } | null>;
   /** 知音楼渠道：把初步判定+协查结论+客户端分析综合成模板 v2 终稿；null 回退拼装文案。 */
   synthesizeYachReply?: (info: {
     conversation: ConversationRecord;
     outcome: CompassFollowupOutcome;
     analysis: string | null;
+    question: string;
+    preliminaryMessageId?: string;
   }) => Promise<{ text: string; inputTokens: number | null; outputTokens: number | null } | null>;
 }): void {
   const handle = input.followupState.handle;
@@ -263,12 +270,25 @@ function scheduleCompassFollowupSettle(input: {
       else conversation.external_findings[findingIndex] = finding;
     }
     // 协查成功时尝试客户端侧源码交叉分析（纯服务端原因/失败时返回 null，消息保持纯转发）。
+    // question/preliminaryMessageId 锚定发起协查那一轮：协查在途期间会话可能已推进，
+    // 取会话尾部素材会把本协查的结论嫁接到新问题上（张冠李戴）。
     const analysis = input.analyzeFollowup
-      ? await input.analyzeFollowup({ conversation, outcome }).catch(() => null)
+      ? await input.analyzeFollowup({
+        conversation,
+        outcome,
+        question: handle.question,
+        preliminaryMessageId: consultation?.message_id,
+      }).catch(() => null)
       : null;
     // 知音楼渠道：第二轮改发模板 v2 综合终稿（初步判定+协查结论+分析），失败回退拼装文案。
     const synthesis = conversation.channel === 'yach_im' && outcome.state === 'completed' && input.synthesizeYachReply
-      ? await input.synthesizeYachReply({ conversation, outcome, analysis: analysis?.text ?? null }).catch(() => null)
+      ? await input.synthesizeYachReply({
+        conversation,
+        outcome,
+        analysis: analysis?.text ?? null,
+        question: handle.question,
+        preliminaryMessageId: consultation?.message_id,
+      }).catch(() => null)
       : null;
     const sumTokens = (
       a: number | null | undefined,
@@ -649,7 +669,7 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
     conversationId: conversation.id,
     followupState,
     options,
-    analyzeFollowup: async ({ conversation: latest, outcome }) => {
+    analyzeFollowup: async ({ conversation: latest, outcome, question: anchoredQuestion }) => {
       // 兜底绑源码：分析轮的性命不该捏在主轮手里——主轮没走 prepare_source 时，
       // 按会话已有上下文（端/版本/历史消息）补绑，让协查结论永远能映射回客户端代码。
       // 绑定结果随 settle 末尾的 saveConversation 一并落库。
@@ -677,6 +697,7 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
         capabilities: input.capabilities,
         conversation: latest,
         outcome,
+        question: anchoredQuestion,
         mastra: input.diagnosisAgent.tracingMastra,
         onSkip: (reason) =>
           emitFollowupEvent(latest.id, latest.created_at, {
@@ -695,11 +716,13 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
       }
       return analysis;
     },
-    synthesizeYachReply: async ({ conversation: latest, outcome, analysis }) => {
+    synthesizeYachReply: async ({ conversation: latest, outcome, analysis, question: anchoredQuestion, preliminaryMessageId }) => {
       const synthesis = await synthesizeYachFollowupReply({
         modelConfiguration: input.modelConfiguration,
         conversation: latest,
         outcome,
+        question: anchoredQuestion,
+        preliminaryMessageId,
         analysis,
         mastra: input.diagnosisAgent.tracingMastra,
         onSkip: (reason) =>

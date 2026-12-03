@@ -73,6 +73,9 @@ export async function analyzeFollowupWithSource(input: {
   capabilities: Pick<CapabilityMcp, 'createRepositorySession'>;
   conversation: ConversationRecord;
   outcome: CompassFollowupOutcome;
+  /** 发起协查时的原问题（handle.question）：协查在途期间会话可能已推进到新问题，
+   *  缺省回退「最后一条 user 消息」仅为兼容旧调用方，新调用方必须传锚点。 */
+  question?: string;
   /** 挂上后分析轮 trace 才会落盘进调试面板（与主诊断同一个 exporter）。 */
   mastra?: Mastra;
   /** 测试可注入的模型轮实现；缺省走真实 Mastra Agent。 */
@@ -94,7 +97,7 @@ export async function analyzeFollowupWithSource(input: {
     return null;
   }
 
-  const userQuestion = lastUserText(conversation);
+  const userQuestion = input.question?.trim() || lastUserText(conversation);
   const prompt = [
     `用户问题原文：${userQuestion}`,
     '',
@@ -255,8 +258,19 @@ const YACH_SYNTHESIS_INSTRUCTIONS = `你是客服支持场景的答复撰写助�
 - 材料一致时直接融合为一份结论，不要写"初步判定说过……协查又说……"这类过程对照；
 - 不复述排查过程，不输出调用链/工具名/文件路径/ev-ID。`;
 
-/** 初步判定：会话里最后一条非协查回执的 assistant 正文。 */
-function preliminaryAnswer(conversation: ConversationRecord): string {
+/** 初步判定：优先取发起协查那一轮的 assistant 正文（message_id 锚定）；
+ *  锚点缺失时回退会话里最后一条非协查回执的 assistant。
+ *  锚定是必须的：协查在途期间用户可能已开始并完成了新一轮，取「最后一条」
+ *  会把新问题/新判定与本协查的结论拼接成张冠李戴的综合稿推送进群。 */
+function preliminaryAnswer(conversation: ConversationRecord, anchorMessageId?: string): string {
+  if (anchorMessageId) {
+    const anchored = conversation.messages.find(
+      (message) => message.id === anchorMessageId
+        && message.role === 'assistant'
+        && !message.content.startsWith('【服务端协查结果】'),
+    );
+    if (anchored) return anchored.content;
+  }
   const assistant = [...conversation.messages].reverse().find(
     (message) => message.role === 'assistant' && !message.content.startsWith('【服务端协查结果】'),
   );
@@ -267,6 +281,12 @@ export async function synthesizeYachFollowupReply(input: {
   modelConfiguration: ModelConfiguration;
   conversation: ConversationRecord;
   outcome: CompassFollowupOutcome;
+  /** 发起协查时的原问题（handle.question）：协查在途期间会话可能已推进到新问题，
+   *  缺省回退「最后一条 user 消息」仅为兼容旧调用方，新调用方必须传锚点。 */
+  question?: string;
+  /** 发起协查那一轮的 assistant 消息 id（consultation.message_id）：锚定「客户端侧初步判定」，
+   *  防止把协查在途期间新一轮的回答当作本协查的初步判定。 */
+  preliminaryMessageId?: string;
   /** 客户端侧源码分析正文（纯服务端原因时为 null）。 */
   analysis?: string | null;
   mastra?: Mastra;
@@ -282,10 +302,10 @@ export async function synthesizeYachFollowupReply(input: {
   }
 
   const prompt = [
-    `用户问题原文：${lastUserText(conversation)}`,
+    `用户问题原文：${input.question?.trim() || lastUserText(conversation)}`,
     '',
     '客户端侧初步判定：',
-    preliminaryAnswer(conversation) || '（无）',
+    preliminaryAnswer(conversation, input.preliminaryMessageId) || '（无）',
     '',
     '服务端协查结论：',
     outcome.text,
