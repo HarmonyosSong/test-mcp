@@ -1,0 +1,180 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+
+import { createClient } from '@libsql/client';
+
+import type { CapabilityMcp } from '../src/capabilities/mcp.js';
+import type { DiagnosisAgent } from '../src/diagnosis/agent.js';
+import { runDiagnosisRound } from '../src/diagnosis/run-round.js';
+import { ChatMessageSchema, type ChatMessage, type ConversationRecord } from '../src/domain/schemas.js';
+import type { ModelConfiguration } from '../src/model/configuration.js';
+import { ProductStore } from '../src/product/store.js';
+
+/**
+ * 写者交错回归（写路径一致性 Task 3）：轮次写者与 settle 写者对同一会话并发落笔，
+ * 旧式整记录覆写会让后到者丢掉先到者的增量；CAS 读-施加合并后两条增量都必须存活。
+ */
+
+const fakeCapabilities = {
+  async createKnowledgeSession() { return null; },
+  async createLogSession() { return null; },
+  async createCodeIndexSession() { return null; },
+} as unknown as CapabilityMcp;
+
+function completedEvent() {
+  return {
+    type: 'completed' as const,
+    text: '判定：信息查询\n测试结论',
+    report: null,
+    evidence_state: {},
+    messages_state: [],
+    input_tokens: null,
+    output_tokens: null,
+    context_tokens: null,
+    context_cache_read_tokens: null,
+    tool_usage: {},
+  };
+}
+
+function makeSettleReceipt(id: string): ChatMessage {
+  return ChatMessageSchema.parse({
+    id,
+    role: 'assistant',
+    content: '服务端协查回执',
+    status: 'completed',
+  });
+}
+
+async function waitUntil(check: () => Promise<boolean>, timeoutMs = 5_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!(await check())) {
+    if (Date.now() > deadline) throw new Error('waitUntil 超时');
+    await new Promise((resolve) => setTimeout(resolve, 15));
+  }
+}
+
+async function withStore(
+  run: (store: ProductStore, directory: string) => Promise<void>,
+): Promise<void> {
+  const directory = await mkdtemp(join(tmpdir(), 'write-conflict-'));
+  const store = new ProductStore(createClient({ url: `file:${join(directory, 'runtime.db')}` }));
+  try {
+    await run(store, directory);
+  } finally {
+    await store.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+function makeOptions(directory: string) {
+  return {
+    knowledgeQueryLog: join(directory, 'knowledge-queries.jsonl'),
+    caseArchiveDir: join(directory, 'knowledge-cases'),
+  };
+}
+
+test('轮次终态落库不覆写 settle 追加的回执消息', async () => {
+  await withStore(async (store, directory) => {
+    const conversation = await store.createConversation();
+    let gateOpen!: () => void;
+    const gate = new Promise<void>((resolve) => { gateOpen = resolve; });
+    const diagnosisAgent = {
+      async *stream() {
+        yield { type: 'text', delta: '中途文本' };
+        await gate;
+        yield completedEvent();
+      },
+    } as unknown as DiagnosisAgent;
+    const run = runDiagnosisRound({
+      store,
+      diagnosisAgent,
+      capabilities: fakeCapabilities,
+      modelConfiguration: { enabled: true } as ModelConfiguration,
+      conversation,
+      content: '测试问题',
+      options: makeOptions(directory),
+    });
+
+    // 等轮次检查点（user+assistant）落库后，settle 写者整记录追加回执。
+    await waitUntil(async () => (await store.getConversation(conversation.id)).messages.length >= 2);
+    const latest = await store.getConversation(conversation.id);
+    latest.messages.push(makeSettleReceipt('msg-settle-receipt'));
+    await store.saveConversation(latest);
+    gateOpen();
+
+    const result = await run;
+    const final = await store.getConversation(conversation.id);
+    assert.ok(
+      final.messages.some((message) => message.id === 'msg-settle-receipt'),
+      'settle 追加的回执消息必须存活到轮次终态之后',
+    );
+    assert.ok(
+      final.messages.some((message) => message.id === result.assistantMessage.id && message.status === 'completed'),
+      '轮次自己的 assistant 终态必须存活',
+    );
+  });
+});
+
+test('轮次终态落库不覆盖 settle 已终态的 consultation', async () => {
+  await withStore(async (store, directory) => {
+    const now = new Date().toISOString();
+    const conversation = await store.createConversation({
+      consultations: [{
+        id: 'consult-1',
+        conversation_id: 'placeholder',
+        message_id: 'msg-origin',
+        run_id: 'run-origin',
+        status: 'sent',
+        reason: '测试协查',
+        outbound_text: '协查正文',
+        outbound_digest: 'digest-1',
+        redaction_version: 'v1',
+        attachment_items: [],
+        expires_at: now,
+        task_id: null,
+        context_id: null,
+        created_at: now,
+        updated_at: now,
+      }],
+    } as Partial<ConversationRecord>);
+    let gateOpen!: () => void;
+    const gate = new Promise<void>((resolve) => { gateOpen = resolve; });
+    const diagnosisAgent = {
+      async *stream() {
+        yield { type: 'text', delta: '中途文本' };
+        await gate;
+        yield completedEvent();
+      },
+    } as unknown as DiagnosisAgent;
+    const run = runDiagnosisRound({
+      store,
+      diagnosisAgent,
+      capabilities: fakeCapabilities,
+      modelConfiguration: { enabled: true } as ModelConfiguration,
+      conversation,
+      content: '测试问题',
+      options: makeOptions(directory),
+    });
+
+    await waitUntil(async () => (await store.getConversation(conversation.id)).messages.length >= 2);
+    // settle 写者：consultation sent → completed 落库。
+    const latest = await store.getConversation(conversation.id);
+    const target = latest.consultations.find((item) => item.id === 'consult-1');
+    assert.ok(target, '前置 consultation 必须存在');
+    target.status = 'completed';
+    target.updated_at = new Date().toISOString();
+    await store.saveConversation(latest);
+    gateOpen();
+
+    await run;
+    const final = await store.getConversation(conversation.id);
+    assert.equal(
+      final.consultations.find((item) => item.id === 'consult-1')?.status,
+      'completed',
+      '已终态 consultation 不得被轮次检查点退回 sent',
+    );
+  });
+});

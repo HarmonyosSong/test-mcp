@@ -30,6 +30,7 @@ import type { BoundSourceContext } from '../capabilities/source-binding.js';
 import { prepareConversationSource, prepareRoundStartSource } from '../capabilities/prepare-source.js';
 import type { ModelConfiguration } from '../model/configuration.js';
 import type { ProductStore } from '../product/store.js';
+import { saveWithRetry } from '../product/write-retry.js';
 import { redactRecord, redactRecordInPlace, redactSensitiveText } from '../security/redaction.js';
 import { appendDiagnosisOutcome, archiveDiagnosisCase } from '../observability/cases.js';
 import { recordConversationEvent } from '../observability/conversation-span-file-exporter.js';
@@ -142,6 +143,92 @@ async function persistTerminalConversation(
   throw lastError;
 }
 
+/** 绑定字段清单：prepare/settle 兜底可写，其余写者不碰；冲突合并按字段判定。 */
+const BINDING_FIELDS = [
+  'workspace_path', 'repository_id', 'repository_name', 'requested_ref', 'resolved_commit',
+  'platform', 'product_line', 'form_factor', 'version', 'build',
+  'source_repositories', 'h5_sources', 'compare_source', 'source_completeness', 'source_limitations',
+] as const;
+
+type BindingField = (typeof BINDING_FIELDS)[number];
+type BindingSnapshot = Pick<ConversationRecord, BindingField>;
+
+function pickBindingSnapshot(conversation: ConversationRecord): BindingSnapshot {
+  const snapshot = {} as Record<BindingField, unknown>;
+  for (const field of BINDING_FIELDS) snapshot[field] = conversation[field];
+  return snapshot as BindingSnapshot;
+}
+
+/** 已终态的 consultation 状态集合：轮次检查点不得覆盖（施加前查状态）。 */
+const TERMINAL_CONSULTATION_STATUSES = new Set(['completed', 'failed', 'expired', 'rejected']);
+
+/**
+ * 轮次增量重施加（spec 逐字段所有权表）：轮次只对自己的 user/assistant 消息、
+ * sent 检查点 consultation、独占字段负责；其他写者（settle 回执、归档回执、
+ * PATCH 标题、enrich 正文）在最新记录上的增量全部保留。
+ */
+function applyRoundDelta(
+  latest: ConversationRecord,
+  current: ConversationRecord,
+  ownMessages: readonly ChatMessage[],
+  bindingSnapshot: BindingSnapshot,
+): ConversationRecord {
+  // messages：按 id 整对象替换自己的消息，保留其他写者的（settle 回执）。
+  const ownById = new Map(ownMessages.map((message) => [message.id, message]));
+  const appliedIds = new Set<string>();
+  const messages = latest.messages.map((message) => {
+    const own = ownById.get(message.id);
+    if (own) appliedIds.add(message.id);
+    return own ?? message;
+  });
+  for (const [id, message] of ownById) {
+    if (!appliedIds.has(id)) messages.push(message);
+  }
+
+  // consultations：按 id 合并；最新记录已终态的不被轮次检查点退回。
+  const consultations = [...latest.consultations];
+  for (const own of current.consultations) {
+    const index = consultations.findIndex((item) => item.id === own.id);
+    if (index < 0) {
+      consultations.push(own);
+    } else if (!TERMINAL_CONSULTATION_STATUSES.has(consultations[index]!.status)) {
+      consultations[index] = own;
+    }
+  }
+
+  // slot_audit：append 合并（逐字段全等去重）。
+  const auditSeen = new Set(latest.slot_audit.map((entry) => JSON.stringify(entry)));
+  const slotAudit = [...latest.slot_audit];
+  for (const entry of current.slot_audit) {
+    const key = JSON.stringify(entry);
+    if (!auditSeen.has(key)) {
+      auditSeen.add(key);
+      slotAudit.push(entry);
+    }
+  }
+
+  // 绑定字段：只在轮次自身确实变更（与轮首快照不同）时写入，否则保留最新值
+  // （settle 兜底绑定等非轮次写者的增量不被抹掉）。
+  const merged: ConversationRecord = {
+    ...latest,
+    messages,
+    consultations,
+    slot_audit: slotAudit,
+    // external_findings：轮次不写，保留最新记录值。
+    external_findings: latest.external_findings,
+    // 轮次独占整字段。
+    messages_state: current.messages_state,
+    evidence_state: current.evidence_state,
+    title: current.title,
+    updated_at: current.updated_at,
+  };
+  for (const field of BINDING_FIELDS) {
+    const changed = JSON.stringify(current[field]) !== JSON.stringify(bindingSnapshot[field]);
+    if (changed) (merged as Record<string, unknown>)[field] = current[field];
+  }
+  return merged;
+}
+
 async function recordTerminalCase(
   options: RunDiagnosisRoundOptions,
   conversation: ConversationRecord,
@@ -239,17 +326,9 @@ function scheduleCompassFollowupSettle(input: {
         truncated: outcome.truncated,
       },
     });
-    const index = conversation.consultations.findIndex((item) => item.id === handle.consultationId);
-    if (index >= 0) {
-      conversation.consultations[index] = transitionExternalConsultation(
-        conversation.consultations[index] as ExternalConsultation,
-        outcome.state === 'completed' ? 'completed' : 'failed',
-        { taskId: outcome.taskId, contextId: outcome.contextId },
-      );
-    }
     const consultation = conversation.consultations.find((item) => item.id === handle.consultationId);
-    if (outcome.state === 'completed' && consultation) {
-      const finding: RemoteConclusion = {
+    const finding: RemoteConclusion | null = outcome.state === 'completed' && consultation
+      ? {
         consultation_id: handle.consultationId,
         task_id: outcome.taskId,
         context_id: outcome.contextId,
@@ -262,13 +341,8 @@ function scheduleCompassFollowupSettle(input: {
         limitations: outcome.limitations ?? [],
         request_digest: consultation.outbound_digest,
         received_at: new Date().toISOString(),
-      };
-      const findingIndex = conversation.external_findings.findIndex(
-        (item) => item.consultation_id === handle.consultationId,
-      );
-      if (findingIndex < 0) conversation.external_findings.push(finding);
-      else conversation.external_findings[findingIndex] = finding;
-    }
+      }
+      : null;
     // 协查成功时尝试客户端侧源码交叉分析（纯服务端原因/失败时返回 null，消息保持纯转发）。
     // question/preliminaryMessageId 锚定发起协查那一轮：协查在途期间会话可能已推进，
     // 取会话尾部素材会把本协查的结论嫁接到新问题上（张冠李戴）。
@@ -314,10 +388,41 @@ function scheduleCompassFollowupSettle(input: {
       },
       created_at: new Date().toISOString(),
     };
-    conversation.messages.push(message);
-    conversation.updated_at = new Date().toISOString();
-    await input.store.saveConversation(redactConversationForPersistence(conversation, input.redact));
-    await input.options?.onCompassFollowupSettled?.({ conversation, message, outcome });
+    // 分析兜底绑定已写进预读副本：CAS 合并时按「最新值空位才补」施加。
+    const bindingFallback = pickBindingSnapshot(conversation);
+    // CAS 落库：冲突时重读重施加 settle 增量（回执消息/终态/finding），
+    // 轮次在途检查点的增量不被整记录覆写丢失。
+    const saved = await saveWithRetry(input.store, input.conversationId, (latest) => {
+      // consultation：施加前查状态，已终态跳过（可能已被另一 settle 或重启对账落终态）。
+      const index = latest.consultations.findIndex((item) => item.id === handle.consultationId);
+      if (index >= 0 && !TERMINAL_CONSULTATION_STATUSES.has(latest.consultations[index]!.status)) {
+        latest.consultations[index] = transitionExternalConsultation(
+          latest.consultations[index] as ExternalConsultation,
+          outcome.state === 'completed' ? 'completed' : 'failed',
+          { taskId: outcome.taskId, contextId: outcome.contextId },
+        );
+      }
+      // finding：按 consultation_id upsert。
+      if (finding) {
+        const findingIndex = latest.external_findings.findIndex(
+          (item) => item.consultation_id === handle.consultationId,
+        );
+        if (findingIndex < 0) latest.external_findings.push(finding);
+        else latest.external_findings[findingIndex] = finding;
+      }
+      // 回执消息：按 id 查重追加。
+      if (!latest.messages.some((item) => item.id === message.id)) latest.messages.push(message);
+      // 绑定字段兜底：新快照值非空（含非空数组）时保留，settle 只补空位。
+      for (const field of BINDING_FIELDS) {
+        const currentValue = latest[field];
+        const empty = currentValue == null || (Array.isArray(currentValue) && currentValue.length === 0);
+        if (empty && bindingFallback[field] != null) {
+          (latest as Record<string, unknown>)[field] = bindingFallback[field];
+        }
+      }
+      return redactConversationForPersistence(latest, input.redact);
+    });
+    await input.options?.onCompassFollowupSettled?.({ conversation: saved.record, message, outcome });
   };
   void settle().catch(() => {
     // 协查收尾失败不拖累主流程；consultation 停留在 sent，重启后按中断修复。
@@ -374,10 +479,6 @@ export async function prepareDiagnosisRound(
 ): Promise<PreparedDiagnosisRound> {
   const { store, modelConfiguration } = input;
   const redact = roundRedactor(modelConfiguration, input.conversation, input.content);
-  const saveConversation = async (conversation: ConversationRecord) => {
-    await store.saveConversation(redactConversationForPersistence(conversation, redact));
-  };
-  const conversation = input.conversation;
   const runId = input.runId ?? `run-${randomUUID().replaceAll('-', '').slice(0, 12)}`;
 
   const content = modelConfiguration.redact?.(input.content) ?? redactSensitiveText(input.content);
@@ -397,12 +498,28 @@ export async function prepareDiagnosisRound(
     created_at: new Date().toISOString(),
   };
   const assistantMessage = newAssistantMessage();
-  conversation.messages.push(userMessage, assistantMessage);
-  if (conversation.title === '新会话') {
-    conversation.title = content.length > 30 ? `${content.slice(0, 30)}…` : content;
-  }
-  conversation.updated_at = new Date().toISOString();
-  await saveConversation(conversation);
+  // CAS 初始检查点：读-施加-CAS（冲突时重读重施加），瞬时失败立即上抛由路由兜底；
+  // 不允许在途写者（settle 回执/归档回执）被本检查点覆写丢失。
+  const saved = await saveWithRetry(store, input.conversation.id, (latest) => {
+    // 按 id 查重：冲突重试重新施加时不重复追加。
+    if (!latest.messages.some((message) => message.id === userMessage.id)) latest.messages.push(userMessage);
+    if (!latest.messages.some((message) => message.id === assistantMessage.id)) latest.messages.push(assistantMessage);
+    if (latest.title === '新会话') {
+      latest.title = content.length > 30 ? `${content.slice(0, 30)}…` : content;
+    }
+    latest.updated_at = new Date().toISOString();
+    // 绑定字段整组施加：调用方（web 路由的 clearIncompleteSourceBinding 等）在内存副本上的
+    // 清绑/预置是本轮起点的权威意图；settle 兜底绑定晚于本检查点时按其「空位才补」规则重挂。
+    for (const field of BINDING_FIELDS) {
+      (latest as Record<string, unknown>)[field] = input.conversation[field];
+    }
+    return redactConversationForPersistence(latest, redact);
+  });
+  // saved.record 里的两条自有消息换成原始对象：轮次继续就地改写 assistantMessage，
+  // applyRoundDelta 依赖引用身份。
+  const conversation = saved.record;
+  conversation.messages = conversation.messages.map((message) =>
+    message.id === userMessage.id ? userMessage : message.id === assistantMessage.id ? assistantMessage : message);
 
   return { conversation, userMessage, assistantMessage, runId };
 }
@@ -421,11 +538,21 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
   const budget = options.investigationBudget ?? DEFAULT_INVESTIGATION_BUDGET;
   const redact = roundRedactor(modelConfiguration, input.conversation, input.content);
   const streamRedactor = createStreamRedactor(redact);
-  const saveConversation = async (conversation: ConversationRecord) => {
-    await store.saveConversation(redactConversationForPersistence(conversation, redact));
-  };
   const { conversation, assistantMessage, runId } = prepared;
   const content = prepared.userMessage.content;
+  // 轮首绑定字段快照：applyRoundDelta 据此判断轮次是否确实变更了绑定，未变更保留最新记录值。
+  const bindingSnapshot = pickBindingSnapshot(conversation);
+  // CAS 写通道：每次检查点读-施加-CAS（冲突时重读重施加轮次增量），成功后把合并态
+  // 同步回内存对象，后续增量（含 settle 回执）在下一轮检查点继续保留。
+  const ownMessages = [prepared.userMessage, prepared.assistantMessage] as const;
+  const saveConversation = async (current: ConversationRecord) => {
+    const saved = await saveWithRetry(store, current.id, (latest) =>
+      redactConversationForPersistence(
+        applyRoundDelta(latest, current, ownMessages, bindingSnapshot),
+        redact,
+      ));
+    Object.assign(current, saved.record);
+  };
   await onPrepared?.(prepared);
 
   // 两段式时限：软时限关闭工具让模型收尾，收尾窗后硬 abort 兜底。

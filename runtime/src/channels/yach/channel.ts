@@ -8,6 +8,7 @@ import { parseVerdictMarker, trimToVerdictAnchor } from '../../diagnosis/final-a
 import type { ModelConfiguration } from '../../model/configuration.js';
 import type { RunAdmission } from '../../orchestration/admission.js';
 import { waitForAdmissionGrant } from '../../orchestration/admission-wait.js';
+import { saveWithRetry } from '../../product/write-retry.js';
 import type { ProductStore } from '../../product/store.js';
 import type { ConversationRecord } from '../../domain/schemas.js';
 import { IM_MESSAGE_LIMIT, YachCli } from './cli.js';
@@ -371,13 +372,19 @@ export class YachChannel {
       await this.reply(event, '当前会话还没有可归档的故障结论，无需归档。');
       return;
     }
-    target.analysis_feedback = {
+    const feedback = {
       verdict,
       by_work_code: event.workCode || null,
       by_name: event.displayName || null,
       at: new Date().toISOString(),
     };
-    await this.deps.store.saveConversation(conversation);
+    // CAS 轻量写者：按 id 更新 analysis_feedback，冲突重读重施加；
+    // 重试耗尽力抛错由 handleEvent 外层 catch 静默降级（不打扰群）。
+    await saveWithRetry(this.deps.store, conversation.id, (latest) => {
+      const message = latest.messages.find((item) => item.id === target.id);
+      if (message) message.analysis_feedback = feedback;
+      return latest;
+    });
     await this.reply(event, archiveAckText(verdict));
   }
 
@@ -524,9 +531,14 @@ export class YachChannel {
           });
           body = enriched.outbound;
           // 只有真正追加了 Token 代码块才写库（persist 不含签名 URL）。
+          // CAS 轻量写者：按 id 更新正文，不覆写 settle/归档等增量；重试耗尽力降级。
           if (enriched.persist !== result.assistantMessage.content) {
             result.assistantMessage.content = enriched.persist;
-            await this.deps.store.saveConversation(result.conversation);
+            await saveWithRetry(this.deps.store, result.conversation.id, (latest) => {
+              const target = latest.messages.find((item) => item.id === result.assistantMessage.id);
+              if (target) target.content = enriched.persist;
+              return latest;
+            });
           }
         } catch {
           // 出图失败不阻断知音楼终态发送。

@@ -11,7 +11,8 @@ import {
   SubmitMessageFeedbackSchema,
   type ConversationRecord,
 } from '../domain/schemas.js';
-import { ProductNotFoundError, ProductStore } from '../product/store.js';
+import { ConversationWriteConflictError, ProductNotFoundError, ProductStore } from '../product/store.js';
+import { saveWithRetry } from '../product/write-retry.js';
 import { DiagnosisAgent } from '../diagnosis/agent.js';
 import {
   prepareDiagnosisRound,
@@ -97,11 +98,15 @@ export function createConversationRoutes(
   const routes = new Hono<{ Variables: AuthVariables }>();
   const admission = options.admission ?? new InMemoryRunAdmission(4);
   const redact = (text: string) => modelConfiguration?.redact?.(text) ?? redactSensitiveText(text);
-  const saveConversation = async (conversation: Awaited<ReturnType<ProductStore['getConversation']>>) => {
-    await store.saveConversation(redactRecordInPlace(conversation, redact));
-  };
   const publicView = (conversation: Awaited<ReturnType<ProductStore['getConversation']>>) =>
     publicConversation(redactRecord(conversation, redact));
+
+  /** 归档回执 CAS 施加的内部校验哨兵：映射到 404/422，区别于存储层错误。 */
+  class ArchiveApplyError extends Error {
+    constructor(public readonly code: 'message_not_found' | 'not_archivable') {
+      super(code);
+    }
+  }
 
   const streamPreparedRound = (input: {
     id: string;
@@ -215,7 +220,13 @@ export function createConversationRoutes(
               });
               if (enriched.persist !== result.assistantMessage.content) {
                 result.assistantMessage.content = enriched.persist;
-                await store.saveConversation(result.conversation);
+                // CAS 轻量写者：按 id 更新正文，settle/归档等其他写者的增量不覆写；
+                // 重试耗尽力抛错由外层 catch 降级（出图失败不阻断终态）。
+                await saveWithRetry(store, result.conversation.id, (latest) => {
+                  const target = latest.messages.find((item) => item.id === result.assistantMessage.id);
+                  if (target) target.content = enriched.persist;
+                  return redactRecordInPlace(latest, redact);
+                });
               }
               if (enriched.outbound !== result.assistantMessage.content) {
                 persistContent = result.assistantMessage.content;
@@ -446,14 +457,16 @@ export function createConversationRoutes(
     const parsed = UpdateConversationRequestSchema.safeParse(input);
     if (!parsed.success) return requestValidationError(parsed.error.issues);
     try {
-      const conversation = await store.getConversation(context.req.param('id'));
-      if (parsed.data.title != null) conversation.title = parsed.data.title;
-      if (parsed.data.model_override !== undefined) conversation.model_override = parsed.data.model_override || null;
-      conversation.updated_at = new Date().toISOString();
-      await saveConversation(conversation);
-      return context.json(publicView(redactRecord(conversation, redact)));
+      // CAS 轻量写者：按字段施加（title/model_override），冲突重读重施加 ≤3 次。
+      const saved = await saveWithRetry(store, context.req.param('id'), (latest) => {
+        if (parsed.data.title != null) latest.title = parsed.data.title;
+        if (parsed.data.model_override !== undefined) latest.model_override = parsed.data.model_override || null;
+        return redactRecordInPlace(latest, redact);
+      });
+      return context.json(publicView(redactRecord(saved.record, redact)));
     } catch (error) {
       if (error instanceof ProductNotFoundError) return jsonError('conversation not found', 404);
+      if (error instanceof ConversationWriteConflictError) return jsonError('会话正在写入，请稍后重试', 409);
       throw error;
     }
   });
@@ -480,24 +493,32 @@ export function createConversationRoutes(
     const parsed = SubmitMessageFeedbackSchema.safeParse(input);
     if (!parsed.success) return requestValidationError(parsed.error.issues);
     try {
-      const conversation = await store.getConversation(context.req.param('id'));
-      const message = conversation.messages.find((item) => item.id === context.req.param('messageId'));
-      if (!message) return jsonError('message not found', 404);
-      if (message.role !== 'assistant' || !isFaultFinalAnswer(message.content)) {
+      // CAS 轻量写者：按 id 更新目标消息 analysis_feedback；校验与施加在同一最新记录上完成。
+      const identity = context.get('identity');
+      const messageId = context.req.param('messageId');
+      const saved = await saveWithRetry(store, context.req.param('id'), (latest) => {
+        const message = latest.messages.find((item) => item.id === messageId);
+        if (!message) throw new ArchiveApplyError('message_not_found');
+        if (message.role !== 'assistant' || !isFaultFinalAnswer(message.content)) {
+          throw new ArchiveApplyError('not_archivable');
+        }
+        message.analysis_feedback = {
+          verdict: parsed.data.verdict,
+          by_work_code: identity?.subject ?? null,
+          by_name: identity?.displayName?.trim() || null,
+          at: new Date().toISOString(),
+        };
+        return redactRecordInPlace(latest, redact);
+      });
+      const feedback = saved.record.messages.find((item) => item.id === messageId)?.analysis_feedback ?? null;
+      return context.json({ ok: true, feedback });
+    } catch (error) {
+      if (error instanceof ArchiveApplyError) {
+        if (error.code === 'message_not_found') return jsonError('message not found', 404);
         return jsonError('仅故障终稿可归档评价', 422);
       }
-      const identity = context.get('identity');
-      message.analysis_feedback = {
-        verdict: parsed.data.verdict,
-        by_work_code: identity?.subject ?? null,
-        by_name: identity?.displayName?.trim() || null,
-        at: new Date().toISOString(),
-      };
-      conversation.updated_at = new Date().toISOString();
-      await saveConversation(conversation);
-      return context.json({ ok: true, feedback: message.analysis_feedback });
-    } catch (error) {
       if (error instanceof ProductNotFoundError) return jsonError('conversation not found', 404);
+      if (error instanceof ConversationWriteConflictError) return jsonError('会话正在写入，请稍后重试', 409);
       throw error;
     }
   });

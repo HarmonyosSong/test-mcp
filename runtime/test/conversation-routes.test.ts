@@ -391,14 +391,15 @@ test('retries a transient terminal persistence failure before releasing the conv
   const directory = await mkdtemp(join(tmpdir(), 'mastra-terminal-retry-'));
   const store = new ProductStore(createClient({ url: `file:${join(directory, 'runtime.db')}` }));
   const conversation = await store.createConversation();
-  const save = store.saveConversation.bind(store);
+  const saveCAS = store.saveConversationCAS.bind(store);
   let failTerminalWrite = true;
-  store.saveConversation = async (value) => {
+  // 注入点在 CAS seam：终态写者（persistTerminalConversation 外层重试）必须容忍瞬时失败。
+  store.saveConversationCAS = async (value, expectedHash) => {
     if (failTerminalWrite && value.messages.at(-1)?.status === 'completed') {
       failTerminalWrite = false;
       throw new Error('transient database failure');
     }
-    return save(value);
+    return saveCAS(value, expectedHash);
   };
   let runs = 0;
   const diagnosisAgent = {
@@ -521,12 +522,13 @@ test('终态持久化失败也释放准入 grant；第二轮 409 由 streaming �
   const store = new ProductStore(createClient({ url: `file:${join(directory, 'runtime.db')}` }));
   const conversation = await store.createConversation();
   const admission = new InMemoryRunAdmission(2);
-  const save = store.saveConversation.bind(store);
-  store.saveConversation = async (value) => {
+  const saveCAS = store.saveConversationCAS.bind(store);
+  // 注入点在 CAS seam：终态写（completed/failed 最后一条消息）永远失败。
+  store.saveConversationCAS = async (value, expectedHash) => {
     if (['completed', 'failed'].includes(value.messages.at(-1)?.status ?? '')) {
       throw new Error('database unavailable');
     }
-    return save(value);
+    return saveCAS(value, expectedHash);
   };
   const app = createConversationRoutes(
     store,
@@ -577,14 +579,15 @@ test('releases conversation admission when the initial streaming checkpoint cann
   const directory = await mkdtemp(join(tmpdir(), 'mastra-conversation-admission-save-failure-'));
   const store = new ProductStore(createClient({ url: `file:${join(directory, 'runtime.db')}` }));
   const conversation = await store.createConversation();
-  const saveConversation = store.saveConversation.bind(store);
+  const saveCAS = store.saveConversationCAS.bind(store);
   let failInitialSave = true;
-  store.saveConversation = async (value) => {
+  // 注入点在 CAS seam：初始检查点是 CAS 首写，非冲突瞬时失败立即上抛不重试。
+  store.saveConversationCAS = async (value, expectedHash) => {
     if (failInitialSave) {
       failInitialSave = false;
       throw new Error('injected initial checkpoint failure');
     }
-    return saveConversation(value);
+    return saveCAS(value, expectedHash);
   };
   const app = createConversationRoutes(
     store,
