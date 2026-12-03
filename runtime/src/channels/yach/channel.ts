@@ -6,6 +6,8 @@ import type { DiagnosisAgent } from '../../diagnosis/agent.js';
 import { runDiagnosisRound, type RunDiagnosisRoundOptions } from '../../diagnosis/run-round.js';
 import { parseVerdictMarker, trimToVerdictAnchor } from '../../diagnosis/final-answer-validator.js';
 import type { ModelConfiguration } from '../../model/configuration.js';
+import type { RunAdmission } from '../../orchestration/admission.js';
+import { waitForAdmissionGrant } from '../../orchestration/admission-wait.js';
 import type { ProductStore } from '../../product/store.js';
 import type { ConversationRecord } from '../../domain/schemas.js';
 import { IM_MESSAGE_LIMIT, YachCli } from './cli.js';
@@ -90,12 +92,19 @@ export interface YachChannelDeps {
   diagnosisAgent: DiagnosisAgent;
   capabilities: CapabilityMcp;
   modelConfiguration: ModelConfiguration;
+  /** 与 web 共用的准入闸：session.queue 管同员工同群串行，admission 管全局与会话级互斥。 */
+  admission: RunAdmission;
+  /** 测试注入口子：缺省时按配置创建真实 YachCli。 */
+  cli?: YachCli;
+  /** 测试注入口子：缺省时走真实 runDiagnosisRound（硬 import 不可 mock）。 */
+  runRound?: typeof runDiagnosisRound;
   /** 与网页诊断共用：缺省时 IM 会走 legacy 路径，无法自动 Compass A2A。 */
   diagnosisOptions?: RunDiagnosisRoundOptions;
 }
 
 export class YachChannel {
   private readonly cli: YachCli;
+  private readonly runRound: typeof runDiagnosisRound;
   private readonly sessions = new Map<string, EmployeeSession>();
   private readonly seen = new Map<string, number>();
   /** 群/私聊 → 会话 ID：落盘持久化，进程重启后同学员的追问仍能找回原会话。 */
@@ -105,11 +114,12 @@ export class YachChannel {
 
   constructor(private readonly deps: YachChannelDeps) {
     const { config } = deps;
-    this.cli = new YachCli({
+    this.cli = deps.cli ?? new YachCli({
       cliPath: config.yachCliPath,
       appKey: config.yachAppKey,
       appSecret: config.yachAppSecret,
     });
+    this.runRound = deps.runRound ?? runDiagnosisRound;
     this.mapping = createSessionMappingStore(config.yachSessionMappingFile);
   }
 
@@ -397,13 +407,37 @@ export class YachChannel {
     }
 
     const conversation = await this.resolveConversation(session, event, false, event.text);
-    const progress = new YachProgressCard(this.cli, event);
+    // AbortController 在准入等待前创建：等待期间 /stop 也能取消等待，不只是取消在跑诊断。
     const abort = new AbortController();
     session.abort = abort;
+    // admission 是全局第二层（session.queue 只管同员工同群串行）：acquire 失败进入
+    // 等待循环，被任意 release 唤醒重试，超时跨唤醒累计，期间不回复「繁忙」。
+    const admissionOutcome = await waitForAdmissionGrant(this.deps.admission, {
+      conversationId: conversation.id,
+      signal: abort.signal,
+      timeoutMs: this.deps.config.yachAdmissionWaitSeconds * 1000,
+    });
+    if (admissionOutcome.status === 'aborted') {
+      // /stop 分支已发「已停止当前诊断。」回执；这里只收尾，不再开跑。
+      if (session.abort === abort) session.abort = null;
+      return;
+    }
+    if (admissionOutcome.status === 'timeout') {
+      if (session.abort === abort) session.abort = null;
+      try {
+        await this.reply(event, '系统繁忙，请稍后再发。');
+      } catch {
+        // ignore
+      }
+      return;
+    }
+    const grant = admissionOutcome.grant;
+    // 进度卡晚到拿到准入后再建：等待期间不产出卡片，超时/取消不留下悬空卡。
+    const progress = new YachProgressCard(this.cli, event);
     const content = await this.diagnosisContent(session, event);
     let sawText = false;
     try {
-      const result = await runDiagnosisRound({
+      const result = await this.runRound({
         store: this.deps.store,
         diagnosisAgent: this.deps.diagnosisAgent,
         capabilities: this.deps.capabilities,
@@ -520,6 +554,8 @@ export class YachChannel {
         // ignore
       }
     } finally {
+      // release 无条件：持久化失败路径也释放（泄漏 grant 会永久占住准入名额）。
+      await this.deps.admission.release(grant.runId);
       if (session.abort === abort) session.abort = null;
     }
   }

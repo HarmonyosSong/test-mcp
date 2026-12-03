@@ -141,6 +141,8 @@ export const runtimeConfigSchema = z.object({
   yachBotName: z.string().default('培优问题排查助手'),
   /** 群/私聊 → 会话 ID 映射的落盘文件：重启后同群同学员的追问仍能找回原会话。 */
   yachSessionMappingFile: z.string().optional(),
+  /** 知音楼轮次的 admission 等待上限（秒）：acquire 失败排队等待，超时回复「系统繁忙」。 */
+  yachAdmissionWaitSeconds: z.coerce.number().int().min(1).max(3600).default(600),
   /** 学员编号通过内网 UCenter 查档案（lookup_learner）。 */
   ucenterBaseUrl: z.string().default(UCENTER_DEFAULT_BASE_URL),
   ucenterTimeoutMs: z.coerce.number().int().min(100).max(60_000).default(10_000),
@@ -277,6 +279,7 @@ export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env): Runtime
     yachRobotId: env.HARMONY_AGENT_YACH_ROBOT_ID ?? env.YACH_ROBOT_ID,
     yachBotName: env.HARMONY_AGENT_YACH_BOT_NAME ?? env.YACH_BOT_NAME,
     yachSessionMappingFile: optionalEnvPath(env.HARMONY_AGENT_YACH_SESSION_MAPPING_FILE),
+    yachAdmissionWaitSeconds: env.HARMONY_AGENT_YACH_ADMISSION_WAIT_SECONDS,
     ucenterBaseUrl: env.HARMONY_AGENT_UCENTER_BASE_URL,
     ucenterTimeoutMs: env.HARMONY_AGENT_UCENTER_TIMEOUT_MS,
     logMcpUrl: env.LOG_MCP_URL || defaultLogMcpUrl(env),

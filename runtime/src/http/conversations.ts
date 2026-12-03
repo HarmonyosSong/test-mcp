@@ -122,7 +122,6 @@ export function createConversationRoutes(
         const encoder = new TextEncoder();
         let streamClosed = false;
         let terminalSent = false;
-        let terminalPersisted = false;
         let textStarted = false;
         let runId = '';
         let assistantMessageId = '';
@@ -202,7 +201,6 @@ export function createConversationRoutes(
             },
           });
           runId = result.runId;
-          terminalPersisted = result.terminalPersisted;
           // 失败轮不走出站后处理：登记在本轮消息上的 Token 直接清掉，防驻留。
           if (result.terminal === 'failed') clearSimulationLoginTokens(result.assistantMessage.id);
           // enrich 双形态：persist（无签名 URL）落库；outbound（含二维码）只随终态事件出站。
@@ -268,7 +266,8 @@ export function createConversationRoutes(
           }
         } finally {
           clearInterval(keepalive);
-          if (terminalPersisted) await admission.release(admissionGrant.runId);
+          // release 无条件：终态持久化失败路径也释放（条件 release 曾泄漏 grant 占住准入名额）。
+          await admission.release(admissionGrant.runId);
           if (!streamClosed) controller.close();
         }
       },

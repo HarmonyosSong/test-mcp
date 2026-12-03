@@ -516,10 +516,11 @@ test('首条用户提示词中的版本上下文会在诊断前绑定源码', as
   }
 });
 
-test('keeps admission locked after terminal persistence exhausts retries until restart recovery', async () => {
+test('终态持久化失败也释放准入 grant；第二轮 409 由 streaming 守卫拦截，重启修复仍兜底', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'mastra-terminal-recovery-'));
   const store = new ProductStore(createClient({ url: `file:${join(directory, 'runtime.db')}` }));
   const conversation = await store.createConversation();
+  const admission = new InMemoryRunAdmission(2);
   const save = store.saveConversation.bind(store);
   store.saveConversation = async (value) => {
     if (['completed', 'failed'].includes(value.messages.at(-1)?.status ?? '')) {
@@ -536,7 +537,7 @@ test('keeps admission locked after terminal persistence exhausts retries until r
     } as unknown as DiagnosisAgent,
     { createKnowledgeSession: async () => null } as unknown as CapabilityMcp,
     { enabled: true } as ModelConfiguration,
-    observabilityOptions(directory),
+    { ...observabilityOptions(directory), admission },
   );
   const request = () => app.request(`/conversations/${conversation.id}/messages`, {
     method: 'POST',
@@ -552,6 +553,8 @@ test('keeps admission locked after terminal persistence exhausts retries until r
       assert.equal(first.status, 200);
       await first.text();
       assert.equal((await store.getConversation(conversation.id)).messages.at(-1)?.status, 'streaming');
+      // 新语义：持久化失败路径也 finally 释放 grant（修复泄漏）；409 来自 streaming 守卫而非准入锁。
+      assert.equal(await admission.isConversationBusy(conversation.id), false);
       const second = await request();
       assert.equal(second.status, 409);
     } finally {
