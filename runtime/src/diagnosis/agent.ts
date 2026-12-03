@@ -23,7 +23,7 @@ import {
   type SummarizeFn,
 } from "./context-eviction.js";
 import { recordRoundThinking } from "../observability/conversation-span-file-exporter.js";
-import { validateFinalAnswer, type VerdictMarker } from "./final-answer-validator.js";
+import { hasActionablePriorConsultation, validateFinalAnswer, type VerdictMarker } from "./final-answer-validator.js";
 import { remoteLogAvailabilityNotice } from "./remote-log-prompt.js";
 const MAX_TOOL_FAILURES = 40;
 const MAX_TOOL_CALLS = 120;
@@ -722,10 +722,8 @@ export class DiagnosisAgent {
         const calledTools = new Set(
           [...steps.values()].map((event) => event.tool).filter((name): name is string => Boolean(name)),
         );
-        // 协查跨轮异步：历史轮真实发出过协查时，本轮引述「进行中/已确认」是合法陈述。
-        const hasPriorConsultation = (input.conversation.consultations ?? []).some((consultation) =>
-          ['sent', 'completed', 'failed', 'unknown', 'expired'].includes(consultation.status),
-        );
+        // 协查跨轮异步：历史有在途/完成的协查时，本轮引述「进行中/已确认」是合法陈述。
+        const hasPriorConsultation = hasActionablePriorConsultation(input.conversation.consultations ?? []);
         const check = validateFinalAnswer(bufferedText, registry, { calledTools, logQueries, searchBothWithCloud, hasPriorConsultation });
         if (check.ok || lastAttempt) {
           // 最后一轮仍不合格则放行（verdict 记 null，由下游如实展示缺口），不再循环。

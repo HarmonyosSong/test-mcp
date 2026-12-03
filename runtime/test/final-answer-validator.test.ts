@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { parseVerdictMarker, validateFinalAnswer } from '../src/diagnosis/final-answer-validator.js';
+import { hasActionablePriorConsultation, parseVerdictMarker, validateFinalAnswer } from '../src/diagnosis/final-answer-validator.js';
 import { ObservationRegistry } from '../src/diagnosis/observations.js';
 
 function registryWithObservation(): { registry: ObservationRegistry; id: string } {
@@ -268,4 +268,17 @@ test('半角标点同样是小句边界；打回反馈回显命中的小句', ()
   );
   assert.equal(check.ok, false);
   if (!check.ok) assert.match(check.feedback, /我已把这个问题发往服务端协查/);
+});
+
+test('hasActionablePriorConsultation：只有在途(sent)/完成(completed)的历史协查才豁免假声称校验', () => {
+  // 协查已失败/过期/失联后，「协查仍在进行中」类声称必须照常拦截——终态不是「在途」。
+  assert.equal(hasActionablePriorConsultation([{ status: 'sent' }]), true);
+  assert.equal(hasActionablePriorConsultation([{ status: 'completed' }]), true);
+  assert.equal(hasActionablePriorConsultation([{ status: 'failed' }]), false);
+  assert.equal(hasActionablePriorConsultation([{ status: 'expired' }]), false);
+  assert.equal(hasActionablePriorConsultation([{ status: 'unknown' }]), false);
+  assert.equal(hasActionablePriorConsultation([{ status: 'pending' }]), false);
+  assert.equal(hasActionablePriorConsultation([]), false);
+  // 混合记录：任意一条在途/完成即豁免。
+  assert.equal(hasActionablePriorConsultation([{ status: 'failed' }, { status: 'completed' }]), true);
 });

@@ -102,6 +102,17 @@ export function parseVerdictMarker(text: string): VerdictMarker | null {
 }
 
 /**
+ * 历史协查是否足以让「协查在途/已完成」类引述合法：只有在途（sent）与完成（completed）
+ * 才算——failed/expired/unknown 是已终结或失联状态，不存在「在途协查」，此时再写
+ * 「协查进行中」正是假声称，必须照常拦截（2026-12-03 审查：豁免口径曾放宽到含终态）。
+ */
+export function hasActionablePriorConsultation(
+  consultations: ReadonlyArray<{ status: string }>,
+): boolean {
+  return consultations.some((item) => item.status === 'sent' || item.status === 'completed');
+}
+
+/**
  * 裁掉判定锚点之前的流式过程文本（「我会先…」式的步骤播报）。
  * 供只展示最终结论的渠道（知音楼 IM）使用；锚点缺失时原样返回。
  */
@@ -165,7 +176,7 @@ export function validateFinalAnswer(
     return {
       ok: false,
       feedback:
-        `回答中「${consultClaim.slice(0, 60)}」一句声称协查已发起/在途（「协查」与完成/进行/承诺态词共现），但本轮并未调用 request_compass_followup 或 consult_compass，会话历史也没有已发出的协查。要么现在真正调用协查工具再收尾，要么删掉这句、如实写明本地证据缺口与「未协查」。禁止声称一个不存在的协查。`,
+        `回答中「${consultClaim.slice(0, 60)}」一句声称协查已发起/在途（「协查」与完成/进行/承诺态词共现），但本轮并未调用 request_compass_followup 或 consult_compass，会话历史也没有已发出的协查。要么现在真正调用协查工具再收尾，要么删掉这句、如实写明本地证据缺口与「未协查」。禁止声称一个不存在的协查。注意：若本地证据已闭环、协查并非必需，直接删掉协查表述即可——不要为通过校验而发起一次多余的协查。`,
     };
   }
 
