@@ -20,6 +20,8 @@ export interface RunAdmission {
   release(runId: string): Promise<void>;
   /** IM 排队等待任意准入释放；Web 不使用该等待，也不自动重试。 */
   waitForChange(signal?: AbortSignal): Promise<void>;
+  /** 会话是否持有 grant（删除会话前的在途检查；lease 替换实现同步承担）。 */
+  isConversationBusy(conversationId: string): Promise<boolean>;
 }
 
 export class InMemoryRunAdmission implements RunAdmission {
@@ -72,5 +74,9 @@ export class InMemoryRunAdmission implements RunAdmission {
 
   public get activeRunCount(): number {
     return this.runs.size;
+  }
+
+  public async isConversationBusy(conversationId: string): Promise<boolean> {
+    return this.conversations.has(conversationId);
   }
 }

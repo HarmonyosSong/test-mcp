@@ -8,7 +8,7 @@ import { createClient } from "@libsql/client";
 
 import { loadRuntimeConfig } from "../src/config.js";
 import { createRuntimeDatabase } from "../src/migration/legacy.js";
-import { ProductNotFoundError, ProductStore } from "../src/product/store.js";
+import { ConversationWriteConflictError, ProductNotFoundError, ProductStore } from "../src/product/store.js";
 import { createConversationRoutes } from "../src/http/conversations.js";
 import type {
   DiagnosisAgent,
@@ -254,4 +254,65 @@ test("analysis_feedback 归档字段：写入读回完整保留，旧数据缺�
 
   await store.close();
   await rm(dataDir, { recursive: true, force: true });
+});
+
+test("CAS 原语：getConversationWithHash 暴露 hash，saveConversationCAS 冲突抛错且禁止 INSERT 回退", async () => {
+  const dataDir = await mkdtemp(join(tmpdir(), "troubleshoot-product-cas-"));
+  const config = loadRuntimeConfig({
+    HARMONY_MASTRA_DATA_DIR: dataDir,
+    HARMONY_MASTRA_DATABASE_URL: `file:${join(dataDir, "runtime.db")}`,
+  });
+  const client = createRuntimeDatabase(config);
+  const store = new ProductStore(client);
+  const message = {
+    id: "user-1",
+    role: "user" as const,
+    content: "白屏",
+    status: "completed" as const,
+    steps: [],
+    error: null,
+    report: null,
+    input_tokens: null,
+    output_tokens: null,
+    context_tokens: null,
+    context_cache_read_tokens: null,
+    analysis_feedback: null,
+    tool_usage: {},
+    created_at: "2026-12-03T00:00:00.000Z",
+  };
+  await store.createConversation({ id: "conv-cas", title: "cas", messages: [message] });
+  try {
+    // 读取拿到 hash；保存后 hash 变化且再次读取一致。
+    const first = await store.getConversationWithHash("conv-cas");
+    assert.equal(typeof first.recordHash, "string");
+    const saved = await store.saveConversationCAS(
+      { ...first.record, title: "cas-updated" },
+      first.recordHash,
+    );
+    assert.notEqual(saved.recordHash, first.recordHash);
+    const reread = await store.getConversationWithHash("conv-cas");
+    assert.equal(reread.recordHash, saved.recordHash);
+    assert.equal(reread.record.title, "cas-updated");
+
+    // 错误 hash 抛冲突并携带最新记录；数据不被覆盖。
+    const conflict = await store
+      .saveConversationCAS({ ...reread.record, title: "stale" }, first.recordHash)
+      .then(() => null)
+      .catch((error: unknown) => error);
+    assert.ok(conflict instanceof ConversationWriteConflictError);
+    assert.equal(conflict.latest.record.title, "cas-updated");
+    assert.equal(conflict.latest.recordHash, saved.recordHash);
+    assert.equal((await store.getConversation("conv-cas")).title, "cas-updated");
+
+    // 禁止 INSERT 回退：删除会话后持旧副本 CAS 抛冲突（行不存在），且会话不被复活。
+    await store.deleteConversation("conv-cas");
+    const deleted = await store
+      .saveConversationCAS({ ...reread.record, title: "revive" }, saved.recordHash)
+      .then(() => null)
+      .catch((error: unknown) => error);
+    assert.ok(deleted instanceof ConversationWriteConflictError);
+    await assert.rejects(() => store.getConversation("conv-cas"), ProductNotFoundError);
+  } finally {
+    await rm(dataDir, { recursive: true, force: true });
+  }
 });

@@ -66,3 +66,13 @@ test('并发配置必须为正整数', () => {
   assert.throws(() => new InMemoryRunAdmission(0));
   assert.throws(() => new InMemoryRunAdmission(1.5));
 });
+
+test('isConversationBusy 反映持有/释放状态', async () => {
+  const admission = new InMemoryRunAdmission(2);
+  assert.equal(await admission.isConversationBusy('c1'), false);
+  await admission.acquire({ conversationId: 'c1', runId: 'r1' });
+  assert.equal(await admission.isConversationBusy('c1'), true);
+  assert.equal(await admission.isConversationBusy('c2'), false);
+  await admission.release('r1');
+  assert.equal(await admission.isConversationBusy('c1'), false);
+});

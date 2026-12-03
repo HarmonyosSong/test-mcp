@@ -38,6 +38,16 @@ function parseData<T>(value: unknown): T {
 
 export class ProductNotFoundError extends Error {}
 
+/** CAS 写冲突：携带当前最新记录与 hash，调用方据此重施加增量后重试。 */
+export class ConversationWriteConflictError extends Error {
+  constructor(
+    message: string,
+    public readonly latest: { record: ConversationRecord; recordHash: string },
+  ) {
+    super(message);
+  }
+}
+
 export class ProductConflictError extends Error {}
 
 export interface ConversationSummary {
@@ -103,6 +113,66 @@ export class ProductStore {
     const row = result.rows[0];
     if (!row) throw new ProductNotFoundError(`conversation not found: ${id}`);
     return ConversationRecordSchema.parse(parseData<unknown>(row.data));
+  }
+
+  /**
+   * 读取会话连同持久化 hash：CAS 写通道（saveConversationCAS）的读取侧。
+   * hash 是服务端 digest(data) 的存储值，调用方不得自行重算（zod parse 注入默认值
+   * 的历史记录重算会不一致）。
+   */
+  async getConversationWithHash(
+    id: string,
+  ): Promise<{ record: ConversationRecord; recordHash: string }> {
+    await this.initialize();
+    const result = await this.client.execute({
+      sql: "SELECT data, record_hash FROM product_conversations WHERE id = ?",
+      args: [id],
+    });
+    const row = result.rows[0];
+    if (!row) throw new ProductNotFoundError(`conversation not found: ${id}`);
+    return {
+      record: ConversationRecordSchema.parse(parseData<unknown>(row.data)),
+      recordHash: String(row.record_hash),
+    };
+  }
+
+  /**
+   * Compare-and-swap 写：纯 UPDATE WHERE id+hash，rowsAffected=0 抛
+   * ConversationWriteConflictError（携带最新记录）。**禁止回退 INSERT**——
+   * 已删会话不得被在途写者复活（删除的 409 检查只缩窗口，本语义是主机制）。
+   */
+  async saveConversationCAS(
+    conversation: ConversationRecord,
+    expectedHash: string,
+  ): Promise<{ record: ConversationRecord; recordHash: string }> {
+    await this.initialize();
+    const parsed = ConversationRecordSchema.parse(conversation);
+    const data = toData(parsed);
+    const nextHash = digest(data);
+    const result = await this.client.execute({
+      sql: `UPDATE product_conversations SET data = ?, record_hash = ?, updated_at = ?
+            WHERE id = ? AND record_hash = ?`,
+      args: [data, nextHash, parsed.updated_at, parsed.id, expectedHash],
+    });
+    if (result.rowsAffected === 0) {
+      let latest: { record: ConversationRecord; recordHash: string };
+      try {
+        latest = await this.getConversationWithHash(parsed.id);
+      } catch (error) {
+        if (error instanceof ProductNotFoundError) {
+          throw new ConversationWriteConflictError(
+            `会话已删除或不存在，拒绝在途写者复活: ${parsed.id}`,
+            { record: parsed, recordHash: expectedHash },
+          );
+        }
+        throw error;
+      }
+      throw new ConversationWriteConflictError(
+        `会话写冲突（record_hash 已变化）: ${parsed.id}`,
+        latest,
+      );
+    }
+    return { record: parsed, recordHash: nextHash };
   }
 
   /** 全量会话记录（含消息）：仅供内部统计聚合用（如问题归档正确率），量级小不分页。 */
