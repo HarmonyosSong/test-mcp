@@ -143,6 +143,9 @@ export const runtimeConfigSchema = z.object({
   yachSessionMappingFile: z.string().optional(),
   /** 知音楼轮次的 admission 等待上限（秒）：acquire 失败排队等待，超时回复「系统繁忙」。 */
   yachAdmissionWaitSeconds: z.coerce.number().int().min(1).max(3600).default(600),
+  /** 重启对账失联阈值（分钟）：sent 协查 updated_at 超过该时长判定失联转 expired；
+   *  缺省 max(a2aWaitSeconds×2, 30 分钟)。 */
+  consultationReconcileTimeoutMinutes: z.coerce.number().int().min(1).max(1440).optional(),
   /** 学员编号通过内网 UCenter 查档案（lookup_learner）。 */
   ucenterBaseUrl: z.string().default(UCENTER_DEFAULT_BASE_URL),
   ucenterTimeoutMs: z.coerce.number().int().min(100).max(60_000).default(10_000),
@@ -188,6 +191,7 @@ export type RuntimeConfig = Omit<
   | 'mastraObservabilityDir'
   | 'snapshotDir'
   | 'yachSessionMappingFile'
+  | 'consultationReconcileTimeoutMinutes'
 > & {
   authMode: 'local' | 'sso';
   dataDir: string;
@@ -200,6 +204,7 @@ export type RuntimeConfig = Omit<
   mastraObservabilityDir: string;
   snapshotDir: string;
   yachSessionMappingFile: string;
+  consultationReconcileTimeoutMinutes: number;
 };
 
 function optionalEnvPath(value: string | undefined): string | undefined {
@@ -280,6 +285,7 @@ export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env): Runtime
     yachBotName: env.HARMONY_AGENT_YACH_BOT_NAME ?? env.YACH_BOT_NAME,
     yachSessionMappingFile: optionalEnvPath(env.HARMONY_AGENT_YACH_SESSION_MAPPING_FILE),
     yachAdmissionWaitSeconds: env.HARMONY_AGENT_YACH_ADMISSION_WAIT_SECONDS,
+    consultationReconcileTimeoutMinutes: env.HARMONY_AGENT_CONSULTATION_RECONCILE_TIMEOUT_MINUTES,
     ucenterBaseUrl: env.HARMONY_AGENT_UCENTER_BASE_URL,
     ucenterTimeoutMs: env.HARMONY_AGENT_UCENTER_TIMEOUT_MS,
     logMcpUrl: env.LOG_MCP_URL || defaultLogMcpUrl(env),
@@ -403,6 +409,8 @@ export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env): Runtime
     yachCliPath: config.yachCliPath.trim() || 'yach-cli',
     yachRobotId: config.yachRobotId.trim(),
     yachBotName: config.yachBotName.trim() || '培优问题排查助手',
+    consultationReconcileTimeoutMinutes: config.consultationReconcileTimeoutMinutes
+      ?? Math.max(Math.ceil((config.a2aWaitSeconds * 2) / 60), 30),
     ucenterBaseUrl: (config.ucenterBaseUrl.trim() || UCENTER_DEFAULT_BASE_URL).replace(/\/+$/, ''),
     ucenterTimeoutMs: config.ucenterTimeoutMs,
     logMcpUrl: normalizeLogMcpUrl(config.logMcpUrl),

@@ -1,0 +1,108 @@
+import { randomUUID } from 'node:crypto';
+
+import type { ChatMessage } from '../domain/schemas.js';
+import { recordConversationEvent } from '../observability/conversation-span-file-exporter.js';
+import { expireSentConsultation } from '../orchestration/consultation.js';
+import { saveWithRetry } from './write-retry.js';
+import type { ProductStore } from './store.js';
+
+/** 对账补入会话的说明消息：落库后 web 工作台可见，知音楼由 channel.start 补通知另发。 */
+export const RESTART_EXPIRED_NOTICE = '服务端协查因服务重启未能完成，未收到结论；如需协查请重新提问发起。';
+
+export interface ReconcileTimelineEvent {
+  kind: string;
+  title: string;
+  detail?: string;
+  data?: Record<string, unknown>;
+  at?: string;
+}
+
+export interface ReconcileOptions {
+  store: ProductStore;
+  /** sent 协查失联阈值：updated_at 距今超过该时长即判定失联。 */
+  timeoutMs: number;
+  /** 时间线事件通道：缺省真实 exporter（best-effort）；测试注入记录型假实现。 */
+  recordEvent?: (
+    conversationId: string,
+    createdAt: string | null | undefined,
+    event: ReconcileTimelineEvent,
+  ) => Promise<void> | void;
+}
+
+/**
+ * 重启后在途协查对账：进程重启时远端 A2A 任务状态不可恢复（settle 回调已随进程消失），
+ * 超阈值未完成的 sent 协查判定失联转 expired，并向会话补一条说明消息。
+ * CAS 落库：与在途轮次/其他写者交错时重读重施加，不覆写其增量；不触发任何渠道回调
+ * （知音楼群的补发由 channel.start 的补通知完成，承诺在群里兑现）。
+ */
+export async function reconcileInterruptedConsultations(
+  options: ReconcileOptions,
+): Promise<{ expired: number }> {
+  const { store, timeoutMs } = options;
+  const recordEvent = options.recordEvent
+    ?? ((conversationId, createdAt, event) =>
+      recordConversationEvent(conversationId, createdAt, event).catch(() => undefined));
+  const now = Date.now();
+  let expired = 0;
+  const conversations = await store.listConversationRecords();
+  for (const conversation of conversations) {
+    const stale = conversation.consultations.filter(
+      (item) => item.status === 'sent' && now - Date.parse(item.updated_at) >= timeoutMs,
+    );
+    if (stale.length === 0) continue;
+    const staleIds = new Set(stale.map((item) => item.id));
+    const notice: ChatMessage = {
+      id: `msg-${randomUUID().replaceAll('-', '').slice(0, 10)}`,
+      role: 'assistant',
+      content: RESTART_EXPIRED_NOTICE,
+      steps: [],
+      status: 'completed',
+      error: null,
+      report: null,
+      input_tokens: null,
+      output_tokens: null,
+      context_tokens: null,
+      context_cache_read_tokens: null,
+      analysis_feedback: null,
+      tool_usage: {},
+      created_at: new Date().toISOString(),
+    };
+    let migrated = 0;
+    try {
+      const saved = await saveWithRetry(store, conversation.id, (latest) => {
+        // 施加前再查状态：settle 可能已落终态（completed/failed），不得退回 expired；
+        // 说明消息只在确实迁移了至少一条时才追加。
+        let migratedThisAttempt = false;
+        for (const item of latest.consultations) {
+          if (staleIds.has(item.id) && item.status === 'sent') {
+            Object.assign(item, expireSentConsultation(item));
+            migratedThisAttempt = true;
+          }
+        }
+        if (migratedThisAttempt && !latest.messages.some((message) => message.id === notice.id)) {
+          latest.messages.push(notice);
+        }
+        return latest;
+      });
+      migrated = saved.record.consultations.filter(
+        (item) => staleIds.has(item.id) && item.status === 'expired',
+      ).length;
+    } catch (error) {
+      // 单会话对账失败（如 digest 校验不通过的脏数据）不拖垮整体扫描；下轮启动重试。
+      console.warn(
+        `[consultation-reconcile] 会话 ${conversation.id} 对账失败（跳过）`,
+        error instanceof Error ? error.message : String(error),
+      );
+      continue;
+    }
+    if (migrated === 0) continue;
+    expired += migrated;
+    await recordEvent(conversation.id, conversation.created_at, {
+      kind: 'compass_followup_expired',
+      title: '服务端协查因服务重启未收到结论',
+      detail: RESTART_EXPIRED_NOTICE,
+      data: { consultation_ids: [...staleIds], timeout_ms: timeoutMs },
+    });
+  }
+  return { expired };
+}

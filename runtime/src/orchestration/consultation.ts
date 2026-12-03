@@ -112,6 +112,22 @@ export function markExternalConsultationSent(
   return update(consultation, 'sent', now);
 }
 
+/**
+ * 重启对账专用：在途（sent）协查超阈值失联判定为 expired。
+ * 与 expireExternalConsultation 的区别：守卫 sent 而非 pending；
+ * 超时判定（now − updated_at ≥ 阈值）由调用方负责，本函数只做状态迁移 + digest 校验。
+ */
+export function expireSentConsultation(
+  consultation: ExternalConsultation,
+  now = new Date(),
+): ExternalConsultation {
+  if (consultation.status !== 'sent') {
+    throw new ExternalConsultationError('invalid_state', '只有在途（sent）协查可标记失联过期');
+  }
+  assertDigest(consultation);
+  return update(consultation, 'expired', now);
+}
+
 export function transitionExternalConsultation(
   consultation: ExternalConsultation,
   status: 'completed' | 'failed' | 'cancel_requested' | 'unknown',

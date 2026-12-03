@@ -3,11 +3,27 @@ import { loadRuntimeConfig } from './config.js';
 import { createRuntimeApp } from './app.js';
 import { isCompassA2AConfigured } from './capabilities/compass-a2a.js';
 import { runSnapshotGc } from './capabilities/snapshot-gc.js';
+import { reconcileInterruptedConsultations } from './product/consultation-reconcile.js';
 import { integrationInfo } from './observability/integration-log.js';
 import { drainHttpServer } from './shutdown.js';
 
 const config = loadRuntimeConfig();
 const { app, mastra, store, capabilities, yachChannel, usageModule } = await createRuntimeApp(config);
+
+// 重启后在途协查对账：sent 超阈值失联转 expired + 会话内补说明。
+// 必须早于 yachChannel.start() 完成（其启动补通知扫 expired 发群），故 await 而非 GC 式
+// fire-and-forget；失败不阻断启动（下一轮启动重试）。
+try {
+  const reconcile = await reconcileInterruptedConsultations({
+    store,
+    timeoutMs: config.consultationReconcileTimeoutMinutes * 60_000,
+  });
+  if (reconcile.expired > 0) {
+    console.log(`[consultation-reconcile] 失联协查转 expired：${reconcile.expired} 条`);
+  }
+} catch (error) {
+  console.warn('[consultation-reconcile] 对账失败（不阻断启动）', error);
+}
 
 // 快照 GC：启动时清一次 + 定时清理（仅生产入口挂接；createRuntimeApp 不挂，测试不触发真实清理）。
 // 活跃保护由保护窗口天然覆盖（会话在跑 ⇒ updated_at 必然很新），无需 admission 介入。

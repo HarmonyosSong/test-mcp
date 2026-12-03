@@ -9,6 +9,8 @@ import { dirname } from 'node:path';
 export interface SessionMappingStore {
   get(key: string): string | undefined;
   set(key: string, conversationId: string): void;
+  /** 反查：会话 ID → 群/私聊 key。重启对账补通知据此还原出站目标；只读不落盘。 */
+  findKey(conversationId: string): string | undefined;
 }
 
 export function createSessionMappingStore(file: string): SessionMappingStore {
@@ -40,6 +42,12 @@ export function createSessionMappingStore(file: string): SessionMappingStore {
     set: (key, conversationId) => {
       map.set(key, conversationId);
       persist();
+    },
+    findKey: (conversationId) => {
+      for (const [key, value] of map) {
+        if (value === conversationId) return key;
+      }
+      return undefined;
     },
   };
 }

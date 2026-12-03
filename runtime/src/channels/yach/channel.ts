@@ -9,6 +9,7 @@ import type { ModelConfiguration } from '../../model/configuration.js';
 import type { RunAdmission } from '../../orchestration/admission.js';
 import { waitForAdmissionGrant } from '../../orchestration/admission-wait.js';
 import { saveWithRetry } from '../../product/write-retry.js';
+import { RESTART_EXPIRED_NOTICE } from '../../product/consultation-reconcile.js';
 import type { ProductStore } from '../../product/store.js';
 import type { ConversationRecord } from '../../domain/schemas.js';
 import { IM_MESSAGE_LIMIT, YachCli } from './cli.js';
@@ -112,6 +113,8 @@ export class YachChannel {
   private readonly mapping: SessionMappingStore;
   private loop: Promise<void> | null = null;
   private closed = false;
+  /** 进程内已补通知的 expired 会话集合：防同一进程重复启动补发。 */
+  private readonly expiredNotified = new Set<string>();
 
   constructor(private readonly deps: YachChannelDeps) {
     const { config } = deps;
@@ -127,6 +130,12 @@ export class YachChannel {
   start(): void {
     if (this.loop) return;
     this.loop = this.consume();
+    // 重启对账补通知：对账只落库对群不可见，承诺在群里发出就必须在群里兑现。
+    void this.notifyExpiredConsultations().catch((error) => {
+      yachInboundSkipped('expired_consultation_notify_failed', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
   }
 
   async close(): Promise<void> {
@@ -183,6 +192,69 @@ export class YachChannel {
       yachOutbound(event, text, 'error', error instanceof Error ? error.message : String(error));
       throw error;
     }
+  }
+
+  /**
+   * 重启对账补通知：扫近 24h 内转 expired 的 yach_im 会话，经 mapping 反查群/私聊补发
+   * 同文案一次。仅落库对群不可见；窗口外（>24h）的陈旧 expired 不补发，避免长时间
+   * 停机后轰炸群聊。
+   */
+  private async notifyExpiredConsultations(): Promise<void> {
+    const sinceMs = Date.now() - 24 * 60 * 60 * 1000;
+    const conversations = await this.deps.store.listConversationRecords();
+    for (const conversation of conversations) {
+      if (conversation.channel !== 'yach_im' || this.expiredNotified.has(conversation.id)) continue;
+      const recent = conversation.consultations.some(
+        (item) => item.status === 'expired' && Date.parse(item.updated_at) >= sinceMs,
+      );
+      if (!recent) continue;
+      const key = this.mapping.findKey(conversation.id);
+      if (!key) continue;
+      const target = this.eventFromMappingKey(key, conversation.id);
+      if (!target) continue;
+      this.expiredNotified.add(conversation.id);
+      try {
+        await this.reply(target, RESTART_EXPIRED_NOTICE);
+      } catch {
+        // ignore — reply() 已记录 yachOutbound error
+      }
+    }
+  }
+
+  /** mapping key（im:{appKey}:g:{groupId}:{workCode} 或 im:{appKey}:{workCode}）还原出站目标。 */
+  private eventFromMappingKey(key: string, conversationId: string): YachEvent | null {
+    const parts = key.split(':');
+    if (parts.length < 3 || parts[0] !== 'im' || parts[1] !== this.deps.config.yachAppKey) return null;
+    if (parts[2] === 'g' && parts.length === 5) {
+      const groupId = parts[3]!;
+      const workCode = parts[4]!;
+      return {
+        workCode,
+        displayName: '',
+        messageId: `reconcile-expired-${conversationId}`,
+        senderId: workCode,
+        text: '',
+        toId: groupId,
+        conversationType: '2',
+        remoteConversationId: groupId,
+        groupId,
+      };
+    }
+    if (parts.length === 3) {
+      const workCode = parts[2]!;
+      return {
+        workCode,
+        displayName: '',
+        messageId: `reconcile-expired-${conversationId}`,
+        senderId: workCode,
+        text: '',
+        toId: workCode,
+        conversationType: '1',
+        remoteConversationId: workCode,
+        groupId: null,
+      };
+    }
+    return null;
   }
 
   private async consume(): Promise<void> {
