@@ -39,6 +39,7 @@ function makeConsultation(overrides: Partial<ExternalConsultation>): ExternalCon
     expires_at: now,
     task_id: null,
     context_id: null,
+    restart_notified_at: null,
     created_at: now,
     updated_at: now,
     ...overrides,
@@ -239,8 +240,25 @@ test('知音楼启动补通知：近 24h expired 的 yach_im 会话按 mapping �
   assert.equal(notified[0]!.target.toId, 'group-1');
   assert.equal(notified[0]!.target.conversationType, '2');
 
-  // 再次 start（同实例）：进程内去重集合生效，不重发。
-  channel.start();
-  await new Promise((resolve) => setTimeout(resolve, 200));
-  assert.equal(cli.sent.filter((m) => m.text === RESTART_EXPIRED_NOTICE).length, 1);
+  // 真重启模拟（终审 Important 2 回归）：全新实例内存去重集合为空，旧实现会重扫重发；
+  // 去重必须持久化在记录上（restart_notified_at）。先给首个实例的标记落库留窗口。
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  const cli2 = new FakeYachCli();
+  const channel2 = new YachChannel({
+    config,
+    store,
+    admission: new InMemoryRunAdmission(2),
+    cli: cli2 as unknown as YachCli,
+    diagnosisAgent: {} as DiagnosisAgent,
+    capabilities: {} as CapabilityMcp,
+    modelConfiguration: { enabled: true } as ModelConfiguration,
+  });
+  t.after(() => channel2.close());
+  channel2.start();
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  assert.equal(
+    cli2.sent.filter((m) => m.text === RESTART_EXPIRED_NOTICE).length,
+    0,
+    '真重启后不得重复补发：去重须持久化在记录上',
+  );
 });

@@ -18,6 +18,8 @@ export type ExternalConsultation = {
   expires_at: string;
   task_id: string | null;
   context_id: string | null;
+  // 重启补通知持久化去重：发送成功后写入时间戳，真重启（新进程）不再重发。
+  restart_notified_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -62,6 +64,7 @@ export function createExternalConsultation(input: {
     expires_at: new Date(now.getTime() + ttlMs).toISOString(),
     task_id: null,
     context_id: null,
+    restart_notified_at: null,
     created_at: timestamp,
     updated_at: timestamp,
   };

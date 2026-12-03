@@ -8,10 +8,11 @@ import { createClient } from '@libsql/client';
 
 import type { CapabilityMcp } from '../src/capabilities/mcp.js';
 import type { DiagnosisAgent } from '../src/diagnosis/agent.js';
-import { runDiagnosisRound } from '../src/diagnosis/run-round.js';
+import { runDiagnosisRound, applyRoundDelta, pickBindingSnapshot } from '../src/diagnosis/run-round.js';
 import { ChatMessageSchema, type ChatMessage, type ConversationRecord } from '../src/domain/schemas.js';
 import type { ModelConfiguration } from '../src/model/configuration.js';
 import { ProductStore } from '../src/product/store.js';
+import { saveWithRetry } from '../src/product/write-retry.js';
 
 /**
  * 写者交错回归（写路径一致性 Task 3）：轮次写者与 settle 写者对同一会话并发落笔，
@@ -136,6 +137,7 @@ test('轮次终态落库不覆盖 settle 已终态的 consultation', async () =>
         expires_at: now,
         task_id: null,
         context_id: null,
+        restart_notified_at: null,
         created_at: now,
         updated_at: now,
       }],
@@ -175,6 +177,40 @@ test('轮次终态落库不覆盖 settle 已终态的 consultation', async () =>
       final.consultations.find((item) => item.id === 'consult-1')?.status,
       'completed',
       '已终态 consultation 不得被轮次检查点退回 sent',
+    );
+  });
+});
+
+/**
+ * 终审 Critical 2 回归：同步协查工具在轮次内把 finding 写进轮次工作副本（current），
+ * 轮次写通道若只取最新记录（latest）的 external_findings，该外部结论被静默丢弃。
+ * 经真实 saveWithRetry + CAS 写通道钉住按 consultation_id 合并语义。
+ */
+test('轮次内同步协查写入的 external_finding 不被轮次写通道丢弃', async () => {
+  await withStore(async (store) => {
+    const stored = await store.createConversation();
+    // current：轮次工作副本，同步 consult 工具已 upsert finding（latest 快照中没有）。
+    const current = await store.getConversation(stored.id);
+    current.external_findings.push({
+      consultation_id: 'consult-sync-1',
+      task_id: 'task-1',
+      context_id: null,
+      agent_id: 'compass',
+      agent_version: null,
+      state: 'TASK_STATE_COMPLETED',
+      text: '外部结论',
+      truncated: false,
+      scope: ['current_question', 'correlation'],
+      limitations: [],
+      request_digest: 'digest-1',
+      received_at: new Date().toISOString(),
+    });
+    await saveWithRetry(store, stored.id, (latest) =>
+      applyRoundDelta(latest, current, [], pickBindingSnapshot(current)));
+    const final = await store.getConversation(stored.id);
+    assert.ok(
+      final.external_findings.some((finding) => finding.consultation_id === 'consult-sync-1'),
+      '轮次内写入的 finding 必须随 CAS 写通道存活',
     );
   });
 });

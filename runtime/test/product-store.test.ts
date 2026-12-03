@@ -107,6 +107,7 @@ test("product store owns conversation CRUD and repairs stale streaming messages"
         expires_at: "2026-11-04T00:00:00.000Z",
         task_id: null,
         context_id: null,
+        restart_notified_at: null,
         created_at: "2026-11-03T00:00:00.000Z",
         updated_at: "2026-11-03T00:00:00.000Z",
       },

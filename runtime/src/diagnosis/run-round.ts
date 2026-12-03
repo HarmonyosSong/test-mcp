@@ -153,7 +153,8 @@ const BINDING_FIELDS = [
 type BindingField = (typeof BINDING_FIELDS)[number];
 type BindingSnapshot = Pick<ConversationRecord, BindingField>;
 
-function pickBindingSnapshot(conversation: ConversationRecord): BindingSnapshot {
+// 导出供测试直接钉住合并语义（写通道回归测试经 saveWithRetry 调用）。
+export function pickBindingSnapshot(conversation: ConversationRecord): BindingSnapshot {
   const snapshot = {} as Record<BindingField, unknown>;
   for (const field of BINDING_FIELDS) snapshot[field] = conversation[field];
   return snapshot as BindingSnapshot;
@@ -166,8 +167,9 @@ const TERMINAL_CONSULTATION_STATUSES = new Set(['completed', 'failed', 'expired'
  * 轮次增量重施加（spec 逐字段所有权表）：轮次只对自己的 user/assistant 消息、
  * sent 检查点 consultation、独占字段负责；其他写者（settle 回执、归档回执、
  * PATCH 标题、enrich 正文）在最新记录上的增量全部保留。
+ * 导出供测试直接钉住合并语义。
  */
-function applyRoundDelta(
+export function applyRoundDelta(
   latest: ConversationRecord,
   current: ConversationRecord,
   ownMessages: readonly ChatMessage[],
@@ -207,6 +209,18 @@ function applyRoundDelta(
     }
   }
 
+  // external_findings：按 consultation_id upsert 合并——同步协查工具在轮次内把 finding
+  // 写进轮次工作副本（consult-tool.ts），只取 latest 会把本次结论静默丢弃（终审 Critical 2）。
+  const findings = [...latest.external_findings];
+  for (const own of current.external_findings) {
+    const index = findings.findIndex((item) => item.consultation_id === own.consultation_id);
+    if (index < 0) {
+      findings.push(own);
+    } else {
+      findings[index] = own;
+    }
+  }
+
   // 绑定字段：只在轮次自身确实变更（与轮首快照不同）时写入，否则保留最新值
   // （settle 兜底绑定等非轮次写者的增量不被抹掉）。
   const merged: ConversationRecord = {
@@ -214,8 +228,7 @@ function applyRoundDelta(
     messages,
     consultations,
     slot_audit: slotAudit,
-    // external_findings：轮次不写，保留最新记录值。
-    external_findings: latest.external_findings,
+    external_findings: findings,
     // 轮次独占整字段。
     messages_state: current.messages_state,
     evidence_state: current.evidence_state,

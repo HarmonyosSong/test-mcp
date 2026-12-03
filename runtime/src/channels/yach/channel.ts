@@ -195,19 +195,22 @@ export class YachChannel {
   }
 
   /**
-   * 重启对账补通知：扫近 24h 内转 expired 的 yach_im 会话，经 mapping 反查群/私聊补发
-   * 同文案一次。仅落库对群不可见；窗口外（>24h）的陈旧 expired 不补发，避免长时间
-   * 停机后轰炸群聊。
+   * 重启对账补通知：扫近 24h 内转 expired 且未补发过的 yach_im 会话，经 mapping 反查
+   * 群/私聊补发同文案一次，发送成功后把 restart_notified_at 写回记录——去重持久化在
+   * 数据上，真重启（新实例）不再重发（终审 Important 2）。仅落库对群不可见；窗口外
+   * （>24h）的陈旧 expired 不补发，避免长时间停机后轰炸群聊。
    */
   private async notifyExpiredConsultations(): Promise<void> {
     const sinceMs = Date.now() - 24 * 60 * 60 * 1000;
     const conversations = await this.deps.store.listConversationRecords();
     for (const conversation of conversations) {
       if (conversation.channel !== 'yach_im' || this.expiredNotified.has(conversation.id)) continue;
-      const recent = conversation.consultations.some(
-        (item) => item.status === 'expired' && Date.parse(item.updated_at) >= sinceMs,
+      const pendingNotice = conversation.consultations.some(
+        (item) => item.status === 'expired'
+          && Date.parse(item.updated_at) >= sinceMs
+          && item.restart_notified_at == null,
       );
-      if (!recent) continue;
+      if (!pendingNotice) continue;
       const key = this.mapping.findKey(conversation.id);
       if (!key) continue;
       const target = this.eventFromMappingKey(key, conversation.id);
@@ -215,6 +218,18 @@ export class YachChannel {
       this.expiredNotified.add(conversation.id);
       try {
         await this.reply(target, RESTART_EXPIRED_NOTICE);
+        // 发送成功后持久化已通知标记；落库失败仅日志（下次重启重发一次，best-effort）。
+        const notifiedAt = new Date().toISOString();
+        await saveWithRetry(this.deps.store, conversation.id, (latest) => {
+          for (const item of latest.consultations) {
+            if (item.status === 'expired'
+              && Date.parse(item.updated_at) >= sinceMs
+              && item.restart_notified_at == null) {
+              item.restart_notified_at = notifiedAt;
+            }
+          }
+          return latest;
+        });
       } catch {
         // ignore — reply() 已记录 yachOutbound error
       }

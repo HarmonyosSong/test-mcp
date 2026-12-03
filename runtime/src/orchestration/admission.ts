@@ -20,6 +20,12 @@ export interface RunAdmission {
   release(runId: string): Promise<void>;
   /** IM 排队等待任意准入释放；Web 不使用该等待，也不自动重试。 */
   waitForChange(signal?: AbortSignal): Promise<void>;
+  /**
+   * 注册一次性等待句柄：release/abort 唤醒 wake；cancel 用于放弃等待（注册-复查协议中
+   * 复查成功后的清理）。等待方先注册再复查 acquire，关闭「失败 acquire 与注册之间
+   * release 丢失唤醒」的窗口（终审 Important 1）。
+   */
+  registerWaiter(signal?: AbortSignal): { wake: Promise<void>; cancel: () => void };
   /** 会话是否持有 grant（删除会话前的在途检查；lease 替换实现同步承担）。 */
   isConversationBusy(conversationId: string): Promise<boolean>;
 }
@@ -60,16 +66,26 @@ export class InMemoryRunAdmission implements RunAdmission {
   }
 
   public async waitForChange(signal?: AbortSignal): Promise<void> {
-    if (signal?.aborted) return;
-    await new Promise<void>((resolve) => {
+    await this.registerWaiter(signal).wake;
+  }
+
+  public registerWaiter(signal?: AbortSignal): { wake: Promise<void>; cancel: () => void } {
+    let cancel!: () => void;
+    const wake = new Promise<void>((resolve) => {
       const finish = () => {
         this.waiters.delete(finish);
         signal?.removeEventListener('abort', finish);
         resolve();
       };
+      cancel = finish;
+      if (signal?.aborted) {
+        resolve();
+        return;
+      }
       this.waiters.add(finish);
       signal?.addEventListener('abort', finish, { once: true });
     });
+    return { wake, cancel };
   }
 
   public get activeRunCount(): number {

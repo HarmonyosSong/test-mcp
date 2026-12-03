@@ -301,6 +301,8 @@ export const ExternalConsultationSchema = z.strictObject({
   expires_at: isoDateTime,
   task_id: nullableText,
   context_id: nullableText,
+  // 重启补通知持久化去重：发送成功后写入时间戳，真重启（新进程）不再重发。
+  restart_notified_at: nullableText.default(null),
   created_at: isoDateTime,
   updated_at: isoDateTime,
 });
