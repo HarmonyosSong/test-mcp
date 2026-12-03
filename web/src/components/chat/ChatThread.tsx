@@ -229,8 +229,9 @@ function AssistantMessage({
 }: {
   message: ChatMessage;
   /**
-   * 本页是否正在观察这条流式回复（本页 SSE，或后台评测/重进会话后的轮询）。
-   * streaming 且非 live 才视为遗留中断；failed 一律中断。
+   * 本条回复是否视为仍在流式推进。streaming 即为 live（僵尸 streaming 已由服务端
+   * 启动修复转 failed，库里的 streaming 必是本进程活跃轮次，与是否最后一条无关）；
+   * 本页发送中的占位消息同样 live。failed 一律中断。
    */
   live: boolean;
   /** 本轮花费估算文本；无价格数据时为 null */
@@ -505,8 +506,12 @@ export function ChatThread({
                 key={message.id}
                 message={message}
                 live={
-                  index === conversation.messages.length - 1 &&
-                  (sending || message.status === 'streaming')
+                  // streaming 即「在跑」：进程启动时已把僵尸 streaming 修复为 failed，
+                  // 库里存在的 streaming 必是本进程活跃轮次——不能要求它是最后一条：
+                  // 后台协查 settle 会把回执消息追加到末尾，使仍在跑的轮次变成倒数第二条
+                  // （知音楼「协查中继续提问」常态），误显「回复中断」。
+                  message.status === 'streaming' ||
+                  (sending && index === conversation.messages.length - 1)
                 }
                 conversationId={conversation.id}
                 showFeedback={
