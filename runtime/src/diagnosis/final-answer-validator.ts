@@ -35,9 +35,25 @@ const VERDICT_LINE = /判定\s*[:：]\s*(已定位|可能定位|证据不足|工
 /** 信息查询里「无设备 / 未登录」类空结论；须双侧日志覆盖后才允许写。 */
 const EMPTY_DEVICE_CLAIM =
   /最近\s*[37]\s*天未登录|暂无.{0,24}(登录|设备)|无近\s*[37]\s*天.{0,12}(登录|设备)|未检索到.{0,24}(登录|设备)|无法给出近\s*[37]\s*天的设备/;
-/** 「协查已发起/进行中」类表述：命中而本轮未真调协查工具时拦截——防止把「发起协查」当叙述写。 */
-const FOLLOWUP_CLAIM =
-  /(?:已|一并|同时)[\s\S]{0,30}?(?:发起|提交)(?:了)?(?:后台)?(?:服务端)?协查|协查进行中|协查结果[\s\S]{0,12}(?:同步|推送|补充)/;
+/**
+ * 「协查已在途/已发起」声称的句级判定：同一小句内「协查」与完成/进行/承诺态词共现、
+ * 且无否定词，即视为声称在途。枚举「发起/提交」动词追不上话术变体（2026-12-02 线上
+ * 两起假声称：「已把这个问题发往服务端协查」、倒装「服务端协查已在后台发起：核实…」
+ * 均绕过旧正则），改为时态共现后动词写法不再相关。
+ * 合法放行：否定（未发起协查）、意愿/疑问（我可以发起协查，需要我发起吗）、
+ * 纯建议（需要服务端协查）——均不含完成/进行态词或含否定词。
+ */
+const CONSULT_TENSE_MARKERS = /已|已经|正在|进行中|在后台|稍后|随后|同步|推送/;
+const CONSULT_NEGATION_MARKERS = /未|没有|没|不|尚未|无需|勿/;
+const CLAUSE_BOUNDARY = /[。；！？：，,、\n]/;
+function claimsConsultInFlight(text: string): boolean {
+  for (const clause of text.split(CLAUSE_BOUNDARY)) {
+    if (!clause.includes('协查')) continue;
+    if (CONSULT_NEGATION_MARKERS.test(clause)) continue;
+    if (CONSULT_TENSE_MARKERS.test(clause)) return true;
+  }
+  return false;
+}
 /** 真正发起协查的两个工具：同步 consult_compass 与后台 request_compass_followup。 */
 const CONSULT_TOOL_NAMES = new Set(['request_compass_followup', 'consult_compass']);
 /** 纯数字且 ≥11 位，按本项目约定视为学员编号/card，不是 uid。 */
@@ -128,7 +144,7 @@ export function validateFinalAnswer(
     : new Set<string>();
 
   // 声称协查已发起/进行中，本轮却未调用协查工具：打回，要么真调，要么删表述。
-  if (FOLLOWUP_CLAIM.test(withoutCode) && ![...CONSULT_TOOL_NAMES].some((name) => called.has(name))) {
+  if (claimsConsultInFlight(withoutCode) && ![...CONSULT_TOOL_NAMES].some((name) => called.has(name))) {
     return {
       ok: false,
       feedback:

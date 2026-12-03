@@ -166,3 +166,24 @@ test('声称已发起协查但本轮未调协查工具 → 打回；真调过 �
   const noClaim = '判定：可能定位\n本地证据缺口如上，未发起协查；如需服务端结论，可再次提问重新发起协查。';
   assert.equal(validateFinalAnswer(noClaim, registry, { calledTools: ['cloud_search'] }).ok, true);
 });
+
+test('话术变体同样拦截：枚举动词之外的假声称（线上 conv-2047a895d6 / conv-0932995f40 复刻）', () => {
+  const registry = new ObservationRegistry();
+  // conv-2047a895d6（2026-12-02）：动词「发往」绕过「发起|提交」枚举，24 次工具零协查。
+  const shipped = '判定：可能定位\n要直接给出根因，仍需确认后端接口返回，我已把这个问题发往服务端协查，会核对这两个接口对该学员的返回内容。';
+  assert.equal(validateFinalAnswer(shipped, registry, { calledTools: ['cloud_search'] }).ok, false);
+
+  // conv-0932995f40（2026-12-02）：倒装「协查已在后台发起：核实…」，「发起」后不紧跟「协查」，38 次工具零协查。
+  const inverted = '判定：可能定位\n服务端协查已在后台发起：核实两个接口的返回字段差异；这份结果稍后会在本会话内同步。';
+  assert.equal(validateFinalAnswer(inverted, registry, { calledTools: ['cloud_search'] }).ok, false);
+
+  // 同样的话真调过协查工具则放行。
+  assert.equal(validateFinalAnswer(shipped, registry, { calledTools: ['request_compass_followup'] }).ok, true);
+  assert.equal(validateFinalAnswer(inverted, registry, { calledTools: ['consult_compass'] }).ok, true);
+
+  // 不误伤意愿/疑问/否定形态：这些不是声称在途。
+  const offering = '判定：证据不足\n要定案需服务端核对，我可以正式发起服务端协查，需要我发起吗？';
+  assert.equal(validateFinalAnswer(offering, registry, { calledTools: ['cloud_search'] }).ok, true);
+  const denied = '判定：可能定位\n本轮未发起服务端协查；如需服务端结论，可再次提问。';
+  assert.equal(validateFinalAnswer(denied, registry, { calledTools: ['cloud_search'] }).ok, true);
+});
