@@ -1293,3 +1293,40 @@ test('web 归档评价：故障终稿可评价、覆盖写、非终稿 422', asy
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test('删除会话前查在途：admission grant 或 streaming 消息任一存在即 409', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'mastra-delete-busy-'));
+  const store = new ProductStore(createClient({ url: `file:${join(directory, 'runtime.db')}` }));
+  const conversation = await store.createConversation();
+  const admission = new InMemoryRunAdmission(2);
+  const app = createConversationRoutes(store, undefined, undefined, undefined, {
+    ...observabilityOptions(directory),
+    admission,
+  });
+  try {
+    // admission 持有 grant（诊断在跑）：DELETE 拒绝。
+    await admission.acquire({ conversationId: conversation.id, runId: 'run-holder' });
+    const busy = await app.request(`/conversations/${conversation.id}`, { method: 'DELETE' });
+    assert.equal(busy.status, 409);
+    assert.match(await busy.text(), /诊断进行中/);
+    // release 后：删除成功。
+    await admission.release('run-holder');
+    const freed = await app.request(`/conversations/${conversation.id}`, { method: 'DELETE' });
+    assert.equal(freed.status, 204);
+
+    // 无 grant 但 messages 有 streaming（重启后 admission 丢失的在途窗口）：同样拒绝。
+    const streaming = await store.createConversation();
+    streaming.messages.push({
+      id: 'msg-streaming', role: 'assistant', content: '', steps: [], status: 'streaming',
+      error: null, report: null, input_tokens: null, output_tokens: null, context_tokens: null,
+      context_cache_read_tokens: null, analysis_feedback: null, tool_usage: {},
+      created_at: new Date().toISOString(),
+    });
+    await store.saveConversation(streaming);
+    const blocked = await app.request(`/conversations/${streaming.id}`, { method: 'DELETE' });
+    assert.equal(blocked.status, 409);
+  } finally {
+    await store.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});

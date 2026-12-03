@@ -474,6 +474,13 @@ export function createConversationRoutes(
   routes.delete('/conversations/:id', async (context) => {
     try {
       const conversation = await store.getConversation(context.req.param('id'));
+      // 在途检查：admission grant（本进程在跑）或 messages 有 streaming（重启后 admission
+      // 丢失的窗口）任一存在即拒绝——删除只会缩窗口，CAS 的禁 INSERT 才是防复活主机制。
+      const busy = await admission.isConversationBusy(conversation.id);
+      const streaming = conversation.messages.some((message) => message.status === 'streaming');
+      if (busy || streaming) {
+        return jsonError('诊断进行中，请先停止或等待完成', 409);
+      }
       await store.deleteConversation(context.req.param('id'));
       return context.body(null, 204);
     } catch (error) {
