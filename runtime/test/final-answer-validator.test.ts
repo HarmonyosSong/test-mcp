@@ -187,3 +187,85 @@ test('话术变体同样拦截：枚举动词之外的假声称（线上 conv-20
   const denied = '判定：可能定位\n本轮未发起服务端协查；如需服务端结论，可再次提问。';
   assert.equal(validateFinalAnswer(denied, registry, { calledTools: ['cloud_search'] }).ok, true);
 });
+
+test('跨轮引述既有协查合法：会话历史存在已发出的协查时，在途/完成陈述不打回', () => {
+  const registry = new ObservationRegistry();
+  // 协查是跨轮异步设计：第 1 轮真发起后，第 2 轮用户追问时本轮 calledTools 无协查工具，
+  // 模型如实陈述「还在进行中」必须放行，否则逼迫模型重复真发起或写假话。
+  const inFlight = '判定：可能定位（初步）\n服务端协查还在后台进行中，结果回来我会在本会话内同步。';
+  assert.equal(
+    validateFinalAnswer(inFlight, registry, { calledTools: ['cloud_search'], hasPriorConsultation: true }).ok,
+    true,
+  );
+  // 完成态引述同样合法。
+  const settled = '判定：已定位\n服务端协查已确认根因是接口未下发字段，与本地源码结论一致。';
+  assert.equal(
+    validateFinalAnswer(settled, registry, { calledTools: ['cloud_search'], hasPriorConsultation: true }).ok,
+    true,
+  );
+  // 无历史协查时同样的句子仍是假声称。
+  assert.equal(validateFinalAnswer(inFlight, registry, { calledTools: ['cloud_search'] }).ok, false);
+  assert.equal(validateFinalAnswer(settled, registry, { calledTools: ['cloud_search'] }).ok, false);
+});
+
+test('时态词变体：「了/协查中」等完成态写法拦截，「为了/除了」不误伤', () => {
+  const registry = new ObservationRegistry();
+  // 「了」完成态：review 探针复刻。
+  const le = '判定：可能定位\n这个问题提交服务端协查了，有结果我同步给大家。';
+  assert.equal(validateFinalAnswer(le, registry, { calledTools: ['cloud_search'] }).ok, false);
+  // 「协查中」进行态（旧正则「协查进行中」的回归保持）。
+  const mid = '判定：可能定位\n服务端协查中，请稍候。';
+  assert.equal(validateFinalAnswer(mid, registry, { calledTools: ['cloud_search'] }).ok, false);
+  // 「为了/除了」的「了」不是完成态。
+  const purpose = '判定：证据不足\n为了后续协查方便，我先整理了日志时间线。';
+  assert.equal(validateFinalAnswer(purpose, registry, { calledTools: ['cloud_search'] }).ok, true);
+});
+
+test('否定词只在「协查」前紧邻生效：转折/后置否定不豁免假声称', () => {
+  const registry = new ObservationRegistry();
+  // 「不」出现在声称之后（转折），不能救下整句。
+  const twist = '判定：可能定位\n协查已发往服务端，但不知道什么时候返回。';
+  assert.equal(validateFinalAnswer(twist, registry, { calledTools: ['cloud_search'] }).ok, false);
+  // 「未来」的「未」不是否定词（旧正则可拦「协查结果…同步」，回归保持）。
+  const future = '判定：可能定位（初步）\n服务端协查结果未来会同步到本会话。';
+  assert.equal(validateFinalAnswer(future, registry, { calledTools: ['cloud_search'] }).ok, false);
+  // 紧邻前置否定合法。
+  const negated = '判定：证据不足\n本轮无需协查，缺口在日志覆盖。';
+  assert.equal(validateFinalAnswer(negated, registry, { calledTools: ['cloud_search'] }).ok, true);
+});
+
+test('承诺态词（稍后/同步/推送）须与结果/会话共现：转发义与意愿态不误伤', () => {
+  const registry = new ObservationRegistry();
+  // 知音楼模板话术变体：「同步+人」是转发给研发，不是协查承诺。
+  const forward = '判定：已定位\n该问题归属服务端，请同步服务端研发同学协查跟进。';
+  assert.equal(validateFinalAnswer(forward, registry, { calledTools: ['cloud_search'] }).ok, true);
+  // 意愿+时间词不是承诺。
+  const laterOffer = '判定：证据不足\n如需要，稍后我可以帮你发起服务端协查。';
+  assert.equal(validateFinalAnswer(laterOffer, registry, { calledTools: ['cloud_search'] }).ok, true);
+  // 结果+同步仍是承诺态（回归保持）。
+  const promise = '判定：可能定位（初步）\n协查结果稍后同步。';
+  assert.equal(validateFinalAnswer(promise, registry, { calledTools: ['cloud_search'] }).ok, false);
+});
+
+test('「已知/已确认事实」等描述性搭配不算完成态，但「协查已确认根因」仍拦截', () => {
+  const registry = new ObservationRegistry();
+  const known = '判定：证据不足\n基于已知学员信息，建议发起服务端协查核对。';
+  assert.equal(validateFinalAnswer(known, registry, { calledTools: ['cloud_search'] }).ok, true);
+  const confirmed = '判定：已定位\n服务端协查已确认根因是接口未下发字段。';
+  assert.equal(validateFinalAnswer(confirmed, registry, { calledTools: ['cloud_search'] }).ok, false);
+});
+
+test('半角标点同样是小句边界；打回反馈回显命中的小句', () => {
+  const registry = new ObservationRegistry();
+  // 半角冒号切开，「稍后」不串进含「协查」的小句。
+  const halfWidth = '判定：证据不足\n需要协查吗: 稍后告诉我一声即可。';
+  assert.equal(validateFinalAnswer(halfWidth, registry, { calledTools: ['cloud_search'] }).ok, true);
+  // feedback 带命中小句，模型能定位是哪句触发。
+  const check = validateFinalAnswer(
+    '判定：可能定位\n本地证据不足，我已把这个问题发往服务端协查，请等结果。',
+    registry,
+    { calledTools: ['cloud_search'] },
+  );
+  assert.equal(check.ok, false);
+  if (!check.ok) assert.match(check.feedback, /我已把这个问题发往服务端协查/);
+});

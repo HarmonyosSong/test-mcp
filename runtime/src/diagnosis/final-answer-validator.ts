@@ -37,22 +37,32 @@ const EMPTY_DEVICE_CLAIM =
   /最近\s*[37]\s*天未登录|暂无.{0,24}(登录|设备)|无近\s*[37]\s*天.{0,12}(登录|设备)|未检索到.{0,24}(登录|设备)|无法给出近\s*[37]\s*天的设备/;
 /**
  * 「协查已在途/已发起」声称的句级判定：同一小句内「协查」与完成/进行/承诺态词共现、
- * 且无否定词，即视为声称在途。枚举「发起/提交」动词追不上话术变体（2026-12-02 线上
- * 两起假声称：「已把这个问题发往服务端协查」、倒装「服务端协查已在后台发起：核实…」
- * 均绕过旧正则），改为时态共现后动词写法不再相关。
- * 合法放行：否定（未发起协查）、意愿/疑问（我可以发起协查，需要我发起吗）、
- * 纯建议（需要服务端协查）——均不含完成/进行态词或含否定词。
+ * 且否定词只在「协查」前紧邻（或紧随「协查」）时豁免，即视为声称在途，返回命中的小句。
+ * 枚举「发起/提交」动词追不上话术变体（2026-12-02 线上两起假声称：「已把这个问题发往
+ * 服务端协查」、倒装「服务端协查已在后台发起：核实…」均绕过旧正则），改为时态共现后
+ * 动词写法不再相关。判定细节全部有测试钉住（final-answer-validator.test.ts）：
+ * - 「了」排除「为了/除了」；「已知」不算完成态；「协查中/进行中」算进行态；
+ * - 承诺态词（稍后/随后/同步/推送）须与「结果/结论/会话」共现——「请同步研发同学
+ *   协查跟进」是转发义、「稍后我可以发起」是意愿态，均放行；
+ * - 合法放行：紧邻否定（未发起协查/无需协查/协查未发起）、意愿疑问（需要我发起吗）、
+ *   纯建议（需要服务端协查）。
  */
-const CONSULT_TENSE_MARKERS = /已|已经|正在|进行中|在后台|稍后|随后|同步|推送/;
-const CONSULT_NEGATION_MARKERS = /未|没有|没|不|尚未|无需|勿/;
-const CLAUSE_BOUNDARY = /[。；！？：，,、\n]/;
-function claimsConsultInFlight(text: string): boolean {
+const CONSULT_TENSE_STRONG = /协查中|进行中|已(?!知)|正在|在后台|(?<![为除])了/;
+const CONSULT_TENSE_PROMISE = /稍后|随后|同步|推送/;
+const CONSULT_PROMISE_TARGET = /结果|结论|会话/;
+const CONSULT_NEGATION_PREFIX = /未(?!来)|没有|没|不|尚未|无需|无|勿/;
+const CLAUSE_BOUNDARY = /[。；！？：，,、;:!?\n]/;
+function claimsConsultInFlight(text: string): string | null {
   for (const clause of text.split(CLAUSE_BOUNDARY)) {
-    if (!clause.includes('协查')) continue;
-    if (CONSULT_NEGATION_MARKERS.test(clause)) continue;
-    if (CONSULT_TENSE_MARKERS.test(clause)) return true;
+    const anchor = clause.indexOf('协查');
+    if (anchor < 0) continue;
+    // 否定豁免：否定词出现在「协查」前 6 字内（未发起协查/无需协查），或紧随「协查」（协查未发起）。
+    if (CONSULT_NEGATION_PREFIX.test(clause.slice(Math.max(0, anchor - 6), anchor))) continue;
+    if (/^协查[未没不]/.test(clause.slice(anchor))) continue;
+    if (CONSULT_TENSE_STRONG.test(clause)) return clause.trim();
+    if (CONSULT_TENSE_PROMISE.test(clause) && CONSULT_PROMISE_TARGET.test(clause)) return clause.trim();
   }
-  return false;
+  return null;
 }
 /** 真正发起协查的两个工具：同步 consult_compass 与后台 request_compass_followup。 */
 const CONSULT_TOOL_NAMES = new Set(['request_compass_followup', 'consult_compass']);
@@ -77,6 +87,12 @@ export type FinalAnswerValidationContext = {
   logQueries?: readonly string[];
   /** 本轮 search_both_logs 是否至少有一次带 cloud 参数（不带只查日志中心单侧）。 */
   searchBothWithCloud?: boolean;
+  /**
+   * 会话历史存在已发出的协查（sent/completed/failed/unknown/expired）：
+   * 协查是跨轮异步设计，后续轮引述「协查进行中/已确认根因」是合法陈述而非假声称，
+   * 为 true 时跳过协查声称校验。
+   */
+  hasPriorConsultation?: boolean;
 };
 
 /** 解析判定锚点；返回 null 表示缺失或不规范。 */
@@ -143,12 +159,13 @@ export function validateFinalAnswer(
       : new Set(context.calledTools)
     : new Set<string>();
 
-  // 声称协查已发起/进行中，本轮却未调用协查工具：打回，要么真调，要么删表述。
-  if (claimsConsultInFlight(withoutCode) && ![...CONSULT_TOOL_NAMES].some((name) => called.has(name))) {
+  // 声称协查已发起/进行中，本轮却未调用协查工具、会话历史也无已发出协查：打回，要么真调，要么删表述。
+  const consultClaim = context.hasPriorConsultation ? null : claimsConsultInFlight(withoutCode);
+  if (consultClaim !== null && ![...CONSULT_TOOL_NAMES].some((name) => called.has(name))) {
     return {
       ok: false,
       feedback:
-        '回答声称已发起服务端协查（「已发起/提交协查」「协查进行中」「协查结果稍后同步」），但本轮并未调用 request_compass_followup 或 consult_compass。要么现在真正调用协查工具再收尾，要么删掉协查相关表述、如实写明本地证据缺口与「未协查」。禁止声称一个不存在的协查。',
+        `回答中「${consultClaim.slice(0, 60)}」一句声称协查已发起/在途（「协查」与完成/进行/承诺态词共现），但本轮并未调用 request_compass_followup 或 consult_compass，会话历史也没有已发出的协查。要么现在真正调用协查工具再收尾，要么删掉这句、如实写明本地证据缺口与「未协查」。禁止声称一个不存在的协查。`,
     };
   }
 

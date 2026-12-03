@@ -166,6 +166,8 @@ export interface DiagnosisRunInput {
     build?: string | null;
     /** 会话渠道：知音楼 IM 的最终回答走固定结构化模板（见 prompt 输出规范）。 */
     channel?: 'web' | 'yach_im';
+    /** 历史协查记录（跨轮异步）：存在已发出的协查时，validator 放行对在途/完成协查的引述。 */
+    consultations?: Array<{ status: string }>;
   };
   content: string;
   toolsets?: ToolsetsInput;
@@ -720,7 +722,11 @@ export class DiagnosisAgent {
         const calledTools = new Set(
           [...steps.values()].map((event) => event.tool).filter((name): name is string => Boolean(name)),
         );
-        const check = validateFinalAnswer(bufferedText, registry, { calledTools, logQueries, searchBothWithCloud });
+        // 协查跨轮异步：历史轮真实发出过协查时，本轮引述「进行中/已确认」是合法陈述。
+        const hasPriorConsultation = (input.conversation.consultations ?? []).some((consultation) =>
+          ['sent', 'completed', 'failed', 'unknown', 'expired'].includes(consultation.status),
+        );
+        const check = validateFinalAnswer(bufferedText, registry, { calledTools, logQueries, searchBothWithCloud, hasPriorConsultation });
         if (check.ok || lastAttempt) {
           // 最后一轮仍不合格则放行（verdict 记 null，由下游如实展示缺口），不再循环。
           verdict = check.ok ? check.verdict : null;
