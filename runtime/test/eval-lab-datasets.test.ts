@@ -1,0 +1,165 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+
+import { createEvalLabModule } from '../src/eval-lab/index.js';
+import type { RuntimeConfig } from '../src/config.js';
+
+/** eval-lab 题目 CRUD（Task 2）：写回 YAML、串行队列、原子替换、字段校验、路径穿越拦截。 */
+
+const CASE_A = {
+  id: 'case-a',
+  question: '学而思安卓 7.106 用户反馈课程详情页闪退，请分析。',
+  expected_scope: { platform: 'android', version: '7.106.0' },
+  gold: { verdict: '已定位', root_cause: 'X 组件空指针', key_facts: ['堆栈落在 X.onCreate'] },
+  evidence_valid_until: '2099-01-01',
+};
+
+const CASE_B = {
+  id: 'case-b',
+  question: '学家云 HD 5.106 首页白屏，请分析。',
+  gold: { root_cause: '聚合接口空态', key_facts: [] },
+};
+
+function makeModule(dir: string) {
+  return createEvalLabModule({
+    config: { projectRoot: '/nonexistent' } as RuntimeConfig,
+    datasetsDir: dir,
+  });
+}
+
+async function setup() {
+  const dir = await mkdtemp(join(tmpdir(), 'eval-lab-'));
+  await writeFile(join(dir, 'seed.yaml'), '- id: existing\n  question: 已有题目\n  gold:\n    root_cause: x\n    key_facts: []\n');
+  const module = makeModule(dir);
+  return { dir, routes: module.routes };
+}
+
+test('CRUD 往返：POST 建题 → GET 读回字段全等 → PUT 改 verdict → DELETE 后 404；重复 id POST 409', async () => {
+  const { dir, routes } = await setup();
+  try {
+    const created = await routes.request('/datasets/seed.yaml/cases', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(CASE_A),
+    });
+    assert.equal(created.status, 201);
+
+    const dup = await routes.request('/datasets/seed.yaml/cases', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(CASE_A),
+    });
+    assert.equal(dup.status, 409);
+
+    const listed = await routes.request('/datasets/seed.yaml/cases');
+    const body = await listed.json() as { cases: Array<typeof CASE_A & { verdict?: string }> };
+    const found = body.cases.find((item) => item.id === 'case-a');
+    assert.ok(found, '建题后应能读回');
+    assert.equal(found!.question, CASE_A.question);
+    assert.equal(found!.gold.verdict, '已定位');
+    assert.equal(found!.expected_scope?.version, '7.106.0');
+
+    const updated = await routes.request('/datasets/seed.yaml/cases/case-a', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ...CASE_A, gold: { ...CASE_A.gold, verdict: '可能定位' } }),
+    });
+    assert.equal(updated.status, 200);
+    const afterPut = await (await routes.request('/datasets/seed.yaml/cases')).json() as { cases: Array<typeof CASE_A> };
+    assert.equal(afterPut.cases.find((item) => item.id === 'case-a')!.gold.verdict, '可能定位');
+
+    const removed = await routes.request('/datasets/seed.yaml/cases/case-a', { method: 'DELETE' });
+    assert.equal(removed.status, 200);
+    const afterDelete = await routes.request('/datasets/seed.yaml/cases/case-a', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(CASE_A),
+    });
+    assert.equal(afterDelete.status, 404);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('非法题 400 且文件内容不变（question 空 / verdict 词表外 / id 非法）', async () => {
+  const { dir, routes } = await setup();
+  const before = await readFile(join(dir, 'seed.yaml'), 'utf8');
+  try {
+    for (const bad of [
+      { ...CASE_A, id: 'bad-1', question: '' },
+      { ...CASE_A, id: 'bad-2', gold: { ...CASE_A.gold, verdict: '疑似缺陷' } },
+      { ...CASE_A, id: 'not valid id!' },
+    ]) {
+      const response = await routes.request('/datasets/seed.yaml/cases', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(bad),
+      });
+      assert.equal(response.status, 400, JSON.stringify(bad));
+    }
+    assert.equal(await readFile(join(dir, 'seed.yaml'), 'utf8'), before);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('并发写同一文件：两个 POST 都生效（串行队列防撕裂）', async () => {
+  const { dir, routes } = await setup();
+  try {
+    const [r1, r2] = await Promise.all([
+      routes.request('/datasets/seed.yaml/cases', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(CASE_A),
+      }),
+      routes.request('/datasets/seed.yaml/cases', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(CASE_B),
+      }),
+    ]);
+    assert.equal(r1.status, 201);
+    assert.equal(r2.status, 201);
+    const listed = await (await routes.request('/datasets/seed.yaml/cases')).json() as { cases: Array<{ id: string }> };
+    const ids = listed.cases.map((item) => item.id).sort();
+    assert.deepEqual(ids, ['case-a', 'case-b', 'existing']);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test(':file 路径穿越拦截（含 / 或 .. 的 400）', async () => {
+  const { dir, routes } = await setup();
+  try {
+    const traversal = await routes.request('/datasets/..%2F..%2F.env/cases');
+    assert.equal(traversal.status, 400);
+    const notYaml = await routes.request('/datasets/readme.txt/cases');
+    assert.equal(notYaml.status, 400);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('过期题在 GET 响应的 skipped 里；GET /datasets 列出文件与计数', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'eval-lab-'));
+  try {
+    await writeFile(
+      join(dir, 'seed.yaml'),
+      '- id: old\n  question: 过期题\n  gold:\n    root_cause: x\n    key_facts: []\n  evidence_valid_until: \'2020-01-01\'\n',
+    );
+    const routes = makeModule(dir).routes;
+    const listed = await routes.request('/datasets/seed.yaml/cases');
+    const body = await listed.json() as { cases: unknown[]; skipped: Array<{ id: string; reason: string }> };
+    assert.equal(body.cases.length, 0);
+    assert.equal(body.skipped[0]!.id, 'old');
+    assert.match(body.skipped[0]!.reason, /过期/);
+
+    const datasets = await (await routes.request('/datasets')).json() as { datasets: Array<{ file: string; case_count: number; skipped_count: number }> };
+    assert.deepEqual(datasets.datasets, [{ file: 'seed.yaml', case_count: 0, skipped_count: 1 }]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

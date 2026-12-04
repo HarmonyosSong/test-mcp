@@ -20,6 +20,7 @@ import {
   createBugEvaluationModule,
   type BugEvaluationModule,
 } from './bug-evaluation/index.js';
+import { EVAL_LAB_API_MOUNT, createEvalLabModule } from './eval-lab/index.js';
 import { RepositoryCapability, SnapshotNotReadyError } from './capabilities/repository.js';
 import { CapabilityMcp } from './capabilities/mcp.js';
 import { loadCodeIndexScopeSummary } from './capabilities/code-index-scope.js';
@@ -448,6 +449,10 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
     });
     await bugEvaluationModule.store.initialize();
     app.route(BUG_EVAL_API_MOUNT, bugEvaluationModule.routes);
+
+    // 评测实验室：题库 CRUD（写回 eval/datasets/*.yaml）+ 评测 run 管理。无 DB 依赖。
+    const evalLabModule = createEvalLabModule({ config });
+    app.route(EVAL_LAB_API_MOUNT, evalLabModule.routes);
 
     if (config.serveWeb) {
       const webRoot = resolve(config.projectRoot, config.webDist);
