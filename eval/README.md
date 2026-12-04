@@ -17,6 +17,7 @@
 - runtime 的 `mirrorDir` 原样保留相对值、消费端按 cwd 解析；promptfoo 的 cwd 是 `eval/`，harness 必须把 mirrorDir 锚到 `projectRoot`（否则每遍错找 `eval/.data/mirrors`、全量回退网络 archive）。
 - 终稿消息选取要排除 `【服务端协查结果】`——协查结果在终稿之后追加进会话，口径与 runtime `followup-analysis.ts` 一致。
 - `--repeat N` 每遍独立调用 provider；必须配 `--no-cache`，否则重复采样被缓存合并、测不出真实分布。
+- **数组型 vars 会被 generateVarCombinations 做笛卡尔积展开**（2026-12-04 事故：gold_key_facts × gold_trace × expected_platforms，一题最高 1170 组合 ×10 遍 = 11700 次调用）——生成的 tests 一律带 `options.disableVarExpansion=true`（promptfoo-tests.ts 钉死，test/generate-tests.test.ts 守护）。
 - 数据集不直接喂 promptfoo：先经 `src/generate-tests.ts` 校验（含过期跳过）生成 `.generated/tests.json`，promptfoo 读生成产物。
 
 ## 运行

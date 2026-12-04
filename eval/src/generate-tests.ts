@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { resolveEvalCases } from './dataset.js';
+import { buildPromptfooTests } from './promptfoo-tests.js';
 
 /**
  * 数据集 → promptfoo tests 生成器（ledger Ruling：promptfoo 原生 YAML tests 入口绕不过
@@ -30,19 +31,7 @@ if (filter && selected.length === 0) {
   throw new Error(`--filter ${filter} 未命中任何可跑题目（在册 ${cases.length} 题，跳过 ${skipped.length} 题）`);
 }
 
-const tests = selected.map((item) => ({
-  vars: {
-    case_id: item.id,
-    question: item.question,
-    gold_root_cause: item.gold.root_cause,
-    gold_key_facts: item.gold.key_facts,
-    gold_verdict: item.gold.verdict ?? null,
-    expected_platform: item.expected_scope?.platform ?? null,
-    expected_version: item.expected_scope?.version ?? null,
-    expected_platforms: item.expected_scope?.platforms ?? null,
-    gold_trace: item.gold.trace ?? null,
-  },
-}));
+const tests = buildPromptfooTests(selected);
 
 const outPath = resolve(evalRoot, '.generated/tests.json');
 await mkdir(dirname(outPath), { recursive: true });
