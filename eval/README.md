@@ -40,7 +40,7 @@ npx promptfoo eval -c promptfooconfig.yaml --repeat 10 --no-cache --output repor
 每遍 metadata（`reports/latest.json` 逐行可见）：
 
 - **成功率**：`run_completed && rule_passed && judge_status==='ok' && success`（judge_error 不计入成功）。
-- **幻觉率**：`unsupported_claims` 非空的遍占比；judge skipped（规则门槛未过）的遍不进幻觉分子。
+- **幻觉率**：`unsupported_claims` 非空的遍 ÷ judge 正常返回（`judge_status==='ok'`）的遍；judge skipped（规则门槛未过）/error 的遍既不进分子也不进分母——无测量的遍不稀释指标（eval-lab 终审 Ruling 钉死，Web 聚合同口径）。
 - **判定一致性**：`verdict` 与 gold.verdict 比对（gold 无 verdict 的题跳过比对）；`rule_failures` 带具体原因。
 - **范围归因**：`scope_mismatch`（expected_scope 与实际 binding 不符）单独统计，不算诊断失败。
 - **judge_error**：judge 两次解析失败或端点异常；该遍断言判 fail，统计时可按 `judge_status` 剔除。
