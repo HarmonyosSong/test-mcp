@@ -71,3 +71,34 @@ test('expectedScope 缺省 → scope_mismatch=false', () => {
 test('词表五词与数据集校验同源', () => {
   assert.deepEqual([...VERDICT_TERMS], ['已定位', '可能定位', '证据不足', '工具异常', '信息查询']);
 });
+
+test('expectedScope.platforms：成功绑定集合缺端 → scope_mismatch + 「多端绑定缺失」', () => {
+  const gate = evaluateRuleGate({
+    run: baseRun,
+    expectedScope: { platforms: ['harmony', 'android', 'ios'] },
+    actualBinding: { platform: 'android', version: '7.106.0' },
+    actualBoundPlatforms: ['android', 'ios'],
+  });
+  assert.equal(gate.passed, false);
+  assert.equal(gate.scope_mismatch, true);
+  assert.ok(gate.failures.some((f) => f.includes('多端绑定缺失') && f.includes('harmony')));
+});
+
+test('expectedScope.platforms 三端齐绑 → 不多端失败；未传 platforms 的旧题不受影响', () => {
+  const full = evaluateRuleGate({
+    run: baseRun,
+    expectedScope: { platforms: ['harmony', 'android', 'ios'] },
+    actualBinding: { platform: 'harmony', version: null },
+    actualBoundPlatforms: ['android', 'harmony', 'ios'],
+  });
+  assert.equal(full.passed, true);
+  assert.equal(full.scope_mismatch, false);
+
+  const legacy = evaluateRuleGate({
+    run: baseRun,
+    expectedScope: { platform: 'android' },
+    actualBinding: { platform: 'android', version: null },
+    actualBoundPlatforms: ['android'],
+  });
+  assert.equal(legacy.passed, true);
+});

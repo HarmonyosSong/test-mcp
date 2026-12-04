@@ -107,3 +107,16 @@ test('提示词含幻觉口径与步骤摘要红旗指引', () => {
   assert.ok(prompt.includes('工具失败'), '红旗判定指引');
   assert.ok(prompt.includes('RecyclerView 越界'), 'gold 进提示词');
 });
+
+test('提示词：gold.trace 存在时含「正确链路参考」段与步骤；不存在时无该段', () => {
+  const withTrace = buildJudgePrompt({
+    ...INPUT,
+    gold: { ...INPUT.gold, trace: ['prepare_source 绑 android', 'read_project_file 核对崩溃栈'] },
+  });
+  assert.ok(withTrace.includes('正确链路参考'), 'trace 段标题');
+  assert.ok(withTrace.includes('prepare_source 绑 android'), 'trace 步骤进提示词');
+  assert.ok(withTrace.includes('关键环节'), '比对口径指引');
+
+  const without = buildJudgePrompt(INPUT);
+  assert.ok(!without.includes('正确链路参考'), '无 trace 不应出现该段');
+});

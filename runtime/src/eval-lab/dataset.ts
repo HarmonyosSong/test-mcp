@@ -21,12 +21,16 @@ export const EvalCaseSchema = z.object({
     .object({
       platform: z.string().optional(),
       version: z.string().optional(),
+      // 多端对比题：要求成功绑定的平台集合（绑定史从终稿 steps 的 prepare_source 事件提取）。
+      platforms: z.array(z.enum(['harmony', 'android', 'ios'])).min(2, '多端对比 platforms 至少两个平台').optional(),
     })
     .optional(),
   gold: z.object({
     verdict: z.enum(VERDICT_TERMS).optional(),
     root_cause: z.string().trim().min(1, 'gold.root_cause 不能为空'),
     key_facts: z.array(z.string()),
+    // 人工确认的正确链路参考（步骤序列），存在时进 judge prompt 供比对关键环节。
+    trace: z.array(z.string().trim().min(1)).max(50, 'gold.trace 最多 50 步').optional(),
   }),
   evidence_valid_until: z.string().optional(),
 });

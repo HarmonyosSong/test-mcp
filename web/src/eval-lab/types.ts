@@ -3,8 +3,8 @@
 export type EvalCaseItem = {
   id: string;
   question: string;
-  expected_scope?: { platform?: string; version?: string };
-  gold: { verdict?: string; root_cause: string; key_facts: string[] };
+  expected_scope?: { platform?: string; version?: string; platforms?: string[] };
+  gold: { verdict?: string; root_cause: string; key_facts: string[]; trace?: string[] };
   evidence_valid_until?: string;
 };
 
@@ -48,3 +48,13 @@ export type RunAggregate = {
 };
 
 export type EvalRunDetail = EvalRunRecord & { log_tail: string[] };
+
+/** 逐遍明细（GET /runs/:id 的 attempts）：步骤序列供「存为 gold.trace」。 */
+export type RunAttempt = {
+  case_id: string;
+  success: boolean;
+  verdict: string | null;
+  judge_status: string;
+  steps: Array<{ tool: string; ok: boolean }>;
+  elapsed_ms: number;
+};

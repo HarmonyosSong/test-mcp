@@ -15,7 +15,7 @@ import {
   readCases,
   upsertCase,
 } from './dataset-store.js';
-import { aggregateReport } from './report.js';
+import { aggregateReport, extractAttempts } from './report.js';
 import type { RunManager } from './run-manager.js';
 
 const StartRunSchema = z.object({
@@ -117,16 +117,20 @@ export function createEvalLabRoutes(options: { datasetsDir: string; evalDir: str
   routes.get('/runs/:id', async (context) => {
     const run = runManager.get(context.req.param('id'));
     if (!run) return context.json({ error: 'run 不存在' }, 404);
-    // 报告聚合：报告缺失/损坏 → aggregate 为 null，不影响 run 记录本身。
+    // 报告聚合与逐遍明细：报告缺失/损坏 → aggregate/attempts 为 null，不影响 run 记录本身。
     let aggregate: ReturnType<typeof aggregateReport> = null;
+    let attempts: ReturnType<typeof extractAttempts> = null;
     if (run.report_path) {
       try {
-        aggregate = aggregateReport(JSON.parse(await readFile(resolve(options.evalDir, run.report_path), 'utf8')));
+        const reportJson: unknown = JSON.parse(await readFile(resolve(options.evalDir, run.report_path), 'utf8'));
+        aggregate = aggregateReport(reportJson);
+        attempts = extractAttempts(reportJson);
       } catch {
         aggregate = null;
+        attempts = null;
       }
     }
-    return context.json({ run, aggregate });
+    return context.json({ run, aggregate, attempts });
   });
 
   routes.post('/runs/:id/cancel', (context) => {

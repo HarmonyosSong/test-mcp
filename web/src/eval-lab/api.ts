@@ -6,6 +6,7 @@ import type {
   EvalRunDetail,
   EvalRunRecord,
   RunAggregate,
+  RunAttempt,
   SkippedCase,
 } from './types';
 import type { EvalCasePayload } from './utils';
@@ -71,7 +72,7 @@ export function fetchRuns(): Promise<{ runs: EvalRunRecord[] }> {
   return request('/eval-lab/runs');
 }
 
-export function fetchRun(id: string): Promise<{ run: EvalRunDetail; aggregate: RunAggregate | null }> {
+export function fetchRun(id: string): Promise<{ run: EvalRunDetail; aggregate: RunAggregate | null; attempts: RunAttempt[] | null }> {
   return request(`/eval-lab/runs/${encodeURIComponent(id)}`);
 }
 

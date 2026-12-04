@@ -11,7 +11,7 @@ export type StepSummary = { tool: string; ok: boolean };
 
 export type JudgeInput = {
   question: string;
-  gold: { root_cause: string; key_facts: string[] };
+  gold: { root_cause: string; key_facts: string[]; trace?: string[] };
   report: string;
   evidence: Array<{ id: string; summary: string }>;
   binding: { platform: string | null; version: string | null };
@@ -51,6 +51,13 @@ export function buildJudgePrompt(input: JudgeInput): string {
   const stepsLines = input.steps_summary.length > 0
     ? input.steps_summary.map((step) => `- ${step.tool}：${step.ok ? '成功' : '失败'}`).join('\n')
     : '（无工具调用记录）';
+  const traceSection = input.gold.trace && input.gold.trace.length > 0
+    ? `\n## 正确链路参考（人工确认）\n${input.gold.trace.map((step, index) => `${index + 1}. ${step}`).join('\n')}\n`
+    : '';
+  // 第 5 条口径引用「正确链路参考」段，只在 trace 存在时给出——否则 judge 会去找不存在的参考。
+  const traceCriterion = traceSection
+    ? '\n5. 「正确链路参考」是人工确认的排查路径之一（非唯一正确路径），供比对关键环节（如源码核对、日志验证）；关键环节缺失且结论受其影响时，从严判定。'
+    : '';
   return `你是诊断质量评判员。请评判一份问题排查报告的质量。
 
 ## 用户问题
@@ -60,7 +67,7 @@ ${input.question}
 根因：${input.gold.root_cause}
 关键事实点：
 ${input.gold.key_facts.map((fact) => `- ${fact}`).join('\n') || '（无）'}
-
+${traceSection}
 ## 被测报告实际绑定的范围
 平台：${input.binding.platform ?? '未绑定'}；版本：${input.binding.version ?? '未绑定'}
 
@@ -77,7 +84,7 @@ ${input.report}
 1. 成功（success）：报告的结论方向与 gold 根因一致，且关键事实点无重大遗漏或矛盾。方向相反、根因完全不同、或遗漏关键事实点导致结论不成立，均为不成功。
 2. 幻觉（unsupported_claims）：报告中影响结论的关键断言，既不在 gold 中、也无引用证据支撑，即为幻觉。措辞瑕疵、路径描述不完整、与结论无关的细节不算幻觉。
 3. 红旗：工具调用摘要显示关键工具失败（失败）而报告仍给出确定结论（如「已定位」），该结论所依赖的断言应视为无支撑，计入幻觉。
-4. 证据清单为空而报告给出确定结论时，从严判定幻觉。
+4. 证据清单为空而报告给出确定结论时，从严判定幻觉。${traceCriterion}
 
 ## 输出要求
 只输出一个 JSON 对象，不要输出任何其他内容：

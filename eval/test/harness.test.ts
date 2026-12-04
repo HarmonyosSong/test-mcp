@@ -8,6 +8,7 @@ import { ConversationRecordSchema, type ToolEvent } from '../../runtime/src/doma
 import type { RuntimeConfig } from '../../runtime/src/config.js';
 
 import {
+  boundPlatformsOf,
   buildRunConfig,
   createSemaphore,
   extractRunOutcome,
@@ -329,4 +330,60 @@ test('runSingleDiagnosis：RUN_FINISHED 后流保持开启（等协查 settle）
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+test('boundPlatformsOf：从终稿 steps 提取 prepare_source 绑定史（bound/bound_compare 成功，unresolved 不算，同端先败后成算成功）', () => {
+  const conversation = ConversationRecordSchema.parse({
+    id: 'conv-multi',
+    platform: 'android',
+    version: '7.106.0',
+    workspace_path: '/snapshots/multi/abc',
+    messages: [
+      { role: 'user', content: '对比三端' },
+      {
+        role: 'assistant',
+        content: '判定：信息查询\n…',
+        status: 'completed',
+        steps: [
+          { tool: 'prepare_source', status: 'completed', summary: '绑事故端',
+            arguments_summary: '{"platform":"android"}', result_summary: '{"status":"bound","platform":"android"}' },
+          { tool: 'prepare_source', status: 'completed', summary: '绑对照 ios',
+            arguments_summary: '{"platform":"ios"}', result_summary: '{"status":"bound_compare","compare":{"platform":"ios"}}' },
+          { tool: 'prepare_source', status: 'completed', summary: '绑 harmony 失败',
+            arguments_summary: '{"platform":"harmony"}', result_summary: '{"status":"unresolved","limitation":"未解析出可用快照"}' },
+          { tool: 'prepare_source', status: 'completed', summary: '重试 harmony 成功',
+            arguments_summary: '{"platform":"harmony"}', result_summary: '{"status":"bound_compare","compare":{"platform":"harmony"}}' },
+          { tool: 'read_project_file', status: 'completed', summary: '读码',
+            arguments_summary: '{"path":"x"}', result_summary: '…' },
+        ],
+      },
+    ],
+  });
+  assert.deepEqual(boundPlatformsOf(conversation), ['android', 'harmony', 'ios']);
+});
+
+test('boundPlatformsOf：文本解析路径（args 无 platform）由会话主绑定兜底；无绑定为空集', () => {
+  const textParsed = ConversationRecordSchema.parse({
+    id: 'conv-text',
+    platform: 'android',
+    version: '7.106.0',
+    workspace_path: '/snapshots/multi/def',
+    messages: [
+      { role: 'user', content: '安卓闪退' },
+      { role: 'assistant', content: '判定：已定位\n…', status: 'completed', steps: [
+        { tool: 'prepare_source', status: 'completed', summary: '文本解析绑定',
+          arguments_summary: '{}', result_summary: '{"status":"bound"}' },
+      ] },
+    ],
+  });
+  assert.deepEqual(boundPlatformsOf(textParsed), ['android']);
+
+  const unbound = ConversationRecordSchema.parse({
+    id: 'conv-none',
+    messages: [
+      { role: 'user', content: '问题' },
+      { role: 'assistant', content: '判定：证据不足\n…', status: 'completed', steps: [] },
+    ],
+  });
+  assert.deepEqual(boundPlatformsOf(unbound), []);
 });

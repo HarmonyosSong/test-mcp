@@ -36,7 +36,41 @@ type RowMetadata = {
   scope_mismatch?: unknown;
   tokens?: unknown;
   elapsed_ms?: unknown;
+  steps_summary?: unknown;
 };
+
+/** 每遍明细（「存为 gold.trace」与逐遍复核用）：rows 不是数组 → null（报告缺失/损坏）。 */
+export type RunAttempt = {
+  case_id: string;
+  success: boolean;
+  verdict: string | null;
+  judge_status: string;
+  steps: Array<{ tool: string; ok: boolean }>;
+  elapsed_ms: number;
+};
+
+export function extractAttempts(reportJson: unknown): RunAttempt[] | null {
+  const rows = (reportJson as { results?: { results?: unknown } } | null)?.results?.results;
+  if (!Array.isArray(rows)) return null;
+  return rows.map((row) => {
+    const meta = ((row as { response?: { metadata?: RowMetadata } })?.response?.metadata ?? {}) as RowMetadata;
+    const steps = Array.isArray(meta.steps_summary)
+      ? (meta.steps_summary as Array<{ tool?: unknown; ok?: unknown }>).map((step) => ({
+          tool: String(step.tool ?? '?'),
+          ok: step.ok === true,
+        }))
+      : [];
+    return {
+      case_id: String((row as { vars?: { case_id?: unknown } })?.vars?.case_id ?? 'unknown'),
+      success: meta.run_completed === true && meta.rule_passed === true
+        && meta.judge_status === 'ok' && meta.success === true,
+      verdict: typeof meta.verdict === 'string' && meta.verdict ? meta.verdict : null,
+      judge_status: typeof meta.judge_status === 'string' ? meta.judge_status : 'unknown',
+      steps,
+      elapsed_ms: Number(meta.elapsed_ms ?? 0),
+    };
+  });
+}
 
 export function aggregateReport(reportJson: unknown): RunAggregate | null {
   const rows = (reportJson as { results?: { results?: unknown } } | null)?.results?.results;

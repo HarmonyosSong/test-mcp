@@ -43,16 +43,23 @@ function env(): HarnessEnv {
 function caseFromVars(prompt: string, vars: Record<string, unknown>): EvalCase {
   const expectedPlatform = typeof vars.expected_platform === 'string' ? vars.expected_platform : null;
   const expectedVersion = typeof vars.expected_version === 'string' ? vars.expected_version : null;
+  const expectedPlatforms = Array.isArray(vars.expected_platforms) ? (vars.expected_platforms as string[]) : null;
+  const goldTrace = Array.isArray(vars.gold_trace) ? (vars.gold_trace as string[]) : null;
   return {
     id: String(vars.case_id ?? 'unknown'),
     question: prompt,
-    expected_scope: expectedPlatform || expectedVersion
-      ? { ...(expectedPlatform ? { platform: expectedPlatform } : {}), ...(expectedVersion ? { version: expectedVersion } : {}) }
+    expected_scope: expectedPlatform || expectedVersion || expectedPlatforms
+      ? {
+          ...(expectedPlatform ? { platform: expectedPlatform } : {}),
+          ...(expectedVersion ? { version: expectedVersion } : {}),
+          ...(expectedPlatforms ? { platforms: expectedPlatforms as Array<'harmony' | 'android' | 'ios'> } : {}),
+        }
       : undefined,
     gold: {
       root_cause: String(vars.gold_root_cause ?? ''),
       key_facts: Array.isArray(vars.gold_key_facts) ? (vars.gold_key_facts as string[]) : [],
       ...(typeof vars.gold_verdict === 'string' ? { verdict: vars.gold_verdict as EvalCase['gold']['verdict'] } : {}),
+      ...(goldTrace ? { trace: goldTrace } : {}),
     },
   };
 }

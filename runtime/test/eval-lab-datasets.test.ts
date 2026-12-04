@@ -208,3 +208,30 @@ test('过期题在 GET 响应的 skipped 里；GET /datasets 列出文件与计�
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('多端 platforms 与 gold.trace 经 CRUD 写回保留（字段序与文件内容）', async () => {
+  const { dir, routes } = await setup();
+  try {
+    const multi = {
+      id: 'multi-1',
+      question: '对比三端登录态续期逻辑',
+      expected_scope: { platforms: ['harmony', 'android', 'ios'] },
+      gold: { root_cause: 'x', key_facts: ['a'], trace: ['prepare_source 绑 android', 'prepare_source 对照绑 ios'] },
+    };
+    const created = await routes.request('/datasets/seed.yaml/cases', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(multi),
+    });
+    assert.equal(created.status, 201);
+    const listed = await (await routes.request('/datasets/seed.yaml/cases')).json() as { cases: Array<typeof multi> };
+    const found = listed.cases.find((item) => item.id === 'multi-1');
+    assert.deepEqual(found!.expected_scope, { platforms: ['harmony', 'android', 'ios'] });
+    assert.deepEqual(found!.gold.trace, ['prepare_source 绑 android', 'prepare_source 对照绑 ios']);
+    const raw = await readFile(join(dir, 'seed.yaml'), 'utf8');
+    assert.ok(raw.includes('platforms'), '文件应保留 platforms');
+    assert.ok(raw.includes('trace'), '文件应保留 trace');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

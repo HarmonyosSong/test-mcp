@@ -73,6 +73,7 @@ function orderCase(evalCase: EvalCase): Record<string, unknown> {
       ...(evalCase.gold.verdict ? { verdict: evalCase.gold.verdict } : {}),
       root_cause: evalCase.gold.root_cause,
       key_facts: evalCase.gold.key_facts,
+      ...(evalCase.gold.trace && evalCase.gold.trace.length > 0 ? { trace: evalCase.gold.trace } : {}),
     },
     ...(evalCase.evidence_valid_until ? { evidence_valid_until: evalCase.evidence_valid_until } : {}),
   };

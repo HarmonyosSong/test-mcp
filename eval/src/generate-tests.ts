@@ -39,6 +39,8 @@ const tests = selected.map((item) => ({
     gold_verdict: item.gold.verdict ?? null,
     expected_platform: item.expected_scope?.platform ?? null,
     expected_version: item.expected_scope?.version ?? null,
+    expected_platforms: item.expected_scope?.platforms ?? null,
+    gold_trace: item.gold.trace ?? null,
   },
 }));
 

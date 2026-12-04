@@ -5,36 +5,49 @@ export type CaseForm = {
   question: string;
   platform: string;
   version: string;
+  /** 多端对比平台集合：逗号/空格/顿号分隔（如 "harmony, android ios"）。 */
+  platforms_text: string;
   verdict: string;
   root_cause: string;
   key_facts_text: string;
+  /** gold 正确链路参考：每行一步。 */
+  trace_text: string;
   evidence_valid_until: string;
 };
 
 export type EvalCasePayload = {
   id: string;
   question: string;
-  expected_scope?: { platform?: string; version?: string };
-  gold: { verdict?: string; root_cause: string; key_facts: string[] };
+  expected_scope?: { platform?: string; version?: string; platforms?: string[] };
+  gold: { verdict?: string; root_cause: string; key_facts: string[]; trace?: string[] };
   evidence_valid_until?: string;
 };
 
-/** 表单 → EvalCase：空可选字段省略（schema 里它们都是 optional），key_facts 按行拆分去空行。 */
+/** 表单 → EvalCase：空可选字段省略（schema 里它们都是 optional），key_facts/trace 按行拆分去空行。 */
 export function caseFormToEvalCase(form: CaseForm): EvalCasePayload {
   const platform = form.platform.trim();
   const version = form.version.trim();
+  const platforms = form.platforms_text.split(/[\s,，、]+/).map((item) => item.trim()).filter(Boolean);
+  const trace = form.trace_text.split('\n').map((line) => line.trim()).filter(Boolean);
   const verdict = form.verdict.trim();
   const validUntil = form.evidence_valid_until.trim();
   return {
     id: form.id.trim(),
     question: form.question.trim(),
-    ...(platform || version
-      ? { expected_scope: { ...(platform ? { platform } : {}), ...(version ? { version } : {}) } }
+    ...(platform || version || platforms.length > 0
+      ? {
+          expected_scope: {
+            ...(platform ? { platform } : {}),
+            ...(version ? { version } : {}),
+            ...(platforms.length > 0 ? { platforms } : {}),
+          },
+        }
       : {}),
     gold: {
       ...(verdict ? { verdict } : {}),
       root_cause: form.root_cause.trim(),
       key_facts: form.key_facts_text.split('\n').map((line) => line.trim()).filter(Boolean),
+      ...(trace.length > 0 ? { trace } : {}),
     },
     ...(validUntil ? { evidence_valid_until: validUntil } : {}),
   };

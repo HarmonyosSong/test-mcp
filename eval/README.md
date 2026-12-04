@@ -62,12 +62,14 @@ npx promptfoo eval -c promptfooconfig.yaml --repeat 10 --no-cache --output repor
 - id: kebab-case-唯一-id          # 字母数字 ._-，以字母数字开头，全库唯一
   question: 用户原话式提问          # ≤20000 字符；版本号必须写进题干（见下）
   expected_scope:                  # 可选；期望的范围推断绑定，判 scope_mismatch
-    platform: android              # 词表：harmony / android / ios
+    platform: android              # 词表：harmony / android / ios（单端题用）
     version: 7.106.0
+    platforms: [harmony, android, ios]  # 多端对比题用（≥2 个）；要求每端都成功绑定过
   gold:
     verdict: 已定位                # 可选；五词表：已定位/可能定位/证据不足/工具异常/信息查询
     root_cause: 正确根因的一句话描述
     key_facts: [支撑根因的关键事实, 逐条]
+    trace: [prepare_source 绑 android, read_project_file 核对崩溃栈]  # 可选；正确链路参考，进 judge 比对关键环节
   evidence_valid_until: '2026-03-01'  # 可选；证据有效期，过期自动跳过该题
 ```
 
@@ -78,3 +80,5 @@ npx promptfoo eval -c promptfooconfig.yaml --repeat 10 --no-cache --output repor
 3. **有效期**：依赖时效性证据的题必须设 `evidence_valid_until`；过期题进跳过清单（`[跳过]` 打头打印），不静默照跑。
 4. **gold.verdict 可空**：只想测管线/幻觉不测判定一致性的题，省略 verdict 即可（规则层跳过比对）。
 5. **判分口径**：规则硬门槛（完成度/verdict 一致/范围绑定）先过，judge（qwen4-max）再评 success 与 unsupported_claims；两条 javascript 断言分别卡「规则+judge 成功」与「零幻觉」。
+6. **多端对比题**（2026-12-04 加）：`expected_scope.platforms` 写期望绑定的平台集合；规则层从终稿 steps 的 `prepare_source` 绑定史提取成功平台（`bound`/`bound_compare` 算成功，同端重试有一次成功即算；args 无 platform 的文本解析路径由会话主绑定兜底），缺端判 `多端绑定缺失`（归 scope_mismatch 桶）。单端题仍用 `platform`/`version`，两者独立校验。只验「绑成功」，是否真对比了三端实现交给 `gold.key_facts`（judge 验覆盖）。
+7. **gold.trace**：人工确认的正确链路参考（步骤序列），存在时进 judge prompt 比对关键环节（非唯一正确路径）；可在评测实验室 run 明细里点「存为 gold.trace」把某遍成功链路一键写入题库。

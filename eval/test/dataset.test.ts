@@ -143,3 +143,32 @@ test('resolveEvalCases：file 走单文件、dir 走目录；0 题（全过期�
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('expected_scope.platforms：多端词表合法接受；词表外值与单端数组拒绝', () => {
+  const ok = parseEvalDataset(`
+- id: multi-a
+  question: 对比三端登录态续期逻辑差异
+  expected_scope:
+    platforms: [harmony, android, ios]
+  gold:
+    root_cause: x
+    key_facts: []
+`, new Date('2026-12-04'));
+  assert.deepEqual(ok.cases[0]!.expected_scope?.platforms, ['harmony', 'android', 'ios']);
+
+  assert.throws(() => parseEvalDataset(`
+- id: multi-bad
+  question: q
+  expected_scope:
+    platforms: [android, windows]
+  gold: { root_cause: x, key_facts: [] }
+`, new Date('2026-12-04')));
+
+  assert.throws(() => parseEvalDataset(`
+- id: multi-single
+  question: q
+  expected_scope:
+    platforms: [android]
+  gold: { root_cause: x, key_facts: [] }
+`, new Date('2026-12-04')), /至少两个平台/);
+});

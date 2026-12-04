@@ -43,6 +43,8 @@ export type EvalMetadata = {
   unsupported_claims: Array<{ claim: string; why: string }>;
   consultation_initiated: boolean;
   steps_summary: StepSummary[];
+  /** 本遍成功绑定过的平台集合（多端绑定校验的实测输入）。 */
+  bound_platforms: string[];
   trace_file: string | null;
   binding: { platform: string | null; version: string | null };
   tokens: { input: number | null; output: number | null; cache_read: number | null };
@@ -202,6 +204,25 @@ export function summarizeSteps(steps: ToolEvent[]): StepSummary[] {
   return steps.map((step) => ({ tool: step.tool, ok: step.status === 'completed' }));
 }
 
+/**
+ * 本遍成功绑定过的平台集合：扫终稿 steps 的 prepare_source 事件。
+ * 绑定成败不看 ToolEvent.status（工具不抛错，unresolved 也是 completed），
+ * 看 result_summary 首字段 status：bound/bound_compare 记成功；同端多次调用有一次成功即算。
+ * 文本解析路径（args 无 platform）由会话终态主绑定（platform + workspace_path）兜底。
+ */
+export function boundPlatformsOf(conversation: ConversationRecord): string[] {
+  const bound = new Set<string>();
+  const finalAssistant = finalAssistantOf(conversation);
+  for (const step of finalAssistant?.steps ?? []) {
+    if (step.tool !== 'prepare_source') continue;
+    const platform = step.arguments_summary?.match(/"platform"\s*:\s*"(harmony|android|ios)"/)?.[1];
+    const status = step.result_summary?.match(/"status"\s*:\s*"(bound_compare|bound|unresolved|unavailable)"/)?.[1];
+    if (platform && (status === 'bound' || status === 'bound_compare')) bound.add(platform);
+  }
+  if (conversation.platform && conversation.workspace_path) bound.add(conversation.platform);
+  return [...bound].sort();
+}
+
 export type HarnessEnv = {
   config: RuntimeConfig;
   judge: JudgeDeps;
@@ -302,11 +323,13 @@ export async function runSingleDiagnosis(
         elapsed_ms: elapsed,
       };
 
+  const boundPlatforms = conversation ? boundPlatformsOf(conversation) : [];
   const gate = evaluateRuleGate({
     run: { completed: outcome.completed, verdict: outcome.verdict, error: outcome.error },
     goldVerdict: evalCase.gold.verdict,
     expectedScope: evalCase.expected_scope,
     actualBinding: outcome.binding,
+    actualBoundPlatforms: boundPlatforms,
   });
 
   // 规则门槛不过就不花 judge 调用（spec §7：硬门槛先行）。
@@ -314,7 +337,7 @@ export async function runSingleDiagnosis(
   if (gate.passed) {
     judgeOutcome = await judgeReport({
       question: evalCase.question,
-      gold: { root_cause: evalCase.gold.root_cause, key_facts: evalCase.gold.key_facts },
+      gold: { root_cause: evalCase.gold.root_cause, key_facts: evalCase.gold.key_facts, trace: evalCase.gold.trace },
       report: outcome.report,
       evidence: outcome.evidence,
       binding: outcome.binding,
@@ -335,6 +358,7 @@ export async function runSingleDiagnosis(
     unsupported_claims: judgeOutcome?.status === 'ok' ? judgeOutcome.unsupported_claims : [],
     consultation_initiated: conversation ? conversation.consultations.length > 0 : false,
     steps_summary: conversation ? summarizeSteps(finalAssistantOf(conversation)?.steps ?? []) : [],
+    bound_platforms: boundPlatforms,
     trace_file: traceFile,
     binding: outcome.binding,
     tokens: outcome.tokens,

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { aggregateReport } from '../src/eval-lab/report.js';
+import { aggregateReport, extractAttempts } from '../src/eval-lab/report.js';
 
 /** 报告聚合（Task 3）：口径与 eval/README「指标口径」一致。 */
 
@@ -71,4 +71,27 @@ test('空 results / 坏结构 → null 不崩', () => {
   assert.equal(aggregateReport({ results: { results: [] } }), null);
   assert.equal(aggregateReport({}), null);
   assert.equal(aggregateReport('垃圾'), null);
+});
+
+test('extractAttempts：逐遍提取 case_id/success/verdict/judge_status/步骤序列/耗时；坏报告 → null', () => {
+  const report = {
+    results: {
+      results: [
+        row('case-a', { ...SUCCESS_META, steps_summary: [{ tool: 'prepare_source', ok: true }, { tool: 'read_project_file', ok: true }], elapsed_ms: 1200 }),
+        row('case-a', { ...SUCCESS_META, success: false, verdict: '证据不足', judge_status: 'skipped', steps_summary: [{ tool: 'query_logs', ok: false }], elapsed_ms: 800 }),
+      ],
+    },
+  };
+  const attempts = extractAttempts(report);
+  assert.ok(attempts);
+  assert.equal(attempts!.length, 2);
+  assert.equal(attempts![0]!.case_id, 'case-a');
+  assert.equal(attempts![0]!.success, true);
+  assert.deepEqual(attempts![0]!.steps.map((step) => step.tool), ['prepare_source', 'read_project_file']);
+  assert.equal(attempts![0]!.elapsed_ms, 1200);
+  assert.equal(attempts![1]!.verdict, '证据不足');
+  assert.equal(attempts![1]!.judge_status, 'skipped');
+
+  assert.equal(extractAttempts({}), null);
+  assert.equal(extractAttempts({ results: { results: 'bad' } }), null);
 });

@@ -10,8 +10,10 @@ export { VERDICT_TERMS };
 export type RuleGateInput = {
   run: { completed: boolean; verdict: string | null; error: string | null };
   goldVerdict?: string;
-  expectedScope?: { platform?: string; version?: string };
+  expectedScope?: { platform?: string; version?: string; platforms?: string[] };
   actualBinding: { platform: string | null; version: string | null };
+  /** 本遍成功绑定过的平台集合（harness 从终稿 steps 的 prepare_source 事件提取）。 */
+  actualBoundPlatforms?: string[];
 };
 
 export type RuleGate = {
@@ -40,6 +42,14 @@ export function evaluateRuleGate(input: RuleGateInput): RuleGate {
     }
     if (input.expectedScope.version !== undefined && input.actualBinding.version !== input.expectedScope.version) {
       diffs.push(`version 期望=${input.expectedScope.version} 实际=${input.actualBinding.version ?? '未绑定'}`);
+    }
+    // 多端对比题：成功绑定集合必须覆盖期望平台（绑定问题同归范围桶）。
+    if (input.expectedScope.platforms !== undefined) {
+      const bound = new Set(input.actualBoundPlatforms ?? []);
+      const missing = input.expectedScope.platforms.filter((platform) => !bound.has(platform));
+      if (missing.length > 0) {
+        diffs.push(`多端绑定缺失：期望=${input.expectedScope.platforms.join('/')} 成功绑定=${[...bound].sort().join('/') || '无'} 缺=${missing.join('/')}`);
+      }
     }
     if (diffs.length > 0) {
       scopeMismatch = true;

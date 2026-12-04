@@ -19,6 +19,7 @@ import type {
   EvalRunDetail,
   EvalRunRecord,
   RunAggregate,
+  RunAttempt,
   SkippedCase,
 } from './types';
 import { caseFormToEvalCase, formatElapsed, formatPercent, type CaseForm } from './utils';
@@ -33,9 +34,11 @@ const EMPTY_FORM: CaseForm = {
   question: '',
   platform: '',
   version: '',
+  platforms_text: '',
   verdict: '',
   root_cause: '',
   key_facts_text: '',
+  trace_text: '',
   evidence_valid_until: '',
 };
 
@@ -45,9 +48,11 @@ function caseToForm(item: EvalCaseItem): CaseForm {
     question: item.question,
     platform: item.expected_scope?.platform ?? '',
     version: item.expected_scope?.version ?? '',
+    platforms_text: item.expected_scope?.platforms?.join(' ') ?? '',
     verdict: item.gold.verdict ?? '',
     root_cause: item.gold.root_cause,
     key_facts_text: item.gold.key_facts.join('\n'),
+    trace_text: (item.gold.trace ?? []).join('\n'),
     evidence_valid_until: item.evidence_valid_until ?? '',
   };
 }
@@ -73,7 +78,7 @@ export function EvalLabPage() {
   const [runRepeat, setRunRepeat] = useState(10);
   // ---- 结果 ----
   const [runs, setRuns] = useState<EvalRunRecord[]>([]);
-  const [activeRun, setActiveRun] = useState<{ run: EvalRunDetail; aggregate: RunAggregate | null } | null>(null);
+  const [activeRun, setActiveRun] = useState<{ run: EvalRunDetail; aggregate: RunAggregate | null; attempts: RunAttempt[] | null } | null>(null);
   const [notice, setNotice] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
   const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -172,6 +177,45 @@ export function EvalLabPage() {
       await deleteCase(selectedFile, id);
       void loadCases(selectedFile);
       void loadDatasets();
+    } catch (error) {
+      showError(error);
+    }
+  };
+
+  // 「存为 gold.trace」：该遍成功步骤的工具序列写为题目的 gold.trace。
+  // 题目所在文件按 datasets 列表逐文件扫描定位（run 可能是全目录跑出来的）。
+  const saveTraceAsGold = async (caseId: string, steps: Array<{ tool: string; ok: boolean }>) => {
+    const trace = steps.filter((step) => step.ok).map((step) => step.tool);
+    if (trace.length === 0) {
+      setNotice({ kind: 'error', text: '该遍没有成功步骤，无可存链路。' });
+      return;
+    }
+    try {
+      let located: { file: string; item: EvalCaseItem } | null = null;
+      for (const dataset of datasets) {
+        const { cases: fileCases } = await fetchCases(dataset.file);
+        const found = fileCases.find((item) => item.id === caseId);
+        if (found) {
+          located = { file: dataset.file, item: found };
+          break;
+        }
+      }
+      if (!located) throw new Error(`题库中找不到题目 ${caseId}（可能已被删除）`);
+      const { item, file } = located;
+      await updateCase(file, item.id, {
+        id: item.id,
+        question: item.question,
+        ...(item.expected_scope ? { expected_scope: item.expected_scope } : {}),
+        gold: {
+          ...(item.gold.verdict ? { verdict: item.gold.verdict } : {}),
+          root_cause: item.gold.root_cause,
+          key_facts: item.gold.key_facts,
+          trace,
+        },
+        ...(item.evidence_valid_until ? { evidence_valid_until: item.evidence_valid_until } : {}),
+      });
+      setNotice({ kind: 'info', text: `已把该遍链路（${trace.length} 步）存为 ${caseId} 的 gold.trace（${file}）。` });
+      if (file === selectedFile) void loadCases(selectedFile);
     } catch (error) {
       showError(error);
     }
@@ -313,7 +357,13 @@ export function EvalLabPage() {
           </tbody>
         </table>
         {activeRun && activeRun.run.status !== 'running' && (
-          <RunResult detail={activeRun.run} aggregate={activeRun.aggregate} onClose={() => setActiveRun(null)} />
+          <RunResult
+            detail={activeRun.run}
+            aggregate={activeRun.aggregate}
+            attempts={activeRun.attempts}
+            onSaveTrace={(caseId, steps) => void saveTraceAsGold(caseId, steps)}
+            onClose={() => setActiveRun(null)}
+          />
         )}
       </section>
 
@@ -327,8 +377,10 @@ export function EvalLabPage() {
                 ['question', '题干（版本号写进题干）', 'textarea'],
                 ['platform', '平台（harmony/android/ios，可空）', 'input'],
                 ['version', '版本（如 7.106.0，可空）', 'input'],
+                ['platforms_text', '多端对比平台（空格/逗号分隔，如 harmony android ios，可空）', 'input'],
                 ['root_cause', 'gold 根因', 'textarea'],
                 ['key_facts_text', 'gold 关键事实（每行一条）', 'textarea'],
+                ['trace_text', 'gold 正确链路参考（每行一步，可空；可从 run 明细「存为 gold.trace」）', 'textarea'],
                 ['evidence_valid_until', '证据有效期（如 2026-03-01，可空）', 'input'],
               ] as Array<[keyof CaseForm, string, 'input' | 'textarea']>
             ).map(([field, label, kind]) => (
@@ -369,7 +421,26 @@ export function EvalLabPage() {
   );
 }
 
-function RunResult({ detail, aggregate, onClose }: { detail: EvalRunDetail; aggregate: RunAggregate | null; onClose: () => void }) {
+function RunResult({
+  detail,
+  aggregate,
+  attempts,
+  onSaveTrace,
+  onClose,
+}: {
+  detail: EvalRunDetail;
+  aggregate: RunAggregate | null;
+  attempts: RunAttempt[] | null;
+  onSaveTrace: (caseId: string, steps: Array<{ tool: string; ok: boolean }>) => void;
+  onClose: () => void;
+}) {
+  // 逐遍明细按题分组（报告顺序即执行顺序，组内保持）
+  const attemptsByCase = new Map<string, RunAttempt[]>();
+  for (const attempt of attempts ?? []) {
+    const bucket = attemptsByCase.get(attempt.case_id) ?? [];
+    bucket.push(attempt);
+    attemptsByCase.set(attempt.case_id, bucket);
+  }
   return (
     <div className="eval-lab-result">
       <div className="eval-lab-toolbar">
@@ -404,6 +475,42 @@ function RunResult({ detail, aggregate, onClose }: { detail: EvalRunDetail; aggr
               ))}
             </tbody>
           </table>
+          {attemptsByCase.size > 0 && (
+            <div className="eval-lab-attempts">
+              <h3>逐遍明细</h3>
+              {[...attemptsByCase.entries()].map(([caseId, caseAttempts]) => (
+                <details key={caseId}>
+                  <summary>
+                    <span className="mono">{caseId}</span>（{caseAttempts.filter((item) => item.success).length}/{caseAttempts.length} 成功）
+                  </summary>
+                  <table className="eval-lab-table">
+                    <thead>
+                      <tr><th>#</th><th>结果</th><th>判定</th><th>judge</th><th>耗时</th><th>链路</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                      {caseAttempts.map((attempt, index) => (
+                        <tr key={index}>
+                          <td>{index + 1}</td>
+                          <td>{attempt.success ? '成功' : '失败'}</td>
+                          <td>{attempt.verdict ?? '—'}</td>
+                          <td>{attempt.judge_status}</td>
+                          <td>{formatElapsed(attempt.elapsed_ms)}</td>
+                          <td className="eval-lab-trace">
+                            {attempt.steps.map((step) => `${step.tool}${step.ok ? '' : '✗'}`).join(' → ') || '—'}
+                          </td>
+                          <td>
+                            <button type="button" onClick={() => onSaveTrace(caseId, attempt.steps)}>
+                              存为 gold.trace
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </details>
+              ))}
+            </div>
+          )}
         </>
       ) : (
         <p className="eval-lab-hint">无聚合数据（报告缺失或 run 未产出）。</p>
