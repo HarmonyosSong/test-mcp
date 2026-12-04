@@ -16,8 +16,33 @@
 
 ```bash
 make agent-eval          # 全量：每题 10 遍
-EVAL_CONCURRENCY=2 make agent-eval   # 限并发（默认 4）
+EVAL_CONCURRENCY=2 make agent-eval   # 限并发（默认 4；注意 promptfoo 自身并发也是 4，往大调需两边一起）
 ```
+
+单题调试（`--filter` 是 generate-tests 的参数，不是 promptfoo 的——不要走 `npm run eval -- --filter`，参数会被传给 promptfoo 导致报错）：
+
+```bash
+cd eval
+npx tsx src/generate-tests.ts datasets/seed.yaml --filter <case-id>
+npx promptfoo eval -c promptfooconfig.yaml --repeat 10 --no-cache --output reports/latest.json
+```
+
+## 指标口径
+
+每遍 metadata（`reports/latest.json` 逐行可见）：
+
+- **成功率**：`run_completed && rule_passed && judge_status==='ok' && success`（judge_error 不计入成功）。
+- **幻觉率**：`unsupported_claims` 非空的遍占比；judge skipped（规则门槛未过）的遍不进幻觉分子。
+- **判定一致性**：`verdict` 与 gold.verdict 比对（gold 无 verdict 的题跳过比对）；`rule_failures` 带具体原因。
+- **范围归因**：`scope_mismatch`（expected_scope 与实际 binding 不符）单独统计，不算诊断失败。
+- **judge_error**：judge 两次解析失败或端点异常；该遍断言判 fail，统计时可按 `judge_status` 剔除。
+
+## 已知限制（v1）
+
+- **单轮问答**：不支持多轮追问场景。
+- **开发机运行**：依赖本机 mirror/知识库/log-mcp，非 CI 环境。
+- **协查不等 settle**：见终稿即收尾（spec §6.6 拍板）；协查结果后追加进会话，评测取终稿判定，不含协查结论。
+- **重复报告**：`reports/latest.json` 每次覆盖；A/B 对比用 `npx promptfoo view`（内部 db 留痕）。
 
 报告产物：`eval/reports/latest.json`（机器可读 + 每遍 metadata）、`eval/reports/traces/*.json`（每遍 trace 全量留档）；`npx promptfoo view` 起本地 HTML 查看器。
 

@@ -83,6 +83,19 @@ test('HTTP 500 → judge_error 且不发起重试', async () => {
   assert.equal(calls.length, 1);
 });
 
+test('HTTP 200 但 body 非 JSON（网关错误页）→ 按解析失败重试一次后记 judge_error', async () => {
+  // 网关抖动时真实存在 200+HTML 错误页；json() 异常不得穿透 judgeReport（上游 harness 无兜底）。
+  let calls = 0;
+  const fetcher = (async () => {
+    calls += 1;
+    return new Response('<html>Bad Gateway</html>', { status: 200 });
+  }) as unknown as typeof fetch;
+  const outcome = await judgeReport(INPUT, { ...DEPS, fetcher });
+  assert.equal(outcome.status, 'judge_error');
+  assert.equal(calls, 2);
+  assert.ok(outcome.status === 'judge_error' && outcome.error.includes('不可解析'));
+});
+
 test('提示词含幻觉口径与步骤摘要红旗指引', () => {
   const prompt = buildJudgePrompt({
     ...INPUT,

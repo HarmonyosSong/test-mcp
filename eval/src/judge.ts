@@ -131,8 +131,15 @@ export async function judgeReport(input: JudgeInput, deps: JudgeDeps): Promise<J
       // HTTP 错误不重试：重试打不动限流/故障，反而放大耗时。
       return { status: 'judge_error', error: `judge 端点 HTTP ${response.status}` };
     }
-    const payload = (await response.json()) as ChatCompletion;
-    const content = payload.choices?.[0]?.message?.content ?? '';
+    // body 级垃圾（网关抖动时 200+HTML 错误页真实存在）与 content 级垃圾同路径：
+    // 计入解析失败重试，异常不得穿透（上游 harness 的 judge 调用在 try 外）。
+    let payload: ChatCompletion | null = null;
+    try {
+      payload = (await response.json()) as ChatCompletion;
+    } catch {
+      payload = null;
+    }
+    const content = payload?.choices?.[0]?.message?.content ?? '';
     const parsed = extractJson(content);
     const validated = parsed === null ? null : JudgeResultSchema.safeParse(parsed);
     if (validated?.success) {

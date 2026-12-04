@@ -263,3 +263,70 @@ test('runSingleDiagnosis：RUN_ERROR 时该遍记 failed 不抛出，judge skipp
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test('runSingleDiagnosis：mkdtemp 失败时不抛出、不泄漏信号量 permit', async () => {
+  // mkdtemp 在 acquire 之后、try 之内：失败也必须走 catch→finally（release 必达），
+  // 否则 permit 泄漏，累计 maxConcurrency 次后整套评测死锁。
+  const directory = await mkdtemp(join(tmpdir(), 'eval-harness-'));
+  const semaphore = createSemaphore(1);
+  const evalCase: EvalCase = { id: 'case-a', question: '问题', gold: { root_cause: '根因', key_facts: [] } };
+  try {
+    const result = await runSingleDiagnosis(evalCase, {
+      config: { publicBaseUrl: 'http://localhost' } as RuntimeConfig,
+      judge: { baseUrl: 'https://judge.test', apiKey: 'k' },
+      semaphore,
+      tracesDir: directory,
+      graceMs: 0,
+      mkdtempFn: async () => { throw new Error('ENOSPC: no space on device'); },
+    }, async () => { throw new Error('不应到达 appFactory'); });
+    assert.equal(result.completed, false);
+    assert.ok(result.error?.includes('ENOSPC'), `error=${result.error}`);
+    // permit 未泄漏：立刻能再 acquire（泄漏则这里永久挂起）
+    const reacquired = await Promise.race([
+      semaphore.acquire().then(() => true),
+      new Promise((resolve) => setTimeout(() => resolve(false), 500)),
+    ]);
+    assert.equal(reacquired, true);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('runSingleDiagnosis：RUN_FINISHED 后流保持开启（等协查 settle）也立即收尾', async () => {
+  // runtime 在 RUN_FINISHED 后若协查在途会保持流开启最长 660s——增量读见终态事件即 cancel，
+  // 不得 text() 全量读到流关闭（spec §6.6 拍板：不等 settle）。
+  const directory = await mkdtemp(join(tmpdir(), 'eval-harness-'));
+  const evalCase: EvalCase = { id: 'case-a', question: '问题', gold: { root_cause: '根因', key_facts: [] } };
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const encode = (text: string) => controller.enqueue(new TextEncoder().encode(text));
+      encode('event: RUN_STARTED\ndata: {"type":"RUN_STARTED","run_id":"r1"}\n\n');
+      encode('event: RUN_FINISHED\ndata: {"type":"RUN_FINISHED","conversation_id":"conv-1"}\n\n');
+      // 故意不关闭：模拟等协查 settle 的挂起流。
+    },
+  });
+  const stubApp = {
+    app: {
+      request: async (url: string) => url.endsWith('/messages')
+        ? new Response(stream)
+        : new Response(JSON.stringify({ id: 'conv-1' }), { status: 200 }),
+    },
+    store: { close: async () => {}, getConversation: async () => fixtureConversation() },
+  };
+  try {
+    const started = Date.now();
+    const result = await runSingleDiagnosis(evalCase, {
+      config: { publicBaseUrl: 'http://localhost' } as RuntimeConfig,
+      // judge 会被调用：fetcher 抛错 → judge_error 收敛，不影响本测试主旨（不挂起）。
+      judge: { baseUrl: 'https://judge.test', apiKey: 'k', fetcher: (async () => { throw new Error('judge 不可达'); }) as unknown as typeof fetch },
+      semaphore: createSemaphore(1),
+      tracesDir: directory,
+      graceMs: 0,
+    }, async () => stubApp as never);
+    // text() 全量读会挂到 RUN_TIMEOUT（15min）；增量读秒级收尾。
+    assert.ok(Date.now() - started < 10_000, `耗时 ${Date.now() - started}ms`);
+    assert.equal(result.completed, true);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

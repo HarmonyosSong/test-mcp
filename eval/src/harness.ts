@@ -66,6 +66,46 @@ export function parseSseEvents(raw: string): Array<{ event: string; data: Record
   return events;
 }
 
+export type SseEvent = { event: string; data: Record<string, unknown> };
+
+const TERMINAL_EVENTS = new Set(['RUN_FINISHED', 'RUN_ERROR']);
+
+/**
+ * 增量读 SSE：见到终态事件（RUN_FINISHED/RUN_ERROR）即 cancel 流返回，不等流自然关闭——
+ * runtime 在 RUN_FINISHED 后若协查在途会保持流开启等 settle（最长 660s），
+ * text() 全量读会把每个协查遍的墙钟拖到 settle（spec §6.6 拍板：不等 settle）。
+ * 流中途断开（无终态事件）也照常返回已收事件，由调用方判「缺少终态」。
+ */
+export async function readSseUntilTerminal(response: Response): Promise<SseEvent[]> {
+  if (!response.body) return parseSseEvents(await response.text());
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  const events: SseEvent[] = [];
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let boundary = buffer.indexOf('\n\n');
+      while (boundary >= 0) {
+        const block = buffer.slice(0, boundary);
+        buffer = buffer.slice(boundary + 2);
+        const parsed = parseSseEvents(`${block}\n\n`);
+        events.push(...parsed);
+        if (parsed.some((item) => TERMINAL_EVENTS.has(item.event))) {
+          await reader.cancel().catch(() => undefined);
+          return events;
+        }
+        boundary = buffer.indexOf('\n\n');
+      }
+    }
+    return events;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 /** 覆盖且仅覆盖会话态目录；快照/mirrorDir/modelConfigFile 共享（spec §6.2 隔离边界拍板）。 */
 export function buildRunConfig(base: RuntimeConfig, scratch: string): RuntimeConfig {
   const dataDir = join(scratch, 'data');
@@ -169,6 +209,8 @@ export type HarnessEnv = {
   tracesDir: string;
   /** 终稿后清理 scratch 前的宽限（协查 settle 等后台写收尾）；默认 3000ms，测试传 0。 */
   graceMs?: number;
+  /** mkdtemp 注入点（测试模拟 ENOSPC 等失败）；默认 node:fs/promises 的 mkdtemp。 */
+  mkdtempFn?: (prefix: string) => Promise<string>;
 };
 
 export type AppFactory = (config: RuntimeConfig) => Promise<Pick<RuntimeApp, 'app' | 'store'>>;
@@ -197,10 +239,13 @@ export async function runSingleDiagnosis(
 ): Promise<RunOutcome & { metadata: EvalMetadata }> {
   const started = Date.now();
   const release = await env.semaphore.acquire();
-  const scratch = await mkdtemp(join(tmpdir(), 'agent-eval-'));
+  // mkdtemp 也在 try 内：失败走 catch→finally（release 必达），否则 permit 泄漏、
+  // 累计 maxConcurrency 次后整套评测死锁；且不抛出是硬契约（单遍失败不拖垮整套）。
+  let scratch: string | null = null;
   let conversation: ConversationRecord | null = null;
   let failure: string | null = null;
   try {
+    scratch = await (env.mkdtempFn ?? mkdtemp)(join(tmpdir(), 'agent-eval-'));
     const config = buildRunConfig(env.config, scratch);
     const runtime = await appFactory(config);
     try {
@@ -222,7 +267,8 @@ export async function runSingleDiagnosis(
         body: JSON.stringify({ content: evalCase.question }),
         signal: AbortSignal.timeout(RUN_TIMEOUT_MS),
       });
-      const events = parseSseEvents(await messageResponse.text());
+      // 增量读：见终态事件即停（RUN_FINISHED 后 runtime 可能保持流等协查 settle，最长 660s）。
+      const events = await readSseUntilTerminal(messageResponse);
       const errorEvent = events.find((item) => item.event === 'RUN_ERROR');
       if (errorEvent) throw new Error(`诊断轮失败：${String(errorEvent.data.error ?? '未知错误')}`);
       if (!events.some((item) => item.event === 'RUN_FINISHED')) {
@@ -237,7 +283,7 @@ export async function runSingleDiagnosis(
   } finally {
     const graceMs = env.graceMs ?? 3000;
     if (graceMs > 0) await new Promise((resolveGrace) => setTimeout(resolveGrace, graceMs));
-    await rm(scratch, { recursive: true, force: true }).catch(() => undefined);
+    if (scratch) await rm(scratch, { recursive: true, force: true }).catch(() => undefined);
     release();
   }
 
