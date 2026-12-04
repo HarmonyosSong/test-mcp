@@ -425,7 +425,7 @@ export function EvalLabPage() {
               </select>
             </label>
             <label className="eval-lab-field">
-              或从 trace 文件提取链路（eval/reports/traces/*.json，纯前端解析）
+              或从 trace 文件提取链路（reports/traces 留档 或 AI 调试面板「导出 JSON」，纯前端解析）
               <input type="file" accept=".json,application/json" onChange={(event) => void importTraceFile(event)} />
             </label>
             <div className="eval-lab-dialog-actions">

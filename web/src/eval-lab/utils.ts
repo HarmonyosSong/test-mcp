@@ -67,8 +67,8 @@ export function formatElapsed(ms: number): string {
   return `${minutes}分${Math.round(seconds % 60)}秒`;
 }
 
-/** 步骤参数白名单：只挑对链路判别有用的键（三端题要能区分 prepare_source 各自绑的哪端）。 */
-const TRACE_ARG_KEYS = ['platform', 'version', 'path', 'query', 'target'];
+/** 步骤参数白名单：只挑对链路判别有用的键（三端题要能区分 prepare_source 各自绑的哪端、读的哪个文件）。 */
+const TRACE_ARG_KEYS = ['platform', 'version', 'path', 'relative_path', 'query', 'target', 'class_name', 'name', 'search', 'pattern'];
 
 /** 单步格式化：tool(k=v …)；参数摘要被 500 字符截断/无白名单键时退回裸工具名。 */
 function formatTraceStep(step: { tool?: string; arguments_summary?: string | null }): string {
@@ -77,7 +77,8 @@ function formatTraceStep(step: { tool?: string; arguments_summary?: string | nul
   if (!raw) return tool;
   try {
     const args = JSON.parse(raw) as Record<string, unknown>;
-    const pairs = TRACE_ARG_KEYS.filter((key) => typeof args[key] === 'string' && args[key])
+    // 字符串 'null' 是模型误传（真实导出里出现过 {"class_name":"null"}），当空值过滤
+    const pairs = TRACE_ARG_KEYS.filter((key) => typeof args[key] === 'string' && args[key] && args[key] !== 'null')
       .map((key) => `${key}=${String(args[key])}`);
     return pairs.length > 0 ? `${tool}(${pairs.join(' ')})` : tool;
   } catch {
@@ -85,10 +86,44 @@ function formatTraceStep(step: { tool?: string; arguments_summary?: string | nul
   }
 }
 
+/** AI 调试面板导出 JSON（AiTracePanel 整包下载）的条目形态：{summary, detail} 数组，detail 为模型轮 trace 或时间线事件。 */
+type AiExportEntry = {
+  summary?: { ts?: string };
+  detail?: {
+    entry_type?: string;
+    steps?: Array<{ step_index?: number; tools?: Array<{ name?: string; success?: boolean | null; input_preview?: string }> }>;
+    orphan_tools?: Array<{ name?: string; success?: boolean | null; input_preview?: string }>;
+  };
+};
+
+/** AI 导出格式提取：过滤编排事件条目，轮次倒序→正序，多轮插分隔行；失败工具（success===false）剔除，孤儿工具附该轮末尾。 */
+function extractFromAiExport(entries: AiExportEntry[]): string[] {
+  const traceEntries = entries
+    .filter((entry) => entry.detail && entry.detail.entry_type !== 'event')
+    .reverse();
+  const lines: string[] = [];
+  traceEntries.forEach((entry, roundIndex) => {
+    if (traceEntries.length > 1) lines.push(`【第 ${roundIndex + 1} 轮】`);
+    const steps = Array.isArray(entry.detail?.steps) ? [...entry.detail.steps] : [];
+    steps.sort((a, b) => (a.step_index ?? 0) - (b.step_index ?? 0));
+    const tools = [
+      ...steps.flatMap((step) => step.tools ?? []),
+      ...(entry.detail?.orphan_tools ?? []),
+    ];
+    for (const tool of tools) {
+      if (tool.success === false) continue;
+      lines.push(formatTraceStep({ tool: tool.name, arguments_summary: tool.input_preview ?? null }));
+    }
+  });
+  if (lines.length === 0) throw new Error('导出里没有成功的工具调用步骤');
+  return lines;
+}
+
 /**
- * 从评测 trace 留档 JSON（eval/reports/traces/*.json）提取正确链路步骤（gold.trace 用）。
- * 终稿口径与 eval harness finalAssistantOf 一致：最后一条非 streaming、非【服务端协查结果】的 assistant 消息；
- * 只取 status==='completed' 的步骤。文件不出浏览器（纯前端解析）。
+ * 提取正确链路步骤（gold.trace 用），支持两种文件：
+ * 1. 评测留档（eval/reports/traces/*.json）：{case_id, conversation, outcome}——终稿口径同 harness（排除协查消息）；
+ * 2. AI 调试面板导出 JSON（AiTracePanel 整包下载）：{summary, detail} 数组。
+ * 只取成功步骤。文件不出浏览器（纯前端解析）。
  */
 export function extractTraceFromTraceJson(jsonText: string): string[] {
   let parsed: unknown;
@@ -97,8 +132,11 @@ export function extractTraceFromTraceJson(jsonText: string): string[] {
   } catch {
     throw new Error('文件不是合法 JSON');
   }
+  if (Array.isArray(parsed)) return extractFromAiExport(parsed as AiExportEntry[]);
   const messages = (parsed as { conversation?: { messages?: unknown } })?.conversation?.messages;
-  if (!Array.isArray(messages)) throw new Error('trace 文件缺少 conversation.messages（是 eval/reports/traces/ 下的留档吗？）');
+  if (!Array.isArray(messages)) {
+    throw new Error('无法识别的结构——支持的格式：eval/reports/traces/ 评测留档、AI 调试面板「导出 JSON」');
+  }
   const finalAssistant = [...messages].reverse().find((message) => {
     const item = message as { role?: string; status?: string; content?: string };
     return item.role === 'assistant' && item.status !== 'streaming' && !(item.content ?? '').startsWith('【服务端协查结果】');

@@ -130,3 +130,68 @@ test('extractTraceFromTraceJson：坏 JSON / 无终稿 / 无成功步骤分别�
     /没有成功的工具调用/,
   );
 });
+
+test('extractTraceFromTraceJson：AI 调试面板导出格式——倒序轮次转正序、event 条目排除、失败工具过滤、孤儿工具带上', () => {
+  const aiExport = JSON.stringify([
+    // 导出入口按时间倒序：最新一轮在前
+    {
+      summary: { ts: '2026-12-04T10:05:00Z', trace_id: 't2' },
+      detail: {
+        trace_id: 't2',
+        steps: [
+          { step_index: 2, tools: [{ name: 'read_project_file', success: true, input_preview: '{"path":"src/b.ts","target":"compare"}' }] },
+          { step_index: 1, tools: [{ name: 'prepare_source', success: true, input_preview: '{"platform":"ios"}' }] },
+        ],
+      },
+    },
+    {
+      summary: { ts: '2026-12-04T10:00:00Z', trace_id: 't1' },
+      detail: {
+        trace_id: 't1',
+        steps: [
+          { step_index: 1, tools: [
+            { name: 'prepare_source', success: true, input_preview: '{"platform":"android"}' },
+            { name: 'search_project_text', success: false, input_preview: '{"query":"TokenRefresher"}' },
+          ] },
+        ],
+        orphan_tools: [{ name: 'query_logs', success: null, input_preview: '{"limit":5}' }],
+      },
+    },
+    { summary: { ts: '2026-12-04T10:06:00Z', trace_id: 'e1' }, detail: { entry_type: 'event', kind: 'compass_followup_sent' } },
+  ]);
+  assert.deepEqual(extractTraceFromTraceJson(aiExport), [
+    '【第 1 轮】',
+    'prepare_source(platform=android)',
+    'query_logs',
+    '【第 2 轮】',
+    'prepare_source(platform=ios)',
+    'read_project_file(path=src/b.ts target=compare)',
+  ]);
+});
+
+test('extractTraceFromTraceJson：无法识别的结构 → 报支持的两种格式', () => {
+  assert.throws(() => extractTraceFromTraceJson('{"foo":1}'), /支持的格式/);
+});
+
+test('extractTraceFromTraceJson：真实导出格式的参数键（relative_path/class_name/name）与字符串 "null" 过滤', () => {
+  const aiExport = JSON.stringify([
+    {
+      summary: { ts: '2026-11-27T02:31:46Z', trace_id: 't1', entry_type: 'trace' },
+      detail: {
+        trace_id: 't1',
+        steps: [
+          { step_index: 0, tools: [
+            { name: 'load_skill', success: true, input_preview: '{"name":"query-platform-logs"}' },
+            { name: 'read_project_file', success: true, input_preview: '{"relative_path":"app/build.gradle","start_line":455,"target":"incident"}' },
+            { name: 'decompile_binary', success: true, input_preview: '{"class_name":"null","search":"cmb.pb"}' },
+          ] },
+        ],
+      },
+    },
+  ]);
+  assert.deepEqual(extractTraceFromTraceJson(aiExport), [
+    'load_skill(name=query-platform-logs)',
+    'read_project_file(relative_path=app/build.gradle target=incident)',
+    'decompile_binary(search=cmb.pb)',
+  ]);
+});
