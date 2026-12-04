@@ -246,3 +246,20 @@ git commit -m "docs(eval): 评测实验室 Web 入口说明"
 ```
 
 - [ ] **Step 5: 收尾**——`cd runtime && npm test && npx tsc -p tsconfig.json --noEmit` 终验；review-package 整支 fresh reviewer；修复 Critical/Important；最终消息列全部 Ruling 与 Deferred minors；**不 push**（等用户开测拍板）。
+
+---
+
+## 终审结果（2026-12-04，fresh opus reviewer，range 181e455..e9259fc）
+
+Critical×1 / Important×4 已全部修复（d20f98e）：defaultKill 双重取负（真进程组测试+真机 cancel 冒烟零残留）、finalize await 竞态、损坏文件防静默覆盖、tmp 文件去 .yaml 后缀。全部 RED→GREEN，runtime 617/617、eval 39/39、web 31/31，三包 tsc 干净。
+
+**Ruling**：幻觉率分母=judge_status==='ok' 的遍（无测量的遍不稀释指标），README/本文档口径已对齐代码（原表述「不进分子」作废）。
+
+**Deferred minors**（未修，后续按需捡）：
+1. POST 到不存在的题库文件会隐式新建（spec 裁决文件级新建走 git，实现未拦）
+2. eval/package.json CLI 仍写 reports/latest.json（spec 要求 runId.json；README 已注明现状）
+3. 结果页未展示题库文件 mtime（spec §错误与边界）
+4. 计划写明「写后重读验证」，实现以「写前校验序列化产物」替代（原子 rename 下风险极低）
+5. runs.json 解析失败被静默吞（历史丢失+对账失效无告警）
+6. logTails 跨 run 常驻内存无 TTL（每 run ≤200 行）
+7. 既有题手工改坏（schema 层）时 ZodError 透出 500，且该文件无法经 UI 修复
