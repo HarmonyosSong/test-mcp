@@ -1,0 +1,103 @@
+/**
+ * promptfoo 报告 → 聚合指标（纯函数）。
+ * 口径与 eval/README「指标口径」一致：
+ * - success：run_completed && rule_passed && judge_status==='ok' && success；
+ * - 幻觉：judge_status==='ok' 的遍进分母，unsupported_claims 非空进分子（judge skipped/error 不算）；
+ * - verdict 分布只计非空 verdict；scope_mismatch 单独计数。
+ */
+
+export type CaseAggregate = {
+  case_id: string;
+  runs: number;
+  success: number;
+  hallucination: number;
+  verdicts: Record<string, number>;
+  avg_elapsed_ms: number;
+  avg_tokens: number;
+};
+
+export type RunAggregate = {
+  total_cases: number;
+  total_runs: number;
+  success_rate: number;
+  hallucination_rate: number;
+  verdict_dist: Record<string, number>;
+  scope_mismatch: number;
+  cases: CaseAggregate[];
+};
+
+type RowMetadata = {
+  run_completed?: unknown;
+  rule_passed?: unknown;
+  judge_status?: unknown;
+  success?: unknown;
+  unsupported_claims?: unknown;
+  verdict?: unknown;
+  scope_mismatch?: unknown;
+  tokens?: unknown;
+  elapsed_ms?: unknown;
+};
+
+export function aggregateReport(reportJson: unknown): RunAggregate | null {
+  const rows = (reportJson as { results?: { results?: unknown } } | null)?.results?.results;
+  if (!Array.isArray(rows) || rows.length === 0) return null;
+
+  let successCount = 0;
+  let hallucinationDenom = 0;
+  let hallucinationCount = 0;
+  let scopeMismatch = 0;
+  const verdictDist: Record<string, number> = {};
+  const byCase = new Map<string, {
+    runs: number; success: number; hallucination: number;
+    verdicts: Record<string, number>; elapsedSum: number; tokensSum: number;
+  }>();
+
+  for (const row of rows) {
+    const meta = ((row as { response?: { metadata?: RowMetadata } })?.response?.metadata ?? {}) as RowMetadata;
+    const caseId = String((row as { vars?: { case_id?: unknown } })?.vars?.case_id ?? 'unknown');
+    const success = meta.run_completed === true && meta.rule_passed === true
+      && meta.judge_status === 'ok' && meta.success === true;
+    const judgeable = meta.judge_status === 'ok';
+    const hallucinated = judgeable && Array.isArray(meta.unsupported_claims) && meta.unsupported_claims.length > 0;
+    const verdict = typeof meta.verdict === 'string' && meta.verdict ? meta.verdict : null;
+    const tokens = meta.tokens && typeof meta.tokens === 'object'
+      ? (Number((meta.tokens as { input?: unknown }).input ?? 0) + Number((meta.tokens as { output?: unknown }).output ?? 0))
+      : 0;
+    const elapsed = Number(meta.elapsed_ms ?? 0);
+
+    if (success) successCount += 1;
+    if (judgeable) hallucinationDenom += 1;
+    if (hallucinated) hallucinationCount += 1;
+    if (meta.scope_mismatch === true) scopeMismatch += 1;
+    if (verdict) verdictDist[verdict] = (verdictDist[verdict] ?? 0) + 1;
+
+    const bucket = byCase.get(caseId) ?? { runs: 0, success: 0, hallucination: 0, verdicts: {}, elapsedSum: 0, tokensSum: 0 };
+    bucket.runs += 1;
+    if (success) bucket.success += 1;
+    if (hallucinated) bucket.hallucination += 1;
+    if (verdict) bucket.verdicts[verdict] = (bucket.verdicts[verdict] ?? 0) + 1;
+    bucket.elapsedSum += elapsed;
+    bucket.tokensSum += tokens;
+    byCase.set(caseId, bucket);
+  }
+
+  const cases: CaseAggregate[] = [...byCase.entries()].map(([case_id, bucket]) => ({
+    case_id,
+    runs: bucket.runs,
+    success: bucket.success,
+    hallucination: bucket.hallucination,
+    verdicts: bucket.verdicts,
+    avg_elapsed_ms: Math.round(bucket.elapsedSum / bucket.runs),
+    avg_tokens: Math.round(bucket.tokensSum / bucket.runs),
+  }));
+
+  return {
+    total_cases: byCase.size,
+    total_runs: rows.length,
+    success_rate: successCount / rows.length,
+    hallucination_rate: hallucinationDenom > 0 ? hallucinationCount / hallucinationDenom : 0,
+    verdict_dist: verdictDist,
+    scope_mismatch: scopeMismatch,
+    cases,
+  };
+}

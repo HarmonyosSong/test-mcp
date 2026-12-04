@@ -20,7 +20,7 @@ import {
   createBugEvaluationModule,
   type BugEvaluationModule,
 } from './bug-evaluation/index.js';
-import { EVAL_LAB_API_MOUNT, createEvalLabModule } from './eval-lab/index.js';
+import { EVAL_LAB_API_MOUNT, createEvalLabModule, type EvalLabModule } from './eval-lab/index.js';
 import { RepositoryCapability, SnapshotNotReadyError } from './capabilities/repository.js';
 import { CapabilityMcp } from './capabilities/mcp.js';
 import { loadCodeIndexScopeSummary } from './capabilities/code-index-scope.js';
@@ -84,6 +84,7 @@ export interface RuntimeApp {
   yachChannel: YachChannel | null;
   usageModule: UsageModule;
   bugEvaluationModule: BugEvaluationModule;
+  evalLabModule: EvalLabModule;
 }
 
 export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeApp> {
@@ -537,6 +538,7 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
       yachChannel,
       usageModule,
       bugEvaluationModule,
+      evalLabModule,
     };
   } catch (error) {
     await Promise.allSettled([

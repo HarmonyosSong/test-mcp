@@ -1,4 +1,8 @@
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+
 import { Hono } from 'hono';
+import { z } from 'zod';
 
 import { EvalCaseSchema } from './dataset.js';
 
@@ -11,11 +15,23 @@ import {
   readCases,
   upsertCase,
 } from './dataset-store.js';
+import { aggregateReport } from './report.js';
+import type { RunManager } from './run-manager.js';
 
-/** eval-lab 题库 CRUD 路由（挂载于 EVAL_LAB_API_MOUNT=/api/eval-lab）。 */
-export function createEvalLabRoutes(options: { datasetsDir: string }): Hono {
+const StartRunSchema = z.object({
+  // 相对 eval/ 的数据集路径（文件或目录），缺省整个 datasets/ 目录。
+  dataset: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._/-]*$/, '非法数据集路径')
+    .refine((value) => !value.includes('..'), '数据集路径不允许 ..')
+    .default('datasets'),
+  case_id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, '非法题 id').nullish(),
+  repeat: z.number().int().min(1).max(50).default(10),
+});
+
+/** eval-lab 路由（挂载于 EVAL_LAB_API_MOUNT=/api/eval-lab）：题库 CRUD + 评测 run 管理。 */
+export function createEvalLabRoutes(options: { datasetsDir: string; evalDir: string; runManager: RunManager }): Hono {
   const routes = new Hono();
   const dir = options.datasetsDir;
+  const runManager = options.runManager;
 
   const toResponse = (context: { json: (body: unknown, status?: number) => Response }, error: unknown): Response => {
     if (error instanceof EvalLabBadRequestError) return context.json({ error: error.message }, 400);
@@ -73,6 +89,49 @@ export function createEvalLabRoutes(options: { datasetsDir: string }): Hono {
     try {
       await deleteCase(dir, context.req.param('file'), context.req.param('id'));
       return context.json({ ok: true });
+    } catch (error) {
+      return toResponse(context, error);
+    }
+  });
+
+  routes.post('/runs', async (context) => {
+    try {
+      const body: unknown = await context.req.json().catch(() => ({}));
+      const parsed = StartRunSchema.safeParse(body ?? {});
+      if (!parsed.success) {
+        return context.json({ error: `参数校验失败：${parsed.error.issues.map((issue) => issue.message).join('；')}` }, 400);
+      }
+      const run = await runManager.start({
+        dataset: parsed.data.dataset,
+        caseId: parsed.data.case_id ?? null,
+        repeat: parsed.data.repeat,
+      });
+      return context.json({ run }, 201);
+    } catch (error) {
+      return toResponse(context, error);
+    }
+  });
+
+  routes.get('/runs', (context) => context.json({ runs: runManager.list() }));
+
+  routes.get('/runs/:id', async (context) => {
+    const run = runManager.get(context.req.param('id'));
+    if (!run) return context.json({ error: 'run 不存在' }, 404);
+    // 报告聚合：报告缺失/损坏 → aggregate 为 null，不影响 run 记录本身。
+    let aggregate: ReturnType<typeof aggregateReport> = null;
+    if (run.report_path) {
+      try {
+        aggregate = aggregateReport(JSON.parse(await readFile(resolve(options.evalDir, run.report_path), 'utf8')));
+      } catch {
+        aggregate = null;
+      }
+    }
+    return context.json({ run, aggregate });
+  });
+
+  routes.post('/runs/:id/cancel', (context) => {
+    try {
+      return context.json({ run: runManager.cancel(context.req.param('id')) });
     } catch (error) {
       return toResponse(context, error);
     }

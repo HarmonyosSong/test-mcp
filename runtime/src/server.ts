@@ -8,7 +8,7 @@ import { integrationInfo } from './observability/integration-log.js';
 import { drainHttpServer } from './shutdown.js';
 
 const config = loadRuntimeConfig();
-const { app, mastra, store, capabilities, yachChannel, usageModule } = await createRuntimeApp(config);
+const { app, mastra, store, capabilities, yachChannel, usageModule, evalLabModule } = await createRuntimeApp(config);
 
 // 重启后在途协查对账：sent 超阈值失联转 expired + 会话内补说明。
 // 必须早于 yachChannel.start() 完成（其启动补通知扫 expired 发群），故 await 而非 GC 式
@@ -70,6 +70,10 @@ const server = serve({ fetch: app.fetch, hostname: config.host, port: config.por
     console.log('Yach digital-partner IM channel started');
   }
   usageModule.start();
+  // 评测实验室：启动对账在途 run（孤儿补杀 + interrupted），参照 repairInterruptedConversations 模式。
+  evalLabModule.runManager.reconcileOnBoot().catch((error) => {
+    console.error('eval-lab 启动对账失败', error);
+  });
 });
 
 let shutdownPromise: Promise<void> | undefined;
@@ -77,6 +81,7 @@ const shutdown = () => {
   shutdownPromise ??= drainHttpServer(server, async () => {
     const results = await Promise.allSettled([
       Promise.resolve().then(() => usageModule.close()),
+      Promise.resolve().then(() => evalLabModule.runManager.shutdown()),
       Promise.resolve().then(() => yachChannel?.close()),
       Promise.resolve().then(() => store.close()),
       Promise.resolve().then(() => capabilities.close()),

@@ -1,0 +1,166 @@
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+
+import { createRunManager, type ChildProcessLike, type SpawnContext } from '../src/eval-lab/run-manager.js';
+
+/** eval-lab run 管理（Task 3）：spawn 管线、单 run 互斥、取消、PID 对账、runs.json 持久化。 */
+
+/** 假子进程：EventEmitter 承载 exit/error；stdout/stderr 也是 EventEmitter（data 事件）。 */
+class FakeChild extends EventEmitter {
+  pid = 4321;
+  stdout = new EventEmitter();
+  stderr = new EventEmitter();
+  killedWith: Array<string | number> = [];
+  kill(signal?: string | number): boolean {
+    this.killedWith.push(signal ?? 'SIGTERM');
+    return true;
+  }
+}
+
+type FakeSpawn = {
+  calls: Array<{ command: string; args: string[]; context: SpawnContext }>;
+  children: FakeChild[];
+  spawn: (command: string, args: string[], context: SpawnContext) => ChildProcessLike;
+};
+
+function fakeSpawn(): FakeSpawn {
+  const calls: FakeSpawn['calls'] = [];
+  const children: FakeChild[] = [];
+  return {
+    calls,
+    children,
+    spawn: (command, args, context) => {
+      calls.push({ command, args, context });
+      const child = new FakeChild();
+      children.push(child);
+      return child;
+    },
+  };
+}
+
+async function setup(overrides: {
+  killFn?: (pid: number) => void;
+  probeFn?: (pid: number) => boolean;
+} = {}) {
+  const dir = await mkdtemp(join(tmpdir(), 'eval-lab-runs-'));
+  const spawn = fakeSpawn();
+  const kills: number[] = [];
+  const manager = createRunManager({
+    evalDir: dir,
+    runsFile: join(dir, 'reports', 'runs.json'),
+    spawnFn: spawn.spawn,
+    killFn: (pid) => kills.push(pid),
+    probeFn: overrides.probeFn ?? (() => false),
+    ...overrides,
+  });
+  return { dir, manager, spawn, kills };
+}
+
+test('start→running，互斥冲突 409 语义；子进程 exit 0 → done 且 runs.json 落盘', async () => {
+  const { dir, manager, spawn } = await setup();
+  try {
+    const run = await manager.start({ dataset: 'datasets', caseId: null, repeat: 10 });
+    assert.equal(run.status, 'running');
+    assert.equal(run.pid, 4321);
+    assert.match(run.report_path ?? '', /reports\/run-.*\.json/);
+    // spawn 以 sh -c 串 generate-tests + promptfoo，cwd=evalDir
+    assert.equal(spawn.calls.length, 1);
+    assert.equal(spawn.calls[0]!.command, 'sh');
+    assert.match(spawn.calls[0]!.args[1] ?? '', /generate-tests\.ts 'datasets'/);
+    assert.match(spawn.calls[0]!.args[1] ?? '', /--repeat 10 --no-cache/);
+    assert.equal(spawn.calls[0]!.context.cwd, dir);
+
+    await assert.rejects(() => manager.start({ dataset: 'datasets', caseId: null, repeat: 10 }), /在跑/);
+
+    spawn.children[0]!.emit('exit', 0);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const after = manager.get(run.id);
+    assert.equal(after?.status, 'done');
+    assert.ok(after?.ended_at);
+
+    const persisted = JSON.parse(await readFile(manager.runsFilePath, 'utf8')) as Array<{ id: string; status: string }>;
+    assert.deepEqual(persisted.map((item) => [item.id, item.status]), [[run.id, 'done']]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('cancel：杀进程组、状态 cancelled、互斥释放可再起', async () => {
+  const { dir, manager, spawn, kills } = await setup();
+  try {
+    const run = await manager.start({ dataset: 'datasets', caseId: 'case-a', repeat: 5 });
+    const cancelled = manager.cancel(run.id);
+    assert.equal(cancelled.status, 'cancelled');
+    assert.deepEqual(kills, [-4321]);
+    // exit 事件迟到也不改 cancelled 终态
+    spawn.children[0]!.emit('exit', null, 'SIGTERM');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(manager.get(run.id)?.status, 'cancelled');
+    // 互斥已释放
+    const next = await manager.start({ dataset: 'datasets', caseId: null, repeat: 1 });
+    assert.equal(next.status, 'running');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('重启对账：running 记录 PID 活→补杀+interrupted；PID 死→直接 interrupted', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'eval-lab-runs-'));
+  try {
+    const runsFile = join(dir, 'reports', 'runs.json');
+    await mkdir(join(dir, 'reports'), { recursive: true });
+    await writeFile(runsFile, JSON.stringify([
+      { id: 'run-alive', status: 'running', dataset: 'datasets', case_id: null, repeat: 10, started_at: '2026-12-04T00:00:00Z', ended_at: null, pid: 555, report_path: 'reports/run-alive.json', error: null },
+      { id: 'run-dead', status: 'running', dataset: 'datasets', case_id: null, repeat: 10, started_at: '2026-12-04T00:01:00Z', ended_at: null, pid: 666, report_path: 'reports/run-dead.json', error: null },
+    ]));
+    const kills: number[] = [];
+    const manager = createRunManager({
+      evalDir: dir,
+      runsFile,
+      spawnFn: fakeSpawn().spawn,
+      killFn: (pid) => kills.push(pid),
+      probeFn: (pid) => pid === 555,
+    });
+    await manager.reconcileOnBoot();
+    assert.deepEqual(kills, [-555]);
+    assert.equal(manager.get('run-alive')?.status, 'interrupted');
+    assert.equal(manager.get('run-dead')?.status, 'interrupted');
+    const persisted = JSON.parse(await readFile(runsFile, 'utf8')) as Array<{ status: string }>;
+    assert.deepEqual(persisted.map((item) => item.status), ['interrupted', 'interrupted']);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('子进程 exit 非 0 → failed，error 带日志尾', async () => {
+  const { dir, manager, spawn } = await setup();
+  try {
+    const run = await manager.start({ dataset: 'datasets', caseId: null, repeat: 10 });
+    spawn.children[0]!.stdout.emit('data', Buffer.from('promptfoo: some progress\n'));
+    spawn.children[0]!.stderr.emit('data', Buffer.from('judge 端点不可达\n'));
+    spawn.children[0]!.emit('exit', 2);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const after = manager.get(run.id);
+    assert.equal(after?.status, 'failed');
+    assert.match(after?.error ?? '', /judge 端点不可达/);
+    assert.ok((after?.log_tail ?? []).some((line) => line.includes('some progress')));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('shutdown：在途子进程被杀进程组并记 interrupted', async () => {
+  const { dir, manager, kills } = await setup();
+  try {
+    const run = await manager.start({ dataset: 'datasets', caseId: null, repeat: 10 });
+    await manager.shutdown();
+    assert.deepEqual(kills, [-4321]);
+    assert.equal(manager.get(run.id)?.status, 'interrupted');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
