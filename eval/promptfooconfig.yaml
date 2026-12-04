@@ -1,0 +1,18 @@
+description: 诊断 agent 独立评测（gold 问题集 × repeat 采样）
+
+# prompts 渲染 question；结构化字段经 vars 进 provider（generate-tests.ts 生成）。
+prompts:
+  - '{{question}}'
+
+# 入口是 .mjs 薄壳（注册 tsx loader 后加载 TS provider，原因见 README 集成事实）。
+providers:
+  - id: file://promptfoo-provider.mjs
+
+tests: file://.generated/tests.json
+
+defaultTest:
+  assert:
+    - type: javascript
+      value: file://assertions.js
+    - type: javascript
+      value: file://assertions-hallucination.js

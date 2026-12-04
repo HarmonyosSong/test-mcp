@@ -47,8 +47,10 @@ export function defaultPreflightChecks(
 ): PreflightCheck[] {
   const fetcher = io.fetcher ?? fetch;
   const exists = io.exists ?? defaultExists;
-  const mirrorDir = env.HARMONY_AGENT_GIT_MIRROR_DIR ?? resolve(projectRoot, '.data/mirrors');
-  const knowledgeRoot = env.HARMONY_AGENT_KNOWLEDGE_ROOT ?? resolve(projectRoot, 'knowledge');
+  // env 里的路径多为相对值（.env 按仓库根书写），而 promptfoo 的 cwd 是 eval/：一律锚到 projectRoot。
+  const fromRoot = (path: string) => resolve(projectRoot, path);
+  const mirrorDir = fromRoot(env.HARMONY_AGENT_MIRROR_DIR ?? '.data/mirrors');
+  const knowledgeRoot = fromRoot(env.HARMONY_AGENT_KNOWLEDGE_ROOT ?? 'knowledge');
   const judgeBaseUrl = env.OPENAI_BASE_URL ?? '';
   const judgeApiKey = env.OPENAI_API_KEY ?? '';
 

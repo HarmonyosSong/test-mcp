@@ -55,6 +55,34 @@ test('buildRunConfig：覆盖五个会话态目录，快照/镜像/模型配置�
   assert.equal(config.modelConfigFile, '/data/model-config.json');
 });
 
+test('buildRunConfig：相对 mirrorDir 锚到 projectRoot（runtime 原样保留相对值按 cwd 解析，promptfoo 的 cwd 是 eval/）', () => {
+  const base = {
+    projectRoot: '/repo',
+    dataDir: '/data',
+    databaseUrl: 'file:/data/runtime.db',
+    knowledgeQueryLog: '/data/kq.jsonl',
+    caseArchiveDir: '/data/cases',
+    mastraObservabilityDir: '/data/obs',
+    mirrorDir: '.data/mirrors',
+  } as unknown as RuntimeConfig;
+  const config = buildRunConfig(base, '/tmp/scratch-1');
+  assert.equal(config.mirrorDir, '/repo/.data/mirrors');
+});
+
+test('buildRunConfig：mirrorDir 为空（镜像未启用）保持为空', () => {
+  const base = {
+    projectRoot: '/repo',
+    dataDir: '/data',
+    databaseUrl: 'file:/data/runtime.db',
+    knowledgeQueryLog: '/data/kq.jsonl',
+    caseArchiveDir: '/data/cases',
+    mastraObservabilityDir: '/data/obs',
+    mirrorDir: '',
+  } as unknown as RuntimeConfig;
+  const config = buildRunConfig(base, '/tmp/scratch-1');
+  assert.equal(config.mirrorDir, '');
+});
+
 function fixtureConversation() {
   return ConversationRecordSchema.parse({
     id: 'conv-1',
@@ -96,6 +124,35 @@ test('extractRunOutcome：终态报告/verdict/证据/绑定/token 提取', () =
   assert.equal(outcome.elapsed_ms, 1234);
 });
 
+test('extractRunOutcome：协查结果消息追加在终稿之后时，终稿判定不被顶掉', () => {
+  // 复刻真机 smoke 时间线：assistant 终稿（含判定标记）→ assistant【服务端协查结果】。
+  // followup-analysis.ts 也是以排除协查结果消息的方式找终稿，评测口径必须一致。
+  const conversation = ConversationRecordSchema.parse({
+    id: 'conv-1',
+    platform: 'android',
+    version: '7.90.0',
+    messages: [
+      { role: 'user', content: '问题' },
+      {
+        role: 'assistant',
+        content: '初步分析……\n判定：可能定位\n根因：X',
+        status: 'completed',
+        input_tokens: 10,
+        output_tokens: 5,
+      },
+      {
+        role: 'assistant',
+        content: '【服务端协查结果】\n服务端核查结论……',
+        status: 'completed',
+      },
+    ],
+  });
+  const outcome = extractRunOutcome('case-a', conversation, 100);
+  assert.equal(outcome.verdict, '可能定位');
+  assert.ok(outcome.report.includes('根因：X'));
+  assert.deepEqual(outcome.tokens, { input: 10, output: 5, cache_read: null });
+});
+
 test('summarizeSteps：completed→ok，failed/running→不 ok', () => {
   const steps = [
     { tool: 'query_logs', status: 'completed' },
@@ -123,6 +180,51 @@ test('createSemaphore(1)：第二个 acquire 在第一个释放前不通过', as
   const releaseSecond = await second;
   assert.equal(secondAcquired, true);
   releaseSecond();
+});
+
+test('runSingleDiagnosis：请求走 appPrefix + /api 前缀的真实路由（非裸 /conversations）', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'eval-harness-'));
+  const evalCase: EvalCase = {
+    id: 'case-a',
+    question: '问题',
+    gold: { root_cause: '根因', key_facts: [] },
+  };
+  const seen: string[] = [];
+  const stubApp = {
+    app: {
+      request: async (url: string) => {
+        seen.push(url);
+        // 严格假路由：只有带前缀的真实路径才应答，其余 404——复刻 runtime basePath(appPrefix)+route('/api')。
+        if (url === 'http://localhost/xesapp-agent/api/conversations') {
+          return new Response(JSON.stringify({ id: 'conv-1' }), { status: 200 });
+        }
+        if (url === 'http://localhost/xesapp-agent/api/conversations/conv-1/messages') {
+          return new Response(
+            'event: RUN_ERROR\ndata: {"type":"RUN_ERROR","run_id":"r1","timestamp":"t","error":"模型限流"}\n\n',
+          );
+        }
+        return new Response('not found', { status: 404 });
+      },
+    },
+    store: { close: async () => {} },
+  };
+  try {
+    const result = await runSingleDiagnosis(evalCase, {
+      config: { publicBaseUrl: 'http://localhost', appPrefix: '/xesapp-agent' } as RuntimeConfig,
+      judge: { baseUrl: 'https://judge.test', apiKey: 'k' },
+      semaphore: createSemaphore(1),
+      tracesDir: directory,
+      graceMs: 0,
+    }, async () => stubApp as never);
+    // 走到 messages 才会拿到模型限流；路径错了会先在创建会话处 404。
+    assert.ok(result.error?.includes('模型限流'), `error=${result.error}`);
+    assert.deepEqual(seen, [
+      'http://localhost/xesapp-agent/api/conversations',
+      'http://localhost/xesapp-agent/api/conversations/conv-1/messages',
+    ]);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test('runSingleDiagnosis：RUN_ERROR 时该遍记 failed 不抛出，judge skipped', async () => {

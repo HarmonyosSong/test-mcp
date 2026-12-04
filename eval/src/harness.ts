@@ -1,6 +1,6 @@
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import { createRuntimeApp, type RuntimeApp } from '../../runtime/src/app.js';
 import type { RuntimeConfig } from '../../runtime/src/config.js';
@@ -76,6 +76,9 @@ export function buildRunConfig(base: RuntimeConfig, scratch: string): RuntimeCon
     knowledgeQueryLog: join(scratch, 'knowledge-queries.jsonl'),
     caseArchiveDir: join(scratch, 'cases'),
     mastraObservabilityDir: join(scratch, 'observability'),
+    // runtime 对 mirrorDir 原样保留相对值（消费端按 cwd 解析），而 promptfoo 的 cwd 是 eval/：
+    // 必须锚到 projectRoot，否则每遍会去 eval/.data/mirrors 找镜像、全量回退网络 archive。
+    mirrorDir: base.mirrorDir ? resolve(base.projectRoot, base.mirrorDir) : base.mirrorDir,
   };
 }
 
@@ -108,9 +111,14 @@ export function createSemaphore(max: number): Semaphore {
 }
 
 function finalAssistantOf(conversation: ConversationRecord) {
+  // 协查结果消息（【服务端协查结果】）会在终稿之后追加进会话，终稿判定不能被它顶掉——
+  // 与 followup-analysis.ts 找终稿的口径一致：排除协查结果消息。
   return [...conversation.messages]
     .reverse()
-    .find((message) => message.role === 'assistant' && message.status !== 'streaming');
+    .find((message) =>
+      message.role === 'assistant'
+      && message.status !== 'streaming'
+      && !message.content.startsWith('【服务端协查结果】'));
 }
 
 /** parseVerdictMarker 返回英文枚举，数据集 gold 用中文五词表——统一为中文口径再进规则层。 */
@@ -198,7 +206,9 @@ export async function runSingleDiagnosis(
     try {
       // local auth：Host 为 loopback（localhost 字面量即满足），POST 需带 Origin。
       const headers = { 'content-type': 'application/json', origin: env.config.publicBaseUrl };
-      const createResponse = await runtime.app.request('http://localhost/conversations', {
+      // 路由挂在 basePath(appPrefix) + route('/api') 下（app.ts:362/387），裸 /conversations 是 404。
+      const apiBase = `http://localhost${env.config.appPrefix || ''}/api`;
+      const createResponse = await runtime.app.request(`${apiBase}/conversations`, {
         method: 'POST',
         headers,
         body: JSON.stringify({ title: `eval:${evalCase.id}` }),
@@ -206,7 +216,7 @@ export async function runSingleDiagnosis(
       if (!createResponse.ok) throw new Error(`创建会话失败：HTTP ${createResponse.status}`);
       const created = (await createResponse.json()) as { id?: string };
       if (!created.id) throw new Error('创建会话响应缺少 id');
-      const messageResponse = await runtime.app.request(`http://localhost/conversations/${created.id}/messages`, {
+      const messageResponse = await runtime.app.request(`${apiBase}/conversations/${created.id}/messages`, {
         method: 'POST',
         headers,
         body: JSON.stringify({ content: evalCase.question }),

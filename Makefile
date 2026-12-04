@@ -114,3 +114,7 @@ knowledge-querylog:
 
 knowledge-cases:
 	npm --prefix runtime run cases -- list
+
+# 独立评测系统：gold 问题集 ×每题 10 遍×成功率/幻觉率（eval/README.md 见运行手册）
+agent-eval:
+	npm --prefix eval run eval
