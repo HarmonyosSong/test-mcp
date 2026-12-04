@@ -1,5 +1,13 @@
 # 独立评测系统
 
+## Web 入口：评测实验室（/xesapp-agent/eval-lab）
+
+诊断助手 Web 侧边栏「评测实验室」：评测集题目增删改查（写回 `eval/datasets/*.yaml`，git 可追溯）、触发评测（全目录/单文件/单题，repeat 默认 10）、看结果（run 历史 + 成功率/幻觉率/判定分布/每遍明细）。
+
+- run 由 runtime spawn 子进程跑本文档的 CLI 管线，单 run 互斥；取消 = 杀进程组；服务重启对账 PID 补杀孤儿（记 interrupted）。
+- run 记录与报告：`eval/reports/runs.json` + `eval/reports/<runId>.json`（Web 触发的 run 按 runId 落盘不覆盖；CLI `make agent-eval` 仍写 latest.json）。
+- API：`/api/eval-lab/datasets*`（题目 CRUD）、`/api/eval-lab/runs*`（触发/查询/取消）。
+
 ## promptfoo 集成事实（2026-12-04 smoke 钉死）
 
 - provider metadata 经 `context.providerResponse.metadata` 进断言（`context.metadata` 不存在）。

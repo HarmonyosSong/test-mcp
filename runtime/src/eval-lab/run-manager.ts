@@ -137,21 +137,36 @@ export function createRunManager(options: RunManagerOptions): RunManager {
     const entry = live.get(id);
     const record = records.get(id);
     if (!record || record.status !== 'running') return;
-    record.ended_at = nowFn().toISOString();
-    if (entry?.cancelled) {
-      record.status = 'cancelled';
-    } else if (errorMessage) {
-      record.status = 'failed';
-      record.error = errorMessage;
-    } else if (code === 0) {
-      record.status = 'done';
-    } else {
-      record.status = 'failed';
-      const tail = (logTails.get(id) ?? []).filter((line) => line.trim()).slice(-10).join('\n');
-      record.error = `评测子进程退出码 ${code ?? 'null'}${tail ? `：${tail.slice(-500)}` : ''}`;
-    }
-    live.delete(id);
-    void persist();
+    void (async () => {
+      record.ended_at = nowFn().toISOString();
+      if (entry?.cancelled) {
+        record.status = 'cancelled';
+      } else if (errorMessage) {
+        record.status = 'failed';
+        record.error = errorMessage;
+      } else {
+        // promptfoo 以退出码 100 表示「有断言未过」——那是评测数据不是故障：
+        // 报告文件已产出即算 done；只有没产出报告的非零退出才算 failed。
+        let reportReady = false;
+        if (record.report_path) {
+          try {
+            JSON.parse(await readFile(join(evalDir, record.report_path), 'utf8'));
+            reportReady = true;
+          } catch {
+            reportReady = false;
+          }
+        }
+        if (code === 0 || reportReady) {
+          record.status = 'done';
+        } else {
+          record.status = 'failed';
+          const tail = (logTails.get(id) ?? []).filter((line) => line.trim()).slice(-10).join('\n');
+          record.error = `评测子进程退出码 ${code ?? 'null'}${tail ? `：${tail.slice(-500)}` : ''}`;
+        }
+      }
+      live.delete(id);
+      await persist();
+    })();
   }
 
   return {

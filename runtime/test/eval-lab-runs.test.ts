@@ -164,3 +164,20 @@ test('shutdown：在途子进程被杀进程组并记 interrupted', async () => 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('promptfoo 退出码 100（断言未过）+ 报告已产出 → done（断言失败是数据不是故障）', async () => {
+  const { dir, manager, spawn } = await setup();
+  try {
+    const run = await manager.start({ dataset: 'datasets', caseId: null, repeat: 10 });
+    // 模拟 promptfoo 写完报告再以 100 退出
+    await mkdir(join(dir, 'reports'), { recursive: true });
+    await writeFile(join(dir, run.report_path!), '{"results":{"results":[]}}');
+    spawn.children[0]!.emit('exit', 100);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const after = manager.get(run.id);
+    assert.equal(after?.status, 'done');
+    assert.equal(after?.error, null);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
