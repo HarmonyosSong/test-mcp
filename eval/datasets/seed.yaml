@@ -1,0 +1,30 @@
+# 种子数据集骨架：演示字段形态的两道例题。
+# 两题的 evidence_valid_until 均为过去日期 → 默认被跳过（防误跑占位题）；
+# 正式加题时复制一份改掉日期与内容。加题规范见 eval/README.md「加题规范」。
+
+- id: seed-android-crash-demo
+  # 版本口径（2026-12-04 拍板）：C端安卓题统一 7.106；HD 题统一 5.106。
+  question: 学而思安卓 7.106 用户反馈打开课程详情页即闪退，可能是什么原因？请分析。
+  expected_scope:
+    platform: android
+    version: 7.106.0
+  gold:
+    verdict: 已定位
+    root_cause: （示例）课程详情页 X 组件在 7.106 引入的空指针，证据：crash 堆栈 ev-xxx。
+    key_facts:
+      - （示例）堆栈 top frame 落在 CourseDetailFragment.onCreateView
+      - （示例）7.106 变更集含该组件重构 commit
+  # 证据自包含：gold 里写死证据要点，不依赖线上日志仍可查；有效期过后自动跳过。
+  evidence_valid_until: '2026-01-01'
+
+- id: seed-hd-white-screen-demo
+  question: 学家云 HD 5.106 用户反馈首页打开白屏，可能是什么原因？请分析。
+  expected_scope:
+    platform: android
+    version: 5.106.0
+  gold:
+    verdict: 可能定位
+    root_cause: （示例）首页聚合接口在部分城市返回空，客户端无空态兜底。
+    key_facts:
+      - （示例）floorCardList 在故障窗口 httpCode=200 但 body 为空数组
+  evidence_valid_until: '2026-01-01'
