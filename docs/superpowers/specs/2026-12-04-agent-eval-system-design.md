@@ -118,7 +118,7 @@ judge 给出 success/hallucination → Promptfoo 聚合出报告。
 
 **judge 层（语义，一次结构化模型调用）**：
 
-- 输入：question、gold（root_cause + key_facts）、终态报告全文、报告引用的证据清单、实际绑定结果
+- 输入：question、gold（root_cause + key_facts）、终态报告全文、报告引用的证据清单、实际绑定结果、**步骤摘要**（工具名序列 + 成败标记 + 证据计数，不含工具输出全文——抓「工具全挂了还下已定位」这类过程性幻觉温床，token 代价小）
 - 输出 JSON：`{ success, success_reason, unsupported_claims: [{ claim, why }], notes }`
 - **成功口径**：报告结论方向与 gold.root_cause 一致、key_facts 无重大遗漏/矛盾
 - **幻觉口径（用户已确认）**：影响结论的关键断言，既不在 gold 中、也无引用证据支撑；措辞瑕疵、路径描述不完整不算
@@ -131,6 +131,7 @@ judge 给出 success/hallucination → Promptfoo 聚合出报告。
 - **幻觉率** = 10 遍中 `unsupported_claims.length > 0` 的比例（按题，再宏平均）
 - **归因维度**：`scope_mismatch`（范围推断错）与诊断失败分开统计——成功率低时能看出是推断环节还是诊断环节的问题
 - 每遍附：input/output/cache token、耗时、verdict 分布、协查发起情况
+- **trace 全量留档**：每遍的 steps（工具调用序列/参数/成败）写 `eval/reports/traces/<case>-<时间戳>.json`，metadata 记文件路径——失败复盘与 v2 过程性 judge 的语料（过程性 judge v1 不做，有效路径多样、判据主观）
 - 报告区分：规则层失败 / judge 失败 / judge_error
 
 ### 6.5 Promptfoo 接线
@@ -163,6 +164,7 @@ judge 评**首个终稿**（生产用户体验的就是它），不等 compass f
 - provider 内全局信号量限流 + 退避，不依赖每遍独立的 admission
 - 归因比对放规则层（实际绑定 vs expected_scope）
 - judge_error 计入幻觉率分母、不计入成功率分子并单独标注
+- trace 全量留档进 reports/traces/（v2 过程性 judge 语料）；judge 输入只加紧凑步骤摘要，不喂工具输出全文（用户拍板 1+2，过程性 judge 缓议）
 
 ## 8. 风险与缓解
 
