@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { buildJudgePrompt, judgeReport, type JudgeInput } from '../src/judge.js';
+
+/** judge（Task 3）：qwen4-max 结构化评分、重试、judge_error；fetcher 全替身不触网。 */
+
+const INPUT: JudgeInput = {
+  question: '用户反馈学而思安卓 7.90.0 首页滑动崩溃',
+  gold: { root_cause: 'RecyclerView 越界', key_facts: ['崩溃发生在 X 类 Y 方法'] },
+  report: '判定：已定位\n根因：RecyclerView 越界……',
+  evidence: [{ id: 'ev-1', summary: '崩溃堆栈显示 IndexOutOfBounds' }],
+  binding: { platform: 'android', version: '7.90.0' },
+  steps_summary: [
+    { tool: 'query_logs', ok: true },
+    { tool: 'read_code', ok: true },
+  ],
+};
+
+const DEPS = { baseUrl: 'https://judge.test/v1', apiKey: 'test-key' };
+
+function stubFetch(...payloads: Array<{ status?: number; content?: string }>) {
+  const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+  let index = 0;
+  const fetcher = (async (url: unknown, init?: { body?: string }) => {
+    calls.push({ url: String(url), body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown> });
+    const item = payloads[Math.min(index, payloads.length - 1)]!;
+    index += 1;
+    return new Response(
+      JSON.stringify({ choices: [{ message: { content: item.content ?? '' } }] }),
+      { status: item.status ?? 200 },
+    );
+  }) as unknown as typeof fetch;
+  return { fetcher, calls };
+}
+
+const GOOD_JSON = JSON.stringify({
+  success: true,
+  success_reason: '结论与 gold 一致',
+  unsupported_claims: [],
+  notes: '',
+});
+
+test('合法 JSON → status ok 且字段透传', async () => {
+  const { fetcher, calls } = stubFetch({ content: GOOD_JSON });
+  const outcome = await judgeReport(INPUT, { ...DEPS, fetcher });
+  assert.equal(outcome.status, 'ok');
+  if (outcome.status === 'ok') {
+    assert.equal(outcome.success, true);
+    assert.equal(outcome.success_reason, '结论与 gold 一致');
+    assert.deepEqual(outcome.unsupported_claims, []);
+  }
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]!.url, 'https://judge.test/v1/chat/completions');
+  assert.equal(calls[0]!.body.model, 'qwen4-max');
+  assert.ok(Number(calls[0]!.body.max_tokens) >= 1000, '推理模型需留 max_tokens 余量');
+});
+
+test('content 含 markdown 围栏也能解析', async () => {
+  const { fetcher } = stubFetch({ content: '```json\n' + GOOD_JSON + '\n```' });
+  const outcome = await judgeReport(INPUT, { ...DEPS, fetcher });
+  assert.equal(outcome.status, 'ok');
+});
+
+test('首次返回垃圾 → 重试后合法 → ok', async () => {
+  const { fetcher, calls } = stubFetch({ content: '我不是 JSON' }, { content: GOOD_JSON });
+  const outcome = await judgeReport(INPUT, { ...DEPS, fetcher });
+  assert.equal(outcome.status, 'ok');
+  assert.equal(calls.length, 2);
+});
+
+test('两次都返回垃圾 → judge_error', async () => {
+  const { fetcher, calls } = stubFetch({ content: '垃圾' }, { content: '还是垃圾' });
+  const outcome = await judgeReport(INPUT, { ...DEPS, fetcher });
+  assert.equal(outcome.status, 'judge_error');
+  assert.equal(calls.length, 2);
+});
+
+test('HTTP 500 → judge_error 且不发起重试', async () => {
+  const { fetcher, calls } = stubFetch({ status: 500, content: '' });
+  const outcome = await judgeReport(INPUT, { ...DEPS, fetcher });
+  assert.equal(outcome.status, 'judge_error');
+  assert.equal(calls.length, 1);
+});
+
+test('提示词含幻觉口径与步骤摘要红旗指引', () => {
+  const prompt = buildJudgePrompt({
+    ...INPUT,
+    steps_summary: [{ tool: 'query_logs', ok: false }],
+  });
+  assert.ok(prompt.includes('既不在 gold 中'), '幻觉口径原文');
+  assert.ok(prompt.includes('引用证据支撑'), '幻觉口径原文');
+  assert.ok(prompt.includes('query_logs'), '步骤摘要进提示词');
+  assert.ok(prompt.includes('工具失败'), '红旗判定指引');
+  assert.ok(prompt.includes('RecyclerView 越界'), 'gold 进提示词');
+});

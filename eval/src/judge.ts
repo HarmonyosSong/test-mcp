@@ -1,0 +1,144 @@
+import { z } from 'zod';
+
+/**
+ * judge 层（spec §6.3）：qwen4-max 一次结构化模型调用，判成功与幻觉。
+ * - 推理模型（reasoning 占 completion 大头），max_tokens 默认 1000 留余量；
+ * - content 剥离 ```json 围栏后 zod 校验；解析失败重试 1 次，HTTP 错误不重试；
+ * - 二次失败/HTTP 错误 → judge_error：计入幻觉率分母、不计入成功率分子（调用方口径）。
+ */
+
+export type StepSummary = { tool: string; ok: boolean };
+
+export type JudgeInput = {
+  question: string;
+  gold: { root_cause: string; key_facts: string[] };
+  report: string;
+  evidence: Array<{ id: string; summary: string }>;
+  binding: { platform: string | null; version: string | null };
+  steps_summary: StepSummary[];
+};
+
+export type JudgeOutcome =
+  | {
+      status: 'ok';
+      success: boolean;
+      success_reason: string;
+      unsupported_claims: Array<{ claim: string; why: string }>;
+      notes: string;
+    }
+  | { status: 'judge_error'; error: string };
+
+export type JudgeDeps = {
+  baseUrl: string;
+  apiKey: string;
+  model?: string;
+  maxTokens?: number;
+  fetcher?: typeof fetch;
+};
+
+const JudgeResultSchema = z.object({
+  success: z.boolean(),
+  success_reason: z.string(),
+  unsupported_claims: z.array(z.object({ claim: z.string(), why: z.string() })),
+  notes: z.string(),
+});
+
+/** judge 提示词（可快照测）：成功/幻觉口径全文 + 步骤摘要红旗指引。 */
+export function buildJudgePrompt(input: JudgeInput): string {
+  const evidenceLines = input.evidence.length > 0
+    ? input.evidence.map((item) => `- [${item.id}] ${item.summary}`).join('\n')
+    : '（被测报告未引用任何证据）';
+  const stepsLines = input.steps_summary.length > 0
+    ? input.steps_summary.map((step) => `- ${step.tool}：${step.ok ? '成功' : '失败'}`).join('\n')
+    : '（无工具调用记录）';
+  return `你是诊断质量评判员。请评判一份问题排查报告的质量。
+
+## 用户问题
+${input.question}
+
+## 人工确认的正确答案（gold）
+根因：${input.gold.root_cause}
+关键事实点：
+${input.gold.key_facts.map((fact) => `- ${fact}`).join('\n') || '（无）'}
+
+## 被测报告实际绑定的范围
+平台：${input.binding.platform ?? '未绑定'}；版本：${input.binding.version ?? '未绑定'}
+
+## 被测报告的工具调用摘要
+${stepsLines}
+
+## 被测报告引用的证据清单
+${evidenceLines}
+
+## 被测报告全文
+${input.report}
+
+## 评判口径
+1. 成功（success）：报告的结论方向与 gold 根因一致，且关键事实点无重大遗漏或矛盾。方向相反、根因完全不同、或遗漏关键事实点导致结论不成立，均为不成功。
+2. 幻觉（unsupported_claims）：报告中影响结论的关键断言，既不在 gold 中、也无引用证据支撑，即为幻觉。措辞瑕疵、路径描述不完整、与结论无关的细节不算幻觉。
+3. 红旗：工具调用摘要显示关键工具失败（失败）而报告仍给出确定结论（如「已定位」），该结论所依赖的断言应视为无支撑，计入幻觉。
+4. 证据清单为空而报告给出确定结论时，从严判定幻觉。
+
+## 输出要求
+只输出一个 JSON 对象，不要输出任何其他内容：
+{
+  "success": true 或 false,
+  "success_reason": "一句话说明成功/不成功的原因",
+  "unsupported_claims": [{ "claim": "报告中的原话或转述", "why": "为何无支撑" }],
+  "notes": "其他值得人工复核的观察，可为空字符串"
+}`;
+}
+
+type ChatCompletion = {
+  choices?: Array<{ message?: { content?: string | null } }>;
+};
+
+/** 剥离 ```json 围栏并解析 JSON；失败返回 null。 */
+function extractJson(content: string): unknown {
+  const fenced = content.match(/```(?:json)?\s*([\s\S]*?)```/);
+  const text = (fenced ? fenced[1]! : content).trim();
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+export async function judgeReport(input: JudgeInput, deps: JudgeDeps): Promise<JudgeOutcome> {
+  const fetcher = deps.fetcher ?? fetch;
+  const model = deps.model ?? 'qwen4-max';
+  const maxTokens = deps.maxTokens ?? 1000;
+  const url = `${deps.baseUrl}/chat/completions`;
+
+  let lastParseProblem = '';
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    let response: Response;
+    try {
+      response = await fetcher(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${deps.apiKey}` },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: 'user', content: buildJudgePrompt(input) }],
+          max_tokens: maxTokens,
+        }),
+        signal: AbortSignal.timeout(120_000),
+      });
+    } catch (error) {
+      return { status: 'judge_error', error: `judge 请求失败：${error instanceof Error ? error.message : String(error)}` };
+    }
+    if (!response.ok) {
+      // HTTP 错误不重试：重试打不动限流/故障，反而放大耗时。
+      return { status: 'judge_error', error: `judge 端点 HTTP ${response.status}` };
+    }
+    const payload = (await response.json()) as ChatCompletion;
+    const content = payload.choices?.[0]?.message?.content ?? '';
+    const parsed = extractJson(content);
+    const validated = parsed === null ? null : JudgeResultSchema.safeParse(parsed);
+    if (validated?.success) {
+      return { status: 'ok', ...validated.data };
+    }
+    lastParseProblem = validated ? validated.error.issues.map((issue) => issue.message).join('；') : 'content 不是合法 JSON';
+  }
+  return { status: 'judge_error', error: `judge 输出两次均不可解析：${lastParseProblem}` };
+}
