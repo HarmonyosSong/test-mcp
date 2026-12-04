@@ -22,6 +22,7 @@ import {
   isEvaluationRoute,
   navigateToEvaluation,
 } from './evaluation';
+import { EvalLabPage, isEvalLabRoute, navigateToEvalLab } from './eval-lab';
 import type {
   ConnectionState,
   MetaResponse,
@@ -65,6 +66,7 @@ function App() {
   const [activeNav, setActiveNav] = useState<SidebarNav>(() => {
     if (isUsageRoute()) return 'usage';
     if (isEvaluationRoute()) return 'eval';
+    if (isEvalLabRoute()) return 'eval-lab';
     return 'chat';
   });
   const initialized = useRef(false);
@@ -78,6 +80,7 @@ function App() {
     const syncRoute = () => {
       if (isUsageRoute()) setActiveNav('usage');
       else if (isEvaluationRoute()) setActiveNav('eval');
+      else if (isEvalLabRoute()) setActiveNav('eval-lab');
       else setActiveNav('chat');
     };
     window.addEventListener('popstate', syncRoute);
@@ -189,6 +192,10 @@ function App() {
             navigateToEvaluation();
             setActiveNav('eval');
           }}
+          onNavigateEvalLab={() => {
+            navigateToEvalLab();
+            setActiveNav('eval-lab');
+          }}
           onRefresh={() => void refreshWorkspace()}
           onModelSettings={openModelSettings}
           onLogout={session?.authMode === 'sso' ? handleLogout : undefined}
@@ -221,6 +228,24 @@ function App() {
               </div>
             ) : (
               <UsageStatsPage />
+            )
+          ) : activeNav === 'eval-lab' ? (
+            connection !== 'connected' ? (
+              <div className="chat-guide" role="status">
+                <h2>
+                  <Typewriter text="评测实验室需要连接诊断服务" />
+                </h2>
+                <p>连接服务后即可管理评测集、触发评测并查看结果。</p>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => void loadWorkspace(true)}
+                >
+                  重新连接
+                </button>
+              </div>
+            ) : (
+              <EvalLabPage />
             )
           ) : activeNav === 'eval' ? (
             connection !== 'connected' ? (

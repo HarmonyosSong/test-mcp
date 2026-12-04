@@ -1,6 +1,7 @@
 import {
   BarChart3,
   ClipboardList,
+  FlaskConical,
   LoaderCircle,
   LogOut,
   MessageSquare,
@@ -13,7 +14,7 @@ import type { ConnectionState } from '../types';
 import { ThemeToggle } from './ThemeToggle';
 import { Typewriter } from './Typewriter';
 
-export type SidebarNav = 'chat' | 'usage' | 'eval';
+export type SidebarNav = 'chat' | 'usage' | 'eval' | 'eval-lab';
 
 interface SidebarProps {
   connection: ConnectionState;
@@ -23,6 +24,7 @@ interface SidebarProps {
   onNavigateChat?: () => void;
   onNavigateUsage?: () => void;
   onNavigateEval?: () => void;
+  onNavigateEvalLab?: () => void;
   onRefresh: () => void;
   onModelSettings: () => void;
   onLogout?: () => void;
@@ -37,6 +39,7 @@ export function Sidebar({
   onNavigateChat,
   onNavigateUsage,
   onNavigateEval,
+  onNavigateEvalLab,
   onRefresh,
   onModelSettings,
   onLogout,
@@ -87,6 +90,15 @@ export function Sidebar({
         >
           <ClipboardList size={16} />
           <span>评测</span>
+        </button>
+        <button
+          type="button"
+          className={activeNav === 'eval-lab' ? 'selected' : ''}
+          aria-current={activeNav === 'eval-lab' ? 'page' : undefined}
+          onClick={onNavigateEvalLab}
+        >
+          <FlaskConical size={16} />
+          <span>评测实验室</span>
         </button>
       </nav>
 

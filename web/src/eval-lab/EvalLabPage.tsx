@@ -1,0 +1,413 @@
+import { FlaskConical, LoaderCircle, Play, Plus, Square, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import {
+  cancelRun,
+  createCase,
+  deleteCase,
+  fetchCases,
+  fetchDatasets,
+  fetchRun,
+  fetchRuns,
+  startRun,
+  updateCase,
+} from './api';
+import type {
+  CaseAggregate,
+  DatasetFileSummary,
+  EvalCaseItem,
+  EvalRunDetail,
+  EvalRunRecord,
+  RunAggregate,
+  SkippedCase,
+} from './types';
+import { caseFormToEvalCase, formatElapsed, formatPercent, type CaseForm } from './utils';
+import './styles.css';
+
+/** 评测实验室：评测集管理（写回 YAML）+ 触发评测 + 结果查看。 */
+
+const VERDICT_OPTIONS = ['已定位', '可能定位', '证据不足', '工具异常', '信息查询'];
+
+const EMPTY_FORM: CaseForm = {
+  id: '',
+  question: '',
+  platform: '',
+  version: '',
+  verdict: '',
+  root_cause: '',
+  key_facts_text: '',
+  evidence_valid_until: '',
+};
+
+function caseToForm(item: EvalCaseItem): CaseForm {
+  return {
+    id: item.id,
+    question: item.question,
+    platform: item.expected_scope?.platform ?? '',
+    version: item.expected_scope?.version ?? '',
+    verdict: item.gold.verdict ?? '',
+    root_cause: item.gold.root_cause,
+    key_facts_text: item.gold.key_facts.join('\n'),
+    evidence_valid_until: item.evidence_valid_until ?? '',
+  };
+}
+
+const STATUS_LABEL: Record<EvalRunRecord['status'], string> = {
+  running: '进行中',
+  done: '完成',
+  failed: '失败',
+  cancelled: '已取消',
+  interrupted: '被中断',
+};
+
+export function EvalLabPage() {
+  // ---- 评测集 ----
+  const [datasets, setDatasets] = useState<DatasetFileSummary[]>([]);
+  const [selectedFile, setSelectedFile] = useState('');
+  const [cases, setCases] = useState<EvalCaseItem[]>([]);
+  const [skipped, setSkipped] = useState<SkippedCase[]>([]);
+  const [editing, setEditing] = useState<{ form: CaseForm; originalId: string | null } | null>(null);
+  // ---- 触发 ----
+  const [runScope, setRunScope] = useState<'all' | 'file'>('all');
+  const [runCaseId, setRunCaseId] = useState('');
+  const [runRepeat, setRunRepeat] = useState(10);
+  // ---- 结果 ----
+  const [runs, setRuns] = useState<EvalRunRecord[]>([]);
+  const [activeRun, setActiveRun] = useState<{ run: EvalRunDetail; aggregate: RunAggregate | null } | null>(null);
+  const [notice, setNotice] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
+  const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const showError = useCallback((error: unknown) => {
+    setNotice({ kind: 'error', text: error instanceof Error ? error.message : String(error) });
+  }, []);
+
+  const loadDatasets = useCallback(async () => {
+    try {
+      const { datasets: list } = await fetchDatasets();
+      setDatasets(list);
+      setSelectedFile((current) => current || list[0]?.file || '');
+    } catch (error) {
+      showError(error);
+    }
+  }, [showError]);
+
+  const loadCases = useCallback(async (file: string) => {
+    if (!file) return;
+    try {
+      const result = await fetchCases(file);
+      setCases(result.cases);
+      setSkipped(result.skipped);
+    } catch (error) {
+      showError(error);
+    }
+  }, [showError]);
+
+  const loadRuns = useCallback(async () => {
+    try {
+      const { runs: list } = await fetchRuns();
+      setRuns(list);
+      return list;
+    } catch (error) {
+      showError(error);
+      return [];
+    }
+  }, [showError]);
+
+  useEffect(() => {
+    void loadDatasets();
+    void loadRuns();
+  }, [loadDatasets, loadRuns]);
+
+  useEffect(() => {
+    void loadCases(selectedFile);
+  }, [loadCases, selectedFile]);
+
+  // 进行中 run 轮询（2s）：状态条 + 日志尾；终态后停轮询并刷新历史。
+  const watchRun = useCallback((id: string) => {
+    if (pollTimer.current) clearInterval(pollTimer.current);
+    const tick = async () => {
+      try {
+        const detail = await fetchRun(id);
+        setActiveRun(detail);
+        if (detail.run.status !== 'running') {
+          if (pollTimer.current) clearInterval(pollTimer.current);
+          pollTimer.current = null;
+          void loadRuns();
+        }
+      } catch {
+        // 轮询失败静默：下一拍再试。
+      }
+    };
+    void tick();
+    pollTimer.current = setInterval(() => void tick(), 2000);
+  }, [loadRuns]);
+
+  useEffect(() => () => {
+    if (pollTimer.current) clearInterval(pollTimer.current);
+  }, []);
+
+  const running = useMemo(() => runs.find((run) => run.status === 'running') ?? null, [runs]);
+
+  const submitCase = async () => {
+    if (!editing) return;
+    try {
+      const payload = caseFormToEvalCase(editing.form);
+      if (editing.originalId) {
+        await updateCase(selectedFile, editing.originalId, payload);
+      } else {
+        await createCase(selectedFile, payload);
+      }
+      setEditing(null);
+      setNotice({ kind: 'info', text: '已保存到题库 YAML。' });
+      void loadCases(selectedFile);
+      void loadDatasets();
+    } catch (error) {
+      showError(error);
+    }
+  };
+
+  const removeCase = async (id: string) => {
+    if (!window.confirm(`确认删除题目 ${id}？（写回 YAML，git 可追溯）`)) return;
+    try {
+      await deleteCase(selectedFile, id);
+      void loadCases(selectedFile);
+      void loadDatasets();
+    } catch (error) {
+      showError(error);
+    }
+  };
+
+  const launchRun = async () => {
+    try {
+      const { run } = await startRun({
+        dataset: runScope === 'all' ? 'datasets' : `datasets/${selectedFile}`,
+        ...(runCaseId.trim() ? { case_id: runCaseId.trim() } : {}),
+        repeat: runRepeat,
+      });
+      setNotice({ kind: 'info', text: `评测 ${run.id} 已启动。` });
+      void loadRuns();
+      watchRun(run.id);
+    } catch (error) {
+      showError(error);
+    }
+  };
+
+  return (
+    <div className="eval-lab">
+      <header className="eval-lab-header">
+        <FlaskConical size={18} />
+        <h1>评测实验室</h1>
+        <span className="eval-lab-hint">gold 题库评测：写回 YAML（git 可追溯）· 版本口径 7.106 / HD 5.106</span>
+      </header>
+
+      {notice && (
+        <div className={`eval-lab-notice ${notice.kind}`} role="status" onClick={() => setNotice(null)}>
+          {notice.text}
+        </div>
+      )}
+
+      <section className="eval-lab-section">
+        <h2>评测集</h2>
+        <div className="eval-lab-toolbar">
+          <select value={selectedFile} onChange={(event) => setSelectedFile(event.target.value)}>
+            {datasets.map((item) => (
+              <option key={item.file} value={item.file}>
+                {item.file}（{item.case_count} 题{item.skipped_count > 0 ? `，${item.skipped_count} 过期` : ''}）
+              </option>
+            ))}
+          </select>
+          <button type="button" className="secondary-button" onClick={() => setEditing({ form: { ...EMPTY_FORM }, originalId: null })}>
+            <Plus size={14} /> 新增题目
+          </button>
+        </div>
+        <table className="eval-lab-table">
+          <thead>
+            <tr><th>id</th><th>题干</th><th>gold verdict</th><th>有效期</th><th></th></tr>
+          </thead>
+          <tbody>
+            {cases.map((item) => (
+              <tr key={item.id}>
+                <td className="mono">{item.id}</td>
+                <td className="eval-lab-question" title={item.question}>{item.question.slice(0, 60)}{item.question.length > 60 ? '…' : ''}</td>
+                <td>{item.gold.verdict ?? '—'}</td>
+                <td>{item.evidence_valid_until ?? '—'}</td>
+                <td className="eval-lab-actions">
+                  <button type="button" onClick={() => setEditing({ form: caseToForm(item), originalId: item.id })}>编辑</button>
+                  <button type="button" onClick={() => void removeCase(item.id)}><Trash2 size={13} /></button>
+                </td>
+              </tr>
+            ))}
+            {skipped.map((item) => (
+              <tr key={item.id} className="eval-lab-skipped" title={item.reason}>
+                <td className="mono">{item.id}</td>
+                <td colSpan={3}>{item.reason}</td>
+                <td></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section className="eval-lab-section">
+        <h2>触发评测</h2>
+        <div className="eval-lab-toolbar">
+          <label>
+            范围
+            <select value={runScope} onChange={(event) => setRunScope(event.target.value as 'all' | 'file')}>
+              <option value="all">全部题库（datasets/）</option>
+              <option value="file">当前文件（{selectedFile || '—'}）</option>
+            </select>
+          </label>
+          <label>
+            单题 id（可空）
+            <input value={runCaseId} onChange={(event) => setRunCaseId(event.target.value)} placeholder="留空跑整范围" />
+          </label>
+          <label>
+            每题遍数
+            <input
+              type="number"
+              min={1}
+              max={50}
+              value={runRepeat}
+              onChange={(event) => setRunRepeat(Math.max(1, Math.min(50, Number(event.target.value) || 1)))}
+            />
+          </label>
+          {running ? (
+            <button type="button" className="secondary-button" onClick={() => void cancelRun(running.id).then(() => loadRuns()).catch(showError)}>
+              <Square size={14} /> 取消 {running.id}
+            </button>
+          ) : (
+            <button type="button" className="secondary-button" onClick={() => void launchRun()}>
+              <Play size={14} /> 开始评测
+            </button>
+          )}
+        </div>
+        {activeRun && activeRun.run.status === 'running' && (
+          <div className="eval-lab-progress">
+            <LoaderCircle size={14} className="spin" />
+            <span className="mono">{activeRun.run.id}</span> 进行中（启动于 {new Date(activeRun.run.started_at).toLocaleString('zh-CN')}）
+            <pre className="eval-lab-log">{activeRun.run.log_tail.slice(-20).join('\n')}</pre>
+          </div>
+        )}
+      </section>
+
+      <section className="eval-lab-section">
+        <h2>结果</h2>
+        <table className="eval-lab-table">
+          <thead>
+            <tr><th>run</th><th>状态</th><th>范围</th><th>遍数</th><th>开始</th><th></th></tr>
+          </thead>
+          <tbody>
+            {runs.map((run) => (
+              <tr key={run.id}>
+                <td className="mono">{run.id}</td>
+                <td>{STATUS_LABEL[run.status]}{run.error ? `：${run.error.slice(0, 60)}` : ''}</td>
+                <td className="mono">{run.case_id ?? run.dataset}</td>
+                <td>{run.repeat}</td>
+                <td>{new Date(run.started_at).toLocaleString('zh-CN')}</td>
+                <td className="eval-lab-actions">
+                  <button type="button" onClick={() => watchRun(run.id)}>详情</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {activeRun && activeRun.run.status !== 'running' && (
+          <RunResult detail={activeRun.run} aggregate={activeRun.aggregate} onClose={() => setActiveRun(null)} />
+        )}
+      </section>
+
+      {editing && (
+        <div className="eval-lab-dialog-backdrop" onClick={() => setEditing(null)}>
+          <div className="eval-lab-dialog" onClick={(event) => event.stopPropagation()}>
+            <h3>{editing.originalId ? `编辑 ${editing.originalId}` : '新增题目'}</h3>
+            {(
+              [
+                ['id', '题 id（字母数字 ._-）', 'input'],
+                ['question', '题干（版本号写进题干）', 'textarea'],
+                ['platform', '平台（harmony/android/ios，可空）', 'input'],
+                ['version', '版本（如 7.106.0，可空）', 'input'],
+                ['root_cause', 'gold 根因', 'textarea'],
+                ['key_facts_text', 'gold 关键事实（每行一条）', 'textarea'],
+                ['evidence_valid_until', '证据有效期（如 2026-03-01，可空）', 'input'],
+              ] as Array<[keyof CaseForm, string, 'input' | 'textarea']>
+            ).map(([field, label, kind]) => (
+              <label key={field} className="eval-lab-field">
+                {label}
+                {kind === 'input' ? (
+                  <input
+                    value={editing.form[field]}
+                    onChange={(event) => setEditing({ ...editing, form: { ...editing.form, [field]: event.target.value } })}
+                  />
+                ) : (
+                  <textarea
+                    rows={field === 'question' ? 3 : 4}
+                    value={editing.form[field]}
+                    onChange={(event) => setEditing({ ...editing, form: { ...editing.form, [field]: event.target.value } })}
+                  />
+                )}
+              </label>
+            ))}
+            <label className="eval-lab-field">
+              gold verdict（可空）
+              <select
+                value={editing.form.verdict}
+                onChange={(event) => setEditing({ ...editing, form: { ...editing.form, verdict: event.target.value } })}
+              >
+                <option value="">不校验判定</option>
+                {VERDICT_OPTIONS.map((item) => <option key={item} value={item}>{item}</option>)}
+              </select>
+            </label>
+            <div className="eval-lab-dialog-actions">
+              <button type="button" className="secondary-button" onClick={() => setEditing(null)}>取消</button>
+              <button type="button" className="secondary-button" onClick={() => void submitCase()}>保存</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RunResult({ detail, aggregate, onClose }: { detail: EvalRunDetail; aggregate: RunAggregate | null; onClose: () => void }) {
+  return (
+    <div className="eval-lab-result">
+      <div className="eval-lab-toolbar">
+        <strong className="mono">{detail.id}</strong>
+        <span>{STATUS_LABEL[detail.status]} · {detail.dataset}{detail.case_id ? ` / ${detail.case_id}` : ''} · ×{detail.repeat}</span>
+        <button type="button" onClick={onClose}>收起</button>
+      </div>
+      {aggregate ? (
+        <>
+          <p className="eval-lab-metrics">
+            成功率 <strong>{formatPercent(aggregate.success_rate)}</strong> ·
+            幻觉率 <strong>{formatPercent(aggregate.hallucination_rate)}</strong> ·
+            范围归因不符 <strong>{aggregate.scope_mismatch}</strong> ·
+            {aggregate.total_cases} 题 × 共 {aggregate.total_runs} 遍 ·
+            判定分布 {Object.entries(aggregate.verdict_dist).map(([key, count]) => `${key}×${count}`).join('、') || '—'}
+          </p>
+          <table className="eval-lab-table">
+            <thead>
+              <tr><th>题</th><th>遍数</th><th>成功</th><th>幻觉</th><th>判定分布</th><th>平均耗时</th><th>平均 tokens</th></tr>
+            </thead>
+            <tbody>
+              {aggregate.cases.map((item: CaseAggregate) => (
+                <tr key={item.case_id}>
+                  <td className="mono">{item.case_id}</td>
+                  <td>{item.runs}</td>
+                  <td>{item.success}</td>
+                  <td>{item.hallucination}</td>
+                  <td>{Object.entries(item.verdicts).map(([key, count]) => `${key}×${count}`).join('、')}</td>
+                  <td>{formatElapsed(item.avg_elapsed_ms)}</td>
+                  <td>{item.avg_tokens}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      ) : (
+        <p className="eval-lab-hint">无聚合数据（报告缺失或 run 未产出）。</p>
+      )}
+    </div>
+  );
+}
