@@ -1,4 +1,6 @@
 import { parse as parseYaml } from 'yaml';
+import { readdir, readFile, stat } from 'node:fs/promises';
+import { join } from 'node:path';
 import { z } from 'zod';
 
 /**
@@ -11,7 +13,8 @@ import { z } from 'zod';
 /** verdict 判定锚点词表：与 runtime final-answer-validator 保持一致。 */
 export const VERDICT_TERMS = ['已定位', '可能定位', '证据不足', '工具异常', '信息查询'] as const;
 
-const EvalCaseSchema = z.object({
+/** 单题 schema 导出：runtime eval-lab CRUD 校验复用（schema 单一事实源，不复制）。 */
+export const EvalCaseSchema = z.object({
   id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, 'id 只能含字母数字 ._- 且以字母数字开头'),
   question: z.string().trim().min(1, 'question 不能为空').max(20000, 'question 超过 20000 字符上限'),
   expected_scope: z
@@ -57,4 +60,48 @@ export function parseEvalDataset(raw: string, now: Date = new Date()): ParseEval
     cases.push(evalCase);
   }
   return { cases, skipped };
+}
+
+/**
+ * 目录合并加载（~20 个题库文件场景：全量评测 = 整个 datasets/ 目录）。
+ * 文件名排序稳定；单文件校验失败错误前缀带文件名；跨文件 id 重复拒绝（不静默合并）。
+ */
+export async function loadEvalDatasetDir(dir: string, now: Date = new Date()): Promise<ParseEvalDatasetResult> {
+  const entries = (await readdir(dir))
+    .filter((name) => /\.ya?ml$/.test(name))
+    .sort();
+  const cases: EvalCase[] = [];
+  const skipped: Array<{ id: string; reason: string }> = [];
+  const seen = new Map<string, string>();
+  for (const name of entries) {
+    let result: ParseEvalDatasetResult;
+    try {
+      result = parseEvalDataset(await readFile(join(dir, name), 'utf8'), now);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(`题库文件 ${name}：${message}`);
+    }
+    for (const evalCase of result.cases) {
+      const firstFile = seen.get(evalCase.id);
+      if (firstFile) {
+        throw new Error(`数据集存在跨文件重复 id：${evalCase.id}（${firstFile}, ${name}）`);
+      }
+      seen.set(evalCase.id, name);
+    }
+    cases.push(...result.cases);
+    skipped.push(...result.skipped);
+  }
+  return { cases, skipped };
+}
+
+/** file 走单文件、dir 走目录合并；cases 为空（全过期/空库）抛「0 题可跑」护栏，不放行到 promptfoo。 */
+export async function resolveEvalCases(pathOrDir: string, now: Date = new Date()): Promise<ParseEvalDatasetResult> {
+  const stats = await stat(pathOrDir);
+  const result = stats.isDirectory()
+    ? await loadEvalDatasetDir(pathOrDir, now)
+    : parseEvalDataset(await readFile(pathOrDir, 'utf8'), now);
+  if (result.cases.length === 0) {
+    throw new Error(`0 题可跑（跳过 ${result.skipped.length} 题）——检查题库路径与 evidence_valid_until`);
+  }
+  return result;
 }
