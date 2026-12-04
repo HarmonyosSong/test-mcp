@@ -30,7 +30,7 @@ export const EvalCaseSchema = z.object({
     root_cause: z.string().trim().min(1, 'gold.root_cause 不能为空'),
     key_facts: z.array(z.string()),
     // 人工确认的正确链路参考（步骤序列），存在时进 judge prompt 供比对关键环节。
-    trace: z.array(z.string().trim().min(1)).max(50, 'gold.trace 最多 50 步').optional(),
+    trace: z.array(z.string().trim().min(1)).max(200, 'gold.trace 最多 200 步').optional(),
   }),
   evidence_valid_until: z.string().optional(),
 });

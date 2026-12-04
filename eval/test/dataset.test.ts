@@ -48,6 +48,22 @@ test('question 超 20000 字符抛错且信息含上限值', () => {
   assert.throws(() => parseEvalDataset(raw, new Date('2026-12-04')), /20000/);
 });
 
+test('gold.trace 上限 200 步：70 步（真实 badcase 规模）接受，201 步拒绝', () => {
+  const make = (n: number) => `
+- id: trace-cap
+  question: q
+  gold:
+    root_cause: x
+    key_facts: []
+    trace:
+${Array.from({ length: n }, (_, i) => `      - step-${i + 1}`).join('\n')}
+`;
+  const ok = parseEvalDataset(make(70), new Date('2026-12-04'));
+  assert.equal(ok.cases.length, 1);
+  assert.equal(ok.cases[0]!.gold.trace!.length, 70);
+  assert.throws(() => parseEvalDataset(make(201), new Date('2026-12-04')), /200/);
+});
+
 test('过期题进 skipped 不进 cases，reason 含「过期」', () => {
   const raw = VALID_CASE.replace("'2099-01-01'", "'2020-01-01'");
   const result = parseEvalDataset(raw, new Date('2026-12-04'));

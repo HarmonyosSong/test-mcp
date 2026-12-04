@@ -27,7 +27,7 @@ expected_scope:
 
 ## 功能 2：gold.trace 正确链路参考
 
-**数据集**：`gold.trace: string[]`（可选，≤50 条，每条一步描述）。写回字段序：verdict → root_cause → key_facts → trace。
+**数据集**：`gold.trace: string[]`（可选，≤200 条，每条一步描述）。写回字段序：verdict → root_cause → key_facts → trace。
 
 **judge**：gold.trace 存在时 prompt 加「正确链路参考（人工确认）」段 + 口径第 5 条：参考链路供比对关键环节（如源码核对），非唯一正确路径；关键环节缺失且结论受其影响时从严。
 
