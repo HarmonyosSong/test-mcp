@@ -1,0 +1,289 @@
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { createRuntimeApp, type RuntimeApp } from '../../runtime/src/app.js';
+import type { RuntimeConfig } from '../../runtime/src/config.js';
+import type { ConversationRecord, ToolEvent } from '../../runtime/src/domain/schemas.js';
+import { parseVerdictMarker } from '../../runtime/src/diagnosis/final-answer-validator.js';
+
+import type { EvalCase } from './dataset.js';
+import { evaluateRuleGate } from './rules.js';
+import { judgeReport, type JudgeDeps, type JudgeOutcome, type StepSummary } from './judge.js';
+
+/**
+ * provider harness（spec §6.2）：每遍独立会话态（mkdtemp + 独立 LibSQL），
+ * 走完整生产 HTTP 路径（含范围推断）；快照/mirror 缓存共享复用控制墙钟。
+ * 任何步骤异常都收敛为该遍 failed，不抛出——一套评测不能被单遍拖垮。
+ */
+
+/** 单遍诊断硬超时：生产 SSE 回执窗口最长 660s，留足余量。 */
+const RUN_TIMEOUT_MS = 15 * 60 * 1000;
+
+export type RunOutcome = {
+  case_id: string;
+  completed: boolean;
+  error: string | null;
+  report: string;
+  verdict: string | null;
+  evidence: Array<{ id: string; summary: string }>;
+  binding: { platform: string | null; version: string | null };
+  tokens: { input: number | null; output: number | null; cache_read: number | null };
+  elapsed_ms: number;
+};
+
+export type EvalMetadata = {
+  run_completed: boolean;
+  verdict: string | null;
+  rule_passed: boolean;
+  rule_failures: string[];
+  scope_mismatch: boolean;
+  judge_status: 'ok' | 'judge_error' | 'skipped';
+  success: boolean;
+  unsupported_claims: Array<{ claim: string; why: string }>;
+  consultation_initiated: boolean;
+  steps_summary: StepSummary[];
+  trace_file: string | null;
+  binding: { platform: string | null; version: string | null };
+  tokens: { input: number | null; output: number | null; cache_read: number | null };
+  elapsed_ms: number;
+  error: string | null;
+};
+
+/** runtime sse() 的线格式：`event: TYPE\ndata: {单行JSON}\n\n`（data 可多行，按 SSE 规范拼接）。 */
+export function parseSseEvents(raw: string): Array<{ event: string; data: Record<string, unknown> }> {
+  const events: Array<{ event: string; data: Record<string, unknown> }> = [];
+  for (const block of raw.split(/\r?\n\r?\n/)) {
+    let event = '';
+    const dataLines: string[] = [];
+    for (const line of block.split(/\r?\n/)) {
+      if (line.startsWith('event:')) event = line.slice('event:'.length).trim();
+      else if (line.startsWith('data:')) dataLines.push(line.slice('data:'.length).trimStart());
+    }
+    if (!event || dataLines.length === 0) continue;
+    events.push({ event, data: JSON.parse(dataLines.join('\n')) as Record<string, unknown> });
+  }
+  return events;
+}
+
+/** 覆盖且仅覆盖会话态目录；快照/mirrorDir/modelConfigFile 共享（spec §6.2 隔离边界拍板）。 */
+export function buildRunConfig(base: RuntimeConfig, scratch: string): RuntimeConfig {
+  const dataDir = join(scratch, 'data');
+  return {
+    ...base,
+    dataDir,
+    databaseUrl: `file:${join(dataDir, 'runtime.db')}`,
+    knowledgeQueryLog: join(scratch, 'knowledge-queries.jsonl'),
+    caseArchiveDir: join(scratch, 'cases'),
+    mastraObservabilityDir: join(scratch, 'observability'),
+  };
+}
+
+export type Semaphore = { acquire(): Promise<() => void> };
+
+/** FIFO 信号量：provider 全局限流（每遍独立 admission 互不知晓，不能依赖它）。 */
+export function createSemaphore(max: number): Semaphore {
+  if (!Number.isInteger(max) || max <= 0) throw new Error('semaphore max 必须是正整数');
+  let available = max;
+  const waiters: Array<() => void> = [];
+  const release = () => {
+    const next = waiters.shift();
+    if (next) {
+      next();
+      return;
+    }
+    available += 1;
+  };
+  return {
+    acquire: () =>
+      new Promise<() => void>((resolveAcquire) => {
+        if (available > 0 && waiters.length === 0) {
+          available -= 1;
+          resolveAcquire(release);
+        } else {
+          waiters.push(() => resolveAcquire(release));
+        }
+      }),
+  };
+}
+
+function finalAssistantOf(conversation: ConversationRecord) {
+  return [...conversation.messages]
+    .reverse()
+    .find((message) => message.role === 'assistant' && message.status !== 'streaming');
+}
+
+/** parseVerdictMarker 返回英文枚举，数据集 gold 用中文五词表——统一为中文口径再进规则层。 */
+const VERDICT_ZH: Record<string, string> = {
+  located: '已定位',
+  probable: '可能定位',
+  insufficient_evidence: '证据不足',
+  tool_error: '工具异常',
+  info_lookup: '信息查询',
+};
+
+/** 从终态会话记录提取评测要素（RUN_FINISHED 的 publicView 剥了 evidence_state，故直读 store）。 */
+export function extractRunOutcome(
+  caseId: string,
+  conversation: ConversationRecord,
+  elapsedMs: number,
+): RunOutcome {
+  const finalAssistant = finalAssistantOf(conversation);
+  const report = finalAssistant?.content ?? '';
+  const toolUsage = (finalAssistant?.tool_usage ?? {}) as Record<string, unknown>;
+  const marker = parseVerdictMarker(report);
+  return {
+    case_id: caseId,
+    completed: finalAssistant?.status === 'completed',
+    error: finalAssistant?.error ?? null,
+    report,
+    verdict: marker ? (VERDICT_ZH[marker] ?? marker) : null,
+    evidence: (finalAssistant?.report?.evidence ?? []).map((item) => ({ id: item.id, summary: item.supports })),
+    binding: { platform: conversation.platform ?? null, version: conversation.version ?? null },
+    tokens: {
+      input: finalAssistant?.input_tokens ?? null,
+      output: finalAssistant?.output_tokens ?? null,
+      cache_read: typeof toolUsage.cache_read_tokens === 'number' ? toolUsage.cache_read_tokens : null,
+    },
+    elapsed_ms: elapsedMs,
+  };
+}
+
+/** 工具事件摘要（喂 judge）：completed→ok，failed/running→不 ok。 */
+export function summarizeSteps(steps: ToolEvent[]): StepSummary[] {
+  return steps.map((step) => ({ tool: step.tool, ok: step.status === 'completed' }));
+}
+
+export type HarnessEnv = {
+  config: RuntimeConfig;
+  judge: JudgeDeps;
+  semaphore: Semaphore;
+  tracesDir: string;
+  /** 终稿后清理 scratch 前的宽限（协查 settle 等后台写收尾）；默认 3000ms，测试传 0。 */
+  graceMs?: number;
+};
+
+export type AppFactory = (config: RuntimeConfig) => Promise<Pick<RuntimeApp, 'app' | 'store'>>;
+
+/** trace 全量留档（spec §6.4）：终态会话完整记录，供失败复盘与 v2 过程性 judge。 */
+async function writeTrace(
+  tracesDir: string,
+  caseId: string,
+  conversation: ConversationRecord | null,
+  outcome: RunOutcome,
+): Promise<string | null> {
+  try {
+    await mkdir(tracesDir, { recursive: true });
+    const name = `${caseId}-${new Date().toISOString().replaceAll(':', '-')}.json`;
+    await writeFile(join(tracesDir, name), JSON.stringify({ case_id: caseId, conversation, outcome }, null, 2));
+    return `traces/${name}`;
+  } catch {
+    return null;
+  }
+}
+
+export async function runSingleDiagnosis(
+  evalCase: EvalCase,
+  env: HarnessEnv,
+  appFactory: AppFactory = createRuntimeApp,
+): Promise<RunOutcome & { metadata: EvalMetadata }> {
+  const started = Date.now();
+  const release = await env.semaphore.acquire();
+  const scratch = await mkdtemp(join(tmpdir(), 'agent-eval-'));
+  let conversation: ConversationRecord | null = null;
+  let failure: string | null = null;
+  try {
+    const config = buildRunConfig(env.config, scratch);
+    const runtime = await appFactory(config);
+    try {
+      // local auth：Host 为 loopback（localhost 字面量即满足），POST 需带 Origin。
+      const headers = { 'content-type': 'application/json', origin: env.config.publicBaseUrl };
+      const createResponse = await runtime.app.request('http://localhost/conversations', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ title: `eval:${evalCase.id}` }),
+      });
+      if (!createResponse.ok) throw new Error(`创建会话失败：HTTP ${createResponse.status}`);
+      const created = (await createResponse.json()) as { id?: string };
+      if (!created.id) throw new Error('创建会话响应缺少 id');
+      const messageResponse = await runtime.app.request(`http://localhost/conversations/${created.id}/messages`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ content: evalCase.question }),
+        signal: AbortSignal.timeout(RUN_TIMEOUT_MS),
+      });
+      const events = parseSseEvents(await messageResponse.text());
+      const errorEvent = events.find((item) => item.event === 'RUN_ERROR');
+      if (errorEvent) throw new Error(`诊断轮失败：${String(errorEvent.data.error ?? '未知错误')}`);
+      if (!events.some((item) => item.event === 'RUN_FINISHED')) {
+        throw new Error('SSE 流缺少终态事件（RUN_FINISHED/RUN_ERROR）');
+      }
+      conversation = await runtime.store.getConversation(created.id);
+    } finally {
+      await runtime.store.close().catch(() => undefined);
+    }
+  } catch (error) {
+    failure = error instanceof Error ? error.message : String(error);
+  } finally {
+    const graceMs = env.graceMs ?? 3000;
+    if (graceMs > 0) await new Promise((resolveGrace) => setTimeout(resolveGrace, graceMs));
+    await rm(scratch, { recursive: true, force: true }).catch(() => undefined);
+    release();
+  }
+
+  const elapsed = Date.now() - started;
+  const outcome: RunOutcome = conversation
+    ? extractRunOutcome(evalCase.id, conversation, elapsed)
+    : {
+        case_id: evalCase.id,
+        completed: false,
+        error: failure,
+        report: '',
+        verdict: null,
+        evidence: [],
+        binding: { platform: null, version: null },
+        tokens: { input: null, output: null, cache_read: null },
+        elapsed_ms: elapsed,
+      };
+
+  const gate = evaluateRuleGate({
+    run: { completed: outcome.completed, verdict: outcome.verdict, error: outcome.error },
+    goldVerdict: evalCase.gold.verdict,
+    expectedScope: evalCase.expected_scope,
+    actualBinding: outcome.binding,
+  });
+
+  // 规则门槛不过就不花 judge 调用（spec §7：硬门槛先行）。
+  let judgeOutcome: JudgeOutcome | null = null;
+  if (gate.passed) {
+    judgeOutcome = await judgeReport({
+      question: evalCase.question,
+      gold: { root_cause: evalCase.gold.root_cause, key_facts: evalCase.gold.key_facts },
+      report: outcome.report,
+      evidence: outcome.evidence,
+      binding: outcome.binding,
+      steps_summary: summarizeSteps(finalAssistantOf(conversation!)?.steps ?? []),
+    }, env.judge);
+  }
+
+  const traceFile = await writeTrace(env.tracesDir, evalCase.id, conversation, outcome);
+  const judgeStatus = judgeOutcome === null ? 'skipped' : judgeOutcome.status;
+  const metadata: EvalMetadata = {
+    run_completed: outcome.completed,
+    verdict: outcome.verdict,
+    rule_passed: gate.passed,
+    rule_failures: gate.failures,
+    scope_mismatch: gate.scope_mismatch,
+    judge_status: judgeStatus,
+    success: judgeOutcome?.status === 'ok' ? judgeOutcome.success : false,
+    unsupported_claims: judgeOutcome?.status === 'ok' ? judgeOutcome.unsupported_claims : [],
+    consultation_initiated: conversation ? conversation.consultations.length > 0 : false,
+    steps_summary: conversation ? summarizeSteps(finalAssistantOf(conversation)?.steps ?? []) : [],
+    trace_file: traceFile,
+    binding: outcome.binding,
+    tokens: outcome.tokens,
+    elapsed_ms: outcome.elapsed_ms,
+    error: outcome.error ?? failure,
+  };
+  return { ...outcome, metadata };
+}
