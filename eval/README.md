@@ -6,7 +6,8 @@
 
 - run 由 runtime spawn 子进程跑本文档的 CLI 管线，单 run 互斥；取消 = 杀进程组；服务重启对账 PID 补杀孤儿（记 interrupted）。
 - run 记录与报告：`eval/reports/runs.json` + `eval/reports/<runId>.json`（Web 触发的 run 按 runId 落盘不覆盖；CLI `make agent-eval` 仍写 latest.json）。
-- API：`/api/eval-lab/datasets*`（题目 CRUD）、`/api/eval-lab/runs*`（触发/查询/取消）。
+- API：`/api/eval-lab/datasets*`（题目 CRUD）、`/api/eval-lab/runs*`（触发/查询/取消）、`/api/eval-lab/badcases`（归档「失败/模糊」会话清单）。
+- **badcase 导入**（2026-12-04）：评测集区块「导入 badcase」列出归档反馈为失败/模糊的会话（知音楼拼装文本自动提取【当前提问】），点导入预填编辑表单（题 id 自动建议 `badcase-<日期>-<会话短码>`、gold.root_cause 占位待补、trace 自动从该会话 AI 调试记录提取）；确认保存即写回题库。
 
 ## promptfoo 集成事实（2026-12-04 smoke 钉死）
 
@@ -82,3 +83,4 @@ npx promptfoo eval -c promptfooconfig.yaml --repeat 10 --no-cache --output repor
 5. **判分口径**：规则硬门槛（完成度/verdict 一致/范围绑定）先过，judge（qwen4-max）再评 success 与 unsupported_claims；两条 javascript 断言分别卡「规则+judge 成功」与「零幻觉」。
 6. **多端对比题**（2026-12-04 加）：`expected_scope.platforms` 写期望绑定的平台集合；规则层从终稿 steps 的 `prepare_source` 绑定史提取成功平台（`bound`/`bound_compare` 算成功，同端重试有一次成功即算；args 无 platform 的文本解析路径由会话主绑定兜底），缺端判 `多端绑定缺失`（归 scope_mismatch 桶）。单端题仍用 `platform`/`version`，两者独立校验。只验「绑成功」，是否真对比了三端实现交给 `gold.key_facts`（judge 验覆盖）。
 7. **gold.trace**：人工确认的正确链路参考（步骤序列），存在时进 judge prompt 比对关键环节（非唯一正确路径）；三个来源：评测实验室 run 明细「存为 gold.trace」一键写入；题目表单上传 `reports/traces/*.json` 评测留档提取；题目表单上传 **AI 调试面板「导出 JSON」**（生产真实排查链路，多轮自动插【第 N 轮】分隔行）。提取带关键参数（如 `prepare_source(platform=ios)`、`read_project_file(relative_path=…)`），纯前端解析文件不出浏览器。
+8. **badcase 草稿护栏**（2026-12-04）：从 badcase 导入的题目 root_cause 以「（待人工补」开头占位，这类草稿进 skipped 清单**不参评**（generate-tests 与 Web 列表都跳过）；补齐根因后自动恢复参评，无需其他操作。

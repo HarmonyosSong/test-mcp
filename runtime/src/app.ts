@@ -451,8 +451,11 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
     await bugEvaluationModule.store.initialize();
     app.route(BUG_EVAL_API_MOUNT, bugEvaluationModule.routes);
 
-    // 评测实验室：题库 CRUD（写回 eval/datasets/*.yaml）+ 评测 run 管理。无 DB 依赖。
-    const evalLabModule = createEvalLabModule({ config });
+    // 评测实验室：题库 CRUD（写回 eval/datasets/*.yaml）+ 评测 run 管理 + badcase 导入（会话数据来自 ProductStore）。
+    const evalLabModule = createEvalLabModule({
+      config,
+      listConversationData: () => store.listConversationData(),
+    });
     app.route(EVAL_LAB_API_MOUNT, evalLabModule.routes);
 
     if (config.serveWeb) {

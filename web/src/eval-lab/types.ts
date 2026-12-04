@@ -58,3 +58,14 @@ export type RunAttempt = {
   steps: Array<{ tool: string; ok: boolean }>;
   elapsed_ms: number;
 };
+
+/** badcase 清单条目（GET /badcases）：归档「失败/模糊」的会话，供导入为题目草稿。 */
+export type BadcaseItem = {
+  conversation_id: string;
+  title: string;
+  question: string;
+  verdict: 'failed' | 'vague';
+  feedback_at: string;
+  feedback_by: string | null;
+  updated_at: string;
+};

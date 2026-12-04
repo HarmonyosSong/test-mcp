@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { caseFormToEvalCase, extractTraceFromTraceJson, formatElapsed, formatPercent } from '../src/eval-lab/utils.ts';
+import { caseFormToEvalCase, extractTraceFromAiEntries, extractTraceFromTraceJson, formatElapsed, formatPercent, suggestBadcaseId } from '../src/eval-lab/utils.ts';
 
 /** eval-lab 页面纯函数（Task 4）：表单 → EvalCase 序列化、指标展示格式化。 */
 
@@ -194,4 +194,21 @@ test('extractTraceFromTraceJson：真实导出格式的参数键（relative_path
     'read_project_file(relative_path=app/build.gradle target=incident)',
     'decompile_binary(search=cmb.pb)',
   ]);
+});
+
+test('extractTraceFromAiEntries：直接吃 AI trace 条目数组（badcase 导入路径复用）', () => {
+  const entries = [
+    { summary: { ts: '2026-12-01T10:00:00Z' }, detail: { steps: [
+      { step_index: 0, tools: [{ name: 'prepare_source', success: true, input_preview: '{"platform":"harmony"}' }] },
+    ] } },
+  ];
+  assert.deepEqual(extractTraceFromAiEntries(entries), ['prepare_source(platform=harmony)']);
+});
+
+test('suggestBadcaseId：badcase-反馈日期-会话短码，符合题 id 正则', () => {
+  const id = suggestBadcaseId('conv-032f1cebe5', '2026-12-04T08:52:40Z');
+  assert.equal(id, 'badcase-20261204-032f1cebe5');
+  assert.match(id, /^[A-Za-z0-9][A-Za-z0-9._-]*$/);
+  // 无 conv- 前缀的 id 也稳
+  assert.match(suggestBadcaseId('abc123', '2026-01-01T00:00:00Z'), /^badcase-20260101-abc123$/);
 });

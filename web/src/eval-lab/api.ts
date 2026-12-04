@@ -1,6 +1,7 @@
 import { apiPath } from '../auth/paths';
 import { authenticatedFetch } from '../auth/session-fetch';
 import type {
+  BadcaseItem,
   DatasetFileSummary,
   EvalCaseItem,
   EvalRunDetail,
@@ -38,6 +39,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export function fetchDatasets(): Promise<{ datasets: DatasetFileSummary[] }> {
   return request('/eval-lab/datasets');
+}
+
+export function fetchBadcases(): Promise<{ badcases: BadcaseItem[] }> {
+  return request('/eval-lab/badcases');
 }
 
 export function fetchCases(file: string): Promise<{ cases: EvalCaseItem[]; skipped: SkippedCase[] }> {

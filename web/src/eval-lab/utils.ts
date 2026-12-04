@@ -96,8 +96,8 @@ type AiExportEntry = {
   };
 };
 
-/** AI 导出格式提取：过滤编排事件条目，轮次倒序→正序，多轮插分隔行；失败工具（success===false）剔除，孤儿工具附该轮末尾。 */
-function extractFromAiExport(entries: AiExportEntry[]): string[] {
+/** AI 导出格式提取：过滤编排事件条目，轮次倒序→正序，多轮插分隔行；失败工具（success===false）剔除，孤儿工具附该轮末尾。badcase 导入路径直接复用。 */
+export function extractTraceFromAiEntries(entries: AiExportEntry[]): string[] {
   const traceEntries = entries
     .filter((entry) => entry.detail && entry.detail.entry_type !== 'event')
     .reverse();
@@ -132,7 +132,7 @@ export function extractTraceFromTraceJson(jsonText: string): string[] {
   } catch {
     throw new Error('文件不是合法 JSON');
   }
-  if (Array.isArray(parsed)) return extractFromAiExport(parsed as AiExportEntry[]);
+  if (Array.isArray(parsed)) return extractTraceFromAiEntries(parsed as AiExportEntry[]);
   const messages = (parsed as { conversation?: { messages?: unknown } })?.conversation?.messages;
   if (!Array.isArray(messages)) {
     throw new Error('无法识别的结构——支持的格式：eval/reports/traces/ 评测留档、AI 调试面板「导出 JSON」');
@@ -148,4 +148,11 @@ export function extractTraceFromTraceJson(jsonText: string): string[] {
     .map((step) => formatTraceStep(step as { tool?: string; arguments_summary?: string | null }));
   if (lines.length === 0) throw new Error('终稿没有成功的工具调用步骤');
   return lines;
+}
+
+/** badcase 导入的题 id 建议：badcase-<反馈日期 yyyymmdd>-<会话短码>（题 id 正则：字母数字 ._-，字母数字开头）。 */
+export function suggestBadcaseId(conversationId: string, feedbackAt: string): string {
+  const shortCode = conversationId.replace(/^conv-/, '').replace(/[^A-Za-z0-9._-]/g, '') || 'unknown';
+  const day = feedbackAt.slice(0, 10).replaceAll('-', '');
+  return `badcase-${day || '00000000'}-${shortCode}`;
 }

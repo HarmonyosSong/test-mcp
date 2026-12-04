@@ -5,6 +5,7 @@ import {
   cancelRun,
   createCase,
   deleteCase,
+  fetchBadcases,
   fetchCases,
   fetchDatasets,
   fetchRun,
@@ -12,7 +13,9 @@ import {
   startRun,
   updateCase,
 } from './api';
+import { api } from '../api';
 import type {
+  BadcaseItem,
   CaseAggregate,
   DatasetFileSummary,
   EvalCaseItem,
@@ -22,7 +25,7 @@ import type {
   RunAttempt,
   SkippedCase,
 } from './types';
-import { caseFormToEvalCase, extractTraceFromTraceJson, formatElapsed, formatPercent, type CaseForm } from './utils';
+import { caseFormToEvalCase, extractTraceFromAiEntries, extractTraceFromTraceJson, formatElapsed, formatPercent, suggestBadcaseId, type CaseForm } from './utils';
 import './styles.css';
 
 /** 评测实验室：评测集管理（写回 YAML）+ 触发评测 + 结果查看。 */
@@ -72,6 +75,7 @@ export function EvalLabPage() {
   const [cases, setCases] = useState<EvalCaseItem[]>([]);
   const [skipped, setSkipped] = useState<SkippedCase[]>([]);
   const [editing, setEditing] = useState<{ form: CaseForm; originalId: string | null } | null>(null);
+  const [badcases, setBadcases] = useState<BadcaseItem[] | null>(null);
   // ---- 触发 ----
   const [runScope, setRunScope] = useState<'all' | 'file'>('all');
   const [runCaseId, setRunCaseId] = useState('');
@@ -235,6 +239,46 @@ export function EvalLabPage() {
     }
   };
 
+  // 「导入 badcase」：归档失败/模糊的会话 → 编辑弹层预填草稿（question=用户原话，
+  // trace 拉该会话 AI trace 提取——拉取失败不阻塞导入，留空人工补）。
+  const openBadcases = async () => {
+    try {
+      const { badcases: list } = await fetchBadcases();
+      setBadcases(list);
+    } catch (error) {
+      showError(error);
+    }
+  };
+
+  const importBadcase = async (item: BadcaseItem) => {
+    let traceText = '';
+    let traceNote = '';
+    try {
+      const summaries = (await api.listAiTraces(item.conversation_id))
+        .filter((summary) => summary.entry_type !== 'event');
+      const details = await Promise.all(
+        summaries.map((summary) => api.getAiTrace(item.conversation_id, summary.trace_id)),
+      );
+      traceText = extractTraceFromAiEntries(
+        summaries.map((summary, index) => ({ summary, detail: details[index]! })),
+      ).join('\n');
+    } catch {
+      traceNote = '（trace 拉取失败，可之后从 AI 调试面板导出上传）';
+    }
+    setBadcases(null);
+    setEditing({
+      form: {
+        ...EMPTY_FORM,
+        id: suggestBadcaseId(item.conversation_id, item.feedback_at),
+        question: item.question,
+        root_cause: '（待人工补）',
+        trace_text: traceText,
+      },
+      originalId: null,
+    });
+    setNotice({ kind: 'info', text: `已载入 badcase 草稿${traceNote}：补齐 gold 根因/关键事实/判定后保存。` });
+  };
+
   const launchRun = async () => {
     try {
       const { run } = await startRun({
@@ -276,6 +320,9 @@ export function EvalLabPage() {
           </select>
           <button type="button" className="secondary-button" onClick={() => setEditing({ form: { ...EMPTY_FORM }, originalId: null })}>
             <Plus size={14} /> 新增题目
+          </button>
+          <button type="button" className="secondary-button" onClick={() => void openBadcases()}>
+            导入 badcase
           </button>
         </div>
         <table className="eval-lab-table">
@@ -380,6 +427,39 @@ export function EvalLabPage() {
           />
         )}
       </section>
+
+      {badcases && (
+        <div className="eval-lab-dialog-backdrop" onClick={() => setBadcases(null)}>
+          <div className="eval-lab-dialog" onClick={(event) => event.stopPropagation()}>
+            <h3>导入 badcase（归档为「失败/模糊」的会话，{badcases.length} 条）</h3>
+            {badcases.length === 0 ? (
+              <p className="eval-lab-hint">没有被归档为失败/模糊的会话。</p>
+            ) : (
+              <table className="eval-lab-table">
+                <thead>
+                  <tr><th>反馈</th><th>时间</th><th>用户问题</th><th>反馈人</th><th></th></tr>
+                </thead>
+                <tbody>
+                  {badcases.map((item) => (
+                    <tr key={item.conversation_id}>
+                      <td>{item.verdict === 'failed' ? '失败' : '模糊'}</td>
+                      <td>{new Date(item.feedback_at).toLocaleString('zh-CN')}</td>
+                      <td className="eval-lab-question">{item.question.slice(0, 60) || item.title || '（无文本）'}</td>
+                      <td>{item.feedback_by ?? '—'}</td>
+                      <td className="eval-lab-actions">
+                        <button type="button" onClick={() => void importBadcase(item)}>导入</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <div className="eval-lab-dialog-actions">
+              <button type="button" className="secondary-button" onClick={() => setBadcases(null)}>关闭</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {editing && (
         <div className="eval-lab-dialog-backdrop" onClick={() => setEditing(null)}>

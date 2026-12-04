@@ -57,6 +57,11 @@ export function parseEvalDataset(raw: string, now: Date = new Date()): ParseEval
     const evalCase = result.data;
     if (ids.has(evalCase.id)) throw new Error(`数据集存在重复 id：${evalCase.id}`);
     ids.add(evalCase.id);
+    // badcase 草稿（导入时 root_cause 占位「（待人工补）」）：可留库但不进评测，防污染成功率。
+    if (evalCase.gold.root_cause.startsWith('（待人工补')) {
+      skipped.push({ id: evalCase.id, reason: 'gold 待人工补（badcase 草稿），补齐后自动恢复参评' });
+      continue;
+    }
     if (evalCase.evidence_valid_until && Date.parse(evalCase.evidence_valid_until) < now.getTime()) {
       skipped.push({ id: evalCase.id, reason: `证据已过期（evidence_valid_until=${evalCase.evidence_valid_until}）` });
       continue;

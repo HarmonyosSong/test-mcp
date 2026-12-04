@@ -172,3 +172,22 @@ test('expected_scope.platforms：多端词表合法接受；词表外值与单�
   gold: { root_cause: x, key_facts: [] }
 `, new Date('2026-12-04')), /至少两个平台/);
 });
+
+test('badcase 草稿（root_cause 以「（待人工补」开头）进 skipped 不参与评测', () => {
+  const result = parseEvalDataset(`
+- id: badcase-draft
+  question: 安卓招行支付拉不起来
+  gold:
+    root_cause: （待人工补）
+    key_facts: []
+- id: normal-case
+  question: 正常题
+  gold:
+    root_cause: 真根因
+    key_facts: []
+`, new Date('2026-12-04'));
+  assert.deepEqual(result.cases.map((item) => item.id), ['normal-case']);
+  assert.equal(result.skipped.length, 1);
+  assert.equal(result.skipped[0]!.id, 'badcase-draft');
+  assert.match(result.skipped[0]!.reason, /待人工补/);
+});

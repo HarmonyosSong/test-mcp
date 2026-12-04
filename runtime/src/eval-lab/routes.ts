@@ -6,6 +6,8 @@ import { z } from 'zod';
 
 import { EvalCaseSchema } from './dataset.js';
 
+import { extractBadcases } from './badcases.js';
+
 import {
   EvalLabBadRequestError,
   EvalLabConflictError,
@@ -28,7 +30,12 @@ const StartRunSchema = z.object({
 });
 
 /** eval-lab 路由（挂载于 EVAL_LAB_API_MOUNT=/api/eval-lab）：题库 CRUD + 评测 run 管理。 */
-export function createEvalLabRoutes(options: { datasetsDir: string; evalDir: string; runManager: RunManager }): Hono {
+export function createEvalLabRoutes(options: {
+  datasetsDir: string;
+  evalDir: string;
+  runManager: RunManager;
+  listConversationData?: () => Promise<unknown[]>;
+}): Hono {
   const routes = new Hono();
   const dir = options.datasetsDir;
   const runManager = options.runManager;
@@ -44,6 +51,18 @@ export function createEvalLabRoutes(options: { datasetsDir: string; evalDir: str
   routes.get('/datasets', async (context) => {
     try {
       return context.json({ datasets: await listDatasets(dir) });
+    } catch (error) {
+      return toResponse(context, error);
+    }
+  });
+
+  // badcase 清单：归档反馈为「失败/模糊」的会话（倒序），供导入为题目草稿。
+  routes.get('/badcases', async (context) => {
+    if (!options.listConversationData) {
+      return context.json({ error: '会话数据未接入（eval-lab 模块未配置 listConversationData）' }, 503);
+    }
+    try {
+      return context.json({ badcases: extractBadcases(await options.listConversationData()) });
     } catch (error) {
       return toResponse(context, error);
     }
