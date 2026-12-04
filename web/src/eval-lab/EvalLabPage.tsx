@@ -22,7 +22,7 @@ import type {
   RunAttempt,
   SkippedCase,
 } from './types';
-import { caseFormToEvalCase, formatElapsed, formatPercent, type CaseForm } from './utils';
+import { caseFormToEvalCase, extractTraceFromTraceJson, formatElapsed, formatPercent, type CaseForm } from './utils';
 import './styles.css';
 
 /** 评测实验室：评测集管理（写回 YAML）+ 触发评测 + 结果查看。 */
@@ -177,6 +177,20 @@ export function EvalLabPage() {
       await deleteCase(selectedFile, id);
       void loadCases(selectedFile);
       void loadDatasets();
+    } catch (error) {
+      showError(error);
+    }
+  };
+
+  // 上传 trace 留档 JSON（eval/reports/traces/*.json）→ 提取链路回填 trace 文本域（纯前端解析，文件不出浏览器）
+  const importTraceFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !editing) return;
+    try {
+      const lines = extractTraceFromTraceJson(await file.text());
+      setEditing({ ...editing, form: { ...editing.form, trace_text: lines.join('\n') } });
+      setNotice({ kind: 'info', text: `已从 ${file.name} 提取 ${lines.length} 步链路，确认后随表单保存。` });
     } catch (error) {
       showError(error);
     }
@@ -409,6 +423,10 @@ export function EvalLabPage() {
                 <option value="">不校验判定</option>
                 {VERDICT_OPTIONS.map((item) => <option key={item} value={item}>{item}</option>)}
               </select>
+            </label>
+            <label className="eval-lab-field">
+              或从 trace 文件提取链路（eval/reports/traces/*.json，纯前端解析）
+              <input type="file" accept=".json,application/json" onChange={(event) => void importTraceFile(event)} />
             </label>
             <div className="eval-lab-dialog-actions">
               <button type="button" className="secondary-button" onClick={() => setEditing(null)}>取消</button>

@@ -66,3 +66,48 @@ export function formatElapsed(ms: number): string {
   const minutes = Math.floor(seconds / 60);
   return `${minutes}分${Math.round(seconds % 60)}秒`;
 }
+
+/** 步骤参数白名单：只挑对链路判别有用的键（三端题要能区分 prepare_source 各自绑的哪端）。 */
+const TRACE_ARG_KEYS = ['platform', 'version', 'path', 'query', 'target'];
+
+/** 单步格式化：tool(k=v …)；参数摘要被 500 字符截断/无白名单键时退回裸工具名。 */
+function formatTraceStep(step: { tool?: string; arguments_summary?: string | null }): string {
+  const tool = step.tool ?? '?';
+  const raw = step.arguments_summary;
+  if (!raw) return tool;
+  try {
+    const args = JSON.parse(raw) as Record<string, unknown>;
+    const pairs = TRACE_ARG_KEYS.filter((key) => typeof args[key] === 'string' && args[key])
+      .map((key) => `${key}=${String(args[key])}`);
+    return pairs.length > 0 ? `${tool}(${pairs.join(' ')})` : tool;
+  } catch {
+    return tool;
+  }
+}
+
+/**
+ * 从评测 trace 留档 JSON（eval/reports/traces/*.json）提取正确链路步骤（gold.trace 用）。
+ * 终稿口径与 eval harness finalAssistantOf 一致：最后一条非 streaming、非【服务端协查结果】的 assistant 消息；
+ * 只取 status==='completed' 的步骤。文件不出浏览器（纯前端解析）。
+ */
+export function extractTraceFromTraceJson(jsonText: string): string[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    throw new Error('文件不是合法 JSON');
+  }
+  const messages = (parsed as { conversation?: { messages?: unknown } })?.conversation?.messages;
+  if (!Array.isArray(messages)) throw new Error('trace 文件缺少 conversation.messages（是 eval/reports/traces/ 下的留档吗？）');
+  const finalAssistant = [...messages].reverse().find((message) => {
+    const item = message as { role?: string; status?: string; content?: string };
+    return item.role === 'assistant' && item.status !== 'streaming' && !(item.content ?? '').startsWith('【服务端协查结果】');
+  }) as { steps?: unknown } | undefined;
+  if (!finalAssistant) throw new Error('trace 里找不到终稿消息');
+  const steps = Array.isArray(finalAssistant.steps) ? finalAssistant.steps : [];
+  const lines = steps
+    .filter((step) => (step as { status?: string }).status === 'completed')
+    .map((step) => formatTraceStep(step as { tool?: string; arguments_summary?: string | null }));
+  if (lines.length === 0) throw new Error('终稿没有成功的工具调用步骤');
+  return lines;
+}

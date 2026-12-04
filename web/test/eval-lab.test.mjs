@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { caseFormToEvalCase, formatElapsed, formatPercent } from '../src/eval-lab/utils.ts';
+import { caseFormToEvalCase, extractTraceFromTraceJson, formatElapsed, formatPercent } from '../src/eval-lab/utils.ts';
 
 /** eval-lab 页面纯函数（Task 4）：表单 → EvalCase 序列化、指标展示格式化。 */
 
@@ -91,4 +91,42 @@ test('caseFormToEvalCase：platforms 逗号/空白分隔进 expected_scope；tra
   });
   assert.equal(noTrace.gold.trace, undefined);
   assert.equal(noTrace.expected_scope, undefined);
+});
+
+test('extractTraceFromTraceJson：提取终稿成功步骤（带关键参数白名单），排除协查消息与失败步骤，截断参数退回裸工具名', () => {
+  const trace = JSON.stringify({
+    case_id: 'c1',
+    conversation: {
+      messages: [
+        { role: 'user', content: '对比三端' },
+        {
+          role: 'assistant', content: '判定：信息查询', status: 'completed',
+          steps: [
+            { tool: 'prepare_source', status: 'completed', arguments_summary: '{"platform":"android"}' },
+            { tool: 'prepare_source', status: 'failed', arguments_summary: '{"platform":"harmony"}' },
+            { tool: 'read_project_file', status: 'completed', arguments_summary: '{"path":"src/a.ts","target":"compare"}' },
+            { tool: 'query_logs', status: 'completed', arguments_summary: '{"limit":5}' },
+            { tool: 'prepare_source', status: 'completed', arguments_summary: '{"platform":"ios","hint":"很长被截断…' },
+          ],
+        },
+        { role: 'assistant', content: '【服务端协查结果】…', status: 'completed' },
+      ],
+    },
+    outcome: {},
+  });
+  assert.deepEqual(extractTraceFromTraceJson(trace), [
+    'prepare_source(platform=android)',
+    'read_project_file(path=src/a.ts target=compare)',
+    'query_logs',
+    'prepare_source',
+  ]);
+});
+
+test('extractTraceFromTraceJson：坏 JSON / 无终稿 / 无成功步骤分别抛中文错误', () => {
+  assert.throws(() => extractTraceFromTraceJson('not json'), /合法 JSON/);
+  assert.throws(() => extractTraceFromTraceJson('{"conversation":{"messages":[]}}'), /终稿/);
+  assert.throws(
+    () => extractTraceFromTraceJson(JSON.stringify({ conversation: { messages: [{ role: 'assistant', content: 'x', status: 'completed', steps: [] }] } })),
+    /没有成功的工具调用/,
+  );
 });

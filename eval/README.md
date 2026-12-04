@@ -81,4 +81,4 @@ npx promptfoo eval -c promptfooconfig.yaml --repeat 10 --no-cache --output repor
 4. **gold.verdict 可空**：只想测管线/幻觉不测判定一致性的题，省略 verdict 即可（规则层跳过比对）。
 5. **判分口径**：规则硬门槛（完成度/verdict 一致/范围绑定）先过，judge（qwen4-max）再评 success 与 unsupported_claims；两条 javascript 断言分别卡「规则+judge 成功」与「零幻觉」。
 6. **多端对比题**（2026-12-04 加）：`expected_scope.platforms` 写期望绑定的平台集合；规则层从终稿 steps 的 `prepare_source` 绑定史提取成功平台（`bound`/`bound_compare` 算成功，同端重试有一次成功即算；args 无 platform 的文本解析路径由会话主绑定兜底），缺端判 `多端绑定缺失`（归 scope_mismatch 桶）。单端题仍用 `platform`/`version`，两者独立校验。只验「绑成功」，是否真对比了三端实现交给 `gold.key_facts`（judge 验覆盖）。
-7. **gold.trace**：人工确认的正确链路参考（步骤序列），存在时进 judge prompt 比对关键环节（非唯一正确路径）；可在评测实验室 run 明细里点「存为 gold.trace」把某遍成功链路一键写入题库。
+7. **gold.trace**：人工确认的正确链路参考（步骤序列），存在时进 judge prompt 比对关键环节（非唯一正确路径）；可在评测实验室 run 明细里点「存为 gold.trace」把某遍成功链路一键写入题库，或在题目表单里上传 `reports/traces/*.json` 留档自动提取（带关键参数，如 `prepare_source(platform=ios)`；纯前端解析，文件不出浏览器）。
