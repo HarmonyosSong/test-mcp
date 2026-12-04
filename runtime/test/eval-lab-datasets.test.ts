@@ -143,6 +143,51 @@ test(':file 路径穿越拦截（含 / 或 .. 的 400）', async () => {
   }
 });
 
+test('题库文件损坏（YAML 语法错）：POST/PUT/DELETE 报 400 且文件逐字节不变——不得当不存在静默覆盖', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'eval-lab-'));
+  await writeFile(join(dir, 'broken.yaml'), '- id: existing\n  question: [未闭合\n');
+  const routes = makeModule(dir).routes;
+  const before = await readFile(join(dir, 'broken.yaml'), 'utf8');
+  try {
+    const posted = await routes.request('/datasets/broken.yaml/cases', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(CASE_A),
+    });
+    assert.equal(posted.status, 400, '损坏文件 POST 不得隐式重建覆盖');
+    const put = await routes.request('/datasets/broken.yaml/cases/existing', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(CASE_A),
+    });
+    assert.equal(put.status, 400, '损坏文件 PUT 不得报误导性 404');
+    const del = await routes.request('/datasets/broken.yaml/cases/existing', { method: 'DELETE' });
+    assert.equal(del.status, 400, '损坏文件 DELETE 不得报误导性 404');
+    assert.equal(await readFile(join(dir, 'broken.yaml'), 'utf8'), before, '损坏文件必须原样保留');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('写路径临时文件命名不带 .yaml 后缀：kill -9 残留不会被当题库加载', async () => {
+  const { dir, routes } = await setup();
+  try {
+    // 动态 import：helper 未导出时断言失败而非整个测试文件链接错误
+    const { datasetTmpFileName } = await import('../src/eval-lab/dataset-store.js');
+    assert.equal(typeof datasetTmpFileName, 'function', 'dataset-store 应导出 datasetTmpFileName');
+    const tmpName = datasetTmpFileName!();
+    assert.ok(!/\.ya?ml$/.test(tmpName), `tmp 名 ${tmpName} 不应匹配题库目录过滤`);
+    // 行为面：目录里躺一个该命名的残留（内容与正式题重复 id），加载与列表不受影响
+    await writeFile(join(dir, tmpName), '- id: existing\n  question: 残留\n  gold:\n    root_cause: x\n    key_facts: []\n');
+    const listed = await routes.request('/datasets');
+    assert.equal(listed.status, 200);
+    const body = await listed.json() as { datasets: Array<{ file: string }> };
+    assert.deepEqual(body.datasets.map((item) => item.file), ['seed.yaml']);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('过期题在 GET 响应的 skipped 里；GET /datasets 列出文件与计数', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'eval-lab-'));
   try {

@@ -73,9 +73,10 @@ const CASE_ID_SAFE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const defaultSpawn: SpawnFn = (command, args, context) =>
   spawn(command, args, { cwd: context.cwd, detached: true, env: process.env }) as unknown as ChildProcessLike;
 
-const defaultKill = (pid: number): void => {
+/** 杀进程组：契约=收负 pid（调用方传 -record.pid），直接转给 kill——再取负会杀成单进程。 */
+export const defaultKill = (pid: number): void => {
   try {
-    process.kill(-pid, 'SIGKILL');
+    process.kill(pid, 'SIGKILL');
   } catch {
     // 进程组已不在：对账/cancel 幂等。
   }
@@ -155,6 +156,11 @@ export function createRunManager(options: RunManagerOptions): RunManager {
           } catch {
             reportReady = false;
           }
+        }
+        // await 窗口内 cancel/shutdown 可能已落终态（cancelled/interrupted）：终态优先，不覆盖。
+        if (record.status !== 'running') {
+          live.delete(id);
+          return;
         }
         if (code === 0 || reportReady) {
           record.status = 'done';

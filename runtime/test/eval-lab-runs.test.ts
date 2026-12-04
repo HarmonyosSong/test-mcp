@@ -181,3 +181,57 @@ test('promptfoo 退出码 100（断言未过）+ 报告已产出 → done（断�
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('finalize 读报告期间 cancel 到达：终态保持 cancelled 不被 done 覆盖', async () => {
+  const { dir, manager, spawn } = await setup();
+  try {
+    const run = await manager.start({ dataset: 'datasets', caseId: null, repeat: 10 });
+    // 报告已产出：finalize 走 await readFile 分支，制造 cancel 可插入的窗口
+    await mkdir(join(dir, 'reports'), { recursive: true });
+    await writeFile(join(dir, run.report_path!), '{"results":{"results":[]}}');
+    spawn.children[0]!.emit('exit', 0);
+    // finalize 在 await 处挂起，cancel 同步落 cancelled 终态
+    manager.cancel(run.id);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(manager.get(run.id)?.status, 'cancelled');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('defaultKill 收负 pid 杀整个进程组（孙进程不留孤儿）', async (t) => {
+  // 真进程组验证生产默认实现（测试套件其余路径全走注入 killFn，覆盖不到它）
+  const { spawn: realSpawn } = await import('node:child_process');
+  const { defaultKill } = await import('../src/eval-lab/run-manager.js');
+  const child = realSpawn('sh', ['-c', 'sleep 60 & wait'], { detached: true, stdio: 'ignore' });
+  const pid = child.pid;
+  if (!pid) {
+    t.skip('spawn 未拿到 pid');
+    return;
+  }
+  const groupAlive = () => {
+    try {
+      process.kill(-pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 300)); // 等孙进程 sleep 起来
+    assert.equal(groupAlive(), true);
+    defaultKill(-pid);
+    let alive = true;
+    for (let i = 0; i < 30 && alive; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      alive = groupAlive();
+    }
+    assert.equal(alive, false, '杀进程组后孙进程仍在（只杀掉了 sh 包装进程）');
+  } finally {
+    try {
+      process.kill(-pid, 'SIGKILL');
+    } catch {
+      // 组已灭：清理幂等
+    }
+  }
+});

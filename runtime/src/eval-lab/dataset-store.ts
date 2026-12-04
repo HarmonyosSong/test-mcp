@@ -34,6 +34,35 @@ function enqueue<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
+/**
+ * 写路径临时文件命名：不带 .yaml 后缀——kill -9 在 writeFile 与 rename 之间留下的
+ * 残留不得被题库目录加载（/\.ya?ml$/ 过滤）当正式题库（重复 id 会卡死全量评测）。
+ */
+export function datasetTmpFileName(): string {
+  return `.tmp-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+/**
+ * 读题库原始数组：ENOENT → null（文件不存在，由调用方按场景决定 404 或新建）；
+ * YAML 语法错/顶层非数组 → BadRequest「文件损坏」——不得当不存在静默覆盖（手工改坏是现实场景）。
+ */
+async function readRawListOrNull(path: string, file: string): Promise<unknown[] | null> {
+  let raw: string;
+  try {
+    raw = await readFile(path, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') return null;
+    throw error;
+  }
+  try {
+    return parseRawList(raw);
+  } catch (error) {
+    throw new EvalLabBadRequestError(
+      `题库文件损坏：${file}（${(error as Error).message}）——请手工修复或 git 还原后再操作`,
+    );
+  }
+}
+
 /** 序列化单题：字段序固定 id → question → expected_scope → gold → evidence_valid_until。 */
 function orderCase(evalCase: EvalCase): Record<string, unknown> {
   return {
@@ -77,13 +106,9 @@ export async function upsertCase(dir: string, file: string, evalCase: EvalCase, 
   return enqueue(async () => {
     assertDatasetFileName(file);
     const path = join(dir, file);
-    let rawList: unknown[];
-    try {
-      rawList = parseRawList(await readFile(path, 'utf8'));
-    } catch {
-      if (originalId) throw new EvalLabNotFoundError(`题库文件不存在：${file}`);
-      rawList = [];
-    }
+    const existing = await readRawListOrNull(path, file);
+    if (!existing && originalId) throw new EvalLabNotFoundError(`题库文件不存在：${file}`);
+    const rawList = existing ?? [];
     const next = rawList.map((item) => orderCase(EvalCaseSchema.parse(item)));
     if (originalId) {
       const index = next.findIndex((item) => item.id === originalId);
@@ -101,7 +126,7 @@ export async function upsertCase(dir: string, file: string, evalCase: EvalCase, 
     // 写前整体校验（含过期跳过逻辑之外的 schema 全量），非法不落盘。
     parseEvalDataset(serialized);
     await mkdir(dir, { recursive: true });
-    const tmp = join(dir, `.tmp-${Date.now()}-${Math.random().toString(36).slice(2)}.yaml`);
+    const tmp = join(dir, datasetTmpFileName());
     await writeFile(tmp, serialized);
     await rename(tmp, path);
   });
@@ -111,18 +136,14 @@ export async function deleteCase(dir: string, file: string, id: string): Promise
   return enqueue(async () => {
     assertDatasetFileName(file);
     const path = join(dir, file);
-    let rawList: unknown[];
-    try {
-      rawList = parseRawList(await readFile(path, 'utf8'));
-    } catch {
-      throw new EvalLabNotFoundError(`题库文件不存在：${file}`);
-    }
+    const rawList = await readRawListOrNull(path, file);
+    if (!rawList) throw new EvalLabNotFoundError(`题库文件不存在：${file}`);
     const next = rawList.map((item) => orderCase(EvalCaseSchema.parse(item)));
     const index = next.findIndex((item) => item.id === id);
     if (index < 0) throw new EvalLabNotFoundError(`题目不存在：${id}`);
     next.splice(index, 1);
     const serialized = stringifyYaml(next);
-    const tmp = join(dir, `.tmp-${Date.now()}-${Math.random().toString(36).slice(2)}.yaml`);
+    const tmp = join(dir, datasetTmpFileName());
     await writeFile(tmp, serialized);
     await rename(tmp, path);
   });
