@@ -53,7 +53,7 @@ test('合法 JSON → status ok 且字段透传', async () => {
   assert.equal(calls.length, 1);
   assert.equal(calls[0]!.url, 'https://judge.test/v1/chat/completions');
   assert.equal(calls[0]!.body.model, 'qwen4-max');
-  assert.ok(Number(calls[0]!.body.max_tokens) >= 1000, '推理模型需留 max_tokens 余量');
+  assert.ok(Number(calls[0]!.body.max_tokens) >= 4000, '推理模型实测 1084 reasoning + 1536 content：max_tokens 必须 ≥4000，1000 会全被推理吃掉');
 });
 
 test('content 含 markdown 围栏也能解析', async () => {

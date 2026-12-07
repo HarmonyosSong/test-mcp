@@ -4,7 +4,9 @@ import { isRetriableNetworkError, sleep } from './retry.js';
 
 /**
  * judge 层（spec §6.3）：qwen4-max 一次结构化模型调用，判成功与幻觉。
- * - 推理模型（reasoning 占 completion 大头），max_tokens 默认 1000 留余量；
+ * - 推理模型（reasoning 占 completion 大头）：max_tokens 默认 4000——
+ *   实测真实题 prompt reasoning 约 1084 tokens、content 约 1536，默认 1000 会全被推理吃掉
+ *   （finish_reason=length、content 为空 → judge_error，2026-12-07 三轮「全失败」根因）；
  * - content 剥离 ```json 围栏后 zod 校验；解析失败重试 1 次；
  * - 网络类错误（连接超时/断连）与 HTTP 5xx（网关故障）重试 2 次带退避（2026-12-07 网关抖动拍板）；4xx 不重试；
  * - 用尽次数 → judge_error：计入幻觉率分母、不计入成功率分子（调用方口径）。
@@ -102,7 +104,7 @@ ${input.report}
 }
 
 type ChatCompletion = {
-  choices?: Array<{ message?: { content?: string | null } }>;
+  choices?: Array<{ message?: { content?: string | null }; finish_reason?: string }>;
 };
 
 /** 剥离 ```json 围栏并解析 JSON；失败返回 null。 */
@@ -119,7 +121,7 @@ function extractJson(content: string): unknown {
 export async function judgeReport(input: JudgeInput, deps: JudgeDeps): Promise<JudgeOutcome> {
   const fetcher = deps.fetcher ?? fetch;
   const model = deps.model ?? 'qwen4-max';
-  const maxTokens = deps.maxTokens ?? 1000;
+  const maxTokens = deps.maxTokens ?? 4000;
   const backoffMs = deps.retryBackoffMs ?? [3000, 6000];
   const url = `${deps.baseUrl}/chat/completions`;
   /** 网络类错误额外重试次数（不含首次）。 */
@@ -169,6 +171,11 @@ export async function judgeReport(input: JudgeInput, deps: JudgeDeps): Promise<J
       payload = null;
     }
     const content = payload?.choices?.[0]?.message?.content ?? '';
+    const finishReason = payload?.choices?.[0]?.finish_reason;
+    // content 为空且 finish_reason=length：推理占满 max_tokens，扩预算才有效，解析重试无用直接判死。
+    if (!content.trim() && finishReason === 'length') {
+      return { status: 'judge_error', error: 'judge 输出为空：推理占满 max_tokens（finish_reason=length）' };
+    }
     const parsed = extractJson(content);
     const validated = parsed === null ? null : JudgeResultSchema.safeParse(parsed);
     if (validated?.success) {
