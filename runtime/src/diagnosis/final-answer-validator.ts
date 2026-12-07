@@ -1,14 +1,18 @@
 import type { ObservationRegistry } from './observations.js';
+import { mentionedPlatforms, type BindingHistory, type Platform } from './source-binding.js';
 
 /**
  * 最终答案校验器：去编排化后替代 submit_diagnosis_report 硬契约。
  *
- * 只校验五件机器可判的事，其余（结论质量、证据充分性）交给 skills 指引与评测：
+ * 只校验机器可判的事，其余（结论质量、证据充分性）交给 skills 指引与评测：
  * 1. 回答非空且不只是阶段说明；
  * 2. 无 DSML/工具协议文本泄露（代码块内豁免——讨论协议语法是合法内容）；
  * 3. 文中引用的 ev-ID 必须真实存在于观测注册表（防编造，存在性而非逐字摘录校验）；
  * 4. 含「判定：」锚点行（verdict 的文本载体，下游日志/知音楼/eval 从它解析）；
- * 5. 声称「已发起/进行中」的服务端协查必须真的调用了协查工具（防「嘴上说协查」）。
+ * 5. 声称「已发起/进行中」的服务端协查必须真的调用了协查工具（防「嘴上说协查」）；
+ * 6. 多端题绑定完整性：问题提及 ≥2 端且本轮绑过源码时，提及的端要么绑成功、要么尝试过
+ *    （失败如实写缺口放行）；「从未尝试」的缺端打回（2026-12-07 评测：agent 绑两端就收尾）；
+ * 7. 「某端源码读不到」声称与该端绑定成功矛盾时打回（防谎称读不到；组件级缺口豁免）。
  *
  * 校验失败返回 feedback，由调用方追加为纠错消息让模型重答（≤2 次）。
  */
@@ -93,7 +97,23 @@ export type FinalAnswerValidationContext = {
    * 为 true 时跳过协查声称校验。
    */
   hasPriorConsultation?: boolean;
+  /** 用户本轮提问原文：多端绑定完整性校验的平台词来源；缺省跳过校验 6。 */
+  question?: string;
+  /** 本轮 prepare_source 绑定史（source-binding.ts）；缺省跳过校验 6/7。 */
+  bindingHistory?: BindingHistory;
 };
+
+/** 校验 6/7 的平台中文名（打回文案用）。 */
+const PLATFORM_LABEL: Record<Platform, string> = { harmony: '鸿蒙', android: '安卓', ios: 'iOS' };
+
+/**
+ * 「X 端源码/快照读不到」声称：平台词紧贴源码/快照词 + 否定动词（两个语序都覆盖）。
+ * 组件级缺口（「某组件快照不全」）合法——命中段含「组件」即豁免，只拦端级声称。
+ */
+const UNREADABLE_PLATFORM_FIRST =
+  /(鸿蒙|harmony\s?os|harmony|ios|苹果|安卓|android)\s*(?:端)?\s*的?\s*(?:源码|快照|代码)[^。；！？\n]{0,20}?(?:读不到|看不到|无法读取|无法获取|获取不到|不完整|不全|缺失)/gi;
+const UNREADABLE_VERB_FIRST =
+  /(?:读不到|无法读取|无法获取)[^。；！？\n]{0,12}?(鸿蒙|harmony\s?os|harmony|ios|苹果|安卓|android)\s*(?:端)?\s*的?\s*(?:源码|快照|代码)/gi;
 
 /** 解析判定锚点；返回 null 表示缺失或不规范。 */
 export function parseVerdictMarker(text: string): VerdictMarker | null {
@@ -178,6 +198,47 @@ export function validateFinalAnswer(
       feedback:
         `回答中「${consultClaim.slice(0, 60)}」一句声称协查已发起/在途（「协查」与完成/进行/承诺态词共现），但本轮并未调用 request_compass_followup 或 consult_compass，会话历史也没有已发出的协查。要么现在真正调用协查工具再收尾，要么删掉这句、如实写明本地证据缺口与「未协查」。禁止声称一个不存在的协查。注意：若本地证据已闭环、协查并非必需，直接删掉协查表述即可——不要为通过校验而发起一次多余的协查。`,
     };
+  }
+
+  // 校验 6/7（源码绑定类）只对排查判定启用：信息查询/工具异常不涉源码绑定。
+  const bindingHistory = context.bindingHistory;
+  if (bindingHistory && verdict !== 'info_lookup' && verdict !== 'tool_error') {
+    // 6. 多端题漏绑「从未尝试」的端 → 打回。尝试过但失败的放行（agent 已如实承担缺口，
+    //    打回也绑不上）；只在已绑过至少一端时启用——agent 自主判断需要源码才绑，
+    //    纯日志/知识定位的多端问题（如三端共同的服务端故障）不该被强制绑源码。
+    const mentioned = context.question ? mentionedPlatforms(context.question) : new Set<Platform>();
+    if (mentioned.size >= 2 && bindingHistory.bound.size >= 1) {
+      const neverTried = [...mentioned].filter(
+        (platform) => !bindingHistory.bound.has(platform) && !bindingHistory.attempted.has(platform),
+      );
+      if (neverTried.length > 0) {
+        const missing = neverTried.map((platform) => PLATFORM_LABEL[platform]).join('、');
+        return {
+          ok: false,
+          feedback:
+            `问题涉及 ${[...mentioned].map((platform) => PLATFORM_LABEL[platform]).join('、')} 多端，` +
+            `但你还没有尝试绑定 ${missing} 端的源码快照就结束了排查。请调用 prepare_source（platform 指定该端，对照端用对照绑定）绑定并核实后再下结论；` +
+            `若该端确实无法绑定（如快照未登记、版本歧义重试仍失败），尝试之后在回答中如实写明该端缺口即可。`,
+        };
+      }
+    }
+    // 7. 「X 端源码读不到/快照不全」声称与 X 端绑定成功矛盾 → 打回（2026-12-07 评测幻觉：
+    //    iOS bound_compare 成功却声称「iOS 源码快照不全读不到」）。组件级缺口豁免。
+    for (const pattern of [UNREADABLE_PLATFORM_FIRST, UNREADABLE_VERB_FIRST]) {
+      for (const match of withoutCode.matchAll(pattern)) {
+        if (match[0].includes('组件')) continue;
+        const claimed = [...mentionedPlatforms(match[1] ?? '')][0];
+        if (claimed && bindingHistory.bound.has(claimed)) {
+          return {
+            ok: false,
+            feedback:
+              `你声称「${match[0].slice(0, 60)}」，但本轮 ${PLATFORM_LABEL[claimed]} 端源码快照已成功绑定，` +
+              'read_project_file / search_project_text 可直接查阅。请实际调用源码工具核实后再下结论；' +
+              '若只是个别文件或组件缺失，写明具体路径与缺口，不要下端级「读不到」结论。',
+          };
+        }
+      }
+    }
   }
 
   if (verdict === 'info_lookup' && EMPTY_DEVICE_CLAIM.test(withoutCode)) {

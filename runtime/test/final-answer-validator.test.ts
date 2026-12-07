@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { hasActionablePriorConsultation, parseVerdictMarker, validateFinalAnswer } from '../src/diagnosis/final-answer-validator.js';
+import type { BindingHistory } from '../src/diagnosis/source-binding.js';
 import { ObservationRegistry } from '../src/diagnosis/observations.js';
 
 function registryWithObservation(): { registry: ObservationRegistry; id: string } {
@@ -281,4 +282,62 @@ test('hasActionablePriorConsultation：只有在途(sent)/完成(completed)的�
   assert.equal(hasActionablePriorConsultation([]), false);
   // 混合记录：任意一条在途/完成即豁免。
   assert.equal(hasActionablePriorConsultation([{ status: 'failed' }, { status: 'completed' }]), true);
+});
+
+test('多端问题漏绑「从未尝试」的端 → 打回；补绑后放行', () => {
+  const { registry, id } = registryWithObservation();
+  const text = `判定：已定位\n三端入参给法一致，见 ${id}。`;
+  const question = '鸿蒙、iOS、安卓三端 userinfo 接口 talModifyTime 入参怎么给';
+  // 复刻 2026-12-07 评测 three_0001 死因：只绑两端就收尾
+  const partial: BindingHistory = { attempted: new Set(['harmony', 'ios']), bound: new Set(['harmony', 'ios']) };
+  const check = validateFinalAnswer(text, registry, { question, bindingHistory: partial });
+  assert.equal(check.ok, false);
+  if (!check.ok) assert.match(check.feedback, /安卓|android/);
+
+  const full: BindingHistory = { attempted: new Set(['harmony', 'ios', 'android']), bound: new Set(['harmony', 'ios', 'android']) };
+  assert.equal(validateFinalAnswer(text, registry, { question, bindingHistory: full }).ok, true);
+});
+
+test('多端问题缺端但已尝试绑定失败（如实缺口）→ 放行', () => {
+  const { registry, id } = registryWithObservation();
+  const text = `判定：可能定位\n鸿蒙与 iOS 入参一致（${id}）；安卓快照未登记该版本，缺口已说明。`;
+  const question = '鸿蒙 iOS 安卓三端入参怎么给';
+  const history: BindingHistory = { attempted: new Set(['harmony', 'ios', 'android']), bound: new Set(['harmony', 'ios']) };
+  assert.equal(validateFinalAnswer(text, registry, { question, bindingHistory: history }).ok, true);
+});
+
+test('绑定完整性只在已绑过至少一端时启用：纯日志/知识定位的多端问题不打扰', () => {
+  const { registry, id } = registryWithObservation();
+  const text = `判定：已定位\n三端共同的服务端配置问题，见 ${id}。`;
+  const question = '鸿蒙 iOS 安卓三端都打不开页面';
+  const none: BindingHistory = { attempted: new Set(), bound: new Set() };
+  assert.equal(validateFinalAnswer(text, registry, { question, bindingHistory: none }).ok, true);
+});
+
+test('单端问题与信息查询判定不启用绑定校验', () => {
+  const { registry, id } = registryWithObservation();
+  const singleBound: BindingHistory = { attempted: new Set(['harmony']), bound: new Set(['harmony']) };
+  assert.equal(
+    validateFinalAnswer(`判定：已定位\n鸿蒙端问题见 ${id}。`, registry, { question: '鸿蒙端闪退', bindingHistory: singleBound }).ok,
+    true,
+  );
+  // 信息查询判定跳过（多端提及也只是背景信息）
+  const lookup = `判定：信息查询\n学员信息如下。`;
+  assert.equal(
+    validateFinalAnswer(lookup, registry, { question: '学员在鸿蒙和 iOS 都有设备，查一下', bindingHistory: singleBound }).ok,
+    true,
+  );
+});
+
+test('谎称「绑定成功端的源码读不到」→ 打回；该端未绑成功则放行', () => {
+  const { registry, id } = registryWithObservation();
+  // 复刻 2026-12-07 评测幻觉：iOS 快照 bound_compare 成功却声称读不到
+  const text = `判定：证据不足\niOS 端源码快照不全，无法读取实现，另见 ${id}。`;
+  const bound: BindingHistory = { attempted: new Set(['ios']), bound: new Set(['ios']) };
+  const check = validateFinalAnswer(text, registry, { question: 'iOS 入参怎么给', bindingHistory: bound });
+  assert.equal(check.ok, false);
+  if (!check.ok) assert.match(check.feedback, /iOS/);
+
+  const unbound: BindingHistory = { attempted: new Set(['ios']), bound: new Set() };
+  assert.equal(validateFinalAnswer(text, registry, { question: 'iOS 入参怎么给', bindingHistory: unbound }).ok, true);
 });

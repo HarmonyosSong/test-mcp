@@ -6,6 +6,7 @@ import { createRuntimeApp, type RuntimeApp } from '../../runtime/src/app.js';
 import type { RuntimeConfig } from '../../runtime/src/config.js';
 import type { ConversationRecord, ToolEvent } from '../../runtime/src/domain/schemas.js';
 import { parseVerdictMarker } from '../../runtime/src/diagnosis/final-answer-validator.js';
+import { bindingHistoryOf } from '../../runtime/src/diagnosis/source-binding.js';
 
 import type { EvalCase } from './dataset.js';
 import { evaluateRuleGate } from './rules.js';
@@ -209,22 +210,13 @@ export function summarizeSteps(steps: ToolEvent[]): StepSummary[] {
 }
 
 /**
- * 本遍成功绑定过的平台集合：扫终稿 steps 的 prepare_source 事件。
- * 绑定成败不看 ToolEvent.status（工具不抛错，unresolved 也是 completed），
- * 看 result_summary 首字段 status：bound/bound_compare 记成功；同端多次调用有一次成功即算。
- * 文本解析路径（args 无 platform）由会话终态主绑定（platform + workspace_path）兜底。
+ * 本遍成功绑定过的平台集合（多端绑定校验的实测输入）。
+ * 口径与终稿校验器共享（runtime/src/diagnosis/source-binding.ts）：绑定成败看
+ * result_summary 首字段 status（unresolved 也是 completed），会话主绑定兜底文本解析路径。
  */
 export function boundPlatformsOf(conversation: ConversationRecord): string[] {
-  const bound = new Set<string>();
   const finalAssistant = finalAssistantOf(conversation);
-  for (const step of finalAssistant?.steps ?? []) {
-    if (step.tool !== 'prepare_source') continue;
-    const platform = step.arguments_summary?.match(/"platform"\s*:\s*"(harmony|android|ios)"/)?.[1];
-    const status = step.result_summary?.match(/"status"\s*:\s*"(bound_compare|bound|unresolved|unavailable)"/)?.[1];
-    if (platform && (status === 'bound' || status === 'bound_compare')) bound.add(platform);
-  }
-  if (conversation.platform && conversation.workspace_path) bound.add(conversation.platform);
-  return [...bound].sort();
+  return [...bindingHistoryOf(finalAssistant?.steps ?? [], conversation).bound].sort();
 }
 
 export type HarnessEnv = {
