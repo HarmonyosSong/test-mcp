@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ATTEMPT_CATEGORY_LABEL, caseFormToEvalCase, extractTraceFromAiEntries, extractTraceFromTraceJson, formatElapsed, formatPercent, suggestBadcaseId, summarizeAttemptCategories } from '../src/eval-lab/utils.ts';
+import { ATTEMPT_CATEGORY_LABEL, attemptCategoryLabel, attemptWhy, caseFormToEvalCase, extractTraceFromAiEntries, extractTraceFromTraceJson, formatElapsed, formatPercent, suggestBadcaseId, summarizeAttemptCategories } from '../src/eval-lab/utils.ts';
 
 /** eval-lab 页面纯函数（Task 4）：表单 → EvalCase 序列化、指标展示格式化。 */
 
@@ -248,4 +248,35 @@ test('ATTEMPT_CATEGORY_LABEL：归因分类中文标签齐全', () => {
     judge_error: 'judge 调用失败',
     incomplete: '诊断未完成',
   });
+});
+
+test('attemptWhy：旧服务响应缺归因字段时不崩（返回空详情）', () => {
+  // 旧版 runtime 的 attempts 没有 rule_failures/judge_reason/judge_error/unsupported_claims，
+  // 前端直接 .length 会白屏——helper 必须容错。
+  const legacy = { case_id: 'case-a', success: false, verdict: null, judge_status: 'judge_error', steps: [], elapsed_ms: 0 };
+  assert.deepEqual(attemptWhy(legacy), {
+    rule_failures: [],
+    judge_error: null,
+    judge_reason: null,
+    unsupported_claims: [],
+  });
+  const full = {
+    ...legacy,
+    rule_failures: ['缺 android'],
+    judge_error: 'HTTP 502',
+    judge_reason: '方向相反',
+    unsupported_claims: [{ claim: '编造约定', why: 'gold 无' }],
+  };
+  assert.deepEqual(attemptWhy(full), {
+    rule_failures: ['缺 android'],
+    judge_error: 'HTTP 502',
+    judge_reason: '方向相反',
+    unsupported_claims: [{ claim: '编造约定', why: 'gold 无' }],
+  });
+});
+
+test('attemptCategoryLabel：未知归因分类兜底为成功/失败（旧服务无 failure_category）', () => {
+  assert.equal(attemptCategoryLabel({ success: true }), '成功');
+  assert.equal(attemptCategoryLabel({ success: false }), '失败');
+  assert.equal(attemptCategoryLabel({ success: false, failure_category: 'rule' }), '规则门失败');
 });

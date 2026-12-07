@@ -24,6 +24,35 @@ export function summarizeAttemptCategories(
   })).filter((item) => item.count > 0);
 }
 
+/** 归因详情容错提取：旧版 runtime 的 attempts 没有这些字段，直接 .length 会白屏——缺省给空。 */
+export function attemptWhy(attempt: {
+  rule_failures?: string[];
+  judge_error?: string | null;
+  judge_reason?: string | null;
+  unsupported_claims?: Array<{ claim: string; why: string }>;
+}): {
+  rule_failures: string[];
+  judge_error: string | null;
+  judge_reason: string | null;
+  unsupported_claims: Array<{ claim: string; why: string }>;
+} {
+  return {
+    rule_failures: Array.isArray(attempt.rule_failures) ? attempt.rule_failures : [],
+    judge_error: attempt.judge_error ?? null,
+    judge_reason: attempt.judge_reason ?? null,
+    unsupported_claims: Array.isArray(attempt.unsupported_claims) ? attempt.unsupported_claims : [],
+  };
+}
+
+/** 归因标签兜底：旧服务无 failure_category 时退回成功/失败，不渲染空白。 */
+export function attemptCategoryLabel(attempt: {
+  success: boolean;
+  failure_category?: AttemptFailureCategory;
+}): string {
+  return (attempt.failure_category && ATTEMPT_CATEGORY_LABEL[attempt.failure_category])
+    || (attempt.success ? '成功' : '失败');
+}
+
 export type CaseForm = {
   id: string;
   question: string;
