@@ -49,12 +49,24 @@ export type RunAggregate = {
 
 export type EvalRunDetail = EvalRunRecord & { log_tail: string[] };
 
-/** 逐遍明细（GET /runs/:id 的 attempts）：步骤序列供「存为 gold.trace」。 */
+/** 逐遍失败归因分类（与 runtime/src/eval-lab/report.ts 口径一致）。 */
+export type AttemptFailureCategory = 'incomplete' | 'rule' | 'judge_error' | 'judge_fail' | 'success';
+
+/** 逐遍明细（GET /runs/:id 的 attempts）：步骤序列供「存为 gold.trace」，归因字段供逐遍复核。 */
 export type RunAttempt = {
   case_id: string;
   success: boolean;
+  failure_category: AttemptFailureCategory;
   verdict: string | null;
   judge_status: string;
+  /** 规则门失败原因（rule 类有值）。 */
+  rule_failures: string[];
+  /** judge 成功/失败理由（judge_status=ok 时有值）。 */
+  judge_reason: string | null;
+  /** judge 调用失败详情（judge_status=judge_error 时有值）。 */
+  judge_error: string | null;
+  /** judge 判出的幻觉断言。 */
+  unsupported_claims: Array<{ claim: string; why: string }>;
   steps: Array<{ tool: string; ok: boolean }>;
   elapsed_ms: number;
 };

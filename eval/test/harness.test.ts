@@ -319,7 +319,7 @@ test('runSingleDiagnosis：RUN_FINISHED 后流保持开启（等协查 settle）
     const result = await runSingleDiagnosis(evalCase, {
       config: { publicBaseUrl: 'http://localhost' } as RuntimeConfig,
       // judge 会被调用：fetcher 抛错 → judge_error 收敛，不影响本测试主旨（不挂起）。
-      judge: { baseUrl: 'https://judge.test', apiKey: 'k', fetcher: (async () => { throw new Error('judge 不可达'); }) as unknown as typeof fetch },
+      judge: { baseUrl: 'https://judge.test', apiKey: 'k', retryBackoffMs: [0, 0], fetcher: (async () => { throw new Error('judge 不可达'); }) as unknown as typeof fetch },
       semaphore: createSemaphore(1),
       tracesDir: directory,
       graceMs: 0,
@@ -327,6 +327,54 @@ test('runSingleDiagnosis：RUN_FINISHED 后流保持开启（等协查 settle）
     // text() 全量读会挂到 RUN_TIMEOUT（15min）；增量读秒级收尾。
     assert.ok(Date.now() - started < 10_000, `耗时 ${Date.now() - started}ms`);
     assert.equal(result.completed, true);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('metadata：judge 理由与错误详情透传（judge_reason / judge_error）', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'eval-harness-'));
+  const evalCase: EvalCase = { id: 'case-a', question: '问题', gold: { root_cause: '根因', key_facts: [] } };
+  const stubApp = {
+    app: {
+      request: async (url: string) => url.endsWith('/messages')
+        ? new Response('event: RUN_FINISHED\ndata: {"type":"RUN_FINISHED","conversation_id":"conv-1"}\n\n')
+        : new Response(JSON.stringify({ id: 'conv-1' }), { status: 200 }),
+    },
+    store: { close: async () => {}, getConversation: async () => fixtureConversation() },
+  };
+  const baseEnv = {
+    config: { publicBaseUrl: 'http://localhost' } as RuntimeConfig,
+    semaphore: createSemaphore(1),
+    tracesDir: directory,
+    graceMs: 0,
+  };
+  const judgeOkPayload = JSON.stringify({
+    success: false,
+    success_reason: '遗漏关键事实点',
+    unsupported_claims: [{ claim: '编造约定值', why: 'gold 无此约定' }],
+    notes: '',
+  });
+  try {
+    const okRun = await runSingleDiagnosis(evalCase, {
+      ...baseEnv,
+      judge: {
+        baseUrl: 'https://judge.test', apiKey: 'k', retryBackoffMs: [0, 0],
+        fetcher: (async () => new Response(JSON.stringify({ choices: [{ message: { content: judgeOkPayload } }] }), { status: 200 })) as unknown as typeof fetch,
+      },
+    }, async () => stubApp as never);
+    assert.equal(okRun.metadata.judge_reason, '遗漏关键事实点');
+    assert.equal(okRun.metadata.judge_error, null);
+
+    const errorRun = await runSingleDiagnosis(evalCase, {
+      ...baseEnv,
+      judge: {
+        baseUrl: 'https://judge.test', apiKey: 'k', retryBackoffMs: [0, 0],
+        fetcher: (async () => { throw new Error('judge 不可达'); }) as unknown as typeof fetch,
+      },
+    }, async () => stubApp as never);
+    assert.ok(errorRun.metadata.judge_error?.includes('judge 不可达'), `judge_error=${errorRun.metadata.judge_error}`);
+    assert.equal(errorRun.metadata.judge_reason, null);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

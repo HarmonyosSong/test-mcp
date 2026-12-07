@@ -29,7 +29,10 @@ export type RunAggregate = {
 type RowMetadata = {
   run_completed?: unknown;
   rule_passed?: unknown;
+  rule_failures?: unknown;
   judge_status?: unknown;
+  judge_reason?: unknown;
+  judge_error?: unknown;
   success?: unknown;
   unsupported_claims?: unknown;
   verdict?: unknown;
@@ -43,8 +46,18 @@ type RowMetadata = {
 export type RunAttempt = {
   case_id: string;
   success: boolean;
+  /** 失败归因分类：incomplete=诊断未完成 rule=规则门失败 judge_error=judge 调用失败 judge_fail=judge 判失败 success=成功。 */
+  failure_category: 'incomplete' | 'rule' | 'judge_error' | 'judge_fail' | 'success';
   verdict: string | null;
   judge_status: string;
+  /** 规则门失败原因列表（rule 类有值），web 逐遍明细展示用。 */
+  rule_failures: string[];
+  /** judge 的成功/失败理由（judge_status=ok 时有值）。 */
+  judge_reason: string | null;
+  /** judge 调用失败的错误详情（judge_status=judge_error 时有值）。 */
+  judge_error: string | null;
+  /** judge 判出的幻觉断言（claim/why）。 */
+  unsupported_claims: Array<{ claim: string; why: string }>;
   steps: Array<{ tool: string; ok: boolean }>;
   elapsed_ms: number;
 };
@@ -60,12 +73,37 @@ export function extractAttempts(reportJson: unknown): RunAttempt[] | null {
           ok: step.ok === true,
         }))
       : [];
+    const success = meta.run_completed === true && meta.rule_passed === true
+      && meta.judge_status === 'ok' && meta.success === true;
+    // 归因优先级：诊断未完成 > 规则门 > judge 调用失败 > judge 判失败 > 成功
+    const failureCategory: RunAttempt['failure_category'] = meta.run_completed !== true
+      ? 'incomplete'
+      : meta.rule_passed !== true
+        ? 'rule'
+        : meta.judge_status === 'judge_error'
+          ? 'judge_error'
+          : !success
+            ? 'judge_fail'
+            : 'success';
+    const ruleFailures = Array.isArray(meta.rule_failures)
+      ? (meta.rule_failures as unknown[]).map(String)
+      : [];
+    const unsupportedClaims = Array.isArray(meta.unsupported_claims)
+      ? (meta.unsupported_claims as Array<{ claim?: unknown; why?: unknown }>).map((item) => ({
+          claim: String(item.claim ?? ''),
+          why: String(item.why ?? ''),
+        }))
+      : [];
     return {
       case_id: String((row as { vars?: { case_id?: unknown } })?.vars?.case_id ?? 'unknown'),
-      success: meta.run_completed === true && meta.rule_passed === true
-        && meta.judge_status === 'ok' && meta.success === true,
+      success,
+      failure_category: failureCategory,
       verdict: typeof meta.verdict === 'string' && meta.verdict ? meta.verdict : null,
       judge_status: typeof meta.judge_status === 'string' ? meta.judge_status : 'unknown',
+      rule_failures: ruleFailures,
+      judge_reason: typeof meta.judge_reason === 'string' && meta.judge_reason ? meta.judge_reason : null,
+      judge_error: typeof meta.judge_error === 'string' && meta.judge_error ? meta.judge_error : null,
+      unsupported_claims: unsupportedClaims,
       steps,
       elapsed_ms: Number(meta.elapsed_ms ?? 0),
     };

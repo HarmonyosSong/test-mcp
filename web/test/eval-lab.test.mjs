@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { caseFormToEvalCase, extractTraceFromAiEntries, extractTraceFromTraceJson, formatElapsed, formatPercent, suggestBadcaseId } from '../src/eval-lab/utils.ts';
+import { ATTEMPT_CATEGORY_LABEL, caseFormToEvalCase, extractTraceFromAiEntries, extractTraceFromTraceJson, formatElapsed, formatPercent, suggestBadcaseId, summarizeAttemptCategories } from '../src/eval-lab/utils.ts';
 
 /** eval-lab 页面纯函数（Task 4）：表单 → EvalCase 序列化、指标展示格式化。 */
 
@@ -211,4 +211,41 @@ test('suggestBadcaseId：badcase-反馈日期-会话短码，符合题 id 正则
   assert.match(id, /^[A-Za-z0-9][A-Za-z0-9._-]*$/);
   // 无 conv- 前缀的 id 也稳
   assert.match(suggestBadcaseId('abc123', '2026-01-01T00:00:00Z'), /^badcase-20260101-abc123$/);
+});
+
+test('summarizeAttemptCategories：按归因分类计数（保持固定顺序）', () => {
+  const attempt = (category) => ({
+    case_id: 'case-a',
+    success: category === 'success',
+    failure_category: category,
+    verdict: null,
+    judge_status: 'ok',
+    rule_failures: [],
+    judge_reason: null,
+    judge_error: null,
+    unsupported_claims: [],
+    steps: [],
+    elapsed_ms: 0,
+  });
+  const summary = summarizeAttemptCategories([
+    attempt('success'), attempt('success'), attempt('rule'), attempt('judge_fail'),
+    attempt('judge_error'), attempt('incomplete'), attempt('rule'),
+  ]);
+  assert.deepEqual(summary, [
+    { category: 'success', count: 2 },
+    { category: 'rule', count: 2 },
+    { category: 'judge_fail', count: 1 },
+    { category: 'judge_error', count: 1 },
+    { category: 'incomplete', count: 1 },
+  ]);
+});
+
+test('ATTEMPT_CATEGORY_LABEL：归因分类中文标签齐全', () => {
+  assert.deepEqual(ATTEMPT_CATEGORY_LABEL, {
+    success: '成功',
+    rule: '规则门失败',
+    judge_fail: 'judge 判失败',
+    judge_error: 'judge 调用失败',
+    incomplete: '诊断未完成',
+  });
 });

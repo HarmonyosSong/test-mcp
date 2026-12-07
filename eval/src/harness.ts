@@ -40,6 +40,10 @@ export type EvalMetadata = {
   scope_mismatch: boolean;
   judge_status: 'ok' | 'judge_error' | 'skipped';
   success: boolean;
+  /** judge 的成功/失败理由（judge_status=ok 时有值），web 逐遍明细展示用。 */
+  judge_reason: string | null;
+  /** judge 调用失败的错误详情（judge_status=judge_error 时有值），web 逐遍明细展示用。 */
+  judge_error: string | null;
   unsupported_claims: Array<{ claim: string; why: string }>;
   consultation_initiated: boolean;
   steps_summary: StepSummary[];
@@ -355,6 +359,8 @@ export async function runSingleDiagnosis(
     scope_mismatch: gate.scope_mismatch,
     judge_status: judgeStatus,
     success: judgeOutcome?.status === 'ok' ? judgeOutcome.success : false,
+    judge_reason: judgeOutcome?.status === 'ok' ? judgeOutcome.success_reason : null,
+    judge_error: judgeOutcome?.status === 'judge_error' ? judgeOutcome.error : null,
     unsupported_claims: judgeOutcome?.status === 'ok' ? judgeOutcome.unsupported_claims : [],
     consultation_initiated: conversation ? conversation.consultations.length > 0 : false,
     steps_summary: conversation ? summarizeSteps(finalAssistantOf(conversation)?.steps ?? []) : [],

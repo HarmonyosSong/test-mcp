@@ -25,7 +25,7 @@ import type {
   RunAttempt,
   SkippedCase,
 } from './types';
-import { caseFormToEvalCase, extractTraceFromAiEntries, extractTraceFromTraceJson, formatElapsed, formatPercent, suggestBadcaseId, type CaseForm } from './utils';
+import { ATTEMPT_CATEGORY_LABEL, caseFormToEvalCase, extractTraceFromAiEntries, extractTraceFromTraceJson, formatElapsed, formatPercent, summarizeAttemptCategories, suggestBadcaseId, type CaseForm } from './utils';
 import './styles.css';
 
 /** 评测实验室：评测集管理（写回 YAML）+ 触发评测 + 结果查看。 */
@@ -579,17 +579,40 @@ function RunResult({
               {[...attemptsByCase.entries()].map(([caseId, caseAttempts]) => (
                 <details key={caseId}>
                   <summary>
-                    <span className="mono">{caseId}</span>（{caseAttempts.filter((item) => item.success).length}/{caseAttempts.length} 成功）
+                    <span className="mono">{caseId}</span>（{caseAttempts.filter((item) => item.success).length}/{caseAttempts.length} 成功 ·{' '}
+                    {summarizeAttemptCategories(caseAttempts)
+                      .map((item) => `${ATTEMPT_CATEGORY_LABEL[item.category]}×${item.count}`)
+                      .join('、')}）
                   </summary>
                   <table className="eval-lab-table">
                     <thead>
-                      <tr><th>#</th><th>结果</th><th>判定</th><th>judge</th><th>耗时</th><th>链路</th><th></th></tr>
+                      <tr><th>#</th><th>结果</th><th>归因详情</th><th>判定</th><th>judge</th><th>耗时</th><th>链路</th><th></th></tr>
                     </thead>
                     <tbody>
                       {caseAttempts.map((attempt, index) => (
                         <tr key={index}>
                           <td>{index + 1}</td>
-                          <td>{attempt.success ? '成功' : '失败'}</td>
+                          <td>
+                            <span className={`eval-lab-cat ${attempt.success ? 'success' : 'fail'}`}>
+                              {ATTEMPT_CATEGORY_LABEL[attempt.failure_category]}
+                            </span>
+                          </td>
+                          <td className="eval-lab-why">
+                            {attempt.rule_failures.length > 0 && (
+                              <ul>{attempt.rule_failures.map((failure, index) => <li key={index}>{failure}</li>)}</ul>
+                            )}
+                            {attempt.judge_error && <p className="eval-lab-why-error">judge 调用失败：{attempt.judge_error}</p>}
+                            {attempt.judge_reason && <p>{attempt.judge_reason}</p>}
+                            {attempt.unsupported_claims.length > 0 && (
+                              <ul>
+                                {attempt.unsupported_claims.map((claim, index) => (
+                                  <li key={index}>幻觉：{claim.claim}（{claim.why}）</li>
+                                ))}
+                              </ul>
+                            )}
+                            {attempt.rule_failures.length === 0 && !attempt.judge_error && !attempt.judge_reason
+                              && attempt.unsupported_claims.length === 0 && '—'}
+                          </td>
                           <td>{attempt.verdict ?? '—'}</td>
                           <td>{attempt.judge_status}</td>
                           <td>{formatElapsed(attempt.elapsed_ms)}</td>

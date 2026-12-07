@@ -95,3 +95,34 @@ test('extractAttempts：逐遍提取 case_id/success/verdict/judge_status/步骤
   assert.equal(extractAttempts({}), null);
   assert.equal(extractAttempts({ results: { results: 'bad' } }), null);
 });
+
+test('extractAttempts：失败归因分类与理由透传（rule_failures/judge_reason/judge_error/幻觉断言）', () => {
+  const report = {
+    results: {
+      results: [
+        // 成功：judge 理由透传
+        row('case-a', { ...SUCCESS_META, judge_reason: '结论与 gold 一致', judge_error: null, rule_failures: [] }),
+        // 规则门失败（多端绑定缺失）：rule_failures 透传
+        row('case-a', { ...SUCCESS_META, success: false, rule_passed: false, judge_status: 'skipped', rule_failures: ['范围绑定不符：多端绑定缺失：缺 android'] }),
+        // judge 判失败：judge_reason + 幻觉断言透传
+        row('case-a', { ...SUCCESS_META, success: false, judge_reason: '方向与 gold 相反', unsupported_claims: [{ claim: '编造 -1 约定', why: 'gold 无此约定' }] }),
+        // judge 调用失败：judge_error 透传
+        row('case-a', { ...SUCCESS_META, success: false, judge_status: 'judge_error', judge_error: 'judge 输出为空：推理占满 max_tokens' }),
+        // 诊断未完成
+        row('case-a', { ...SUCCESS_META, success: false, run_completed: false, rule_passed: false, judge_status: 'skipped', verdict: null }),
+      ],
+    },
+  };
+  const attempts = extractAttempts(report)!;
+  assert.equal(attempts.length, 5);
+  assert.equal(attempts[0]!.failure_category, 'success');
+  assert.equal(attempts[0]!.judge_reason, '结论与 gold 一致');
+  assert.equal(attempts[1]!.failure_category, 'rule');
+  assert.deepEqual(attempts[1]!.rule_failures, ['范围绑定不符：多端绑定缺失：缺 android']);
+  assert.equal(attempts[2]!.failure_category, 'judge_fail');
+  assert.equal(attempts[2]!.judge_reason, '方向与 gold 相反');
+  assert.deepEqual(attempts[2]!.unsupported_claims, [{ claim: '编造 -1 约定', why: 'gold 无此约定' }]);
+  assert.equal(attempts[3]!.failure_category, 'judge_error');
+  assert.equal(attempts[3]!.judge_error, 'judge 输出为空：推理占满 max_tokens');
+  assert.equal(attempts[4]!.failure_category, 'incomplete');
+});

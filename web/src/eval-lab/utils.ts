@@ -1,5 +1,29 @@
 /** eval-lab 页面纯函数：表单序列化与指标展示格式化（web/test/eval-lab.test.mjs 钉住）。 */
 
+import type { AttemptFailureCategory } from './types';
+
+/** 归因分类中文标签（web 逐遍明细展示用）。 */
+export const ATTEMPT_CATEGORY_LABEL: Record<AttemptFailureCategory, string> = {
+  success: '成功',
+  rule: '规则门失败',
+  judge_fail: 'judge 判失败',
+  judge_error: 'judge 调用失败',
+  incomplete: '诊断未完成',
+};
+
+/** 归因分类固定展示顺序：成功在前，失败按归因优先级（诊断未完成排最后，它最不可行动）。 */
+const CATEGORY_ORDER: AttemptFailureCategory[] = ['success', 'rule', 'judge_fail', 'judge_error', 'incomplete'];
+
+/** 逐遍明细按归因分类计数：固定顺序、0 计数省略（每题归因分布汇总条用）。 */
+export function summarizeAttemptCategories(
+  attempts: Array<{ failure_category: AttemptFailureCategory }>,
+): Array<{ category: AttemptFailureCategory; count: number }> {
+  return CATEGORY_ORDER.map((category) => ({
+    category,
+    count: attempts.filter((attempt) => attempt.failure_category === category).length,
+  })).filter((item) => item.count > 0);
+}
+
 export type CaseForm = {
   id: string;
   question: string;
