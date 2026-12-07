@@ -76,11 +76,44 @@ test('两次都返回垃圾 → judge_error', async () => {
   assert.equal(calls.length, 2);
 });
 
-test('HTTP 500 → judge_error 且不发起重试', async () => {
+test('HTTP 5xx → 按网络故障重试 2 次后仍失败记 judge_error（共 3 次调用）', async () => {
   const { fetcher, calls } = stubFetch({ status: 500, content: '' });
-  const outcome = await judgeReport(INPUT, { ...DEPS, fetcher });
+  const outcome = await judgeReport(INPUT, { ...DEPS, fetcher, retryBackoffMs: [0, 0] });
+  assert.equal(outcome.status, 'judge_error');
+  assert.equal(calls.length, 3);
+});
+
+test('HTTP 401 → judge_error 且不发起重试（鉴权/请求错重试无用）', async () => {
+  const { fetcher, calls } = stubFetch({ status: 401, content: '' });
+  const outcome = await judgeReport(INPUT, { ...DEPS, fetcher, retryBackoffMs: [0, 0] });
   assert.equal(outcome.status, 'judge_error');
   assert.equal(calls.length, 1);
+});
+
+test('网络错误（连接超时）自动重试：第二次成功后返回 ok', async () => {
+  // 2026-12-07 网关抖动真实报错原文形态
+  const error = new Error('Cannot connect to API: Connect Timeout Error (attempted address: gw:443, timeout: 10000ms)');
+  let calls = 0;
+  const fetcher = (async (url: unknown, init?: { body?: string }) => {
+    calls += 1;
+    if (calls < 3) throw error;
+    return new Response(JSON.stringify({ choices: [{ message: { content: GOOD_JSON } }] }), { status: 200 });
+  }) as unknown as typeof fetch;
+  const outcome = await judgeReport(INPUT, { ...DEPS, fetcher, retryBackoffMs: [0, 0] });
+  assert.equal(outcome.status, 'ok');
+  assert.equal(calls, 3);
+});
+
+test('网络错误连续失败 → 重试 2 次后 judge_error（共 3 次调用）', async () => {
+  let calls = 0;
+  const fetcher = (async () => {
+    calls += 1;
+    throw new Error('fetch failed');
+  }) as unknown as typeof fetch;
+  const outcome = await judgeReport(INPUT, { ...DEPS, fetcher, retryBackoffMs: [0, 0] });
+  assert.equal(outcome.status, 'judge_error');
+  assert.equal(calls, 3);
+  if (outcome.status === 'judge_error') assert.ok(outcome.error.includes('fetch failed'));
 });
 
 test('HTTP 200 但 body 非 JSON（网关错误页）→ 按解析失败重试一次后记 judge_error', async () => {

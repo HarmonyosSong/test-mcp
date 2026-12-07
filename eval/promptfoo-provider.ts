@@ -6,6 +6,14 @@ import { loadRuntimeConfig } from '../runtime/src/config.js';
 import { createSemaphore, runSingleDiagnosis, type HarnessEnv } from './src/harness.js';
 import type { EvalCase } from './src/dataset.js';
 import { defaultPreflightChecks, runPreflight } from './src/preflight.js';
+import { isRetriableNetworkError, withRetry } from './src/retry.js';
+
+/**
+ * Promptfoo custom provider：每题 ×repeat 次调 callApi，每次走一遍真实全链路诊断。
+ * 集成事实（2026-12-04 smoke 钉死）：metadata 经 context.providerResponse.metadata 进断言；
+ * 断言须返回 boolean/number；repeat 每遍独立调用本函数；--no-cache 防重复采样被缓存合并。
+ * 2026-12-07 网关抖动拍板：诊断轮遇网络类错误（连接超时/断连）整遍重试 2 次（退避 5s/15s）再判死。
+ */
 
 /**
  * Promptfoo custom provider：每题 ×repeat 次调 callApi，每次走一遍真实全链路诊断。
@@ -78,7 +86,12 @@ export default class HarmonyAgentProvider {
     await preflightOnce;
 
     const evalCase = caseFromVars(prompt, context.vars ?? {});
-    const result = await runSingleDiagnosis(evalCase, harnessEnv);
+    // 诊断轮遇网络类错误（连接超时/断连）整遍重试 2 次再判死；非网络错误（模型内容异常等）一次就停。
+    const result = await withRetry(() => runSingleDiagnosis(evalCase, harnessEnv), {
+      retries: 2,
+      backoffMs: [5000, 15000],
+      shouldRetry: (outcome) => isRetriableNetworkError(outcome.error),
+    });
     return {
       output: result.report || `（诊断失败：${result.error ?? '未知错误'}）`,
       tokenUsage: {

@@ -1,10 +1,13 @@
 import { z } from 'zod';
 
+import { isRetriableNetworkError, sleep } from './retry.js';
+
 /**
  * judge 层（spec §6.3）：qwen4-max 一次结构化模型调用，判成功与幻觉。
  * - 推理模型（reasoning 占 completion 大头），max_tokens 默认 1000 留余量；
- * - content 剥离 ```json 围栏后 zod 校验；解析失败重试 1 次，HTTP 错误不重试；
- * - 二次失败/HTTP 错误 → judge_error：计入幻觉率分母、不计入成功率分子（调用方口径）。
+ * - content 剥离 ```json 围栏后 zod 校验；解析失败重试 1 次；
+ * - 网络类错误（连接超时/断连）与 HTTP 5xx（网关故障）重试 2 次带退避（2026-12-07 网关抖动拍板）；4xx 不重试；
+ * - 用尽次数 → judge_error：计入幻觉率分母、不计入成功率分子（调用方口径）。
  */
 
 export type StepSummary = { tool: string; ok: boolean };
@@ -34,6 +37,8 @@ export type JudgeDeps = {
   model?: string;
   maxTokens?: number;
   fetcher?: typeof fetch;
+  /** 网络重试退避毫秒（默认 [3000, 6000]；测试传 [0, 0]）。 */
+  retryBackoffMs?: number[];
 };
 
 const JudgeResultSchema = z.object({
@@ -115,10 +120,15 @@ export async function judgeReport(input: JudgeInput, deps: JudgeDeps): Promise<J
   const fetcher = deps.fetcher ?? fetch;
   const model = deps.model ?? 'qwen4-max';
   const maxTokens = deps.maxTokens ?? 1000;
+  const backoffMs = deps.retryBackoffMs ?? [3000, 6000];
   const url = `${deps.baseUrl}/chat/completions`;
+  /** 网络类错误额外重试次数（不含首次）。 */
+  const MAX_NETWORK_RETRIES = 2;
 
   let lastParseProblem = '';
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  let parseAttempts = 0;
+  let networkRetries = 0;
+  for (;;) {
     let response: Response;
     try {
       response = await fetcher(url, {
@@ -132,10 +142,22 @@ export async function judgeReport(input: JudgeInput, deps: JudgeDeps): Promise<J
         signal: AbortSignal.timeout(120_000),
       });
     } catch (error) {
-      return { status: 'judge_error', error: `judge 请求失败：${error instanceof Error ? error.message : String(error)}` };
+      const message = error instanceof Error ? error.message : String(error);
+      // 网络类错误（连接超时/断连）带退避重试；鉴权、请求格式等非网络错误直接判死
+      if (isRetriableNetworkError(message) && networkRetries < MAX_NETWORK_RETRIES) {
+        await sleep(backoffMs[Math.min(networkRetries, backoffMs.length - 1)]!);
+        networkRetries += 1;
+        continue;
+      }
+      return { status: 'judge_error', error: `judge 请求失败：${message}` };
     }
     if (!response.ok) {
-      // HTTP 错误不重试：重试打不动限流/故障，反而放大耗时。
+      // 5xx 网关故障类可重试；4xx（限流/鉴权/请求格式）重试无用
+      if (response.status >= 500 && networkRetries < MAX_NETWORK_RETRIES) {
+        await sleep(backoffMs[Math.min(networkRetries, backoffMs.length - 1)]!);
+        networkRetries += 1;
+        continue;
+      }
       return { status: 'judge_error', error: `judge 端点 HTTP ${response.status}` };
     }
     // body 级垃圾（网关抖动时 200+HTML 错误页真实存在）与 content 级垃圾同路径：
@@ -153,6 +175,8 @@ export async function judgeReport(input: JudgeInput, deps: JudgeDeps): Promise<J
       return { status: 'ok', ...validated.data };
     }
     lastParseProblem = validated ? validated.error.issues.map((issue) => issue.message).join('；') : 'content 不是合法 JSON';
+    parseAttempts += 1;
+    if (parseAttempts < 2) continue;
+    return { status: 'judge_error', error: `judge 输出两次均不可解析：${lastParseProblem}` };
   }
-  return { status: 'judge_error', error: `judge 输出两次均不可解析：${lastParseProblem}` };
 }
