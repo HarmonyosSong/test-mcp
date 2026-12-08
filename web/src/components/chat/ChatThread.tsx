@@ -36,6 +36,7 @@ import {
   isSavableFinalMessage,
   parseFinalVerdict,
   suggestCaseId,
+  traceNoteForExtractError,
   type CaseForm,
 } from '../../eval-lab/utils';
 
@@ -367,6 +368,8 @@ export function ChatThread({
     files: string[];
     saving: boolean;
     error: string | null;
+    /** trace 自动提取状态注记：渲染在弹层内（横幅在遮罩下且 8s 过期，编辑期间不可达）。 */
+    traceNote: string | null;
   } | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
@@ -387,7 +390,7 @@ export function ChatThread({
       platform: conversation.platform ?? '',
       version: conversation.version ?? '',
     };
-    setSaveCase({ form, file: 'seed.yaml', files: ['seed.yaml'], saving: false, error: null });
+    setSaveCase({ form, file: 'seed.yaml', files: ['seed.yaml'], saving: false, error: null, traceNote: 'trace 加载中…' });
     void fetchDatasets()
       .then(({ datasets }) => {
         const files = datasets.map((item) => item.file);
@@ -396,20 +399,28 @@ export function ChatThread({
       })
       .catch(() => undefined);
     void (async () => {
+      // 会话守卫：异步结果只落在同一条终稿的弹层上（防快速切换串弹层）。
+      const sameSession = (prev: { form: CaseForm }) => prev.form.root_cause === message.content;
       try {
         const summaries = (await api.listAiTraces(conversation.id)).filter((summary) => summary.entry_type !== 'event');
         const details = await Promise.all(
           summaries.map((summary) => api.getAiTrace(conversation.id, summary.trace_id)),
         );
-        const traceText = extractTraceFromAiEntries(
+        const lines = extractTraceFromAiEntries(
           summaries.map((summary, index) => ({ summary, detail: details[index]! })),
-        ).join('\n');
-        // 仅当 trace 仍是初始空值且还是同一条终稿时回填，防覆盖用户已编辑内容/串弹层。
-        setSaveCase((prev) => (prev && prev.form.trace_text === '' && prev.form.root_cause === message.content
-          ? { ...prev, form: { ...prev.form, trace_text: traceText } }
+        );
+        setSaveCase((prev) => (prev && sameSession(prev)
+          ? {
+              ...prev,
+              // 仅当 trace 仍是初始空值时回填，防覆盖用户已编辑内容。
+              form: prev.form.trace_text === '' ? { ...prev.form, trace_text: lines.join('\n') } : prev.form,
+              traceNote: `已预填 ${lines.length} 步链路`,
+            }
           : prev));
-      } catch {
-        setSavedNotice('（trace 拉取失败，可之后从 AI 调试面板导出上传）');
+      } catch (error) {
+        // 零成功步骤与拉取失败分开提示（前者导出上传同样为空）；注记进弹层，不走横幅。
+        const note = traceNoteForExtractError(error);
+        setSaveCase((prev) => (prev && sameSession(prev) ? { ...prev, traceNote: note } : prev));
       }
     })();
   };
@@ -685,6 +696,7 @@ export function ChatThread({
           }}
           onNotice={(text) => setSavedNotice(text)}
           onError={(message) => setSaveCase((prev) => (prev ? { ...prev, error: message } : prev))}
+          traceNote={saveCase.traceNote}
         />
       )}
     </section>

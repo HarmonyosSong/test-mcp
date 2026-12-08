@@ -25,6 +25,9 @@ export type CaseEditDialogProps = {
   onNotice?: (text: string) => void;
   /** trace 文件解析失败。 */
   onError?: (message: string) => void;
+  /** trace 自动提取状态注记（加载中/已预填 N 步/失败/无成功步骤）：渲染在弹层内 trace 上传入口旁，
+   *  不走页面横幅——横幅在遮罩下且 8s 过期，弹层编辑期间不可达（审查 Important 3）。 */
+  traceNote?: string | null;
 };
 
 export function CaseEditDialog({
@@ -38,6 +41,7 @@ export function CaseEditDialog({
   fileSelector,
   onNotice,
   onError,
+  traceNote,
 }: CaseEditDialogProps) {
   // 上传 trace 留档 JSON（reports/traces/*.json 或 AI 调试面板导出）→ 提取链路回填（纯前端解析，文件不出浏览器）。
   const importTraceFile = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -111,6 +115,7 @@ export function CaseEditDialog({
           或从 trace 文件提取链路（reports/traces 留档 或 AI 调试面板「导出 JSON」，纯前端解析）
           <input type="file" accept=".json,application/json" onChange={(event) => void importTraceFile(event)} />
         </label>
+        {traceNote && <div className="eval-lab-trace-note" role="status">{traceNote}</div>}
         {error && <div className="eval-lab-notice error">{error}</div>}
         <div className="eval-lab-dialog-actions">
           <button type="button" className="secondary-button" onClick={onClose}>取消</button>

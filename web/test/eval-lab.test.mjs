@@ -315,3 +315,13 @@ test('CASE_VERDICT_OPTIONS：五词表与判定锚点同源', async () => {
   const { CASE_VERDICT_OPTIONS } = await import('../src/eval-lab/utils.ts');
   assert.deepEqual([...CASE_VERDICT_OPTIONS], ['已定位', '可能定位', '证据不足', '工具异常', '信息查询']);
 });
+
+test('traceNoteForExtractError：零成功步骤不支去导出上传；网络/其他错误才是拉取失败', async () => {
+  const { traceNoteForExtractError } = await import('../src/eval-lab/utils.ts');
+  const noSteps = traceNoteForExtractError(new Error('导出里没有成功的工具调用步骤'));
+  assert.ok(noSteps.includes('无成功工具步骤'), noSteps);
+  assert.ok(!noSteps.includes('导出上传'), '零步骤时导出上传同样为空，不得误导');
+  const network = traceNoteForExtractError(new Error('fetch failed'));
+  assert.ok(network.includes('拉取失败'), network);
+  assert.ok(traceNoteForExtractError('字符串错误').includes('拉取失败'));
+});

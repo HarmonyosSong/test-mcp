@@ -247,3 +247,14 @@ export function isSavableFinalMessage(message: { role: string; status: string; c
     && !message.content.startsWith('【服务端协查结果】')
     && parseFinalVerdict(message.content) !== null;
 }
+
+/**
+ * trace 提取失败提示分类：零成功步骤（含无 trace 记录）时导出上传同样为空，
+ * 不得把用户支去干无效的事；网络/其他错误才是「拉取失败」。
+ */
+export function traceNoteForExtractError(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.includes('没有成功的工具调用步骤')
+    ? '无成功工具步骤，trace 留空（gold.trace 可空，不影响保存）'
+    : 'trace 拉取失败，可之后从 AI 调试面板导出上传';
+}
