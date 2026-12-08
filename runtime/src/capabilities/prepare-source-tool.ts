@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { createTool } from '@mastra/core/tools';
 
-import type { ConversationRecord } from '../domain/schemas.js';
+import type { CompareSourceBinding, ConversationRecord } from '../domain/schemas.js';
 import type { RunDiagnosisRoundOptions } from '../diagnosis/run-round.js';
 import { rematerializeH5PreservingAppBinding } from './h5-source.js';
 import { prepareConversationSource } from './prepare-source.js';
@@ -49,26 +49,65 @@ export function createPrepareSourceTool(options: {
     await rematerializeH5PreservingAppBinding(conversation, options.rematerializeH5);
   }
 
+  /** D5：快照当前主绑定（主平台切换时降级用）；绑定不完整返回 null。 */
+  function snapshotMainBinding(): CompareSourceBinding | null {
+    const c = conversation;
+    if (!c.platform || !c.workspace_path || !c.repository_id || !c.resolved_commit || !c.requested_ref) return null;
+    return {
+      platform: c.platform,
+      product_line: c.product_line ?? null,
+      form_factor: c.form_factor ?? null,
+      version: c.version ?? null,
+      build: c.build ?? null,
+      workspace_path: c.workspace_path,
+      repository_id: c.repository_id,
+      repository_name: c.repository_name ?? c.repository_id,
+      requested_ref: c.requested_ref,
+      resolved_commit: c.resolved_commit,
+      source_repositories: c.source_repositories ?? [],
+      source_completeness: c.source_completeness ?? null,
+      source_limitations: c.source_limitations ?? [],
+      bound_at: new Date().toISOString(),
+    };
+  }
+
+  /**
+   * D5 主绑定切换一致性：主平台 A→B 时旧主端 A 降级写入 compare_sources[A] 并挂平台槽
+   * （保住「各绑一次、任意查阅」）；新主端 B 的残留对照条目删除（B 端身份归主槽独占）。
+   * 同平台重绑不降级，但同样清理该平台的残留对照条目。
+   */
+  async function applyMainSwitch(previous: CompareSourceBinding | null, newPlatform: 'harmony' | 'android' | 'ios'): Promise<void> {
+    const map = { ...(conversation.compare_sources ?? {}) };
+    if (map[newPlatform]) {
+      delete map[newPlatform];
+      await holder.release(newPlatform);
+    }
+    if (previous && previous.platform !== newPlatform) {
+      map[previous.platform] = previous;
+      await holder.bind(previous.workspace_path, previous.platform);
+    }
+    conversation.compare_sources = Object.keys(map).length > 0 ? map : null;
+  }
+
   return createTool({
     id: 'prepare_source',
     description:
       '按用户描述与已确认的日志观测解析平台/产品线/形态/版本，绑定版本登记表中的只读源码快照。' +
       '需要查阅项目源码时调用；绑定成功后 read_project_file/search_project_text 等源码工具立即可用。' +
       '返回缺口说明时表示上下文不足：先查询关联日志或向用户追问，再重试。' +
-      '跨端实现对比：显式传 platform（必须与事故平台不同）可绑定对照端快照，' +
-      '同版本优先、未登记则回落最近已登记版本并标注；此后源码工具传 target="compare" 查阅对照端。' +
-      '事故端可以是任意端，对照端同理。' +
-      '事故平台未确定时（无端信息查询、多端规则对比）：显式传 platform 直接把该端绑为事故端，' +
-      '版本缺省回落最近已登记版本；此后再传另一 platform 即走对照端分支。',
+      '多端查阅：显式传 platform（与主绑定平台不同）即绑定该端对照快照，各端各绑一次、互不顶掉；' +
+      '同版本优先、未登记则回落最近已登记版本并标注；此后源码工具传 target=平台名查阅该端。' +
+      '主绑定平台未确定时（无端信息查询、多端逻辑对比）：显式传 platform 直接把该端绑为主绑定端，' +
+      '版本缺省回落最近已登记版本；此后再传另一 platform 即绑该端对照快照。',
     inputSchema: z.object({
       hint: z.string().optional().describe('可选的补充说明（如用户刚确认的版本号），并入解析输入'),
       platform: z.enum(['harmony', 'android', 'ios']).optional().describe(
-        '显式指定平台；事故平台已确定且与之不同时绑定为对照端快照（事故端 scope 不变），用于跨端实现对比；' +
-          '事故平台未确定时直接把该端绑为事故端（无端信息查询、多端对比的首端），绕过文本解析；' +
-          '与事故平台相同或缺省时走事故端解析流程',
+        '显式指定平台；主绑定平台已确定且与之不同时绑定为该端对照快照（主绑定 scope 不变），各端互不顶掉；' +
+          '主绑定平台未确定时直接把该端绑为主绑定端（无端信息查询、多端对比的首端），绕过文本解析；' +
+          '与主绑定平台相同或缺省时走主绑定解析流程',
       ),
       version: z.string().optional().describe(
-        '配合 platform 使用指定对照端/显式端版本；缺省时优先事故版本号，未登记则按目标平台规则回落',
+        '配合 platform 使用指定对照端/显式端版本；缺省时优先主绑定版本号，未登记则按目标平台规则回落',
       ),
       form_factor: z.enum(['phone', 'pad', 'universal']).optional().describe(
         '端形态（手机/平板）；文本解析出的形态有误时显式纠正（如事故实为手机端却绑到平板仓），缺省沿用会话值',
@@ -99,6 +138,8 @@ export function createPrepareSourceTool(options: {
       }
 
       const extractInput = args.hint ? `${content}\n${args.hint}` : content;
+      // D5：文本重解析可能换主平台，先快照旧主绑定供降级。
+      const previousMain = snapshotMainBinding();
       await prepareConversationSource(conversation, extractInput, bind, abortSignal);
 
       const workspacePath = conversation.workspace_path;
@@ -115,7 +156,8 @@ export function createPrepareSourceTool(options: {
       }
 
       await rematerializeH5IfNeeded();
-      await holder.bind(conversation.workspace_path ?? workspacePath);
+      if (conversation.platform) await applyMainSwitch(previousMain, conversation.platform);
+      await holder.bind(conversation.workspace_path ?? workspacePath, 'incident', conversation.platform ?? undefined);
       return {
         status: 'bound',
         platform: conversation.platform ?? null,
@@ -170,12 +212,15 @@ export function createPrepareSourceTool(options: {
         };
       }
       // 与 prepareConversationSource 成功路径同构：先写 scope，再并入绑定结果。
+      // D5：先快照旧主绑定——显式换主平台时旧端降级进平台槽。
+      const previousMain = snapshotMainBinding();
       clearIncompleteSourceBinding(conversation);
       // 显式纠正的形态也要落会话：bind 返回不含 scope 字段时，残留的错误形态不得留存。
       Object.assign(conversation, { platform, version, form_factor: formFactor });
       Object.assign(conversation, source);
       await rematerializeH5IfNeeded();
-      await holder.bind(conversation.workspace_path!);
+      await applyMainSwitch(previousMain, platform);
+      await holder.bind(conversation.workspace_path!, 'incident', platform);
       return {
         status: 'bound',
         explicit: true,
@@ -191,7 +236,7 @@ export function createPrepareSourceTool(options: {
         })),
         source_completeness: conversation.source_completeness ?? null,
         source_limitations: conversation.source_limitations,
-        usage: '已按显式指定的平台绑定事故端快照（未经文本解析）；需要对比第二端时再调 prepare_source 传另一个 platform 绑定对照端。',
+        usage: '已按显式指定的平台绑定主绑定端快照（未经文本解析）；需要查阅其他端时再调 prepare_source 传另一个 platform，各端各绑一次、互不顶掉。',
       };
     } catch (error) {
       abortSignal?.throwIfAborted();
@@ -205,7 +250,7 @@ export function createPrepareSourceTool(options: {
     }
   }
 
-  /** 绑定对照端快照：只写 conversation.compare_source，事故 scope 一字不动。 */
+  /** 绑定对照端快照：写入 conversation.compare_sources[platform]，主绑定 scope 一字不动；各端互不顶掉。 */
   async function bindCompareSlot(
     platform: 'harmony' | 'android' | 'ios',
     requestedVersion?: string,
@@ -217,7 +262,7 @@ export function createPrepareSourceTool(options: {
     if (!conversation.product_line) {
       return {
         status: 'unresolved',
-        limitation: '事故产品线尚未确定，无法选择对照端仓库；先通过日志或追问确认产品线（学而思/学家云）。',
+        limitation: '产品线尚未确定，无法选择对照端仓库；先通过日志或追问确认产品线（学而思/学家云）。',
       };
     }
     const version = requestedVersion?.trim() || conversation.version || null;
@@ -233,10 +278,10 @@ export function createPrepareSourceTool(options: {
       if (!source.workspace_path || !source.repository_id || !source.resolved_commit || !source.requested_ref) {
         return {
           status: 'unresolved',
-          limitation: `对照端 ${platform} ${version ?? ''} 未解析出可用快照；可换版本重试或继续事故端分析。`,
+          limitation: `对照端 ${platform} ${version ?? ''} 未解析出可用快照；可换版本重试或继续主绑定端分析。`,
         };
       }
-      conversation.compare_source = {
+      const binding: CompareSourceBinding = {
         platform,
         product_line: source.product_line ?? conversation.product_line,
         form_factor: source.form_factor ?? conversation.form_factor,
@@ -252,37 +297,41 @@ export function createPrepareSourceTool(options: {
         source_limitations: source.source_limitations ?? [],
         bound_at: new Date().toISOString(),
       };
-      await holder.bind(source.workspace_path, 'compare');
+      // 多平台槽位：按平台 key 写入，其他端条目原样保留（互不顶掉）。
+      conversation.compare_sources = { ...(conversation.compare_sources ?? {}), [platform]: binding };
+      await holder.bind(source.workspace_path, platform);
       return {
         status: 'bound_compare',
         compare: {
           platform,
-          product_line: conversation.compare_source.product_line,
-          form_factor: conversation.compare_source.form_factor,
-          version: conversation.compare_source.version,
-          build: conversation.compare_source.build,
-          repositories: conversation.compare_source.source_repositories.map((repository) => ({
+          product_line: binding.product_line,
+          form_factor: binding.form_factor,
+          version: binding.version,
+          build: binding.build,
+          repositories: binding.source_repositories.map((repository) => ({
             repository_id: repository.repository_id,
             resolved_commit: repository.resolved_commit,
             mount_path: repository.mount_path,
           })),
-          source_completeness: conversation.compare_source.source_completeness,
-          source_limitations: conversation.compare_source.source_limitations,
+          source_completeness: binding.source_completeness,
+          source_limitations: binding.source_limitations,
         },
-        incident: {
+        main_binding: {
           platform: conversation.platform,
           version: conversation.version,
           build: conversation.build,
         },
-        usage: '对照端快照已绑定：源码工具（read_project_file/search_project_text 等）传 target="compare" 查阅对照端实现；' +
-          '省略 target 默认事故端。对比结论引用 ev-ID 时必须标注所属平台与版本；对照端版本与事故版本不一致时按「邻近版本参考」表述。',
+        bound_platforms: Object.keys(conversation.compare_sources),
+        usage: `对照端 ${platform} 快照已绑定：源码工具（read_project_file/search_project_text 等）传 target="${platform}" 查阅该端实现；` +
+          '省略 target 默认主绑定端。其他已绑对照端不受影响，可继续传别的 platform 绑定更多端。' +
+          '对比结论引用 ev-ID 时必须标注所属平台与版本；对照端版本与主绑定版本不一致时按「邻近版本参考」表述。',
       };
     } catch (error) {
       abortSignal?.throwIfAborted();
       const message = error instanceof Error ? error.message : '未知错误';
       return {
         status: 'unresolved',
-        limitation: `对照端 ${platform} 快照绑定失败：${message}。可继续事故端分析，或换平台/版本重试。`,
+        limitation: `对照端 ${platform} 快照绑定失败：${message}。可继续主绑定端分析，或换平台/版本重试。`,
       };
     }
   }

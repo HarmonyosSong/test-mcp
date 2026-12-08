@@ -107,11 +107,22 @@ export function collectUsageIndex(conversations: readonly unknown[], snapshotDir
     const at = Date.parse(typeof raw.updated_at === 'string' ? raw.updated_at : '');
     if (!Number.isFinite(at)) continue;
     addWorkspacePath(raw.workspace_path, at);
-    const compare = isRecord(raw.compare_source) ? raw.compare_source : null;
-    if (compare) addWorkspacePath(compare.workspace_path, at);
     addRepositories(raw.source_repositories, at);
-    if (compare) addRepositories(compare.source_repositories, at);
     addRepositories(raw.h5_sources, at);
+    // 对照快照引用：新 map 形态（compare_sources 各平台条目）与旧单对象（compare_source）都提取。
+    // GC 读未经 zod 的原始数据，无 schema 兜底——漏提取 = 活跃快照被误删，两种形态必须都认。
+    if (isRecord(raw.compare_sources)) {
+      for (const entry of Object.values(raw.compare_sources)) {
+        if (!isRecord(entry)) continue;
+        addWorkspacePath(entry.workspace_path, at);
+        addRepositories(entry.source_repositories, at);
+      }
+    }
+    const legacyCompare = isRecord(raw.compare_source) ? raw.compare_source : null;
+    if (legacyCompare) {
+      addWorkspacePath(legacyCompare.workspace_path, at);
+      addRepositories(legacyCompare.source_repositories, at);
+    }
   }
   return usage;
 }

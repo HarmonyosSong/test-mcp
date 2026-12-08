@@ -142,7 +142,7 @@ test('对照端观测按 compareSourceContexts 归因：同路径同内容两侧
   }];
   const registry = new ObservationRegistry({
     sourceContexts: incident,
-    compareSourceContexts: () => compare,
+    compareSourceContexts: () => ({ contexts: compare }),
   });
   const result = { path: 'src/order/Page', start_line: 10, content: 'if (kuabaoType === 3)' };
   const incidentCapture = registry.capture('read_project_file', { relative_path: 'src/order/Page' }, result) as {
@@ -179,7 +179,7 @@ test('对照端未绑定（空对照上下文）时观测被拒绝并给出对�
       repository_id: 'repo-harmony', repository_name: 'xesapp-harmony',
       requested_ref: '7.106.0', resolved_commit: 'harmonycommit', role: 'shell' as const, mount_path: '',
     }],
-    compareSourceContexts: () => [],
+    compareSourceContexts: () => ({ contexts: [] }),
   });
   const captured = registry.capture('read_project_file', { relative_path: 'src/a.ets', target: 'compare' }, {
     path: 'src/a.ets', start_line: 1, content: 'let x = 1',
@@ -199,7 +199,7 @@ test('对照端 thunk 延迟读取：注册表构造后才发生的对照绑定�
       resolved_commit: string; role: 'shell'; mount_path: string;
     }>;
   } = { repos: [] };
-  const registry = new ObservationRegistry({ compareSourceContexts: () => state.repos });
+  const registry = new ObservationRegistry({ compareSourceContexts: () => ({ contexts: state.repos }) });
   state.repos = [{
     repository_id: 'repo-ios', repository_name: 'xesapp-ios',
     requested_ref: 'ref', resolved_commit: 'ioscommit', role: 'shell', mount_path: '',
@@ -243,5 +243,77 @@ test('协查未完成态不登记：failed/budget_exhausted/缺文本原样透�
     const captured = registry.capture('consult_compass', { question: 'q' }, result);
     assert.deepEqual(captured, result);
   }
+  assert.equal(registry.size, 0);
+});
+
+// ===== 多平台槽位归因（设计 2026-12-08-multi-platform-source-slots ④） =====
+
+test('平台名 target 按平台归因：ios/android 各自 source_context，互不混淆', () => {
+  const incident = [{
+    repository_id: 'repo-harmony', repository_name: 'xesapp-harmony',
+    requested_ref: '7.106.0', resolved_commit: 'harmonycommit', role: 'shell' as const, mount_path: '',
+  }];
+  const ios = [{
+    repository_id: 'repo-ios', repository_name: 'xesapp-ios',
+    requested_ref: 'ref-ios', resolved_commit: 'ioscommit', role: 'shell' as const, mount_path: '',
+  }];
+  const android = [{
+    repository_id: 'repo-android', repository_name: 'xesapp-android',
+    requested_ref: 'ref-android', resolved_commit: 'androidcommit', role: 'shell' as const, mount_path: '',
+  }];
+  const registry = new ObservationRegistry({
+    sourceContexts: incident,
+    compareSourceContexts: (target) => {
+      if (target === 'ios') return { contexts: ios };
+      if (target === 'android') return { contexts: android };
+      return null; // 主绑定平台 → 主侧
+    },
+  });
+  const result = { path: 'src/a.ets', start_line: 1, content: 'let x = 1' };
+  const iosCapture = registry.capture('read_project_file', { relative_path: 'src/a.ets', target: 'ios' }, result) as {
+    evidence_refs: Array<{ id: string; source_context?: { repository_id: string } }>;
+  };
+  const androidCapture = registry.capture('read_project_file', { relative_path: 'src/a.ets', target: 'android' }, result) as {
+    evidence_refs: Array<{ id: string; source_context?: { repository_id: string } }>;
+  };
+  assert.equal(iosCapture.evidence_refs[0]?.source_context?.repository_id, 'repo-ios');
+  assert.equal(androidCapture.evidence_refs[0]?.source_context?.repository_id, 'repo-android');
+  assert.notEqual(iosCapture.evidence_refs[0]?.id, androidCapture.evidence_refs[0]?.id);
+});
+
+test('平台名 target 等于主绑定平台时归主侧（resolver 返回 null）', () => {
+  const incident = [{
+    repository_id: 'repo-harmony', repository_name: 'xesapp-harmony',
+    requested_ref: '7.106.0', resolved_commit: 'harmonycommit', role: 'shell' as const, mount_path: '',
+  }];
+  const registry = new ObservationRegistry({
+    sourceContexts: incident,
+    compareSourceContexts: () => null,
+  });
+  const result = { path: 'src/a.ets', start_line: 1, content: 'let x = 1' };
+  const viaPlatform = registry.capture('read_project_file', { relative_path: 'src/a.ets', target: 'harmony' }, result) as {
+    evidence_refs: Array<{ id: string; source_context?: { repository_id: string } }>;
+  };
+  const viaDefault = registry.capture('read_project_file', { relative_path: 'src/a.ets' }, result) as {
+    evidence_refs: Array<{ id: string }>;
+  };
+  assert.equal(viaPlatform.evidence_refs[0]?.source_context?.repository_id, 'repo-harmony');
+  // target 不进哈希：平台名指向主侧时与省略 target 同 ID
+  assert.equal(viaPlatform.evidence_refs[0]?.id, viaDefault.evidence_refs[0]?.id);
+});
+
+test('未绑定平台（resolver 返回空 contexts）观测被拒绝，不误归因主绑定', () => {
+  const registry = new ObservationRegistry({
+    sourceContexts: [{
+      repository_id: 'repo-harmony', repository_name: 'xesapp-harmony',
+      requested_ref: '7.106.0', resolved_commit: 'harmonycommit', role: 'shell' as const, mount_path: '',
+    }],
+    compareSourceContexts: () => ({ contexts: [] }),
+  });
+  const captured = registry.capture('read_project_file', { relative_path: 'src/a.ets', target: 'ios' }, {
+    path: 'src/a.ets', start_line: 1, content: 'let x = 1',
+  }) as { evidence_refs: unknown[]; source_paths_rejected?: number };
+  assert.equal(captured.evidence_refs.length, 0);
+  assert.equal(captured.source_paths_rejected, 1);
   assert.equal(registry.size, 0);
 });

@@ -89,7 +89,7 @@ export function createPrepareH5SourceTool(options: {
           gitlabBaseUrl: deps.gitlabBaseUrl,
           signal: abortSignal,
         });
-        await holder.bind(workspace_path);
+        await holder.bind(workspace_path, 'incident', conversation.platform ?? undefined);
         await saveConversation(conversation);
         return {
           status: 'bound',

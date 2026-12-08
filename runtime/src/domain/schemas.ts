@@ -319,7 +319,7 @@ export const SlotAuditSchema = z.strictObject({
 /**
  * 对照端源码快照绑定（跨端实现对比）：与事故端字段同一来源（createConversationSource），
  * 但独立存放——事故 scope（platform/version/source_repositories）绝不被对照绑定改写。
- * 对照端同时只保留一个快照；换绑不淘汰已登记观测（证据自带 source_context）。
+ * 换绑不淘汰已登记观测（证据自带 source_context）。
  */
 export const CompareSourceBindingSchema = z.object({
   platform: ClientPlatformSchema,
@@ -338,7 +338,14 @@ export const CompareSourceBindingSchema = z.object({
   bound_at: isoDateTime.default(nowIsoDateTime),
 });
 
-export const ConversationRecordSchema = z.object({
+/**
+ * 多平台对照槽位（设计 2026-12-08-multi-platform-source-slots）：按平台索引，
+ * 各端各绑一次、互不顶掉。旧单对象 compare_source 由 ConversationRecordSchema
+ * 的 preprocess 读时升格为 {[platform]: binding}（写时落新形态，不支持回滚）。
+ */
+export const CompareSourcesSchema = z.partialRecord(ClientPlatformSchema, CompareSourceBindingSchema);
+
+const ConversationRecordObjectSchema = z.object({
   id: z.string().default(defaultConversationId),
   title: z.string().default('新会话'),
   channel: z.enum(['web', 'yach_im']).optional().default('web'),
@@ -357,7 +364,7 @@ export const ConversationRecordSchema = z.object({
   source_limitations: z.array(z.string()).default([]),
   /** App WebView 内嵌 H5 仓的按需挂载（独立槽位；App 换绑后自动重组保留）。 */
   h5_sources: z.array(H5SourceBindingSchema).default([]),
-  compare_source: CompareSourceBindingSchema.nullable().optional().default(null),
+  compare_sources: CompareSourcesSchema.nullable().optional().default(null),
   platform: ClientPlatformSchema.nullable().optional().default(null),
   product_line: ClientProductLineSchema.nullable().optional().default(null),
   form_factor: ClientFormFactorSchema.nullable().optional().default(null),
@@ -374,6 +381,25 @@ export const ConversationRecordSchema = z.object({
   created_at: isoDateTime.default(nowIsoDateTime),
   updated_at: isoDateTime.default(nowIsoDateTime),
 });
+
+/**
+ * 读时迁移（设计 D1/D7）：旧会话的单对象 compare_source 升格为 compare_sources map。
+ * 只补缺不覆盖——新 map 已存在时旧字段直接剥离；平台非法的旧对象不升格。
+ * 写时落新形态（saveConversation 重算 record_hash），不支持回滚到旧版本。
+ */
+export const ConversationRecordSchema = z.preprocess((raw) => {
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    const record = raw as Record<string, unknown>;
+    const legacy = record.compare_source;
+    if (record.compare_sources === undefined && legacy && typeof legacy === 'object') {
+      const platform = (legacy as { platform?: unknown }).platform;
+      if (platform === 'harmony' || platform === 'android' || platform === 'ios') {
+        return { ...record, compare_sources: { [platform]: legacy } };
+      }
+    }
+  }
+  return raw;
+}, ConversationRecordObjectSchema);
 
 export const ConversationSummarySchema = z.object({
   id: z.string(),

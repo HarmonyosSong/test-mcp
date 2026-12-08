@@ -172,7 +172,7 @@ async function runSourceAnalysisRound(input: {
 
   const holder = new LazySourceHolder(input.capabilities, input.conversation.id);
   try {
-    await holder.bind(workspacePath);
+    await holder.bind(workspacePath, 'incident', input.conversation.platform ?? undefined);
     const model = await input.modelConfiguration.languageModel(input.conversation.model_override);
     const agent = new Agent({
       id: 'followup-source-analysis',
@@ -258,6 +258,33 @@ const YACH_SYNTHESIS_INSTRUCTIONS = `你是客服支持场景的答复撰写助�
 - 材料一致时直接融合为一份结论，不要写"初步判定说过……协查又说……"这类过程对照；
 - 不复述排查过程，不输出调用链/工具名/文件路径/ev-ID。`;
 
+/**
+ * D6 逻辑查询综合模板：初步判定用【实现说明】模板（实现逻辑/方法查询）时，综合终稿同构——
+ * 不写【给支持老师】归属指引、不编现象/直接原因/影响范围。故障查询仍走上方 v2 模板一字不动。
+ */
+const YACH_SYNTHESIS_LOGIC_INSTRUCTIONS = `你是客服支持场景的答复撰写助手。输入是一次实现逻辑/方法查询的全部材料：用户问题原文、客户端侧初步说明、服务端协查结论，以及（可能有的）客户端侧源码补充分析。
+
+任务：综合成一条最终答复，严格按模板输出，禁止模板外内容。这是实现逻辑查询，不是故障排查——不写归属指引、不编「现象/直接原因/影响范围」：
+
+判定：已定位|可能定位|证据不足（三选一，综合全部材料按证据确信度给最终判定，不标"初步"；源码核实充分=已定位，推断=可能定位，缺口=证据不足）
+
+**【实现说明】**
+<按端分段（多端逐端，每端一小节）：综合客户端源码与服务端协查结论，陈述该端实现逻辑；结论句后用 markdown 代码块（\`\`\`语言 + 换行）单独成块附源码证据（文件位置+关键片段，只取关键行）；与用户描述不一致处（如字段名拼写）以观测原文为准并指出差异；证据不足时写清缺什么，不得硬写。不堆砌 ev-ID/工具名等内部标识>
+
+**【补充信息】**
+版本口径：<各端绑定的版本/邻近版本回落说明；无则省略该行>
+其他备注：<未覆盖端缺口、待核验项等；无则省略该行>
+
+纪律：
+- 综合判定以可观测证据为准：协查结论与初步说明冲突时按协查结论写，修正点在【实现说明】里一句带过；
+- 材料一致时直接融合为一份结论，不要写"初步说过……协查又说……"这类过程对照；
+- 不复述排查过程，不输出调用链/工具名/文件路径/ev-ID。`;
+
+/** D6：按初步判定模板选综合指令——含【实现说明】走逻辑模板，否则故障 v2 模板（含空初步判定）。 */
+export function synthesisInstructionsFor(preliminary: string): string {
+  return preliminary.includes('【实现说明】') ? YACH_SYNTHESIS_LOGIC_INSTRUCTIONS : YACH_SYNTHESIS_INSTRUCTIONS;
+}
+
 /** 初步判定：优先取发起协查那一轮的 assistant 正文（message_id 锚定）；
  *  锚点缺失时回退会话里最后一条非协查回执的 assistant。
  *  锚定是必须的：协查在途期间用户可能已开始并完成了新一轮，取「最后一条」
@@ -301,11 +328,12 @@ export async function synthesizeYachFollowupReply(input: {
     return null;
   }
 
+  const preliminary = preliminaryAnswer(conversation, input.preliminaryMessageId);
   const prompt = [
     `用户问题原文：${input.question?.trim() || lastUserText(conversation)}`,
     '',
     '客户端侧初步判定：',
-    preliminaryAnswer(conversation, input.preliminaryMessageId) || '（无）',
+    preliminary || '（无）',
     '',
     '服务端协查结论：',
     outcome.text,
@@ -317,7 +345,7 @@ export async function synthesizeYachFollowupReply(input: {
     const agent = new Agent({
       id: 'yach-followup-synthesis',
       name: 'Yach Followup Synthesis',
-      instructions: YACH_SYNTHESIS_INSTRUCTIONS,
+      instructions: synthesisInstructionsFor(preliminary),
       model,
       ...(input.mastra ? { mastra: input.mastra } : {}),
     });

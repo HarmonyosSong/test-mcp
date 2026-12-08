@@ -247,3 +247,37 @@ test('runSnapshotGc 端到端：窗口外超配额删除、窗口内与配额内
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('collectUsageIndex：compare_sources map 形态各平台条目都提取（新形态），旧单对象仍兼容', () => {
+  const snapshotDir = '/data/workspaces';
+  const conversations = [
+    {
+      updated_at: '2026-12-08T10:00:00.000Z',
+      workspace_path: '/data/workspaces/multi/main',
+      source_repositories: [],
+      h5_sources: [],
+      // 新 map 形态：两个平台槽
+      compare_sources: {
+        ios: { workspace_path: '/data/workspaces/multi/ios', source_repositories: [{ repository_id: 'registry-ios', resolved_commit: 'ci' }] },
+        android: { workspace_path: '/data/workspaces/multi/android', source_repositories: [{ repository_id: 'registry-android', resolved_commit: 'ca' }] },
+      },
+    },
+    {
+      updated_at: '2026-12-08T09:00:00.000Z',
+      workspace_path: '/data/workspaces/multi/legacy',
+      source_repositories: [],
+      h5_sources: [],
+      // 旧单对象形态（未经 zod 的原始数据）仍须提取
+      compare_source: { workspace_path: '/data/workspaces/multi/old-compare', source_repositories: [{ repository_id: 'registry-old', resolved_commit: 'co' }] },
+    },
+  ];
+  const usage = collectUsageIndex(conversations, snapshotDir);
+  const at = Date.parse('2026-12-08T10:00:00.000Z');
+  assert.equal(usage.get('multi/ios'), at);
+  assert.equal(usage.get('multi/android'), at);
+  assert.equal(usage.get('registry-ios/ci'), at);
+  assert.equal(usage.get('registry-android/ca'), at);
+  const legacyAt = Date.parse('2026-12-08T09:00:00.000Z');
+  assert.equal(usage.get('multi/old-compare'), legacyAt);
+  assert.equal(usage.get('registry-old/co'), legacyAt);
+});

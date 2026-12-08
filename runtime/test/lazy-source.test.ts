@@ -13,7 +13,8 @@ function fakeProvider(log: string[], tools: Record<string, FakeTool> = {}) {
         client: { async disconnect() { log.push(`disconnect:${snapshotPath}`); } },
         toolsets: {
           repository: {
-            read_project_file: { execute: async () => ({ path: 'src/a.ets', start_line: 1, end_line: 3, content: 'real' }) },
+            // 返回内容带快照路径：路由断言能区分命中了哪个槽位的会话。
+            read_project_file: { execute: async () => ({ path: 'src/a.ets', start_line: 1, end_line: 3, content: snapshotPath }) },
             search_project_text: { execute: async () => ({ matches: [], truncated: false }) },
             ...tools,
           },
@@ -52,7 +53,7 @@ test('bind 后轮内立即可用：代理转发到真实会话工具', async () 
   await holder.bind('/snapshots/abc');
   const result = await toolAt(toolset, 'read_project_file').execute({ relative_path: 'src/a.ets' });
   assert.deepEqual(log, ['bind:/snapshots/abc']);
-  assert.deepEqual(result, { path: 'src/a.ets', start_line: 1, end_line: 3, content: 'real' });
+  assert.deepEqual(result, { path: 'src/a.ets', start_line: 1, end_line: 3, content: '/snapshots/abc' });
 });
 
 test('rebind 关闭旧会话再开新会话；close 幂等', async () => {
@@ -76,26 +77,78 @@ test('已绑定但会话缺少导航工具时返回 unavailable 并引导回退�
   assert.match(result.limitation, /search_project_text/);
 });
 
-test('双槽位：compare 绑定独立路由，事故端不受影响', async () => {
+test('多平台槽位：各端各绑一次互不顶掉，target 传平台名直接路由', async () => {
   const log: string[] = [];
   const holder = new LazySourceHolder(fakeProvider(log), 'conv-1');
   const toolset = createLazySourceToolset(holder);
-  await holder.bind('/snapshots/harmony', 'incident');
+  await holder.bind('/snapshots/harmony', 'incident', 'harmony');
+  await holder.bind('/snapshots/ios', 'ios');
+  await holder.bind('/snapshots/android', 'android');
+  // 三端都在：绑第三端没有顶掉第二端
+  assert.deepEqual(log, ['bind:/snapshots/harmony', 'bind:/snapshots/ios', 'bind:/snapshots/android']);
+  assert.equal(holder.bound('ios'), true);
+  assert.equal(holder.bound('android'), true);
+
+  const read = toolAt(toolset, 'read_project_file');
+  const ios = await read.execute({ relative_path: 'a', target: 'ios' }) as { content: string };
+  const android = await read.execute({ relative_path: 'a', target: 'android' }) as { content: string };
+  const main = await read.execute({ relative_path: 'a' }) as { content: string };
+  assert.equal(ios.content, '/snapshots/ios');
+  assert.equal(android.content, '/snapshots/android');
+  assert.equal(main.content, '/snapshots/harmony');
+});
+
+test('平台名等于主绑定平台时路由主槽', async () => {
+  const holder = new LazySourceHolder(fakeProvider([]), 'conv-1');
+  const toolset = createLazySourceToolset(holder);
+  await holder.bind('/snapshots/harmony', 'incident', 'harmony');
+  const result = await toolAt(toolset, 'read_project_file').execute({ relative_path: 'a', target: 'harmony' }) as { content: string };
+  assert.equal(result.content, '/snapshots/harmony');
+});
+
+test('未绑定平台明确报错：绝不静默回落事故端', async () => {
+  const holder = new LazySourceHolder(fakeProvider([]), 'conv-1');
+  const toolset = createLazySourceToolset(holder);
+  await holder.bind('/snapshots/harmony', 'incident', 'harmony');
+  const result = await toolAt(toolset, 'read_project_file').execute({ relative_path: 'a', target: 'ios' }) as { status: string; limitation: string };
+  assert.equal(result.status, 'unbound');
+  assert.match(result.limitation, /iOS/);
+  assert.match(result.limitation, /prepare_source/);
+});
+
+test('compare 别名指向最近绑定的对照平台；换绑后跟随', async () => {
+  const holder = new LazySourceHolder(fakeProvider([]), 'conv-1');
+  const toolset = createLazySourceToolset(holder);
+  await holder.bind('/snapshots/harmony', 'incident', 'harmony');
+  const read = toolAt(toolset, 'read_project_file');
+
+  // 无对照绑定时 compare 返回对照专属提示
+  const none = await read.execute({ relative_path: 'a', target: 'compare' }) as { status: string; limitation: string };
+  assert.equal(none.status, 'unbound');
+  assert.match(none.limitation, /对照/);
+
+  await holder.bind('/snapshots/ios', 'ios');
+  const first = await read.execute({ relative_path: 'a', target: 'compare' }) as { content: string };
+  assert.equal(first.content, '/snapshots/ios');
+
+  await holder.bind('/snapshots/android', 'android');
+  const second = await read.execute({ relative_path: 'a', target: 'compare' }) as { content: string };
+  assert.equal(second.content, '/snapshots/android');
+});
+
+test('release 关闭指定槽位；别名指向被释放槽位时清空', async () => {
+  const log: string[] = [];
+  const holder = new LazySourceHolder(fakeProvider(log), 'conv-1');
+  const toolset = createLazySourceToolset(holder);
+  await holder.bind('/snapshots/harmony', 'incident', 'harmony');
+  await holder.bind('/snapshots/ios', 'ios');
+  await holder.release('ios');
+  assert.equal(holder.bound('ios'), false);
   assert.equal(holder.bound('incident'), true);
-  assert.equal(holder.bound('compare'), false);
-
-  // compare 未绑定时返回对照端专属提示
-  const unbound = await toolAt(toolset, 'read_project_file').execute({ relative_path: 'a', target: 'compare' }) as { status: string; limitation: string };
-  assert.equal(unbound.status, 'unbound');
-  assert.match(unbound.limitation, /对照端/);
-
-  await holder.bind('/snapshots/ios', 'compare');
-  assert.deepEqual(log, ['bind:/snapshots/harmony', 'bind:/snapshots/ios']);
-
-  // 两侧各自可用；事故端默认路由
-  const incident = await toolAt(toolset, 'read_project_file').execute({ relative_path: 'src/a.ets' });
-  const compare = await toolAt(toolset, 'read_project_file').execute({ relative_path: 'src/a.ets', target: 'compare' });
-  assert.deepEqual(incident, compare); // fake 两侧同返回，但各自命中对应槽位会话
+  assert.deepEqual(log.slice(2), ['disconnect:/snapshots/ios']);
+  // 别名曾指向 ios，释放后 compare 回到未绑定提示
+  const result = await toolAt(toolset, 'read_project_file').execute({ relative_path: 'a', target: 'compare' }) as { status: string };
+  assert.equal(result.status, 'unbound');
 });
 
 test('target 是路由参数：下发给真实工具前被剥离', async () => {
@@ -109,34 +162,41 @@ test('target 是路由参数：下发给真实工具前被剥离', async () => {
     },
   }), 'conv-1');
   const toolset = createLazySourceToolset(holder);
-  await holder.bind('/snapshots/ios', 'compare');
-  await toolAt(toolset, 'search_project_text').execute({ query: 'kuabao', target: 'compare', limit: 5 });
+  await holder.bind('/snapshots/ios', 'ios');
+  await toolAt(toolset, 'search_project_text').execute({ query: 'kuabao', target: 'ios', limit: 5 });
   assert.deepEqual(seen, [{ query: 'kuabao', limit: 5 }]);
 });
 
-test('compare 换绑只关对照端旧会话；close 同时关两侧', async () => {
+test('平台槽换绑只关同槽旧会话；close 动态关全部槽位', async () => {
   const log: string[] = [];
   const holder = new LazySourceHolder(fakeProvider(log), 'conv-1');
-  await holder.bind('/snapshots/harmony', 'incident');
-  await holder.bind('/snapshots/ios-old', 'compare');
-  await holder.bind('/snapshots/ios-new', 'compare');
+  await holder.bind('/snapshots/harmony', 'incident', 'harmony');
+  await holder.bind('/snapshots/ios-old', 'ios');
+  await holder.bind('/snapshots/ios-new', 'ios');
+  await holder.bind('/snapshots/android', 'android');
   assert.deepEqual(log, [
     'bind:/snapshots/harmony',
     'bind:/snapshots/ios-old',
     'disconnect:/snapshots/ios-old',
     'bind:/snapshots/ios-new',
+    'bind:/snapshots/android',
   ]);
   await holder.close();
-  assert.deepEqual(log.slice(4).sort(), ['disconnect:/snapshots/harmony', 'disconnect:/snapshots/ios-new']);
+  assert.deepEqual(log.slice(5).sort(), [
+    'disconnect:/snapshots/android',
+    'disconnect:/snapshots/harmony',
+    'disconnect:/snapshots/ios-new',
+  ]);
   assert.equal(holder.bound('incident'), false);
-  assert.equal(holder.bound('compare'), false);
+  assert.equal(holder.bound('ios'), false);
+  assert.equal(holder.bound('android'), false);
 });
 
 test('parse_hilog 不支持 target 路由（只面向事故端粘贴日志）', async () => {
   const holder = new LazySourceHolder(fakeProvider([]), 'conv-1');
   const toolset = createLazySourceToolset(holder);
-  // 事故端未绑定、compare 已绑定：parse_hilog 仍只看事故端
-  await holder.bind('/snapshots/ios', 'compare');
+  // 事故端未绑定、平台槽已绑定：parse_hilog 仍只看事故端
+  await holder.bind('/snapshots/ios', 'ios');
   const result = await toolAt(toolset, 'parse_hilog').execute({ log_text: 'ERROR ...' }) as { status: string };
   assert.equal(result.status, 'unbound');
 });

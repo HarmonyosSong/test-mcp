@@ -147,7 +147,7 @@ async function persistTerminalConversation(
 const BINDING_FIELDS = [
   'workspace_path', 'repository_id', 'repository_name', 'requested_ref', 'resolved_commit',
   'platform', 'product_line', 'form_factor', 'version', 'build',
-  'source_repositories', 'h5_sources', 'compare_source', 'source_completeness', 'source_limitations',
+  'source_repositories', 'h5_sources', 'compare_sources', 'source_completeness', 'source_limitations',
 ] as const;
 
 type BindingField = (typeof BINDING_FIELDS)[number];
@@ -237,9 +237,39 @@ export function applyRoundDelta(
   };
   for (const field of BINDING_FIELDS) {
     const changed = JSON.stringify(current[field]) !== JSON.stringify(bindingSnapshot[field]);
-    if (changed) (merged as Record<string, unknown>)[field] = current[field];
+    if (!changed) continue;
+    if (field === 'compare_sources') {
+      // 多平台槽位按 key 合并（设计②）：轮次改动的 key 以轮次为准（含显式删除），
+      // 轮次没碰的 key 保留 latest 值——settle 兜底刚补的其他平台槽不被整字段覆盖抹掉。
+      merged.compare_sources = mergeCompareSourcesByKey(
+        latest.compare_sources, current.compare_sources, bindingSnapshot.compare_sources,
+      );
+      continue;
+    }
+    (merged as Record<string, unknown>)[field] = current[field];
   }
   return merged;
+}
+
+/** compare_sources 按平台 key 三方合并：snapshot→current 的 diff 施加到 latest 上。 */
+function mergeCompareSourcesByKey(
+  latest: ConversationRecord['compare_sources'],
+  current: ConversationRecord['compare_sources'],
+  snapshot: ConversationRecord['compare_sources'],
+): ConversationRecord['compare_sources'] {
+  const merged = { ...(latest ?? {}) };
+  const keys = new Set([
+    ...Object.keys(snapshot ?? {}),
+    ...Object.keys(current ?? {}),
+  ]) as Set<'harmony' | 'android' | 'ios'>;
+  for (const key of keys) {
+    const now = current?.[key];
+    const before = snapshot?.[key];
+    if (JSON.stringify(now) === JSON.stringify(before)) continue; // 轮次没碰这个 key
+    if (now) merged[key] = now;
+    else delete merged[key]; // 轮次显式删除（D5 清理）
+  }
+  return Object.keys(merged).length > 0 ? merged : null;
 }
 
 async function recordTerminalCase(
@@ -427,6 +457,19 @@ function scheduleCompassFollowupSettle(input: {
       if (!latest.messages.some((item) => item.id === message.id)) latest.messages.push(message);
       // 绑定字段兜底：新快照值非空（含非空数组）时保留，settle 只补空位。
       for (const field of BINDING_FIELDS) {
+        if (field === 'compare_sources') {
+          // 多平台槽位按 key 补空（设计②）：只补 latest 缺失的平台 key，已有条目不动。
+          const fallbackMap = bindingFallback.compare_sources;
+          if (fallbackMap) {
+            const currentMap = { ...(latest.compare_sources ?? {}) };
+            for (const [key, value] of Object.entries(fallbackMap)) {
+              const platform = key as 'harmony' | 'android' | 'ios';
+              if (!currentMap[platform] && value) currentMap[platform] = value;
+            }
+            latest.compare_sources = Object.keys(currentMap).length > 0 ? currentMap : null;
+          }
+          continue;
+        }
         const currentValue = latest[field];
         const empty = currentValue == null || (Array.isArray(currentValue) && currentValue.length === 0);
         if (empty && bindingFallback[field] != null) {
@@ -598,17 +641,20 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
     sourceHolder = new LazySourceHolder(capabilities, conversation.id);
     if (conversation.workspace_path) {
       try {
-        await sourceHolder.bind(conversation.workspace_path);
+        await sourceHolder.bind(conversation.workspace_path, 'incident', conversation.platform ?? undefined);
       } catch {
         // 快照目录失效等异常不阻断本轮：代理工具将返回 unbound 提示，模型可 prepare_source 重试。
       }
     }
-    // 对照端跨轮恢复：上一轮已绑定过对照快照时直接挂回 compare 槽位（快照目录有缓存）。
-    if (conversation.compare_source?.workspace_path) {
+    // 多平台对照槽跨轮恢复：各端快照直接挂回对应平台槽（快照目录有缓存）。
+    // 按 bound_at 升序恢复，compare 别名（最近绑定对照平台）与持久化时序一致。
+    const compareEntries = Object.values(conversation.compare_sources ?? {})
+      .sort((left, right) => left.bound_at.localeCompare(right.bound_at));
+    for (const entry of compareEntries) {
       try {
-        await sourceHolder.bind(conversation.compare_source.workspace_path, 'compare');
+        await sourceHolder.bind(entry.workspace_path, entry.platform);
       } catch {
-        // 对照端恢复失败不阻断本轮；模型需要时会经 prepare_source 重新绑定。
+        // 单端恢复失败不阻断本轮；模型需要时会经 prepare_source 重新绑定。
       }
     }
 

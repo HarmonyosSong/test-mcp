@@ -135,6 +135,31 @@ export interface ExternalConsultation {
   updated_at: string;
 }
 
+/** 对照端源码快照绑定条目（与 runtime CompareSourceBindingSchema 同构）。 */
+export interface CompareSourceBinding {
+  platform: 'harmony' | 'android' | 'ios';
+  product_line?: 'xueersi' | 'xuejiayun' | null;
+  form_factor?: 'phone' | 'pad' | 'universal' | null;
+  version?: string | null;
+  build?: string | null;
+  workspace_path: string;
+  repository_id: string;
+  repository_name: string;
+  requested_ref: string;
+  resolved_commit: string;
+  source_repositories?: Array<{
+    repository_id: string;
+    repository_name: string;
+    requested_ref: string;
+    resolved_commit: string;
+    role: 'shell' | 'component' | 'config';
+    mount_path: string;
+  }>;
+  source_completeness?: 'complete' | 'partial' | 'unknown' | null;
+  source_limitations?: string[];
+  bound_at?: string;
+}
+
 export interface ChatConversation {
   id: string;
   title: string;
@@ -151,6 +176,8 @@ export interface ChatConversation {
   }>;
   source_completeness?: 'complete' | 'partial' | 'unknown' | null;
   source_limitations?: string[];
+  /** 多平台对照槽绑定（跨端对比）：按平台索引，各端各绑一次互不顶掉。 */
+  compare_sources?: Partial<Record<'harmony' | 'android' | 'ios', CompareSourceBinding>> | null;
   platform?: 'harmony' | 'android' | 'ios' | null;
   product_line?: 'xueersi' | 'xuejiayun' | null;
   form_factor?: 'phone' | 'pad' | 'universal' | null;

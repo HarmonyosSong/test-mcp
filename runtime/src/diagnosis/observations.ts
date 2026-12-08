@@ -98,8 +98,12 @@ export class ObservationRegistry {
     inputTexts?: string[];
     sourceContext?: SourceSnapshotIdentity;
     sourceContexts?: readonly SourceRepositoryBinding[];
-    /** 对照端绑定在轮内由 prepare_source 晚于注册表构造发生，故用 thunk 延迟读取。 */
-    compareSourceContexts?: () => readonly SourceRepositoryBinding[];
+    /**
+     * 多平台对照槽归因 resolver（设计④）：按 target（平台名或 compare 别名）解析归属侧 contexts。
+     * 返回 null → target 指向主绑定平台，归主侧；返回 {contexts} → 对照侧（空数组=未绑定，拒绝登记）。
+     * 对照绑定在轮内由 prepare_source 晚于注册表构造发生，故用 thunk 延迟读取。
+     */
+    compareSourceContexts?: (target: string) => { contexts: readonly SourceRepositoryBinding[] } | null;
   } = {}) {
     this.inputTexts = [...(options.inputTexts ?? [])];
     this.sourceContext = options.sourceContext;
@@ -109,7 +113,7 @@ export class ObservationRegistry {
 
   private readonly sourceContext?: SourceSnapshotIdentity;
   private readonly sourceContexts: readonly SourceRepositoryBinding[];
-  private readonly compareSourceContexts?: () => readonly SourceRepositoryBinding[];
+  private readonly compareSourceContexts?: (target: string) => { contexts: readonly SourceRepositoryBinding[] } | null;
 
   registerUserTexts(): Array<{ id: string; preview: string }> {
     return this.inputTexts.map((text) => {
@@ -148,7 +152,7 @@ export class ObservationRegistry {
    * 兼容读取：新快照（registry_version=1）直接恢复；旧 EvidenceLedger 快照
    * （ledger_version=2）只取 entries 的元数据字段，忽略 texts/evicted/容量配置。
    * 用户引用不持久化——ID 由用户文本内容哈希决定，每轮用 inputTexts 重新注册。
-   * options 与构造器一致；compareSourceContexts 为轮内晚绑定 thunk。
+   * options 与构造器一致；compareSourceContexts 为轮内晚绑定的 target 感知 resolver。
    */
   static restore(
     state: unknown,
@@ -156,7 +160,7 @@ export class ObservationRegistry {
       inputTexts?: string[];
       sourceContext?: SourceSnapshotIdentity;
       sourceContexts?: readonly SourceRepositoryBinding[];
-      compareSourceContexts?: () => readonly SourceRepositoryBinding[];
+      compareSourceContexts?: (target: string) => { contexts: readonly SourceRepositoryBinding[] } | null;
     } = {},
   ): ObservationRegistry {
     const registry = new ObservationRegistry(options);
@@ -202,13 +206,16 @@ export class ObservationRegistry {
       };
     }
 
-    // target 是懒代理的路由参数（对照端对比）：不进入 ev-ID 内容哈希——事故端"省略 target"
+    // target 是懒代理的路由参数（多平台对照）：不进入 ev-ID 内容哈希——主绑定端"省略 target"
     // 与"显式 target=incident"必须同 ID；它只决定 source_context 归属哪一侧绑定。
-    const compareSlot = arguments_.target === 'compare';
+    const targetRoute = typeof arguments_.target === 'string' && arguments_.target !== 'incident'
+      ? arguments_.target as string : null;
+    const resolved = targetRoute !== null && this.compareSourceContexts
+      ? this.compareSourceContexts(targetRoute) : null;
+    // resolver 缺省时维持旧语义：非 incident target 一律按对照侧（空 contexts → 拒绝登记），防误归因主绑定。
+    const compareSlot = targetRoute !== null && (this.compareSourceContexts ? resolved !== null : true);
     const { target: _routeOnly, ...idArguments } = arguments_;
-    const slotContexts = compareSlot
-      ? (this.compareSourceContexts?.() ?? [])
-      : this.sourceContexts;
+    const slotContexts = compareSlot ? (resolved?.contexts ?? []) : this.sourceContexts;
 
     let rows: unknown[];
     if (name === 'parse_hilog' && isRecord(result) && Array.isArray(result.error_lines)) {

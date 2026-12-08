@@ -289,3 +289,18 @@ test('锚点缺失时回退会话尾部素材（兼容旧调用方）', async ()
   );
   assert.ok(result);
 });
+
+// ===== D6 综合终稿逻辑查询分支（设计 2026-12-08-multi-platform-source-slots） =====
+
+import { synthesisInstructionsFor } from '../src/diagnosis/followup-analysis.js';
+
+test('synthesisInstructionsFor：初步判定含【实现说明】走逻辑模板，否则故障模板 v2 一字不动', () => {
+  const logic = synthesisInstructionsFor('判定：已定位（初步）\n**【实现说明】**\n鸿蒙端……');
+  assert.match(logic, /【实现说明】/);
+  assert.doesNotMatch(logic, /【给支持老师】/);
+  const fault = synthesisInstructionsFor('判定：可能定位（初步）\n**【给支持老师】**\n初步指向安卓端');
+  assert.match(fault, /【给支持老师】/);
+  assert.match(fault, /【问题原因】/);
+  // 空初步判定默认故障模板（兼容旧调用方）
+  assert.match(synthesisInstructionsFor(''), /【给支持老师】/);
+});

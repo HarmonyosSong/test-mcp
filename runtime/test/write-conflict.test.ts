@@ -214,3 +214,72 @@ test('轮次内同步协查写入的 external_finding 不被轮次写通道丢�
     );
   });
 });
+
+// ===== compare_sources 按平台 key 合并（设计 2026-12-08-multi-platform-source-slots ②） =====
+
+import { ConversationRecordSchema } from '../src/domain/schemas.js';
+
+function compareBinding(platform: 'harmony' | 'android' | 'ios', commit: string) {
+  return {
+    platform,
+    product_line: 'xueersi',
+    form_factor: null,
+    version: '7.106.0',
+    build: null,
+    workspace_path: `/snapshots/${platform}`,
+    repository_id: `repo-${platform}`,
+    repository_name: `xesapp-${platform}`,
+    requested_ref: `ref-${platform}`,
+    resolved_commit: commit,
+    source_repositories: [],
+    source_completeness: null,
+    source_limitations: [],
+    bound_at: '2026-12-08T00:00:00.000Z',
+  };
+}
+
+function conversationWith(compareSources: Record<string, unknown> | null) {
+  return ConversationRecordSchema.parse({ id: 'conv-merge', compare_sources: compareSources });
+}
+
+test('compare_sources 按 key 合并：轮次绑 android 不抹掉 settle 刚补的 ios', () => {
+  const current = conversationWith({ android: compareBinding('android', 'a1') });
+  const snapshot = pickBindingSnapshot(conversationWith(null));
+  const latest = conversationWith({ ios: compareBinding('ios', 'i1') });
+  const merged = applyRoundDelta(latest, current, [], snapshot);
+  assert.equal(merged.compare_sources?.android?.resolved_commit, 'a1');
+  assert.equal(merged.compare_sources?.ios?.resolved_commit, 'i1');
+});
+
+test('compare_sources 同 key 轮次优先：轮次重绑 ios 覆盖 latest 旧值', () => {
+  const current = conversationWith({ ios: compareBinding('ios', 'new') });
+  const snapshot = pickBindingSnapshot(conversationWith({ ios: compareBinding('ios', 'old') }));
+  const latest = conversationWith({ ios: compareBinding('ios', 'old'), android: compareBinding('android', 'a1') });
+  const merged = applyRoundDelta(latest, current, [], snapshot);
+  assert.equal(merged.compare_sources?.ios?.resolved_commit, 'new');
+  assert.equal(merged.compare_sources?.android?.resolved_commit, 'a1');
+});
+
+test('compare_sources 轮次显式删除的 key 不复活（D5 清理新主端残留条目）', () => {
+  const current = conversationWith({ harmony: compareBinding('harmony', 'h1') });
+  const snapshot = pickBindingSnapshot(conversationWith({
+    harmony: compareBinding('harmony', 'h0'),
+    android: compareBinding('android', 'a0'),
+  }));
+  const latest = conversationWith({
+    harmony: compareBinding('harmony', 'h0'),
+    android: compareBinding('android', 'a0'),
+  });
+  const merged = applyRoundDelta(latest, current, [], snapshot);
+  assert.equal(merged.compare_sources?.harmony?.resolved_commit, 'h1');
+  assert.equal(merged.compare_sources?.android, undefined);
+});
+
+test('compare_sources 轮次未变更时保留 latest 原值（settle 增量不被抹）', () => {
+  const base = conversationWith({ ios: compareBinding('ios', 'i1') });
+  const current = conversationWith({ ios: compareBinding('ios', 'i1') });
+  const snapshot = pickBindingSnapshot(base);
+  const latest = conversationWith({ ios: compareBinding('ios', 'i1'), android: compareBinding('android', 'a2') });
+  const merged = applyRoundDelta(latest, current, [], snapshot);
+  assert.equal(merged.compare_sources?.android?.resolved_commit, 'a2');
+});

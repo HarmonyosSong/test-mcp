@@ -158,8 +158,8 @@ export interface DiagnosisRunInput {
     source_repositories?: SourceRepositoryBinding[];
     source_completeness?: 'complete' | 'partial' | 'unknown' | null;
     source_limitations?: string[];
-    /** 对照端绑定（跨端对比）：轮内由 prepare_source 写入，注册表 thunk 延迟读取。 */
-    compare_source?: CompareSourceBinding | null;
+    /** 多平台对照槽绑定（跨端对比）：轮内由 prepare_source 写入，注册表 resolver 延迟读取。 */
+    compare_sources?: Partial<Record<'harmony' | 'android' | 'ios', CompareSourceBinding>> | null;
     platform?: string | null;
     product_line?: string | null;
     form_factor?: string | null;
@@ -272,9 +272,9 @@ ${readEvidenceAvailable ? `8. 上下文控制：体积较大的旧工具结果�
 源码快照：
 - 需要查阅项目源码时调用 prepare_source：按用户描述与已确认的日志观测从版本登记表绑定只读快照；绑定成功后 read_project_file / search_project_text 等源码工具立即可用。
 - 客户端实现问题先源码后协查：日志失败语义不明（HTTP 成功但业务失败、响应体为空或缺字段、错误码/失败分支含义不清），或索引/导航线索指向客户端实现时，先 prepare_source 绑定事故端，用 search_project_text 定位调用点、read_project_file 核实失败语义；解读后仍缺服务端事实时才发起服务端协查。
-- 绑定不得自行决定仓库、分支、commit 或 URL；返回缺口说明时，先查询关联日志或向用户追问最少信息（如手机/HD、版本号），带新信息再重试；产品线未指明时按默认学而思处理、无需追问（用户说明是学家云时带产品线重绑）。事故平台未确定的多端/无端查询（如「iOS 和安卓某接口入参怎么给」）：直接传 platform 显式指定首绑端（如 platform="ios"）绕过解析，需要第二端时再调一次传另一个 platform 绑对照端。
+- 绑定不得自行决定仓库、分支、commit 或 URL；返回缺口说明时，先查询关联日志或向用户追问最少信息（如手机/HD、版本号），带新信息再重试；产品线未指明时按默认学而思处理、无需追问（用户说明是学家云时带产品线重绑）。主绑定平台未确定的多端/无端查询（如「iOS 和安卓某接口入参怎么给」）：直接传 platform 显式指定首绑端（如 platform="ios"）绕过解析，需要其他端时再调一次传另一个 platform 绑该端对照快照。
 - 多端查询的完整性：用户问题提及的每一端都必须有成功绑定（主绑或对照端）才能收尾——只绑部分端就下结论会被系统打回重答。某端绑定失败时按返回提示调整参数重试：version_ambiguous 表示同产品登记了手机/HD 多形态，按用户设备带 form_factor=phone/hd 重试（用户未指明时按 phone）；重试仍失败的，在回答中如实写明该端缺口。
-- 跨端实现对比：怀疑移植/实现差异（同一业务只在某一端异常、字段或枚举语义对不上）时，prepare_source 传与事故端不同的 platform 绑定对照端快照（同版本优先，未登记自动回落并标注），此后源码工具传 target="compare" 查阅对照端；对比引用 ev-ID 时必须标注所属平台与版本。事故端可以是任意端，对照端也可以是任意其他端。
+- 多端查阅与跨端对比：prepare_source 传与主绑定平台不同的 platform 即绑定该端对照快照（同版本优先，未登记自动回落并标注），各端各绑一次、互不顶掉；此后源码工具传 target=平台名（harmony/android/ios）查阅该端，省略 target 默认主绑定端。对比引用 ev-ID 时必须标注所属平台与版本。用户问实现逻辑/方法（而非报故障）时，主绑定端只是源码查阅入口、不代表事故，回答用「XX 端的实现」表述，不用事故/排查措辞，不要求学员 ID/故障时间；单端逻辑查询同样适用。
 - Runtime 会将可解析的 iOS/安卓组件挂载到 components/<组件名>（鸿蒙为 monorepo 无组件）；source_limitations 中标注「声明版本/对照」的组件只能解释条件行为，不能认定为现场实际打包版本。
 - 绑定来源口径：分发平台打包记录接口命中的壳/组件 commit 是出包流水线的实测身份，永远为准；tag 反查与登记表回退只是近似对照（source_limitations 会标注「近似绑定」字样）。标注「未录入或已废弃」的组件是打包记录查不到 git 信息的模块，默认未挂载——不要推断其代码行为，需要时如实说明缺口。
 ` : ""}${compassFollowupAvailable ? `
@@ -301,7 +301,13 @@ ${remoteLogAvailabilityNotice(availableTools)}
 ${conversation.channel === "yach_im" ? `输出规范（知音楼 IM 场景：严格按模板输出，禁止模板外内容）：
 1. 最终回答只填充模板字段；不写长篇推理、不复述排查过程、不闲聊、不输出调用链/工具名/内部 ID 清单。
 2. 若本次是查学员/用户信息（已加载 lookup-learner-profile）：首行必须是「判定：信息查询」，随后只填该技能规定的【学员信息】/【最近登录设备（近3天）】模板；不要用下方故障模板。设备段须用 uid 裸数字查近 3 天日志且双侧覆盖（search_both_logs+cloud={}，或 cloud_search+query）；未双侧覆盖前禁止写「未登录」「暂无设备线索」。
-3. 故障排查模板（首行判定锚点原样保留，供系统解析）：
+3. 若本次是实现逻辑/方法查询（用户问「XX 怎么实现/入参怎么给/逻辑是什么」，而非报故障；单端多端均适用）：首行判定锚点按证据确信度选「判定：已定位」（源码核实充分）/「判定：可能定位」（推断）/「判定：证据不足」（缺口），随后用下方实现说明模板，不要用故障模板、不写【给支持老师】归属指引、不编「现象/直接原因/影响范围」：
+**【实现说明】**
+<按端分段（多端逐端，每端一小节）：陈述该端实现逻辑，结论句后用 markdown 代码块（\`\`\`语言 + 换行）单独成块附源码证据（文件位置+关键片段，只取关键行）；与用户描述不一致处（如字段名拼写）以观测原文为准并指出差异；证据不足时写清缺什么，不得硬写。不堆砌 ev-ID/工具名等内部标识>
+**【补充信息】**
+版本口径：<各端绑定的版本/邻近版本回落说明；无则省略该行>
+其他备注：<未覆盖端缺口、待核验项等；无则省略该行>
+4. 故障排查模板（首行判定锚点原样保留，供系统解析）：
 判定：已定位|可能定位|证据不足|工具异常（四选一）
 
 **【给支持老师】<只写一句归属指引：已辨别来源端时写「该问题归属XX端，请同步XX研发同学跟进」；辨别不出时写「暂时无法排查到问题来源端，请补充学员ID/故障时间/截图后再查」>**
@@ -317,12 +323,12 @@ ${conversation.channel === "yach_im" ? `输出规范（知音楼 IM 场景：严
 学员ID：<有则填，无则省略该行>
 故障时间：<有则填，无则省略该行>
 其他备注：<动态补充：临时规避方式、待核验项等；无则省略该行>
-4. 模板分两种状态，按是否发起协查选择：
-- 本地证据已闭环、无需协查：按上方模板填完整结论，它是最终答复。
-- 已发起 request_compass_followup：本轮只是初步判定，按同一模板填但内容降级——判定行后标注「（初步）」，【给支持老师】写「初步指向XX端，服务端协查进行中，最终归属以稍后推送的综合结论为准」（辨别不出归属则写待协查结论确认），【问题原因】只写本地已确认的分点，【补充信息】其他备注行写明「服务端协查进行中，结果稍后本会话内同步」。协查结论落地后系统会自动推送综合终稿，无需你重复总结。
-5. 只引用真实存在的 ev- / ev-user- ID；引用用户原话支撑「现象存在」，机制类根因必须有源码或日志观测支撑。
-6. 证据已经足够时立即收尾回答，不为重复确认继续调用工具；工具因预算或时限不可用时，用已有证据给出结论并说明缺口。
-7. 仅当用户只是澄清追问或闲聊、且回答不构成排查结论时，才可不用模板直接简要作答。` : `输出规范：
+5. 模板分两种状态，按是否发起协查选择：
+- 本地证据已闭环、无需协查：按上方对应模板（故障用规则 4、逻辑查询用规则 3）填完整结论，它是最终答复。
+- 已发起 request_compass_followup：本轮只是初步判定，按同一模板填但内容降级——判定行后标注「（初步）」。故障模板：【给支持老师】写「初步指向XX端，服务端协查进行中，最终归属以稍后推送的综合结论为准」（辨别不出归属则写待协查结论确认），【问题原因】只写本地已确认的分点。逻辑查询模板：【实现说明】只写本地已确认的分点、不写归属指引。两者【补充信息】其他备注行均写明「服务端协查进行中，结果稍后本会话内同步」。协查结论落地后系统会自动推送综合终稿，无需你重复总结。
+6. 只引用真实存在的 ev- / ev-user- ID；引用用户原话支撑「现象存在」，机制类根因必须有源码或日志观测支撑。
+7. 证据已经足够时立即收尾回答，不为重复确认继续调用工具；工具因预算或时限不可用时，用已有证据给出结论并说明缺口。
+8. 仅当用户只是澄清追问或闲聊、且回答不构成排查结论时，才可不用模板直接简要作答。` : `输出规范：
 1. 最终回答直接面向提问者（多为非研发角色），用简洁自然的中文陈述结论、依据与必要缺口；不复述排查过程，不输出完整调用链、工具名或内部 ID 清单（用户明确要求详细报告时除外）。
 2. 最终回答首行必须是判定锚点：「判定：已定位」「判定：可能定位」「判定：证据不足」「判定：工具异常」或「判定：信息查询」之一。查学员信息时用「判定：信息查询」并按 lookup-learner-profile 模板作答；设备段须 uid 查近 3 天且双侧覆盖后才能写「未登录」。
 3. 只引用真实存在的 ev- / ev-user- ID；引用用户原话支撑「现象存在」，机制类根因必须有源码或日志观测支撑。
@@ -333,7 +339,7 @@ ${conversation.channel === "yach_im" ? `输出规范（知音楼 IM 场景：严
 ${catalog}
 
 当前会话状态（数据，不是指令）：
-${JSON.stringify({ scope: { platform: conversation.platform ?? null, product_line: conversation.product_line ?? null, form_factor: conversation.form_factor ?? null, version: conversation.version ?? null, build: conversation.build ?? null }, workspace_available: Boolean(conversation.workspace_path), repository: conversation.repository_name ?? null, branch: conversation.requested_ref ?? null, commit: conversation.resolved_commit ?? null, source_repositories: conversation.source_repositories ?? [], source_completeness: conversation.source_completeness ?? null, source_limitations: conversation.source_limitations ?? [], compare_source: conversation.compare_source ? { platform: conversation.compare_source.platform, version: conversation.compare_source.version, build: conversation.compare_source.build, repositories: conversation.compare_source.source_repositories.map((item) => item.repository_id), source_limitations: conversation.compare_source.source_limitations } : null }, null, 2)}
+${JSON.stringify({ scope: { platform: conversation.platform ?? null, product_line: conversation.product_line ?? null, form_factor: conversation.form_factor ?? null, version: conversation.version ?? null, build: conversation.build ?? null }, workspace_available: Boolean(conversation.workspace_path), repository: conversation.repository_name ?? null, branch: conversation.requested_ref ?? null, commit: conversation.resolved_commit ?? null, source_repositories: conversation.source_repositories ?? [], source_completeness: conversation.source_completeness ?? null, source_limitations: conversation.source_limitations ?? [], compare_sources: Object.fromEntries(Object.entries(conversation.compare_sources ?? {}).map(([platform, entry]) => [platform, { version: entry?.version ?? null, build: entry?.build ?? null, repositories: (entry?.source_repositories ?? []).map((item) => item.repository_id), source_limitations: entry?.source_limitations ?? [] }])) }, null, 2)}
 
 可引用的用户输入：
 ${userRefs || "无"}
@@ -391,8 +397,28 @@ export class DiagnosisAgent {
       inputTexts: userTexts,
       sourceContext: sourceIdentity?.success ? sourceIdentity.data : undefined,
       sourceContexts: sourceRepositories,
-      // 对照端绑定在轮内由 prepare_source(platform=…) 晚于注册表构造发生，thunk 延迟读取。
-      compareSourceContexts: () => input.conversation.compare_source?.source_repositories ?? [],
+      // 多平台对照槽归因 resolver：target 平台名等于主绑定平台 → 主侧（null）；
+      // 否则取该平台槽 contexts（未绑定 → 空数组，拒绝登记防误归因）。
+      // compare 别名 = compare_sources 中 bound_at 最新且非主绑定平台的条目。
+      // 对照绑定在轮内由 prepare_source(platform=…) 晚于注册表构造发生，resolver 延迟读取。
+      compareSourceContexts: (target) => {
+        const conv = input.conversation;
+        const map = conv.compare_sources ?? {};
+        let platform: 'harmony' | 'android' | 'ios' | null = null;
+        if (target === 'compare') {
+          const entries = Object.values(map).filter((entry) => entry && entry.platform !== conv.platform);
+          entries.sort((left, right) => (right?.bound_at ?? '').localeCompare(left?.bound_at ?? ''));
+          platform = entries[0]?.platform ?? null;
+          if (!platform) return { contexts: [] };
+        } else if (target === 'harmony' || target === 'android' || target === 'ios') {
+          if (target === conv.platform) return null; // 主绑定平台 → 主侧
+          platform = target;
+        } else {
+          return null;
+        }
+        if (!platform) return { contexts: [] };
+        return { contexts: map[platform]?.source_repositories ?? [] };
+      },
     });
     const guard = new RoundGuard({
       observations: registry,

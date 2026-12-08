@@ -340,7 +340,7 @@ test('跨端对比：对照端观测携带对照端身份，双端 ev-ID 同场�
   const incidentContent = { path, start_line: 44, end_line: 44, content: 'if (kuabaoType === 3 && kuabaoStatus === "4")' };
   const compareContent = { path, start_line: 44, end_line: 44, content: 'if (pendingPayment == 1)' };
   // 与运行时相同的哈希输入预计算双端 ev-ID（target 路由参数不进入哈希）。
-  const probe = new ObservationRegistry({ sourceContexts: incidentRepos, compareSourceContexts: () => compareRepos });
+  const probe = new ObservationRegistry({ sourceContexts: incidentRepos, compareSourceContexts: () => ({ contexts: compareRepos }) });
   const incidentId = (probe.capture('read_project_file', { relative_path: path }, incidentContent) as {
     evidence_refs: Array<{ id: string }>;
   }).evidence_refs[0]!.id;
@@ -367,15 +367,17 @@ test('跨端对比：对照端观测携带对照端身份，双端 ev-ID 同场�
       repository_id: 'repo-harmony',
       resolved_commit: 'a'.repeat(40),
       source_repositories: incidentRepos,
-      compare_source: {
-        platform: 'ios', product_line: 'xueersi', form_factor: null,
-        version: '7.106.0', build: null,
-        workspace_path: '/fixture/ios',
-        repository_id: 'repo-ios', repository_name: 'xesapp-ios',
-        requested_ref: 'xueersi_v7.106.0_1000_20261101', resolved_commit: 'b'.repeat(40),
-        source_repositories: compareRepos,
-        source_completeness: 'partial', source_limitations: [],
-        bound_at: new Date(0).toISOString(),
+      compare_sources: {
+        ios: {
+          platform: 'ios', product_line: 'xueersi', form_factor: null,
+          version: '7.106.0', build: null,
+          workspace_path: '/fixture/ios',
+          repository_id: 'repo-ios', repository_name: 'xesapp-ios',
+          requested_ref: 'xueersi_v7.106.0_1000_20261101', resolved_commit: 'b'.repeat(40),
+          source_repositories: compareRepos,
+          source_completeness: 'partial', source_limitations: [],
+          bound_at: new Date(0).toISOString(),
+        },
       },
     },
     toolsets: { repository: { read_project_file: read } },

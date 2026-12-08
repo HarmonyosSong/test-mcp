@@ -170,7 +170,7 @@ function makeIncidentConversation() {
   return conversation;
 }
 
-test('对照端绑定：显式不同 platform 写 compare_source，事故 scope 不变', async () => {
+test('对照端绑定：显式不同 platform 写 compare_sources map，主绑定 scope 不变', async () => {
   const log: string[] = [];
   const conversation = makeIncidentConversation();
   const holder = new LazySourceHolder(fakeProvider(log), conversation.id);
@@ -217,9 +217,9 @@ test('对照端绑定：显式不同 platform 写 compare_source，事故 scope 
   assert.equal(conversation.workspace_path, '/snapshots/harmony-7.106.0');
   assert.equal(conversation.source_repositories[0]?.repository_id, 'repo-harmony');
   // 对照端写入独立字段并热绑定 compare 槽位
-  assert.equal(conversation.compare_source?.platform, 'ios');
-  assert.equal(conversation.compare_source?.resolved_commit, 'ioscommit');
-  assert.equal(holder.bound('compare'), true);
+  assert.equal(conversation.compare_sources?.ios?.platform, 'ios');
+  assert.equal(conversation.compare_sources?.ios?.resolved_commit, 'ioscommit');
+  assert.equal(holder.bound('ios'), true);
   assert.deepEqual(log, ['bind:/snapshots/ios-7.106.0']);
   const compare = result.compare as { version: string; source_limitations: string[] };
   assert.equal(compare.version, '7.106.0');
@@ -300,8 +300,8 @@ test('显式平台绑定：事故平台未定时直接绑为事故端，绕过�
   assert.equal(bindInputs[1]!.platform, 'android');
   assert.equal(bindInputs[1]!.productLine, 'xueersi');
   assert.equal(bindInputs[1]!.version, '7.106.0');
-  assert.equal(conversation.compare_source?.platform, 'android');
-  assert.equal(holder.bound('compare'), true);
+  assert.equal(conversation.compare_sources?.android?.platform, 'android');
+  assert.equal(holder.bound('android'), true);
   // 事故端（ios）一字不动。
   assert.equal(conversation.platform, 'ios');
   assert.equal(conversation.workspace_path, '/snapshots/ios-latest');
@@ -338,7 +338,7 @@ test('对照端与事故平台相同：走事故端流程（不触发对照绑�
   });
   const result = await executeTool(tool, { platform: 'harmony' });
   assert.equal(result.status, 'bound');
-  assert.equal(conversation.compare_source, null);
+  assert.equal(conversation.compare_sources, null);
 });
 
 test('对照端缺产品线：返回缺口说明，不抛错', async () => {
@@ -354,7 +354,7 @@ test('对照端缺产品线：返回缺口说明，不抛错', async () => {
   const result = await executeTool(tool, { platform: 'ios' });
   assert.equal(result.status, 'unresolved');
   assert.match(String(result.limitation), /产品线/);
-  assert.equal(conversation.compare_source, null);
+  assert.equal(conversation.compare_sources, null);
 });
 
 test('对照端物化失败：返回缺口文本而不抛错（工具合同）', async () => {
@@ -371,7 +371,7 @@ test('对照端物化失败：返回缺口文本而不抛错（工具合同）',
   const result = await executeTool(tool, { platform: 'android' });
   assert.equal(result.status, 'unresolved');
   assert.match(String(result.limitation), /对照端 android 快照绑定失败/);
-  assert.equal(conversation.compare_source, null);
+  assert.equal(conversation.compare_sources, null);
 });
 
 
@@ -549,4 +549,101 @@ test('H5 快照被清理时 App 绑定照常成功：h5_sources 清空并记 lim
   } finally {
     await rm(snapshotDir, { recursive: true, force: true });
   }
+});
+
+// ===== 多平台槽位（设计 2026-12-08-multi-platform-source-slots） =====
+
+function compareBindFixture(platform: 'harmony' | 'android' | 'ios') {
+  return {
+    workspace_path: `/snapshots/${platform}-7.106.0`,
+    repository_id: `repo-${platform}`,
+    repository_name: `xesapp-${platform}`,
+    requested_ref: `ref-${platform}`,
+    resolved_commit: `${platform}commit`,
+    platform,
+    product_line: 'xueersi',
+    form_factor: null,
+    version: '7.106.0',
+    build: null,
+    source_repositories: [{
+      repository_id: `repo-${platform}`,
+      repository_name: `xesapp-${platform}`,
+      requested_ref: `ref-${platform}`,
+      resolved_commit: `${platform}commit`,
+      role: 'shell',
+      mount_path: '',
+    }],
+    source_completeness: 'complete',
+    source_limitations: [],
+  };
+}
+
+test('多平台对照槽互不顶掉：绑第三端后第二端仍在 map 与 holder', async () => {
+  const log: string[] = [];
+  const conversation = makeIncidentConversation();
+  const holder = new LazySourceHolder(fakeProvider(log), conversation.id);
+  const tool = createPrepareSourceTool({
+    conversation,
+    holder,
+    content: '鸿蒙 7.106.0 跨报成功记录不展示去结算',
+    bind: async (input) => compareBindFixture(input.platform as 'ios' | 'android') as never,
+  });
+  await executeTool(tool, { platform: 'ios' });
+  await executeTool(tool, { platform: 'android' });
+  assert.equal(conversation.compare_sources?.ios?.resolved_commit, 'ioscommit');
+  assert.equal(conversation.compare_sources?.android?.resolved_commit, 'androidcommit');
+  assert.equal(holder.bound('ios'), true);
+  assert.equal(holder.bound('android'), true);
+  // 主绑定一字不动
+  assert.equal(conversation.platform, 'harmony');
+  assert.equal(conversation.workspace_path, '/snapshots/harmony-7.106.0');
+});
+
+test('D5 主平台切换：旧主端降级写入 map 并挂平台槽，新主端的旧对照条目被清理', async () => {
+  const log: string[] = [];
+  const conversation = makeIncidentConversation(); // 主端 harmony
+  const holder = new LazySourceHolder(fakeProvider(log), conversation.id);
+  const bind = async (input: { platform: 'harmony' | 'android' | 'ios' }) => compareBindFixture(input.platform) as never;
+  const tool1 = createPrepareSourceTool({
+    conversation,
+    holder,
+    content: '鸿蒙 7.106.0 跨报成功记录不展示去结算',
+    bind,
+  });
+  // 先绑 android 对照（map 里将有 android 条目）
+  await executeTool(tool1, { platform: 'android' });
+  assert.equal(conversation.compare_sources?.android?.resolved_commit, 'androidcommit');
+  // 主平台切换的真实触发：现场版本未登记 → 轮首重解析，新内容指向 android。
+  conversation.source_limitations = ['现场版本 7.106.0 未登记，已回落最近已登记版本作为源码对照'];
+  const tool2 = createPrepareSourceTool({
+    conversation,
+    holder,
+    content: '安卓 7.106.0 跨报成功记录不展示去结算',
+    bind,
+  });
+  const result = await executeTool(tool2);
+  assert.equal(result.status, 'bound');
+  assert.equal(conversation.platform, 'android');
+  // 旧主端 harmony 降级进 map，可继续查阅
+  assert.equal(conversation.compare_sources?.harmony?.resolved_commit, 'harmonycommit');
+  assert.equal(holder.bound('harmony'), true);
+  // 新主端 android 的旧对照条目被清理（身份归主槽独占）
+  assert.equal(conversation.compare_sources?.android, undefined);
+  assert.equal(holder.bound('android'), false);
+});
+
+test('D5 同平台重绑不降级：map 中该平台旧对照条目同样被清理', async () => {
+  const conversation = makeIncidentConversation(); // 主端 harmony
+  const holder = new LazySourceHolder(fakeProvider([]), conversation.id);
+  const tool = createPrepareSourceTool({
+    conversation,
+    holder,
+    content: '鸿蒙 7.106.0 跨报成功记录不展示去结算',
+    bind: async (input) => compareBindFixture(input.platform as 'harmony') as never,
+  });
+  // 人为造一个 harmony 对照条目（历史残留）
+  conversation.compare_sources = { harmony: compareBindFixture('harmony') as never };
+  await executeTool(tool, { platform: 'harmony', version: '7.106.0' });
+  assert.equal(conversation.platform, 'harmony');
+  assert.equal(conversation.compare_sources, null);
 });
