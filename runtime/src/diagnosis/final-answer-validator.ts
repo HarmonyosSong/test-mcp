@@ -202,7 +202,10 @@ export function validateFinalAnswer(
 
   // 校验 6/7（源码绑定类）只对排查判定启用：信息查询/工具异常不涉源码绑定。
   const bindingHistory = context.bindingHistory;
-  if (bindingHistory && verdict !== 'info_lookup' && verdict !== 'tool_error') {
+  // 绑定完整性是结构性校验，不由判定词 gating：信息查询判定也可能是绑源码的多端逻辑查询
+  // （conv-f83a287019：三端梳理用「信息查询」收尾却漏绑 iOS）。查学员信息不绑源码，
+  // 由下方 bound.size>=1 守卫自然豁免；工具异常判定绑定可能已失败，跳过。
+  if (bindingHistory && verdict !== 'tool_error') {
     // 6. 多端题漏绑「从未尝试」的端 → 打回。尝试过但失败的放行（agent 已如实承担缺口，
     //    打回也绑不上）；只在已绑过至少一端时启用——agent 自主判断需要源码才绑，
     //    纯日志/知识定位的多端问题（如三端共同的服务端故障）不该被强制绑源码。

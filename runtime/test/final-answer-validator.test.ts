@@ -314,17 +314,18 @@ test('绑定完整性只在已绑过至少一端时启用：纯日志/知识定�
   assert.equal(validateFinalAnswer(text, registry, { question, bindingHistory: none }).ok, true);
 });
 
-test('单端问题与信息查询判定不启用绑定校验', () => {
+test('单端问题不启用多端绑定校验；查学员信息未绑源码自然豁免', () => {
   const { registry, id } = registryWithObservation();
   const singleBound: BindingHistory = { attempted: new Set(['harmony']), bound: new Set(['harmony']) };
   assert.equal(
     validateFinalAnswer(`判定：已定位\n鸿蒙端问题见 ${id}。`, registry, { question: '鸿蒙端闪退', bindingHistory: singleBound }).ok,
     true,
   );
-  // 信息查询判定跳过（多端提及也只是背景信息）
-  const lookup = `判定：信息查询\n学员信息如下。`;
+  // 查学员信息：多端提及只是背景，未绑源码（bound=0）→ 守卫豁免，不打回。
+  const lookup = '判定：信息查询\n学员信息如下。';
+  const none: BindingHistory = { attempted: new Set(), bound: new Set() };
   assert.equal(
-    validateFinalAnswer(lookup, registry, { question: '学员在鸿蒙和 iOS 都有设备，查一下', bindingHistory: singleBound }).ok,
+    validateFinalAnswer(lookup, registry, { question: '学员在鸿蒙和 iOS 都有设备，查一下', bindingHistory: none }).ok,
     true,
   );
 });
@@ -340,4 +341,23 @@ test('谎称「绑定成功端的源码读不到」→ 打回；该端未绑成�
 
   const unbound: BindingHistory = { attempted: new Set(['ios']), bound: new Set() };
   assert.equal(validateFinalAnswer(text, registry, { question: 'iOS 入参怎么给', bindingHistory: unbound }).ok, true);
+});
+
+test('信息查询判定的多端逻辑查询漏绑同样打回（绑定完整性不由判定词 gating）', () => {
+  const { registry, id } = registryWithObservation();
+  // 复刻 conv-f83a287019：三端逻辑梳理，绑 harmony+android，ios 从未尝试，判定信息查询
+  const text = `判定：信息查询\n三端跨报逻辑梳理（${id}）。iOS 端未绑定，三端里只能给两端。`;
+  const question = '帮我梳理一下详细三端跨续报的逻辑，鸿蒙 iOS 安卓';
+  const history: BindingHistory = { attempted: new Set(['harmony', 'android']), bound: new Set(['harmony', 'android']) };
+  const check = validateFinalAnswer(text, registry, { question, bindingHistory: history });
+  assert.equal(check.ok, false);
+  if (!check.ok) assert.match(check.feedback, /iOS/);
+});
+
+test('查学员信息（信息查询判定、未绑源码）不触发绑定完整性校验', () => {
+  const { registry } = registryWithObservation();
+  const text = '判定：信息查询\n学员信息如下。';
+  const question = '学员在鸿蒙和 iOS 都有设备，查一下';
+  const none: BindingHistory = { attempted: new Set(), bound: new Set() };
+  assert.equal(validateFinalAnswer(text, registry, { question, bindingHistory: none }).ok, true);
 });
