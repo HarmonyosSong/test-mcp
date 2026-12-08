@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Check,
   Copy,
+  FlaskConical,
   Hash,
   LoaderCircle,
   MessageSquare,
@@ -26,6 +27,17 @@ import { MarkdownContent } from './MarkdownContent';
 import { ReportCard } from './ReportCard';
 import { shouldRevealDiagnosticResult } from './resultReveal';
 import { ToolStepList } from './ToolStepList';
+import { CaseEditDialog } from '../../eval-lab/CaseEditDialog';
+import { createCase, fetchDatasets } from '../../eval-lab/api';
+import {
+  caseFormToEvalCase,
+  extractFirstUserQuestion,
+  extractTraceFromAiEntries,
+  isSavableFinalMessage,
+  parseFinalVerdict,
+  suggestCaseId,
+  type CaseForm,
+} from '../../eval-lab/utils';
 
 interface ChatThreadProps {
   conversation: ChatConversation;
@@ -145,6 +157,20 @@ function isArchivableMessage(message: ChatMessage): boolean {
   );
 }
 
+/** 「存为评测题」空表单（与 EvalLabPage EMPTY_FORM 同构；utils 未导出该常量，本地定义）。 */
+const EMPTY_CASE_FORM: CaseForm = {
+  id: '',
+  question: '',
+  platform: '',
+  version: '',
+  platforms_text: '',
+  verdict: '',
+  root_cause: '',
+  key_facts_text: '',
+  trace_text: '',
+  evidence_valid_until: '',
+};
+
 type FeedbackVerdict = 'correct' | 'vague' | 'failed';
 
 const VERDICT_OPTIONS: Array<{ verdict: FeedbackVerdict; label: string }> = [
@@ -226,6 +252,7 @@ function AssistantMessage({
   cost,
   conversationId,
   showFeedback,
+  onSaveAsCase,
 }: {
   message: ChatMessage;
   /**
@@ -239,6 +266,8 @@ function AssistantMessage({
   conversationId: string;
   /** 是否展示归档评价条（最近一条可归档终稿，或历史上已归档的消息） */
   showFeedback: boolean;
+  /** 「存为评测题」回调；可见性独立于归档条（五词锚点，含信息查询） */
+  onSaveAsCase?: (message: ChatMessage) => void;
 }) {
   const streaming = message.status === 'streaming';
   const interrupted = message.status === 'failed' || (streaming && !live);
@@ -279,7 +308,22 @@ function AssistantMessage({
           <span>{message.error || '回复中断'}</span>
         </div>
       )}
-      {showFeedback && <ArchiveFeedbackBar conversationId={conversationId} message={message} />}
+      {(showFeedback || (onSaveAsCase && isSavableFinalMessage(message))) && (
+        <div className="archive-feedback-row">
+          {showFeedback && <ArchiveFeedbackBar conversationId={conversationId} message={message} />}
+          {onSaveAsCase && isSavableFinalMessage(message) && (
+            <button
+              type="button"
+              className="archive-feedback-button save-eval-case"
+              title="把本次会话存为回归评测题（预填 gold/trace，确认后写回题库）"
+              onClick={() => onSaveAsCase(message)}
+            >
+              <FlaskConical size={11} />
+              存为评测题
+            </button>
+          )}
+        </div>
+      )}
       <time className="chat-message-time">
         {formatDate(message.created_at)}
         {message.steps.length > 0 && (
@@ -316,6 +360,73 @@ export function ChatThread({
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const [availableModels, setAvailableModels] = useState<string[]>([]);
   const [showTrace, setShowTrace] = useState(false);
+  // 「存为评测题」：弹层状态（form/目标文件/保存中/错误）+ transient 提示横幅。
+  const [saveCase, setSaveCase] = useState<{
+    form: CaseForm;
+    file: string;
+    files: string[];
+    saving: boolean;
+    error: string | null;
+  } | null>(null);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!savedNotice) return;
+    const timeout = window.setTimeout(() => setSavedNotice(null), 8000);
+    return () => window.clearTimeout(timeout);
+  }, [savedNotice]);
+
+  /** 点「存为评测题」：同步预填立即开弹层；文件列表与 trace 异步补全（失败不阻塞）。 */
+  const openSaveCase = (message: ChatMessage) => {
+    const form: CaseForm = {
+      ...EMPTY_CASE_FORM,
+      id: suggestCaseId(conversation.id),
+      question: extractFirstUserQuestion(conversation.messages),
+      root_cause: message.content,
+      verdict: parseFinalVerdict(message.content) ?? '',
+      platform: conversation.platform ?? '',
+      version: conversation.version ?? '',
+    };
+    setSaveCase({ form, file: 'seed.yaml', files: ['seed.yaml'], saving: false, error: null });
+    void fetchDatasets()
+      .then(({ datasets }) => {
+        const files = datasets.map((item) => item.file);
+        if (files.length === 0) return;
+        setSaveCase((prev) => (prev ? { ...prev, files, file: files.includes(prev.file) ? prev.file : files[0]! } : prev));
+      })
+      .catch(() => undefined);
+    void (async () => {
+      try {
+        const summaries = (await api.listAiTraces(conversation.id)).filter((summary) => summary.entry_type !== 'event');
+        const details = await Promise.all(
+          summaries.map((summary) => api.getAiTrace(conversation.id, summary.trace_id)),
+        );
+        const traceText = extractTraceFromAiEntries(
+          summaries.map((summary, index) => ({ summary, detail: details[index]! })),
+        ).join('\n');
+        // 仅当 trace 仍是初始空值且还是同一条终稿时回填，防覆盖用户已编辑内容/串弹层。
+        setSaveCase((prev) => (prev && prev.form.trace_text === '' && prev.form.root_cause === message.content
+          ? { ...prev, form: { ...prev.form, trace_text: traceText } }
+          : prev));
+      } catch {
+        setSavedNotice('（trace 拉取失败，可之后从 AI 调试面板导出上传）');
+      }
+    })();
+  };
+
+  const submitSaveCase = async () => {
+    if (!saveCase || saveCase.saving) return;
+    setSaveCase({ ...saveCase, saving: true, error: null });
+    try {
+      const payload = caseFormToEvalCase(saveCase.form);
+      await createCase(saveCase.file, payload);
+      setSaveCase(null);
+      setSavedNotice(`已存为评测题 ${payload.id}（${saveCase.file}）`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setSaveCase((prev) => (prev ? { ...prev, saving: false, error: message } : prev));
+    }
+  };
   const fetchingModels = useRef(false);
   const messageCount = conversation.messages.length;
   const lastMessage = conversation.messages.at(-1);
@@ -491,6 +602,13 @@ export function ChatThread({
           followupPending={followupPending}
         />
 
+        {savedNotice && (
+          <div className="eval-lab-notice info save-eval-notice" role="status">
+            <span>{savedNotice}</span>
+            <button type="button" aria-label="关闭提示" onClick={() => setSavedNotice(null)}>×</button>
+          </div>
+        )}
+
         <div className="chat-messages scroll-region">
           {conversation.messages.length === 0 ? (
             <div className="chat-empty-thread">
@@ -517,6 +635,7 @@ export function ChatThread({
                 showFeedback={
                   message.id === lastArchivableId || message.analysis_feedback != null
                 }
+                onSaveAsCase={openSaveCase}
                 cost={(() => {
                   const value = estimateCost(
                     message.input_tokens,
@@ -547,6 +666,25 @@ export function ChatThread({
           conversationId={conversation.id}
           contextWindow={contextUsage?.window}
           onClose={() => setShowTrace(false)}
+        />
+      )}
+
+      {saveCase && (
+        <CaseEditDialog
+          title="存为评测题"
+          form={saveCase.form}
+          onChange={(form) => setSaveCase((prev) => (prev ? { ...prev, form } : prev))}
+          onSave={() => void submitSaveCase()}
+          onClose={() => setSaveCase(null)}
+          saving={saveCase.saving}
+          error={saveCase.error}
+          fileSelector={{
+            files: saveCase.files,
+            value: saveCase.file,
+            onChange: (file) => setSaveCase((prev) => (prev ? { ...prev, file } : prev)),
+          }}
+          onNotice={(text) => setSavedNotice(text)}
+          onError={(message) => setSaveCase((prev) => (prev ? { ...prev, error: message } : prev))}
         />
       )}
     </section>
