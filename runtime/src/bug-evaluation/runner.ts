@@ -18,6 +18,16 @@ import {
 } from './store.js';
 import type { EvalRunRecord, EvalSourceBug } from './types.js';
 
+/** 评测输入：优先用已编辑样本，否则回退宙斯原始字段。 */
+function evalDescription(source: EvalSourceBug): string {
+  return source.clean_description?.trim() || source.steps?.trim() || '';
+}
+
+function evalReason(source: EvalSourceBug): string | null {
+  const text = source.clean_reason?.trim() || source.reason?.trim();
+  return text ? text : null;
+}
+
 /** 跑测中途若用户删了 run，写回失败不应打崩进程。 */
 async function safeUpdateRun(
   store: EvalStore,
@@ -118,7 +128,7 @@ export async function executeEvalRunInBackground(
       buildEvalUserMessage({
         bugId: source.bug_id,
         title: source.title,
-        steps: source.steps,
+        steps: evalDescription(source),
       });
     const prepared = await prepareDiagnosisRound({
       store: deps.productStore,
@@ -168,7 +178,7 @@ export async function executeEvalRunInBackground(
         // 协查超时：仍用当前会话最新助手正文收束，并在摘要里标明未等回协查。
         const latest = await deps.productStore.getConversation(conversationId);
         agentText = pickAgentTextForScoring(latest, agentText);
-        const scored = finalizeEvalScore(agentText, source.reason);
+        const scored = finalizeEvalScore(agentText, evalReason(source));
         const completed = await safeUpdateRun(deps.evalStore, run.id, {
           eval_status: 'completed',
           eval_result: scored.result,
@@ -183,7 +193,7 @@ export async function executeEvalRunInBackground(
       agentText = pickAgentTextForScoring(latest, agentText);
     }
 
-    const scored = finalizeEvalScore(agentText, source.reason);
+    const scored = finalizeEvalScore(agentText, evalReason(source));
     const completed = await safeUpdateRun(deps.evalStore, run.id, {
       eval_status: 'completed',
       eval_result: scored.result,
@@ -235,7 +245,7 @@ export async function startEvalRun(
   const agentInput = buildEvalUserMessage({
     bugId: source.bug_id,
     title: source.title,
-    steps: source.steps,
+    steps: evalDescription(source),
   });
   const run = await deps.evalStore.createRunningRun({
     bugId: source.bug_id,

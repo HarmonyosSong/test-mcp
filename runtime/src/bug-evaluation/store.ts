@@ -13,8 +13,45 @@ import type {
   EvalRunResult,
   EvalRunStatus,
   EvalSourceBug,
+  ManualEvalCaseInput,
   ZeusOnlineBugRow,
 } from './types.js';
+
+const MANUAL_SOURCE_MARKER = '"manual":true';
+
+export function isManualSourceBug(bug: Pick<EvalSourceBug, 'bug_id' | 'source_payload'>): boolean {
+  return bug.bug_id.startsWith('manual-') || bug.source_payload.includes(MANUAL_SOURCE_MARKER);
+}
+
+export function toPublicEvalCase(bug: EvalSourceBug): Omit<EvalCaseListItem, 'latest_run'> {
+  const { source_payload: _payload, ...rest } = bug;
+  const manual = isManualSourceBug(bug);
+  return {
+    ...rest,
+    manual,
+    zeus_detail_url: manual ? '' : zeusDetailUrl(bug.bug_id),
+  };
+}
+
+function toCaseListItem(
+  item: EvalSourceBug,
+  latest: EvalRunRecord | null,
+): EvalCaseListItem {
+  return {
+    ...toPublicEvalCase(item),
+    latest_run: latest
+      ? {
+          id: latest.id,
+          run_no: latest.run_no,
+          eval_status: latest.eval_status,
+          eval_result: latest.eval_result,
+          eval_score: latest.eval_score,
+          finished_at: latest.finished_at,
+          created_at: latest.created_at,
+        }
+      : null,
+  };
+}
 
 export class EvalConflictError extends Error {
   constructor(message: string) {
@@ -61,6 +98,9 @@ function mapSourceRow(row: Record<string, unknown>): EvalSourceBug {
     imported_at: String(row.imported_at),
     imported_by: asText(row.imported_by),
     updated_at: String(row.updated_at),
+    clean_description: asText(row.clean_description),
+    clean_reason: asText(row.clean_reason),
+    cleaned_at: asText(row.cleaned_at),
   };
 }
 
@@ -149,14 +189,18 @@ export class EvalStore {
       imported_at: now,
       imported_by: options.importedBy,
       updated_at: now,
+      clean_description: null,
+      clean_reason: null,
+      cleaned_at: null,
     };
 
     await this.client.execute({
       sql: `INSERT INTO eval_source_bugs (
         bug_id, product_id, title, status, module_name, assigned_user, resolution,
         reason, solution_desc, steps, bug_type, feedback_count, opened_at,
-        source_payload, imported_at, imported_by, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        source_payload, imported_at, imported_by, updated_at,
+        clean_description, clean_reason, cleaned_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
         record.bug_id,
         record.product_id,
@@ -175,9 +219,117 @@ export class EvalStore {
         record.imported_at,
         record.imported_by,
         record.updated_at,
+        record.clean_description,
+        record.clean_reason,
+        record.cleaned_at,
       ],
     });
     return record;
+  }
+
+  /** 手动录入评测样本，自动生成 bug_id。 */
+  async createManualBug(
+    input: ManualEvalCaseInput,
+    options: { productId: number; importedBy: string | null },
+  ): Promise<EvalSourceBug> {
+    await this.initialize();
+    const title = input.title.trim();
+    const description = input.description.trim();
+    const reason = input.reason.trim();
+    if (!title) throw new EvalUnprocessableError('标题不能为空');
+    if (!description) throw new EvalUnprocessableError('问题描述不能为空');
+    if (!reason) throw new EvalUnprocessableError('问题原因不能为空');
+
+    const now = new Date().toISOString();
+    const bugId = `manual-${randomUUID().replace(/-/g, '').slice(0, 12)}`;
+    const record: EvalSourceBug = {
+      bug_id: bugId,
+      product_id: options.productId,
+      title,
+      status: null,
+      module_name: asText(input.module_name),
+      assigned_user: null,
+      resolution: null,
+      reason,
+      solution_desc: null,
+      steps: description,
+      bug_type: 'manual',
+      feedback_count: null,
+      opened_at: now,
+      source_payload: JSON.stringify({
+        manual: true,
+        id: bugId,
+        title,
+        moduleName: input.module_name ?? null,
+        reason,
+        steps: description,
+      }),
+      imported_at: now,
+      imported_by: options.importedBy,
+      updated_at: now,
+      clean_description: description,
+      clean_reason: reason,
+      cleaned_at: now,
+    };
+
+    await this.client.execute({
+      sql: `INSERT INTO eval_source_bugs (
+        bug_id, product_id, title, status, module_name, assigned_user, resolution,
+        reason, solution_desc, steps, bug_type, feedback_count, opened_at,
+        source_payload, imported_at, imported_by, updated_at,
+        clean_description, clean_reason, cleaned_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [
+        record.bug_id,
+        record.product_id,
+        record.title,
+        record.status,
+        record.module_name,
+        record.assigned_user,
+        record.resolution,
+        record.reason,
+        record.solution_desc,
+        record.steps,
+        record.bug_type,
+        record.feedback_count,
+        record.opened_at,
+        record.source_payload,
+        record.imported_at,
+        record.imported_by,
+        record.updated_at,
+        record.clean_description,
+        record.clean_reason,
+        record.cleaned_at,
+      ],
+    });
+    return record;
+  }
+
+  /** 保存评测样本（问题描述 / 问题原因），可多次覆盖。 */
+  async saveClean(
+    bugId: string,
+    input: { description: string; reason: string },
+  ): Promise<EvalSourceBug> {
+    await this.initialize();
+    const existing = await this.getSourceBug(bugId);
+    if (!existing) throw new EvalNotFoundError(`未找到已入库记录: ${bugId}`);
+
+    const description = input.description.trim();
+    const reason = input.reason.trim();
+    if (!description) {
+      throw new EvalUnprocessableError('问题描述不能为空');
+    }
+
+    const now = new Date().toISOString();
+    await this.client.execute({
+      sql: `UPDATE eval_source_bugs
+            SET clean_description = ?, clean_reason = ?, cleaned_at = ?, updated_at = ?
+            WHERE bug_id = ?`,
+      args: [description, reason || null, now, now, bugId],
+    });
+    const updated = await this.getSourceBug(bugId);
+    if (!updated) throw new EvalNotFoundError(`未找到已入库记录: ${bugId}`);
+    return updated;
   }
 
   async deleteBug(bugId: string): Promise<void> {
@@ -205,22 +357,7 @@ export class EvalStore {
     const items: EvalCaseListItem[] = [];
     for (const item of cases) {
       const latest = await this.getLatestRun(item.bug_id);
-      const { source_payload: _payload, ...rest } = item;
-      items.push({
-        ...rest,
-        zeus_detail_url: zeusDetailUrl(item.bug_id),
-        latest_run: latest
-          ? {
-              id: latest.id,
-              run_no: latest.run_no,
-              eval_status: latest.eval_status,
-              eval_result: latest.eval_result,
-              eval_score: latest.eval_score,
-              finished_at: latest.finished_at,
-              created_at: latest.created_at,
-            }
-          : null,
-      });
+      items.push(toCaseListItem(item, latest));
     }
     return items;
   }
@@ -283,7 +420,7 @@ export class EvalStore {
     await this.initialize();
     const source = await this.getSourceBug(input.bugId);
     if (!source) throw new EvalNotFoundError(`未找到已入库记录: ${input.bugId}`);
-    // 无 reason（尚未形成结论）也允许开跑；比对打分在收束时按有无标准答案分支。
+    // 无标准原因也允许开跑；比对打分在收束时按有无标准答案分支。
     const latest = await this.getLatestRun(input.bugId);
     const now = new Date().toISOString();
     const record: EvalRunRecord = {

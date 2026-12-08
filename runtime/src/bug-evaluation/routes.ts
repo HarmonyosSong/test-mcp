@@ -7,6 +7,7 @@ import {
   EvalConflictError,
   EvalNotFoundError,
   EvalUnprocessableError,
+  toPublicEvalCase,
   type EvalStore,
 } from './store.js';
 import type { ZeusOnlineBugRow } from './types.js';
@@ -161,16 +162,86 @@ export function createBugEvaluationRoutes(deps: BugEvaluationRoutesDeps) {
     return context.json({ items: cases });
   });
 
+  app.post('/cases/manual', async (context) => {
+    let body: unknown;
+    try {
+      body = await context.req.json();
+    } catch {
+      return context.json({ detail: '请求体需为 JSON' }, 422);
+    }
+    if (!body || typeof body !== 'object') {
+      return context.json({ detail: '请求体无效' }, 422);
+    }
+    const payload = body as Record<string, unknown>;
+    const asOptionalText = (value: unknown): string | null =>
+      typeof value === 'string' ? value : null;
+
+    const identity = context.get('identity');
+    try {
+      const created = await deps.store.createManualBug(
+        {
+          title: typeof payload.title === 'string' ? payload.title : '',
+          module_name: asOptionalText(payload.module_name),
+          description: typeof payload.description === 'string' ? payload.description : '',
+          reason: typeof payload.reason === 'string' ? payload.reason : '',
+        },
+        {
+          productId: deps.zeus.productId,
+          importedBy: identity?.subject ?? null,
+        },
+      );
+      return context.json(
+        {
+          ...toPublicEvalCase(created),
+          latest_run: null,
+        },
+        201,
+      );
+    } catch (error) {
+      if (error instanceof EvalUnprocessableError) {
+        return context.json({ detail: error.message }, 422);
+      }
+      throw error;
+    }
+  });
+
   app.get('/cases/:bugId', async (context) => {
     const bugId = asBugId(context.req.param('bugId'));
     if (!bugId) return context.json({ detail: 'bugId 无效' }, 422);
     const item = await deps.store.getSourceBug(bugId);
     if (!item) return context.json({ detail: `未找到已入库记录: ${bugId}` }, 404);
-    const { source_payload: _payload, ...rest } = item;
-    return context.json({
-      ...rest,
-      zeus_detail_url: zeusDetailUrl(item.bug_id),
-    });
+    return context.json(toPublicEvalCase(item));
+  });
+
+  app.put('/cases/:bugId/clean', async (context) => {
+    const bugId = asBugId(context.req.param('bugId'));
+    if (!bugId) return context.json({ detail: 'bugId 无效' }, 422);
+
+    let body: unknown;
+    try {
+      body = await context.req.json();
+    } catch {
+      return context.json({ detail: '请求体需为 JSON' }, 422);
+    }
+    if (!body || typeof body !== 'object') {
+      return context.json({ detail: '请求体无效' }, 422);
+    }
+    const payload = body as { description?: unknown; reason?: unknown };
+    const description = typeof payload.description === 'string' ? payload.description : '';
+    const reason = typeof payload.reason === 'string' ? payload.reason : '';
+
+    try {
+      const saved = await deps.store.saveClean(bugId, { description, reason });
+      return context.json(toPublicEvalCase(saved));
+    } catch (error) {
+      if (error instanceof EvalNotFoundError) {
+        return context.json({ detail: error.message }, 404);
+      }
+      if (error instanceof EvalUnprocessableError) {
+        return context.json({ detail: error.message }, 422);
+      }
+      throw error;
+    }
   });
 
   app.get('/cases/:bugId/runs', async (context) => {

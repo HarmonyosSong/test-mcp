@@ -12,6 +12,21 @@ async function ensureEvalRunColumns(client: Client): Promise<void> {
   }
 }
 
+/** 评测样本字段：问题描述 / 问题原因 / 保存时间。 */
+async function ensureEvalCleanColumns(client: Client): Promise<void> {
+  const info = await client.execute('PRAGMA table_info(eval_source_bugs)');
+  const names = new Set(info.rows.map((row) => String(row.name)));
+  if (!names.has('clean_description')) {
+    await client.execute('ALTER TABLE eval_source_bugs ADD COLUMN clean_description TEXT');
+  }
+  if (!names.has('clean_reason')) {
+    await client.execute('ALTER TABLE eval_source_bugs ADD COLUMN clean_reason TEXT');
+  }
+  if (!names.has('cleaned_at')) {
+    await client.execute('ALTER TABLE eval_source_bugs ADD COLUMN cleaned_at TEXT');
+  }
+}
+
 /** LibSQL 评测源表 + 多轮记录表；与 product schema 同库。 */
 export async function ensureEvalSchema(client: Client): Promise<void> {
   await client.batch([
@@ -32,7 +47,10 @@ export async function ensureEvalSchema(client: Client): Promise<void> {
       source_payload TEXT NOT NULL,
       imported_at TEXT NOT NULL,
       imported_by TEXT,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      clean_description TEXT,
+      clean_reason TEXT,
+      cleaned_at TEXT
     )`,
     `CREATE INDEX IF NOT EXISTS idx_eval_source_imported_at
       ON eval_source_bugs(imported_at DESC)`,
@@ -59,9 +77,10 @@ export async function ensureEvalSchema(client: Client): Promise<void> {
       ON eval_run_records(bug_id, created_at DESC)`,
   ]);
   await ensureEvalRunColumns(client);
+  await ensureEvalCleanColumns(client);
   await client.execute({
     sql: `INSERT INTO runtime_schema (name, version, updated_at) VALUES (?, ?, ?)
           ON CONFLICT(name) DO UPDATE SET version = excluded.version, updated_at = excluded.updated_at`,
-    args: ['eval-data', 3, new Date().toISOString()],
+    args: ['eval-data', 4, new Date().toISOString()],
   });
 }

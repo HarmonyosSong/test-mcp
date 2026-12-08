@@ -5,6 +5,7 @@ import type {
   EvalCasesResponse,
   EvalRunSseEvent,
   EvalRunsResponse,
+  ManualEvalCaseInput,
   SourceListResponse,
   StartEvalRunResponse,
   ZeusOnlineBugRow,
@@ -78,6 +79,29 @@ export function fetchEvalCases(signal?: AbortSignal): Promise<EvalCasesResponse>
 
 export function fetchEvalCase(bugId: string, signal?: AbortSignal): Promise<EvalCaseItem> {
   return request<EvalCaseItem>(`/eval/cases/${encodeURIComponent(bugId)}`, undefined, signal);
+}
+
+export function saveEvalClean(
+  bugId: string,
+  input: { description: string; reason: string },
+  signal?: AbortSignal,
+): Promise<EvalCaseItem> {
+  return request<EvalCaseItem>(
+    `/eval/cases/${encodeURIComponent(bugId)}/clean`,
+    { method: 'PUT', body: JSON.stringify(input) },
+    signal,
+  );
+}
+
+export function createManualEvalCase(
+  input: ManualEvalCaseInput,
+  signal?: AbortSignal,
+): Promise<EvalCaseItem> {
+  return request<EvalCaseItem>(
+    '/eval/cases/manual',
+    { method: 'POST', body: JSON.stringify(input) },
+    signal,
+  );
 }
 
 export function fetchEvalRuns(bugId: string, signal?: AbortSignal): Promise<EvalRunsResponse> {
