@@ -102,6 +102,27 @@ export async function readCases(dir: string, file: string): Promise<{ cases: Eva
   return parseEvalDataset(raw);
 }
 
+/**
+ * 跨文件 id 查重：只比对 raw id（不做全量 schema parse）；损坏的其他文件跳过
+ * （它本就炸加载，不阻塞建题）；目标文件自身排除（文件内查重已在 upsertCase 做过）。
+ */
+async function assertIdUniqueAcrossFiles(dir: string, targetFile: string, id: string): Promise<void> {
+  const entries = await readdir(dir);
+  for (const other of entries.filter((name) => /\.ya?ml$/.test(name) && name !== targetFile)) {
+    let rawList: unknown[] | null;
+    try {
+      rawList = await readRawListOrNull(join(dir, other), other);
+    } catch (error) {
+      if (error instanceof EvalLabBadRequestError) continue;
+      throw error;
+    }
+    if (!rawList) continue;
+    if (rawList.some((item) => (item as { id?: unknown })?.id === id)) {
+      throw new EvalLabConflictError(`题目 id 已存在于其他题库文件：${other}（跨文件重复会卡死全量评测）`);
+    }
+  }
+}
+
 /** 建/改题目（originalId 存在 = 按原 id 定位的 PUT；否则 = POST 新建，id 已存在 409）。 */
 export async function upsertCase(dir: string, file: string, evalCase: EvalCase, originalId?: string): Promise<void> {
   return enqueue(async () => {
@@ -123,6 +144,8 @@ export async function upsertCase(dir: string, file: string, evalCase: EvalCase, 
       }
       next.push(orderCase(evalCase));
     }
+    // 跨文件 id 查重：loadEvalDatasetDir 遇跨文件重复 id 直接抛错炸全量评测，写入时就要挡。
+    await assertIdUniqueAcrossFiles(dir, file, evalCase.id);
     const serialized = stringifyYaml(next);
     // 写前整体校验（含过期跳过逻辑之外的 schema 全量），非法不落盘。
     parseEvalDataset(serialized);

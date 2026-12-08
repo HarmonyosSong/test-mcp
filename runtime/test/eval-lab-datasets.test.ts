@@ -235,3 +235,86 @@ test('多端 platforms 与 gold.trace 经 CRUD 写回保留（字段序与文件
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('跨文件重复 id：POST 409 指明冲突文件；PUT 改名撞他文件 409；PUT 保留自身 id 不受影响', async () => {
+  const { dir, routes } = await setup();
+  try {
+    // other.yaml 先建 case-b（POST 可新建文件）
+    const other = await routes.request('/datasets/other.yaml/cases', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(CASE_B),
+    });
+    assert.equal(other.status, 201);
+    // seed.yaml 建 case-a 供 PUT 用
+    const created = await routes.request('/datasets/seed.yaml/cases', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(CASE_A),
+    });
+    assert.equal(created.status, 201);
+    const before = await readFile(join(dir, 'seed.yaml'), 'utf8');
+
+    // 1) POST 撞他文件 id → 409 且指明冲突文件
+    const dupPost = await routes.request('/datasets/seed.yaml/cases', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ...CASE_A, id: 'case-b' }),
+    });
+    assert.equal(dupPost.status, 409);
+    assert.ok(((await dupPost.json()) as { error: string }).error.includes('other.yaml'));
+
+    // 2) PUT 改名撞他文件 id → 409
+    const dupPut = await routes.request('/datasets/seed.yaml/cases/case-a', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ...CASE_A, id: 'case-b' }),
+    });
+    assert.equal(dupPut.status, 409);
+    assert.ok(((await dupPut.json()) as { error: string }).error.includes('other.yaml'));
+
+    // 冲突后 seed.yaml 逐字节不变
+    assert.equal(await readFile(join(dir, 'seed.yaml'), 'utf8'), before);
+
+    // 3) PUT 保留自身 id 改 verdict → 200（回归）
+    const okPut = await routes.request('/datasets/seed.yaml/cases/case-a', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ...CASE_A, gold: { ...CASE_A.gold, verdict: '可能定位' } }),
+    });
+    assert.equal(okPut.status, 200);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('其他文件损坏（YAML 语法错）不阻塞建题：跨文件查重跳过坏文件', async () => {
+  const { dir, routes } = await setup();
+  try {
+    await writeFile(join(dir, 'other.yaml'), '[[[坏');
+    const created = await routes.request('/datasets/seed.yaml/cases', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(CASE_A),
+    });
+    assert.equal(created.status, 201);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('超长题干（20001 字符）POST 400 且文件逐字节不变', async () => {
+  const { dir, routes } = await setup();
+  const before = await readFile(join(dir, 'seed.yaml'), 'utf8');
+  try {
+    const response = await routes.request('/datasets/seed.yaml/cases', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ...CASE_A, id: 'too-long', question: 'x'.repeat(20001) }),
+    });
+    assert.equal(response.status, 400);
+    assert.equal(await readFile(join(dir, 'seed.yaml'), 'utf8'), before);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
