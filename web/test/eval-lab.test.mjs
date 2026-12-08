@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ATTEMPT_CATEGORY_LABEL, attemptCategoryLabel, attemptWhy, caseFormToEvalCase, extractTraceFromAiEntries, extractTraceFromTraceJson, formatElapsed, formatPercent, suggestBadcaseId, summarizeAttemptCategories } from '../src/eval-lab/utils.ts';
+import { ATTEMPT_CATEGORY_LABEL, attemptCategoryLabel, attemptWhy, caseFormToEvalCase, extractFirstUserQuestion, extractTraceFromAiEntries, extractTraceFromTraceJson, formatElapsed, formatPercent, isSavableFinalMessage, parseFinalVerdict, suggestBadcaseId, suggestCaseId, summarizeAttemptCategories } from '../src/eval-lab/utils.ts';
 
 /** eval-lab 页面纯函数（Task 4）：表单 → EvalCase 序列化、指标展示格式化。 */
 
@@ -279,4 +279,39 @@ test('attemptCategoryLabel：未知归因分类兜底为成功/失败（旧服�
   assert.equal(attemptCategoryLabel({ success: true }), '成功');
   assert.equal(attemptCategoryLabel({ success: false }), '失败');
   assert.equal(attemptCategoryLabel({ success: false, failure_category: 'rule' }), '规则门失败');
+});
+
+test('suggestCaseId：case-<日期>-<会话短码>，conv- 前缀剔除', () => {
+  assert.equal(suggestCaseId('conv-032f1cebe5', new Date('2026-12-08T10:00:00Z')), 'case-20261208-032f1cebe5');
+});
+
+test('extractFirstUserQuestion：【当前提问】提取；>500 字符不截断；无用户消息返回空', () => {
+  const long = 'x'.repeat(600);
+  assert.equal(extractFirstUserQuestion([{ role: 'user', content: `群聊包装【当前提问】${long}` }]), long);
+  assert.equal(extractFirstUserQuestion([{ role: 'assistant', content: 'x' }]), '');
+  assert.equal(extractFirstUserQuestion([{ role: 'user', content: '  普通提问  ' }]), '普通提问');
+});
+
+test('parseFinalVerdict：五词全认；（初步）排除；无锚点 null', () => {
+  assert.equal(parseFinalVerdict('判定：信息查询\n…'), '信息查询');
+  assert.equal(parseFinalVerdict('判定: 已定位 （初步）'), null);
+  assert.equal(parseFinalVerdict('没有锚点'), null);
+  for (const term of ['已定位', '可能定位', '证据不足', '工具异常', '信息查询']) {
+    assert.equal(parseFinalVerdict(`判定：${term}`), term);
+  }
+});
+
+test('isSavableFinalMessage：completed+五词锚点才 true；streaming/failed/协查/初步全 false', () => {
+  const ok = { role: 'assistant', status: 'completed', content: '判定：信息查询' };
+  assert.equal(isSavableFinalMessage(ok), true);
+  assert.equal(isSavableFinalMessage({ ...ok, status: 'streaming' }), false);
+  assert.equal(isSavableFinalMessage({ ...ok, status: 'failed' }), false);
+  assert.equal(isSavableFinalMessage({ ...ok, content: '【服务端协查结果】\n判定：已定位' }), false);
+  assert.equal(isSavableFinalMessage({ ...ok, content: '判定：已定位（初步）' }), false);
+  assert.equal(isSavableFinalMessage({ ...ok, role: 'user' }), false);
+});
+
+test('CASE_VERDICT_OPTIONS：五词表与判定锚点同源', async () => {
+  const { CASE_VERDICT_OPTIONS } = await import('../src/eval-lab/utils.ts');
+  assert.deepEqual([...CASE_VERDICT_OPTIONS], ['已定位', '可能定位', '证据不足', '工具异常', '信息查询']);
 });
