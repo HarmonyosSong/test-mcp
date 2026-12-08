@@ -318,3 +318,19 @@ test('超长题干（20001 字符）POST 400 且文件逐字节不变', async ()
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('目录不存在时 POST 建题 201：跨文件查重容忍目录缺失（mkdir 前的 readdir 不得炸）', async () => {
+  const parent = await mkdtemp(join(tmpdir(), 'eval-lab-'));
+  const dir = join(parent, 'not-exist-yet');
+  const routes = makeModule(dir).routes;
+  try {
+    const created = await routes.request('/datasets/seed.yaml/cases', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(CASE_A),
+    });
+    assert.equal(created.status, 201);
+  } finally {
+    await rm(parent, { recursive: true, force: true });
+  }
+});

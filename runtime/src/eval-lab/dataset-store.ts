@@ -107,7 +107,14 @@ export async function readCases(dir: string, file: string): Promise<{ cases: Eva
  * （它本就炸加载，不阻塞建题）；目标文件自身排除（文件内查重已在 upsertCase 做过）。
  */
 async function assertIdUniqueAcrossFiles(dir: string, targetFile: string, id: string): Promise<void> {
-  const entries = await readdir(dir);
+  let entries: string[];
+  try {
+    entries = await readdir(dir);
+  } catch (error) {
+    // 目录尚不存在（首题创建，mkdir 在写盘时才执行）：无其他文件 = 无冲突。
+    if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') return;
+    throw error;
+  }
   for (const other of entries.filter((name) => /\.ya?ml$/.test(name) && name !== targetFile)) {
     let rawList: unknown[] | null;
     try {
