@@ -190,6 +190,22 @@ test('Mastra console observability defaults on and can be disabled', () => {
   assert.equal(loadRuntimeConfig({ HARMONY_AGENT_MASTRA_OBSERVABILITY_PREVIEW_CHARS: '8000' }).mastraObservabilityPreviewChars, 8000);
 });
 
+test('Opik exporter enables only when URL is set', () => {
+  assert.equal(loadRuntimeConfig({}).opikEnabled, false);
+  assert.equal(loadRuntimeConfig({}).opikUrlOverride, '');
+  const enabled = loadRuntimeConfig({
+    OPIK_URL_OVERRIDE: 'https://test-openai-inner.speiyou.com/eval-backend/api/',
+    OPIK_PROJECT_NAME: 'demo',
+  });
+  assert.equal(enabled.opikEnabled, true);
+  assert.equal(enabled.opikUrlOverride, 'https://test-openai-inner.speiyou.com/eval-backend/api');
+  assert.equal(enabled.opikProjectName, 'demo');
+  assert.equal(loadRuntimeConfig({
+    OPIK_URL_OVERRIDE: 'https://test-openai-inner.speiyou.com/eval-backend/api',
+    HARMONY_AGENT_OPIK_ENABLED: 'false',
+  }).opikEnabled, false);
+});
+
 test('A2A 调试提供端默认关闭，只允许本地模式且必须配置本地测试令牌', () => {
   assert.equal(loadRuntimeConfig({}).a2aDebugEnabled, false);
   const enabled = loadRuntimeConfig({
