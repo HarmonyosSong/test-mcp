@@ -25,12 +25,11 @@ import type {
   RunAttempt,
   SkippedCase,
 } from './types';
-import { ATTEMPT_CATEGORY_LABEL, attemptCategoryLabel, attemptWhy, caseFormToEvalCase, extractTraceFromAiEntries, extractTraceFromTraceJson, formatElapsed, formatPercent, summarizeAttemptCategories, suggestBadcaseId, type CaseForm } from './utils';
+import { ATTEMPT_CATEGORY_LABEL, attemptCategoryLabel, attemptWhy, caseFormToEvalCase, extractTraceFromAiEntries, formatElapsed, formatPercent, summarizeAttemptCategories, suggestBadcaseId, type CaseForm } from './utils';
+import { CaseEditDialog } from './CaseEditDialog';
 import './styles.css';
 
 /** 评测实验室：评测集管理（写回 YAML）+ 触发评测 + 结果查看。 */
-
-const VERDICT_OPTIONS = ['已定位', '可能定位', '证据不足', '工具异常', '信息查询'];
 
 const EMPTY_FORM: CaseForm = {
   id: '',
@@ -181,20 +180,6 @@ export function EvalLabPage() {
       await deleteCase(selectedFile, id);
       void loadCases(selectedFile);
       void loadDatasets();
-    } catch (error) {
-      showError(error);
-    }
-  };
-
-  // 上传 trace 留档 JSON（eval/reports/traces/*.json）→ 提取链路回填 trace 文本域（纯前端解析，文件不出浏览器）
-  const importTraceFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file || !editing) return;
-    try {
-      const lines = extractTraceFromTraceJson(await file.text());
-      setEditing({ ...editing, form: { ...editing.form, trace_text: lines.join('\n') } });
-      setNotice({ kind: 'info', text: `已从 ${file.name} 提取 ${lines.length} 步链路，确认后随表单保存。` });
     } catch (error) {
       showError(error);
     }
@@ -462,58 +447,15 @@ export function EvalLabPage() {
       )}
 
       {editing && (
-        <div className="eval-lab-dialog-backdrop" onClick={() => setEditing(null)}>
-          <div className="eval-lab-dialog" onClick={(event) => event.stopPropagation()}>
-            <h3>{editing.originalId ? `编辑 ${editing.originalId}` : '新增题目'}</h3>
-            {(
-              [
-                ['id', '题 id（字母数字 ._-）', 'input'],
-                ['question', '题干（版本号写进题干）', 'textarea'],
-                ['platform', '平台（harmony/android/ios，可空）', 'input'],
-                ['version', '版本（如 7.106.0，可空）', 'input'],
-                ['platforms_text', '多端对比平台（空格/逗号分隔，如 harmony android ios，可空）', 'input'],
-                ['root_cause', 'gold 根因', 'textarea'],
-                ['key_facts_text', 'gold 关键事实（每行一条）', 'textarea'],
-                ['trace_text', 'gold 正确链路参考（每行一步，可空；可从 run 明细「存为 gold.trace」）', 'textarea'],
-                ['evidence_valid_until', '证据有效期（如 2026-03-01，可空）', 'input'],
-              ] as Array<[keyof CaseForm, string, 'input' | 'textarea']>
-            ).map(([field, label, kind]) => (
-              <label key={field} className="eval-lab-field">
-                {label}
-                {kind === 'input' ? (
-                  <input
-                    value={editing.form[field]}
-                    onChange={(event) => setEditing({ ...editing, form: { ...editing.form, [field]: event.target.value } })}
-                  />
-                ) : (
-                  <textarea
-                    rows={field === 'question' ? 3 : 4}
-                    value={editing.form[field]}
-                    onChange={(event) => setEditing({ ...editing, form: { ...editing.form, [field]: event.target.value } })}
-                  />
-                )}
-              </label>
-            ))}
-            <label className="eval-lab-field">
-              gold verdict（可空）
-              <select
-                value={editing.form.verdict}
-                onChange={(event) => setEditing({ ...editing, form: { ...editing.form, verdict: event.target.value } })}
-              >
-                <option value="">不校验判定</option>
-                {VERDICT_OPTIONS.map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
-            </label>
-            <label className="eval-lab-field">
-              或从 trace 文件提取链路（reports/traces 留档 或 AI 调试面板「导出 JSON」，纯前端解析）
-              <input type="file" accept=".json,application/json" onChange={(event) => void importTraceFile(event)} />
-            </label>
-            <div className="eval-lab-dialog-actions">
-              <button type="button" className="secondary-button" onClick={() => setEditing(null)}>取消</button>
-              <button type="button" className="secondary-button" onClick={() => void submitCase()}>保存</button>
-            </div>
-          </div>
-        </div>
+        <CaseEditDialog
+          title={editing.originalId ? `编辑 ${editing.originalId}` : '新增题目'}
+          form={editing.form}
+          onChange={(form) => setEditing({ ...editing, form })}
+          onSave={() => void submitCase()}
+          onClose={() => setEditing(null)}
+          onNotice={(text) => setNotice({ kind: 'info', text })}
+          onError={showError}
+        />
       )}
     </div>
   );
