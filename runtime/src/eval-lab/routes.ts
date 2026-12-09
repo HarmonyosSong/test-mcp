@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 import { EvalCaseSchema } from './dataset.js';
 
-import { extractBadcases } from './badcases.js';
+import { badcaseDetailOf, extractBadcases } from './badcases.js';
 
 import {
   EvalLabBadRequestError,
@@ -48,6 +48,13 @@ export function createEvalLabRoutes(options: {
     return context.json({ error: message }, 500);
   };
 
+  /**
+   * If-Match 头 → expectedHash（trim + 去首尾双引号）；头缺失 → undefined = 不带锁（现行为）。
+   * 比对在 store 写队列内执行（队内 CAS），此处只做值转换，不做队外预检（TOCTOU）。
+   */
+  const ifMatchToHash = (ifMatch: string | undefined): string | undefined =>
+    ifMatch === undefined ? undefined : ifMatch.trim().replace(/^"(.*)"$/, '$1');
+
   routes.get('/datasets', async (context) => {
     try {
       return context.json({ datasets: await listDatasets(dir) });
@@ -68,9 +75,26 @@ export function createEvalLabRoutes(options: {
     }
   });
 
+  // badcase 详情（badcase_fetch）：题干 + 完整排查链路一次取回，供本地 MCP 导入成评测题。
+  routes.get('/badcases/:conversationId', async (context) => {
+    if (!options.listConversationData) {
+      return context.json({ error: '会话数据未接入（eval-lab 模块未配置 listConversationData）' }, 503);
+    }
+    try {
+      const detail = badcaseDetailOf(await options.listConversationData(), context.req.param('conversationId'));
+      if (!detail) return context.json({ error: 'badcase 不存在（会话 id 不存在或未归档失败/模糊反馈）' }, 404);
+      return context.json({ badcase: detail });
+    } catch (error) {
+      return toResponse(context, error);
+    }
+  });
+
   routes.get('/datasets/:file/cases', async (context) => {
     try {
-      return context.json(await readCases(dir, context.req.param('file')));
+      // 单读：同一份文件字节产 body 与 ETag（标准带引号格式）；404 等错误路径不带 ETag，现行为不变。
+      const { hash, ...data } = await readCases(dir, context.req.param('file'));
+      context.header('ETag', `"${hash}"`);
+      return context.json(data);
     } catch (error) {
       return toResponse(context, error);
     }
@@ -97,7 +121,8 @@ export function createEvalLabRoutes(options: {
       if (!parsed.success) {
         return context.json({ error: `题目校验失败：${parsed.error.issues.map((issue) => issue.message).join('；')}` }, 400);
       }
-      await upsertCase(dir, context.req.param('file'), parsed.data, context.req.param('id'));
+      // If-Match → expectedHash，CAS 在写队列内执行（不匹配 → 409「题目已被他人修改，请重取再改」）
+      await upsertCase(dir, context.req.param('file'), parsed.data, context.req.param('id'), ifMatchToHash(context.req.header('If-Match')));
       return context.json({ case: parsed.data });
     } catch (error) {
       return toResponse(context, error);
@@ -106,7 +131,8 @@ export function createEvalLabRoutes(options: {
 
   routes.delete('/datasets/:file/cases/:id', async (context) => {
     try {
-      await deleteCase(dir, context.req.param('file'), context.req.param('id'));
+      // If-Match → expectedHash，CAS 在写队列内执行
+      await deleteCase(dir, context.req.param('file'), context.req.param('id'), ifMatchToHash(context.req.header('If-Match')));
       return context.json({ ok: true });
     } catch (error) {
       return toResponse(context, error);

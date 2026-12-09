@@ -5,6 +5,7 @@ import {
   cancelRun,
   createCase,
   deleteCase,
+  EvalApiError,
   fetchBadcases,
   fetchCases,
   fetchDatasets,
@@ -73,6 +74,8 @@ export function EvalLabPage() {
   const [selectedFile, setSelectedFile] = useState('');
   const [cases, setCases] = useState<EvalCaseItem[]>([]);
   const [skipped, setSkipped] = useState<SkippedCase[]>([]);
+  // 当前文件题目列表的 ETag（spec §6.1 乐观锁）：更新/删除带 If-Match，409 即他人已改。
+  const [casesEtag, setCasesEtag] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ form: CaseForm; originalId: string | null } | null>(null);
   const [badcases, setBadcases] = useState<BadcaseItem[] | null>(null);
   // ---- 触发 ----
@@ -105,10 +108,20 @@ export function EvalLabPage() {
       const result = await fetchCases(file);
       setCases(result.cases);
       setSkipped(result.skipped);
+      setCasesEtag(result.etag);
     } catch (error) {
       showError(error);
     }
   }, [showError]);
+
+  // 乐观锁冲突（If-Match 过期 → 409）：提示 + 刷新题目列表（取新 ETag）；
+  // 编辑弹层保留用户编辑，由用户基于最新列表重新保存。返回是否已按冲突处理。
+  const handleConflict = useCallback((error: unknown): boolean => {
+    if (!(error instanceof EvalApiError) || error.status !== 409) return false;
+    setNotice({ kind: 'error', text: '题目已被他人修改，请重新加载' });
+    void loadCases(selectedFile);
+    return true;
+  }, [loadCases, selectedFile]);
 
   const loadRuns = useCallback(async () => {
     try {
@@ -161,7 +174,8 @@ export function EvalLabPage() {
     try {
       const payload = caseFormToEvalCase(editing.form);
       if (editing.originalId) {
-        await updateCase(selectedFile, editing.originalId, payload);
+        // 更新带 If-Match 乐观锁（ETag 来自最近一次 loadCases）
+        await updateCase(selectedFile, editing.originalId, payload, casesEtag ?? undefined);
       } else {
         await createCase(selectedFile, payload);
       }
@@ -170,6 +184,9 @@ export function EvalLabPage() {
       void loadCases(selectedFile);
       void loadDatasets();
     } catch (error) {
+      // 更新路径 409 = 乐观锁冲突：弹层保留用户编辑，刷新列表后由用户重新保存；
+      // 新建路径 409（id 已存在）等其他错误走原消息展示。
+      if (editing.originalId && handleConflict(error)) return;
       showError(error);
     }
   };
@@ -177,10 +194,11 @@ export function EvalLabPage() {
   const removeCase = async (id: string) => {
     if (!window.confirm(`确认删除题目 ${id}？（写回 YAML，git 可追溯）`)) return;
     try {
-      await deleteCase(selectedFile, id);
+      await deleteCase(selectedFile, id, casesEtag ?? undefined);
       void loadCases(selectedFile);
       void loadDatasets();
     } catch (error) {
+      if (handleConflict(error)) return;
       showError(error);
     }
   };
@@ -194,17 +212,18 @@ export function EvalLabPage() {
       return;
     }
     try {
-      let located: { file: string; item: EvalCaseItem } | null = null;
+      let located: { file: string; item: EvalCaseItem; etag: string | null } | null = null;
       for (const dataset of datasets) {
-        const { cases: fileCases } = await fetchCases(dataset.file);
+        const { cases: fileCases, etag } = await fetchCases(dataset.file);
         const found = fileCases.find((item) => item.id === caseId);
         if (found) {
-          located = { file: dataset.file, item: found };
+          located = { file: dataset.file, item: found, etag };
           break;
         }
       }
       if (!located) throw new Error(`题库中找不到题目 ${caseId}（可能已被删除）`);
-      const { item, file } = located;
+      const { item, file, etag } = located;
+      // 刚 GET 的 ETag 随 PUT 回传（If-Match）：GET→PUT 窗口内他人改题则 409，不盲写覆盖。
       await updateCase(file, item.id, {
         id: item.id,
         question: item.question,
@@ -216,7 +235,7 @@ export function EvalLabPage() {
           trace,
         },
         ...(item.evidence_valid_until ? { evidence_valid_until: item.evidence_valid_until } : {}),
-      });
+      }, etag ?? undefined);
       setNotice({ kind: 'info', text: `已把该遍链路（${trace.length} 步）存为 ${caseId} 的 gold.trace（${file}）。` });
       if (file === selectedFile) void loadCases(selectedFile);
     } catch (error) {

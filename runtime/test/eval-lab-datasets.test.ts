@@ -1,10 +1,19 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
 import { createEvalLabModule } from '../src/eval-lab/index.js';
+import { EvalCaseSchema } from '../src/eval-lab/dataset.js';
+import {
+  EvalLabConflictError,
+  EvalLabNotFoundError,
+  deleteCase,
+  fileContentHash,
+  upsertCase,
+} from '../src/eval-lab/dataset-store.js';
 import type { RuntimeConfig } from '../src/config.js';
 
 /** eval-lab 题目 CRUD（Task 2）：写回 YAML、串行队列、原子替换、字段校验、路径穿越拦截。 */
@@ -332,5 +341,308 @@ test('目录不存在时 POST 建题 201：跨文件查重容忍目录缺失（m
     assert.equal(created.status, 201);
   } finally {
     await rm(parent, { recursive: true, force: true });
+  }
+});
+
+/** 文件原始字节 sha256 hex（ETag 期望值，独立于实现计算）。 */
+async function fileSha256(path: string): Promise<string> {
+  return createHash('sha256').update(await readFile(path)).digest('hex');
+}
+
+test('GET cases 响应 ETag = 文件原始字节 sha256（带引号）；写后变化；文件不存在 404 且无 ETag', async () => {
+  const { dir, routes } = await setup();
+  try {
+    const listed = await routes.request('/datasets/seed.yaml/cases');
+    assert.equal(listed.status, 200);
+    const expected = await fileSha256(join(dir, 'seed.yaml'));
+    assert.equal(listed.headers.get('ETag'), `"${expected}"`);
+
+    // 写操作后文件字节变化 → ETag 必须跟着变（乐观锁的基础）
+    const created = await routes.request('/datasets/seed.yaml/cases', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(CASE_A),
+    });
+    assert.equal(created.status, 201);
+    const after = await routes.request('/datasets/seed.yaml/cases');
+    const expectedAfter = await fileSha256(join(dir, 'seed.yaml'));
+    assert.notEqual(expectedAfter, expected);
+    assert.equal(after.headers.get('ETag'), `"${expectedAfter}"`);
+
+    // 文件不存在：GET 现行为 404 不变，不带 ETag
+    const missing = await routes.request('/datasets/no-such.yaml/cases');
+    assert.equal(missing.status, 404);
+    assert.equal(missing.headers.get('ETag'), null);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('PUT 带正确 If-Match → 200；带过期 If-Match → 409 精确文案且文件逐字节不变', async () => {
+  const { dir, routes } = await setup();
+  try {
+    const created = await routes.request('/datasets/seed.yaml/cases', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(CASE_A),
+    });
+    assert.equal(created.status, 201);
+    const etag1 = (await routes.request('/datasets/seed.yaml/cases')).headers.get('ETag')!;
+    assert.ok(etag1, 'GET 应返回 ETag');
+
+    // 正确 If-Match → 200，改动落盘
+    const ok = await routes.request('/datasets/seed.yaml/cases/case-a', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', 'If-Match': etag1 },
+      body: JSON.stringify({ ...CASE_A, gold: { ...CASE_A.gold, verdict: '可能定位' } }),
+    });
+    assert.equal(ok.status, 200);
+    const afterOk = await (await routes.request('/datasets/seed.yaml/cases')).json() as { cases: Array<typeof CASE_A> };
+    assert.equal(afterOk.cases.find((item) => item.id === 'case-a')!.gold.verdict, '可能定位');
+
+    // 过期 If-Match（etag1 已被上一步写操作作废）→ 409 精确文案，文件逐字节不变
+    const etag2 = (await routes.request('/datasets/seed.yaml/cases')).headers.get('ETag')!;
+    assert.notEqual(etag2, etag1);
+    const before = await readFile(join(dir, 'seed.yaml'), 'utf8');
+    const stale = await routes.request('/datasets/seed.yaml/cases/case-a', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', 'If-Match': etag1 },
+      body: JSON.stringify({ ...CASE_A, question: '过期端试图覆盖' }),
+    });
+    assert.equal(stale.status, 409);
+    assert.deepEqual(await stale.json(), { error: '题目已被他人修改，请重取再改' });
+    assert.equal(await readFile(join(dir, 'seed.yaml'), 'utf8'), before, '409 后文件必须逐字节不变');
+
+    // 重取（etag2）再改 → 200（冲突可恢复）
+    const retry = await routes.request('/datasets/seed.yaml/cases/case-a', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', 'If-Match': etag2 },
+      body: JSON.stringify({ ...CASE_A, question: '重取后再改' }),
+    });
+    assert.equal(retry.status, 200);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('DELETE 带过期 If-Match → 409 精确文案且文件不变；带正确 If-Match → 200', async () => {
+  const { dir, routes } = await setup();
+  try {
+    const created = await routes.request('/datasets/seed.yaml/cases', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(CASE_A),
+    });
+    assert.equal(created.status, 201);
+    const etag1 = (await routes.request('/datasets/seed.yaml/cases')).headers.get('ETag')!;
+
+    // 另一端先改一笔（不带 If-Match，现行为），etag1 作废
+    const put = await routes.request('/datasets/seed.yaml/cases/case-a', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ...CASE_A, gold: { ...CASE_A.gold, verdict: '可能定位' } }),
+    });
+    assert.equal(put.status, 200);
+
+    const before = await readFile(join(dir, 'seed.yaml'), 'utf8');
+    const stale = await routes.request('/datasets/seed.yaml/cases/case-a', {
+      method: 'DELETE',
+      headers: { 'If-Match': etag1 },
+    });
+    assert.equal(stale.status, 409);
+    assert.deepEqual(await stale.json(), { error: '题目已被他人修改，请重取再改' });
+    assert.equal(await readFile(join(dir, 'seed.yaml'), 'utf8'), before, '409 后文件必须逐字节不变');
+
+    // 重取最新 ETag 再删 → 200，题目确实没了
+    const etag2 = (await routes.request('/datasets/seed.yaml/cases')).headers.get('ETag')!;
+    const ok = await routes.request('/datasets/seed.yaml/cases/case-a', {
+      method: 'DELETE',
+      headers: { 'If-Match': etag2 },
+    });
+    assert.equal(ok.status, 200);
+    const listed = await (await routes.request('/datasets/seed.yaml/cases')).json() as { cases: Array<{ id: string }> };
+    assert.ok(!listed.cases.some((item) => item.id === 'case-a'));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('If-Match 边界：文件不存在带 If-Match 的 PUT/DELETE → 409；路径穿越带 If-Match 仍 400；不带 If-Match 现行为不变', async () => {
+  const { dir, routes } = await setup();
+  try {
+    // 文件不存在：hash 为 null，与任何 If-Match 值都不匹配 → 409（而非误导性的 404/新建）
+    const putMissing = await routes.request('/datasets/no-such.yaml/cases/case-a', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', 'If-Match': '"deadbeef"' },
+      body: JSON.stringify(CASE_A),
+    });
+    assert.equal(putMissing.status, 409);
+    assert.deepEqual(await putMissing.json(), { error: '题目已被他人修改，请重取再改' });
+    const delMissing = await routes.request('/datasets/no-such.yaml/cases/case-a', {
+      method: 'DELETE',
+      headers: { 'If-Match': '"deadbeef"' },
+    });
+    assert.equal(delMissing.status, 409);
+
+    // 路径穿越：If-Match 检查不得先于文件名白名单读文件，仍 400
+    const traversal = await routes.request('/datasets/..%2F..%2F.env/cases/case-a', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', 'If-Match': '"deadbeef"' },
+      body: JSON.stringify(CASE_A),
+    });
+    assert.equal(traversal.status, 400);
+
+    // 不带 If-Match：PUT/DELETE 现行为（404 语义）完全不变
+    const putNoHeader = await routes.request('/datasets/no-such.yaml/cases/case-a', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(CASE_A),
+    });
+    assert.equal(putNoHeader.status, 404);
+    const delNoHeader = await routes.request('/datasets/no-such.yaml/cases/case-a', { method: 'DELETE' });
+    assert.equal(delNoHeader.status, 404);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('store 层 CAS：upsertCase expectedHash 过期 → ConflictError 精确文案且文件不变；正确 → 落盘；缺省 → 现行为', async () => {
+  const { dir } = await setup();
+  const path = join(dir, 'seed.yaml');
+  try {
+    const caseA = EvalCaseSchema.parse(CASE_A);
+    // 缺省 expectedHash 建题（现行为）
+    await upsertCase(dir, 'seed.yaml', caseA);
+    const hash1 = await fileContentHash(dir, 'seed.yaml');
+    assert.ok(hash1, 'fileContentHash 应给出当前 hash');
+    // 另一端改一笔 → hash1 过期
+    await upsertCase(dir, 'seed.yaml', { ...caseA, question: '另一端已改' }, 'case-a');
+    const before = await readFile(path, 'utf8');
+
+    // 过期 expectedHash → 队内冲突，文件逐字节不变
+    await assert.rejects(
+      upsertCase(dir, 'seed.yaml', { ...caseA, question: '过期端覆盖' }, 'case-a', hash1),
+      (error: unknown) => error instanceof EvalLabConflictError && error.message === '题目已被他人修改，请重取再改',
+    );
+    assert.equal(await readFile(path, 'utf8'), before, 'CAS 冲突后文件必须逐字节不变');
+
+    // 正确 expectedHash → 成功落盘
+    const hash2 = await fileContentHash(dir, 'seed.yaml');
+    await upsertCase(dir, 'seed.yaml', { ...caseA, question: '重取后再改' }, 'case-a', hash2!);
+    assert.ok((await readFile(path, 'utf8')).includes('重取后再改'));
+
+    // 缺省 expectedHash → 现行为（文件已变也照写，向后兼容）
+    await upsertCase(dir, 'seed.yaml', { ...caseA, question: '无锁照写' }, 'case-a');
+    assert.ok((await readFile(path, 'utf8')).includes('无锁照写'));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('store 层 CAS：deleteCase expectedHash 过期 → ConflictError 且文件不变；正确 → 删除；缺省 → 现行为', async () => {
+  const { dir } = await setup();
+  const path = join(dir, 'seed.yaml');
+  try {
+    const caseA = EvalCaseSchema.parse(CASE_A);
+    await upsertCase(dir, 'seed.yaml', caseA);
+    const hash1 = await fileContentHash(dir, 'seed.yaml');
+    // 另一端改一笔 → hash1 过期
+    await upsertCase(dir, 'seed.yaml', { ...caseA, question: '另一端已改' }, 'case-a');
+    const before = await readFile(path, 'utf8');
+
+    await assert.rejects(
+      deleteCase(dir, 'seed.yaml', 'case-a', hash1!),
+      (error: unknown) => error instanceof EvalLabConflictError && error.message === '题目已被他人修改，请重取再改',
+    );
+    assert.equal(await readFile(path, 'utf8'), before, 'CAS 冲突后文件必须逐字节不变');
+
+    // 正确 expectedHash → 删除成功
+    const hash2 = await fileContentHash(dir, 'seed.yaml');
+    await deleteCase(dir, 'seed.yaml', 'case-a', hash2!);
+    assert.ok(!(await readFile(path, 'utf8')).includes('case-a'));
+
+    // 缺省 expectedHash → 现行为（重新建题后无锁删除）
+    await upsertCase(dir, 'seed.yaml', caseA);
+    await deleteCase(dir, 'seed.yaml', 'case-a');
+    assert.ok(!(await readFile(path, 'utf8')).includes('case-a'));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('store 层 CAS：文件不存在 + expectedHash → ConflictError（upsert/delete 同）；缺省 → 现行为 NotFound', async () => {
+  const { dir } = await setup();
+  try {
+    const caseA = EvalCaseSchema.parse(CASE_A);
+    // 文件不存在时任何 expectedHash 都无法匹配 → 冲突（含 POST 形态与 PUT 形态）
+    for (const originalId of [undefined, 'case-a']) {
+      await assert.rejects(
+        upsertCase(dir, 'no-such.yaml', caseA, originalId, 'deadbeef'),
+        (error: unknown) => error instanceof EvalLabConflictError && error.message === '题目已被他人修改，请重取再改',
+      );
+    }
+    await assert.rejects(
+      deleteCase(dir, 'no-such.yaml', 'case-a', 'deadbeef'),
+      (error: unknown) => error instanceof EvalLabConflictError && error.message === '题目已被他人修改，请重取再改',
+    );
+    // 缺省 expectedHash → 现行为：NotFound 语义不变
+    await assert.rejects(upsertCase(dir, 'no-such.yaml', caseA, 'case-a'), EvalLabNotFoundError);
+    await assert.rejects(deleteCase(dir, 'no-such.yaml', 'case-a'), EvalLabNotFoundError);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('并发同 If-Match 双 PUT：队内 CAS 只放行一个，另一个 409（TOCTOU 修复判别）', async () => {
+  const { dir, routes } = await setup();
+  try {
+    const created = await routes.request('/datasets/seed.yaml/cases', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(CASE_A),
+    });
+    assert.equal(created.status, 201);
+    const etag = (await routes.request('/datasets/seed.yaml/cases')).headers.get('ETag')!;
+    assert.ok(etag);
+
+    // 两端持同一份正确 ETag 同时 PUT：队外预检会让两个都 200（后写覆盖先写）；
+    // 队内 CAS 必须恰好放行一个，另一个 409。
+    const [r1, r2] = await Promise.all([
+      routes.request('/datasets/seed.yaml/cases/case-a', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json', 'If-Match': etag },
+        body: JSON.stringify({ ...CASE_A, question: '端一改' }),
+      }),
+      routes.request('/datasets/seed.yaml/cases/case-a', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json', 'If-Match': etag },
+        body: JSON.stringify({ ...CASE_A, question: '端二改' }),
+      }),
+    ]);
+    assert.deepEqual([r1.status, r2.status].sort(), [200, 409]);
+    const loser = r1.status === 409 ? r1 : r2;
+    assert.deepEqual(await loser.json(), { error: '题目已被他人修改，请重取再改' });
+    const raw = await readFile(join(dir, 'seed.yaml'), 'utf8');
+    assert.ok(raw.includes('端一改') !== raw.includes('端二改'), '恰有一端落盘，不得双写');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('GET 单读同源契约：文件稳定时 ETag 与 body 出自同一份字节快照', async () => {
+  const { dir, routes } = await setup();
+  try {
+    // 真正的读写交错无法在无 IO hook 下确定性构造；此测试钉死稳定快照下的同源契约：
+    // ETag == 该快照 sha256，且 body == 该快照独立 parse 的结果（单读实现的结构保证）。
+    const before = await readFile(join(dir, 'seed.yaml'));
+    const response = await routes.request('/datasets/seed.yaml/cases');
+    const after = await readFile(join(dir, 'seed.yaml'));
+    assert.deepEqual(before, after, '快照稳定，同源断言才有意义');
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('ETag'), `"${createHash('sha256').update(before).digest('hex')}"`);
+    const { parseEvalDataset } = await import('../src/eval-lab/dataset.js');
+    assert.deepEqual(await response.json(), parseEvalDataset(before.toString('utf8')));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
 });

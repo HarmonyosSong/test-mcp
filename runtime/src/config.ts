@@ -123,6 +123,10 @@ export const runtimeConfigSchema = z.object({
   ssoBaseUrl: z.string().default(''),
   ssoAppId: z.string().default(''),
   ssoAppKey: z.string().default(''),
+  /** eval-lab 服务令牌（本地 eval-mcp 带 Bearer 直连生产 API）；空 = 通道关闭。 */
+  evalServiceToken: z.string().default(''),
+  /** eval-lab 题库播种层目录（镜像内置，生产空卷首启自动恢复题库）；空 = 不播种，本地行为零变化。 */
+  evalSeedDir: z.string().default(''),
   a2aBaseUrl: z.string().default(A2A_CONFIG_DEFAULTS.baseUrl),
   a2aClientId: z.string().default(A2A_CONFIG_DEFAULTS.clientId),
   a2aToken: z.string().default(''),
@@ -269,6 +273,8 @@ export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env): Runtime
     ssoBaseUrl: env.HARMONY_AGENT_SSO_BASE_URL,
     ssoAppId: env.HARMONY_AGENT_SSO_APP_ID,
     ssoAppKey: env.HARMONY_AGENT_SSO_APP_KEY,
+    evalServiceToken: env.EVAL_SERVICE_TOKEN ?? '',
+    evalSeedDir: env.HARMONY_AGENT_EVAL_SEED_DIR ?? '',
     a2aBaseUrl: env.HARMONY_AGENT_A2A_BASE_URL,
     a2aClientId: env.HARMONY_AGENT_A2A_CLIENT_ID,
     a2aToken: env.HARMONY_AGENT_A2A_TOKEN,

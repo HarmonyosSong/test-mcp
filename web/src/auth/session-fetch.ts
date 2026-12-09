@@ -1,4 +1,4 @@
-import { APP_HOME, APP_PREFIX, authPath, withAppPath } from './paths';
+import { APP_HOME, APP_PREFIX, authPath, withAppPath } from './paths.ts';
 
 export const SESSION_EXPIRED_EVENT = 'session-expired';
 export const ACCESS_DENIED_EVENT = 'access-denied';

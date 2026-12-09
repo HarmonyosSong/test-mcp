@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -47,19 +48,46 @@ export function datasetTmpFileName(): string {
  * YAML 语法错/顶层非数组 → BadRequest「文件损坏」——不得当不存在静默覆盖（手工改坏是现实场景）。
  */
 async function readRawListOrNull(path: string, file: string): Promise<unknown[] | null> {
-  let raw: string;
+  const bytes = await readBytesOrNull(path);
+  return bytes === null ? null : parseRawBytes(bytes, file);
+}
+
+/** 读原始文件字节：ENOENT → null，其他错误原样抛出（CAS 与 parse 共用同一份字节）。 */
+async function readBytesOrNull(path: string): Promise<Buffer | null> {
   try {
-    raw = await readFile(path, 'utf8');
+    return await readFile(path);
   } catch (error) {
     if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') return null;
     throw error;
   }
+}
+
+/** 字节 → raw 数组：YAML 语法错/顶层非数组 → BadRequest「文件损坏」（与 readRawListOrNull 同语义）。 */
+function parseRawBytes(bytes: Buffer, file: string): unknown[] {
   try {
-    return parseRawList(raw);
+    return parseRawList(bytes.toString('utf8'));
   } catch (error) {
     throw new EvalLabBadRequestError(
       `题库文件损坏：${file}（${(error as Error).message}）——请手工修复或 git 还原后再操作`,
     );
+  }
+}
+
+/** 文件字节 sha256 hex（ETag/CAS 共用算法）。 */
+function hashBytes(bytes: Buffer): string {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+/**
+ * 队内 CAS（乐观锁）：expectedHash 缺省 = 现行为（向后兼容）；
+ * 提供时与队列内刚读到的文件字节 sha256 比对，不一致（含文件不存在）→ 409 冲突。
+ * 必须在 enqueue 内执行：队外预检存在 TOCTOU 窗口（检查与排队写之间可落入另一端写操作）。
+ */
+function assertExpectedHash(bytes: Buffer | null, expectedHash: string | undefined): void {
+  if (expectedHash === undefined) return;
+  const current = bytes === null ? null : hashBytes(bytes);
+  if (current !== expectedHash) {
+    throw new EvalLabConflictError('题目已被他人修改，请重取再改');
   }
 }
 
@@ -91,15 +119,29 @@ export async function listDatasets(dir: string): Promise<DatasetFileSummary[]> {
   return summaries;
 }
 
-export async function readCases(dir: string, file: string): Promise<{ cases: EvalCase[]; skipped: Array<{ id: string; reason: string }> }> {
+/**
+ * 读题目（GET 单读）：同一份文件字节既产 body（parse）又产 hash（ETag），消除双读竞态。
+ * 读失败 → NotFound（现行为）；损坏 YAML 的 parse 错误原样抛出（现行为）。
+ */
+export async function readCases(dir: string, file: string): Promise<{ cases: EvalCase[]; skipped: Array<{ id: string; reason: string }>; hash: string }> {
   assertDatasetFileName(file);
-  let raw: string;
+  let bytes: Buffer;
   try {
-    raw = await readFile(join(dir, file), 'utf8');
+    bytes = await readFile(join(dir, file));
   } catch {
     throw new EvalLabNotFoundError(`题库文件不存在：${file}`);
   }
-  return parseEvalDataset(raw);
+  return { ...parseEvalDataset(bytes.toString('utf8')), hash: hashBytes(bytes) };
+}
+
+/**
+ * 原始文件字节 sha256 hex（ETag/If-Match 乐观锁的比对基准）；ENOENT → null。
+ * 文件名白名单在此再挡一道：不得被穿越路径借道读文件。
+ */
+export async function fileContentHash(dir: string, file: string): Promise<string | null> {
+  assertDatasetFileName(file);
+  const bytes = await readBytesOrNull(join(dir, file));
+  return bytes === null ? null : hashBytes(bytes);
 }
 
 /**
@@ -130,12 +172,18 @@ async function assertIdUniqueAcrossFiles(dir: string, targetFile: string, id: st
   }
 }
 
-/** 建/改题目（originalId 存在 = 按原 id 定位的 PUT；否则 = POST 新建，id 已存在 409）。 */
-export async function upsertCase(dir: string, file: string, evalCase: EvalCase, originalId?: string): Promise<void> {
+/**
+ * 建/改题目（originalId 存在 = 按原 id 定位的 PUT；否则 = POST 新建，id 已存在 409）。
+ * expectedHash 提供时在队内做 CAS：与当前文件字节不一致 → 409（缺省 = 现行为）。
+ */
+export async function upsertCase(dir: string, file: string, evalCase: EvalCase, originalId?: string, expectedHash?: string): Promise<void> {
   return enqueue(async () => {
     assertDatasetFileName(file);
     const path = join(dir, file);
-    const existing = await readRawListOrNull(path, file);
+    // 同一份字节先做 CAS 再 parse：冲突时不触碰文件，损坏语义（400）保持不变
+    const bytes = await readBytesOrNull(path);
+    assertExpectedHash(bytes, expectedHash);
+    const existing = bytes === null ? null : parseRawBytes(bytes, file);
     if (!existing && originalId) throw new EvalLabNotFoundError(`题库文件不存在：${file}`);
     const rawList = existing ?? [];
     const next = rawList.map((item) => orderCase(EvalCaseSchema.parse(item)));
@@ -163,11 +211,14 @@ export async function upsertCase(dir: string, file: string, evalCase: EvalCase, 
   });
 }
 
-export async function deleteCase(dir: string, file: string, id: string): Promise<void> {
+/** 删题。expectedHash 提供时在队内做 CAS：与当前文件字节不一致 → 409（缺省 = 现行为）。 */
+export async function deleteCase(dir: string, file: string, id: string, expectedHash?: string): Promise<void> {
   return enqueue(async () => {
     assertDatasetFileName(file);
     const path = join(dir, file);
-    const rawList = await readRawListOrNull(path, file);
+    const bytes = await readBytesOrNull(path);
+    assertExpectedHash(bytes, expectedHash);
+    const rawList = bytes === null ? null : parseRawBytes(bytes, file);
     if (!rawList) throw new EvalLabNotFoundError(`题库文件不存在：${file}`);
     const next = rawList.map((item) => orderCase(EvalCaseSchema.parse(item)));
     const index = next.findIndex((item) => item.id === id);

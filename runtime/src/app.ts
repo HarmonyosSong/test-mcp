@@ -371,7 +371,13 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
         provider: modelConfiguration.status().provider_name,
       }),
     );
-    app.use('/api/*', requireIdentity(identityProvider));
+    // 服务令牌通道：仅当 EVAL_SERVICE_TOKEN 非空时开启，且只对 eval-lab 前缀生效。
+    app.use('/api/*', requireIdentity(
+      identityProvider,
+      config.evalServiceToken
+        ? { pathPrefix: EVAL_LAB_API_MOUNT, token: config.evalServiceToken }
+        : undefined,
+    ));
     app.get('/api/meta', async (context) => context.json({
       mode: modelConfiguration.enabled ? 'model' : 'demo',
       model: modelConfiguration.status().model_name,
@@ -454,6 +460,8 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
     // 评测实验室：题库 CRUD（写回 eval/datasets/*.yaml）+ 评测 run 管理 + badcase 导入（会话数据来自 ProductStore）。
     const evalLabModule = createEvalLabModule({
       config,
+      // 镜像内置题库播种层：生产持久卷随容器重建为空时自动恢复题库；缺省空 = 不播种（本地行为零变化）。
+      seedDir: config.evalSeedDir || undefined,
       listConversationData: () => store.listConversationData(),
     });
     app.route(EVAL_LAB_API_MOUNT, evalLabModule.routes);
