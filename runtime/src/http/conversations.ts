@@ -8,6 +8,7 @@ import {
   ConversationRecordSchema,
   UpdateConversationRequestSchema,
   SendMessageRequestSchema,
+  OpikChatMessageRequestSchema,
   SubmitMessageFeedbackSchema,
   type ConversationRecord,
 } from '../domain/schemas.js';
@@ -27,7 +28,7 @@ import { RepositoryGitError } from '../capabilities/repository.js';
 import { isFaultFinalAnswer } from '../channels/yach/archive.js';
 import { invalidJsonError, requestValidationError } from './errors.js';
 import { redactRecord, redactRecordInPlace, redactSensitiveText } from '../security/redaction.js';
-import type { AuthVariables } from '../auth/index.js';
+import { requireOpikEvalToken, type AuthVariables } from '../auth/index.js';
 import { InMemoryRunAdmission, type RunAdmission, type RunAdmissionGrant } from '../orchestration/admission.js';
 import type { AgentSlotRegistry } from '../orchestration/agent-slot-registry.js';
 import { clearIncompleteSourceBinding, type BoundSourceContext } from '../capabilities/source-binding.js';
@@ -61,6 +62,11 @@ interface ConversationRouteOptions {
   };
   /** H5 仓挂载依赖（prepare_h5_source 与 prepare_source 的 H5 重组钩子）；无 GitLab client 时不装配。 */
   h5Source?: RunDiagnosisRoundOptions['h5Source'];
+  /**
+   * Opik 测评固定 SSE 验签 Token（HARMONY_AGENT_OPIK_EVAL_TOKEN）。
+   * 传入后挂载 POST /opik/chat/messages；空字符串表示入口关闭（503）。
+   */
+  opikEvalToken?: string;
 }
 
 function publicConversation(value: ReturnType<typeof ConversationRecordSchema.parse>) {
@@ -530,19 +536,16 @@ export function createConversationRoutes(
     }
   });
 
-  routes.post('/conversations/:id/messages', async (context) => {
-    let input: unknown;
-    try {
-      input = await context.req.json();
-    } catch {
-      return invalidJsonError();
-    }
-    const parsedInput = SendMessageRequestSchema.safeParse(input);
-    if (!parsedInput.success) return requestValidationError(parsedInput.error.issues);
+  const startMessageStream = async (input: {
+    conversationId: string;
+    content: string;
+    requestSignal: AbortSignal;
+    ownerSubject?: string;
+  }): Promise<Response> => {
     if (!diagnosisAgent || !capabilities || !modelConfiguration?.enabled) {
       return jsonError('聊天需要先在模型设置中配置模型', 409);
     }
-    const id = context.req.param('id');
+    const id = input.conversationId;
     let conversation;
     try {
       conversation = await store.getConversation(id);
@@ -572,7 +575,7 @@ export function createConversationRoutes(
         store,
         modelConfiguration,
         conversation,
-        content: parsedInput.data.content,
+        content: input.content,
         runId: admissionGrant.runId,
       });
     } catch (error) {
@@ -584,9 +587,57 @@ export function createConversationRoutes(
       id,
       prepared,
       admissionGrant,
+      content: input.content,
+      requestSignal: input.requestSignal,
+      ownerSubject: input.ownerSubject,
+    });
+  };
+
+  routes.post('/conversations/:id/messages', async (context) => {
+    let input: unknown;
+    try {
+      input = await context.req.json();
+    } catch {
+      return invalidJsonError();
+    }
+    const parsedInput = SendMessageRequestSchema.safeParse(input);
+    if (!parsedInput.success) return requestValidationError(parsedInput.error.issues);
+    return startMessageStream({
+      conversationId: context.req.param('id'),
       content: parsedInput.data.content,
       requestSignal: context.req.raw.signal,
       ownerSubject: context.get('identity')?.subject,
+    });
+  });
+
+  // Opik 固定 SSE：验签 → 可选自动建会话 → 复用同一套诊断流。
+  routes.post('/opik/chat/messages', requireOpikEvalToken(options.opikEvalToken ?? ''), async (context) => {
+    let input: unknown;
+    try {
+      input = await context.req.json();
+    } catch {
+      return invalidJsonError();
+    }
+    const parsed = OpikChatMessageRequestSchema.safeParse(input);
+    if (!parsed.success) return requestValidationError(parsed.error.issues);
+
+    const identity = context.get('identity');
+    let conversationId = parsed.data.conversation_id;
+    if (!conversationId) {
+      const conversation = await store.createConversation({
+        title: parsed.data.title?.trim() || 'Opik测评',
+        channel: 'web',
+        owner_subject: identity?.subject ?? null,
+        owner_display_name: identity?.displayName?.trim() || null,
+      });
+      conversationId = conversation.id;
+    }
+
+    return startMessageStream({
+      conversationId,
+      content: parsed.data.content,
+      requestSignal: context.req.raw.signal,
+      ownerSubject: identity?.subject,
     });
   });
 

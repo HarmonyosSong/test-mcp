@@ -138,6 +138,17 @@ export const runtimeConfigSchema = z.object({
   mastraObservabilityConsole: booleanFromEnvDefaultTrue,
   /** 0 = keep full observability text; positive = max chars per text field. */
   mastraObservabilityPreviewChars: z.coerce.number().int().min(0).max(2_000_000).default(0),
+  /** Opik 远程观测（@mastra/otel-exporter）：设 OPIK_URL_OVERRIDE 即启用；可再显式 HARMONY_AGENT_OPIK_ENABLED=false 关掉。 */
+  opikUrlOverride: z.string().default(''),
+  opikProjectName: z.string().default('troubleshoot-odyssey'),
+  opikApiKey: z.string().default(''),
+  opikWorkspace: z.string().default(''),
+  opikEnabled: booleanFromEnvDefaultTrue,
+  /**
+   * Opik 测评 SSE 专用 Bearer Token。
+   * 空 = 入口关闭（删掉/清空并重启即可让 Opik 调不通）。
+   */
+  opikEvalToken: z.string().default(''),
   yachEnabled: booleanFromEnv,
   yachAppKey: z.string().default(''),
   yachAppSecret: z.string().default(''),
@@ -286,6 +297,12 @@ export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env): Runtime
     a2aDebugEnabled: env.HARMONY_AGENT_A2A_DEBUG_ENABLED,
     mastraObservabilityConsole: env.HARMONY_AGENT_MASTRA_OBSERVABILITY_CONSOLE,
     mastraObservabilityPreviewChars: env.HARMONY_AGENT_MASTRA_OBSERVABILITY_PREVIEW_CHARS,
+    opikUrlOverride: env.OPIK_URL_OVERRIDE,
+    opikProjectName: env.OPIK_PROJECT_NAME,
+    opikApiKey: env.OPIK_API_KEY,
+    opikWorkspace: env.OPIK_WORKSPACE ?? env.OPIK_WORKSPACE_NAME,
+    opikEnabled: env.HARMONY_AGENT_OPIK_ENABLED,
+    opikEvalToken: env.HARMONY_AGENT_OPIK_EVAL_TOKEN,
     yachEnabled: env.HARMONY_AGENT_YACH_ENABLED,
     yachAppKey: env.HARMONY_AGENT_YACH_APP_KEY ?? env.YACH_APP_KEY,
     yachAppSecret: env.HARMONY_AGENT_YACH_APP_SECRET ?? env.YACH_APP_SECRET,
@@ -411,6 +428,13 @@ export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env): Runtime
     a2aToken: config.a2aToken.trim(),
     a2aDebugEnabled: Boolean(config.a2aDebugEnabled),
     mastraObservabilityConsole: Boolean(config.mastraObservabilityConsole),
+    opikUrlOverride: config.opikUrlOverride.trim().replace(/\/+$/, ''),
+    opikProjectName: config.opikProjectName.trim() || 'troubleshoot-odyssey',
+    opikApiKey: config.opikApiKey.trim(),
+    opikWorkspace: config.opikWorkspace.trim(),
+    // 有 URL 且未显式关闭时启用；无 URL 时即使 enabled 也不挂 exporter。
+    opikEnabled: Boolean(config.opikEnabled) && Boolean(config.opikUrlOverride.trim()),
+    opikEvalToken: config.opikEvalToken.trim(),
     contextEvictionEnabled: Boolean(config.contextEvictionEnabled),
     yachEnabled: Boolean(config.yachEnabled),
     yachAppKey: config.yachAppKey.trim(),

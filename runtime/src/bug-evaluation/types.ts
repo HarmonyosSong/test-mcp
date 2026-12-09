@@ -18,8 +18,23 @@ export interface EvalSourceBug {
   source_payload: string;
   imported_at: string;
   imported_by: string | null;
+  /** 操作者姓名：优先登录 displayName，本地身份缺姓名时用知音楼通讯录按工号反查。 */
+  imported_by_name: string | null;
   updated_at: string;
+  /** 编辑后的问题描述（喂给 Agent）；未编辑时为 null，评测回退 steps。 */
+  clean_description: string | null;
+  /** 编辑后的问题原因（打分比对）；未编辑时为 null，评测回退 reason。 */
+  clean_reason: string | null;
+  /** 最近一次保存样本时间；null 表示尚未编辑过样本。 */
+  cleaned_at: string | null;
 }
+
+export type ManualEvalCaseInput = {
+  title: string;
+  module_name?: string | null;
+  description: string;
+  reason: string;
+};
 
 export interface EvalRunRecord {
   id: string;
@@ -75,6 +90,9 @@ export interface SourceListItem {
 }
 
 export interface EvalCaseListItem extends Omit<EvalSourceBug, 'source_payload'> {
+  /** 手动录入样本，与宙斯无关。 */
+  manual: boolean;
+  /** 宙斯详情 URL；手动样本为空字符串。 */
   zeus_detail_url: string;
   latest_run: Pick<
     EvalRunRecord,

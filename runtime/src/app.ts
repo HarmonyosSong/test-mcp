@@ -418,6 +418,7 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
         // 反编译产物按内容哈希缓存，与快照同根（快照目录已在 dataRoot 下）。
         cacheRoot: resolve(config.snapshotDir, 'derived'),
       },
+      opikEvalToken: config.opikEvalToken,
     }));
     app.route('/api', createModelRoutes(modelConfiguration));
     const usageModule = createUsageModule({ store, config });

@@ -26,3 +26,10 @@ export {
   type AuthVariables,
   type IdentityProvider,
 } from './middleware.js';
+export {
+  OPIK_EVAL_SUBJECT,
+  opikEvalIdentity,
+  parseBearerToken,
+  requireOpikEvalToken,
+  safeEqualToken,
+} from './opik-eval.js';

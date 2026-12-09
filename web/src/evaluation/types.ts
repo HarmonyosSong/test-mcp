@@ -65,10 +65,25 @@ export interface EvalCaseItem {
   opened_at: string | null;
   imported_at: string;
   imported_by: string | null;
+  imported_by_name?: string | null;
   updated_at: string;
+  /** 编辑后的问题描述；未编辑时评测回退 steps。 */
+  clean_description: string | null;
+  /** 编辑后的问题原因；未编辑时评测回退 reason。 */
+  clean_reason: string | null;
+  cleaned_at: string | null;
+  /** 手动录入样本，与宙斯无关。 */
+  manual?: boolean;
   zeus_detail_url: string;
   latest_run: EvalCaseLatestRun | null;
 }
+
+export type ManualEvalCaseInput = {
+  title: string;
+  module_name?: string;
+  description: string;
+  reason: string;
+};
 
 export interface EvalCasesResponse {
   items: EvalCaseItem[];
