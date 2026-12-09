@@ -2,9 +2,14 @@
  * MCP 工具定义（薄包 eval-lab API）：zod 入参、返回 JSON 文本；
  * 服务端错误（401/409 等）以 isError + 原消息透传给调用方，不做业务加工。
  */
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import { stringify as stringifyYaml } from 'yaml';
 import { z } from 'zod';
 
 import type { EvalClient, EvalCaseBody } from './client.js';
+import { DEFAULT_DRAFT_FILE, autoDraft, writeFileAtomic } from './draft.js';
 
 export type ToolResult = {
   content: Array<{ type: 'text'; text: string }>;
@@ -44,6 +49,26 @@ function defineTool<S extends z.ZodRawShape>(
       }
     },
   };
+}
+
+/**
+ * sync_pull 编排：GET 全部数据集内容 → yaml 包重序列化 → 原子写 targetDir 本地镜像。
+ * 镜像为语义副本（服务端无原始字节端点，格式差异可接受）；只含参评题——
+ * 草稿/过期题在 skipped 里只有 {id, reason} 没有 body，不写盘（计数随清单返回供调用方知悉）。
+ * git commit 由调用方 agent 用本地权限做（MCP 不碰 git）。
+ */
+async function syncPull(client: EvalClient, targetDir: string): Promise<unknown> {
+  const data = (await client.listDatasets()) as { datasets?: Array<{ file: string }> };
+  await mkdir(targetDir, { recursive: true });
+  const files: Array<{ file: string; case_count: number; skipped_count: number }> = [];
+  for (const { file } of data.datasets ?? []) {
+    // 防御：只允许 basename（服务端已白名单，这里再挡一道路径穿越）
+    if (file.includes('/') || file.includes('\\') || file.includes('..')) throw new Error(`非法题库文件名：${file}`);
+    const { cases, skipped } = await client.listCases(file);
+    await writeFileAtomic(join(targetDir, file), stringifyYaml(cases));
+    files.push({ file, case_count: cases.length, skipped_count: Array.isArray(skipped) ? skipped.length : 0 });
+  }
+  return { targetDir, files };
 }
 
 export function buildTools(client: EvalClient): EvalToolDefinition[] {
@@ -110,6 +135,33 @@ export function buildTools(client: EvalClient): EvalToolDefinition[] {
       '取 run 评测报告（aggregate 聚合 + attempts 逐遍明细，随 run 详情端点返回）。',
       z.object({ id: z.string().describe('run id') }),
       async (args) => client.getReport(args.id),
+    ),
+    defineTool(
+      'badcases_list',
+      '列出线上 badcase（归档失败/模糊反馈的会话，feedback_at 倒序）。question 为 500 字符展示截断值，全文题干用 badcase_fetch 取。',
+      z.object({}),
+      async () => client.listBadcases(),
+    ),
+    defineTool(
+      'badcase_fetch',
+      '取单个 badcase 详情：全文题干（不截断）+ 完整排查链路 trace，供导入为评测题。',
+      z.object({ conversation_id: z.string().describe('会话 id（badcases_list 返回的 conversation_id）') }),
+      async (args) => client.getBadcase(args.conversation_id),
+    ),
+    defineTool(
+      'sync_pull',
+      '全量拉取线上题库写本地 YAML 镜像（yaml 重序列化的语义副本，原子写 tmp+rename），返回文件清单。只含参评题（草稿/过期题不写盘，计数见 skipped_count）；git commit 由调用方 agent 做。',
+      z.object({ targetDir: z.string().min(1).describe('本地镜像目录（不存在则创建），如 eval/datasets') }),
+      async (args) => syncPull(client, args.targetDir),
+    ),
+    defineTool(
+      'badcase_auto_draft',
+      '自动草稿：读水位文件 → 对比线上 badcase 清单 → 新 badcase 取详情全文建占位草稿题（root_cause「（待人工补」开头，服务端不参评）→ 原子写新水位。只 POST 新建，不改既有题；gold 待人工补齐后自动恢复参评。',
+      z.object({
+        watermarkFile: z.string().min(1).describe('水位文件路径（记录已处理的最大 feedback_at；缺失视为首次全量）'),
+        file: z.string().optional().describe(`草稿落库的数据集文件名（缺省 ${DEFAULT_DRAFT_FILE}）`),
+      }),
+      async (args) => autoDraft(client, { watermarkFile: args.watermarkFile, file: args.file }),
     ),
   ];
 }

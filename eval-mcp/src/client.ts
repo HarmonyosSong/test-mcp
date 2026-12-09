@@ -17,6 +17,26 @@ export type EvalCaseBody = { id?: string; [key: string]: unknown };
 
 export type StartRunInput = { dataset?: string; case_id?: string; repeat?: number };
 
+/** badcase 清单条目（形状对齐服务端 extractBadcases；question 是 500 字符展示截断值，全文走 getBadcase）。 */
+export type BadcaseSummary = {
+  conversation_id: string;
+  title: string;
+  question: string;
+  verdict: 'failed' | 'vague';
+  feedback_at: string;
+  feedback_by: string | null;
+  updated_at: string;
+};
+
+/** badcase 详情（形状对齐服务端 badcaseDetailOf）：题干全文不截断 + 完整排查链路。 */
+export type BadcaseDetail = {
+  conversation_id: string;
+  question: string;
+  verdict: 'failed' | 'vague';
+  feedback_at: string;
+  trace: string[];
+};
+
 export type EvalClient = {
   listDatasets(): Promise<unknown>;
   listCases(file: string): Promise<{ cases: Array<{ id: string; [key: string]: unknown }>; skipped: unknown; etag?: string }>;
@@ -27,6 +47,8 @@ export type EvalClient = {
   getRun(id: string): Promise<unknown>;
   cancelRun(id: string): Promise<unknown>;
   getReport(id: string): Promise<unknown>;
+  listBadcases(): Promise<BadcaseSummary[]>;
+  getBadcase(conversationId: string): Promise<BadcaseDetail>;
 };
 
 export function createEvalClient(config: EvalClientConfig): EvalClient {
@@ -121,6 +143,18 @@ export function createEvalClient(config: EvalClientConfig): EvalClient {
     async getReport(id) {
       // 报告随 run 详情端点返回（{run, aggregate, attempts}），无独立报告端点。
       return (await request('GET', `/runs/${enc(id)}`)).data;
+    },
+
+    async listBadcases() {
+      // 解包 {badcases}：直接返回清单数组（question 为 500 展示截断值）。
+      const { data } = await request('GET', '/badcases');
+      return (data as { badcases: BadcaseSummary[] }).badcases;
+    },
+
+    async getBadcase(conversationId) {
+      // 解包 {badcase}：详情全文题干 + trace（自动草稿必须走此端点，不得用清单展示值）。
+      const { data } = await request('GET', `/badcases/${enc(conversationId)}`);
+      return (data as { badcase: BadcaseDetail }).badcase;
     },
   };
 }
