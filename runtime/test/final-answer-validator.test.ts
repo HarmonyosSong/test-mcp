@@ -414,3 +414,30 @@ test('审计#8：本轮重绑一端+已挂载其余两端 → 可用绑定齐全
   };
   assert.equal(validateFinalAnswer(text, registry, { question, bindingHistory: history }).ok, true);
 });
+
+test('校验8：本轮真绑端零取证 → 打回；取证齐放行；仅历史可用不点亮守卫', () => {
+  const { registry, id } = registryWithObservation();
+  const text = `判定：信息查询\n鸿蒙实现已核实（${id}）；iOS/安卓待补，请确认是否继续逐端取证。`;
+  const question = '鸿蒙 iOS 安卓三端跨报逻辑梳理';
+  const full = { attempted: new Set(['harmony', 'ios', 'android'] as const), bound: new Set(['harmony', 'ios', 'android'] as const), roundBound: new Set(['harmony', 'ios', 'android'] as const) };
+  const check = validateFinalAnswer(text, registry, { question, bindingHistory: full, evidencedPlatforms: new Set(['harmony'] as const) });
+  assert.equal(check.ok, false);
+  if (!check.ok) {
+    assert.match(check.feedback, /iOS/);
+    assert.match(check.feedback, /安卓/);
+    assert.match(check.feedback, /绑定不是取证|读取\/搜索/);
+  }
+  assert.equal(validateFinalAnswer(text, registry, { question, bindingHistory: full, evidencedPlatforms: new Set(['harmony', 'ios', 'android'] as const) }).ok, true);
+  // 仅历史可用（roundBound 空）：多轮续查不点亮取证守卫（审计 #8 同口径）
+  const historical = { attempted: new Set(['harmony', 'ios', 'android'] as const), bound: new Set(['harmony', 'ios', 'android'] as const), roundBound: new Set<never>() };
+  assert.equal(validateFinalAnswer(text, registry, { question, bindingHistory: historical, evidencedPlatforms: new Set(['harmony'] as const) }).ok, true);
+});
+
+test('校验8 豁免：单端问题 / 不传 evidencedPlatforms（向后兼容）', () => {
+  const { registry, id } = registryWithObservation();
+  const text = `判定：信息查询\n实现已核实（${id}）。`;
+  const single = { attempted: new Set(['harmony'] as const), bound: new Set(['harmony'] as const), roundBound: new Set(['harmony'] as const) };
+  assert.equal(validateFinalAnswer(text, registry, { question: '鸿蒙跨报逻辑', bindingHistory: single, evidencedPlatforms: new Set() }).ok, true);
+  const full = { attempted: new Set(['harmony', 'ios', 'android'] as const), bound: new Set(['harmony', 'ios', 'android'] as const), roundBound: new Set(['harmony', 'ios', 'android'] as const) };
+  assert.equal(validateFinalAnswer(text, registry, { question: '鸿蒙 iOS 安卓三端跨报', bindingHistory: full }).ok, true);
+});

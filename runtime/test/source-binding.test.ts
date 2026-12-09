@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { bindingHistoryOf, mentionedPlatforms } from '../src/diagnosis/source-binding.js';
+import { bindingHistoryOf, evidencedPlatformsOf, mentionedPlatforms, platformRepositoryIndexOf, sourceActivityPlatformsOf } from '../src/diagnosis/source-binding.js';
 
 /** 平台词提取与绑定史（终稿校验与 eval 规则门共用口径）。 */
 
@@ -114,4 +114,57 @@ test('inheritPlatformScope：本轮已含平台词则用自己的 scope，不继
 test('inheritPlatformScope：无历史平台词时原样返回', () => {
   assert.equal(inheritPlatformScope('继续', ['查学员信息', '你好']), '继续');
   assert.equal(inheritPlatformScope('三端逻辑', []), '三端逻辑');
+});
+
+test('platformRepositoryIndexOf：主绑与对照端仓库归属索引（含组件仓）', () => {
+  const index = platformRepositoryIndexOf({
+    platform: 'harmony',
+    repository_id: 'repo-main',
+    source_repositories: [{ repository_id: 'repo-main' }, { repository_id: 'repo-comp-a' }],
+    compare_sources: {
+      ios: { repository_id: 'repo-ios', source_repositories: [{ repository_id: 'repo-ios-sub' }] },
+      android: { repository_id: 'repo-android', source_repositories: [] },
+    },
+  });
+  assert.equal(index.main.platform, 'harmony');
+  assert.ok(index.main.repositoryIds.has('repo-comp-a'));
+  assert.ok(index.compare.ios?.has('repo-ios-sub'));
+  assert.ok(index.compare.android?.has('repo-android'));
+});
+
+test('evidencedPlatformsOf：只计读取/搜索观测按 repository_id 归属；日志/协查/无归属不计', () => {
+  const index = platformRepositoryIndexOf({
+    platform: 'harmony',
+    repository_id: 'repo-main',
+    source_repositories: [],
+    compare_sources: {
+      ios: { repository_id: 'repo-ios', source_repositories: [] },
+      android: { repository_id: 'repo-android', source_repositories: [] },
+    },
+  });
+  const entries = [
+    { source: 'mcp:read_project_file', source_context: { repository_id: 'repo-main' } },
+    { source: 'mcp:search_project_text', source_context: { repository_id: 'repo-ios' } },
+    { source: 'mcp:parse_hilog', source_context: { repository_id: 'repo-android' } },
+    { source: 'compass:consult_compass' },
+    { source: 'mcp:read_project_file' },
+  ];
+  assert.deepEqual([...evidencedPlatformsOf(entries, index)].sort(), ['harmony', 'ios']);
+});
+
+test('sourceActivityPlatformsOf：completed 读取/搜索按 target 归属；compare 归本轮真绑对照端；failed/list 不计', () => {
+  const roundBound = new Set(['harmony', 'ios', 'android'] as const);
+  const steps = [
+    { tool: 'read_project_file', status: 'completed', arguments_summary: '{"target":"harmony"}' },
+    { tool: 'search_project_text', status: 'completed', arguments_summary: '{"target":"ios"}' },
+    { tool: 'search_project_text', status: 'completed', arguments_summary: '{"target":"compare"}' },
+    { tool: 'list_project_files', status: 'completed', arguments_summary: '{"target":"android"}' },
+  ];
+  assert.deepEqual([...sourceActivityPlatformsOf(steps, 'harmony', roundBound)].sort(), ['android', 'harmony', 'ios']);
+  const failedOnly = [{ tool: 'read_project_file', status: 'failed', arguments_summary: '{"target":"android"}' }];
+  assert.deepEqual([...sourceActivityPlatformsOf(failedOnly, 'harmony', roundBound)], []);
+  const incident = [{ tool: 'read_project_file', status: 'completed', arguments_summary: '{"target":"incident"}' }];
+  assert.deepEqual([...sourceActivityPlatformsOf(incident, 'harmony', roundBound)], ['harmony']);
+  const omitted = [{ tool: 'search_project_text', status: 'completed', arguments_summary: '{}' }];
+  assert.deepEqual([...sourceActivityPlatformsOf(omitted, 'harmony', roundBound)], ['harmony']);
 });

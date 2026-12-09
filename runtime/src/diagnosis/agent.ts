@@ -24,7 +24,7 @@ import {
 } from "./context-eviction.js";
 import { recordRoundThinking } from "../observability/conversation-span-file-exporter.js";
 import { hasActionablePriorConsultation, validateFinalAnswer, type VerdictMarker } from "./final-answer-validator.js";
-import { bindingHistoryOf, inheritPlatformScope } from "./source-binding.js";
+import { bindingHistoryOf, evidencedPlatformsOf, inheritPlatformScope, platformRepositoryIndexOf, sourceActivityPlatformsOf } from "./source-binding.js";
 import { extractCurrentQuestion } from "../channels/yach/history.js";
 import { remoteLogAvailabilityNotice } from "./remote-log-prompt.js";
 const MAX_TOOL_FAILURES = 40;
@@ -274,7 +274,7 @@ ${readEvidenceAvailable ? `8. 上下文控制：体积较大的旧工具结果�
 - 需要查阅项目源码时调用 prepare_source：按用户描述与已确认的日志观测从版本登记表绑定只读快照；绑定成功后 read_project_file / search_project_text 等源码工具立即可用。
 - 客户端实现问题先源码后协查：日志失败语义不明（HTTP 成功但业务失败、响应体为空或缺字段、错误码/失败分支含义不清），或索引/导航线索指向客户端实现时，先 prepare_source 绑定事故端，用 search_project_text 定位调用点、read_project_file 核实失败语义；解读后仍缺服务端事实时才发起服务端协查。
 - 绑定不得自行决定仓库、分支、commit 或 URL；返回缺口说明时，先查询关联日志或向用户追问最少信息（如手机/HD、版本号），带新信息再重试；产品线未指明时按默认学而思处理、无需追问（用户说明是学家云时带产品线重绑）。主绑定平台未确定的多端/无端查询（如「iOS 和安卓某接口入参怎么给」）：直接传 platform 显式指定首绑端（如 platform="ios"）绕过解析，需要其他端时再调一次传另一个 platform 绑该端对照快照。
-- 多端查询的完整性：用户问题提及的每一端都必须有成功绑定（主绑或对照端）才能收尾——只绑部分端就下结论会被系统打回重答。某端绑定失败时按返回提示调整参数重试：version_ambiguous 表示同产品登记了手机/HD 多形态，按用户设备带 form_factor=phone/hd 重试（用户未指明时按 phone）；重试仍失败的，在回答中如实写明该端缺口。
+- 多端查询的完整性：用户问题提及的每一端都必须有成功绑定（主绑或对照端）才能收尾——只绑部分端就下结论会被系统打回重答。绑定不是取证：每端还必须有真实的读取/搜索观测，绑齐后只读一端、其余端写「待补/尚未读取/请确认是否继续」会被打回；该端确无此实现时，用多个关键词搜索核实后如实写明「该端未命中」。某端绑定失败时按返回提示调整参数重试：version_ambiguous 表示同产品登记了手机/HD 多形态，按用户设备带 form_factor=phone/hd 重试（用户未指明时按 phone）；重试仍失败的，在回答中如实写明该端缺口。
 - 多端查阅与跨端对比：prepare_source 传与主绑定平台不同的 platform 即绑定该端对照快照（同版本优先，未登记自动回落并标注），各端各绑一次、互不顶掉；此后源码工具传 target=平台名（harmony/android/ios）查阅该端，省略 target 默认主绑定端。对比引用 ev-ID 时必须标注所属平台与版本。用户问实现逻辑/方法（而非报故障）时，主绑定端只是源码查阅入口、不代表事故，回答用「XX 端的实现」表述，不用事故/排查措辞，不要求学员 ID/故障时间；单端逻辑查询同样适用。
 - Runtime 会将可解析的 iOS/安卓组件挂载到 components/<组件名>（鸿蒙为 monorepo 无组件）；source_limitations 中标注「声明版本/对照」的组件只能解释条件行为，不能认定为现场实际打包版本。
 - 绑定来源口径：分发平台打包记录接口命中的壳/组件 commit 是出包流水线的实测身份，永远为准；tag 反查与登记表回退只是近似对照（source_limitations 会标注「近似绑定」字样）。标注「未录入或已废弃」的组件是打包记录查不到 git 信息的模块，默认未挂载——不要推断其代码行为，需要时如实说明缺口。
@@ -760,13 +760,21 @@ export class DiagnosisAgent {
           .filter((message) => message.role === "user")
           .map((message) => extractCurrentQuestion(message.content));
         const bindingQuestion = inheritPlatformScope(currentQuestion, priorUserTexts);
+        // 校验 8 取证信号：跨轮证据按仓库归属 ∪ 本轮读取/搜索活动（0 命中兜底）。
+        const bindingHistory = bindingHistoryOf(steps.values(), input.conversation);
+        const repositoryIndex = platformRepositoryIndexOf(input.conversation);
+        const evidencedPlatforms = new Set([
+          ...evidencedPlatformsOf(registry.entries.values(), repositoryIndex),
+          ...sourceActivityPlatformsOf(steps.values(), repositoryIndex.main.platform, bindingHistory.roundBound),
+        ]);
         const check = validateFinalAnswer(bufferedText, registry, {
           calledTools,
           logQueries,
           searchBothWithCloud,
           hasPriorConsultation,
           question: bindingQuestion,
-          bindingHistory: bindingHistoryOf(steps.values(), input.conversation),
+          bindingHistory,
+          evidencedPlatforms,
         });
         if (check.ok || lastAttempt) {
           // 最后一轮仍不合格则放行（verdict 记 null，由下游如实展示缺口），不再循环。

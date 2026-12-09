@@ -110,3 +110,92 @@ export function bindingHistoryOf(
   }
   return { attempted, bound, roundBound };
 }
+
+/**
+ * 平台 → 仓库 id 索引（校验 8「绑定未取证」的证据归属输入）。
+ * 归属用 repository_id 而非 target 文本：target=compare 在多对照槽下歧义，
+ * 证据条目自带的 source_context.repository_id 才是权威信号。
+ */
+export type PlatformRepositoryIndex = {
+  main: { platform: Platform | null; repositoryIds: Set<string> };
+  compare: Partial<Record<Platform, Set<string>>>;
+};
+
+type RepositoryBearing = {
+  repository_id?: string | null;
+  source_repositories?: ReadonlyArray<{ repository_id?: string | null }>;
+};
+
+export function platformRepositoryIndexOf(conversation: {
+  platform?: string | null;
+  repository_id?: string | null;
+  source_repositories?: ReadonlyArray<{ repository_id?: string | null }>;
+  compare_sources?: Partial<Record<Platform, RepositoryBearing>> | null;
+}): PlatformRepositoryIndex {
+  const repositoryIds = new Set<string>();
+  if (conversation.repository_id) repositoryIds.add(conversation.repository_id);
+  for (const repo of conversation.source_repositories ?? []) {
+    if (repo.repository_id) repositoryIds.add(repo.repository_id);
+  }
+  const mainPlatform = conversation.platform ? [...mentionedPlatforms(conversation.platform)][0] ?? null : null;
+  const compare: Partial<Record<Platform, Set<string>>> = {};
+  for (const [platform, binding] of Object.entries(conversation.compare_sources ?? {})) {
+    if (!binding) continue;
+    const ids = new Set<string>();
+    if (binding.repository_id) ids.add(binding.repository_id);
+    for (const repo of binding.source_repositories ?? []) {
+      if (repo.repository_id) ids.add(repo.repository_id);
+    }
+    compare[platform as Platform] = ids;
+  }
+  return { main: { platform: mainPlatform, repositoryIds }, compare };
+}
+
+/** 内容级源码取证工具（list_project_files 只看目录不算取证；日志/协查观测不属源码）。 */
+const SOURCE_EVIDENCE_SOURCES = new Set(['mcp:read_project_file', 'mcp:search_project_text']);
+
+/** 已有源码取证观测的平台集合（注册表跨轮累计，多轮续查不误伤）。 */
+export function evidencedPlatformsOf(
+  entries: Iterable<{ source?: string; source_context?: { repository_id?: string } | null }>,
+  index: PlatformRepositoryIndex,
+): Set<Platform> {
+  const result = new Set<Platform>();
+  for (const entry of entries) {
+    if (!entry.source || !SOURCE_EVIDENCE_SOURCES.has(entry.source)) continue;
+    const repositoryId = entry.source_context?.repository_id;
+    if (!repositoryId) continue;
+    if (index.main.platform && index.main.repositoryIds.has(repositoryId)) result.add(index.main.platform);
+    for (const [platform, ids] of Object.entries(index.compare)) {
+      if (ids?.has(repositoryId)) result.add(platform as Platform);
+    }
+  }
+  return result;
+}
+
+/**
+ * 本轮源码工具活动平台集合（0 命中兜底：搜索无命中不登记观测，
+ * 但真实探索过就该放行——「该端确无此实现」是合法结论，不能制造死循环）。
+ * target 归属：平台名→该端；incident/缺省→主绑；compare→本轮真绑的全部对照端。
+ */
+export function sourceActivityPlatformsOf(
+  steps: Iterable<{ tool?: string; status?: string; arguments_summary?: string | null }>,
+  mainPlatform: Platform | null,
+  roundBound: ReadonlySet<Platform>,
+): Set<Platform> {
+  const result = new Set<Platform>();
+  const compares = [...roundBound].filter((platform) => platform !== mainPlatform);
+  for (const step of steps) {
+    if (step.status !== 'completed') continue;
+    if (step.tool !== 'read_project_file' && step.tool !== 'search_project_text') continue;
+    const target = step.arguments_summary?.match(/"target"\s*:\s*"([^"]+)"/)?.[1];
+    if (!target || target === 'incident') {
+      if (mainPlatform) result.add(mainPlatform);
+    } else if (target === 'compare') {
+      for (const platform of compares) result.add(platform);
+    } else {
+      const platform = [...mentionedPlatforms(target)][0];
+      if (platform) result.add(platform);
+    }
+  }
+  return result;
+}

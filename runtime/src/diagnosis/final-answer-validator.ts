@@ -101,6 +101,11 @@ export type FinalAnswerValidationContext = {
   question?: string;
   /** 本轮 prepare_source 绑定史（source-binding.ts）；缺省跳过校验 6/7。 */
   bindingHistory?: BindingHistory;
+  /**
+   * 已有源码取证的平台集合（跨轮证据归属 ∪ 本轮读取/搜索活动，source-binding.ts）；
+   * 提供时启用校验 8「绑定未取证」，缺省跳过（向后兼容）。
+   */
+  evidencedPlatforms?: ReadonlySet<Platform>;
 };
 
 /** 校验 6/7 的平台中文名（打回文案用）。 */
@@ -221,6 +226,25 @@ export function validateFinalAnswer(
             `问题涉及 ${[...mentioned].map((platform) => PLATFORM_LABEL[platform]).join('、')} 多端，` +
             `但你还没有尝试绑定 ${missing} 端的源码快照就结束了排查。请调用 prepare_source（platform 指定该端，对照端用对照绑定）绑定并核实后再下结论；` +
             `若该端确实无法绑定（如快照未登记、版本歧义重试仍失败），尝试之后在回答中如实写明该端缺口即可。`,
+        };
+      }
+    }
+    // 8. 绑定未取证：绑定是廉价调用，绑齐三端却只读一端、其余端写「待补/请确认是否继续」
+    //    是契约漏洞（conv-794b3d74e4：三端 bound 成功、iOS/安卓零读取即收工）。
+    //    守卫与校验 6 同口径只认 roundBound（历史可用不点亮，审计 #8）；
+    //    取证信号=跨轮证据归属 ∪ 本轮读取/搜索活动（0 命中搜索也算真实探索，防死循环）。
+    if (mentioned.size >= 2 && bindingHistory.roundBound.size >= 1 && context.evidencedPlatforms) {
+      const evidenced = context.evidencedPlatforms;
+      const silent = [...bindingHistory.roundBound].filter((platform) => !evidenced.has(platform));
+      if (silent.length > 0) {
+        const labels = silent.map((platform) => PLATFORM_LABEL[platform]).join('、');
+        return {
+          ok: false,
+          feedback:
+            `${labels} 端源码已成功绑定，但会话中没有任何该端的读取/搜索观测——绑定不是取证。` +
+            `请对 ${labels} 端实际调用 search_project_text / read_project_file（target 指定该端）核实实现后再收尾；` +
+            '不得以「待补」「尚未读取」「请确认是否继续」把取证留到下一轮。' +
+            '若该端确实没有此实现，用多个关键词搜索核实后如实写明「该端未命中」。',
         };
       }
     }
