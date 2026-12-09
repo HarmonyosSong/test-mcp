@@ -11,7 +11,9 @@ import {
   boundPlatformsOf,
   buildRunConfig,
   createSemaphore,
+  evidenceListOf,
   extractRunOutcome,
+  missingEvidenceCitations,
   parseSseEvents,
   runSingleDiagnosis,
   summarizeSteps,
@@ -89,6 +91,13 @@ function fixtureConversation() {
     id: 'conv-1',
     platform: 'android',
     version: '7.90.0',
+    // 去编排化后终稿 report 恒为 null：真实证据在 evidence_state.entries（2026-12-08 修复口径）。
+    evidence_state: {
+      entries: [
+        { id: 'ev-aaaaaaaaaaaaaaaa', kind: 'source', source: 'mcp:read_project_file', location: 'X.java:10' },
+      ],
+      registry_version: 1,
+    },
     messages: [
       { role: 'user', content: '问题' },
       {
@@ -102,13 +111,6 @@ function fixtureConversation() {
         input_tokens: 100,
         output_tokens: 50,
         tool_usage: { cache_read_tokens: 30 },
-        report: {
-          verdict: 'info_lookup',
-          summary: '根因 X',
-          issue_category: 'crash',
-          confidence: 0.9,
-          evidence: [{ id: 'ev-1', kind: 'log', source: 'log-mcp', excerpt: '堆栈摘要', supports: '支持根因X' }],
-        },
       },
     ],
   });
@@ -119,10 +121,68 @@ test('extractRunOutcome：终态报告/verdict/证据/绑定/token 提取', () =
   assert.equal(outcome.case_id, 'case-a');
   assert.equal(outcome.completed, true);
   assert.equal(outcome.verdict, '已定位');
-  assert.deepEqual(outcome.evidence, [{ id: 'ev-1', summary: '支持根因X' }]);
+  assert.deepEqual(outcome.evidence, [{ id: 'ev-aaaaaaaaaaaaaaaa', summary: 'mcp:read_project_file @ X.java:10' }]);
   assert.deepEqual(outcome.binding, { platform: 'android', version: '7.90.0' });
   assert.deepEqual(outcome.tokens, { input: 100, output: 50, cache_read: 30 });
   assert.equal(outcome.elapsed_ms, 1234);
+});
+
+test('evidenceListOf：report 恒 null 时从 evidence_state.entries 取证；协查条目 location 为 null 用来源兜底', () => {
+  const conversation = ConversationRecordSchema.parse({
+    id: 'conv-es',
+    evidence_state: {
+      entries: [
+        { id: 'ev-bbbbbbbbbbbbbbbb', kind: 'source', source: 'mcp:search_project_text', location: 'A.ets:34' },
+        { id: 'ev-cccccccccccccccc', kind: 'external', source: 'compass:consult_compass', location: null },
+        { id: 'ev-dddddddddddddddd', kind: 'log', source: 'mcp:parse_hilog' },
+      ],
+      registry_version: 1,
+    },
+    messages: [
+      { role: 'user', content: '问题' },
+      { role: 'assistant', content: '判定：已定位\n根因见 ev-bbbbbbbbbbbbbbbb', status: 'completed' },
+    ],
+  });
+  assert.deepEqual(evidenceListOf(conversation), [
+    { id: 'ev-bbbbbbbbbbbbbbbb', summary: 'mcp:search_project_text @ A.ets:34' },
+    { id: 'ev-cccccccccccccccc', summary: 'compass:consult_compass（external，无位置）' },
+    { id: 'ev-dddddddddddddddd', summary: 'mcp:parse_hilog（log，无位置）' },
+  ]);
+  // 终稿 report 为 null 不影响取证（修复前这里恒为空数组 → judge 从严口径把全部细节判幻觉）。
+  const outcome = extractRunOutcome('case-es', conversation, 10);
+  assert.equal(outcome.evidence.length, 3);
+});
+
+test('evidenceListOf：evidence_state 缺失/畸形 → 空数组不抛错', () => {
+  const bare = ConversationRecordSchema.parse({
+    id: 'conv-bare',
+    messages: [
+      { role: 'user', content: '问题' },
+      { role: 'assistant', content: '判定：证据不足', status: 'completed' },
+    ],
+  });
+  assert.deepEqual(evidenceListOf(bare), []);
+  const malformed = ConversationRecordSchema.parse({
+    id: 'conv-bad',
+    evidence_state: { entries: '不是数组', registry_version: 1 },
+    messages: [
+      { role: 'user', content: '问题' },
+      { role: 'assistant', content: '判定：证据不足', status: 'completed' },
+    ],
+  });
+  assert.deepEqual(evidenceListOf(malformed), []);
+});
+
+test('missingEvidenceCitations：引用存在→空；引用不存在→列出；ev-user- 不在快照内跳过；去重', () => {
+  const known = ['ev-aaaaaaaaaaaaaaaa', 'ev-bbbbbbbbbbbbbbbb'];
+  assert.deepEqual(missingEvidenceCitations('结论见 ev-aaaaaaaaaaaaaaaa 与 ev-bbbbbbbbbbbbbbbb', known), []);
+  assert.deepEqual(
+    missingEvidenceCitations('见 ev-aaaaaaaaaaaaaaaa、ev-ffffffffffffffff、ev-ffffffffffffffff', known),
+    ['ev-ffffffffffffffff'],
+  );
+  // ev-user-<12hex> 是用户文本引用，不进 evidence_state 快照，离线不可核验——不得误判缺失。
+  assert.deepEqual(missingEvidenceCitations('用户原话 ev-user-abcdef123456 支撑', known), []);
+  assert.deepEqual(missingEvidenceCitations('无引用', known), []);
 });
 
 test('extractRunOutcome：协查结果消息追加在终稿之后时，终稿判定不被顶掉', () => {
@@ -375,6 +435,44 @@ test('metadata：judge 理由与错误详情透传（judge_reason / judge_error�
     }, async () => stubApp as never);
     assert.ok(errorRun.metadata.judge_error?.includes('judge 不可达'), `judge_error=${errorRun.metadata.judge_error}`);
     assert.equal(errorRun.metadata.judge_reason, null);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('runSingleDiagnosis：报告引用不存在的证据编号 → 规则门失败、judge skipped、metadata 带缺失清单', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'eval-harness-'));
+  const evalCase: EvalCase = { id: 'case-a', question: '问题', gold: { root_cause: '根因', key_facts: [] } };
+  const conversation = ConversationRecordSchema.parse({
+    id: 'conv-1',
+    evidence_state: { entries: [{ id: 'ev-aaaaaaaaaaaaaaaa', kind: 'source', source: 'mcp:read_project_file', location: 'X.java:10' }], registry_version: 1 },
+    messages: [
+      { role: 'user', content: '问题' },
+      { role: 'assistant', content: '判定：已定位\n根因见 ev-ffffffffffffffff', status: 'completed' },
+    ],
+  });
+  const stubApp = {
+    app: {
+      request: async (url: string) => url.endsWith('/messages')
+        ? new Response('event: RUN_FINISHED\ndata: {"type":"RUN_FINISHED","conversation_id":"conv-1"}\n\n')
+        : new Response(JSON.stringify({ id: 'conv-1' }), { status: 200 }),
+    },
+    store: { close: async () => {}, getConversation: async () => conversation },
+  };
+  let judgeCalled = false;
+  try {
+    const result = await runSingleDiagnosis(evalCase, {
+      config: { publicBaseUrl: 'http://localhost' } as RuntimeConfig,
+      judge: { baseUrl: 'https://judge.test', apiKey: 'k', fetcher: (async () => { judgeCalled = true; throw new Error('不应调用'); }) as unknown as typeof fetch },
+      semaphore: createSemaphore(1),
+      tracesDir: directory,
+      graceMs: 0,
+    }, async () => stubApp as never);
+    assert.equal(result.metadata.rule_passed, false);
+    assert.ok(result.metadata.rule_failures.some((f) => f.includes('引用了不存在的证据编号') && f.includes('ev-ffffffffffffffff')));
+    assert.deepEqual(result.metadata.missing_evidence_citations, ['ev-ffffffffffffffff']);
+    assert.equal(result.metadata.judge_status, 'skipped');
+    assert.equal(judgeCalled, false);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

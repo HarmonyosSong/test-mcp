@@ -135,7 +135,8 @@ test('提示词含幻觉口径与步骤摘要红旗指引', () => {
     steps_summary: [{ tool: 'query_logs', ok: false }],
   });
   assert.ok(prompt.includes('既不在 gold 中'), '幻觉口径原文');
-  assert.ok(prompt.includes('引用证据支撑'), '幻觉口径原文');
+  assert.ok(prompt.includes('观测支撑'), '幻觉口径原文');
+  assert.ok(prompt.includes('不要求报告显式标注'), '证据 location 对应即有支撑，编号只作核对线索');
   assert.ok(prompt.includes('query_logs'), '步骤摘要进提示词');
   assert.ok(prompt.includes('工具失败'), '红旗判定指引');
   assert.ok(prompt.includes('RecyclerView 越界'), 'gold 进提示词');

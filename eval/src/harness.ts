@@ -50,6 +50,8 @@ export type EvalMetadata = {
   steps_summary: StepSummary[];
   /** 本遍成功绑定过的平台集合（多端绑定校验的实测输入）。 */
   bound_platforms: string[];
+  /** 报告引用了但证据快照中不存在的 ev- 编号（确定性幻觉信号；空数组=引用全部可解析）。 */
+  missing_evidence_citations: string[];
   trace_file: string | null;
   binding: { platform: string | null; version: string | null };
   tokens: { input: number | null; output: number | null; cache_read: number | null };
@@ -177,6 +179,42 @@ const VERDICT_ZH: Record<string, string> = {
   info_lookup: '信息查询',
 };
 
+/**
+ * 证据清单取自会话 evidence_state.entries（工具观测注册表快照）。
+ * 去编排化（2026-11-17）后终稿 report 恒为 null——旧实现从 report.evidence 取证永远为空，
+ * judge「证据清单为空 + 确定结论 → 从严」口径把全部细节断言误判幻觉（2026-12-08 查明修复）。
+ * 条目无 supports 字段：summary 用「来源 @ 位置」拼出，供 judge 按 location 比对断言。
+ */
+export function evidenceListOf(conversation: ConversationRecord): Array<{ id: string; summary: string }> {
+  const entries = (conversation.evidence_state as { entries?: unknown } | null)?.entries;
+  if (!Array.isArray(entries)) return [];
+  const result: Array<{ id: string; summary: string }> = [];
+  for (const entry of entries) {
+    if (typeof entry !== 'object' || entry === null) continue;
+    const record = entry as { id?: unknown; kind?: unknown; source?: unknown; location?: unknown };
+    if (typeof record.id !== 'string') continue;
+    const source = typeof record.source === 'string' ? record.source : '未知来源';
+    const location = typeof record.location === 'string' && record.location ? record.location : null;
+    const kind = typeof record.kind === 'string' ? record.kind : 'unknown';
+    result.push({
+      id: record.id,
+      summary: location ? `${source} @ ${location}` : `${source}（${kind}，无位置）`,
+    });
+  }
+  return result;
+}
+
+/**
+ * 确定性引用校验：报告引用的 ev-<16hex> 编号必须存在于证据快照（引用不存在的编号才是真幻觉信号）。
+ * ev-user-<12hex> 是用户文本引用，不进 evidence_state 快照（只在运行时注册表 userRefs），
+ * 离线不可核验——跳过，不得误判缺失。
+ */
+export function missingEvidenceCitations(report: string, knownIds: Iterable<string>): string[] {
+  const known = new Set(knownIds);
+  const cited = new Set(report.match(/\bev-[0-9a-f]{16}\b/g) ?? []);
+  return [...cited].filter((id) => !known.has(id)).sort();
+}
+
 /** 从终态会话记录提取评测要素（RUN_FINISHED 的 publicView 剥了 evidence_state，故直读 store）。 */
 export function extractRunOutcome(
   caseId: string,
@@ -193,7 +231,7 @@ export function extractRunOutcome(
     error: finalAssistant?.error ?? null,
     report,
     verdict: marker ? (VERDICT_ZH[marker] ?? marker) : null,
-    evidence: (finalAssistant?.report?.evidence ?? []).map((item) => ({ id: item.id, summary: item.supports })),
+    evidence: evidenceListOf(conversation),
     binding: { platform: conversation.platform ?? null, version: conversation.version ?? null },
     tokens: {
       input: finalAssistant?.input_tokens ?? null,
@@ -320,12 +358,15 @@ export async function runSingleDiagnosis(
       };
 
   const boundPlatforms = conversation ? boundPlatformsOf(conversation) : [];
+  // 引用校验（确定性、免费）：报告引用的证据编号必须在本遍证据快照里。
+  const missingCitations = missingEvidenceCitations(outcome.report, outcome.evidence.map((item) => item.id));
   const gate = evaluateRuleGate({
     run: { completed: outcome.completed, verdict: outcome.verdict, error: outcome.error },
     goldVerdict: evalCase.gold.verdict,
     expectedScope: evalCase.expected_scope,
     actualBinding: outcome.binding,
     actualBoundPlatforms: boundPlatforms,
+    missingEvidenceCitations: missingCitations,
   });
 
   // 规则门槛不过就不花 judge 调用（spec §7：硬门槛先行）。
@@ -357,6 +398,7 @@ export async function runSingleDiagnosis(
     consultation_initiated: conversation ? conversation.consultations.length > 0 : false,
     steps_summary: conversation ? summarizeSteps(finalAssistantOf(conversation)?.steps ?? []) : [],
     bound_platforms: boundPlatforms,
+    missing_evidence_citations: missingCitations,
     trace_file: traceFile,
     binding: outcome.binding,
     tokens: outcome.tokens,

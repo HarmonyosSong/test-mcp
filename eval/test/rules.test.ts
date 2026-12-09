@@ -72,6 +72,28 @@ test('词表五词与数据集校验同源', () => {
   assert.deepEqual([...VERDICT_TERMS], ['已定位', '可能定位', '证据不足', '工具异常', '信息查询']);
 });
 
+test('引用不存在的证据编号 → passed=false 含「引用了不存在的证据编号」，不算 scope_mismatch', () => {
+  const gate = evaluateRuleGate({
+    run: baseRun,
+    goldVerdict: '已定位',
+    actualBinding: { platform: null, version: null },
+    missingEvidenceCitations: ['ev-ffffffffffffffff'],
+  });
+  assert.equal(gate.passed, false);
+  assert.equal(gate.scope_mismatch, false);
+  assert.ok(gate.failures.some((f) => f.includes('引用了不存在的证据编号') && f.includes('ev-ffffffffffffffff')));
+});
+
+test('引用全部存在（缺失清单为空）→ 不影响门槛', () => {
+  const gate = evaluateRuleGate({
+    run: baseRun,
+    goldVerdict: '已定位',
+    actualBinding: { platform: null, version: null },
+    missingEvidenceCitations: [],
+  });
+  assert.equal(gate.passed, true);
+});
+
 test('expectedScope.platforms：成功绑定集合缺端 → scope_mismatch + 「多端绑定缺失」', () => {
   const gate = evaluateRuleGate({
     run: baseRun,

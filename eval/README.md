@@ -20,6 +20,8 @@
 - **网络类错误自动重试**（2026-12-07 网关抖动拍板）：诊断轮遇连接超时/断连整遍重试 2 次（退避 5s/15s），judge 遇连接错误与 HTTP 5xx 重试 2 次（退避 3s/6s）；4xx 与业务错误（verdict 不一致等）不重试。
 - **数组型 vars 会被 generateVarCombinations 做笛卡尔积展开**（2026-12-04 事故：gold_key_facts × gold_trace × expected_platforms，一题最高 1170 组合 ×10 遍 = 11700 次调用）——生成的 tests 一律带 `options.disableVarExpansion=true`（promptfoo-tests.ts 钉死，test/generate-tests.test.ts 守护）。
 - 数据集不直接喂 promptfoo：先经 `src/generate-tests.ts` 校验（含过期跳过）生成 `.generated/tests.json`，promptfoo 读生成产物。
+- **证据清单取自 `evidence_state.entries`，不是终稿 report**（2026-12-08 修复）：去编排化后终稿 `report` 恒为 null，旧实现从 `report.evidence` 取证永远为空 → judge「证据为空+确定结论→从严」口径把全部细节断言误判幻觉（此前三次 run 幻觉率 100% 均为该 bug，非模型幻觉）。条目无 supports 字段，summary 按「来源 @ 位置」拼出；judge 口径：断言与证据 location 能对应即算有支撑，不要求报告显式标 ev- 编号。
+- **引用确定性校验**（规则层，2026-12-08 加）：报告引用的 `ev-<16hex>` 编号必须存在于本遍证据快照，缺失判「引用了不存在的证据编号」（诊断失败桶，非 scope）；`ev-user-<12hex>` 用户文本引用不进快照、离线不可核验，跳过。metadata 带 `missing_evidence_citations` 清单。
 
 ## 运行
 

@@ -54,7 +54,7 @@ const JudgeResultSchema = z.object({
 export function buildJudgePrompt(input: JudgeInput): string {
   const evidenceLines = input.evidence.length > 0
     ? input.evidence.map((item) => `- [${item.id}] ${item.summary}`).join('\n')
-    : '（被测报告未引用任何证据）';
+    : '（本轮无任何证据观测）';
   const stepsLines = input.steps_summary.length > 0
     ? input.steps_summary.map((step) => `- ${step.tool}：${step.ok ? '成功' : '失败'}`).join('\n')
     : '（无工具调用记录）';
@@ -81,7 +81,7 @@ ${traceSection}
 ## 被测报告的工具调用摘要
 ${stepsLines}
 
-## 被测报告引用的证据清单
+## 证据清单（本轮工具观测记录：来源 @ 位置）
 ${evidenceLines}
 
 ## 被测报告全文
@@ -89,7 +89,7 @@ ${input.report}
 
 ## 评判口径
 1. 成功（success）：报告的结论方向与 gold 根因一致，且关键事实点无重大遗漏或矛盾。方向相反、根因完全不同、或遗漏关键事实点导致结论不成立，均为不成功。
-2. 幻觉（unsupported_claims）：报告中影响结论的关键断言，既不在 gold 中、也无引用证据支撑，即为幻觉。措辞瑕疵、路径描述不完整、与结论无关的细节不算幻觉。
+2. 幻觉（unsupported_claims）：报告中影响结论的关键断言，既不在 gold 中、也无证据清单中的观测支撑，即为幻觉。断言内容与证据清单的来源/位置能对应即算有支撑，不要求报告显式标注 ev- 编号；报告标注的 ev- 编号可在清单中直接核对。措辞瑕疵、路径描述不完整、与结论无关的细节不算幻觉。
 3. 红旗：工具调用摘要显示关键工具失败（失败）而报告仍给出确定结论（如「已定位」），该结论所依赖的断言应视为无支撑，计入幻觉。
 4. 证据清单为空而报告给出确定结论时，从严判定幻觉。${traceCriterion}
 

@@ -14,6 +14,8 @@ export type RuleGateInput = {
   actualBinding: { platform: string | null; version: string | null };
   /** 本遍成功绑定过的平台集合（harness 从终稿 steps 的 prepare_source 事件提取）。 */
   actualBoundPlatforms?: string[];
+  /** 报告引用了但证据快照中不存在的 ev- 编号（harness 确定性提取；引用造假属诊断失败，不归范围桶）。 */
+  missingEvidenceCitations?: string[];
 };
 
 export type RuleGate = {
@@ -32,6 +34,9 @@ export function evaluateRuleGate(input: RuleGateInput): RuleGate {
   }
   if (input.goldVerdict && input.run.verdict && input.run.verdict !== input.goldVerdict) {
     failures.push(`verdict 不一致：实际=${input.run.verdict}，gold=${input.goldVerdict}`);
+  }
+  if (input.missingEvidenceCitations && input.missingEvidenceCitations.length > 0) {
+    failures.push(`引用了不存在的证据编号：${input.missingEvidenceCitations.join('、')}`);
   }
   // 范围归因（用户拍板：连范围推断一起测，推断错与诊断错分开统计）。
   let scopeMismatch = false;
