@@ -6,9 +6,9 @@ import { Mastra } from '@mastra/core/mastra';
 import { BaseExporter, Observability, SensitiveDataFilter } from '@mastra/observability';
 import type { RuntimeConfig } from './config.js';
 import { ConversationSpanFileExporter, registerConversationEventSink } from './observability/conversation-span-file-exporter.js';
-import { createOpikOtelExporter, OpikFlushingExporter } from './observability/opik-otel-exporter.js';
+import { createOpikOtelExporter, OpikRestExporter } from './observability/opik-otel-exporter.js';
 
-let activeOpikExporter: OpikFlushingExporter | null = null;
+let activeOpikExporter: OpikRestExporter | null = null;
 
 export async function flushOpikExporter(): Promise<void> {
   await activeOpikExporter?.flush();

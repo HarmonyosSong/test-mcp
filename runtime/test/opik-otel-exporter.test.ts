@@ -1,12 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { ExportResultCode } from '@opentelemetry/core';
-
 import {
-  createLoggingOtlpTraceExporter,
   createOpikOtelExporter,
-  enrichReadableSpanForOpik,
   probeOpikOtel,
   tracesEndpoint,
 } from '../src/observability/opik-otel-exporter.js';
@@ -18,7 +14,7 @@ test('tracesEndpoint appends Opik OTEL path', () => {
   );
 });
 
-test('createOpikOtelExporter builds flushing bridge over official OtelExporter', () => {
+test('createOpikOtelExporter builds REST exporter', () => {
   const exporter = createOpikOtelExporter({
     baseUrl: 'https://test-openai-inner.speiyou.com/eval-backend/api',
     projectName: 'troubleshoot-odyssey',
@@ -27,39 +23,7 @@ test('createOpikOtelExporter builds flushing bridge over official OtelExporter',
   });
   assert.equal(typeof exporter.flush, 'function');
   assert.equal(typeof exporter.shutdown, 'function');
-  assert.equal(exporter.name, 'opik-flushing-exporter');
-});
-
-test('enrichReadableSpanForOpik maps mastra.*.input/output to input.value/output.value', () => {
-  const attributes: Record<string, unknown> = {
-    'mastra.span.type': 'agent_run',
-    'mastra.agent_run.input': '用户问题：登录失败',
-    'mastra.agent_run.output': '结论：账号被锁定',
-  };
-  enrichReadableSpanForOpik({ attributes } as never);
-  assert.equal(attributes['input.value'], '用户问题：登录失败');
-  assert.equal(attributes['output.value'], '结论：账号被锁定');
-  assert.equal(attributes['opik.span_type'], 'general');
-});
-
-test('createLoggingOtlpTraceExporter reports success via callback', async () => {
-  const endpoint = 'https://test-openai-inner.speiyou.com/eval-backend/api/v1/private/otel/v1/traces';
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = (async () => new Response('', { status: 200 })) as typeof fetch;
-
-  try {
-    const exporter = createLoggingOtlpTraceExporter({
-      endpoint,
-      headers: { projectName: 'troubleshoot-odyssey' },
-    });
-    const result = await new Promise<ExportResultCode>((resolve) => {
-      exporter.export([], (outcome) => resolve(outcome.code));
-    });
-    assert.equal(result, ExportResultCode.SUCCESS);
-    await exporter.shutdown();
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+  assert.equal(exporter.name, 'opik-rest-exporter');
 });
 
 test('probeOpikOtel posts OTLP JSON to Opik endpoint', async () => {
