@@ -209,3 +209,52 @@ export function suggestBadcaseId(conversationId: string, feedbackAt: string): st
   const day = feedbackAt.slice(0, 10).replaceAll('-', '');
   return `badcase-${day || '00000000'}-${shortCode}`;
 }
+
+/** 题目 verdict 五词表（与 runtime EvalCaseSchema/判定锚点同源）：弹层下拉与判定解析共用。 */
+export const CASE_VERDICT_OPTIONS = ['已定位', '可能定位', '证据不足', '工具异常', '信息查询'] as const;
+
+/** 会话侧「存为评测题」的题 id 建议：case-<保存日期 yyyymmdd>-<会话短码>。 */
+export function suggestCaseId(conversationId: string, now: Date = new Date()): string {
+  const shortCode = conversationId.replace(/^conv-/, '').replace(/[^A-Za-z0-9._-]/g, '') || 'unknown';
+  const day = now.toISOString().slice(0, 10).replaceAll('-', '');
+  return `case-${day}-${shortCode}`;
+}
+
+/**
+ * 首条用户消息提取（question 预填）：知音楼拼装文本取【当前提问】之后。
+ * 与 runtime badcases.ts 同口径，但**不做 500 字符截断**——那是列表展示用的，
+ * 静默截断会改变回归题语义；上限由 EvalCaseSchema 的 20000 在保存时把关。
+ */
+export function extractFirstUserQuestion(messages: Array<{ role?: string; content?: string }>): string {
+  for (const message of messages) {
+    if (message.role !== 'user' || typeof message.content !== 'string') continue;
+    const marker = message.content.indexOf('【当前提问】');
+    return (marker >= 0 ? message.content.slice(marker + '【当前提问】'.length) : message.content).trim();
+  }
+  return '';
+}
+
+/** 终稿判定锚点解析（五词，含信息查询；排除「（初步）」）：与归档条四词锚点独立。 */
+export function parseFinalVerdict(content: string): string | null {
+  const match = content.match(/判定\s*[:：]\s*(已定位|可能定位|证据不足|工具异常|信息查询)(?!\s*[（(]\s*初步)/);
+  return match ? match[1]! : null;
+}
+
+/** 「存为评测题」按钮可见性：完成的 assistant 终稿、非协查结果、含五词判定锚点。 */
+export function isSavableFinalMessage(message: { role: string; status: string; content: string }): boolean {
+  return message.role === 'assistant'
+    && message.status === 'completed'
+    && !message.content.startsWith('【服务端协查结果】')
+    && parseFinalVerdict(message.content) !== null;
+}
+
+/**
+ * trace 提取失败提示分类：零成功步骤（含无 trace 记录）时导出上传同样为空，
+ * 不得把用户支去干无效的事；网络/其他错误才是「拉取失败」。
+ */
+export function traceNoteForExtractError(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.includes('没有成功的工具调用步骤')
+    ? '无成功工具步骤，trace 留空（gold.trace 可空，不影响保存）'
+    : 'trace 拉取失败，可之后从 AI 调试面板导出上传';
+}

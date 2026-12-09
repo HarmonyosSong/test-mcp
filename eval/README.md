@@ -8,6 +8,7 @@
 - run 记录与报告：`eval/reports/runs.json` + `eval/reports/<runId>.json`（Web 触发的 run 按 runId 落盘不覆盖；CLI `make agent-eval` 仍写 latest.json）。
 - API：`/api/eval-lab/datasets*`（题目 CRUD）、`/api/eval-lab/runs*`（触发/查询/取消）、`/api/eval-lab/badcases`（归档「失败/模糊」会话清单）。
 - **badcase 导入**（2026-12-04）：评测集区块「导入 badcase」列出归档反馈为失败/模糊的会话（知音楼拼装文本自动提取【当前提问】），点导入预填编辑表单（题 id 自动建议 `badcase-<日期>-<会话短码>`、gold.root_cause 占位待补、trace 自动从该会话 AI 调试记录提取）；确认保存即写回题库。
+- **会话内「存为评测题」**（2026-12-08）：会话终稿消息旁按钮（五类判定终稿可见，含信息查询；独立于归档条），就地弹层预填 question=用户原话（不截断）/root_cause=终稿全文/verdict/scope=会话绑定/trace=AI 调试记录自动提取，目标文件可选（默认 seed.yaml），人工确认保存即写回题库并立即参评。跨文件重复 id 由 `upsertCase` 拦截（409 指明冲突文件，防炸全量评测）。
 
 ## promptfoo 集成事实（2026-12-04 smoke 钉死）
 
