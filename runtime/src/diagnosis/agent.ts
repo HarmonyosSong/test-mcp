@@ -24,7 +24,8 @@ import {
 } from "./context-eviction.js";
 import { recordRoundThinking } from "../observability/conversation-span-file-exporter.js";
 import { hasActionablePriorConsultation, validateFinalAnswer, type VerdictMarker } from "./final-answer-validator.js";
-import { bindingHistoryOf } from "./source-binding.js";
+import { bindingHistoryOf, inheritPlatformScope } from "./source-binding.js";
+import { extractCurrentQuestion } from "../channels/yach/history.js";
 import { remoteLogAvailabilityNotice } from "./remote-log-prompt.js";
 const MAX_TOOL_FAILURES = 40;
 const MAX_TOOL_CALLS = 120;
@@ -752,13 +753,19 @@ export class DiagnosisAgent {
         );
         // 协查跨轮异步：历史有在途/完成的协查时，本轮引述「进行中/已确认」是合法陈述。
         const hasPriorConsultation = hasActionablePriorConsultation(input.conversation.consultations ?? []);
+        // 校验 6/7 的 question：先剥群聊历史摘要只留当前提问（审计 #9，防他人平台词污染），
+        // 追问轮（本轮无平台词）继承最近一条含平台词的历史提问 scope（审计 #2）。
+        const currentQuestion = extractCurrentQuestion(input.content);
+        const priorUserTexts = input.conversation.messages
+          .filter((message) => message.role === "user")
+          .map((message) => extractCurrentQuestion(message.content));
+        const bindingQuestion = inheritPlatformScope(currentQuestion, priorUserTexts);
         const check = validateFinalAnswer(bufferedText, registry, {
           calledTools,
           logQueries,
           searchBothWithCloud,
           hasPriorConsultation,
-          // 校验 6/7：多端绑定完整性与「读不到源码」声称，吃本轮提问 + 绑定史（含校验重试轮）。
-          question: input.content,
+          question: bindingQuestion,
           bindingHistory: bindingHistoryOf(steps.values(), input.conversation),
         });
         if (check.ok || lastAttempt) {

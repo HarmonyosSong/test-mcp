@@ -46,3 +46,72 @@ test('mentionedPlatforms：三端/3端/多端/各端等集合词展开为全三�
   // 显式点名优先且不受集合词干扰
   assert.deepEqual([...mentionedPlatforms('鸿蒙和 iOS 两端')].sort(), ['harmony', 'ios']);
 });
+
+// ===== 审计修复 #3：集合词与显式词并集 + 词表扩充 =====
+
+test('mentionedPlatforms：「鸿蒙等多端」并集展开全三端（显式不吞集合词）', () => {
+  const all = ['android', 'harmony', 'ios'];
+  assert.deepEqual([...mentionedPlatforms('鸿蒙等多端的逻辑')].sort(), all);
+  assert.deepEqual([...mentionedPlatforms('iOS、安卓等各端入参差异')].sort(), all);
+});
+
+test('mentionedPlatforms：词表扩充——三个端/三平台/全平台/各平台/多平台/所有端/英文/繁体', () => {
+  const all = ['android', 'harmony', 'ios'];
+  for (const q of ['三个端的实现逻辑', '三平台对比', '全平台入参', '各平台差异', '多平台梳理', '所有端', '全部端', 'three platforms logic', 'all platforms']) {
+    assert.deepEqual([...mentionedPlatforms(q)].sort(), all, `q=${q}`);
+  }
+  assert.deepEqual([...mentionedPlatforms('鴻蒙和蘋果的差異')].sort(), ['harmony', 'ios']);
+});
+
+test('mentionedPlatforms：「两端/双端」与显式词混用仍不展开', () => {
+  assert.deepEqual([...mentionedPlatforms('鸿蒙和 iOS 两端')].sort(), ['harmony', 'ios']);
+  assert.equal(mentionedPlatforms('双端差异').size, 0);
+});
+
+// ===== 审计修复 #8：绑定史含 compare_sources + roundBound 区分本轮真绑 =====
+
+test('bindingHistoryOf：已挂载 compare_sources 计入可用绑定 bound/attempted', () => {
+  const history = bindingHistoryOf([], {
+    platform: 'harmony',
+    workspace_path: '/snapshots/harmony',
+    compare_sources: {
+      ios: { platform: 'ios' } as never,
+      android: { platform: 'android' } as never,
+    },
+  });
+  assert.deepEqual([...history.bound].sort(), ['android', 'harmony', 'ios']);
+  assert.deepEqual([...history.attempted].sort(), ['android', 'harmony', 'ios']);
+  // 本轮没调 prepare_source → roundBound 为空（守卫不触发，避免多轮对比误打回）
+  assert.equal(history.roundBound.size, 0);
+});
+
+test('bindingHistoryOf：roundBound 只记本轮 prepare_source 真绑成功', () => {
+  const steps = [
+    { tool: 'prepare_source', arguments_summary: '{"platform":"harmony"}', result_summary: '{"status":"bound"}' },
+    { tool: 'prepare_source', arguments_summary: '{"platform":"android"}', result_summary: '{"status":"bound_compare"}' },
+  ];
+  const history = bindingHistoryOf(steps, { platform: 'harmony', workspace_path: '/x' });
+  assert.deepEqual([...history.roundBound].sort(), ['android', 'harmony']);
+  assert.deepEqual([...history.bound].sort(), ['android', 'harmony']);
+});
+
+// ===== 审计修复 #2：追问轮继承最近一条含平台词的用户消息 scope =====
+
+import { inheritPlatformScope } from '../src/diagnosis/source-binding.js';
+
+test('inheritPlatformScope：本轮无平台词的追问继承最近含平台词的历史提问', () => {
+  // 最近一条是「三端」→ 继承全三端
+  assert.deepEqual([...mentionedPlatforms(inheritPlatformScope('继续', ['帮我梳理三端跨续报的逻辑']))].sort(), ['android', 'harmony', 'ios']);
+  // 最近一条含平台词优先：harmony 比更早的三端更近 → 继承 harmony
+  assert.deepEqual([...mentionedPlatforms(inheritPlatformScope('那另一端呢', ['三端逻辑', '鸿蒙端怎么实现']))].sort(), ['harmony']);
+});
+
+test('inheritPlatformScope：本轮已含平台词则用自己的 scope，不继承', () => {
+  const prior = ['三端跨报逻辑'];
+  assert.deepEqual([...mentionedPlatforms(inheritPlatformScope('只看鸿蒙端', prior))].sort(), ['harmony']);
+});
+
+test('inheritPlatformScope：无历史平台词时原样返回', () => {
+  assert.equal(inheritPlatformScope('继续', ['查学员信息', '你好']), '继续');
+  assert.equal(inheritPlatformScope('三端逻辑', []), '三端逻辑');
+});

@@ -289,12 +289,12 @@ test('多端问题漏绑「从未尝试」的端 → 打回；补绑后放行', 
   const text = `判定：已定位\n三端入参给法一致，见 ${id}。`;
   const question = '鸿蒙、iOS、安卓三端 userinfo 接口 talModifyTime 入参怎么给';
   // 复刻 2026-12-07 评测 three_0001 死因：只绑两端就收尾
-  const partial: BindingHistory = { attempted: new Set(['harmony', 'ios']), bound: new Set(['harmony', 'ios']) };
+  const partial: BindingHistory = { attempted: new Set(['harmony', 'ios']), bound: new Set(['harmony', 'ios']), roundBound: new Set(['harmony', 'ios']) };
   const check = validateFinalAnswer(text, registry, { question, bindingHistory: partial });
   assert.equal(check.ok, false);
   if (!check.ok) assert.match(check.feedback, /安卓|android/);
 
-  const full: BindingHistory = { attempted: new Set(['harmony', 'ios', 'android']), bound: new Set(['harmony', 'ios', 'android']) };
+  const full: BindingHistory = { attempted: new Set(['harmony', 'ios', 'android']), bound: new Set(['harmony', 'ios', 'android']), roundBound: new Set(['harmony', 'ios', 'android']) };
   assert.equal(validateFinalAnswer(text, registry, { question, bindingHistory: full }).ok, true);
 });
 
@@ -302,7 +302,7 @@ test('多端问题缺端但已尝试绑定失败（如实缺口）→ 放行', (
   const { registry, id } = registryWithObservation();
   const text = `判定：可能定位\n鸿蒙与 iOS 入参一致（${id}）；安卓快照未登记该版本，缺口已说明。`;
   const question = '鸿蒙 iOS 安卓三端入参怎么给';
-  const history: BindingHistory = { attempted: new Set(['harmony', 'ios', 'android']), bound: new Set(['harmony', 'ios']) };
+  const history: BindingHistory = { attempted: new Set(['harmony', 'ios', 'android']), bound: new Set(['harmony', 'ios']), roundBound: new Set(['harmony', 'ios']) };
   assert.equal(validateFinalAnswer(text, registry, { question, bindingHistory: history }).ok, true);
 });
 
@@ -310,20 +310,20 @@ test('绑定完整性只在已绑过至少一端时启用：纯日志/知识定�
   const { registry, id } = registryWithObservation();
   const text = `判定：已定位\n三端共同的服务端配置问题，见 ${id}。`;
   const question = '鸿蒙 iOS 安卓三端都打不开页面';
-  const none: BindingHistory = { attempted: new Set(), bound: new Set() };
+  const none: BindingHistory = { attempted: new Set(), bound: new Set(), roundBound: new Set([]) };
   assert.equal(validateFinalAnswer(text, registry, { question, bindingHistory: none }).ok, true);
 });
 
 test('单端问题不启用多端绑定校验；查学员信息未绑源码自然豁免', () => {
   const { registry, id } = registryWithObservation();
-  const singleBound: BindingHistory = { attempted: new Set(['harmony']), bound: new Set(['harmony']) };
+  const singleBound: BindingHistory = { attempted: new Set(['harmony']), bound: new Set(['harmony']), roundBound: new Set(['harmony']) };
   assert.equal(
     validateFinalAnswer(`判定：已定位\n鸿蒙端问题见 ${id}。`, registry, { question: '鸿蒙端闪退', bindingHistory: singleBound }).ok,
     true,
   );
   // 查学员信息：多端提及只是背景，未绑源码（bound=0）→ 守卫豁免，不打回。
   const lookup = '判定：信息查询\n学员信息如下。';
-  const none: BindingHistory = { attempted: new Set(), bound: new Set() };
+  const none: BindingHistory = { attempted: new Set(), bound: new Set(), roundBound: new Set([]) };
   assert.equal(
     validateFinalAnswer(lookup, registry, { question: '学员在鸿蒙和 iOS 都有设备，查一下', bindingHistory: none }).ok,
     true,
@@ -334,12 +334,12 @@ test('谎称「绑定成功端的源码读不到」→ 打回；该端未绑成�
   const { registry, id } = registryWithObservation();
   // 复刻 2026-12-07 评测幻觉：iOS 快照 bound_compare 成功却声称读不到
   const text = `判定：证据不足\niOS 端源码快照不全，无法读取实现，另见 ${id}。`;
-  const bound: BindingHistory = { attempted: new Set(['ios']), bound: new Set(['ios']) };
+  const bound: BindingHistory = { attempted: new Set(['ios']), bound: new Set(['ios']), roundBound: new Set(['ios']) };
   const check = validateFinalAnswer(text, registry, { question: 'iOS 入参怎么给', bindingHistory: bound });
   assert.equal(check.ok, false);
   if (!check.ok) assert.match(check.feedback, /iOS/);
 
-  const unbound: BindingHistory = { attempted: new Set(['ios']), bound: new Set() };
+  const unbound: BindingHistory = { attempted: new Set(['ios']), bound: new Set(), roundBound: new Set([]) };
   assert.equal(validateFinalAnswer(text, registry, { question: 'iOS 入参怎么给', bindingHistory: unbound }).ok, true);
 });
 
@@ -348,7 +348,7 @@ test('信息查询判定的多端逻辑查询漏绑同样打回（绑定完整�
   // 复刻 conv-f83a287019：三端逻辑梳理，绑 harmony+android，ios 从未尝试，判定信息查询
   const text = `判定：信息查询\n三端跨报逻辑梳理（${id}）。iOS 端未绑定，三端里只能给两端。`;
   const question = '帮我梳理一下详细三端跨续报的逻辑，鸿蒙 iOS 安卓';
-  const history: BindingHistory = { attempted: new Set(['harmony', 'android']), bound: new Set(['harmony', 'android']) };
+  const history: BindingHistory = { attempted: new Set(['harmony', 'android']), bound: new Set(['harmony', 'android']), roundBound: new Set(['harmony', 'android']) };
   const check = validateFinalAnswer(text, registry, { question, bindingHistory: history });
   assert.equal(check.ok, false);
   if (!check.ok) assert.match(check.feedback, /iOS/);
@@ -358,7 +358,7 @@ test('查学员信息（信息查询判定、未绑源码）不触发绑定完�
   const { registry } = registryWithObservation();
   const text = '判定：信息查询\n学员信息如下。';
   const question = '学员在鸿蒙和 iOS 都有设备，查一下';
-  const none: BindingHistory = { attempted: new Set(), bound: new Set() };
+  const none: BindingHistory = { attempted: new Set(), bound: new Set(), roundBound: new Set([]) };
   assert.equal(validateFinalAnswer(text, registry, { question, bindingHistory: none }).ok, true);
 });
 
@@ -366,8 +366,51 @@ test('「三端」不点名的多端查询漏绑同样打回（复刻 conv-2937f
   const { registry, id } = registryWithObservation();
   const text = `判定：信息查询\n三端跨报逻辑差异文档（${id}）。`;
   const question = '帮我梳理一下详细三端跨续报的逻辑，期间调用什么接口 如何处理路由 不同业务报名入参数等，整理一个差异文档';
-  const history: BindingHistory = { attempted: new Set(['harmony', 'android']), bound: new Set(['harmony', 'android']) };
+  const history: BindingHistory = { attempted: new Set(['harmony', 'android']), bound: new Set(['harmony', 'android']), roundBound: new Set(['harmony', 'android']) };
   const check = validateFinalAnswer(text, registry, { question, bindingHistory: history });
   assert.equal(check.ok, false);
   if (!check.ok) assert.match(check.feedback, /iOS/);
+});
+
+test('审计#1：工具异常判定不再是逃生门——本轮真绑过仍校验漏绑', () => {
+  const { registry, id } = registryWithObservation();
+  const text = `判定：工具异常\n三端逻辑（${id}），iOS 未绑定。`;
+  const question = '三端跨报逻辑梳理';
+  const history: BindingHistory = { attempted: new Set(['harmony', 'android']), bound: new Set(['harmony', 'android']), roundBound: new Set(['harmony', 'android']) };
+  const check = validateFinalAnswer(text, registry, { question, bindingHistory: history });
+  assert.equal(check.ok, false);
+  if (!check.ok) assert.match(check.feedback, /iOS/);
+});
+
+test('审计#8：多轮对比已挂载对照端、本轮零 prepare_source → 不误打回', () => {
+  const { registry, id } = registryWithObservation();
+  const text = `判定：已定位\n三端差异（${id}）。`;
+  const question = '再对比下三端差异';
+  // 本轮没调 prepare_source（roundBound 空），但三端都已挂载可用
+  const history: BindingHistory = {
+    attempted: new Set(['harmony', 'android', 'ios']),
+    bound: new Set(['harmony', 'android', 'ios']),
+    roundBound: new Set(),
+  };
+  assert.equal(validateFinalAnswer(text, registry, { question, bindingHistory: history }).ok, true);
+});
+
+test('审计#8：纯日志多端提问、仅历史主绑定（本轮零绑定）→ 不误打回', () => {
+  const { registry, id } = registryWithObservation();
+  const text = `判定：已定位\n三端共同的服务端配置问题（${id}）。`;
+  const question = '三端是不是同一个服务端配置问题';
+  const history: BindingHistory = { attempted: new Set(['harmony']), bound: new Set(['harmony']), roundBound: new Set() };
+  assert.equal(validateFinalAnswer(text, registry, { question, bindingHistory: history }).ok, true);
+});
+
+test('审计#8：本轮重绑一端+已挂载其余两端 → 可用绑定齐全不误打回', () => {
+  const { registry, id } = registryWithObservation();
+  const text = `判定：已定位\n三端差异（${id}）。`;
+  const question = '三端差异';
+  const history: BindingHistory = {
+    attempted: new Set(['harmony', 'android', 'ios']),
+    bound: new Set(['harmony', 'android', 'ios']),
+    roundBound: new Set(['harmony']),
+  };
+  assert.equal(validateFinalAnswer(text, registry, { question, bindingHistory: history }).ok, true);
 });

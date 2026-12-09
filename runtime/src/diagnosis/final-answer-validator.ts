@@ -202,15 +202,14 @@ export function validateFinalAnswer(
 
   // 校验 6/7（源码绑定类）只对排查判定启用：信息查询/工具异常不涉源码绑定。
   const bindingHistory = context.bindingHistory;
-  // 绑定完整性是结构性校验，不由判定词 gating：信息查询判定也可能是绑源码的多端逻辑查询
-  // （conv-f83a287019：三端梳理用「信息查询」收尾却漏绑 iOS）。查学员信息不绑源码，
-  // 由下方 bound.size>=1 守卫自然豁免；工具异常判定绑定可能已失败，跳过。
-  if (bindingHistory && verdict !== 'tool_error') {
+  // 绑定完整性是结构性校验，不由判定词 gating（审计 #1：tool_error 曾是无条件逃生门）。
+  // 守卫只认「本轮 prepare_source 真绑成功」（roundBound）：历史可用/已挂载对照端不点亮守卫，
+  // 避免多轮对比直接读码、纯日志多端提问被误打回（审计 #8）；绑定真失败时 roundBound=0 自然豁免。
+  if (bindingHistory) {
     // 6. 多端题漏绑「从未尝试」的端 → 打回。尝试过但失败的放行（agent 已如实承担缺口，
-    //    打回也绑不上）；只在已绑过至少一端时启用——agent 自主判断需要源码才绑，
-    //    纯日志/知识定位的多端问题（如三端共同的服务端故障）不该被强制绑源码。
+    //    打回也绑不上）；可用绑定（bound）含已挂载对照端，多轮对比直接读码不算漏绑。
     const mentioned = context.question ? mentionedPlatforms(context.question) : new Set<Platform>();
-    if (mentioned.size >= 2 && bindingHistory.bound.size >= 1) {
+    if (mentioned.size >= 2 && bindingHistory.roundBound.size >= 1) {
       const neverTried = [...mentioned].filter(
         (platform) => !bindingHistory.bound.has(platform) && !bindingHistory.attempted.has(platform),
       );
