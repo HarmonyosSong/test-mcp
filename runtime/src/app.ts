@@ -460,6 +460,8 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
     // 评测实验室：题库 CRUD（写回 eval/datasets/*.yaml）+ 评测 run 管理 + badcase 导入（会话数据来自 ProductStore）。
     const evalLabModule = createEvalLabModule({
       config,
+      // 镜像内置题库播种层：生产持久卷随容器重建为空时自动恢复题库；缺省空 = 不播种（本地行为零变化）。
+      seedDir: config.evalSeedDir || undefined,
       listConversationData: () => store.listConversationData(),
     });
     app.route(EVAL_LAB_API_MOUNT, evalLabModule.routes);

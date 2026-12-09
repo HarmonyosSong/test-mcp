@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
 import { createEvalLabModule } from '../src/eval-lab/index.js';
-import type { RuntimeConfig } from '../src/config.js';
+import { loadRuntimeConfig, type RuntimeConfig } from '../src/config.js';
+import { api, createTestRuntime, testRuntimeEnv } from './auth-helpers.js';
 
 /**
  * eval-lab 题库播种（Task 3）：生产持久卷随容器重建为空时，从镜像内置播种层恢复题库。
@@ -142,6 +144,87 @@ test('只拷顶层题库文件：.txt 与子目录（含其中 YAML）不进入 
     assert.deepEqual(names, ['a.yaml', 'b.yml']);
     assert.ok(!names.includes('readme.txt'), '非题库文件不得被拷');
     assert.ok(!names.includes('nested'), '子目录不得被拷（播种层与题库目录同为扁平布局）');
+  } finally {
+    await rm(parent, { recursive: true, force: true });
+  }
+});
+
+/**
+ * 播种接线（Task 12）：config 映射 HARMONY_AGENT_EVAL_SEED_DIR + 生产入口 app.ts 传 seedDir。
+ * T3 播种逻辑本体零改动，这里只验证接线：空卷首启自动播种；缺省空 = 本地行为零变化。
+ */
+
+test('config：HARMONY_AGENT_EVAL_SEED_DIR 映射 evalSeedDir，缺省空字符串', () => {
+  const dataDir = join(tmpdir(), 'eval-seed-dir-config');
+  const configured = loadRuntimeConfig(
+    testRuntimeEnv(dataDir, { HARMONY_AGENT_EVAL_SEED_DIR: '/opt/eval/datasets-seed' }),
+  );
+  assert.equal(configured.evalSeedDir, '/opt/eval/datasets-seed');
+  const unset = loadRuntimeConfig(testRuntimeEnv(dataDir));
+  assert.equal(unset.evalSeedDir, '');
+});
+
+/** createTestRuntime 所需的最小项目根骨架（与 serve-web 测试同款）。 */
+async function makeProjectRoot(parent: string): Promise<string> {
+  const projectRoot = join(parent, 'root');
+  await mkdir(join(projectRoot, 'skills'), { recursive: true });
+  await mkdir(join(projectRoot, 'mcp_server'), { recursive: true });
+  await mkdir(join(projectRoot, 'runtime/contracts'), { recursive: true });
+  await writeFile(
+    join(projectRoot, 'runtime/contracts/server-signals.yaml'),
+    'version: 1\nserviceNames: []\napiPrefixes: []\nerrorCodePatterns: []\n',
+  );
+  return projectRoot;
+}
+
+test('app 接线：配置 HARMONY_AGENT_EVAL_SEED_DIR 后空卷首启自动播种，API 可读', async () => {
+  const parent = await mkdtemp(join(tmpdir(), 'eval-seed-wiring-'));
+  try {
+    const projectRoot = await makeProjectRoot(parent);
+    const seedDir = await makeSeedDir(parent);
+    const runtime = await createTestRuntime(join(parent, 'data'), {
+      HARMONY_MASTRA_PROJECT_ROOT: projectRoot,
+      HARMONY_AGENT_EVAL_SEED_DIR: seedDir,
+      EVAL_SERVICE_TOKEN: 'seed-wiring-token',
+    });
+    try {
+      // app.ts 不覆盖 datasetsDir：播种落在 projectRoot/eval/datasets（与生产卷化软链布局一致）
+      const datasetsDir = join(projectRoot, 'eval', 'datasets');
+      assert.deepEqual((await readdir(datasetsDir)).sort(), ['a.yaml', 'b.yml']);
+      assert.equal(await readFile(join(datasetsDir, 'a.yaml'), 'utf8'), YAML_A);
+      // 播种结果经生产路由可读（服务令牌 Bearer 直连）
+      const listed = await runtime.app.request(`http://testserver${api('/eval-lab/datasets')}`, {
+        headers: { Authorization: 'Bearer seed-wiring-token' },
+      });
+      assert.equal(listed.status, 200);
+      const body = (await listed.json()) as { datasets: Array<{ file: string }> };
+      assert.deepEqual(body.datasets.map((entry) => entry.file), ['a.yaml', 'b.yml']);
+    } finally {
+      await runtime.mastra.getStorage()?.close();
+      await runtime.store.close();
+    }
+  } finally {
+    await rm(parent, { recursive: true, force: true });
+  }
+});
+
+test('app 接线：未配置 seedDir 行为如旧（不播种、不建目录）', async () => {
+  const parent = await mkdtemp(join(tmpdir(), 'eval-seed-wiring-off-'));
+  try {
+    const projectRoot = await makeProjectRoot(parent);
+    // 即便磁盘上存在一份播种层目录，未配置 env 也不得被引用
+    await makeSeedDir(parent);
+    const runtime = await createTestRuntime(join(parent, 'data'), {
+      HARMONY_MASTRA_PROJECT_ROOT: projectRoot,
+    });
+    try {
+      const datasetsDir = join(projectRoot, 'eval', 'datasets');
+      // 缺省空 = 不播种：目录不存在或保持为空（与接线前行为一致）
+      if (existsSync(datasetsDir)) assert.deepEqual(await readdir(datasetsDir), []);
+    } finally {
+      await runtime.mastra.getStorage()?.close();
+      await runtime.store.close();
+    }
   } finally {
     await rm(parent, { recursive: true, force: true });
   }

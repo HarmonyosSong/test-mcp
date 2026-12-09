@@ -33,9 +33,9 @@
 | 项 | 说明 |
 | --- | --- |
 | `eval/` 源码 | 评测管线（`src/generate-tests.ts`、`promptfoo-provider.mjs/.ts`、`promptfooconfig.yaml`、断言 js）随镜像 |
-| `eval/node_modules` | 含 promptfoo、tsx、zod、yaml、dotenv（`eval/package.json` 全量依赖）；线上 run 由 runtime spawn 子进程跑同一 CLI 管线 |
+| `eval/node_modules` | 含 devDependencies 全量安装（promptfoo/tsx 在 devDependencies，勿用 `--omit=dev`）；线上 run 由 runtime spawn 子进程跑同一 CLI 管线 |
 | 卷化软链 | 镜像内 `eval/datasets` 与 `eval/reports` 软链到数据根卷（如 `/data/troubleshoot-odyssey/eval/datasets`、`/data/troubleshoot-odyssey/eval/reports`，实际路径以平台挂卷为准）。评测管线路径锚定代码位置，**不要用配置覆盖 evalDir/datasetsDir**（会分裂单副本）。题库、`reports/runs.json`、`reports/<runId>.json` 全部落卷，容器重建不丢 |
-| 题库播种层目录 | 镜像内置一份题库 YAML 播种层（如 `eval/datasets-seed/`），供持久卷为空时恢复。播种机制已实现：`createEvalLabModule` 的 `seedDir` 选项，**仅空目录（含不存在）触发**，非空一律不动；只拷顶层 `.yaml/.yml`。**注意：当前生产入口 `runtime/src/app.ts` 尚未传 `seedDir`，空目录播种不会自动触发**——首部署前二选一：(a) app.ts 接线一行传 `seedDir` 指向镜像播种层；(b) 入口脚本/人工在卷空时把播种层 YAML 拷入卷。见 §2.3 确认项 |
+| 题库播种层目录 | 镜像内置一份题库 YAML 播种层（如 `eval/datasets-seed/`），供持久卷为空时恢复。**配置 `HARMONY_AGENT_EVAL_SEED_DIR` 指向镜像播种层**（生产入口 app.ts 已接线，经 `createEvalLabModule` 的 `seedDir` 选项生效）：空卷首启自动播种，**仅空目录（含不存在）触发**，非空一律不动；只拷顶层 `.yaml/.yml`。见 §2.3 确认项 |
 | mcp_server 运行环境 | 确认镜像含 uv/Python（知识 MCP 依赖；评测 preflight 会检查 `mcp_server` 与知识库目录在位） |
 
 ### 2.2 生产 `.env-prd` 追加项
@@ -47,6 +47,10 @@ EVAL_SERVICE_TOKEN=<随机长令牌>
 
 # 评测 preflight 生产口径：追加「镜像内容非空、jadx 在位」检查，缺项显式报「生产能力缺项」
 EVAL_PRODUCTION_PREFLIGHT=1
+
+# 题库播种层：指向镜像内置播种目录（如 /app/eval/datasets-seed，实际路径以镜像布局为准）
+# 空卷首启自动恢复题库，非空一律不动；空 = 不播种
+HARMONY_AGENT_EVAL_SEED_DIR=<镜像播种层绝对路径>
 ```
 
 无需配置的项：
@@ -59,7 +63,7 @@ EVAL_PRODUCTION_PREFLIGHT=1
 1. **数据根卷容量**：题库 + 报告 + 快照/镜像同卷，确认容量与告警。
 2. **生产实际域名/证书**：本地 eval-mcp 的 `EVAL_REMOTE_BASE_URL` 用 origin + appPrefix（如 `https://<生产域名>/xesapp-agent`），HTTPS 证书有效。
 3. **mcp_server 运行环境**：镜像内 uv/Python 可用（知识 MCP）。
-4. **播种接线**：§2.1 的 `seedDir` 缺口二选一落实；否则卷重建后题库为空、评测无题可跑。
+4. **播种接线**：配置 `HARMONY_AGENT_EVAL_SEED_DIR` 指向镜像播种层（§2.1/§2.2，入口已接线）；否则卷重建后题库为空、评测无题可跑。
 5. **首部署观察一次孤儿对账日志**（T6 遗留观察项）：Linux `/proc` starttime 读取未在 darwin 端到端验证。容器首次部署后重启一次服务，确认 `runs.json` 中 running 记录被记 `interrupted`（error=「服务重启对账：run 被中断」），且**没有误杀**生产进程组（PID 身份守卫：记录与当前 starttime 都可得且一致才补杀；不一致说明 PID 已复用，绝不杀）。
 6. **诊断能力在位**：mirror 目录非空、jadx 可用（`EVAL_PRODUCTION_PREFLIGHT=1` 会在每次 run 的 provider 首遍 preflight 显式验证，缺项报错不静默）。
 
@@ -121,6 +125,8 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json
 ### 5.2 Claude Code mcp.json 接法（stdio）
 
 源码直跑（仓库根有 tsx 依赖时）：
+
+> 注：`node --import tsx` 从进程 cwd 解析 tsx——Claude Code 启动 cwd 须为仓库根，否则改用绝对路径 tsx 或下方 build 方式。
 
 ```json
 {
@@ -224,7 +230,7 @@ sync_pull(targetDir=eval/datasets)
 
 ## 7. 已知边界与遗留项
 
-- **播种接线缺口**：`seedDir` 选项已实现并有测试，但生产入口 app.ts 未传值（见 §2.1/§2.3），首部署前必须落实。
+- **播种接线（已完成）**：生产入口 app.ts 已接线，经 `HARMONY_AGENT_EVAL_SEED_DIR` 传 `seedDir`（见 §2.1/§2.2），部署时配置该变量指向镜像播种层即可。
 - **镜像格式噪声**：sync_pull 为 yaml 重序列化语义副本，审计 diff 含格式差异；如需逐字节审计可后续加原始字节端点。
 - **清单截断口径**：`badcases_list`/网页清单的 question 是 500 字符展示值；导入建题必须走 `badcase_fetch` 详情（全文不截断）。
 - **配额共用**：评测与生产流量共用模型网关配额；单 run 互斥沿用，长 run 期间 GC 推迟带来快照配额压力（已拍板接受）。
