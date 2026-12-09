@@ -20,6 +20,12 @@ export function mentionedPlatforms(text: string): Set<Platform> {
   for (const { platform, pattern } of PLATFORM_WORDS) {
     if (pattern.test(text)) found.add(platform);
   }
+  // 集合词兜底（conv-2937fb9153：「三端跨续报逻辑」不点名，漏绑校验曾被绕过）：
+  // 未显式点名任何端时，「三端/3端/多端/各端/全端」指全部三端（产品只有三个客户端）。
+  // 「两端/双端」不点名无法确定是哪两端，不展开；显式点名优先（更具体）。
+  if (found.size === 0 && /三端|3端|多端|各端|全端/.test(text)) {
+    return new Set<Platform>(['harmony', 'android', 'ios']);
+  }
   return found;
 }
 

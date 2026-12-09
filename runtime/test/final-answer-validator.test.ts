@@ -361,3 +361,13 @@ test('查学员信息（信息查询判定、未绑源码）不触发绑定完�
   const none: BindingHistory = { attempted: new Set(), bound: new Set() };
   assert.equal(validateFinalAnswer(text, registry, { question, bindingHistory: none }).ok, true);
 });
+
+test('「三端」不点名的多端查询漏绑同样打回（复刻 conv-2937fb9153）', () => {
+  const { registry, id } = registryWithObservation();
+  const text = `判定：信息查询\n三端跨报逻辑差异文档（${id}）。`;
+  const question = '帮我梳理一下详细三端跨续报的逻辑，期间调用什么接口 如何处理路由 不同业务报名入参数等，整理一个差异文档';
+  const history: BindingHistory = { attempted: new Set(['harmony', 'android']), bound: new Set(['harmony', 'android']) };
+  const check = validateFinalAnswer(text, registry, { question, bindingHistory: history });
+  assert.equal(check.ok, false);
+  if (!check.ok) assert.match(check.feedback, /iOS/);
+});

@@ -34,3 +34,15 @@ test('bindingHistoryOf：文本解析路径（args 无 platform）由会话主�
   // 会话无绑定时文本路径不算成功
   assert.equal(bindingHistoryOf(steps, { platform: null, workspace_path: null }).bound.size, 0);
 });
+
+test('mentionedPlatforms：三端/3端/多端/各端等集合词展开为全三端（不点名也算提及）', () => {
+  const all = ['android', 'harmony', 'ios'];
+  assert.deepEqual([...mentionedPlatforms('帮我梳理一下详细三端跨续报的逻辑')].sort(), all);
+  assert.deepEqual([...mentionedPlatforms('3端入参怎么给')].sort(), all);
+  assert.deepEqual([...mentionedPlatforms('多端对比一下实现')].sort(), all);
+  assert.deepEqual([...mentionedPlatforms('各端的报名入参差异')].sort(), all);
+  // 两端/双端不点名无法确定是哪两端，不展开
+  assert.equal(mentionedPlatforms('两端实现有什么差异').size, 0);
+  // 显式点名优先且不受集合词干扰
+  assert.deepEqual([...mentionedPlatforms('鸿蒙和 iOS 两端')].sort(), ['harmony', 'ios']);
+});
