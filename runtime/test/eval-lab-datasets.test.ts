@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -332,5 +333,167 @@ test('目录不存在时 POST 建题 201：跨文件查重容忍目录缺失（m
     assert.equal(created.status, 201);
   } finally {
     await rm(parent, { recursive: true, force: true });
+  }
+});
+
+/** 文件原始字节 sha256 hex（ETag 期望值，独立于实现计算）。 */
+async function fileSha256(path: string): Promise<string> {
+  return createHash('sha256').update(await readFile(path)).digest('hex');
+}
+
+test('GET cases 响应 ETag = 文件原始字节 sha256（带引号）；写后变化；文件不存在 404 且无 ETag', async () => {
+  const { dir, routes } = await setup();
+  try {
+    const listed = await routes.request('/datasets/seed.yaml/cases');
+    assert.equal(listed.status, 200);
+    const expected = await fileSha256(join(dir, 'seed.yaml'));
+    assert.equal(listed.headers.get('ETag'), `"${expected}"`);
+
+    // 写操作后文件字节变化 → ETag 必须跟着变（乐观锁的基础）
+    const created = await routes.request('/datasets/seed.yaml/cases', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(CASE_A),
+    });
+    assert.equal(created.status, 201);
+    const after = await routes.request('/datasets/seed.yaml/cases');
+    const expectedAfter = await fileSha256(join(dir, 'seed.yaml'));
+    assert.notEqual(expectedAfter, expected);
+    assert.equal(after.headers.get('ETag'), `"${expectedAfter}"`);
+
+    // 文件不存在：GET 现行为 404 不变，不带 ETag
+    const missing = await routes.request('/datasets/no-such.yaml/cases');
+    assert.equal(missing.status, 404);
+    assert.equal(missing.headers.get('ETag'), null);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('PUT 带正确 If-Match → 200；带过期 If-Match → 409 精确文案且文件逐字节不变', async () => {
+  const { dir, routes } = await setup();
+  try {
+    const created = await routes.request('/datasets/seed.yaml/cases', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(CASE_A),
+    });
+    assert.equal(created.status, 201);
+    const etag1 = (await routes.request('/datasets/seed.yaml/cases')).headers.get('ETag')!;
+    assert.ok(etag1, 'GET 应返回 ETag');
+
+    // 正确 If-Match → 200，改动落盘
+    const ok = await routes.request('/datasets/seed.yaml/cases/case-a', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', 'If-Match': etag1 },
+      body: JSON.stringify({ ...CASE_A, gold: { ...CASE_A.gold, verdict: '可能定位' } }),
+    });
+    assert.equal(ok.status, 200);
+    const afterOk = await (await routes.request('/datasets/seed.yaml/cases')).json() as { cases: Array<typeof CASE_A> };
+    assert.equal(afterOk.cases.find((item) => item.id === 'case-a')!.gold.verdict, '可能定位');
+
+    // 过期 If-Match（etag1 已被上一步写操作作废）→ 409 精确文案，文件逐字节不变
+    const etag2 = (await routes.request('/datasets/seed.yaml/cases')).headers.get('ETag')!;
+    assert.notEqual(etag2, etag1);
+    const before = await readFile(join(dir, 'seed.yaml'), 'utf8');
+    const stale = await routes.request('/datasets/seed.yaml/cases/case-a', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', 'If-Match': etag1 },
+      body: JSON.stringify({ ...CASE_A, question: '过期端试图覆盖' }),
+    });
+    assert.equal(stale.status, 409);
+    assert.deepEqual(await stale.json(), { error: '题目已被他人修改，请重取再改' });
+    assert.equal(await readFile(join(dir, 'seed.yaml'), 'utf8'), before, '409 后文件必须逐字节不变');
+
+    // 重取（etag2）再改 → 200（冲突可恢复）
+    const retry = await routes.request('/datasets/seed.yaml/cases/case-a', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', 'If-Match': etag2 },
+      body: JSON.stringify({ ...CASE_A, question: '重取后再改' }),
+    });
+    assert.equal(retry.status, 200);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('DELETE 带过期 If-Match → 409 精确文案且文件不变；带正确 If-Match → 200', async () => {
+  const { dir, routes } = await setup();
+  try {
+    const created = await routes.request('/datasets/seed.yaml/cases', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(CASE_A),
+    });
+    assert.equal(created.status, 201);
+    const etag1 = (await routes.request('/datasets/seed.yaml/cases')).headers.get('ETag')!;
+
+    // 另一端先改一笔（不带 If-Match，现行为），etag1 作废
+    const put = await routes.request('/datasets/seed.yaml/cases/case-a', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ...CASE_A, gold: { ...CASE_A.gold, verdict: '可能定位' } }),
+    });
+    assert.equal(put.status, 200);
+
+    const before = await readFile(join(dir, 'seed.yaml'), 'utf8');
+    const stale = await routes.request('/datasets/seed.yaml/cases/case-a', {
+      method: 'DELETE',
+      headers: { 'If-Match': etag1 },
+    });
+    assert.equal(stale.status, 409);
+    assert.deepEqual(await stale.json(), { error: '题目已被他人修改，请重取再改' });
+    assert.equal(await readFile(join(dir, 'seed.yaml'), 'utf8'), before, '409 后文件必须逐字节不变');
+
+    // 重取最新 ETag 再删 → 200，题目确实没了
+    const etag2 = (await routes.request('/datasets/seed.yaml/cases')).headers.get('ETag')!;
+    const ok = await routes.request('/datasets/seed.yaml/cases/case-a', {
+      method: 'DELETE',
+      headers: { 'If-Match': etag2 },
+    });
+    assert.equal(ok.status, 200);
+    const listed = await (await routes.request('/datasets/seed.yaml/cases')).json() as { cases: Array<{ id: string }> };
+    assert.ok(!listed.cases.some((item) => item.id === 'case-a'));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('If-Match 边界：文件不存在带 If-Match 的 PUT/DELETE → 409；路径穿越带 If-Match 仍 400；不带 If-Match 现行为不变', async () => {
+  const { dir, routes } = await setup();
+  try {
+    // 文件不存在：hash 为 null，与任何 If-Match 值都不匹配 → 409（而非误导性的 404/新建）
+    const putMissing = await routes.request('/datasets/no-such.yaml/cases/case-a', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', 'If-Match': '"deadbeef"' },
+      body: JSON.stringify(CASE_A),
+    });
+    assert.equal(putMissing.status, 409);
+    assert.deepEqual(await putMissing.json(), { error: '题目已被他人修改，请重取再改' });
+    const delMissing = await routes.request('/datasets/no-such.yaml/cases/case-a', {
+      method: 'DELETE',
+      headers: { 'If-Match': '"deadbeef"' },
+    });
+    assert.equal(delMissing.status, 409);
+
+    // 路径穿越：If-Match 检查不得先于文件名白名单读文件，仍 400
+    const traversal = await routes.request('/datasets/..%2F..%2F.env/cases/case-a', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', 'If-Match': '"deadbeef"' },
+      body: JSON.stringify(CASE_A),
+    });
+    assert.equal(traversal.status, 400);
+
+    // 不带 If-Match：PUT/DELETE 现行为（404 语义）完全不变
+    const putNoHeader = await routes.request('/datasets/no-such.yaml/cases/case-a', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(CASE_A),
+    });
+    assert.equal(putNoHeader.status, 404);
+    const delNoHeader = await routes.request('/datasets/no-such.yaml/cases/case-a', { method: 'DELETE' });
+    assert.equal(delNoHeader.status, 404);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
 });

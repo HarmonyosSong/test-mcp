@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -100,6 +101,22 @@ export async function readCases(dir: string, file: string): Promise<{ cases: Eva
     throw new EvalLabNotFoundError(`题库文件不存在：${file}`);
   }
   return parseEvalDataset(raw);
+}
+
+/**
+ * 原始文件字节 sha256 hex（ETag/If-Match 乐观锁的比对基准）；ENOENT → null。
+ * 文件名白名单在此再挡一道：If-Match 检查先于 upsert/delete 执行，不得被穿越路径借道读文件。
+ */
+export async function fileContentHash(dir: string, file: string): Promise<string | null> {
+  assertDatasetFileName(file);
+  let bytes: Buffer;
+  try {
+    bytes = await readFile(join(dir, file));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') return null;
+    throw error;
+  }
+  return createHash('sha256').update(bytes).digest('hex');
 }
 
 /**
