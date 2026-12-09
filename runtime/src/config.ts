@@ -132,7 +132,7 @@ export const runtimeConfigSchema = z.object({
   mastraObservabilityConsole: booleanFromEnvDefaultTrue,
   /** 0 = keep full observability text; positive = max chars per text field. */
   mastraObservabilityPreviewChars: z.coerce.number().int().min(0).max(2_000_000).default(0),
-  /** Opik 远程观测：设 OPIK_URL_OVERRIDE 即启用；可再显式 HARMONY_AGENT_OPIK_ENABLED=false 关掉。 */
+  /** Opik 远程观测（@mastra/otel-exporter）：设 OPIK_URL_OVERRIDE 即启用；可再显式 HARMONY_AGENT_OPIK_ENABLED=false 关掉。 */
   opikUrlOverride: z.string().default(''),
   opikProjectName: z.string().default('troubleshoot-odyssey'),
   opikApiKey: z.string().default(''),

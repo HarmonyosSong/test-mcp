@@ -6,9 +6,9 @@ import { Mastra } from '@mastra/core/mastra';
 import { BaseExporter, Observability, SensitiveDataFilter } from '@mastra/observability';
 import type { RuntimeConfig } from './config.js';
 import { ConversationSpanFileExporter, registerConversationEventSink } from './observability/conversation-span-file-exporter.js';
-import { OpikOtelExporter } from './observability/opik-otel-exporter.js';
+import { createOpikOtelExporter, OpikFlushingExporter } from './observability/opik-otel-exporter.js';
 
-let activeOpikExporter: OpikOtelExporter | null = null;
+let activeOpikExporter: OpikFlushingExporter | null = null;
 
 export async function flushOpikExporter(): Promise<void> {
   await activeOpikExporter?.flush();
@@ -31,12 +31,12 @@ function createObservability(config: RuntimeConfig): Observability {
   }
 
   if (config.opikEnabled) {
-    const opik = new OpikOtelExporter({
+    // Opik 与本地文件 exporter 并存；关闭 Opik 不影响本地观测。
+    const opik = createOpikOtelExporter({
       baseUrl: config.opikUrlOverride,
       projectName: config.opikProjectName,
       apiKey: config.opikApiKey,
       workspace: config.opikWorkspace,
-      serviceName: 'troubleshoot-odyssey',
     });
     activeOpikExporter = opik;
     exporters.push(opik);

@@ -1,13 +1,20 @@
+/**
+ * Opik 远程观测：官方 @mastra/otel-exporter（OTLP/HTTP JSON）。
+ * 仅负责推送到 Opik；本地会话文件观测仍由 ConversationSpanFileExporter 负责。
+ *
+ * 注意：上报发生在 Node 服务端 → Opik，不是浏览器请求，DevTools Network 里看不到。
+ */
 import { createHash } from 'node:crypto';
 
-import type { TracingEvent } from '@mastra/core/observability';
+import type { InitExporterOptions, TracingEvent } from '@mastra/core/observability';
 import { SpanType } from '@mastra/core/observability';
 import { BaseExporter } from '@mastra/observability';
+import { OtelExporter } from '@mastra/otel-exporter';
+import { ExportResultCode, type ExportResult } from '@opentelemetry/core';
+import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
+import type { ReadableSpan, SpanExporter } from '@opentelemetry/sdk-trace-base';
 
 import { integrationError, integrationInfo, integrationWarn } from './integration-log.js';
-
-const DEFAULT_PREVIEW_CHARS = 32_000;
-const FLUSH_TIMEOUT_MS = 15_000;
 
 export type OpikOtelExporterConfig = {
   /** 例如 https://host/eval-backend/api */
@@ -15,329 +22,233 @@ export type OpikOtelExporterConfig = {
   projectName: string;
   apiKey?: string;
   workspace?: string;
-  serviceName?: string;
-  /** input/output 截断；0 = 用默认 32k。 */
-  previewChars?: number;
-};
-
-type OtlpAnyValue =
-  | { stringValue: string }
-  | { intValue: string }
-  | { doubleValue: number }
-  | { boolValue: boolean };
-
-type OtlpAttribute = { key: string; value: OtlpAnyValue };
-
-type OtlpSpan = {
-  traceId: string;
-  spanId: string;
-  parentSpanId?: string;
-  name: string;
-  kind: number;
-  startTimeUnixNano: string;
-  endTimeUnixNano: string;
-  attributes: OtlpAttribute[];
-  status: { code: number; message?: string };
-};
-
-type BufferedSpan = {
-  id: string;
-  parentSpanId?: string;
-  name: string;
-  type: string;
-  startTime: Date | null;
-  endTime: Date | null;
-  input?: unknown;
-  output?: unknown;
-  error?: unknown;
-  attributes?: Record<string, unknown>;
-  metadata?: Record<string, unknown>;
 };
 
 function trimSlash(url: string): string {
   return url.replace(/\/+$/, '');
 }
 
-function tracesEndpoint(baseUrl: string): string {
+export function tracesEndpoint(baseUrl: string): string {
   return `${trimSlash(baseUrl)}/v1/private/otel/v1/traces`;
 }
 
-function toOtelTraceId(id: string): string {
-  if (/^[0-9a-f]{32}$/i.test(id)) return id.toLowerCase();
-  return createHash('sha256').update(`trace:${id}`).digest('hex').slice(0, 32);
-}
+const OPIK_TEXT_LIMIT = 32_000;
 
-function toOtelSpanId(id: string): string {
-  if (/^[0-9a-f]{16}$/i.test(id)) return id.toLowerCase();
-  return createHash('sha256').update(`span:${id}`).digest('hex').slice(0, 16);
-}
-
-function toNano(date: Date | null | undefined, fallback: Date): string {
-  const ms = (date ?? fallback).getTime();
-  return `${BigInt(ms) * 1_000_000n}`;
-}
-
-function preview(value: unknown, limit: number): string | undefined {
+function clipOpikText(value: unknown): string | undefined {
   if (value === undefined || value === null) return undefined;
   const text = typeof value === 'string' ? value : JSON.stringify(value);
   if (!text) return undefined;
-  return text.length <= limit ? text : `${text.slice(0, limit)}…`;
+  return text.length <= OPIK_TEXT_LIMIT ? text : `${text.slice(0, OPIK_TEXT_LIMIT)}…`;
 }
 
-function attrString(key: string, value: string): OtlpAttribute {
-  return { key, value: { stringValue: value } };
-}
-
-function mapSpanType(type: string): 'llm' | 'tool' | 'general' {
-  if (
-    type === SpanType.MODEL_GENERATION
-    || type === SpanType.MODEL_STEP
-    || type === SpanType.MODEL_INFERENCE
-    || type === SpanType.MODEL_CHUNK
-  ) {
-    return 'llm';
+function findAttrBySuffix(attrs: Record<string, unknown>, suffix: string): unknown {
+  for (const [key, value] of Object.entries(attrs)) {
+    if (key.endsWith(suffix) && value !== undefined && value !== null && value !== '') return value;
   }
-  if (type === SpanType.TOOL_CALL || type === SpanType.MCP_TOOL_CALL) return 'tool';
-  return 'general';
+  return undefined;
 }
 
-function errorMessage(error: unknown): string | undefined {
-  if (!error) return undefined;
-  if (typeof error === 'string') return error;
-  if (error instanceof Error) return error.message;
-  if (typeof error === 'object' && error && 'message' in error) {
-    const message = (error as { message?: unknown }).message;
-    if (typeof message === 'string') return message;
+/**
+ * Opik 展示 Input/Output 优先认 `input.value` / `output.value`（及 gen_ai.*）。
+ * 官方 Mastra 转换对 AGENT_RUN 等写成 `mastra.agent_run.input`，Opik 界面就会像「没实质内容」。
+ * 在真正 HTTP 上报前补齐 OpenInference 字段，根 span 的 value 也会成为 Trace 级 Input/Output。
+ */
+export function enrichReadableSpanForOpik(span: ReadableSpan): void {
+  const attrs = span.attributes as Record<string, unknown> | undefined;
+  if (!attrs) return;
+
+  if (attrs['input.value'] === undefined) {
+    const input = attrs['gen_ai.input.messages']
+      ?? attrs['gen_ai.prompt']
+      ?? attrs['gen_ai.tool.call.arguments']
+      ?? findAttrBySuffix(attrs, '.input');
+    const clipped = clipOpikText(input);
+    if (clipped) attrs['input.value'] = clipped;
   }
-  try {
-    return JSON.stringify(error);
-  } catch {
-    return String(error);
+
+  if (attrs['output.value'] === undefined) {
+    const output = attrs['gen_ai.output.messages']
+      ?? attrs['gen_ai.completion']
+      ?? attrs['gen_ai.tool.call.result']
+      ?? findAttrBySuffix(attrs, '.output');
+    const clipped = clipOpikText(output);
+    if (clipped) attrs['output.value'] = clipped;
+  }
+
+  if (attrs['opik.span_type'] === undefined) {
+    const mastraType = String(attrs['mastra.span.type'] ?? '');
+    if (
+      mastraType.includes('MODEL')
+      || attrs['gen_ai.request.model']
+      || attrs['gen_ai.response.model']
+    ) {
+      attrs['opik.span_type'] = 'llm';
+    } else if (mastraType.includes('TOOL')) {
+      attrs['opik.span_type'] = 'tool';
+    } else {
+      attrs['opik.span_type'] = 'general';
+    }
   }
 }
 
 /**
- * 把 Mastra span 以 OTLP/HTTP JSON 推到内网 Opik。
- * 不依赖 @mastra/otel（私有 npm 无包、且版本偏新），用现有 BaseExporter 挂接。
+ * 包一层 OTLP HTTP exporter：补齐 Opik 可读字段，并在上报结果回调里打成功/失败日志。
  */
-export class OpikOtelExporter extends BaseExporter {
-  name = 'troubleshoot-opik-otel-exporter';
+export function createLoggingOtlpTraceExporter(input: {
+  endpoint: string;
+  headers: Record<string, string>;
+  timeoutMillis?: number;
+}): SpanExporter {
+  const inner = new OTLPTraceExporter({
+    url: input.endpoint,
+    headers: input.headers,
+    timeoutMillis: input.timeoutMillis ?? 30_000,
+  });
 
-  readonly #endpoint: string;
-  readonly #projectName: string;
-  readonly #apiKey: string;
-  readonly #workspace: string;
-  readonly #serviceName: string;
-  readonly #previewChars: number;
-  readonly #buffers = new Map<string, BufferedSpan[]>();
-  #inflight = Promise.resolve();
-  #exports = 0;
-  #failures = 0;
+  return {
+    export(spans: ReadableSpan[], resultCallback: (result: ExportResult) => void): void {
+      for (const span of spans) enrichReadableSpanForOpik(span);
+      const count = spans.length;
+      const withInput = spans.filter((span) => span.attributes?.['input.value'] !== undefined).length;
+      const withOutput = spans.filter((span) => span.attributes?.['output.value'] !== undefined).length;
+      inner.export(spans, (result) => {
+        if (result.code === ExportResultCode.SUCCESS) {
+          integrationInfo('opik', '日志上报成功', {
+            transport: 'http/json',
+            method: 'POST',
+            endpoint: input.endpoint,
+            spans: count,
+            withInput,
+            withOutput,
+          });
+        } else {
+          integrationWarn('opik', '日志上报失败', {
+            transport: 'http/json',
+            method: 'POST',
+            endpoint: input.endpoint,
+            spans: count,
+            error: result.error?.message ?? 'unknown',
+          });
+        }
+        resultCallback(result);
+      });
+    },
+    async shutdown(): Promise<void> {
+      await inner.shutdown();
+    },
+    async forceFlush(): Promise<void> {
+      await inner.forceFlush?.();
+    },
+  };
+}
 
-  constructor(config: OpikOtelExporterConfig) {
+/**
+ * 官方 BatchSpanProcessor 默认约 5s 才送出；诊断 SSE 结束后若进程忙/重启，缓冲可能迟迟不上报。
+ * 这里在 AGENT_RUN / 根 span 结束时强制 flush，恢复「一轮诊断立刻可见」的行为。
+ */
+export class OpikFlushingExporter extends BaseExporter {
+  name = 'opik-flushing-exporter';
+
+  constructor(private readonly inner: OtelExporter) {
     super();
-    const baseUrl = config.baseUrl.trim();
-    if (!baseUrl) {
-      this.setDisabled('OPIK_URL_OVERRIDE is empty');
-      this.#endpoint = '';
-      this.#projectName = '';
-      this.#apiKey = '';
-      this.#workspace = '';
-      this.#serviceName = 'troubleshoot-odyssey';
-      this.#previewChars = DEFAULT_PREVIEW_CHARS;
-      return;
-    }
-    this.#endpoint = tracesEndpoint(baseUrl);
-    this.#projectName = config.projectName.trim() || 'troubleshoot-odyssey';
-    this.#apiKey = config.apiKey?.trim() ?? '';
-    this.#workspace = config.workspace?.trim() ?? '';
-    this.#serviceName = config.serviceName?.trim() || 'troubleshoot-odyssey';
-    this.#previewChars = config.previewChars && config.previewChars > 0
-      ? config.previewChars
-      : DEFAULT_PREVIEW_CHARS;
-    integrationInfo('opik', 'exporter enabled', {
-      endpoint: this.#endpoint,
-      projectName: this.#projectName,
-      workspace: this.#workspace || '(default)',
-      hasApiKey: Boolean(this.#apiKey),
-    });
   }
 
-  get stats(): { exports: number; failures: number; bufferedTraces: number } {
-    return {
-      exports: this.#exports,
-      failures: this.#failures,
-      bufferedTraces: this.#buffers.size,
-    };
+  init(options: InitExporterOptions): void {
+    this.inner.init?.(options);
   }
 
   protected async _exportTracingEvent(event: TracingEvent): Promise<void> {
+    try {
+      await this.inner.exportTracingEvent(event);
+    } catch (error) {
+      integrationError('opik', 'span 导出异常', error);
+      return;
+    }
+
     if (event.type !== 'span_ended') return;
     const span = event.exportedSpan as {
-      id: string;
-      traceId: string;
+      id?: string;
+      traceId?: string;
       parentSpanId?: string;
-      name: string;
-      type: string;
-      startTime?: Date | null;
-      endTime?: Date | null;
-      input?: unknown;
-      output?: unknown;
-      error?: unknown;
-      attributes?: Record<string, unknown>;
+      type?: string;
       metadata?: Record<string, unknown>;
     };
-    if (!span?.traceId || !span.id) return;
+    const isRoot = !span?.parentSpanId;
+    const isAgentRun = span?.type === SpanType.AGENT_RUN;
+    if (!isRoot && !isAgentRun) return;
 
-    const list = this.#buffers.get(span.traceId) ?? [];
-    list.push({
-      id: span.id,
-      parentSpanId: span.parentSpanId,
-      name: span.name,
-      type: String(span.type),
-      startTime: span.startTime ?? null,
-      endTime: span.endTime ?? null,
-      input: span.input,
-      output: span.output,
-      error: span.error,
-      attributes: span.attributes,
-      metadata: span.metadata,
+    integrationInfo('opik', '诊断轮结束，立即 flush 上报', {
+      traceId: span.traceId,
+      spanId: span.id,
+      conversationId: typeof span.metadata?.conversation_id === 'string'
+        ? span.metadata.conversation_id
+        : undefined,
     });
-    this.#buffers.set(span.traceId, list);
-
-    // 根 span 结束时整包上报，便于你立刻在 Opik 后台看到一轮诊断。
-    const isRoot = !span.parentSpanId;
-    if (isRoot || span.type === SpanType.AGENT_RUN) {
-      await this.#enqueueFlush(span.traceId);
+    try {
+      await this.inner.flush();
+    } catch (error) {
+      integrationError('opik', 'flush 失败', error, {
+        traceId: span.traceId,
+        spanId: span.id,
+      });
     }
   }
 
   async flush(): Promise<void> {
-    const traceIds = [...this.#buffers.keys()];
-    for (const traceId of traceIds) {
-      await this.#enqueueFlush(traceId);
-    }
-    await this.#inflight;
+    await this.inner.flush();
   }
 
   async shutdown(): Promise<void> {
-    await this.flush();
-  }
-
-  #enqueueFlush(traceId: string): Promise<void> {
-    this.#inflight = this.#inflight
-      .then(() => this.#flushTrace(traceId))
-      .catch(() => undefined);
-    return this.#inflight;
-  }
-
-  async #flushTrace(traceId: string): Promise<void> {
-    const spans = this.#buffers.get(traceId);
-    if (!spans || spans.length === 0) return;
-    this.#buffers.delete(traceId);
-
-    const now = new Date();
-    const otlpSpans: OtlpSpan[] = spans.map((span) => {
-      const attributes: OtlpAttribute[] = [
-        attrString('opik.span_type', mapSpanType(span.type)),
-        attrString('mastra.span.type', span.type),
-      ];
-      const input = preview(span.input, this.#previewChars);
-      const output = preview(span.output, this.#previewChars);
-      if (input) attributes.push(attrString('input.value', input));
-      if (output) attributes.push(attrString('output.value', output));
-
-      const conversationId = typeof span.metadata?.conversation_id === 'string'
-        ? span.metadata.conversation_id
-        : undefined;
-      if (conversationId) {
-        attributes.push(attrString('thread_id', conversationId));
-        attributes.push(attrString('opik.metadata.conversation_id', conversationId));
-      }
-      const messageId = typeof span.metadata?.message_id === 'string'
-        ? span.metadata.message_id
-        : undefined;
-      if (messageId) attributes.push(attrString('opik.metadata.message_id', messageId));
-
-      const err = errorMessage(span.error);
-      if (err) attributes.push(attrString('error.message', err));
-
-      return {
-        traceId: toOtelTraceId(traceId),
-        spanId: toOtelSpanId(span.id),
-        ...(span.parentSpanId ? { parentSpanId: toOtelSpanId(span.parentSpanId) } : {}),
-        name: span.name || span.type || 'span',
-        kind: 1,
-        startTimeUnixNano: toNano(span.startTime, now),
-        endTimeUnixNano: toNano(span.endTime ?? span.startTime, now),
-        attributes,
-        status: err ? { code: 2, message: err.slice(0, 500) } : { code: 1 },
-      };
-    });
-
-    const payload = {
-      resourceSpans: [
-        {
-          resource: {
-            attributes: [
-              attrString('service.name', this.#serviceName),
-              attrString('opik.project_name', this.#projectName),
-            ],
-          },
-          scopeSpans: [
-            {
-              scope: { name: 'troubleshoot-odyssey', version: '0.1.0' },
-              spans: otlpSpans,
-            },
-          ],
-        },
-      ],
-    };
-
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-      projectName: this.#projectName,
-    };
-    if (this.#apiKey) headers.Authorization = this.#apiKey;
-    if (this.#workspace) headers['Comet-Workspace'] = this.#workspace;
-
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), FLUSH_TIMEOUT_MS);
-    try {
-      const response = await fetch(this.#endpoint, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
-      if (!response.ok) {
-        this.#failures += 1;
-        const body = await response.text().catch(() => '');
-        integrationWarn('opik', 'export failed', {
-          status: response.status,
-          body: body.slice(0, 300),
-          traceId: toOtelTraceId(traceId),
-          spans: otlpSpans.length,
-        });
-        return;
-      }
-      this.#exports += 1;
-      integrationInfo('opik', 'trace exported', {
-        otelTraceId: toOtelTraceId(traceId),
-        spans: otlpSpans.length,
-        exports: this.#exports,
-      });
-    } catch (error) {
-      this.#failures += 1;
-      integrationError('opik', 'export request error', error, {
-        endpoint: this.#endpoint,
-        traceId: toOtelTraceId(traceId),
-      });
-    } finally {
-      clearTimeout(timer);
-    }
+    await this.inner.shutdown();
   }
 }
+
+/** 组装官方 OtelExporter，并包一层「诊断结束立即 flush」。 */
+export function createOpikOtelExporter(config: OpikOtelExporterConfig): OpikFlushingExporter {
+  const endpoint = tracesEndpoint(config.baseUrl);
+  const projectName = config.projectName.trim() || 'troubleshoot-odyssey';
+  const headers: Record<string, string> = { projectName };
+  const apiKey = config.apiKey?.trim() ?? '';
+  const workspace = config.workspace?.trim() ?? '';
+  if (apiKey) headers.Authorization = apiKey;
+  if (workspace) headers['Comet-Workspace'] = workspace;
+
+  integrationInfo('opik', 'exporter enabled', {
+    endpoint,
+    projectName,
+    workspace: workspace || '(default)',
+    hasApiKey: Boolean(apiKey),
+    via: '@mastra/otel-exporter',
+    transport: 'http/json',
+    flushOnAgentRun: true,
+  });
+
+  const otel = new OtelExporter({
+    provider: {
+      custom: {
+        endpoint,
+        protocol: 'http/json',
+        headers,
+      },
+    },
+    exporter: createLoggingOtlpTraceExporter({ endpoint, headers }),
+    // 与 probe 一致：资源属性带上项目名，避免 Opik 侧落到默认项目。
+    resourceAttributes: {
+      'opik.project_name': projectName,
+    },
+    metadataMapping: {
+      conversation_id: 'opik.metadata.conversation_id',
+      message_id: 'opik.metadata.message_id',
+    },
+    // 小批次，减少滞留；根 span 仍会强制 flush。
+    batchSize: 8,
+    signals: { traces: true, logs: false },
+  });
+
+  return new OpikFlushingExporter(otel);
+}
+
+type OtlpAttribute = { key: string; value: { stringValue: string } };
 
 /** 直连探测：不经 Mastra，方便先确认内网 Opik OTEL 入口是否通。 */
 export async function probeOpikOtel(config: OpikOtelExporterConfig): Promise<{
@@ -352,13 +263,14 @@ export async function probeOpikOtel(config: OpikOtelExporterConfig): Promise<{
   const spanId = createHash('sha256').update(`probe-span:${Date.now()}`).digest('hex').slice(0, 16);
   const now = Date.now();
   const projectName = config.projectName.trim() || 'troubleshoot-odyssey';
+  const attr = (key: string, value: string): OtlpAttribute => ({ key, value: { stringValue: value } });
   const payload = {
     resourceSpans: [
       {
         resource: {
           attributes: [
-            attrString('service.name', config.serviceName || 'troubleshoot-odyssey'),
-            attrString('opik.project_name', projectName),
+            attr('service.name', 'troubleshoot-odyssey'),
+            attr('opik.project_name', projectName),
           ],
         },
         scopeSpans: [
@@ -373,9 +285,9 @@ export async function probeOpikOtel(config: OpikOtelExporterConfig): Promise<{
                 startTimeUnixNano: `${BigInt(now - 1) * 1_000_000n}`,
                 endTimeUnixNano: `${BigInt(now) * 1_000_000n}`,
                 attributes: [
-                  attrString('input.value', 'connectivity probe from troubleshoot-odyssey'),
-                  attrString('output.value', 'ok'),
-                  attrString('opik.span_type', 'general'),
+                  attr('input.value', 'connectivity probe from troubleshoot-odyssey'),
+                  attr('output.value', 'ok'),
+                  attr('opik.span_type', 'general'),
                 ],
                 status: { code: 1 },
               },
@@ -385,27 +297,47 @@ export async function probeOpikOtel(config: OpikOtelExporterConfig): Promise<{
       },
     ],
   };
+
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     projectName,
   };
-  if (config.apiKey?.trim()) headers.Authorization = config.apiKey.trim();
-  if (config.workspace?.trim()) headers['Comet-Workspace'] = config.workspace.trim();
+  const apiKey = config.apiKey?.trim() ?? '';
+  const workspace = config.workspace?.trim() ?? '';
+  if (apiKey) headers.Authorization = apiKey;
+  if (workspace) headers['Comet-Workspace'] = workspace;
 
   try {
     const response = await fetch(endpoint, {
       method: 'POST',
       headers,
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(15_000),
     });
-    return {
-      ok: response.ok,
-      status: response.status,
+    if (!response.ok) {
+      const body = await response.text().catch(() => '');
+      integrationError('opik', 'probe 上报失败', undefined, {
+        status: response.status,
+        endpoint,
+        error: body.slice(0, 300) || response.statusText,
+      });
+      return {
+        ok: false,
+        status: response.status,
+        endpoint,
+        otelTraceId,
+        error: body.slice(0, 300) || response.statusText,
+      };
+    }
+    integrationInfo('opik', '日志上报成功', {
+      transport: 'http/json',
+      method: 'POST',
       endpoint,
-      otelTraceId,
-      ...(response.ok ? {} : { error: (await response.text().catch(() => '')).slice(0, 300) }),
-    };
+      via: 'probe',
+    });
+    return { ok: true, status: response.status, endpoint, otelTraceId };
   } catch (error) {
+    integrationError('opik', 'probe 上报失败', error, { endpoint });
     return {
       ok: false,
       endpoint,

@@ -1,7 +1,8 @@
 /**
  * 直连探测内网 Opik OTEL 入口是否可达。
  *
- *   npm --prefix runtime exec tsx src/observability/opik-probe.ts
+ *   cd runtime && npx tsx src/observability/opik-probe.ts
+ *   # 或：npm --prefix runtime run opik-probe
  */
 import { loadRuntimeConfig } from '../config.js';
 import { probeOpikOtel } from './opik-otel-exporter.js';
@@ -16,7 +17,6 @@ const result = await probeOpikOtel({
   projectName: config.opikProjectName || process.env.OPIK_PROJECT_NAME || 'troubleshoot-odyssey',
   apiKey: config.opikApiKey || process.env.OPIK_API_KEY,
   workspace: config.opikWorkspace || process.env.OPIK_WORKSPACE || process.env.OPIK_WORKSPACE_NAME,
-  serviceName: 'troubleshoot-odyssey',
 });
 
 console.log(JSON.stringify(result, null, 2));
