@@ -8,6 +8,7 @@ import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import type { BadcaseSummary, EvalClient } from './client.js';
+import { EvalHttpError } from './client.js';
 
 /** 草稿默认落库文件（专用题库，避免混入人工维护的正式题文件）。 */
 export const DEFAULT_DRAFT_FILE = 'badcases.yaml';
@@ -110,13 +111,17 @@ async function collectExistingCaseIds(client: EvalClient): Promise<Set<string>> 
 export type AutoDraftResult = {
   file: string;
   drafts: Array<{ id: string; conversation_id: string }>;
+  /** 永久失败隔离区（HTTP 400 校验类：空题干/超 20000/trace 超 200 步等）：水位已越过，待人工处理。 */
+  skipped_permanent: Array<{ conversation_id: string; id: string; error: string }>;
   nextWatermark: string;
 };
 
 /**
  * 自动草稿编排：读水位 → listBadcases → 收集已导入 id → planDrafts →
  * 逐个取详情全文（getBadcase）→ upsertCase 无锁 POST 新建占位草稿 → 原子写新水位。
- * 中途失败：抛错且水位不动（下次重试；已建草稿靠 skipped id 去重，不会重复 POST）。
+ * 失败分流：
+ * - 永久失败（HTTP 400 校验类毒丸）：逐条隔离记入 skipped_permanent，水位越过该条，继续后续；
+ * - 瞬时失败（网络/409/5xx 等）：抛错停止且水位不动（下次重试；已建草稿靠 skipped id 去重）。
  */
 export async function autoDraft(
   client: EvalClient,
@@ -129,25 +134,36 @@ export async function autoDraft(
   const { drafts, nextWatermark } = planDrafts(badcases, existingIds, watermark);
 
   const created: Array<{ id: string; conversation_id: string }> = [];
+  const skippedPermanent: AutoDraftResult['skipped_permanent'] = [];
   for (const draft of drafts) {
     // 按推导 id 反查源 badcase（planDrafts 的产物与清单一一对应）
     const source = badcases.find((item) => suggestBadcaseId(item.conversation_id, item.feedback_at) === draft.id);
     if (!source) throw new Error(`草稿源 badcase 未找到：${draft.id}`);
-    // 全文题干 + trace 必须来自详情端点（清单 question 是 500 展示截断值）
-    const detail = await client.getBadcase(source.conversation_id);
-    const body: EvalCasePayload = {
-      id: draft.id,
-      question: detail.question,
-      gold: { root_cause: draft.gold.root_cause, key_facts: [], trace: detail.trace },
-    };
-    // 无 If-Match → POST 新建（服务端按 id upsert，id 已存在会 409，由 skipped 去重前置挡掉）
-    await client.upsertCase(targetFile, body);
-    created.push({ id: draft.id, conversation_id: source.conversation_id });
+    try {
+      // 全文题干 + trace 必须来自详情端点（清单 question 是 500 展示截断值）
+      const detail = await client.getBadcase(source.conversation_id);
+      const body: EvalCasePayload = {
+        id: draft.id,
+        question: detail.question,
+        gold: { root_cause: draft.gold.root_cause, key_facts: [], trace: detail.trace },
+      };
+      // 无 If-Match → POST 新建（服务端按 id upsert，id 已存在会 409，由 skipped 去重前置挡掉）
+      await client.upsertCase(targetFile, body);
+      created.push({ id: draft.id, conversation_id: source.conversation_id });
+    } catch (error) {
+      // 永久失败（400 校验类毒丸）：隔离本条继续后续，水位越过其 feedback_at（已计入 nextWatermark），
+      // 防毒丸永久阻塞自动闭环；其余（网络/409/5xx/无 status）瞬时失败原样上抛：停止、水位不动。
+      if (error instanceof EvalHttpError && error.status === 400) {
+        skippedPermanent.push({ conversation_id: source.conversation_id, id: draft.id, error: error.message });
+        continue;
+      }
+      throw error;
+    }
   }
 
   // 水位未前进则不触碰文件（无新 badcase 时保持原样，减少无意义写）
   if (nextWatermark !== (watermark ?? '')) {
     await writeFileAtomic(options.watermarkFile, `${nextWatermark}\n`);
   }
-  return { file: targetFile, drafts: created, nextWatermark };
+  return { file: targetFile, drafts: created, skipped_permanent: skippedPermanent, nextWatermark };
 }

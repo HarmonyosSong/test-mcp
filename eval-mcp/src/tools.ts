@@ -156,7 +156,7 @@ export function buildTools(client: EvalClient): EvalToolDefinition[] {
     ),
     defineTool(
       'badcase_auto_draft',
-      '自动草稿：读水位文件 → 对比线上 badcase 清单 → 新 badcase 取详情全文建占位草稿题（root_cause「（待人工补」开头，服务端不参评）→ 原子写新水位。只 POST 新建，不改既有题；gold 待人工补齐后自动恢复参评。',
+      '自动草稿：读水位文件 → 对比线上 badcase 清单 → 新 badcase 取详情全文建占位草稿题（root_cause「（待人工补」开头，服务端不参评）→ 原子写新水位。只 POST 新建，不改既有题；gold 待人工补齐后自动恢复参评。校验类永久失败（HTTP 400，如空题干）逐条隔离记入 skipped_permanent 并越过；瞬时失败（网络/409/5xx）停止且水位不动。',
       z.object({
         watermarkFile: z.string().min(1).describe('水位文件路径（记录已处理的最大 feedback_at；缺失视为首次全量）'),
         file: z.string().optional().describe(`草稿落库的数据集文件名（缺省 ${DEFAULT_DRAFT_FILE}）`),

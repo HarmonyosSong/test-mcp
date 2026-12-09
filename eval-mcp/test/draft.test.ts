@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
 import type { BadcaseDetail, BadcaseSummary, EvalClient } from '../src/client.js';
+import { EvalHttpError } from '../src/client.js';
 import { DEFAULT_DRAFT_FILE, autoDraft, planDrafts, suggestBadcaseId, writeFileAtomic } from '../src/draft.js';
 
 /** 临时目录统一登记，测试结束一次性清理。 */
@@ -235,7 +236,7 @@ describe('autoDraft 编排（注入 stub client）', () => {
     assert.equal(await readFile(watermarkFile, 'utf8'), '2026-12-05T00:00:00Z');
   });
 
-  it('写远端失败：抛错且水位文件不动（下次重试；已建草稿靠 skipped id 去重）', async () => {
+  it('无 status 错误（视为瞬时）：抛错且水位文件不动（下次重试；已建草稿靠 skipped id 去重）', async () => {
     const dir = await makeTmpDir();
     const watermarkFile = join(dir, 'wm.txt');
     await writeFile(watermarkFile, '2026-12-01T00:00:00Z');
@@ -283,5 +284,110 @@ describe('autoDraft 编排（注入 stub client）', () => {
     const result = await autoDraft(client, { watermarkFile, file: 'my-drafts.yaml' });
     assert.equal(result.file, 'my-drafts.yaml');
     assert.equal(calls.upserts[0].file, 'my-drafts.yaml');
+  });
+});
+
+describe('autoDraft 失败分流（永久 400 隔离 vs 瞬时停止）', () => {
+  const POISON = makeBadcase({ conversation_id: 'conv-poison', feedback_at: '2026-12-03T10:00:00Z' });
+  const GOOD = makeBadcase({ conversation_id: 'conv-good', feedback_at: '2026-12-02T10:00:00Z' });
+  const POISON_ID = 'badcase-20261203-poison';
+  const GOOD_ID = 'badcase-20261202-good';
+
+  /** 毒丸在前（feedback_at 倒序）：详情题干为空 → 服务端 400；后续 GOOD 正常。 */
+  function setupPoisonClient(upsertError: (body: { id: string }) => Error | null, calls: { upserts: string[] }) {
+    return stubClient({
+      listBadcases: async () => [POISON, GOOD],
+      listDatasets: async () => ({ datasets: [] }),
+      getBadcase: async (id) => ({
+        conversation_id: id,
+        question: id === 'conv-poison' ? '' : '正常全文题干',
+        verdict: 'failed',
+        feedback_at: id === 'conv-poison' ? POISON.feedback_at : GOOD.feedback_at,
+        trace: [],
+      }),
+      upsertCase: async (_file, body) => {
+        const payload = body as { id: string };
+        calls.upserts.push(payload.id);
+        const error = upsertError(payload);
+        if (error) throw error;
+        return { case: body };
+      },
+    });
+  }
+
+  it('毒丸条（空题干 400）：记入 skipped_permanent、水位越过它、后续条正常建草稿', async () => {
+    const dir = await makeTmpDir();
+    const watermarkFile = join(dir, 'wm.txt');
+    await writeFile(watermarkFile, '2026-12-01T00:00:00Z');
+    const calls = { upserts: [] as string[] };
+    const client = setupPoisonClient(
+      (body) => (body.id === POISON_ID ? new EvalHttpError('题目校验失败：question 不能为空', 400) : null),
+      calls,
+    );
+    const result = await autoDraft(client, { watermarkFile });
+    // 毒丸被尝试后隔离，GOOD 继续处理（不因前条失败中断）
+    assert.deepEqual(calls.upserts, [POISON_ID, GOOD_ID]);
+    assert.deepEqual(result.skipped_permanent, [
+      { conversation_id: 'conv-poison', id: POISON_ID, error: '题目校验失败：question 不能为空' },
+    ]);
+    assert.deepEqual(result.drafts, [{ id: GOOD_ID, conversation_id: 'conv-good' }]);
+    // 水位越过毒丸的 feedback_at（已处理最大值），下次运行不再重试它
+    assert.equal(result.nextWatermark, POISON.feedback_at);
+    assert.equal((await readFile(watermarkFile, 'utf8')).trim(), POISON.feedback_at);
+  });
+
+  it('瞬时失败（网络错误，无 status）：停止、水位不动、错误上抛', async () => {
+    const dir = await makeTmpDir();
+    const watermarkFile = join(dir, 'wm.txt');
+    await writeFile(watermarkFile, '2026-12-01T00:00:00Z');
+    const calls = { upserts: [] as string[] };
+    const client = setupPoisonClient(() => new Error('fetch failed'), calls);
+    await assert.rejects(() => autoDraft(client, { watermarkFile }), /fetch failed/);
+    assert.deepEqual(calls.upserts, [POISON_ID]); // 第一条失败即停，后续不处理
+    assert.equal(await readFile(watermarkFile, 'utf8'), '2026-12-01T00:00:00Z');
+  });
+
+  it('409（id 已存在）走瞬时分支：停止、水位不动', async () => {
+    const dir = await makeTmpDir();
+    const watermarkFile = join(dir, 'wm.txt');
+    await writeFile(watermarkFile, '2026-12-01T00:00:00Z');
+    const calls = { upserts: [] as string[] };
+    const client = setupPoisonClient(() => new EvalHttpError('题目 id 已存在：badcase-20261203-poison', 409), calls);
+    await assert.rejects(() => autoDraft(client, { watermarkFile }), /题目 id 已存在/);
+    assert.equal(await readFile(watermarkFile, 'utf8'), '2026-12-01T00:00:00Z');
+  });
+
+  it('5xx 走瞬时分支：停止、水位不动', async () => {
+    const dir = await makeTmpDir();
+    const watermarkFile = join(dir, 'wm.txt');
+    await writeFile(watermarkFile, '2026-12-01T00:00:00Z');
+    const calls = { upserts: [] as string[] };
+    const client = setupPoisonClient(() => new EvalHttpError('HTTP 500', 500), calls);
+    await assert.rejects(() => autoDraft(client, { watermarkFile }), /HTTP 500/);
+    assert.equal(await readFile(watermarkFile, 'utf8'), '2026-12-01T00:00:00Z');
+  });
+
+  it('永久跳过之后再遇瞬时失败：整体水位仍不动（写水位在全部处理完成后）', async () => {
+    const dir = await makeTmpDir();
+    const watermarkFile = join(dir, 'wm.txt');
+    await writeFile(watermarkFile, '2026-12-01T00:00:00Z');
+    const calls = { upserts: [] as string[] };
+    const client = setupPoisonClient(
+      (body) => (body.id === POISON_ID ? new EvalHttpError('题目校验失败：question 不能为空', 400) : new Error('fetch failed')),
+      calls,
+    );
+    await assert.rejects(() => autoDraft(client, { watermarkFile }), /fetch failed/);
+    assert.deepEqual(calls.upserts, [POISON_ID, GOOD_ID]);
+    assert.equal(await readFile(watermarkFile, 'utf8'), '2026-12-01T00:00:00Z');
+  });
+
+  it('无毒丸时 skipped_permanent 为空数组（结果形状稳定）', async () => {
+    const dir = await makeTmpDir();
+    const watermarkFile = join(dir, 'wm.txt');
+    const calls = { upserts: [] as string[] };
+    const client = setupPoisonClient(() => null, calls);
+    const result = await autoDraft(client, { watermarkFile });
+    assert.deepEqual(result.skipped_permanent, []);
+    assert.equal(result.drafts.length, 2);
   });
 });

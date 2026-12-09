@@ -191,6 +191,24 @@ describe('client 薄包 HTTP', () => {
       (error: Error) => error.message === '服务令牌无效',
     );
   });
+
+  it('非 2xx 错误携带 HTTP status（消息文本不变，供失败分流）', async () => {
+    const { fetcher } = fakeFetcher([{ status: 400, body: { error: '题目校验失败：question 不能为空' } }]);
+    const client = createEvalClient({ baseUrl: BASE, token: TOKEN, fetcher });
+    await assert.rejects(
+      () => client.upsertCase('a.yaml', CASE_BODY),
+      (error: Error & { status?: number }) => error.message === '题目校验失败：question 不能为空' && error.status === 400,
+    );
+  });
+
+  it('无响应体时回落消息 HTTP <status>，同样携带 status', async () => {
+    const { fetcher } = fakeFetcher([{ status: 502 }]);
+    const client = createEvalClient({ baseUrl: BASE, token: TOKEN, fetcher });
+    await assert.rejects(
+      () => client.listDatasets(),
+      (error: Error & { status?: number }) => error.message === 'HTTP 502' && error.status === 502,
+    );
+  });
 });
 
 describe('buildTools MCP 工具', () => {
@@ -516,6 +534,34 @@ describe('badcase_auto_draft 工具', () => {
     assert.equal(result.isError, true);
     assert.equal(result.content[0].text, '会话数据未接入（eval-lab 模块未配置 listConversationData）');
     assert.equal(await readFile(watermarkFile, 'utf8'), '2026-12-01T00:00:00Z');
+  });
+
+  it('毒丸条 400：skipped_permanent 随结果返回，水位越过它，后续条正常建草稿', async () => {
+    const dir = await makeTmpDir();
+    const watermarkFile = join(dir, 'wm.txt'); // 缺失 → null，全部参与
+    const POISON_ITEM = { ...BADCASE_ITEM, conversation_id: 'conv-poison', feedback_at: '2026-12-03T10:00:00Z' };
+    const GOOD_ITEM = { ...BADCASE_ITEM, conversation_id: 'conv-good' };
+    const { byName, calls } = setup([
+      { body: { badcases: [POISON_ITEM, GOOD_ITEM] } },
+      { body: { datasets: [] } },
+      { body: { badcase: { ...BADCASE_DETAIL, conversation_id: 'conv-poison', question: '', feedback_at: POISON_ITEM.feedback_at } } },
+      { status: 400, body: { error: '题目校验失败：question 不能为空' } },
+      { body: { badcase: { ...BADCASE_DETAIL, conversation_id: 'conv-good' } } },
+      { status: 201, body: { case: BADCASE_DETAIL } },
+    ]);
+    const result = await byName.get('badcase_auto_draft')!.execute({ watermarkFile });
+    assert.equal(result.isError, undefined);
+    // 毒丸 POST 被 400 拒绝后继续处理 GOOD（第二次 POST）
+    assert.equal(calls[3].method, 'POST');
+    assert.equal(calls[5].method, 'POST');
+    assert.equal(JSON.parse(calls[5].body ?? '').id, 'badcase-20261202-good');
+    const parsed = JSON.parse(result.content[0].text);
+    assert.deepEqual(parsed.skipped_permanent, [
+      { conversation_id: 'conv-poison', id: 'badcase-20261203-poison', error: '题目校验失败：question 不能为空' },
+    ]);
+    assert.deepEqual(parsed.drafts, [{ id: 'badcase-20261202-good', conversation_id: 'conv-good' }]);
+    assert.equal(parsed.nextWatermark, POISON_ITEM.feedback_at);
+    assert.equal((await readFile(watermarkFile, 'utf8')).trim(), POISON_ITEM.feedback_at);
   });
 
   it('zod 入参校验：缺 watermarkFile 拒绝', async () => {

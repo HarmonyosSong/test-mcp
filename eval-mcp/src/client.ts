@@ -17,6 +17,17 @@ export type EvalCaseBody = { id?: string; [key: string]: unknown };
 
 export type StartRunInput = { dataset?: string; case_id?: string; repeat?: number };
 
+/**
+ * 携带 HTTP status 的错误：消息文本与既有透传完全一致（T9 契约不变），
+ * status 供调用方做失败分流（如 autoDraft：400 校验类永久失败隔离，其余瞬时失败重试）。
+ */
+export class EvalHttpError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = 'EvalHttpError';
+  }
+}
+
 /** badcase 清单条目（形状对齐服务端 extractBadcases；question 是 500 字符展示截断值，全文走 getBadcase）。 */
 export type BadcaseSummary = {
   conversation_id: string;
@@ -86,7 +97,7 @@ export function createEvalClient(config: EvalClientConfig): EvalClient {
     }
     if (!response.ok) {
       const message = (data as { error?: string } | null)?.error;
-      throw new Error(message ?? `HTTP ${response.status}`);
+      throw new EvalHttpError(message ?? `HTTP ${response.status}`, response.status);
     }
     return { data, etag: response.headers.get('ETag') ?? undefined };
   }
