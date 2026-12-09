@@ -1,5 +1,5 @@
-import { access } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { access, readdir } from 'node:fs/promises';
+import { delimiter, resolve } from 'node:path';
 
 /**
  * 评测前置自检（spec §6.2）：环境缺项明确报错不硬跑。
@@ -12,6 +12,8 @@ export type PreflightCheck = { name: string; run: () => Promise<string | null> }
 export type PreflightIo = {
   fetcher?: typeof fetch;
   exists?: (path: string) => Promise<boolean>;
+  /** 读取目录内容（生产 preflight 校验镜像非空用）；测试注入不触盘。 */
+  readdir?: (path: string) => Promise<string[]>;
 };
 
 export async function runPreflight(checks: PreflightCheck[]): Promise<void> {
@@ -39,7 +41,10 @@ const defaultExists = async (path: string): Promise<boolean> => {
   }
 };
 
-/** 默认检查集：镜像目录、log-mcp、judge 端点（1-token 探针）、知识 MCP 目录。 */
+/**
+ * 默认检查集：镜像目录、log-mcp、judge 端点（1-token 探针）、知识 MCP 目录。
+ * EVAL_PRODUCTION_PREFLIGHT=1 时追加生产能力检查（镜像非空、jadx 在位），缺项报「生产能力缺项」。
+ */
 export function defaultPreflightChecks(
   env: NodeJS.ProcessEnv,
   projectRoot: string,
@@ -47,6 +52,7 @@ export function defaultPreflightChecks(
 ): PreflightCheck[] {
   const fetcher = io.fetcher ?? fetch;
   const exists = io.exists ?? defaultExists;
+  const readDir = io.readdir ?? ((path: string) => readdir(path));
   // env 里的路径多为相对值（.env 按仓库根书写），而 promptfoo 的 cwd 是 eval/：一律锚到 projectRoot。
   const fromRoot = (path: string) => resolve(projectRoot, path);
   const mirrorDir = fromRoot(env.HARMONY_AGENT_MIRROR_DIR ?? '.data/mirrors');
@@ -54,7 +60,7 @@ export function defaultPreflightChecks(
   const judgeBaseUrl = env.OPENAI_BASE_URL ?? '';
   const judgeApiKey = env.OPENAI_API_KEY ?? '';
 
-  return [
+  const checks: PreflightCheck[] = [
     {
       name: '仓库镜像目录',
       run: async () => (await exists(mirrorDir)) ? null : `镜像目录不存在：${mirrorDir}`,
@@ -98,4 +104,45 @@ export function defaultPreflightChecks(
       },
     },
   ];
+
+  // 生产口径开关：线上容器要能跑评测且与本地分数可比，诊断能力（镜像内容、反编译工具）必须在位。
+  // 开关未开时不追加任何检查，行为与现状完全一致。
+  if (env.EVAL_PRODUCTION_PREFLIGHT === '1') {
+    // 反编译配置沿用 runtime/src/config.ts 既有字段 HARMONY_AGENT_JADX_PATH（缺省 'jadx' 按 PATH 查找）。
+    const jadxCommand = env.HARMONY_AGENT_JADX_PATH?.trim() || 'jadx';
+    checks.push(
+      {
+        name: '生产能力：镜像内容',
+        run: async () => {
+          if (!(await exists(mirrorDir))) return `生产能力缺项：镜像目录不存在：${mirrorDir}`;
+          let entries: string[];
+          try {
+            entries = await readDir(mirrorDir);
+          } catch (error) {
+            const reason = error instanceof Error ? error.message : String(error);
+            return `生产能力缺项：镜像目录不可读：${mirrorDir}（${reason}）`;
+          }
+          return entries.length > 0 ? null : `生产能力缺项：镜像目录为空：${mirrorDir}`;
+        },
+      },
+      {
+        name: '生产能力：jadx 反编译',
+        run: async () => {
+          // 带路径分隔符→按仓库根解析（与镜像目录同口径）；裸命令→与 runtime 一致按 PATH 逐目录查找。
+          if (jadxCommand.includes('/')) {
+            const jadxPath = fromRoot(jadxCommand);
+            return (await exists(jadxPath))
+              ? null
+              : `生产能力缺项：jadx 不存在：${jadxPath}（请安装 jadx 或配置 HARMONY_AGENT_JADX_PATH）`;
+          }
+          for (const dir of (env.PATH ?? '').split(delimiter)) {
+            if (dir && (await exists(resolve(dir, jadxCommand)))) return null;
+          }
+          return `生产能力缺项：PATH 中未找到 ${jadxCommand}（请安装 jadx 或配置 HARMONY_AGENT_JADX_PATH）`;
+        },
+      },
+    );
+  }
+
+  return checks;
 }
