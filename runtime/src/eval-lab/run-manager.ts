@@ -28,7 +28,8 @@ export type EvalRunRecord = {
   error: string | null;
 };
 
-export type SpawnContext = { cwd: string };
+/** spawn 上下文：env 为注入子进程的附加环境变量（defaultSpawn 按 {...process.env, ...env} 合并）。 */
+export type SpawnContext = { cwd: string; env?: Record<string, string> };
 
 export type ChildProcessLike = {
   pid?: number | undefined;
@@ -47,6 +48,8 @@ export type RunManagerOptions = {
   /** runs.json 路径（默认 <evalDir>/reports/runs.json）。 */
   runsFile?: string;
   spawnFn?: SpawnFn;
+  /** 注入子进程的附加 env（覆盖 process.env 同名项）：用于强制评测子进程 local 模式；主进程 env 不受影响。 */
+  spawnEnv?: Record<string, string>;
   /** 杀进程组：默认 process.kill(-pid)；测试注入。 */
   killFn?: (pid: number) => void;
   /** PID 探活：默认 process.kill(pid, 0)；测试注入。 */
@@ -69,9 +72,9 @@ export type RunManager = {
 const DATASET_SAFE = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
 const CASE_ID_SAFE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
-/** 生产 spawn：sh -c 串 generate-tests + promptfoo；detached 使 kill(-pid) 杀整个进程组。 */
-const defaultSpawn: SpawnFn = (command, args, context) =>
-  spawn(command, args, { cwd: context.cwd, detached: true, env: process.env }) as unknown as ChildProcessLike;
+/** 生产 spawn：sh -c 串 generate-tests + promptfoo；detached 使 kill(-pid) 杀整个进程组。env 合并注入项（导出供测试验证合并语义）。 */
+export const defaultSpawn: SpawnFn = (command, args, context) =>
+  spawn(command, args, { cwd: context.cwd, detached: true, env: { ...process.env, ...context.env } }) as unknown as ChildProcessLike;
 
 /** 杀进程组：契约=收负 pid（调用方传 -record.pid），直接转给 kill——再取负会杀成单进程。 */
 export const defaultKill = (pid: number): void => {
@@ -196,7 +199,7 @@ export function createRunManager(options: RunManagerOptions): RunManager {
         `npx tsx src/generate-tests.ts '${input.dataset}'${filter}`,
         `npx promptfoo eval -c promptfooconfig.yaml --repeat ${input.repeat} --no-cache --output '${reportPath}'`,
       ].join(' && ');
-      const child = spawnFn('sh', ['-c', script], { cwd: evalDir });
+      const child = spawnFn('sh', ['-c', script], { cwd: evalDir, ...(options.spawnEnv ? { env: options.spawnEnv } : {}) });
 
       const record: EvalRunRecord = {
         id,

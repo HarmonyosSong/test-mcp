@@ -5,7 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
+import { createEvalLabModule } from '../src/eval-lab/index.js';
 import { createRunManager, type ChildProcessLike, type SpawnContext } from '../src/eval-lab/run-manager.js';
+import type { RuntimeConfig } from '../src/config.js';
 
 /** eval-lab run 管理（Task 3）：spawn 管线、单 run 互斥、取消、PID 对账、runs.json 持久化。 */
 
@@ -45,6 +47,7 @@ function fakeSpawn(): FakeSpawn {
 async function setup(overrides: {
   killFn?: (pid: number) => void;
   probeFn?: (pid: number) => boolean;
+  spawnEnv?: Record<string, string>;
 } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'eval-lab-runs-'));
   const spawn = fakeSpawn();
@@ -233,5 +236,89 @@ test('defaultKill 收负 pid 杀整个进程组（孙进程不留孤儿）', asy
     } catch {
       // 组已灭：清理幂等
     }
+  }
+});
+
+test('spawnEnv 透传：context.env 含 HARMONY_AGENT_RUN_MODE=local，run 记录正常且不污染主进程 env', async () => {
+  const parentRunMode = process.env.HARMONY_AGENT_RUN_MODE;
+  const { dir, manager, spawn } = await setup({ spawnEnv: { HARMONY_AGENT_RUN_MODE: 'local' } });
+  try {
+    const run = await manager.start({ dataset: 'datasets', caseId: null, repeat: 1 });
+    assert.equal(run.status, 'running');
+    // 注入的 spawnEnv 必须原样出现在 spawn context 上（子进程强制 local 的通道）
+    assert.equal(spawn.calls[0]!.context.env?.HARMONY_AGENT_RUN_MODE, 'local');
+    // 主进程 RUN_MODE 不受影响：只改子进程 env
+    assert.equal(process.env.HARMONY_AGENT_RUN_MODE, parentRunMode);
+    // run 管理语义不变：exit 0 → done 落盘
+    spawn.children[0]!.emit('exit', 0);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(manager.get(run.id)?.status, 'done');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('createEvalLabModule 固定注入 local：不传 spawnEnv 时子进程 env 仍含 HARMONY_AGENT_RUN_MODE=local', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'eval-lab-runs-'));
+  const spawn = fakeSpawn();
+  try {
+    // 生产形态：app.ts 只传 config，不传 runManagerOptions.spawnEnv——local 必须由模块固定注入
+    const module = createEvalLabModule({
+      config: { projectRoot: '/nonexistent' } as RuntimeConfig,
+      evalDir: dir,
+      runManagerOptions: {
+        runsFile: join(dir, 'reports', 'runs.json'),
+        spawnFn: spawn.spawn,
+        killFn: () => {},
+        probeFn: () => false,
+      },
+    });
+    const run = await module.runManager.start({ dataset: 'datasets', caseId: null, repeat: 1 });
+    assert.equal(run.status, 'running');
+    assert.equal(spawn.calls[0]!.context.env?.HARMONY_AGENT_RUN_MODE, 'local');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('defaultSpawn 合并语义：{...process.env, ...context.env}（覆盖生效、继承保留）', async () => {
+  // 真子进程验证生产默认实现（其余路径全走注入 spawnFn，覆盖不到它）
+  const { defaultSpawn } = await import('../src/eval-lab/run-manager.js');
+  assert.equal(typeof defaultSpawn, 'function', 'defaultSpawn 需导出以验证合并语义');
+  // 哨兵变量：OVERRIDE 主子进程各给一份（验证 context.env 覆盖 wins）；INHERIT 只在主进程（验证继承保留）
+  const prevOverride = process.env.EVAL_SPAWN_TEST_OVERRIDE;
+  const prevInherit = process.env.EVAL_SPAWN_TEST_INHERIT;
+  process.env.EVAL_SPAWN_TEST_OVERRIDE = 'parent';
+  process.env.EVAL_SPAWN_TEST_INHERIT = 'keep';
+  try {
+    const child = defaultSpawn(
+      'sh',
+      ['-c', 'printf "%s/%s/%s" "$HARMONY_AGENT_RUN_MODE" "$EVAL_SPAWN_TEST_OVERRIDE" "$EVAL_SPAWN_TEST_INHERIT"'],
+      { cwd: tmpdir(), env: { HARMONY_AGENT_RUN_MODE: 'local', EVAL_SPAWN_TEST_OVERRIDE: 'context' } },
+    );
+    let out = '';
+    child.stdout?.on('data', (chunk) => {
+      out += chunk.toString('utf8');
+    });
+    // 等 close（stdio 已冲刷）而非 exit，避免输出尾丢；ChildProcessLike 未声明 close，按真实进程断言
+    const code = await new Promise<number | null>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('defaultSpawn 子进程 5s 未退出')), 5000);
+      (child as unknown as EventEmitter).on('close', (exitCode: number | null) => {
+        clearTimeout(timer);
+        resolve(exitCode);
+      });
+      child.on('error', (error) => {
+        clearTimeout(timer);
+        reject(error);
+      });
+    });
+    assert.equal(code, 0);
+    assert.equal(out, 'local/context/keep');
+  } finally {
+    // 恢复主进程 env：哨兵不留痕
+    if (prevOverride === undefined) delete process.env.EVAL_SPAWN_TEST_OVERRIDE;
+    else process.env.EVAL_SPAWN_TEST_OVERRIDE = prevOverride;
+    if (prevInherit === undefined) delete process.env.EVAL_SPAWN_TEST_INHERIT;
+    else process.env.EVAL_SPAWN_TEST_INHERIT = prevInherit;
   }
 });

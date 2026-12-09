@@ -53,7 +53,13 @@ export function createEvalLabModule(options: {
   const evalDir = options.evalDir ?? resolve(options.config.projectRoot, 'eval');
   const datasetsDir = options.datasetsDir ?? resolve(evalDir, 'datasets');
   seedDatasetsDir(datasetsDir, options.seedDir);
-  const runManager = createRunManager({ evalDir, ...options.runManagerOptions });
+  const runManager = createRunManager({
+    evalDir,
+    ...options.runManagerOptions,
+    // 评测子进程强制 local 模式：harness 以 loopback 免登驱动进程内 HTTP，生产 SSO（RUN_MODE=server）下也必须成立。
+    // 只注入子进程 env（spawnEnv 通道），主进程 RUN_MODE 不受影响；local 放在展开之后保证不被覆盖。
+    spawnEnv: { ...options.runManagerOptions?.spawnEnv, HARMONY_AGENT_RUN_MODE: 'local' },
+  });
   return {
     routes: createEvalLabRoutes({
       datasetsDir,
