@@ -1,0 +1,231 @@
+# 评测线上线下一体化：部署清单与使用文档
+
+> 日期：2026-12-09；设计依据：[`superpowers/specs/2026-12-09-eval-online-offline-sync-design.md`](superpowers/specs/2026-12-09-eval-online-offline-sync-design.md)（v2 单副本方案）。
+> 适用：生产容器部署（Dockerfile 用户侧维护）+ 本地 eval-mcp 接入 + 分期验收。
+
+## 1. 架构总览（单副本）
+
+题库与评测数据**只存一份**：生产容器持久卷上的 `eval/datasets/*.yaml`。eval-lab HTTP API 是唯一访问边界；没有双向同步、没有 pending 队列、没有冲突合并。git 降级为**本地审计导出**，不再是事实源。
+
+```
+生产容器（唯一副本）：持久卷 eval/datasets/*.yaml
+    eval-lab API：GET/POST/PUT/DELETE cases、runs、badcases
+    线上网页 ──SSO──▶ API          线上评测 ──直接读卷──▶ promptfoo 子进程
+         ▲
+         │ HTTPS + EVAL_SERVICE_TOKEN（Bearer）
+本地 eval-mcp（stdio MCP，薄包 API）
+    本地 agent：sync_pull 拉语义镜像 → 本地 YAML → CLI 评测 / git 审计 commit
+                cases_upsert（PUT）改题 → 线上唯一副本即时生效
+                badcase_fetch → 本地导入建题（草稿护栏 / gold 人工确认）
+```
+
+关键约定：
+
+- **乐观锁**：GET 题目列表响应带 `ETag`（文件内容哈希）；PUT/DELETE 可带 `If-Match`，不匹配返回 409「题目已被他人修改，请重取再改」。这是单副本 last-write-wins 的唯一护栏，网页与 MCP 都走此约定。
+- **服务令牌**：`Authorization: Bearer <EVAL_SERVICE_TOKEN>`，仅对 `/api/eval-lab/*` 生效；`EVAL_SERVICE_TOKEN` 未配置 = 通道关闭（现状不变）；与 SSO 会话任一通过即放行。
+- **本地镜像是语义副本**：`sync_pull` 用 yaml 包重序列化（服务端无原始字节端点），格式与线上原始 YAML 可能有差异；只含参评题（草稿/过期题不写盘）。CLI 评测与 git 审计按语义消费。
+- **审计归本地**：git commit 由本地 agent 用本地权限做，MCP 不碰 git，容器不放 git 写凭证。
+
+## 2. 生产部署清单
+
+### 2.1 Dockerfile 追加项（用户侧维护）
+
+| 项 | 说明 |
+| --- | --- |
+| `eval/` 源码 | 评测管线（`src/generate-tests.ts`、`promptfoo-provider.mjs/.ts`、`promptfooconfig.yaml`、断言 js）随镜像 |
+| `eval/node_modules` | 含 promptfoo、tsx、zod、yaml、dotenv（`eval/package.json` 全量依赖）；线上 run 由 runtime spawn 子进程跑同一 CLI 管线 |
+| 卷化软链 | 镜像内 `eval/datasets` 与 `eval/reports` 软链到数据根卷（如 `/data/troubleshoot-odyssey/eval/datasets`、`/data/troubleshoot-odyssey/eval/reports`，实际路径以平台挂卷为准）。评测管线路径锚定代码位置，**不要用配置覆盖 evalDir/datasetsDir**（会分裂单副本）。题库、`reports/runs.json`、`reports/<runId>.json` 全部落卷，容器重建不丢 |
+| 题库播种层目录 | 镜像内置一份题库 YAML 播种层（如 `eval/datasets-seed/`），供持久卷为空时恢复。播种机制已实现：`createEvalLabModule` 的 `seedDir` 选项，**仅空目录（含不存在）触发**，非空一律不动；只拷顶层 `.yaml/.yml`。**注意：当前生产入口 `runtime/src/app.ts` 尚未传 `seedDir`，空目录播种不会自动触发**——首部署前二选一：(a) app.ts 接线一行传 `seedDir` 指向镜像播种层；(b) 入口脚本/人工在卷空时把播种层 YAML 拷入卷。见 §2.3 确认项 |
+| mcp_server 运行环境 | 确认镜像含 uv/Python（知识 MCP 依赖；评测 preflight 会检查 `mcp_server` 与知识库目录在位） |
+
+### 2.2 生产 `.env-prd` 追加项
+
+```bash
+# eval-lab 服务令牌（Bearer，仅 /api/eval-lab/*；随机长字符串，不进 git）
+# 轮换 = 改 env 重启；泄露时立即轮换。令牌只发 eval-mcp 使用方
+EVAL_SERVICE_TOKEN=<随机长令牌>
+
+# 评测 preflight 生产口径：追加「镜像内容非空、jadx 在位」检查，缺项显式报「生产能力缺项」
+EVAL_PRODUCTION_PREFLIGHT=1
+```
+
+无需配置的项：
+
+- **评测子进程 `HARMONY_AGENT_RUN_MODE=local` 由代码自动强制**（`createEvalLabModule` 注入 spawnEnv，调用方传值也会被覆盖）：harness 以 loopback 免登驱动进程内 HTTP，不对外监听；生产主进程仍 `server` 走 SSO，不受影响。
+- **jadx 反编译**沿用既有 `HARMONY_AGENT_JADX_PATH`（缺省 `jadx` 按 PATH 查找；带路径分隔符按仓库根解析）。
+
+### 2.3 部署确认项（P2 验收前逐项确认）
+
+1. **数据根卷容量**：题库 + 报告 + 快照/镜像同卷，确认容量与告警。
+2. **生产实际域名/证书**：本地 eval-mcp 的 `EVAL_REMOTE_BASE_URL` 用 origin + appPrefix（如 `https://<生产域名>/xesapp-agent`），HTTPS 证书有效。
+3. **mcp_server 运行环境**：镜像内 uv/Python 可用（知识 MCP）。
+4. **播种接线**：§2.1 的 `seedDir` 缺口二选一落实；否则卷重建后题库为空、评测无题可跑。
+5. **首部署观察一次孤儿对账日志**（T6 遗留观察项）：Linux `/proc` starttime 读取未在 darwin 端到端验证。容器首次部署后重启一次服务，确认 `runs.json` 中 running 记录被记 `interrupted`（error=「服务重启对账：run 被中断」），且**没有误杀**生产进程组（PID 身份守卫：记录与当前 starttime 都可得且一致才补杀；不一致说明 PID 已复用，绝不杀）。
+6. **诊断能力在位**：mirror 目录非空、jadx 可用（`EVAL_PRODUCTION_PREFLIGHT=1` 会在每次 run 的 provider 首遍 preflight 显式验证，缺项报错不静默）。
+
+## 3. API 与鉴权用法
+
+挂载点：`/api/eval-lab`（生产完整路径含 appPrefix，如 `https://<生产域名>/xesapp-agent/api/eval-lab`）。
+
+| 方法与路径 | 用途 |
+| --- | --- |
+| `GET /datasets` | 数据集文件清单（case_count/skipped_count） |
+| `GET /datasets/<file>/cases` | 该文件题目（cases/skipped），响应带 `ETag` |
+| `POST /datasets/<file>/cases` | 新增/更新题目（upsert，不带锁） |
+| `PUT /datasets/<file>/cases/<id>` | 更新单题；可带 `If-Match: <ETag>` 乐观锁 |
+| `DELETE /datasets/<file>/cases/<id>` | 删除单题；可带 `If-Match` |
+| `POST /runs` / `GET /runs` / `GET /runs/<id>` / `POST /runs/<id>/cancel` | 触发 / 列表 / 详情（含报告）/ 取消 |
+| `GET /badcases` | badcase 清单（question 为 500 字符展示截断值） |
+| `GET /badcases/<conversationId>` | badcase 详情：全文题干（不截断）+ 完整 trace |
+
+鉴权行为（`runtime/src/auth/middleware.ts` requireIdentity）：
+
+- 带 `Authorization: Bearer <令牌>` 且恒时比较通过 → 以服务端身份放行（仅 eval-lab 前缀）。
+- 令牌不匹配/缺失 → **回落原 SSO/local 流程**（网页会话不受影响）；生产 server 模式下无会话即 401。
+- `EVAL_SERVICE_TOKEN` 未配置 → 服务令牌通道整体关闭，行为与现状一致。
+
+示例（curl）：
+
+```bash
+BASE=https://<生产域名>/xesapp-agent/api/eval-lab
+TOKEN=<EVAL_SERVICE_TOKEN>
+
+# 拉题目列表并记录 ETag
+curl -si -H "Authorization: Bearer $TOKEN" "$BASE/datasets/seed.yaml/cases"
+
+# 带锁更新（ETag 含引号，原样回传）
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -H 'If-Match: "<上一步返回的 ETag>"' \
+  -d '{"id":"...","question":"...","gold":{...}}' \
+  "$BASE/datasets/seed.yaml/cases/<id>"
+# ETag 过期 → 409 {"error":"题目已被他人修改，请重取再改"}
+```
+
+## 4. 生产保护机制
+
+- **run 期间推迟快照 GC**：评测会话在独立 scratch 库，GC 的会话使用索引看不到；主进程定时 GC 前查 runManager，有 running run 即整体推迟本轮（日志：`[snapshot-gc] 评测 run 在途，推迟本轮快照 GC`），防止长 run 在用快照被误清。代价：长 run 期间快照配额压力，已拍板接受。
+- **孤儿对账 PID 身份守卫**：spawn 时记录子进程 `/proc/<pid>/stat` starttime（第 22 字段，jiffies）写入 `runs.json`；服务重启对账时探活且双方 starttime 一致才 `kill(-pid)`，不一致记 `interrupted` 不杀——容器重启后 PID namespace 重编号/复用天然免疫。开发机（无 /proc）退回现行为。
+- **单 run 互斥 / 取消杀进程组**：沿用现有 run 机制；模型网关配额与生产流量共用（已拍板）。
+
+## 5. 本地 eval-mcp 配置与使用
+
+### 5.1 环境变量（本地）
+
+| 变量 | 说明 |
+| --- | --- |
+| `EVAL_REMOTE_BASE_URL` | 线上 eval-lab 的 origin + appPrefix，如 `https://<生产域名>/xesapp-agent`（client 自动追加 `/api/eval-lab`） |
+| `EVAL_SERVICE_TOKEN` | 与生产 `.env-prd` 同值的服务令牌 |
+
+两项缺任一启动即报错。**server 不自动加载 `.env`**：环境变量须经 shell 或 mcp.json 的 `env` 块注入。
+
+### 5.2 Claude Code mcp.json 接法（stdio）
+
+源码直跑（仓库根有 tsx 依赖时）：
+
+```json
+{
+  "mcpServers": {
+    "eval-lab": {
+      "command": "node",
+      "args": ["--import", "tsx", "/abs/path/HarmonyOS_Agent/eval-mcp/src/server.ts"],
+      "env": {
+        "EVAL_REMOTE_BASE_URL": "https://<生产域名>/xesapp-agent",
+        "EVAL_SERVICE_TOKEN": "<令牌>"
+      }
+    }
+  }
+}
+```
+
+或先构建再跑（`npm --prefix eval-mcp install && npm --prefix eval-mcp run build`）：
+
+```json
+{
+  "mcpServers": {
+    "eval-lab": {
+      "command": "node",
+      "args": ["/abs/path/HarmonyOS_Agent/eval-mcp/dist/src/server.js"],
+      "env": {
+        "EVAL_REMOTE_BASE_URL": "https://<生产域名>/xesapp-agent",
+        "EVAL_SERVICE_TOKEN": "<令牌>"
+      }
+    }
+  }
+}
+```
+
+### 5.3 工具清单（12 个）
+
+| 工具 | 用途 |
+| --- | --- |
+| `cases_list` | 不带 file 列数据集清单；带 file 列题目（cases/skipped）+ ETag |
+| `cases_get` | 按 id 取单题（含所在文件当前 ETag） |
+| `cases_upsert` | 新增/更新：不带 if_match 走 POST；带 if_match（ETag）走 PUT 乐观锁，冲突 409 原消息透传 |
+| `cases_delete` | 删除题目；可选 if_match 乐观锁 |
+| `run_start` | 触发评测（dataset 缺省全目录；case_id 限定单题；repeat 服务端默认 10） |
+| `run_status` | 查 run 状态（run/aggregate/attempts） |
+| `run_cancel` | 取消运行中的 run |
+| `report_get` | 取 run 报告（aggregate 聚合 + attempts 逐遍明细） |
+| `badcases_list` | 线上 badcase 清单（feedback_at 倒序；question 为 500 展示截断值） |
+| `badcase_fetch` | 单个 badcase 详情：全文题干 + 完整 trace（导入建题必须走此工具，勿用清单截断值） |
+| `sync_pull` | 全量拉线上题库写本地 YAML 镜像（targetDir 必填，如 `eval/datasets`） |
+| `badcase_auto_draft` | 自动草稿：水位对比 → 新 badcase 建占位草稿题（watermarkFile 必填；file 缺省 `badcases.yaml`） |
+
+### 5.4 sync_pull 与本地 CLI 评测 / git 审计
+
+```
+sync_pull(targetDir=eval/datasets)
+  → GET 全部数据集 → yaml 重序列化 → 原子写（tmp+rename）本地镜像
+  → 只含参评题：草稿/过期题在 skipped 里只有 {id, reason}，不写盘（计数随清单返回）
+  → 本地 make agent-eval（全量每题 10 遍）或单题 CLI（见 eval/README.md）
+  → 本地 agent git add eval/datasets && git commit（审计留痕，MCP 不碰 git）
+```
+
+注意：镜像是语义副本，审计 diff 可能含 yaml 重序列化的格式噪声（非内容变更）。
+
+### 5.5 badcase 闭环（人工 + 自动）
+
+- **人工**：`badcases_list` 挑题 → `badcase_fetch` 取全文题干与 trace → 导入建题（MCP `cases_upsert` 或网页「导入 badcase」，现有管线：草稿护栏 / gold 人工确认）→ 评测。
+- **自动**：本地定时任务调 `badcase_auto_draft`：
+  - 读水位文件（记录已处理的最大 `feedback_at`；缺失视为首次全量）→ 对比线上清单 → 新 badcase 取详情全文建草稿题，`gold.root_cause` 以「（待人工补」开头占位 → **服务端不参评**（generate-tests 与 Web 列表都跳过）→ 人工补齐根因后**自动恢复参评**，无需其他操作。
+  - 只 POST 新建，不改既有题；gold 人工确认契约不破。
+  - **永久失败（HTTP 400 校验类毒丸，如空题干）**：逐条隔离记入返回的 `skipped_permanent`，水位越过该条继续后续——不会卡死水位阻塞后续 badcase。
+  - **瞬时失败（网络/409/5xx）**：停止且水位不动，下次重试语义。
+
+## 6. 验收清单（照设计 §7 分期展开）
+
+### P1 单副本通道（卷化 + 服务令牌 + 乐观锁）
+
+1. 生产 `.env-prd` 配 `EVAL_SERVICE_TOKEN` 并重启；确认 `eval/datasets`、`eval/reports` 软链指向持久卷。
+2. 本地带令牌 `GET /datasets` → 200 返回文件清单。
+3. 无令牌、无 SSO 会话请求同一端点 → 401。
+4. `GET /datasets/<file>/cases` 记录 ETag → 带 `If-Match` PUT 改题 → 200；再 GET（或刷新线上网页）确认**即时生效**（单副本）。
+5. 用第 4 步的旧 ETag 再 PUT → 409「题目已被他人修改，请重取再改」。
+6. 错误令牌 → 回落 SSO 失败 401（网页带会话仍正常）。
+
+### P2 线上评测（镜像清单 + RUN_MODE/GC/preflight）
+
+1. 逐项核对 §2.1 Dockerfile 清单与 §2.3 确认项（含播种接线、mcp_server 环境）。
+2. `EVAL_PRODUCTION_PREFLIGHT=1`；线上网页或 `POST /runs`（`case_id` 限定单题、`repeat=10`）触发单题 ×10。
+3. preflight 通过（镜像非空、jadx 在位、log-mcp/知识 MCP/judge 端点在位）；缺项时 run 显式报「生产能力缺项」，不静默硬跑。
+4. `GET /runs/<id>` 至 completed；报告落卷：持久卷上 `eval/reports/runs.json` 与 `eval/reports/<runId>.json` 存在；**重启容器后报告仍可查**。
+5. 与本地同题分数可比：本地 `make agent-eval`（或单题 CLI）跑同一题，对比成功率/幻觉率/判定分布口径一致（能力在位是前提）。
+6. run 期间观察主进程日志出现 `[snapshot-gc] 评测 run 在途，推迟本轮快照 GC`（若恰逢 GC 定时触发）。
+7. 首部署重启一次服务，观察孤儿对账：running 记录记 interrupted、无误杀（§2.3 第 5 项）。
+
+### P3 eval-mcp + 闭环
+
+1. 本地配 §5.1 两变量 + mcp.json；Claude Code 中可见 12 个工具。
+2. 一条链路跑通：`badcases_list` 列线上 badcase → `badcase_fetch` 取详情 → 导入建题（`cases_upsert`，gold 人工确认）→ `run_start` 评测 → `report_get` 查报告。
+3. `sync_pull(targetDir=eval/datasets)` → 本地 `make agent-eval` 跑通（镜像只含参评题）。
+4. 审计留痕：本地 agent 对镜像目录 git commit，历史可追溯。
+5. 自动草稿：`badcase_auto_draft` 首跑建占位草稿（「（待人工补」不参评）→ 人工补 gold → 自动恢复参评；再跑水位不重复建题。
+6. 毒丸隔离：构造一条校验类 400 badcase（如空题干），确认记入 `skipped_permanent`、水位越过、后续 badcase 照常建草稿。
+
+## 7. 已知边界与遗留项
+
+- **播种接线缺口**：`seedDir` 选项已实现并有测试，但生产入口 app.ts 未传值（见 §2.1/§2.3），首部署前必须落实。
+- **镜像格式噪声**：sync_pull 为 yaml 重序列化语义副本，审计 diff 含格式差异；如需逐字节审计可后续加原始字节端点。
+- **清单截断口径**：`badcases_list`/网页清单的 question 是 500 字符展示值；导入建题必须走 `badcase_fetch` 详情（全文不截断）。
+- **配额共用**：评测与生产流量共用模型网关配额；单 run 互斥沿用，长 run 期间 GC 推迟带来快照配额压力（已拍板接受）。
+- **令牌管理**：不进 git；轮换 = 改生产 env 重启 + 同步更新本地 eval-mcp 配置。

@@ -23,6 +23,7 @@
 | --- | --- |
 | [mastra-migration-operations.md](mastra-migration-operations.md) | 旧 JSON 数据迁入 LibSQL 的 dry-run、apply 和回滚操作；不是 Runtime 迁移计划 |
 | [triage-feedback-and-evaluation.md](triage-feedback-and-evaluation.md) | 当前案例复核、知识提炼和 `make live-eval` 入口 |
+| [eval-online-deployment.md](eval-online-deployment.md) | 评测线上线下一体化（单副本 + 服务令牌 + eval-mcp）：部署清单、配置、分期验收与观察项 |
 | [knowledge-retrieval-v2-design.md](knowledge-retrieval-v2-design.md) | 实验性非向量检索 V2 设计；默认仍为 `legacy`，是否启用以根 README 和配置为准 |
 | [decisions/](decisions/) | 仍然有效的 ADR；文中旧路径属于决策形成时的历史上下文 |
 

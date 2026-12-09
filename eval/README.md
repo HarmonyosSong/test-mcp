@@ -2,13 +2,24 @@
 
 ## Web 入口：评测实验室（/xesapp-agent/eval-lab）
 
-诊断助手 Web 侧边栏「评测实验室」：评测集题目增删改查（写回 `eval/datasets/*.yaml`，git 可追溯）、触发评测（全目录/单文件/单题，repeat 默认 10）、看结果（run 历史 + 成功率/幻觉率/判定分布/每遍明细）。
+诊断助手 Web 侧边栏「评测实验室」：评测集题目增删改查（写回 `eval/datasets/*.yaml`）、触发评测（全目录/单文件/单题，repeat 默认 10）、看结果（run 历史 + 成功率/幻觉率/判定分布/每遍明细）。2026-12-09 起题库为**线上单副本**（生产持久卷 YAML 是唯一事实源），git 降级为本地审计导出，见下「线上线下一体化」节。
 
 - run 由 runtime spawn 子进程跑本文档的 CLI 管线，单 run 互斥；取消 = 杀进程组；服务重启对账 PID 补杀孤儿（记 interrupted）。
 - run 记录与报告：`eval/reports/runs.json` + `eval/reports/<runId>.json`（Web 触发的 run 按 runId 落盘不覆盖；CLI `make agent-eval` 仍写 latest.json）。
 - API：`/api/eval-lab/datasets*`（题目 CRUD）、`/api/eval-lab/runs*`（触发/查询/取消）、`/api/eval-lab/badcases`（归档「失败/模糊」会话清单）。
 - **badcase 导入**（2026-12-04）：评测集区块「导入 badcase」列出归档反馈为失败/模糊的会话（知音楼拼装文本自动提取【当前提问】），点导入预填编辑表单（题 id 自动建议 `badcase-<日期>-<会话短码>`、gold.root_cause 占位待补、trace 自动从该会话 AI 调试记录提取）；确认保存即写回题库。
 - **会话内「存为评测题」**（2026-12-08）：会话终稿消息旁按钮（五类判定终稿可见，含信息查询；独立于归档条），就地弹层预填 question=用户原话（不截断）/root_cause=终稿全文/verdict/scope=会话绑定/trace=AI 调试记录自动提取，目标文件可选（默认 seed.yaml），人工确认保存即写回题库并立即参评。跨文件重复 id 由 `upsertCase` 拦截（409 指明冲突文件，防炸全量评测）。
+
+## 线上线下一体化（2026-12-09，单副本 + 服务令牌 + eval-mcp）
+
+部署清单、本地 eval-mcp 配置与分期验收见 [`docs/eval-online-deployment.md`](../docs/eval-online-deployment.md)。要点：
+
+- **单副本**：题库只存生产持久卷 `eval/datasets/*.yaml`（镜像内软链到数据根卷）；eval-lab API 是唯一访问边界。本地 `sync_pull` 拉的是 yaml 重序列化**语义镜像**（只含参评题，草稿/过期题不写盘），供本 CLI 管线评测；改题 PUT 直达线上即时生效。
+- **服务令牌**：`/api/eval-lab/*` 支持 `Authorization: Bearer <EVAL_SERVICE_TOKEN>`（env 未配置 = 关闭），与 SSO 会话任一通过即放行；令牌只发本地 eval-mcp 使用方。
+- **乐观锁**：`GET /datasets/<file>/cases` 响应带 `ETag`；`PUT/DELETE .../cases/<id>` 带 `If-Match` 时做 CAS，不匹配 409「题目已被他人修改，请重取再改」——防网页与 MCP 两端互相覆盖。
+- **审计导出流程**：本地 agent 定期 `sync_pull` → 对镜像目录 git commit 留痕（MCP 不碰 git，容器不放 git 写凭证）。
+- **线上可评测**：run 子进程自动强制 `HARMONY_AGENT_RUN_MODE=local`（loopback 免登，无暴露面）；`EVAL_PRODUCTION_PREFLIGHT=1` 追加生产能力检查（镜像非空、jadx 在位）；run 期间推迟快照 GC，孤儿对账带 PID starttime 身份守卫。
+- **badcase 闭环**：人工挑题导入（现有管线）+ `badcase_auto_draft` 自动建占位草稿（「（待人工补」不参评，补 gold 自动恢复；400 毒丸逐条隔离 skipped_permanent，瞬时失败水位不动）。
 
 ## promptfoo 集成事实（2026-12-04 smoke 钉死）
 
@@ -54,7 +65,7 @@ npx promptfoo eval -c promptfooconfig.yaml --repeat 10 --no-cache --output repor
 ## 已知限制（v1）
 
 - **单轮问答**：不支持多轮追问场景。
-- **开发机运行**：依赖本机 mirror/知识库/log-mcp，非 CI 环境。
+- **运行环境**：本地 CLI 依赖本机 mirror/知识库/log-mcp；线上容器评测已支持（镜像清单与 preflight 见 [`docs/eval-online-deployment.md`](../docs/eval-online-deployment.md)），非 CI 环境。
 - **协查不等 settle**：见终稿即收尾（spec §6.6 拍板）；协查结果后追加进会话，评测取终稿判定，不含协查结论。
 - **重复报告**：`reports/latest.json` 每次覆盖；A/B 对比用 `npx promptfoo view`（内部 db 留痕）。
 
