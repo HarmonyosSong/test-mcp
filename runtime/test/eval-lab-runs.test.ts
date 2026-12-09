@@ -443,6 +443,39 @@ test('对账身份守卫：starttime 任一 null → 退回现行为（探活即
   }
 });
 
+test('cancel 身份守卫：陈旧 running 记录（无 live 子进程）→ killFn 零调用，只记 cancelled 终态', async () => {
+  // 容器重启后 reconcile 落定前的窗口：runs.json 里的旧 running 记录没有本世 live 子进程，
+  // 其 PID 可能已被复用（甚至撞上本世生产主进程）——cancel 绝不能按记录 PID 杀。
+  const dir = await mkdtemp(join(tmpdir(), 'eval-lab-runs-'));
+  try {
+    const runsFile = await seedRunningRecord(dir, { id: 'run-stale', pid: 555, pid_starttime: 111222 });
+    const kills: number[] = [];
+    const manager = createRunManager({
+      evalDir: dir,
+      runsFile,
+      spawnFn: fakeSpawn().spawn,
+      killFn: (pid) => kills.push(pid),
+      probeFn: () => true,
+      readStarttimeFn: () => 999888,
+    });
+    // 等 runs.json 异步装载完成（cancel 是同步接口，不 await ready）
+    for (let i = 0; i < 100 && !manager.get('run-stale'); i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    const cancelled = manager.cancel('run-stale');
+    assert.deepEqual(kills, [], '无 live entry 说明非本世子进程：PID 可能已被复用，绝不能杀');
+    assert.equal(cancelled.status, 'cancelled');
+    assert.ok(cancelled.ended_at);
+    // 互斥已释放：可再起新 run（start 内部 await persist，顺带把 cancel 的落盘冲刷）
+    const next = await manager.start({ dataset: 'datasets', caseId: null, repeat: 1 });
+    assert.equal(next.status, 'running');
+    const persisted = JSON.parse(await readFile(runsFile, 'utf8')) as Array<{ id: string; status: string }>;
+    assert.equal(persisted.find((item) => item.id === 'run-stale')?.status, 'cancelled');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('parseProcStatStarttime：comm 含空格/括号仍取对第 22 字段；畸形输入 → null', async () => {
   const { parseProcStatStarttime } = await import('../src/eval-lab/run-manager.js');
   // 原第 4..21 字段共 18 个占位；第 22 字段（starttime）= 999888777。

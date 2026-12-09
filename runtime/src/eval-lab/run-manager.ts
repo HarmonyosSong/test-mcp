@@ -8,7 +8,8 @@ import { EvalLabConflictError } from './dataset-store.js';
 /**
  * 评测 run 管理（spec：spawn 子进程复用现有 CLI 管线，零改动）：
  * - 单 run 互斥（大 run 以小时计，不允许并发占资源/破坏指标）；
- * - 取消 = 杀进程组（spawn detached，kill -pid）；
+ * - 取消 = 杀进程组（spawn detached，kill -pid）；仅对本世 live 子进程杀，
+ *   无 live entry 的旧记录只记终态（防容器重启后 PID 复用误杀）；
  * - runs.json 记 PID + starttime：正常退出钩子在途子进程被杀；启动对账按 PID 探活
  *   并核对 starttime 身份（防容器重启后 PID 复用误杀生产进程组），
  *   孤儿（kill -9 留下的）补杀后统一记 interrupted——互斥不变量跨重启成立；
@@ -265,8 +266,13 @@ export function createRunManager(options: RunManagerOptions): RunManager {
       if (!record) throw new EvalLabConflictError(`run 不存在：${id}`);
       if (record.status !== 'running') throw new EvalLabConflictError(`run 不在进行中：${id}（${record.status}）`);
       const entry = live.get(id);
-      if (entry) entry.cancelled = true;
-      if (record.pid) killFn(-record.pid);
+      // PID 身份守卫：只有本世 spawn 的 live 子进程才杀。容器重启后 reconcile 落定前的
+      // 窗口里，旧 running 记录没有 live entry，其 PID 可能已被复用（撞上本世生产主进程）
+      // ——只记 cancelled 终态释放互斥，绝不按记录 PID 杀。
+      if (entry) {
+        entry.cancelled = true;
+        if (record.pid) killFn(-record.pid);
+      }
       record.status = 'cancelled';
       record.ended_at = nowFn().toISOString();
       live.delete(id);
