@@ -463,6 +463,8 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
       // 镜像内置题库播种层：生产持久卷随容器重建为空时自动恢复题库；缺省空 = 不播种（本地行为零变化）。
       seedDir: config.evalSeedDir || undefined,
       listConversationData: () => store.listConversationData(),
+      // 线上同步源：本地「从线上同步」按钮拉取单副本；未配置时端点报 400（生产容器无远端，天然关闭）。
+      remoteSync: { baseUrl: config.evalRemoteBaseUrl, token: config.evalServiceToken },
     });
     app.route(EVAL_LAB_API_MOUNT, evalLabModule.routes);
 

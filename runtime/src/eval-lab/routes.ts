@@ -18,6 +18,7 @@ import {
   upsertCase,
 } from './dataset-store.js';
 import { aggregateReport, extractAttempts } from './report.js';
+import { syncPullFromRemote, type RemoteSyncOptions } from './remote-sync.js';
 import type { RunManager } from './run-manager.js';
 
 const StartRunSchema = z.object({
@@ -35,6 +36,8 @@ export function createEvalLabRoutes(options: {
   evalDir: string;
   runManager: RunManager;
   listConversationData?: () => Promise<unknown[]>;
+  /** 线上同步源（单副本拉取）；缺省时 POST /sync-pull 报未配置。 */
+  remoteSync?: RemoteSyncOptions;
 }): Hono {
   const routes = new Hono();
   const dir = options.datasetsDir;
@@ -54,6 +57,24 @@ export function createEvalLabRoutes(options: {
    */
   const ifMatchToHash = (ifMatch: string | undefined): string | undefined =>
     ifMatch === undefined ? undefined : ifMatch.trim().replace(/^"(.*)"$/, '$1');
+
+  // 线上同步（单副本拉取）：远端覆盖本地同名题库文件，本地独有保留；未配置远端 → 400。
+  routes.post('/sync-pull', async (context) => {
+    try {
+      if (!options.remoteSync?.baseUrl || !options.remoteSync.token) {
+        throw new EvalLabBadRequestError('未配置 EVAL_REMOTE_BASE_URL/EVAL_SERVICE_TOKEN，无法从线上同步');
+      }
+      const sync = await syncPullFromRemote({
+        remoteBaseUrl: options.remoteSync.baseUrl,
+        token: options.remoteSync.token,
+        datasetsDir: dir,
+        ...(options.remoteSync.fetcher ? { fetcher: options.remoteSync.fetcher } : {}),
+      });
+      return context.json({ sync });
+    } catch (error) {
+      return toResponse(context, error);
+    }
+  });
 
   routes.get('/datasets', async (context) => {
     try {

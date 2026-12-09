@@ -400,3 +400,18 @@ test('api 错误携带 HTTP status：409 可被页面识别为乐观锁冲突（
     },
   );
 });
+
+test('syncPull：POST /eval-lab/sync-pull，返回同步统计；400 透传服务端消息', async (t) => {
+  const { syncPull } = await import('../src/eval-lab/api.ts');
+  const calls = stubFetch(t, () => new Response(
+    JSON.stringify({ sync: { files: [{ file: 'seed.yaml', case_count: 3 }] } }),
+    { status: 200 },
+  ));
+  const result = await syncPull();
+  assert.deepEqual(result.files, [{ file: 'seed.yaml', case_count: 3 }]);
+  assert.ok(calls[0].url.endsWith('/api/eval-lab/sync-pull'));
+  assert.equal(calls[0].init.method, 'POST');
+
+  globalThis.fetch = async () => new Response(JSON.stringify({ error: '未配置 EVAL_REMOTE_BASE_URL/EVAL_SERVICE_TOKEN，无法从线上同步' }), { status: 400 });
+  await assert.rejects(syncPull(), /未配置/);
+});

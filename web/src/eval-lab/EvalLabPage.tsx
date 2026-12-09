@@ -12,6 +12,7 @@ import {
   fetchRun,
   fetchRuns,
   startRun,
+  syncPull,
   updateCase,
 } from './api';
 import { api } from '../api';
@@ -243,6 +244,20 @@ export function EvalLabPage() {
     }
   };
 
+  // 「从线上同步」：单副本拉取——远端覆盖本地同名题库文件，本地独有保留；确认弹窗防误覆盖本地未上传的编辑。
+  const syncFromRemote = async () => {
+    if (!window.confirm('以线上为准覆盖本地同名题库文件（本地独有文件保留不删）。确认同步？')) return;
+    try {
+      const result = await syncPull();
+      const total = result.files.reduce((sum, item) => sum + item.case_count, 0);
+      setNotice({ kind: 'info', text: `已从线上同步 ${result.files.length} 个文件 ${total} 道题。` });
+      void loadDatasets();
+      void loadCases(selectedFile);
+    } catch (error) {
+      showError(error);
+    }
+  };
+
   // 「导入 badcase」：归档失败/模糊的会话 → 编辑弹层预填草稿（question=用户原话，
   // trace 拉该会话 AI trace 提取——拉取失败不阻塞导入，留空人工补）。
   const openBadcases = async () => {
@@ -327,6 +342,9 @@ export function EvalLabPage() {
           </button>
           <button type="button" className="secondary-button" onClick={() => void openBadcases()}>
             导入 badcase
+          </button>
+          <button type="button" className="secondary-button" title="拉取线上单副本覆盖本地同名题库文件" onClick={() => void syncFromRemote()}>
+            从线上同步
           </button>
         </div>
         <table className="eval-lab-table">

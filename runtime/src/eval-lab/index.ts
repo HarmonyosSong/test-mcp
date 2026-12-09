@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import type { Hono } from 'hono';
 
 import type { RuntimeConfig } from '../config.js';
+import type { RemoteSyncOptions } from './remote-sync.js';
 import { createEvalLabRoutes } from './routes.js';
 import { createRunManager, type RunManager, type RunManagerOptions } from './run-manager.js';
 
@@ -49,6 +50,8 @@ export function createEvalLabModule(options: {
   runManagerOptions?: Partial<RunManagerOptions>;
   /** 全量会话原始数据（badcase 提取用）；缺省时 GET /badcases 返回 503。 */
   listConversationData?: () => Promise<unknown[]>;
+  /** 线上同步源（单副本拉取）；缺省/未配置时 POST /sync-pull 报 400。 */
+  remoteSync?: RemoteSyncOptions;
 }): EvalLabModule {
   const evalDir = options.evalDir ?? resolve(options.config.projectRoot, 'eval');
   const datasetsDir = options.datasetsDir ?? resolve(evalDir, 'datasets');
@@ -66,6 +69,7 @@ export function createEvalLabModule(options: {
       evalDir,
       runManager,
       ...(options.listConversationData ? { listConversationData: options.listConversationData } : {}),
+      ...(options.remoteSync ? { remoteSync: options.remoteSync } : {}),
     }),
     runManager,
   };

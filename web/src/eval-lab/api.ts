@@ -54,6 +54,12 @@ export function fetchDatasets(): Promise<{ datasets: DatasetFileSummary[] }> {
   return request('/eval-lab/datasets');
 }
 
+/** 从线上同步（单副本拉取）：远端覆盖本地同名题库文件，本地独有保留；未配置远端 → 400。 */
+export function syncPull(): Promise<{ files: Array<{ file: string; case_count: number }> }> {
+  return request<{ sync: { files: Array<{ file: string; case_count: number }> } }>('/eval-lab/sync-pull', { method: 'POST' })
+    .then((body) => body.sync);
+}
+
 export function fetchBadcases(): Promise<{ badcases: BadcaseItem[] }> {
   return request('/eval-lab/badcases');
 }
