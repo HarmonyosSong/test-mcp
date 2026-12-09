@@ -2,6 +2,7 @@ import { Hono, type Context } from 'hono';
 import { readFile } from 'node:fs/promises';
 
 import { findConversationObservabilityDir } from '../observability/conversation-span-file-exporter.js';
+import { runWithOpikRequestId } from '../observability/opik-request-context.js';
 
 import {
   CreateConversationRequestSchema,
@@ -633,12 +634,16 @@ export function createConversationRoutes(
       conversationId = conversation.id;
     }
 
-    return startMessageStream({
+    // Opik 调用时带 x_opik_request_id；透传到 OTEL 回调 header，让 Opik 关联评测请求与 trace。
+    // ReadableStream 的 async start 回调在此 run 上下文里注册，store 跨 await 延续到流式执行期间。
+    const opikRequestId = context.req.header('x_opik_request_id')?.trim() || '';
+    const start = () => startMessageStream({
       conversationId,
       content: parsed.data.content,
       requestSignal: context.req.raw.signal,
       ownerSubject: identity?.subject,
     });
+    return opikRequestId ? runWithOpikRequestId(opikRequestId, start) : start();
   });
 
   return routes;

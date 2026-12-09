@@ -23,6 +23,7 @@ import {
   type SummarizeFn,
 } from "./context-eviction.js";
 import { recordRoundThinking } from "../observability/conversation-span-file-exporter.js";
+import { getOpikRequestId } from "../observability/opik-request-context.js";
 import { hasActionablePriorConsultation, validateFinalAnswer, type VerdictMarker } from "./final-answer-validator.js";
 import { bindingHistoryOf, evidencedPlatformsOf, inheritPlatformScope, platformRepositoryIndexOf, sourceActivityPlatformsOf } from "./source-binding.js";
 import { extractCurrentQuestion } from "../channels/yach/history.js";
@@ -621,6 +622,7 @@ export class DiagnosisAgent {
                 conversation_id: input.conversation.id,
                 conversation_created_at: input.conversation.created_at ?? null,
                 message_id: input.messageId ?? null,
+                x_opik_request_id: getOpikRequestId() ?? null,
               },
             },
           },

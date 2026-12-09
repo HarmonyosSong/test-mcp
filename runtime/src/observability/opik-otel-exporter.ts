@@ -99,11 +99,26 @@ export function createLoggingOtlpTraceExporter(input: {
   headers: Record<string, string>;
   timeoutMillis?: number;
 }): SpanExporter {
+  const timeoutMillis = input.timeoutMillis ?? 60_000;
   const inner = new OTLPTraceExporter({
     url: input.endpoint,
     headers: input.headers,
-    timeoutMillis: input.timeoutMillis ?? 60_000,
+    timeoutMillis,
   });
+
+  /**
+   * Opik 调 /opik/chat/messages 时带 x_opik_request_id，经 tracingOptions.metadata
+   * 注入 span，SpanConverter 转成 mastra.metadata.x_opik_request_id attribute。
+   * 这里取出来加到回调 HTTP header，让 Opik 关联评测请求与 trace。
+   * OTLPTraceExporter 的 headers 构造时固定，故按 request id 临时新建 exporter。
+   */
+  function pickOpikRequestId(spans: ReadableSpan[]): string | undefined {
+    for (const span of spans) {
+      const value = span.attributes?.['mastra.metadata.x_opik_request_id'];
+      if (typeof value === 'string' && value) return value;
+    }
+    return undefined;
+  }
 
   return {
     export(spans: ReadableSpan[], resultCallback: (result: ExportResult) => void): void {
@@ -111,7 +126,16 @@ export function createLoggingOtlpTraceExporter(input: {
       const count = spans.length;
       const withInput = spans.filter((span) => span.attributes?.['input.value'] !== undefined).length;
       const withOutput = spans.filter((span) => span.attributes?.['output.value'] !== undefined).length;
-      inner.export(spans, (result) => {
+      const opikRequestId = pickOpikRequestId(spans);
+      // 有 request id 时临时新建带该 header 的 exporter；否则复用默认 inner。
+      const exporter = opikRequestId
+        ? new OTLPTraceExporter({
+          url: input.endpoint,
+          headers: { ...input.headers, x_opik_request_id: opikRequestId },
+          timeoutMillis,
+        })
+        : inner;
+      exporter.export(spans, (result) => {
         if (result.code === ExportResultCode.SUCCESS) {
           integrationInfo('opik', '日志上报成功', {
             transport: 'http/json',
@@ -120,6 +144,7 @@ export function createLoggingOtlpTraceExporter(input: {
             spans: count,
             withInput,
             withOutput,
+            ...(opikRequestId ? { opikRequestId } : {}),
           });
         } else {
           integrationWarn('opik', '日志上报失败', {
@@ -128,6 +153,7 @@ export function createLoggingOtlpTraceExporter(input: {
             endpoint: input.endpoint,
             spans: count,
             error: result.error?.message ?? 'unknown',
+            ...(opikRequestId ? { opikRequestId } : {}),
           });
         }
         resultCallback(result);
