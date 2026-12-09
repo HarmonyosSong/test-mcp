@@ -1,3 +1,5 @@
+import { timingSafeEqual } from 'node:crypto';
+
 import type { Context, MiddlewareHandler, Next } from 'hono';
 import { getCookie } from 'hono/cookie';
 
@@ -51,7 +53,46 @@ export function resolveIdentityInput(
   };
 }
 
-export function requireIdentity(provider: IdentityProvider): MiddlewareHandler<{
+/** 服务令牌通道：仅对 pathPrefix 下的 API 生效，与 SSO/local 网页流程并存。 */
+export interface ServiceAuthOptions {
+  pathPrefix: string;
+  token: string;
+}
+
+/** 恒时比较（参考 sso.ts safeEqual）：长度不同直接拒绝，内容比较用 timingSafeEqual。 */
+function safeEqual(a: string, b: string): boolean {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  if (left.length !== right.length) return false;
+  return timingSafeEqual(left, right);
+}
+
+/**
+ * 前缀按段边界匹配，兼容 appPrefix 挂载变体（如 /xesapp-agent/api/eval-lab/...）：
+ * 与既有 health/session 的 endsWith 判定同风格；/api/eval-lab-evil 这类相邻段不命中。
+ */
+function matchesServicePrefix(path: string, prefix: string): boolean {
+  return path.endsWith(prefix) || path.includes(`${prefix}/`);
+}
+
+/** 从 Authorization 头解析 Bearer token；scheme 大小写不敏感（RFC 7235）。 */
+function bearerToken(context: Context): string | undefined {
+  const header = context.req.header('authorization');
+  if (!header) return undefined;
+  const match = /^Bearer[ \t]+(.+)$/i.exec(header.trim());
+  return match ? match[1].trim() : undefined;
+}
+
+const SERVICE_IDENTITY: UserIdentity = {
+  subject: 'eval-service',
+  displayName: '评测服务令牌',
+  issuer: 'service-token',
+};
+
+export function requireIdentity(
+  provider: IdentityProvider,
+  serviceAuth?: ServiceAuthOptions,
+): MiddlewareHandler<{
   Variables: AuthVariables;
 }> {
   return async (context, next: Next) => {
@@ -66,6 +107,18 @@ export function requireIdentity(provider: IdentityProvider): MiddlewareHandler<{
     ) {
       await next();
       return;
+    }
+    // 服务令牌短路：仅限 eval-lab 前缀 + 恒时比较通过；token 未配置 = 功能关闭。
+    // 不匹配时不直接 401，回落原 SSO/local 流程，保持网页可用。
+    if (serviceAuth?.token && matchesServicePrefix(path, serviceAuth.pathPrefix)) {
+      const presented = bearerToken(context);
+      if (presented !== undefined && safeEqual(presented, serviceAuth.token)) {
+        // 每请求拷贝，避免下游 mutate 污染共享常量。
+        context.set('identity', { ...SERVICE_IDENTITY });
+        context.set('identityProvider', provider);
+        await next();
+        return;
+      }
     }
     try {
       const identity = provider.resolve(resolveIdentityInput(context, provider));

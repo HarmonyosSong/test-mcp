@@ -371,7 +371,13 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
         provider: modelConfiguration.status().provider_name,
       }),
     );
-    app.use('/api/*', requireIdentity(identityProvider));
+    // 服务令牌通道：仅当 EVAL_SERVICE_TOKEN 非空时开启，且只对 eval-lab 前缀生效。
+    app.use('/api/*', requireIdentity(
+      identityProvider,
+      config.evalServiceToken
+        ? { pathPrefix: EVAL_LAB_API_MOUNT, token: config.evalServiceToken }
+        : undefined,
+    ));
     app.get('/api/meta', async (context) => context.json({
       mode: modelConfiguration.enabled ? 'model' : 'demo',
       model: modelConfiguration.status().model_name,
