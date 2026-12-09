@@ -12,7 +12,7 @@ async function ensureEvalRunColumns(client: Client): Promise<void> {
   }
 }
 
-/** 评测样本字段：问题描述 / 问题原因 / 保存时间。 */
+/** 评测样本字段：问题描述 / 问题原因 / 保存时间 / 操作者姓名。 */
 async function ensureEvalCleanColumns(client: Client): Promise<void> {
   const info = await client.execute('PRAGMA table_info(eval_source_bugs)');
   const names = new Set(info.rows.map((row) => String(row.name)));
@@ -24,6 +24,9 @@ async function ensureEvalCleanColumns(client: Client): Promise<void> {
   }
   if (!names.has('cleaned_at')) {
     await client.execute('ALTER TABLE eval_source_bugs ADD COLUMN cleaned_at TEXT');
+  }
+  if (!names.has('imported_by_name')) {
+    await client.execute('ALTER TABLE eval_source_bugs ADD COLUMN imported_by_name TEXT');
   }
 }
 
@@ -47,6 +50,7 @@ export async function ensureEvalSchema(client: Client): Promise<void> {
       source_payload TEXT NOT NULL,
       imported_at TEXT NOT NULL,
       imported_by TEXT,
+      imported_by_name TEXT,
       updated_at TEXT NOT NULL,
       clean_description TEXT,
       clean_reason TEXT,
@@ -81,6 +85,6 @@ export async function ensureEvalSchema(client: Client): Promise<void> {
   await client.execute({
     sql: `INSERT INTO runtime_schema (name, version, updated_at) VALUES (?, ?, ?)
           ON CONFLICT(name) DO UPDATE SET version = excluded.version, updated_at = excluded.updated_at`,
-    args: ['eval-data', 4, new Date().toISOString()],
+    args: ['eval-data', 5, new Date().toISOString()],
   });
 }

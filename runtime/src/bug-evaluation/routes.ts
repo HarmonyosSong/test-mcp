@@ -1,7 +1,12 @@
 import { Hono } from 'hono';
 
 import type { AuthVariables } from '../auth/index.js';
+import type { ContactResolver } from '../channels/yach/contacts.js';
 import { evalRunEventBus, type EvalRunSseEvent } from './events.js';
+import {
+  resolveEvalOperatorNames,
+  resolveOperatorNameForImport,
+} from './resolve-operator-names.js';
 import { startEvalRun, type EvalRunnerDeps } from './runner.js';
 import {
   EvalConflictError,
@@ -23,6 +28,8 @@ import {
 export type BugEvaluationRoutesDeps = {
   store: EvalStore;
   zeus: ZeusOnlineBugConfig;
+  /** 与用量统计同款：工号 → 姓名（本地登录 displayName 常等于工号）。 */
+  contactResolver?: ContactResolver;
   /** 未注入时 POST /run 返回 503（模型/诊断依赖未齐）。 */
   runner?: EvalRunnerDeps;
 };
@@ -124,9 +131,17 @@ export function createBugEvaluationRoutes(deps: BugEvaluationRoutesDeps) {
 
     const identity = context.get('identity');
     try {
+      const importedByName = await resolveOperatorNameForImport(
+        {
+          subject: identity?.subject ?? null,
+          displayName: identity?.displayName?.trim() || null,
+        },
+        deps.contactResolver,
+      );
       const imported = await deps.store.importBug(row, {
         productId: deps.zeus.productId,
         importedBy: identity?.subject ?? null,
+        importedByName,
       });
       return context.json(
         {
@@ -159,6 +174,11 @@ export function createBugEvaluationRoutes(deps: BugEvaluationRoutesDeps) {
 
   app.get('/cases', async (context) => {
     const cases = await deps.store.listCases();
+    if (deps.contactResolver) {
+      await resolveEvalOperatorNames(cases, deps.contactResolver, (bugId, name) =>
+        deps.store.updateImportedByName(bugId, name),
+      );
+    }
     return context.json({ items: cases });
   });
 
@@ -178,6 +198,13 @@ export function createBugEvaluationRoutes(deps: BugEvaluationRoutesDeps) {
 
     const identity = context.get('identity');
     try {
+      const importedByName = await resolveOperatorNameForImport(
+        {
+          subject: identity?.subject ?? null,
+          displayName: identity?.displayName?.trim() || null,
+        },
+        deps.contactResolver,
+      );
       const created = await deps.store.createManualBug(
         {
           title: typeof payload.title === 'string' ? payload.title : '',
@@ -188,6 +215,7 @@ export function createBugEvaluationRoutes(deps: BugEvaluationRoutesDeps) {
         {
           productId: deps.zeus.productId,
           importedBy: identity?.subject ?? null,
+          importedByName,
         },
       );
       return context.json(

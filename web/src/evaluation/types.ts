@@ -65,6 +65,7 @@ export interface EvalCaseItem {
   opened_at: string | null;
   imported_at: string;
   imported_by: string | null;
+  imported_by_name?: string | null;
   updated_at: string;
   /** 编辑后的问题描述；未编辑时评测回退 steps。 */
   clean_description: string | null;

@@ -819,6 +819,7 @@ export function EvaluationPage({ onConversationsChanged }: EvaluationPageProps =
                   <th>模块</th>
                   <th>状态</th>
                   <th>指派</th>
+                  <th>操作者</th>
                   <th>入库时间</th>
                   <th className="eval-col-actions eval-col-actions-cases">操作</th>
                 </tr>
@@ -855,6 +856,7 @@ export function EvaluationPage({ onConversationsChanged }: EvaluationPageProps =
                         <td>{item.module_name || '—'}</td>
                         <td>{item.status || '—'}</td>
                         <td>{item.assigned_user || '—'}</td>
+                        <td>{item.imported_by_name || item.imported_by || '—'}</td>
                         <td>{formatOpenedAt(item.imported_at)}</td>
                         <td className="eval-col-actions eval-col-actions-cases">
                           <div className="eval-actions eval-actions-cases">
@@ -906,7 +908,7 @@ export function EvaluationPage({ onConversationsChanged }: EvaluationPageProps =
                       </tr>
                       {expandedBugId === item.bug_id && expandKind === 'detail' && (
                         <tr className="eval-detail-row">
-                          <td colSpan={7}>
+                          <td colSpan={8}>
                             <div className="eval-detail">
                               <CaseDetailPanel item={item} />
                             </div>
@@ -915,7 +917,7 @@ export function EvaluationPage({ onConversationsChanged }: EvaluationPageProps =
                       )}
                       {expandedBugId === item.bug_id && expandKind === 'runs' && (
                         <tr className="eval-detail-row">
-                          <td colSpan={7}>
+                          <td colSpan={8}>
                             <div className="eval-detail">
                               <div className="eval-detail-block">
                                 <strong>评测记录（bug {item.bug_id}）</strong>

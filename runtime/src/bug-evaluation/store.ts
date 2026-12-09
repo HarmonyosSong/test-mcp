@@ -97,6 +97,7 @@ function mapSourceRow(row: Record<string, unknown>): EvalSourceBug {
     source_payload: String(row.source_payload ?? '{}'),
     imported_at: String(row.imported_at),
     imported_by: asText(row.imported_by),
+    imported_by_name: asText(row.imported_by_name),
     updated_at: String(row.updated_at),
     clean_description: asText(row.clean_description),
     clean_reason: asText(row.clean_reason),
@@ -159,7 +160,11 @@ export class EvalStore {
 
   async importBug(
     row: ZeusOnlineBugRow,
-    options: { productId: number; importedBy: string | null },
+    options: {
+      productId: number;
+      importedBy: string | null;
+      importedByName?: string | null;
+    },
   ): Promise<EvalSourceBug> {
     await this.initialize();
     const bugId = String(row.id);
@@ -188,6 +193,7 @@ export class EvalStore {
       source_payload: JSON.stringify(row),
       imported_at: now,
       imported_by: options.importedBy,
+      imported_by_name: asText(options.importedByName) || asText(options.importedBy),
       updated_at: now,
       clean_description: null,
       clean_reason: null,
@@ -198,9 +204,9 @@ export class EvalStore {
       sql: `INSERT INTO eval_source_bugs (
         bug_id, product_id, title, status, module_name, assigned_user, resolution,
         reason, solution_desc, steps, bug_type, feedback_count, opened_at,
-        source_payload, imported_at, imported_by, updated_at,
+        source_payload, imported_at, imported_by, imported_by_name, updated_at,
         clean_description, clean_reason, cleaned_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
         record.bug_id,
         record.product_id,
@@ -218,6 +224,7 @@ export class EvalStore {
         record.source_payload,
         record.imported_at,
         record.imported_by,
+        record.imported_by_name,
         record.updated_at,
         record.clean_description,
         record.clean_reason,
@@ -230,7 +237,11 @@ export class EvalStore {
   /** 手动录入评测样本，自动生成 bug_id。 */
   async createManualBug(
     input: ManualEvalCaseInput,
-    options: { productId: number; importedBy: string | null },
+    options: {
+      productId: number;
+      importedBy: string | null;
+      importedByName?: string | null;
+    },
   ): Promise<EvalSourceBug> {
     await this.initialize();
     const title = input.title.trim();
@@ -266,6 +277,7 @@ export class EvalStore {
       }),
       imported_at: now,
       imported_by: options.importedBy,
+      imported_by_name: asText(options.importedByName) || asText(options.importedBy),
       updated_at: now,
       clean_description: description,
       clean_reason: reason,
@@ -276,9 +288,9 @@ export class EvalStore {
       sql: `INSERT INTO eval_source_bugs (
         bug_id, product_id, title, status, module_name, assigned_user, resolution,
         reason, solution_desc, steps, bug_type, feedback_count, opened_at,
-        source_payload, imported_at, imported_by, updated_at,
+        source_payload, imported_at, imported_by, imported_by_name, updated_at,
         clean_description, clean_reason, cleaned_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
         record.bug_id,
         record.product_id,
@@ -296,6 +308,7 @@ export class EvalStore {
         record.source_payload,
         record.imported_at,
         record.imported_by,
+        record.imported_by_name,
         record.updated_at,
         record.clean_description,
         record.clean_reason,
@@ -303,6 +316,19 @@ export class EvalStore {
       ],
     });
     return record;
+  }
+
+  /** 回填操作者姓名（通讯录解析后持久化）。 */
+  async updateImportedByName(bugId: string, name: string): Promise<void> {
+    await this.initialize();
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    await this.client.execute({
+      sql: `UPDATE eval_source_bugs
+            SET imported_by_name = ?, updated_at = ?
+            WHERE bug_id = ?`,
+      args: [trimmed, new Date().toISOString(), bugId],
+    });
   }
 
   /** 保存评测样本（问题描述 / 问题原因），可多次覆盖。 */
