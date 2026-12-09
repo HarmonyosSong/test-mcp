@@ -13,7 +13,6 @@ import {
   EvalLabConflictError,
   EvalLabNotFoundError,
   deleteCase,
-  fileContentHash,
   listDatasets,
   readCases,
   upsertCase,
@@ -50,18 +49,11 @@ export function createEvalLabRoutes(options: {
   };
 
   /**
-   * If-Match 乐观锁：去引号后与当前文件字节 sha256 比对，不匹配（含文件不存在）→ 409。
-   * 不带 If-Match → 直接放行（向后兼容，现行为不变）。检查在 upsert/delete 调用前执行，
-   * 不触碰模块级串行写队列。
+   * If-Match 头 → expectedHash（trim + 去首尾双引号）；头缺失 → undefined = 不带锁（现行为）。
+   * 比对在 store 写队列内执行（队内 CAS），此处只做值转换，不做队外预检（TOCTOU）。
    */
-  const assertIfMatch = async (file: string, ifMatch: string | undefined): Promise<void> => {
-    if (ifMatch === undefined) return;
-    const hash = await fileContentHash(dir, file);
-    const provided = ifMatch.trim().replace(/^"(.*)"$/, '$1');
-    if (hash === null || provided !== hash) {
-      throw new EvalLabConflictError('题目已被他人修改，请重取再改');
-    }
-  };
+  const ifMatchToHash = (ifMatch: string | undefined): string | undefined =>
+    ifMatch === undefined ? undefined : ifMatch.trim().replace(/^"(.*)"$/, '$1');
 
   routes.get('/datasets', async (context) => {
     try {
@@ -85,10 +77,9 @@ export function createEvalLabRoutes(options: {
 
   routes.get('/datasets/:file/cases', async (context) => {
     try {
-      const file = context.req.param('file');
-      const [data, hash] = await Promise.all([readCases(dir, file), fileContentHash(dir, file)]);
-      // ETag = 原始文件字节 sha256（标准带引号格式）；404 等错误路径不带 ETag，现行为不变。
-      if (hash !== null) context.header('ETag', `"${hash}"`);
+      // 单读：同一份文件字节产 body 与 ETag（标准带引号格式）；404 等错误路径不带 ETag，现行为不变。
+      const { hash, ...data } = await readCases(dir, context.req.param('file'));
+      context.header('ETag', `"${hash}"`);
       return context.json(data);
     } catch (error) {
       return toResponse(context, error);
@@ -111,15 +102,13 @@ export function createEvalLabRoutes(options: {
 
   routes.put('/datasets/:file/cases/:id', async (context) => {
     try {
-      const file = context.req.param('file');
-      // 乐观锁检查必须先于 upsertCase（写队列）调用
-      await assertIfMatch(file, context.req.header('If-Match'));
       const body: unknown = await context.req.json().catch(() => null);
       const parsed = EvalCaseSchema.safeParse(body);
       if (!parsed.success) {
         return context.json({ error: `题目校验失败：${parsed.error.issues.map((issue) => issue.message).join('；')}` }, 400);
       }
-      await upsertCase(dir, file, parsed.data, context.req.param('id'));
+      // If-Match → expectedHash，CAS 在写队列内执行（不匹配 → 409「题目已被他人修改，请重取再改」）
+      await upsertCase(dir, context.req.param('file'), parsed.data, context.req.param('id'), ifMatchToHash(context.req.header('If-Match')));
       return context.json({ case: parsed.data });
     } catch (error) {
       return toResponse(context, error);
@@ -128,10 +117,8 @@ export function createEvalLabRoutes(options: {
 
   routes.delete('/datasets/:file/cases/:id', async (context) => {
     try {
-      const file = context.req.param('file');
-      // 乐观锁检查必须先于 deleteCase（写队列）调用
-      await assertIfMatch(file, context.req.header('If-Match'));
-      await deleteCase(dir, file, context.req.param('id'));
+      // If-Match → expectedHash，CAS 在写队列内执行
+      await deleteCase(dir, context.req.param('file'), context.req.param('id'), ifMatchToHash(context.req.header('If-Match')));
       return context.json({ ok: true });
     } catch (error) {
       return toResponse(context, error);
