@@ -21,3 +21,394 @@
     key_facts:
       - （示例）floorCardList 在故障窗口 httpCode=200 但 body 为空数组
   evidence_valid_until: 2026-01-01
+- id: android_0001
+  question: 分析下学而思 App 安卓端招商银行支付为什么启动不了招商银行 App
+  expected_scope:
+    platform: android
+  gold:
+    verdict: 已定位
+    root_cause: >-
+      结论
+
+      招商银行 App 启动不了，最可能的原因是：学而思 App 的 AndroidManifest 没有向系统声明可见招商银行 App 包名，导致
+      cmbsdk 判定「招行 App 未安装」，改走了 H5 收银台兜底，而不是拉起招商银行 App。
+
+
+      机制链条
+
+      cmbsdk 的拉起决策完全取决于"招行 App 是否已安装"这一个判断：
+
+
+      支付入口 cmbapi/a.java 中的 sendReq(CMBRequest, CMBPayCallback) 使用三元表达式决定走哪条路：
+
+      TextUtils.isEmpty(CMBJumpAppUrl) || !isCMBAppInstalled() → 走 a(...)，即跳
+      CMBApiEntryActivity（H5 兜底）
+
+      否则 → 走 b(...)，即拼 cmbmobilebank://CMBLS/... 的 Uri，用 ACTION_VIEW 拉起招行 App
+
+      而安装判定 isCMBAppInstalled() 的实现是遍历
+      getPackageManager().getInstalledPackages(0)，逐个比对
+      "cmb.pb".equals(packageName)。
+
+      这就是问题所在：getInstalledPackages(0) 在 Android 11（API 30）及以上受包可见性（package
+      visibility）限制，只能看到清单 <queries> 中声明过的包。招商银行 App 的包名 cmb.pb 没有出现在学而思的
+      <queries> 里，于是该方法返回的列表中根本不含 cmb.pb，isCMBAppInstalled() 恒为 false，SDK 因此认为招行
+      App 不存在，直接放弃拉起。
+
+      关键证据
+
+      学而思 app/src/main/AndroidManifest.xml 的 <queries> 块（第 18–22
+      行）只有三个地图包：com.autonavi.minimap、com.baidu.BaiduMap、com.tencent.map，没有
+      cmb.pb。
+
+      cmbsdk 自带的 AAR manifest 中 queries 为空数组，即 SDK 自己没有补充包可见性声明，依赖宿主 App
+      声明。宿主没声明，这条链路就断了。
+
+      isCMBAppInstalled() 与 sendReq(...) 的源码逻辑如上，均在
+      app/libs/cmbsdk-release-1.1.0（AAR）反编译产物 cmbapi/a.java 中。
+    key_facts:
+      - 学而思 app/src/main/AndroidManifest.xml 的 <queries> 块（第 18–22
+        行）只有三个地图包：com.autonavi.minimap、com.baidu.BaiduMap、com.tencent.map，没有
+        cmb.pb。
+      - cmbsdk 自带的 AAR manifest 中 queries 为空数组，即 SDK 自己没有补充包可见性声明，依赖宿主 App
+        声明。宿主没声明，这条链路就断了。
+    trace:
+      - load_skill(name=query-platform-logs)
+      - lookup_issue(query=安卓端招商银行支付无法拉起招商银行App)
+      - prepare_source(platform=android)
+      - search_knowledge(query=招商银行 CMB 支付 拉起 App 失败)
+      - search_project_text(query=cmb target=incident)
+      - search_project_text(query=招商银行 target=incident)
+      - search_project_text(query=CMBApi target=incident)
+      - decompile_binary(relative_path=app/libs/cmbsdk-release-1.1.0)
+      - list_project_files(target=incident pattern=**/libs/*)
+      - search_project_text(query=cmbsdk target=incident)
+      - read_project_file(relative_path=app/build.gradle target=incident)
+      - search_project_text(query=queries target=incident)
+      - read_project_file(relative_path=app/src/main/AndroidManifest.xml
+        target=incident)
+      - read_project_file(relative_path=app/src/main/AndroidManifest.xml
+        target=incident)
+      - search_project_text(query=getInstalledPackages target=incident)
+      - decompile_binary(relative_path=app/libs/cmbsdk-release-1.1.0.aar)
+      - list_project_files(target=incident pattern=**/*cmb*)
+      - decompile_binary(class_name=cmbapi.a)
+      - decompile_binary(search=cmb.pb)
+      - decompile_binary(class_name=cmbapi.CMBApiEntryActivity)
+      - decompile_binary(class_name=cmbapi.CMBApi)
+- id: three_0001
+  question: 鸿蒙ios 安卓现在userinfo的接口 talModifiTime 字段入参是怎么给的
+  expected_scope:
+    platforms:
+      - harmony
+      - android
+      - ios
+  gold:
+    root_cause: >-
+      现象：学而思 App 三端都会调用 backstage/xes/user/v1/user/info 拉取用户信息，入参中带有
+      talModifyTime 字段，但三端传入的格式与“是否必传”并不一致。
+
+
+      直接原因（均已核对源码）：
+
+
+      鸿蒙 7.106.0：接口封装时字段名写作 talModifyTime，值是 number 类型；默认传 0，没有值时传 0，不是不传：
+
+
+      export function getUserInfo(time: number, tempHeader: Map<string, string>
+      = new Map()): Promise<ApiResponse<UserBean>> {
+        return httpClient.post<UserBean>({
+          url: "backstage/xes/user/v1/user/info",
+          data: { 'talModifyTime': time },
+      调用处 public static sysServeUserInfo(modifyTime: number = 0)，即
+      getUserInfo(modifyTime)，默认 0；模拟登录链路也显式传 getUserInfo(0)。
+
+
+      iOS 7.106.0：talModifyTime 是 NSString，可选；判空后为空不传该字段：
+
+
+      + (void)getPeiyouUserInfo:(NSString*)token time:(NSString *)talModifyTime
+      withCallback:...
+
+      if ([talModifyTime isNotBlank]) {
+          [param setObject:talModifyTime forKey:@"talModifyTime"];
+      }
+
+      传值来源为集团返回的时间戳字符串：[NSString stringWithFormat:@"%lld",
+      responseModel.modifyTimestamp]。
+
+
+      安卓 7.106.0：talModifyTime 按 String 传，走
+      UserRefreshPresenter.getUserInfo(token, talModifyTime) →
+      param.put("talModifyTime", talModifyTime)；调用侧取
+      String.valueOf(stringResp.modify_time)；另外存在 param.put("talModifyTime", "")
+      的空串写法（修改学员、添加学员等场景）。
+
+
+      三端差异小结：鸿蒙无值是 0（number），iOS 无值是不传字段，安卓会出现空串 ""；字段名大小写三端一致为
+      talModifyTime（注意不是 talModifiTime）
+    key_facts:
+      - 鸿蒙 7.106.0：接口封装时字段名写作 talModifyTime，值是 number 类型；默认传 0，没有值时传 0，不是不传：
+      - "export function getUserInfo(time: number, tempHeader: Map<string,
+        string> = new Map()): Promise<ApiResponse<UserBean>> {"
+      - return httpClient.post<UserBean>({
+      - 'url: "backstage/xes/user/v1/user/info",'
+      - "data: { 'talModifyTime': time },"
+      - "调用处 public static sysServeUserInfo(modifyTime: number = 0)，即
+        getUserInfo(modifyTime)，默认 0；模拟登录链路也显式传 getUserInfo(0)。"
+      - iOS 7.106.0：talModifyTime 是 NSString，可选；判空后为空不传该字段：
+      - + (void)getPeiyouUserInfo:(NSString*)token time:(NSString
+        *)talModifyTime withCallback:...
+      - if ([talModifyTime isNotBlank]) {
+      - '[param setObject:talModifyTime forKey:@"talModifyTime"];'
+      - "}"
+      - 安卓 7.106.0：talModifyTime 按 String 传，走
+        UserRefreshPresenter.getUserInfo(token, talModifyTime) →
+        param.put("talModifyTime", talModifyTime)；调用侧取
+        String.valueOf(stringResp.modify_time)；另外存在 param.put("talModifyTime",
+        "") 的空串写法（修改学员、添加学员等场景）。
+      - 三端差异小结：鸿蒙无值是 0（number），iOS 无值是不传字段，安卓会出现空串 ""；字段名大小写三端一致为
+        talModifyTime（注意不是 talModifiTime）。
+    trace:
+      - search_knowledge(query=userinfo 接口 talModifiTime 字段入参)
+      - search_code_index(query=userinfo talModifiTime)
+      - prepare_source(platform=harmony)
+      - search_project_text(query=talModifiTime target=incident)
+      - search_project_text(query=userinfo target=incident)
+      - search_project_text(query=talModifi target=incident)
+      - read_project_file(relative_path=XesBusiness/XesBusinessComm/src/main/ets/net/BusniessNetApi.ets
+        target=incident)
+      - search_project_text(query=getUserInfo( target=incident)
+      - prepare_source(platform=ios)
+      - read_project_file(relative_path=XesBusiness/XesBusinessComm/src/main/ets/usercenter/XesUserInfo.ets
+        target=incident)
+      - search_project_text(query=talModifyTime target=compare)
+      - read_project_file(relative_path=components/XesAppUserCenter/XesAppUserCenter/Classes/Networking/XesAppUserCenterNetworking.m
+        target=compare)
+      - read_project_file(relative_path=components/XesAppUserCenter/XesAppUserCenter/Classes/Networking/XesAppUserCenterNetworking.h
+        target=compare)
+      - prepare_source(platform=android)
+      - search_project_text(query=talModifyTime target=compare)
+      - search_project_text(query=user/info target=compare)
+      - search_project_text(query=getUserInfo target=compare)
+      - search_project_text(query=talModifyTime target=compare)
+      - search_project_text(query=talModifyTime target=compare)
+      - search_project_text(query=talModifyTime target=compare)
+      - load_skill(name=query-platform-logs)
+      - cloud_topics
+      - cloud_search(query=talModifyTime)
+      - cloud_search(query=user/info)
+      - cloud_search(query=talModifyTime)
+      - search_project_text(query=modifyTime target=compare)
+      - read_project_file(relative_path=components/XesApp_Business_Modules__f6044882/ucenter/src/main/java/com/tal/xes/business/ucenter/presenter/UserRefreshPresenter.java
+        target=compare)
+      - search_project_text(query=getUserInfo(token target=compare)
+      - search_project_text(query=MODIFY_TIME target=compare)
+      - read_project_file(relative_path=components/XesApp_Business_Modules__f6044882/ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/PYStudentInfoActivity.java
+        target=compare)
+# 2026-12-08 重建：原始日志过保留期，证据自包含嵌入题干（来源 conv-87363f9a0e 终稿协查证据块）；补 scope 校验
+- id: badcase-20261126-87363f9a0e
+  question: |-
+    @beta-培优问题排查助手 11月19日 北京 165010784572 刘佳怡  微信支付  提示支付时遇到问题(2)   请给查一下啥原因啊、
+
+    日志摘要（2026-11-26 服务端协查核对留存；原始线上日志已过保留期，以本摘要为准）：
+    // 10:01–10:02 六次 v1/py/futurePay/doTrade
+    payType=104 orderInfo="" -> status=2 "orderInfo为空"
+    // 10:28:25 / 10:30:51 两次 doTrade 返回
+    status=0 code=0 msg=
+    payType=105
+    wx_pay_info=null
+    url=https://qr.alipay.com/bax01371opbgzr0wfihe25c8
+    payFlowNo=010AA131961236385630208032
+    // 10:30:41 getPayState
+    下游 pay/trade/query status=1 payStatus=0
+    聚合层 error_code=999999 status=999999 msg=查询时遇到问题(1-0) HTTP 200
+    设备：HUAWEI Pura X / OpenHarmony-7.0.0.111 / App 7.106.0（报障写 7.105.0，日志实际 7.106.0）
+  expected_scope:
+    platform: harmony
+    version: 7.106.0
+  gold:
+    root_cause: 直接原因：客户端拼装 orderInfo 时缺少课程名信息且无空值兜底，导致请求 v1/py/futurePay/doTrade 时
+      orderInfo=""，服务端 pay-trade 参数校验直接拒绝，返回
+      status=2、message=orderInfo为空，聚合层包装成「支付时遇到问题(2)」。关键代码在收银台视图控制器中遍历
+      classInfoArray 取 className 拼接，classInfoArray 为 undefined 或 className
+      为空时结果为 ""，客户端无前置校验照常发起下单。另支付状态查询传 payTypeId=105 未命中服务端聚合层支付方式白名单，返回
+      999999「查询时遇到问题(1-0)」，同分支下支付宝订单查状态会稳定报错。
+    key_facts:
+      - 关键代码在收银台视图控制器中遍历 classInfoArray 取 className 拼接，classInfoArray 为
+        undefined 或 className 为空时结果为 ""
+    trace:
+      - 【第 1 轮】
+      - load_skill(name=lookup-learner-profile)
+      - load_skill(name=query-platform-logs)
+      - lookup_learner
+      - search_both_logs(query=2592373)
+      - search_both_logs(query=2592373)
+      - cloud_topics
+      - search_services
+      - cloud_search(query=2592373)
+      - search_both_logs(query=2592373)
+      - search_both_logs(query=2592373)
+      - cloud_search(query=2592373 and doTrade)
+      - list_services
+      - search_project_text(query=支付时遇到问题)
+      - cloud_search(query=2592373)
+      - cloud_search(query=2592373)
+      - search_project_text(query=遇到问题)
+      - search_project_text(query=futurePay/doTrade)
+      - search_project_text(query=支付时)
+      - read_project_file(relative_path=harness_Engineering/archive/v2/knowledge/module_refs/支付签合同专项参考.md)
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/cashDesk/XesAppCashierDeskViewController.ets)
+      - cloud_search(query=2592373 and fail)
+      - search_project_text(query=errCode)
+      - list_project_files(pattern=**/cashDesk/**)
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/cashDesk/XesAppCashierDeskViewController.ets)
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/until/XesPayUtil.ets)
+      - search_project_text(query=export function requestDoTrade)
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/until/XesPayUtil.ets)
+      - 【第 2 轮】
+      - load_skill(name=lookup-learner-profile)
+      - load_skill(name=query-platform-logs)
+      - lookup_learner
+      - search_both_logs(query=2592373)
+      - cloud_topics
+      - search_services
+      - cloud_search(query=*)
+      - cloud_count
+      - search_both_logs(query=2592373)
+      - prepare_source
+      - cloud_search(query=2592373)
+      - search_project_text(query=支付时遇到问题 target=incident)
+      - cloud_search(query=getPayState)
+      - search_project_text(query=doTrade target=incident)
+      - cloud_search(query=network_apm_17950554417370.5hnv40mnelr)
+      - search_project_text(query=遇到问题 target=incident)
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/orderBusiness/AfterPayPage.ets
+        target=incident)
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/orderBusiness/BuyRecordPage.ets
+        target=incident)
+      - search_project_text(query=支付时 target=incident)
+      - search_project_text(query=wechat target=incident)
+      - search_services
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/cashDesk/XesAppCashierDeskViewController.ets
+        target=incident)
+      - search_project_text(query=PayReq target=incident)
+      - search_project_text(query=errCode target=incident)
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/until/XesPayUtil.ets
+        target=incident)
+      - read_evidence
+      - request_compass_followup
+      - 【第 3 轮】
+      - search_project_text(query=payType)
+      - search_project_text(query=doTrade)
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/cashDesk/XesAppCashierDeskViewController.ets)
+      - read_project_file(relative_path=XesCourseCenter/src/main/ets/register/RegisterAndPayComponent.ets)
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/cashDesk/XesAppCashierDeskViewController.ets)
+      - search_project_text(query=ALiPay = )
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/cashDesk/XesAppCashierDeskViewController.ets)
+      - search_project_text(query=payWayMap)
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/until/XesPayModel.ets)
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/cashDesk/XesAppCashierDeskViewController.ets)
+      - search_project_text(query=futurePay)
+      - search_project_text(query=unfolded)
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/cashDesk/XesAppCashierDeskViewController.ets)
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/until/XesPayUtil.ets)
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/cashDesk/XesAppCashDeskModel.ets)
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/cashDesk/XesAppCashDeskRequest.ets)
+      - 【第 4 轮】
+      - 【第 5 轮】
+      - 【第 6 轮】
+      - 【第 7 轮】
+      - 【第 8 轮】
+- id: badcase-20261204-a7c05b357e
+  question: |-
+    学员姓名： 黄莞棠 
+    联系电话： 187****8841
+    学员编号： 213871759056
+    绑定分校： 昆明
+    设备："XesApp/7.106.0 (hphone; Harmony OpenHarmony-7.0.0.111; Scale/3.00)"
+    问题：家长app-转班-鸿蒙不展示课程数据 ，但是安卓展示
+  expected_scope:
+    platform: harmony
+    platforms:
+      - harmony
+      - android
+  gold:
+    root_cause: >-
+      安卓 7.106.0（CourseChooseActivity.kt）：所有 tab
+      都请求完成后，遍历全部课态结果：如果原课态有数据，就定位到原课态；如果原课态没数据，但其他任一课态有数据，就自动切到有数据的那个 tab
+      并展示（“原课态没数据，但 X 课态有数据,直接定位到其tab下”，第 158-184 行）；只有所有课态都返回空，才进入空态视图（第
+      190-215 行）。
+
+      鸿蒙 7.106.0（selectNewCoursePage.ets）：所安卓
+      7.106.0（CourseChooseActivity.kt）：所有 tab
+      都请求完成后，遍历全部课态结果：如果原课态有数据，就定位到原课态；如果原课态没数据，但其他任一课态有数据，就自动切到有数据的那个 tab
+      并展示（“原课态没数据，但 X 课态有数据,直接定位到其tab下”，第 158-184 行）；只有所有课态都返回空，才进入空态视图（第
+      190-215 行）。
+
+      鸿蒙 7.106.0（selectNewCoursePage.ets）：所有 tab 都请求完成后，只取原课态对应的那条结果 dataModel（第
+      265 行），如果它的 targetList 为空，就直接置 isEmpty = true、tabArray = []（第 273-279
+      行）并整页切成空态视图，完全不检查其他课态是否返回了班级。selectNewCourseChildPage.ets 中单个 tab 的逻辑同样只看本
+      tab 的数据（第 527-538 行）。安卓 7.106.0（CourseChooseActivity.kt）：所有 tab
+      都请求完成后，遍历全部课态结果：如果原课态有数据，就定位到原课态；如果原课态没数据，但其他任一课态有数据，就自动切到有数据的那个 tab
+      并展示（“原课态没数据，但 X 课态有数据,直接定位到其tab下”，第 158-184 行）；只有所有课态都返回空，才进入空态视图（第
+      190-215 行）。
+
+      鸿蒙 7.106.0（selectNewCoursePage.ets）：所有 tab 都请求完成后，只取原课态对应的那条结果 dataModel（第
+      265 行），如果它的 targetList 为空，就直接置 isEmpty = true、tabArray = []（第 273-279
+      行）并整页切成空态视图，完全不检查其他课态是否返回了班级。selectNewCourseChildPage.ets 中单个 tab 的逻辑同样只看本
+      tab 的数据（第 527-538 行）。。selectNewCourseChildPage.ets 中单个 tab 的逻辑同样只看本 tab
+      的数据（第 527-538 行）。
+    key_facts:
+      - 鸿蒙 7.106.0（selectNewCoursePage.ets）：所有 tab 都请求完成后，只取原课态对应的那条结果
+        dataModel（第 265 行），如果它的 targetList 为空，就直接置 isEmpty = true、tabArray =
+        []（第 273-279 行）并整页切成空态视图，完全不检查其他课态是否返回了班级
+    trace:
+      - load_skill(name=lookup-learner-profile)
+      - lookup_issue(version=7.106.0 query=转班页面不展示课程数据 鸿蒙 安卓正常)
+      - lookup_learner
+      - search_both_logs(query=14482449)
+      - search_code_index(platform=harmony version=7.106.0 query=转班)
+      - prepare_source(platform=harmony version=7.106.0)
+      - search_project_text(query=crossReportCourse target=incident)
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/network/CrossReportNetApi.ets
+        target=incident)
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/crossReport/CrossReportListPage.ets
+        target=incident)
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/crossReport/CrossReportListPage.ets
+        target=incident)
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/crossReport/CrossReportListPage.ets
+        target=incident)
+      - search_project_text(query=requestCrossList target=incident)
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/crossReport/CrossReportListPage.ets
+        target=incident)
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/crossReport/CrossReportListPage.ets
+        target=incident)
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/crossReport/CrossReportSucceedListPage.ets
+        target=incident)
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/crossReport/CrossReportSucceedListPage.ets
+        target=incident)
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/crossReport/viewModel/CrossReportViewModel.ets
+        target=incident)
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/crossReport/viewModel/CrossReportViewModel.ets
+        target=incident)
+      - search_project_text(query=if ( target=incident)
+      - read_project_file(relative_path=XesOrder/src/main/ets/components/crossReport/view/CrossReportListItem.ets
+        target=incident)
+      - load_skill(name=query-platform-logs)
+      - cloud_search(query=14482449 and kuaBao)
+      - search_services
+      - search_both_logs(query=kuaBao)
+      - prepare_source(platform=android version=7.106.0)
+      - search_project_text(query=kuaBao/term target=compare)
+      - search_project_text(query=kuaBaoList target=compare)
+      - search_project_text(query=kuaBaoData target=compare)
+      - search_project_text(query=rt_kuabao_term target=compare)
+      - read_project_file(relative_path=components/XesApp_Business_Modules__f6044882/atc_course/src/main/java/com/tal/xes/business/atc/mvvm/crossreport/activity/CrossReportListActivity.kt
+        target=compare)
+      - read_project_file(relative_path=components/XesApp_Business_Modules__f6044882/atc_course/src/main/java/com/tal/xes/business/atc/mvvm/crossreport/activity/CrossReportListActivity.kt
+        target=compare)
+      - read_project_file(relative_path=components/XesApp_Business_Modules__f6044882/atc_course/src/main/java/com/tal/xes/business/atc/mvvm/crossreport/activity/CrossReportListActivity.kt
+        target=compare)
+      - read_project_file(relative_path=components/XesApp_Business_Modules__f6044882/atc_course/src/main/java/com/tal/xes/business/atc/mvvm/crossreport/activity/CrossReportListActivity.kt
+        target=compare)
