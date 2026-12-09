@@ -23,6 +23,15 @@ const MB = 1024 * 1024;
 /** 与 decompile-binary.ts 的 DONE_MARKER 对齐（其模块私有，此处同名约定）。 */
 const DERIVED_DONE_MARKER = '.decompile-done';
 
+/**
+ * 纯函数：有评测 run 在途（status === 'running'）时整体推迟本轮快照 GC。
+ * 评测会话在独立 scratch 库、对 GC 的会话使用索引不可见，长 run 期间在用快照可能被误清；
+ * 裁决方案（2026-12-09）：命中即推迟整轮，最简且无时序问题。终态 run 不影响清理。
+ */
+export function shouldDeferGcForEval(runs: ReadonlyArray<{ status: string }>): boolean {
+  return runs.some((run) => run.status === 'running');
+}
+
 export type GcLayer = 'multi' | 'repo' | 'derived';
 
 export type GcEntry = {

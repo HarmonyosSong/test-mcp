@@ -10,6 +10,7 @@ import {
   planGc,
   runSnapshotGc,
   scanSnapshotEntries,
+  shouldDeferGcForEval,
   type GcEntry,
 } from '../src/capabilities/snapshot-gc.js';
 import { registryRecordId } from '../src/capabilities/repository.js';
@@ -280,4 +281,21 @@ test('collectUsageIndex：compare_sources map 形态各平台条目都提取（�
   const legacyAt = Date.parse('2026-12-08T09:00:00.000Z');
   assert.equal(usage.get('multi/old-compare'), legacyAt);
   assert.equal(usage.get('registry-old/co'), legacyAt);
+});
+
+test('shouldDeferGcForEval：任一 run 在途（running）即推迟本轮 GC', () => {
+  assert.equal(shouldDeferGcForEval([{ status: 'running' }]), true);
+  // 混合状态：只要有一条 running 就推迟
+  assert.equal(shouldDeferGcForEval([{ status: 'done' }, { status: 'running' }, { status: 'failed' }]), true);
+});
+
+test('shouldDeferGcForEval：终态（done/failed/cancelled/interrupted）与空数组不推迟', () => {
+  assert.equal(shouldDeferGcForEval([]), false);
+  for (const status of ['done', 'failed', 'cancelled', 'interrupted']) {
+    assert.equal(shouldDeferGcForEval([{ status }]), false, `${status} 不应推迟`);
+  }
+  assert.equal(
+    shouldDeferGcForEval([{ status: 'done' }, { status: 'failed' }, { status: 'cancelled' }, { status: 'interrupted' }]),
+    false,
+  );
 });

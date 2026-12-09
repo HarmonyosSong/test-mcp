@@ -2,7 +2,7 @@ import { serve } from '@hono/node-server';
 import { loadRuntimeConfig } from './config.js';
 import { createRuntimeApp } from './app.js';
 import { isCompassA2AConfigured } from './capabilities/compass-a2a.js';
-import { runSnapshotGc } from './capabilities/snapshot-gc.js';
+import { runSnapshotGc, shouldDeferGcForEval } from './capabilities/snapshot-gc.js';
 import { reconcileInterruptedConsultations } from './product/consultation-reconcile.js';
 import { integrationInfo } from './observability/integration-log.js';
 import { drainHttpServer } from './shutdown.js';
@@ -28,21 +28,29 @@ try {
 // 快照 GC：启动时清一次 + 定时清理（仅生产入口挂接；createRuntimeApp 不挂，测试不触发真实清理）。
 // 活跃保护由保护窗口天然覆盖（会话在跑 ⇒ updated_at 必然很新），无需 admission 介入。
 if (config.snapshotGcEnabled) {
-  const runGc = () => runSnapshotGc({
-    snapshotDir: config.snapshotDir,
-    mirrorDir: config.mirrorDir,
-    loadConversations: async () => {
-      const rows = await store.listConversationData();
-      return rows;
-    },
-    quotasMb: {
-      multi: config.snapshotGcMultiQuotaMb,
-      repo: config.snapshotGcRepoQuotaMb,
-      derived: config.snapshotGcDerivedQuotaMb,
-    },
-    protectMs: config.snapshotGcProtectHours * 3600 * 1000,
-    log: (line) => console.log(`[snapshot-gc] ${line}`),
-  }).catch((error) => console.warn('[snapshot-gc] 清理失败（下轮重试）', error));
+  const runGc = () => {
+    // 评测 run 在途时整体推迟本轮 GC：评测会话在独立 scratch 库，GC 的会话使用索引看不到，
+    // 长 run 期间在用快照可能被误清（推迟到下一轮定时触发再检查）。
+    if (shouldDeferGcForEval(evalLabModule.runManager.list())) {
+      console.log('[snapshot-gc] 评测 run 在途，推迟本轮快照 GC');
+      return Promise.resolve();
+    }
+    return runSnapshotGc({
+      snapshotDir: config.snapshotDir,
+      mirrorDir: config.mirrorDir,
+      loadConversations: async () => {
+        const rows = await store.listConversationData();
+        return rows;
+      },
+      quotasMb: {
+        multi: config.snapshotGcMultiQuotaMb,
+        repo: config.snapshotGcRepoQuotaMb,
+        derived: config.snapshotGcDerivedQuotaMb,
+      },
+      protectMs: config.snapshotGcProtectHours * 3600 * 1000,
+      log: (line) => console.log(`[snapshot-gc] ${line}`),
+    }).catch((error) => console.warn('[snapshot-gc] 清理失败（下轮重试）', error));
+  };
   void runGc();
   if (config.snapshotGcIntervalHours > 0) {
     setInterval(() => void runGc(), config.snapshotGcIntervalHours * 3600 * 1000).unref();
