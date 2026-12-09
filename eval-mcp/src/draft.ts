@@ -147,7 +147,7 @@ export async function autoDraft(
         question: detail.question,
         gold: { root_cause: draft.gold.root_cause, key_facts: [], trace: detail.trace },
       };
-      // 无 If-Match → POST 新建（服务端按 id upsert，id 已存在会 409，由 skipped 去重前置挡掉）
+      // 无 If-Match → POST 仅新建（服务端不做 upsert：id 已存在返回 409，由 skipped 去重前置挡掉）
       await client.upsertCase(targetFile, body);
       created.push({ id: draft.id, conversation_id: source.conversation_id });
     } catch (error) {

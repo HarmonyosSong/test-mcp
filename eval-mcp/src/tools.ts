@@ -90,7 +90,7 @@ export function buildTools(client: EvalClient): EvalToolDefinition[] {
     ),
     defineTool(
       'cases_upsert',
-      '新增/更新题目：不带 if_match 走 POST upsert；带 if_match（list/get 返回的 ETag）走 PUT 乐观锁更新，版本冲突返回 409 原消息。',
+      '新建/更新题目：不带 if_match 仅新建（POST，id 已存在返回 409，不做 upsert）；更新须带 if_match（list/get 返回的 ETag）走 PUT 乐观锁，版本冲突返回 409 原消息。',
       z.object({
         file: z.string().describe('数据集文件名'),
         case: caseBodySchema.describe('完整题目 body（EvalCase：id/question/gold 等），服务端校验'),

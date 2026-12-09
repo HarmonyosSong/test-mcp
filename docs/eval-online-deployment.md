@@ -75,7 +75,7 @@ HARMONY_AGENT_EVAL_SEED_DIR=<镜像播种层绝对路径>
 | --- | --- |
 | `GET /datasets` | 数据集文件清单（case_count/skipped_count） |
 | `GET /datasets/<file>/cases` | 该文件题目（cases/skipped），响应带 `ETag` |
-| `POST /datasets/<file>/cases` | 新增/更新题目（upsert，不带锁） |
+| `POST /datasets/<file>/cases` | 新建题目（不带锁仅新建，id 已存在返回 409，不做 upsert）；更新须带 `If-Match` 走 PUT |
 | `PUT /datasets/<file>/cases/<id>` | 更新单题；可带 `If-Match: <ETag>` 乐观锁 |
 | `DELETE /datasets/<file>/cases/<id>` | 删除单题；可带 `If-Match` |
 | `POST /runs` / `GET /runs` / `GET /runs/<id>` / `POST /runs/<id>/cancel` | 触发 / 列表 / 详情（含报告）/ 取消 |
@@ -166,7 +166,7 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json
 | --- | --- |
 | `cases_list` | 不带 file 列数据集清单；带 file 列题目（cases/skipped）+ ETag |
 | `cases_get` | 按 id 取单题（含所在文件当前 ETag） |
-| `cases_upsert` | 新增/更新：不带 if_match 走 POST；带 if_match（ETag）走 PUT 乐观锁，冲突 409 原消息透传 |
+| `cases_upsert` | 新建/更新：不带 if_match 仅新建（POST，id 已存在 409，不做 upsert）；更新须带 if_match（ETag）走 PUT 乐观锁，冲突 409 原消息透传 |
 | `cases_delete` | 删除题目；可选 if_match 乐观锁 |
 | `run_start` | 触发评测（dataset 缺省全目录；case_id 限定单题；repeat 服务端默认 10） |
 | `run_status` | 查 run 状态（run/aggregate/attempts） |
@@ -188,6 +188,8 @@ sync_pull(targetDir=eval/datasets)
 ```
 
 注意：镜像是语义副本，审计 diff 可能含 yaml 重序列化的格式噪声（非内容变更）。
+
+注意：`sync_pull` **不清理远端已删文件**——只覆盖本次清单里的文件，镜像目录中残留的陈旧 YAML 会被本地全量评测照跑。`targetDir` 宜用专用镜像目录并定期清空（或拉取前清空），勿与其他来源的题库文件混放。
 
 ### 5.5 badcase 闭环（人工 + 自动）
 
@@ -233,5 +235,7 @@ sync_pull(targetDir=eval/datasets)
 - **播种接线（已完成）**：生产入口 app.ts 已接线，经 `HARMONY_AGENT_EVAL_SEED_DIR` 传 `seedDir`（见 §2.1/§2.2），部署时配置该变量指向镜像播种层即可。
 - **镜像格式噪声**：sync_pull 为 yaml 重序列化语义副本，审计 diff 含格式差异；如需逐字节审计可后续加原始字节端点。
 - **清单截断口径**：`badcases_list`/网页清单的 question 是 500 字符展示值；导入建题必须走 `badcase_fetch` 详情（全文不截断）。
+- **改题 id 不支持**：带 if_match 的 `cases_upsert` 用 `case.id` 拼 PUT 路径 `/cases/<id>`——body 里换新 id 会请求到不存在的新 id（404），并不会重命名原题；改 id 需删旧建新（`cases_delete` + 无锁 POST）。
+- **autoDraft 批内 id 碰撞**：同批两条 badcase 推导出相同题 id（同会话同日多次反馈）时，首跑第一条 POST 成功、第二条显式 409 停止（水位不动）；重试批靠已建 id 去重跳过第二条。概率极低，语义为「重试收敛」而非丢数据。
 - **配额共用**：评测与生产流量共用模型网关配额；单 run 互斥沿用，长 run 期间 GC 推迟带来快照配额压力（已拍板接受）。
 - **令牌管理**：不进 git；轮换 = 改生产 env 重启 + 同步更新本地 eval-mcp 配置。

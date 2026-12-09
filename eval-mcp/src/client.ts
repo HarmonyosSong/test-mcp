@@ -131,7 +131,7 @@ export function createEvalClient(config: EvalClientConfig): EvalClient {
         if (!caseBody.id) throw new Error('带 If-Match 更新时 case.id 必填');
         return (await request('PUT', `/datasets/${enc(file)}/cases/${enc(caseBody.id)}`, { body: caseBody, ifMatch })).data;
       }
-      // 无锁写入走 POST（服务端按 id upsert）。
+      // 无锁写入走 POST 仅新建（id 已存在服务端返回 409，不做 upsert）；更新须带 If-Match 走 PUT。
       return (await request('POST', `/datasets/${enc(file)}/cases`, { body: caseBody })).data;
     },
 
