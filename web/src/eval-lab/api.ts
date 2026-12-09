@@ -1,5 +1,5 @@
-import { apiPath } from '../auth/paths';
-import { authenticatedFetch } from '../auth/session-fetch';
+import { apiPath } from '../auth/paths.ts';
+import { authenticatedFetch } from '../auth/session-fetch.ts';
 import type {
   BadcaseItem,
   DatasetFileSummary,
@@ -12,9 +12,18 @@ import type {
 } from './types';
 import type { EvalCasePayload } from './utils';
 
-/** eval-lab API 封装：与 runtime /api/eval-lab/* 对齐；错误统一抛 Error（带服务端 error 明细）。 */
+/** eval-lab API 封装：与 runtime /api/eval-lab/* 对齐；错误统一抛 EvalApiError（带服务端 error 明细与 HTTP status）。 */
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+/** 携带 HTTP status 的请求错误：页面据 status===409 识别乐观锁冲突（If-Match 过期）。 */
+export class EvalApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function requestRaw(path: string, init?: RequestInit): Promise<Response> {
   const response = await authenticatedFetch(apiPath(path), {
     ...init,
     headers: {
@@ -32,9 +41,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // 保留状态码描述
     }
-    throw new Error(message);
+    throw new EvalApiError(message, response.status);
   }
-  return (await response.json()) as T;
+  return response;
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  return (await (await requestRaw(path, init)).json()) as T;
 }
 
 export function fetchDatasets(): Promise<{ datasets: DatasetFileSummary[] }> {
@@ -45,8 +58,11 @@ export function fetchBadcases(): Promise<{ badcases: BadcaseItem[] }> {
   return request('/eval-lab/badcases');
 }
 
-export function fetchCases(file: string): Promise<{ cases: EvalCaseItem[]; skipped: SkippedCase[] }> {
-  return request(`/eval-lab/datasets/${encodeURIComponent(file)}/cases`);
+/** 题目列表 + 响应 ETag（文件内容哈希）：后续更新/删除带 If-Match 乐观锁用；无 ETag 头 → null。 */
+export async function fetchCases(file: string): Promise<{ cases: EvalCaseItem[]; skipped: SkippedCase[]; etag: string | null }> {
+  const response = await requestRaw(`/eval-lab/datasets/${encodeURIComponent(file)}/cases`);
+  const data = (await response.json()) as { cases: EvalCaseItem[]; skipped: SkippedCase[] };
+  return { ...data, etag: response.headers.get('ETag') };
 }
 
 export function createCase(file: string, payload: EvalCasePayload): Promise<{ case: EvalCaseItem }> {
@@ -56,16 +72,20 @@ export function createCase(file: string, payload: EvalCasePayload): Promise<{ ca
   });
 }
 
-export function updateCase(file: string, id: string, payload: EvalCasePayload): Promise<{ case: EvalCaseItem }> {
+/** 更新单题；ifMatch（fetchCases 返回的 ETag）带上则走 If-Match 乐观锁，过期服务端 409。 */
+export function updateCase(file: string, id: string, payload: EvalCasePayload, ifMatch?: string): Promise<{ case: EvalCaseItem }> {
   return request(`/eval-lab/datasets/${encodeURIComponent(file)}/cases/${encodeURIComponent(id)}`, {
     method: 'PUT',
     body: JSON.stringify(payload),
+    ...(ifMatch ? { headers: { 'If-Match': ifMatch } } : {}),
   });
 }
 
-export function deleteCase(file: string, id: string): Promise<{ ok: boolean }> {
+/** 删除单题；可选 ifMatch 乐观锁，过期服务端 409。 */
+export function deleteCase(file: string, id: string, ifMatch?: string): Promise<{ ok: boolean }> {
   return request(`/eval-lab/datasets/${encodeURIComponent(file)}/cases/${encodeURIComponent(id)}`, {
     method: 'DELETE',
+    ...(ifMatch ? { headers: { 'If-Match': ifMatch } } : {}),
   });
 }
 

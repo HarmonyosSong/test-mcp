@@ -1,4 +1,5 @@
-const configuredBase = (import.meta.env.BASE_URL || '/xesapp-agent/').replace(/\/?$/, '/');
+// node 测试环境无 import.meta.env（Vite 专属）：可选链退回默认前缀，浏览器行为不变。
+const configuredBase = (import.meta.env?.BASE_URL || '/xesapp-agent/').replace(/\/?$/, '/');
 
 /** Application home path with trailing slash, e.g. `/xesapp-agent/`. */
 export const APP_HOME = configuredBase.startsWith('/') ? configuredBase : `/${configuredBase}`;

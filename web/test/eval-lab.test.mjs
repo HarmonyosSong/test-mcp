@@ -325,3 +325,78 @@ test('traceNoteForExtractError：零成功步骤不支去导出上传；网络/�
   assert.ok(network.includes('拉取失败'), network);
   assert.ok(traceNoteForExtractError('字符串错误').includes('拉取失败'));
 });
+
+// ---- api 层 ETag/If-Match 接线（spec §6.1：网页与 MCP 都走乐观锁约定） ----
+// stub globalThis.fetch：捕获请求（url/method/headers），返回可控 Response。
+// authenticatedFetch 会把 headers 归一成 Headers 实例，断言用 headers.get。
+
+function stubFetch(t, respond) {
+  const realFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (input, init) => {
+    calls.push({ url: String(input), init });
+    return respond(calls.length - 1);
+  };
+  t.after(() => {
+    globalThis.fetch = realFetch;
+  });
+  return calls;
+}
+
+const CASE_PAYLOAD = { id: 'case-a', question: '问题', gold: { root_cause: '根因', key_facts: [] } };
+
+test('fetchCases：暴露响应 ETag（供后续 If-Match）；无 ETag 头 → null', async (t) => {
+  const { fetchCases } = await import('../src/eval-lab/api.ts');
+  const calls = stubFetch(t, () => new Response(
+    JSON.stringify({ cases: [], skipped: [] }),
+    { status: 200, headers: { ETag: '"hash-1"' } },
+  ));
+  const result = await fetchCases('a.yaml');
+  assert.deepEqual(result.cases, []);
+  assert.deepEqual(result.skipped, []);
+  assert.equal(result.etag, '"hash-1"');
+  assert.ok(calls[0].url.endsWith('/api/eval-lab/datasets/a.yaml/cases'));
+
+  globalThis.fetch = async () => new Response(JSON.stringify({ cases: [], skipped: [] }), { status: 200 });
+  const noEtag = await fetchCases('a.yaml');
+  assert.equal(noEtag.etag, null);
+});
+
+test('updateCase：带 ifMatch → If-Match 头原样透传；不带 → 无 If-Match 头', async (t) => {
+  const { updateCase } = await import('../src/eval-lab/api.ts');
+  const calls = stubFetch(t, () => new Response(JSON.stringify({ case: CASE_PAYLOAD }), { status: 200 }));
+  await updateCase('a.yaml', 'case-a', CASE_PAYLOAD, '"hash-1"');
+  assert.equal(calls[0].init.method, 'PUT');
+  assert.ok(calls[0].url.endsWith('/api/eval-lab/datasets/a.yaml/cases/case-a'));
+  assert.equal(calls[0].init.headers.get('If-Match'), '"hash-1"');
+
+  await updateCase('a.yaml', 'case-a', CASE_PAYLOAD);
+  assert.equal(calls[1].init.headers.get('If-Match'), null);
+});
+
+test('deleteCase：带 ifMatch → If-Match 头原样透传；不带 → 无 If-Match 头', async (t) => {
+  const { deleteCase } = await import('../src/eval-lab/api.ts');
+  const calls = stubFetch(t, () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+  await deleteCase('a.yaml', 'case-a', '"hash-1"');
+  assert.equal(calls[0].init.method, 'DELETE');
+  assert.equal(calls[0].init.headers.get('If-Match'), '"hash-1"');
+
+  await deleteCase('a.yaml', 'case-a');
+  assert.equal(calls[1].init.headers.get('If-Match'), null);
+});
+
+test('api 错误携带 HTTP status：409 可被页面识别为乐观锁冲突（服务端原消息保留）', async (t) => {
+  const { updateCase } = await import('../src/eval-lab/api.ts');
+  stubFetch(t, () => new Response(
+    JSON.stringify({ error: '题目已被他人修改，请重取再改' }),
+    { status: 409, headers: { 'Content-Type': 'application/json' } },
+  ));
+  await assert.rejects(
+    () => updateCase('a.yaml', 'case-a', CASE_PAYLOAD, '"old"'),
+    (error) => {
+      assert.equal(error.status, 409);
+      assert.equal(error.message, '题目已被他人修改，请重取再改');
+      return true;
+    },
+  );
+});
