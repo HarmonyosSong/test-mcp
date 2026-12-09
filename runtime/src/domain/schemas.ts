@@ -396,6 +396,13 @@ export const CreateConversationRequestSchema = z.strictObject({
 export const SendMessageRequestSchema = z.object({
   content: z.string().trim().min(1).max(20_000),
 });
+
+/** Opik 固定 SSE 入口：可省略 conversation_id，由服务端自动建会话。 */
+export const OpikChatMessageRequestSchema = z.object({
+  content: z.string().trim().min(1).max(20_000),
+  conversation_id: z.string().trim().min(1).max(64).optional(),
+  title: z.string().trim().max(120).optional(),
+});
 export const UpdateConversationRequestSchema = z.object({
   title: z.string().trim().min(1).max(120).nullable().optional(),
   model_override: z.string().trim().max(250).nullable().optional(),

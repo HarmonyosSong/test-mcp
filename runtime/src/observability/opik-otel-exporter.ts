@@ -102,7 +102,7 @@ export function createLoggingOtlpTraceExporter(input: {
   const inner = new OTLPTraceExporter({
     url: input.endpoint,
     headers: input.headers,
-    timeoutMillis: input.timeoutMillis ?? 30_000,
+    timeoutMillis: input.timeoutMillis ?? 60_000,
   });
 
   return {
@@ -241,7 +241,7 @@ export function createOpikOtelExporter(config: OpikOtelExporterConfig): OpikFlus
       message_id: 'opik.metadata.message_id',
     },
     // 小批次，减少滞留；根 span 仍会强制 flush。
-    batchSize: 8,
+    batchSize: 4,
     signals: { traces: true, logs: false },
   });
 

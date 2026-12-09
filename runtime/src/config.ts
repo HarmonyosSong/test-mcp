@@ -138,6 +138,11 @@ export const runtimeConfigSchema = z.object({
   opikApiKey: z.string().default(''),
   opikWorkspace: z.string().default(''),
   opikEnabled: booleanFromEnvDefaultTrue,
+  /**
+   * Opik 测评 SSE 专用 Bearer Token。
+   * 空 = 入口关闭（删掉/清空并重启即可让 Opik 调不通）。
+   */
+  opikEvalToken: z.string().default(''),
   yachEnabled: booleanFromEnv,
   yachAppKey: z.string().default(''),
   yachAppSecret: z.string().default(''),
@@ -288,6 +293,7 @@ export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env): Runtime
     opikApiKey: env.OPIK_API_KEY,
     opikWorkspace: env.OPIK_WORKSPACE ?? env.OPIK_WORKSPACE_NAME,
     opikEnabled: env.HARMONY_AGENT_OPIK_ENABLED,
+    opikEvalToken: env.HARMONY_AGENT_OPIK_EVAL_TOKEN,
     yachEnabled: env.HARMONY_AGENT_YACH_ENABLED,
     yachAppKey: env.HARMONY_AGENT_YACH_APP_KEY ?? env.YACH_APP_KEY,
     yachAppSecret: env.HARMONY_AGENT_YACH_APP_SECRET ?? env.YACH_APP_SECRET,
@@ -419,6 +425,7 @@ export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env): Runtime
     opikWorkspace: config.opikWorkspace.trim(),
     // 有 URL 且未显式关闭时启用；无 URL 时即使 enabled 也不挂 exporter。
     opikEnabled: Boolean(config.opikEnabled) && Boolean(config.opikUrlOverride.trim()),
+    opikEvalToken: config.opikEvalToken.trim(),
     contextEvictionEnabled: Boolean(config.contextEvictionEnabled),
     yachEnabled: Boolean(config.yachEnabled),
     yachAppKey: config.yachAppKey.trim(),

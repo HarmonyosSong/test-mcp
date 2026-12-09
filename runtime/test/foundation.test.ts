@@ -193,6 +193,10 @@ test('Mastra console observability defaults on and can be disabled', () => {
 test('Opik exporter enables only when URL is set', () => {
   assert.equal(loadRuntimeConfig({}).opikEnabled, false);
   assert.equal(loadRuntimeConfig({}).opikUrlOverride, '');
+  assert.equal(loadRuntimeConfig({}).opikEvalToken, '');
+  assert.equal(loadRuntimeConfig({
+    HARMONY_AGENT_OPIK_EVAL_TOKEN: ' secret-token ',
+  }).opikEvalToken, 'secret-token');
   const enabled = loadRuntimeConfig({
     OPIK_URL_OVERRIDE: 'https://test-openai-inner.speiyou.com/eval-backend/api/',
     OPIK_PROJECT_NAME: 'demo',
