@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 import { EvalCaseSchema } from './dataset.js';
 
-import { extractBadcases } from './badcases.js';
+import { badcaseDetailOf, extractBadcases } from './badcases.js';
 
 import {
   EvalLabBadRequestError,
@@ -70,6 +70,20 @@ export function createEvalLabRoutes(options: {
     }
     try {
       return context.json({ badcases: extractBadcases(await options.listConversationData()) });
+    } catch (error) {
+      return toResponse(context, error);
+    }
+  });
+
+  // badcase 详情（badcase_fetch）：题干 + 完整排查链路一次取回，供本地 MCP 导入成评测题。
+  routes.get('/badcases/:conversationId', async (context) => {
+    if (!options.listConversationData) {
+      return context.json({ error: '会话数据未接入（eval-lab 模块未配置 listConversationData）' }, 503);
+    }
+    try {
+      const detail = badcaseDetailOf(await options.listConversationData(), context.req.param('conversationId'));
+      if (!detail) return context.json({ error: 'badcase 不存在（会话 id 不存在或未归档失败/模糊反馈）' }, 404);
+      return context.json({ badcase: detail });
     } catch (error) {
       return toResponse(context, error);
     }

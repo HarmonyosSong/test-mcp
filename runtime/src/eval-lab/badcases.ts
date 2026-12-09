@@ -54,3 +54,79 @@ export function extractBadcases(conversations: unknown[]): BadcaseItem[] {
   }
   return items.sort((a, b) => b.feedback_at.localeCompare(a.feedback_at));
 }
+
+/** badcase 详情（badcase_fetch 用）：题干 + 判定 + 完整排查链路，本地一次取回即可导入成评测题。 */
+export type BadcaseDetail = {
+  conversation_id: string;
+  question: string;
+  verdict: 'failed' | 'vague';
+  feedback_at: string;
+  /** 各轮终稿的 completed 工具步骤（tool(关键参数)），多轮以【第 N 轮】分隔。 */
+  trace: string[];
+};
+
+/**
+ * 步骤参数白名单：只挑对链路判别有用的键（三端题要能区分 prepare_source 各自绑的哪端、读的哪个文件）。
+ * 口径对齐 web/src/eval-lab/utils.ts 的 formatTraceStep（web/runtime 分包，代码不共享）。
+ */
+const TRACE_ARG_KEYS = ['platform', 'version', 'path', 'relative_path', 'query', 'target', 'class_name', 'name', 'search', 'pattern'];
+
+/** 单步格式化：tool(k=v …)；参数摘要缺失/JSON 损坏/无白名单键时退回裸工具名。 */
+function formatTraceStep(step: { tool?: unknown; arguments_summary?: unknown }): string {
+  const tool = typeof step.tool === 'string' ? step.tool : '?';
+  const raw = step.arguments_summary;
+  if (typeof raw !== 'string' || !raw) return tool;
+  try {
+    const args = JSON.parse(raw) as Record<string, unknown>;
+    // 字符串 'null' 是模型误传（真实导出里出现过 {"class_name":"null"}），当空值过滤
+    const pairs = TRACE_ARG_KEYS.filter((key) => typeof args[key] === 'string' && args[key] && args[key] !== 'null')
+      .map((key) => `${key}=${String(args[key])}`);
+    return pairs.length > 0 ? `${tool}(${pairs.join(' ')})` : tool;
+  } catch {
+    return tool;
+  }
+}
+
+/** 终稿口径：已完成的 assistant 消息，排除服务端协查结果（协查是远端结论，不是本端排查链路）。 */
+function isFinalAssistant(message: unknown): boolean {
+  const item = message as { role?: unknown; status?: unknown; content?: unknown };
+  return item.role === 'assistant'
+    && item.status === 'completed'
+    && !(typeof item.content === 'string' && item.content.startsWith('【服务端协查结果】'));
+}
+
+/** 各轮终稿的 completed steps 按序提取；终稿 >1 轮时每轮前插【第 N 轮】分隔行（口径对齐 web extractTraceFromAiEntries）。 */
+function traceOfMessages(messages: unknown[]): string[] {
+  const finals = messages.filter(isFinalAssistant);
+  const lines: string[] = [];
+  finals.forEach((message, roundIndex) => {
+    if (finals.length > 1) lines.push(`【第 ${roundIndex + 1} 轮】`);
+    const steps = (message as { steps?: unknown }).steps;
+    if (!Array.isArray(steps)) return;
+    for (const raw of steps) {
+      const step = raw as { status?: unknown; tool?: unknown; arguments_summary?: unknown };
+      if (step.status !== 'completed') continue;
+      lines.push(formatTraceStep(step));
+    }
+  });
+  return lines;
+}
+
+/**
+ * 按会话 id 取 badcase 详情；会话不存在或无「失败/模糊」反馈 → null。
+ * 复用 extractBadcases：question/verdict/feedback_at 与清单逐字同口径（含【当前提问】提取与 500 字符截断）。
+ */
+export function badcaseDetailOf(conversations: unknown[], conversationId: string): BadcaseDetail | null {
+  const item = extractBadcases(conversations).find((badcase) => badcase.conversation_id === conversationId);
+  if (!item) return null;
+  const raw = conversations.find((candidate) =>
+    typeof candidate === 'object' && candidate !== null && (candidate as { id?: unknown }).id === conversationId);
+  const messages = (raw as { messages?: unknown } | undefined)?.messages;
+  return {
+    conversation_id: item.conversation_id,
+    question: item.question,
+    verdict: item.verdict,
+    feedback_at: item.feedback_at,
+    trace: traceOfMessages(Array.isArray(messages) ? messages : []),
+  };
+}
