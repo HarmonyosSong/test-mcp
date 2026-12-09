@@ -15,13 +15,17 @@ export type BadcaseItem = {
   updated_at: string;
 };
 
-/** 首条用户消息提取：知音楼渠道的拼装文本（群聊上下文包装）优先取【当前提问】之后的真实提问。 */
-function firstUserQuestion(messages: unknown[]): string {
+/**
+ * 首条用户消息提取：知音楼渠道的拼装文本（群聊上下文包装）优先取【当前提问】之后的真实提问。
+ * maxChars 缺省＝不截断（详情喂评测导入，静默截短会改变回归题语义）；列表展示路径传 500。
+ */
+function firstUserQuestion(messages: unknown[], maxChars?: number): string {
   for (const message of messages) {
     const item = message as { role?: unknown; content?: unknown };
     if (item.role !== 'user' || typeof item.content !== 'string') continue;
     const marker = item.content.indexOf('【当前提问】');
-    return (marker >= 0 ? item.content.slice(marker + '【当前提问】'.length) : item.content).trim().slice(0, 500);
+    const text = (marker >= 0 ? item.content.slice(marker + '【当前提问】'.length) : item.content).trim();
+    return maxChars === undefined ? text : text.slice(0, maxChars);
   }
   return '';
 }
@@ -45,7 +49,7 @@ export function extractBadcases(conversations: unknown[]): BadcaseItem[] {
     items.push({
       conversation_id: conversation.id,
       title: typeof conversation.title === 'string' ? conversation.title : '',
-      question: firstUserQuestion(conversation.messages),
+      question: firstUserQuestion(conversation.messages, 500),
       verdict: latest.verdict,
       feedback_at: latest.at,
       feedback_by: latest.by,
@@ -58,6 +62,7 @@ export function extractBadcases(conversations: unknown[]): BadcaseItem[] {
 /** badcase 详情（badcase_fetch 用）：题干 + 判定 + 完整排查链路，本地一次取回即可导入成评测题。 */
 export type BadcaseDetail = {
   conversation_id: string;
+  /** 首条用户消息全文（不截断，与列表的 500 字符展示口径区分）。 */
   question: string;
   verdict: 'failed' | 'vague';
   feedback_at: string;
@@ -114,19 +119,21 @@ function traceOfMessages(messages: unknown[]): string[] {
 
 /**
  * 按会话 id 取 badcase 详情；会话不存在或无「失败/模糊」反馈 → null。
- * 复用 extractBadcases：question/verdict/feedback_at 与清单逐字同口径（含【当前提问】提取与 500 字符截断）。
+ * verdict/feedback_at 复用 extractBadcases（同会话取最新反馈）；question 共用【当前提问】提取逻辑
+ * 但**不做 500 字符截断**——那是列表展示口径，详情喂评测导入，静默截短会改变回归题语义。
  */
 export function badcaseDetailOf(conversations: unknown[], conversationId: string): BadcaseDetail | null {
   const item = extractBadcases(conversations).find((badcase) => badcase.conversation_id === conversationId);
   if (!item) return null;
   const raw = conversations.find((candidate) =>
     typeof candidate === 'object' && candidate !== null && (candidate as { id?: unknown }).id === conversationId);
-  const messages = (raw as { messages?: unknown } | undefined)?.messages;
+  const rawMessages = (raw as { messages?: unknown } | undefined)?.messages;
+  const messages: unknown[] = Array.isArray(rawMessages) ? rawMessages : [];
   return {
     conversation_id: item.conversation_id,
-    question: item.question,
+    question: firstUserQuestion(messages),
     verdict: item.verdict,
     feedback_at: item.feedback_at,
-    trace: traceOfMessages(Array.isArray(messages) ? messages : []),
+    trace: traceOfMessages(messages),
   };
 }

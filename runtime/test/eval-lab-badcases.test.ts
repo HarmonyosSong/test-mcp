@@ -225,7 +225,7 @@ test('badcaseDetailOf：会话不存在/无失败模糊反馈 → null；终稿�
   assert.deepEqual(badcaseDetailOf(conversations, 'conv-nosteps')?.trace, []);
 });
 
-test('badcaseDetailOf：question 与清单同口径（知音楼拼装文本取【当前提问】之后）', () => {
+test('badcaseDetailOf：question 提取口径与清单共用（知音楼拼装文本取【当前提问】之后）', () => {
   const wrapped = '【群聊近期上下文】\n谭启超: 在吗\n助手: 在的\n【当前提问】\n帮我查下当前群id';
   const conversations: unknown[] = [
     {
@@ -237,6 +237,43 @@ test('badcaseDetailOf：question 与清单同口径（知音楼拼装文本取�
     },
   ];
   assert.equal(badcaseDetailOf(conversations, 'conv-im')?.question, '帮我查下当前群id');
+});
+
+test('badcaseDetailOf：详情题干全量保留（>500 字符不截断），列表 question 仍 500 截断', () => {
+  // 长题干现场（如重建后的微信支付题 597 字符）：详情喂评测导入，静默截短会改变回归题语义。
+  const longQuestion = `微信支付重建后拉不起来。${'现场日志与复现步骤描述。'.repeat(50)}尾标记`;
+  assert.ok(longQuestion.length > 500, '夹具题干必须超过列表 500 截断口径');
+  const conversations: unknown[] = [
+    {
+      id: 'conv-long', title: '微信支付', updated_at: '2026-12-08T00:00:00Z',
+      messages: [
+        { role: 'user', content: longQuestion },
+        { role: 'assistant', content: '判定：已定位', status: 'completed', steps: [], analysis_feedback: { verdict: 'failed', at: '2026-12-08T01:00:00Z' } },
+      ],
+    },
+  ];
+  // 详情：逐字全量（含尾标记，证明没被截）
+  assert.equal(badcaseDetailOf(conversations, 'conv-long')?.question, longQuestion);
+  // 回归守卫：列表展示口径不变，仍是前 500 字符
+  const listed = extractBadcases(conversations)[0]!;
+  assert.equal(listed.question.length, 500);
+  assert.equal(listed.question, longQuestion.slice(0, 500));
+});
+
+test('badcaseDetailOf：【当前提问】之后的长题干同样全量保留（两路共用提取逻辑）', () => {
+  const longQuestion = `帮我查下当前群id。${'群成员与消息上下文补充。'.repeat(50)}尾标记`;
+  assert.ok(longQuestion.length > 500, '夹具题干必须超过列表 500 截断口径');
+  const conversations: unknown[] = [
+    {
+      id: 'conv-imlong', title: 'IM群', updated_at: '2026-12-08T00:00:00Z',
+      messages: [
+        { role: 'user', content: `【群聊近期上下文】\n谭启超: 在吗\n【当前提问】\n${longQuestion}` },
+        { role: 'assistant', content: '判定：证据不足', status: 'completed', steps: [], analysis_feedback: { verdict: 'vague', at: '2026-12-08T02:00:00Z' } },
+      ],
+    },
+  ];
+  assert.equal(badcaseDetailOf(conversations, 'conv-imlong')?.question, longQuestion);
+  assert.equal(extractBadcases(conversations)[0]!.question, longQuestion.slice(0, 500));
 });
 
 test('GET /badcases/:id：200 返回题干+链路；未知 id → 404；未接入数据源 → 503', async () => {
