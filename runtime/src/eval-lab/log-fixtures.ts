@@ -71,7 +71,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * - 缺失键（值为 undefined，JSON 语义下即不存在）且属性 schema 声明了 default → 补 default（含 default:null）；
  * - 显式值一律不覆盖（**显式 null 也算显式值**，不被 default 替换）；显式非默认值规范化后仍不同键 → 照样 miss；
  * - 已存在的对象值按属性 schema 的嵌套 properties 递归补齐；缺失的嵌套对象键**不**按子级 default 凭空合成
- *   （传不传该对象是真实语义差异，无顶层 default 保持缺失）；
+ *   （传不传该对象是真实语义差异，无顶层 default 保持缺失）；补齐的顶层 default 本身为对象且有嵌套
+ *   properties 时同口径递归补子级 default（T8 Minor，不改 schema 原对象）；
  * - 无 schema / 非对象 schema / 无 properties → 原样返回（向后兼容）；
  * - 不修改输入 args（fixture 条目存储保持原样，审计口径）；数组不做 items 级规范化（超出本期口径）。
  */
@@ -82,7 +83,14 @@ export function normalizeArgsWithDefaults(args: Record<string, unknown>, schema:
     if (!isRecord(propSchema)) continue;
     if (out[key] === undefined) {
       // 缺失键：仅当属性 schema 显式声明 default 时补齐（'default' in 判定兼容 default:null）。
-      if ('default' in propSchema) out[key] = propSchema.default;
+      if ('default' in propSchema) {
+        const def = propSchema.default;
+        // 补齐的 default 若为对象且该属性有嵌套 properties → 递归补子级 default
+        // （T8 Minor：与「已存在对象值」同口径；递归新建对象，不改 schema 里的 default 原对象）。
+        out[key] = isRecord(def) && isRecord(propSchema.properties)
+          ? normalizeArgsWithDefaults(def, propSchema)
+          : def;
+      }
     } else if (isRecord(out[key]) && isRecord(propSchema.properties)) {
       // 已存在的对象值：递归补齐嵌套缺失键（递归内部同样新建对象，不改输入）。
       out[key] = normalizeArgsWithDefaults(out[key], propSchema);

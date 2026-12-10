@@ -438,6 +438,99 @@ test('规范化：不修改输入 args（fixture 条目存储保持原样，审�
   assert.deepEqual(nested, { cloud: { query: 'x' } });
 });
 
+// ———— Task 8 Minor：补齐的顶层 default 为对象且有嵌套 properties → 递归补子级 default ————
+
+/** cloud 属性带对象 default（{query:'x'}）且声明嵌套 properties（vendor/region 有子级 default）。 */
+const OBJECT_DEFAULT_SCHEMA = {
+  type: 'object',
+  properties: {
+    cloud: {
+      type: 'object',
+      default: { query: 'x' },
+      properties: {
+        vendor: { type: 'string', default: 'aliyun' },
+        region: { type: 'string', default: 'cn-beijing' },
+        query: { type: 'string' },
+      },
+    },
+  },
+};
+
+test('规范化：缺失键补的对象 default 按嵌套 properties 递归补子级 default（与已存在对象值同口径）', () => {
+  assert.deepEqual(
+    normalizeArgsWithDefaults({}, OBJECT_DEFAULT_SCHEMA),
+    { cloud: { query: 'x', vendor: 'aliyun', region: 'cn-beijing' } },
+  );
+  // 两侧同口径：稀疏（缺失 cloud，靠 default 合成）与显式写满的 cloud 归一到同键
+  assert.equal(
+    fixtureMatchKey('search_both_logs', normalizeArgsWithDefaults({}, OBJECT_DEFAULT_SCHEMA)),
+    fixtureMatchKey('search_both_logs', normalizeArgsWithDefaults(
+      { cloud: { query: 'x', vendor: 'aliyun', region: 'cn-beijing' } }, OBJECT_DEFAULT_SCHEMA,
+    )),
+  );
+});
+
+test('规范化：对象 default 递归补齐时显式子级值不覆盖（default 内已有值优先于子级 default）', () => {
+  const schema = {
+    type: 'object',
+    properties: {
+      cloud: {
+        type: 'object',
+        default: { vendor: 'tencent' },
+        properties: { vendor: { default: 'aliyun' }, region: { default: 'cn-beijing' } },
+      },
+    },
+  };
+  // default 自带的 vendor:'tencent' 是显式值，不被子级 default 'aliyun' 覆盖
+  assert.deepEqual(
+    normalizeArgsWithDefaults({}, schema),
+    { cloud: { vendor: 'tencent', region: 'cn-beijing' } },
+  );
+});
+
+test('规范化：对象 default 递归支持多层嵌套（子级 default 仍为对象时继续补）', () => {
+  const schema = {
+    type: 'object',
+    properties: {
+      outer: {
+        type: 'object',
+        default: {},
+        properties: {
+          inner: {
+            type: 'object',
+            default: { a: 1 },
+            properties: { a: { type: 'integer' }, b: { default: 2 } },
+          },
+        },
+      },
+    },
+  };
+  assert.deepEqual(normalizeArgsWithDefaults({}, schema), { outer: { inner: { a: 1, b: 2 } } });
+});
+
+test('规范化：对象 default 无嵌套 properties → 原样补齐（不递归，向后兼容）', () => {
+  const schema = { type: 'object', properties: { cloud: { type: 'object', default: { query: 'x' } } } };
+  assert.deepEqual(normalizeArgsWithDefaults({}, schema), { cloud: { query: 'x' } });
+});
+
+test('规范化：递归补齐对象 default 不修改 schema 里的 default 原对象（纯函数口径）', () => {
+  const schema = {
+    type: 'object',
+    properties: {
+      cloud: {
+        type: 'object',
+        default: { query: 'x' },
+        properties: { vendor: { default: 'aliyun' } },
+      },
+    },
+  };
+  const out = normalizeArgsWithDefaults({}, schema);
+  assert.deepEqual(out, { cloud: { query: 'x', vendor: 'aliyun' } });
+  // schema.default 保持原样，且输出对象与 schema.default 不是同一引用
+  assert.deepEqual(schema.properties.cloud.default, { query: 'x' });
+  assert.notEqual(out.cloud, schema.properties.cloud.default);
+});
+
 test('捕获去重同口径：带 toolSchemas 时稀疏与写满默认值的观测视为同键（args 存储保持原样）', () => {
   const sparse = { topic: 'pay-topic', query: '2592373' };
   const filled = { topic: 'pay-topic', query: '2592373', time: '15m', size: 30, reverse: false };

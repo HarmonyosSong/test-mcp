@@ -282,3 +282,67 @@ test('显式 null 不被 default 覆盖 → 与默认值条目不同键，miss',
     assert.deepEqual(mock.stats(), { hits: 0, misses: 1 });
   });
 });
+
+// ———— Task 8 Minor：索引建键合并策略镜像 capture 去重规则（full 优先，其余保持首条） ————
+// 背景：T7 前捕获的旧 fixture 按原始键去重，可能存规范化后同键的多条条目；
+// 原索引 Map.set 后条覆盖前条，与捕获端「full 优先、其余保持首条」口径分叉。
+
+/** 造同规范化键多条目的 fixture（entries 顺序即观测顺序）。 */
+function makeDupKeyFixture(entries: Array<{ args: Record<string, unknown>; result_text: string; fidelity: 'full' | 'truncated' }>): LogFixtureFile {
+  return {
+    case_id: 'case-dup',
+    source_conversation: 'conv-dup',
+    captured_at: '2026-12-10T00:00:00.000Z',
+    tool_schemas: { cloud_search: CLOUD_SEARCH_SCHEMA },
+    entries: entries.map((e) => ({ tool: 'cloud_search', ...e })),
+    dropped: [],
+  };
+}
+
+test('同规范化键：首条 full + 后条 truncated → 保持首条 full（不得被 truncated 覆盖成 miss）', async () => {
+  const fixture = makeDupKeyFixture([
+    { args: SPARSE_ARGS, result_text: '首条全量', fidelity: 'full' },
+    { args: FILLED_ARGS, result_text: '截断结果…', fidelity: 'truncated' },
+  ]);
+  await withMock(fixture, async (client, mock) => {
+    const res = await client.callTool({ name: 'cloud_search', arguments: SPARSE_ARGS });
+    assert.equal(textOf(res), '首条全量');
+    assert.deepEqual(mock.stats(), { hits: 1, misses: 0 });
+  });
+});
+
+test('同规范化键：都 full → 保持首条（与捕获去重同口径，不取后条）', async () => {
+  const fixture = makeDupKeyFixture([
+    { args: SPARSE_ARGS, result_text: '结果一', fidelity: 'full' },
+    { args: FILLED_ARGS, result_text: '结果二', fidelity: 'full' },
+  ]);
+  await withMock(fixture, async (client, mock) => {
+    const res = await client.callTool({ name: 'cloud_search', arguments: FILLED_ARGS });
+    assert.equal(textOf(res), '结果一');
+    assert.deepEqual(mock.stats(), { hits: 1, misses: 0 });
+  });
+});
+
+test('同规范化键：首条 truncated + 后条 full → full 优先替换（守护用例）', async () => {
+  const fixture = makeDupKeyFixture([
+    { args: SPARSE_ARGS, result_text: '截断结果…', fidelity: 'truncated' },
+    { args: FILLED_ARGS, result_text: '后条全量', fidelity: 'full' },
+  ]);
+  await withMock(fixture, async (client, mock) => {
+    const res = await client.callTool({ name: 'cloud_search', arguments: SPARSE_ARGS });
+    assert.equal(textOf(res), '后条全量');
+    assert.deepEqual(mock.stats(), { hits: 1, misses: 0 });
+  });
+});
+
+test('同规范化键：都 truncated → 不参与回放，miss 空形状（守护用例）', async () => {
+  const fixture = makeDupKeyFixture([
+    { args: SPARSE_ARGS, result_text: '截断一…', fidelity: 'truncated' },
+    { args: FILLED_ARGS, result_text: '截断二…', fidelity: 'truncated' },
+  ]);
+  await withMock(fixture, async (client, mock) => {
+    const res = await client.callTool({ name: 'cloud_search', arguments: SPARSE_ARGS });
+    assert.equal(JSON.parse(textOf(res)).total, 0);
+    assert.deepEqual(mock.stats(), { hits: 0, misses: 1 });
+  });
+});

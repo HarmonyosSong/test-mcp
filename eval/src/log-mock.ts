@@ -285,13 +285,18 @@ export async function startLogMock(fixture: LogFixtureFile, options?: { port?: n
   close(): Promise<void>;
   stats(): { hits: number; misses: number };
 }> {
-  // 回放索引：fixtureMatchKey → 条目（Task 1 捕获已按键去重且 full 优先）。
-  // 键用规范化后 args 计算（Task 7：按 tool_schemas default 补齐缺失键，弥合跨模型 args 形态差异）；
-  // 条目存储的 args 保持原样，命中仍返回 result_text 原文。
+  // 回放索引：fixtureMatchKey → 条目。键用规范化后 args 计算（Task 7：按 tool_schemas default
+  // 补齐缺失键，弥合跨模型 args 形态差异）；条目存储的 args 保持原样，命中仍返回 result_text 原文。
+  // 同规范化键合并策略镜像捕获去重（T8 Minor）：已有 truncated 而新条 full → 替换；
+  // 其余（都 full/都 truncated/新条更差）保持首条——旧 fixture（T7 前按原始键去重）可能存同键多条。
   const index = new Map<string, LogFixtureEntry>();
   for (const entry of fixture.entries) {
     const normalized = normalizeArgsWithDefaults(entry.args, fixture.tool_schemas[entry.tool]);
-    index.set(fixtureMatchKey(entry.tool, normalized), entry);
+    const key = fixtureMatchKey(entry.tool, normalized);
+    const existing = index.get(key);
+    if (!existing || (existing.fidelity === 'truncated' && entry.fidelity === 'full')) {
+      index.set(key, entry);
+    }
   }
   const toolSet = new Set<string>(LOG_MCP_TOOL_NAMES);
   let hits = 0;
