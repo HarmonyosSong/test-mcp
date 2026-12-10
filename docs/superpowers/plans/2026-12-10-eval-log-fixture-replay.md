@@ -164,3 +164,35 @@ export function startLogMock(fixture: LogFixtureFile, options?: { port?: number 
 - Spec 覆盖：§4.1→T1/T2，§4.2→T1/T2，§4.3→T3，§4.4→T4，§4.5→T5，§5 验收→T6；§8 六裁决全部落任务（trace 主源/丢弃/全量工具面/schema 快照/truncated 不回放/形状以 trace 为准+集成测试兜底）
 - 类型一致：LogFixtureFile/fixtureMatchKey T1 定义 T2/T3/T4 消费一致；readFixtureFile T2 产出 T4 消费；startLogMock 签名 T3 产出 T4 消费
 - Review Focus 五条各有归属测试；空形状校准为 T3 前置步骤（对真 server，不猜）
+
+---
+
+### Task 7: args 默认值规范化（用户批准的设计变更，2026-12-10）
+
+**背景:** T6 验收 hits 全 0——跨模型 args 形态差异（源模型稀疏 vs 评测模型写满 schema 默认值），语义相同查询被字节级匹配击穿。用户批准：匹配前按 fixture.tool_schemas 默认值规范化两边 args（仍是 A：只回放原会话查过的，不引入新数据，显式非默认值照样 miss）。
+
+**Files:**
+- Modify: `runtime/src/eval-lab/log-fixtures.ts`（新增 normalizeArgsWithDefaults 导出）、`eval/src/log-mock.ts`（匹配两侧规范化）
+- Modify: `eval/README.md`（T6 三处文档 Minor 顺路：捕获响应 {fixtures} 外层包装；offload 尺寸单位「字符」；「工具面内未记录的工具」措辞）
+- Test: `runtime/test/eval-lab-log-fixtures.test.ts`、`eval/test/log-mock.test.ts` 追加
+
+**Interfaces:**
+- Produces: `normalizeArgsWithDefaults(args: Record<string,unknown>, schema: unknown): Record<string,unknown>`——按 schema.properties 的 default 递归补齐**缺失键**（显式值含显式 null 不覆盖；无 schema/无 properties 原样返回）；fixture 条目 args 存储保持原样（审计），匹配键用规范化后 args 计算
+- mock handleCall：incoming args 与 entries 两侧都经 normalizeArgsWithDefaults（schema=fixture.tool_schemas[tool]）后再 fixtureMatchKey；capture 去重键同口径
+
+- [ ] **Step 1: 写失败测试**：稀疏 vs 写满默认值→同键命中；显式非默认值→miss；显式 null 不被默认值覆盖；嵌套 default；无 schema 原样；mock 端到端（稀疏 fixture 条目 + 写满默认值的调用→命中返回原文）
+- [ ] **Step 2: RED** — runtime + eval 两套
+- [ ] **Step 3: 实现**
+- [ ] **Step 4: GREEN + 双包 tsc**
+- [ ] **Step 5: 提交** — `feat(eval): fixture 匹配 args 默认值规范化（跨模型形态差异，用户批准设计变更）+ T6 文档三处修正`
+
+---
+
+### Task 8: 干净重跑验收（停主树 runtime 排除快照冲突）
+
+**前置（控制器执行）:** 停主树 8000 runtime（用户已批准），T8 完成后控制器拉起。
+
+- [ ] **Step 1:** 起 worktree runtime 8001 → 确认 fixture 在位（T6 已捕获，无需重捕）
+- [ ] **Step 2:** ×10 重跑（run_in_background）→ 解析：hits/misses 分布（期望 hits>0）、成功率/幻觉率（干净无 snapshot_conflict）、对照基线 1/10
+- [ ] **Step 3:** 验收数字更新 eval/README.md 验收节 + 报告；提交 — `docs(eval): fixture 规范化后干净验收记录`
+- [ ] **Step 4:** 停 8001；报告关键数字
