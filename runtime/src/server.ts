@@ -5,6 +5,7 @@ import { isCompassA2AConfigured } from './capabilities/compass-a2a.js';
 import { runSnapshotGc, shouldDeferGcForEval } from './capabilities/snapshot-gc.js';
 import { reconcileInterruptedConsultations } from './product/consultation-reconcile.js';
 import { integrationInfo } from './observability/integration-log.js';
+import { flushOpikExporter } from './mastra.js';
 import { drainHttpServer } from './shutdown.js';
 
 const config = loadRuntimeConfig();
@@ -94,6 +95,7 @@ const shutdown = () => {
       Promise.resolve().then(() => store.close()),
       Promise.resolve().then(() => capabilities.close()),
       Promise.resolve().then(() => mastra.getStorage()?.close()),
+      Promise.resolve().then(() => flushOpikExporter()),
     ]);
     const errors = results.flatMap((result) => result.status === 'rejected' ? [result.reason] : []);
     if (errors.length) throw new AggregateError(errors, 'runtime resource shutdown failed');

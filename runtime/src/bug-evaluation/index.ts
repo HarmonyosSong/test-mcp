@@ -1,6 +1,9 @@
+import { resolve } from 'node:path';
+
 import type { Client } from '@libsql/client';
 
 import type { CapabilityMcp } from '../capabilities/mcp.js';
+import { createYachContactResolver } from '../channels/yach/contacts.js';
 import type { RuntimeConfig } from '../config.js';
 import type { DiagnosisAgent } from '../diagnosis/agent.js';
 import type { RunDiagnosisRoundOptions } from '../diagnosis/run-round.js';
@@ -42,6 +45,14 @@ export function createBugEvaluationModule(options: {
     options.modelConfiguration &&
     options.admission;
 
+  // 与用量统计同款：本地登录 displayName=工号时，用知音楼通讯录反查真实姓名。
+  const contactResolver = options.config.yachEnabled
+    ? createYachContactResolver({
+        cliPath: options.config.yachCliPath,
+        cachePath: resolve(options.config.dataDir, 'yach-contacts.json'),
+      })
+    : undefined;
+
   const routes = createBugEvaluationRoutes({
     store,
     zeus: {
@@ -51,6 +62,7 @@ export function createBugEvaluationModule(options: {
       productId: options.config.zeusOnlineBugProductId,
       timeoutMs: options.config.zeusOnlineBugTimeoutMs,
     },
+    contactResolver,
     runner: canRun
       ? {
           evalStore: store,

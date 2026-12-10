@@ -7,6 +7,7 @@ import type { CompassFollowupOutcome } from '../capabilities/consult-tool.js';
 import type { ConversationRecord } from '../domain/schemas.js';
 import type { ModelConfiguration } from '../model/configuration.js';
 import { recordRoundThinking } from '../observability/conversation-span-file-exporter.js';
+import { getOpikRequestId } from '../observability/opik-request-context.js';
 
 /**
  * 协查回执后的客户端侧交叉分析（方案 A 的下半场）。
@@ -192,6 +193,7 @@ async function runSourceAnalysisRound(input: {
           conversation_created_at: input.conversation.created_at ?? null,
           message_id: null,
           purpose: 'compass_followup_analysis',
+          x_opik_request_id: getOpikRequestId() ?? null,
         },
       },
     });
@@ -360,6 +362,7 @@ export async function synthesizeYachFollowupReply(input: {
           conversation_created_at: input.conversation.created_at ?? null,
           message_id: null,
           purpose: 'yach_followup_synthesis',
+          x_opik_request_id: getOpikRequestId() ?? null,
         },
       },
     });

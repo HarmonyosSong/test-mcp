@@ -104,6 +104,8 @@ export function requireIdentity(
       path.endsWith('/api/health') ||
       path === '/api/session' ||
       path.endsWith('/api/session')
+      // Opik 测评固定 SSE：跳过 SSO，由 requireOpikEvalToken 单独验签。
+      || path.includes('/api/opik/')
     ) {
       await next();
       return;

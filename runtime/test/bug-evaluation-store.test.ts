@@ -39,10 +39,11 @@ test('EvalStore imports by bug id, lists cases, and cascades delete runs', async
         feedbackCount: 1,
         openedDate: 1795960761000,
       },
-      { productId: 129, importedBy: '347273' },
+      { productId: 129, importedBy: '347273', importedByName: '测试同学' },
     );
     assert.equal(imported.bug_id, '65610');
     assert.equal(imported.product_id, 129);
+    assert.equal(imported.imported_by_name, '测试同学');
     assert.ok(imported.opened_at?.includes('2026-11-29'));
 
     await assert.rejects(
@@ -62,7 +63,14 @@ test('EvalStore imports by bug id, lists cases, and cascades delete runs', async
     assert.equal(run.conversation_id, 'conv-eval-1');
     assert.match(run.agent_input ?? '', /知识树不变绿/);
 
-    // 无 reason 也允许开跑（尚未形成结论的线上问题）。
+    const sample = await store.saveClean('65610', {
+      description: '学员编号1，知识树不变绿',
+      reason: '',
+    });
+    assert.ok(sample.cleaned_at);
+    assert.equal(sample.clean_description, '学员编号1，知识树不变绿');
+
+    // 未编辑样本也可开跑；无标准原因时收束阶段不做比对。
     const running = await store.createRunningRun({
       bugId: '65610',
       conversationId: 'conv-x',
@@ -97,5 +105,32 @@ test('EvalStore imports by bug id, lists cases, and cascades delete runs', async
     await store.deleteBug('65610');
     assert.deepEqual(await store.listCases(), []);
     await assert.rejects(() => store.listRuns('65610'), /未找到/);
+
+    const manual = await store.createManualBug(
+      {
+        title: '手动样本',
+        module_name: '学习',
+        description: '打开页面白屏',
+        reason: '空指针',
+      },
+      { productId: 129, importedBy: '347273', importedByName: '测试同学' },
+    );
+    assert.match(manual.bug_id, /^manual-/);
+    assert.equal(manual.clean_description, '打开页面白屏');
+    assert.equal(manual.imported_by_name, '测试同学');
+    assert.equal(manual.status, null);
+    assert.equal(manual.assigned_user, null);
+    const listed = await store.listCases();
+    assert.equal(listed.length, 1);
+    assert.equal(listed[0]?.manual, true);
+    assert.equal(listed[0]?.zeus_detail_url, '');
+    await assert.rejects(
+      () =>
+        store.createManualBug(
+          { title: '缺原因', description: '有描述', reason: '  ' },
+          { productId: 129, importedBy: null },
+        ),
+      /问题原因不能为空/,
+    );
   });
 });
