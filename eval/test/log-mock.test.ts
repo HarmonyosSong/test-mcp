@@ -210,3 +210,75 @@ test('close 后端口不再接受连接；指定 port 可复用', async () => {
     await mock2.close();
   }
 });
+
+// ———— Task 7：args 默认值规范化（2026-12-10 用户批准设计变更：跨模型 args 形态差异） ————
+
+/** cloud_search schema 快照（带 default，参照真 server 形状）；条目 args 为源模型稀疏形态。 */
+const CLOUD_SEARCH_SCHEMA = {
+  type: 'object',
+  properties: {
+    topic: { type: 'string' },
+    query: { type: 'string', default: '*' },
+    time: { type: 'string', default: '15m' },
+    size: { type: 'integer', default: 30 },
+  },
+  required: ['topic'],
+};
+
+/** 造单条 cloud_search full 条目的 fixture（args 形态由参数决定）。 */
+function makeCloudSearchFixture(args: Record<string, unknown>): LogFixtureFile {
+  return {
+    case_id: 'case-norm',
+    source_conversation: 'conv-norm',
+    captured_at: '2026-12-10T00:00:00.000Z',
+    tool_schemas: { cloud_search: CLOUD_SEARCH_SCHEMA },
+    entries: [
+      { tool: 'cloud_search', args, result_text: '{"total":7,"logs":["原文"]}', fidelity: 'full' },
+    ],
+    dropped: [],
+  };
+}
+
+const SPARSE_ARGS = { topic: 'pay-topic', query: '2592373' };
+const FILLED_ARGS = { topic: 'pay-topic', query: '2592373', time: '15m', size: 30 };
+
+test('稀疏 fixture 条目 + 写满默认值的调用 → 命中返回原文（规范化弥合跨模型形态差异）', async () => {
+  await withMock(makeCloudSearchFixture(SPARSE_ARGS), async (client, mock) => {
+    const res = await client.callTool({ name: 'cloud_search', arguments: FILLED_ARGS });
+    assert.equal(textOf(res), '{"total":7,"logs":["原文"]}');
+    assert.deepEqual(mock.stats(), { hits: 1, misses: 0 });
+  });
+});
+
+test('反向同样命中：fixture 条目写满默认值 + 稀疏调用（两侧都规范化）', async () => {
+  await withMock(makeCloudSearchFixture(FILLED_ARGS), async (client, mock) => {
+    const res = await client.callTool({ name: 'cloud_search', arguments: SPARSE_ARGS });
+    assert.equal(textOf(res), '{"total":7,"logs":["原文"]}');
+    assert.deepEqual(mock.stats(), { hits: 1, misses: 0 });
+  });
+});
+
+test('显式非默认值仍 miss（A 方案：只回放原会话查过的，不引入新数据）', async () => {
+  await withMock(makeCloudSearchFixture(SPARSE_ARGS), async (client, mock) => {
+    const res = await client.callTool({
+      name: 'cloud_search',
+      arguments: { ...FILLED_ARGS, time: '1h' },
+    });
+    const parsed = JSON.parse(textOf(res));
+    assert.equal(parsed.total, 0);
+    assert.deepEqual(parsed.logs, []);
+    assert.equal(parsed.time, '1h'); // miss 空形状仍回显调用方自己的 args
+    assert.deepEqual(mock.stats(), { hits: 0, misses: 1 });
+  });
+});
+
+test('显式 null 不被 default 覆盖 → 与默认值条目不同键，miss', async () => {
+  await withMock(makeCloudSearchFixture(SPARSE_ARGS), async (client, mock) => {
+    const res = await client.callTool({
+      name: 'cloud_search',
+      arguments: { ...FILLED_ARGS, time: null },
+    });
+    assert.equal(JSON.parse(textOf(res)).total, 0);
+    assert.deepEqual(mock.stats(), { hits: 0, misses: 1 });
+  });
+});

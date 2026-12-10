@@ -10,6 +10,7 @@ import {
   captureLogFixtures,
   fixtureMatchKey,
   FIXTURES_DIRNAME,
+  normalizeArgsWithDefaults,
   type LogFixtureEntry,
   type LogFixtureFile,
 } from '../src/eval-lab/log-fixtures.js';
@@ -337,6 +338,136 @@ test('去重键用稳定 JSON：键顺序不同但语义相同的两条观测视
     logToolNames: LOG_TOOLS,
   });
   assert.equal(entries.length, 1);
+});
+
+// ———— Task 7：args 默认值规范化（2026-12-10 用户批准设计变更：跨模型 args 形态差异） ————
+
+/** cloud_search 式 schema：字符串/整数/布尔 default 齐全；topic 必填无 default（参照真 server 快照形状）。 */
+const NORMALIZE_SCHEMA = {
+  type: 'object',
+  properties: {
+    topic: { type: 'string' },
+    query: { type: 'string', default: '*' },
+    time: { type: 'string', default: '15m' },
+    size: { type: 'integer', default: 30 },
+    reverse: { type: 'boolean', default: false },
+  },
+};
+
+test('规范化：稀疏 args 与写满默认值的 args 归一到同键（缺失键按 schema default 补齐）', () => {
+  const sparse = { topic: 'pay-topic', query: '2592373' };
+  const filled = { topic: 'pay-topic', query: '2592373', time: '15m', size: 30, reverse: false };
+  assert.deepEqual(normalizeArgsWithDefaults(sparse, NORMALIZE_SCHEMA), filled);
+  assert.deepEqual(normalizeArgsWithDefaults(filled, NORMALIZE_SCHEMA), filled);
+  assert.equal(
+    fixtureMatchKey('cloud_search', normalizeArgsWithDefaults(sparse, NORMALIZE_SCHEMA)),
+    fixtureMatchKey('cloud_search', normalizeArgsWithDefaults(filled, NORMALIZE_SCHEMA)),
+  );
+});
+
+test('规范化：显式非默认值不被 default 覆盖（语义不同查询仍不同键，A 方案不引入新数据）', () => {
+  const sparse = { topic: 'pay-topic', query: '2592373' };
+  const explicit = { topic: 'pay-topic', query: '2592373', time: '1h', size: 30, reverse: false };
+  const normalized = normalizeArgsWithDefaults(explicit, NORMALIZE_SCHEMA);
+  assert.equal(normalized.time, '1h');
+  assert.notEqual(
+    fixtureMatchKey('cloud_search', normalized),
+    fixtureMatchKey('cloud_search', normalizeArgsWithDefaults(sparse, NORMALIZE_SCHEMA)),
+  );
+});
+
+test('规范化：显式 null 不被 default 覆盖；default 本身为 null 时缺失键补 null', () => {
+  const explicitNull = normalizeArgsWithDefaults({ query: null }, NORMALIZE_SCHEMA);
+  assert.equal(explicitNull.query, null); // 显式 null ≠ 缺失，不得被 default '*' 覆盖
+  const nullDefault = normalizeArgsWithDefaults({}, { type: 'object', properties: { keyword: { default: null } } });
+  assert.deepEqual(nullDefault, { keyword: null });
+});
+
+test('规范化：嵌套对象 default 递归补齐（已存在的对象值才递归，显式嵌套值不覆盖）', () => {
+  const nestedSchema = {
+    type: 'object',
+    properties: {
+      cloud: {
+        type: 'object',
+        properties: {
+          vendor: { type: 'string', default: 'aliyun' },
+          region: { type: 'string', default: 'cn-beijing' },
+          query: { type: 'string' },
+        },
+      },
+    },
+  };
+  assert.deepEqual(
+    normalizeArgsWithDefaults({ cloud: { query: 'x' } }, nestedSchema),
+    { cloud: { query: 'x', vendor: 'aliyun', region: 'cn-beijing' } },
+  );
+  // 嵌套显式非默认值同样不覆盖
+  assert.deepEqual(
+    normalizeArgsWithDefaults({ cloud: { query: 'x', vendor: 'tencent' } }, nestedSchema),
+    { cloud: { query: 'x', vendor: 'tencent', region: 'cn-beijing' } },
+  );
+});
+
+test('规范化：缺失的嵌套对象键不按子级 default 凭空合成（无顶层 default 保持缺失）', () => {
+  const nestedSchema = {
+    type: 'object',
+    properties: { cloud: { type: 'object', properties: { vendor: { default: 'aliyun' } } } },
+  };
+  // 传不传 cloud 是真实语义差异（双侧对称规范化后仍不同键），不得合成
+  assert.deepEqual(normalizeArgsWithDefaults({}, nestedSchema), {});
+});
+
+test('规范化：无 schema / 非对象 schema / 无 properties → 原样返回（向后兼容）', () => {
+  const args = { a: 1, b: null };
+  assert.deepEqual(normalizeArgsWithDefaults(args, undefined), args);
+  assert.deepEqual(normalizeArgsWithDefaults(args, null), args);
+  assert.deepEqual(normalizeArgsWithDefaults(args, 'not-a-schema'), args);
+  assert.deepEqual(normalizeArgsWithDefaults(args, { type: 'object' }), args);
+  assert.deepEqual(normalizeArgsWithDefaults(args, { type: 'object', properties: {} }), args);
+});
+
+test('规范化：不修改输入 args（fixture 条目存储保持原样，审计口径）', () => {
+  const sparse = { topic: 'pay-topic', query: '2592373' };
+  normalizeArgsWithDefaults(sparse, NORMALIZE_SCHEMA);
+  assert.deepEqual(sparse, { topic: 'pay-topic', query: '2592373' });
+  const nested = { cloud: { query: 'x' } };
+  normalizeArgsWithDefaults(nested, {
+    type: 'object',
+    properties: { cloud: { type: 'object', properties: { vendor: { default: 'aliyun' } } } },
+  });
+  assert.deepEqual(nested, { cloud: { query: 'x' } });
+});
+
+test('捕获去重同口径：带 toolSchemas 时稀疏与写满默认值的观测视为同键（args 存储保持原样）', () => {
+  const sparse = { topic: 'pay-topic', query: '2592373' };
+  const filled = { topic: 'pay-topic', query: '2592373', time: '15m', size: 30, reverse: false };
+  const { entries } = captureLogFixtures({
+    traceTools: [
+      traceTool('cloud_search', sparse, '结果一'),
+      traceTool('cloud_search', filled, '结果二'),
+    ],
+    offloadEntries: [],
+    logToolNames: LOG_TOOLS,
+    toolSchemas: { cloud_search: NORMALIZE_SCHEMA },
+  });
+  assert.equal(entries.length, 1);
+  // 存储保持首条观测的原始稀疏 args（审计），不被规范化结果替换
+  assert.deepEqual(entries[0]!.args, sparse);
+  assert.equal(entries[0]!.result_text, '结果一');
+});
+
+test('捕获不带 toolSchemas：去重口径不变（稀疏与写满默认值算两条，向后兼容）', () => {
+  const sparse = { topic: 'pay-topic', query: '2592373' };
+  const filled = { topic: 'pay-topic', query: '2592373', time: '15m', size: 30, reverse: false };
+  const { entries } = captureLogFixtures({
+    traceTools: [
+      traceTool('cloud_search', sparse, '结果一'),
+      traceTool('cloud_search', filled, '结果二'),
+    ],
+    offloadEntries: [],
+    logToolNames: LOG_TOOLS,
+  });
+  assert.equal(entries.length, 2);
 });
 
 // ———— Task 2：捕获端点 + fixture 读取（IO 层，mkdtemp 造源数据 + 注入假 schema 抓取，不触网） ————

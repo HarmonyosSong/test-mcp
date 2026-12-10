@@ -238,7 +238,8 @@ export async function captureConversationLogFixtures(options: {
   const toolSchemas = options.logMcpUrl
     ? await (options.fetchToolSchemas ?? fetchLogToolSchemasFromMcp)(options.logMcpUrl)
     : {};
-  const { entries, dropped } = captureLogFixtures({ traceTools, offloadEntries, logToolNames: LOG_MCP_TOOL_NAMES });
+  // 去重键与回放匹配同口径：传入 schema 快照，稀疏与写满默认值的观测按规范化键去重（存储 args 保持原样）。
+  const { entries, dropped } = captureLogFixtures({ traceTools, offloadEntries, logToolNames: LOG_MCP_TOOL_NAMES, toolSchemas });
   const file: LogFixtureFile = {
     case_id: options.caseId,
     source_conversation: options.conversationId,

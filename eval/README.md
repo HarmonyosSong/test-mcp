@@ -76,7 +76,7 @@ npx promptfoo eval -c promptfooconfig.yaml --repeat 10 --no-cache --output repor
 
 ### 捕获
 
-- 端点：`POST /api/eval-lab/datasets/<file>/cases/<id>/capture-log-fixtures`，body `{conversation_id}`；返回 `{entries, full_count, truncated_count, dropped_count}`。题必须真实存在于题库（cases+skipped 全集都算——草稿/过期题同样可捕获）；会话观测目录必须存在（防捕错会话）。
+- 端点：`POST /api/eval-lab/datasets/<file>/cases/<id>/capture-log-fixtures`，body `{conversation_id}`；返回 `{fixtures: {entries, full_count, truncated_count, dropped_count}}`。题必须真实存在于题库（cases+skipped 全集都算——草稿/过期题同样可捕获）；会话观测目录必须存在（防捕错会话）。
 - 数据源：**trace 为主源**（input_preview/output_preview 缺省配置下基本完整）；**offload 仅补超大结果**——trace result 截断、且按 tool+args 前缀+落盘先后（stored_at≥started_at）**唯一**命中时才补全量 result_text；歧义（≥2）或无匹配保持截断版，不猜。
 - schema 快照抓取要求真 log-mcp 在线；**抓取失败报 500 不静默降级**（参数描述缺失会致回放系统性 miss，失败可见优于假成功）。
 - 自动捕获：「badcase 导入」与「存为评测题」新建保存成功后 fire-and-forget 捕获（失败仅提示「题目已保存，但日志 fixture 捕获失败」，不阻塞保存）；编辑既有题不重复捕获。题目列表有 fixture 徽标（N full / M truncated，悬停看捕获时间与丢弃数）。
@@ -86,14 +86,14 @@ npx promptfoo eval -c promptfooconfig.yaml --repeat 10 --no-cache --output repor
 
 - harness 检测到题的 fixture 文件 → 起 ephemeral mock log-mcp（仅绑 127.0.0.1 随机端口）→ 经 `buildRunConfig` 覆盖该遍运行配置的 `logMcpUrl` → 终稿后停。无 fixture 题不起 mock，照旧指向真 log-mcp；preflight 不变。
 - tools/list 返回**全量 14 个日志工具**（收窄工具面＝改变行为空间，违背难度不变），inputSchema 用 fixture 快照（缺快照的工具宽松 object 兜底）。
-- tools/call 按 **tool + args 键排序稳定 JSON** 精确匹配：命中 full 条目 → 返回 result_text 原文；未命中/truncated/未记录工具 → 返回该工具**对真 server 校准到的真实空/元数据响应形状**（身份字段回显调用方自己的 args；不编造结果、不代理真 server）。
+- tools/call 按 **tool + args 键排序稳定 JSON** 精确匹配（匹配前两侧 args 先按 schema 默认值规范化，见下条）：命中 full 条目 → 返回 result_text 原文；未命中/truncated/工具面内未记录条目的工具 → 返回该工具**对真 server 校准到的真实空/元数据响应形状**（身份字段回显调用方自己的 args；不编造结果、不代理真 server）；14 工具面之外的工具报未知工具错误。
 - **miss 语义（A 方案已知代价，用户拍板的难度口径）**：查询措辞偏离原会话（时间窗/关键词/size 等任一参数不同）即 miss 查空——题目可能因此「查不到而不可解」，这不是管线 bug。每遍 metadata `log_fixtures: {hits, misses, entries}` 显式暴露回放覆盖率；**miss 高的遍先核对查询措辞是否偏离原路径**（gold.trace 可给原查询参考）。
-- **miss 的另一系统性来源——跨模型参数形态差异（2026-12-10 验收实证）**：精确匹配键含 args 全部键值。若评测模型与源会话模型不同，参数填充风格可能不同——实测源会话模型（deepseek-flash）发稀疏 args（只带显式参数），而当前评测模型（deepseek-v4.1-flash）把 schema 默认值全部显式写进 args（`env="prod"`/`page=1`/`keyword=null`/`max_services=10` 等）。即便查询语义与原会话完全一致（如 `search_services {"keyword":"pay"}`），也会因多出默认参数键而 miss。mock 与 MCP 客户端层均不填默认值（探针验证：稀疏 args 精确命中），差异来自模型生成层。此类 miss 非措辞偏离、亦非管线 bug，是 A 方案精确匹配对「跨模型 args 规范化差异」的固有敏感；解读 hits/misses 时须与措辞偏离区分。如需缓解（匹配前按 schema 默认值规范化 args）属设计变更，须另行拍板，不在当前口径内。
+- **args 默认值规范化（2026-12-10 用户批准设计变更，弥合跨模型参数形态差异）**：精确匹配键含 args 全部键值。若评测模型与源会话模型不同，参数填充风格可能不同——实测源会话模型（deepseek-flash）发稀疏 args（只带显式参数），而评测模型（deepseek-v4.1-flash）把 schema 默认值全部显式写进 args（`env="prod"`/`page=1`/`keyword=null`/`max_services=10` 等），语义一致的查询也因多出默认参数键而 miss（T6 验收 hits 全 0 的主因；mock 与 MCP 客户端层均不填默认值，差异来自模型生成层）。**现在匹配前两侧 args 按 fixture.tool_schemas 的 default 规范化**（`normalizeArgsWithDefaults`）：缺失键补属性 schema 声明的 default（已存在的嵌套对象值递归补齐；缺失的嵌套对象键不按子级 default 凭空合成——传不传是真实语义差异）；**显式值（含显式 null）一律不被 default 覆盖**；显式非默认值规范化后仍不同键 → 照样 miss（仍是 A 方案：只回放原会话查过的，不引入新数据）；无 schema 快照的工具原样匹配（向后兼容）。捕获端去重键同口径；**fixture 条目存储的 args 保持原样**（审计）。
 
 ### 验收记录（2026-12-10）
 
-- **捕获**（badcase-20261126-87363f9a0e ← conv-87363f9a0e）：**21 full / 0 truncated / 0 dropped**；14 个工具 inputSchema 快照齐全；offload 3 条超大结果（cloud_search 11865B、search_both_logs 15213B/15132B）与 fixture 对应条目逐字节一致。产物 `eval/datasets/fixtures/badcase-20261126-87363f9a0e.json`（约 182 KB）。
-- **×10 回放**：4 遍网关抖动（run_completed=false，按口径剔除）；6 完成遍成功 **0/6**（基线嵌入证据版 1/10），judge 全 skipped（规则门槛挂）故幻觉率无测量，**hits 全 0**、misses 2–8（合计 29）。hits=0 主因是**跨模型参数形态差异**（见上「miss 语义」）：当前评测模型 deepseek-v4.1-flash 显式填全 schema 默认值，源会话模型 deepseek-flash 发稀疏 args，语义一致查询也被默认参数键击穿；叠加措辞偏离。探针验证 mock 与 MCP 客户端层不填默认值（稀疏 args 精确命中）、基线真 log-mcp trace 同样带满默认参数——管线忠实，差异在模型生成层。**成功率对比被环境混淆**：6 完成遍 prepare_source 全报 `snapshot_conflict`（worktree 与主树共享 .data、快照身份不一致）→ 6/6 未绑定 → 规则门槛在 scope 处即挂，故 0/6 主要由环境绑定失败驱动，**不构成 fixture 致成功率下降的干净证据**；hits=0 根因独立于绑定成立。
+- **捕获**（badcase-20261126-87363f9a0e ← conv-87363f9a0e）：**21 full / 0 truncated / 0 dropped**；14 个工具 inputSchema 快照齐全；offload 3 条超大结果（cloud_search 11865 字符、search_both_logs 15213/15132 字符）与 fixture 对应条目逐字节一致。产物 `eval/datasets/fixtures/badcase-20261126-87363f9a0e.json`（约 182 KB）。
+- **×10 回放**：4 遍网关抖动（run_completed=false，按口径剔除）；6 完成遍成功 **0/6**（基线嵌入证据版 1/10），judge 全 skipped（规则门槛挂）故幻觉率无测量，**hits 全 0**、misses 2–8（合计 29）。hits=0 主因是**跨模型参数形态差异**（见上「args 默认值规范化」；本验收跑在规范化引入之前，干净重跑见后续验收）：当前评测模型 deepseek-v4.1-flash 显式填全 schema 默认值，源会话模型 deepseek-flash 发稀疏 args，语义一致查询也被默认参数键击穿；叠加措辞偏离。探针验证 mock 与 MCP 客户端层不填默认值（稀疏 args 精确命中）、基线真 log-mcp trace 同样带满默认参数——管线忠实，差异在模型生成层。**成功率对比被环境混淆**：6 完成遍 prepare_source 全报 `snapshot_conflict`（worktree 与主树共享 .data、快照身份不一致）→ 6/6 未绑定 → 规则门槛在 scope 处即挂，故 0/6 主要由环境绑定失败驱动，**不构成 fixture 致成功率下降的干净证据**；hits=0 根因独立于绑定成立。
 - **无 fixture 回归**（three_0001 ×1）：**`log_fixtures=null` ✓**（核心断言，无 fixture 不起 mock、logMcpUrl 不动）；run_completed=true，走正常无 fixture 路径（code_index→prepare_source→云日志→consult_compass）。该遍亦因 snapshot_conflict 未绑定、判证据不足（环境问题，非 fixture 回归；历史 three_0001 ×10 本有 4/10 未绑定）。无 fixture 代码路径零变化。
 
 ## 已知限制（v1）

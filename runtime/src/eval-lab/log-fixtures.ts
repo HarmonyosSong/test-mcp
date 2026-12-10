@@ -55,6 +55,42 @@ export function fixtureMatchKey(tool: string, args: Record<string, unknown>): st
   return `${tool}\n${stableStringify(args)}`;
 }
 
+/** 宽松判定记录对象（非 null、非数组的 object）。 */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * args 默认值规范化（2026-12-10 用户批准设计变更：跨模型 args 形态差异）。
+ *
+ * 背景：源会话模型发稀疏 args（只带显式参数），评测模型可能把 schema 默认值全部显式写出，
+ * 语义相同的查询被字节级匹配击穿（T6 验收 hits 全 0）。匹配前按 schema.properties 的 default
+ * 补齐**缺失键**，两侧同口径规范化后再算匹配键——仍是 A 方案：只回放原会话查过的，不引入新数据。
+ *
+ * 规则：
+ * - 缺失键（值为 undefined，JSON 语义下即不存在）且属性 schema 声明了 default → 补 default（含 default:null）；
+ * - 显式值一律不覆盖（**显式 null 也算显式值**，不被 default 替换）；显式非默认值规范化后仍不同键 → 照样 miss；
+ * - 已存在的对象值按属性 schema 的嵌套 properties 递归补齐；缺失的嵌套对象键**不**按子级 default 凭空合成
+ *   （传不传该对象是真实语义差异，无顶层 default 保持缺失）；
+ * - 无 schema / 非对象 schema / 无 properties → 原样返回（向后兼容）；
+ * - 不修改输入 args（fixture 条目存储保持原样，审计口径）；数组不做 items 级规范化（超出本期口径）。
+ */
+export function normalizeArgsWithDefaults(args: Record<string, unknown>, schema: unknown): Record<string, unknown> {
+  if (!isRecord(schema) || !isRecord(schema.properties)) return args;
+  const out: Record<string, unknown> = { ...args };
+  for (const [key, propSchema] of Object.entries(schema.properties)) {
+    if (!isRecord(propSchema)) continue;
+    if (out[key] === undefined) {
+      // 缺失键：仅当属性 schema 显式声明 default 时补齐（'default' in 判定兼容 default:null）。
+      if ('default' in propSchema) out[key] = propSchema.default;
+    } else if (isRecord(out[key]) && isRecord(propSchema.properties)) {
+      // 已存在的对象值：递归补齐嵌套缺失键（递归内部同样新建对象，不改输入）。
+      out[key] = normalizeArgsWithDefaults(out[key], propSchema);
+    }
+  }
+  return out;
+}
+
 /** 宽松解析 ISO 时间串为毫秒；无效或缺失返回 null。 */
 function timeMs(value: string | undefined): number | null {
   if (!value) return null;
@@ -77,11 +113,15 @@ function argsPrefixCompatible(argsJson: string, argsSummary: string): boolean {
  * 从 trace 主源 + offload 补充捕获日志工具观测。
  * 只收 logToolNames 内工具；args 解析失败/缺失/非对象 → dropped；result 截断标 fidelity；
  * 截断条目尝试 offload 唯一 join 补全量；最后按 fixtureMatchKey 去重（full 优先，都 full 保持首条）。
+ * 去重键与回放匹配同口径：带 toolSchemas 时先按 schema default 规范化 args 再算键
+ * （稀疏与写满默认值的观测视为同键）；条目存储的 args 保持原样（审计）。
  */
 export function captureLogFixtures(input: {
   traceTools: Array<{ name: string; input_preview?: string; output_preview?: string; started_at?: string }>;
   offloadEntries: Array<{ tool: string; args_summary: string; result_text: string; stored_at: string }>;
   logToolNames: readonly string[];
+  /** 可选 inputSchema 快照（与 fixture.tool_schemas 同源）；缺省不做默认值规范化（向后兼容）。 */
+  toolSchemas?: Record<string, unknown>;
 }): { entries: LogFixtureEntry[]; dropped: Array<{ tool: string; reason: string }> } {
   const logToolSet = new Set(input.logToolNames);
   const entries: LogFixtureEntry[] = [];
@@ -133,7 +173,8 @@ export function captureLogFixtures(input: {
     }
 
     // 同键去重：full 优先——已有 truncated 而新条 full 时替换；其余（都 full/都 truncated/新条更差）保持首条。
-    const key = fixtureMatchKey(tool.name, args);
+    // 键用规范化后 args 计算（与回放匹配同口径）；存储的 args 保持原样（审计）。
+    const key = fixtureMatchKey(tool.name, normalizeArgsWithDefaults(args, input.toolSchemas?.[tool.name]));
     const existingIndex = seenKeys.get(key);
     if (existingIndex !== undefined) {
       if (entries[existingIndex]!.fidelity === 'truncated' && fidelity === 'full') {

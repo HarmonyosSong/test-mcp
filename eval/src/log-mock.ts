@@ -4,7 +4,8 @@
  * 评测 harness 用的 MCP streamable HTTP server：按 fixture 精确应答日志工具调用。
  * - tools/list：全量 LOG_MCP_TOOL_NAMES（14 个），inputSchema 原样服务 fixture.tool_schemas 快照（防漂移），
  *   缺快照的工具宽松 object 兜底；
- * - tools/call：fixtureMatchKey 精确命中 fidelity=full 条目 → 返回 result_text 原文；
+ * - tools/call：两侧 args 先按 fixture.tool_schemas 的 default 规范化（补齐缺失键，Task 7 用户批准），
+ *   再 fixtureMatchKey 精确命中 fidelity=full 条目 → 返回 result_text 原文；
  *   未命中/truncated/未记录工具 → 该工具对本机真 log-mcp 校准到的真实空/元数据响应形状（不编造、不代理真 server）；
  * - hits/misses 计数供 harness 观测回放覆盖率。
  *
@@ -35,7 +36,7 @@ import {
   type ListToolsResult,
 } from '@modelcontextprotocol/sdk/types.js';
 import { LOG_MCP_TOOL_NAMES } from '../../runtime/src/model/metadata.js';
-import { fixtureMatchKey, type LogFixtureEntry, type LogFixtureFile } from '../../runtime/src/eval-lab/log-fixtures.js';
+import { fixtureMatchKey, normalizeArgsWithDefaults, type LogFixtureEntry, type LogFixtureFile } from '../../runtime/src/eval-lab/log-fixtures.js';
 
 /** 校准空形状模板：body=响应 JSON；pretty=真 server 成功响应 2 空格缩进/错误响应紧凑；echo=模板字段路径→args 键。 */
 type EmptyShape = {
@@ -285,9 +286,12 @@ export async function startLogMock(fixture: LogFixtureFile, options?: { port?: n
   stats(): { hits: number; misses: number };
 }> {
   // 回放索引：fixtureMatchKey → 条目（Task 1 捕获已按键去重且 full 优先）。
+  // 键用规范化后 args 计算（Task 7：按 tool_schemas default 补齐缺失键，弥合跨模型 args 形态差异）；
+  // 条目存储的 args 保持原样，命中仍返回 result_text 原文。
   const index = new Map<string, LogFixtureEntry>();
   for (const entry of fixture.entries) {
-    index.set(fixtureMatchKey(entry.tool, entry.args), entry);
+    const normalized = normalizeArgsWithDefaults(entry.args, fixture.tool_schemas[entry.tool]);
+    index.set(fixtureMatchKey(entry.tool, normalized), entry);
   }
   const toolSet = new Set<string>(LOG_MCP_TOOL_NAMES);
   let hits = 0;
@@ -297,13 +301,16 @@ export async function startLogMock(fixture: LogFixtureFile, options?: { port?: n
     tools: LOG_MCP_TOOL_NAMES.map((name) => ({ name, inputSchema: schemaOf(fixture, name) })),
   };
 
-  /** tools/call 核心：full 精确命中返回原文；其余按校准空形状应答并计 miss。 */
+  /** tools/call 核心：full 精确命中返回原文；其余按校准空形状应答并计 miss。
+   * 匹配前 incoming args 与索引两侧同口径规范化（Task 7：按 schema default 补齐缺失键，
+   * 显式值含显式 null 不覆盖，显式非默认值照样 miss）；miss 空形状仍回显调用方原始 args。 */
   function handleCall(name: string, args: Record<string, unknown>): CallToolResult {
     if (!toolSet.has(name)) {
       misses++;
       throw new McpError(ErrorCode.InvalidParams, `未知工具：${name}`);
     }
-    const entry = index.get(fixtureMatchKey(name, args));
+    const normalized = normalizeArgsWithDefaults(args, fixture.tool_schemas[name]);
+    const entry = index.get(fixtureMatchKey(name, normalized));
     if (entry && entry.fidelity === 'full') {
       hits++;
       return { content: [{ type: 'text', text: entry.result_text }] };
