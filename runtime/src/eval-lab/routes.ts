@@ -190,9 +190,12 @@ export function createEvalLabRoutes(options: {
         return context.json({ error: `参数校验失败：${parsed.error.issues.map((issue) => issue.message).join('；')}` }, 400);
       }
       const caseId = context.req.param('id');
-      // 题存在性校验（404 语义与 PUT/DELETE 一致）：fixture 必须挂在真实题目上
-      const { cases } = await readCases(dir, context.req.param('file'));
-      if (!cases.some((item) => item.id === caseId)) throw new EvalLabNotFoundError(`题目不存在：${caseId}`);
+      // 题存在性校验：fixture 必须挂在题库真实题目上；cases+skipped 全集都算存在——
+      // badcase 占位草稿（gold 待人工补）与过期题归 skipped，但同样允许捕获（建题自动捕获核心链路）。
+      const { cases, skipped } = await readCases(dir, context.req.param('file'));
+      if (!cases.some((item) => item.id === caseId) && !skipped.some((item) => item.id === caseId)) {
+        throw new EvalLabNotFoundError(`题目不存在：${caseId}`);
+      }
       const fixtures = await captureConversationLogFixtures({
         datasetsDir: dir,
         caseId,

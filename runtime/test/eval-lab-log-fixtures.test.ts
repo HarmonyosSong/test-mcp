@@ -514,6 +514,48 @@ test('题不存在 → 404（id 不存在 / 题库文件不存在），且不落
   }
 });
 
+/** 草稿题 YAML：root_cause 占位「（待人工补」→ parseEvalDataset 归入 skipped 而非 cases。 */
+const DRAFT_YAML = '- id: case-draft\n  question: 微信支付失败，请分析。\n  gold:\n    root_cause: （待人工补）线上 badcase conv-log\n    key_facts: []\n';
+
+/** 过期题 YAML：evidence_valid_until 已过期 → 同样归入 skipped。 */
+const EXPIRED_YAML = "- id: case-expired\n  question: 旧证据题。\n  gold:\n    root_cause: x\n    key_facts: []\n  evidence_valid_until: '2020-01-01'\n";
+
+test('草稿题捕获成功：存在性校验须含 skipped（badcase 导入占位草稿是建题自动捕获核心链路）', async () => {
+  const { datasetsDir, routes, cleanup } = await setupCapture();
+  try {
+    await writeFile(join(datasetsDir, 'seed.yaml'), SEED_YAML + DRAFT_YAML);
+    // 前提自检：草稿题确实被归入 skipped（不在 cases），否则本用例没有命中断链路径。
+    const listing = await (await routes.request('/datasets/seed.yaml/cases')).json() as { cases: Array<{ id: string }>; skipped: Array<{ id: string }> };
+    assert.ok(listing.skipped.some((item) => item.id === 'case-draft'));
+    assert.ok(!listing.cases.some((item) => item.id === 'case-draft'));
+    const response = await capturePost(routes, { conversation_id: 'conv-log' }, 'case-draft');
+    assert.equal(response.status, 200);
+    const body = await response.json() as { fixtures: { full_count: number; truncated_count: number; dropped_count: number } };
+    assert.equal(body.fixtures.full_count, 3);
+    const file = await readFixtureFile(datasetsDir, 'case-draft');
+    assert.equal(file?.case_id, 'case-draft');
+    assert.equal(file?.source_conversation, 'conv-log');
+  } finally {
+    await cleanup();
+  }
+});
+
+test('过期题捕获成功：与草稿同口径（skipped 全集），fixture 仍可挂载', async () => {
+  const { datasetsDir, routes, cleanup } = await setupCapture();
+  try {
+    await writeFile(join(datasetsDir, 'seed.yaml'), SEED_YAML + EXPIRED_YAML);
+    const listing = await (await routes.request('/datasets/seed.yaml/cases')).json() as { cases: Array<{ id: string }>; skipped: Array<{ id: string }> };
+    assert.ok(listing.skipped.some((item) => item.id === 'case-expired'));
+    assert.ok(!listing.cases.some((item) => item.id === 'case-expired'));
+    const response = await capturePost(routes, { conversation_id: 'conv-log' }, 'case-expired');
+    assert.equal(response.status, 200);
+    const file = await readFixtureFile(datasetsDir, 'case-expired');
+    assert.equal(file?.case_id, 'case-expired');
+  } finally {
+    await cleanup();
+  }
+});
+
 test('observabilityDir/offloadDir 未注入 → 503', async () => {
   const { routes, cleanup } = await setupCapture({ injectDirs: false });
   try {

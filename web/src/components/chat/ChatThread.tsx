@@ -437,7 +437,8 @@ export function ChatThread({
       // 保存成功后 fire-and-forget 捕获本会话日志 fixture：失败仅提示，不影响已保存的题目。
       void captureLogFixtures(file, payload.id, conversation.id)
         .then(({ fixtures }) => {
-          setSavedNotice(`已存为评测题 ${payload.id}（${file}）；日志 fixture 已捕获：${fixtures.full_count} full / ${fixtures.truncated_count} truncated`);
+          // dropped 计数与 EvalLabPage 口径一致：超大丢弃可见（spec 风险表），为 0 时不展示。
+          setSavedNotice(`已存为评测题 ${payload.id}（${file}）；日志 fixture 已捕获：${fixtures.full_count} full / ${fixtures.truncated_count} truncated${fixtures.dropped_count > 0 ? ` / ${fixtures.dropped_count} dropped` : ''}`);
         })
         .catch((error: unknown) => {
           setSavedNotice(`已存为评测题 ${payload.id}（${file}），但日志 fixture 捕获失败：${error instanceof Error ? error.message : String(error)}`);
