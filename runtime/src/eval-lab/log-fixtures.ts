@@ -6,8 +6,8 @@
  * - offload 的 args_summary 只是 80 字符头部截断摘要（context-eviction.ts truncateMiddle），仅 result_text 完整；
  * - 两源无法按调用 id 精确 join（offload 文件名＝toolCallId，trace FlowTool 无 toolCallId）。
  *
- * 因此：以 trace 为主源捕获；offload 仅在 trace result 截断、且按 tool+args 前缀+时间邻近**唯一**命中时补全量结果。
- * 完整 args 恢复不了的调用直接丢弃（A 方案精确匹配不容忍残缺键）。本模块纯函数、无 IO。
+ * 因此：以 trace 为主源捕获；offload 仅在 trace result 截断、且按 tool+args 前缀+落盘先后（stored_at >= started_at，无上界）
+ * **唯一**命中时补全量结果。完整 args 恢复不了的调用直接丢弃（A 方案精确匹配不容忍残缺键）。本模块纯函数、无 IO。
  */
 
 /** 单条 fixture 观测：tool + 完整 args + 结果文本 + 保真度。 */
@@ -35,9 +35,6 @@ export const FIXTURES_DIRNAME = 'fixtures';
 
 /** trace preview 截断标记：preview() 截断时末尾追加「…」（conversation-span-file-exporter.ts:373）。 */
 const TRUNCATION_MARKER = '…';
-
-/** offload join 的时间邻近窗口：stored_at 与 started_at 相差 ±5min 内视为同一次调用。 */
-const JOIN_TIME_WINDOW_MS = 5 * 60 * 1000;
 
 /** 键排序递归稳定 stringify：对象按键排序、数组保序，用于生成与键插入顺序无关的匹配键。 */
 function stableStringify(value: unknown): string {
@@ -79,7 +76,7 @@ function argsPrefixCompatible(argsJson: string, argsSummary: string): boolean {
 /**
  * 从 trace 主源 + offload 补充捕获日志工具观测。
  * 只收 logToolNames 内工具；args 解析失败/缺失/非对象 → dropped；result 截断标 fidelity；
- * 截断条目尝试 offload 唯一 join 补全量；最后按 fixtureMatchKey 去重（首条优先）。
+ * 截断条目尝试 offload 唯一 join 补全量；最后按 fixtureMatchKey 去重（full 优先，都 full 保持首条）。
  */
 export function captureLogFixtures(input: {
   traceTools: Array<{ name: string; input_preview?: string; output_preview?: string; started_at?: string }>;
@@ -89,7 +86,7 @@ export function captureLogFixtures(input: {
   const logToolSet = new Set(input.logToolNames);
   const entries: LogFixtureEntry[] = [];
   const dropped: Array<{ tool: string; reason: string }> = [];
-  const seenKeys = new Set<string>();
+  const seenKeys = new Map<string, number>();
 
   for (const tool of input.traceTools) {
     // 非日志工具直接过滤（既不捕获也不计 dropped）。
@@ -121,11 +118,12 @@ export function captureLogFixtures(input: {
       const candidates = input.offloadEntries.filter((off) => {
         if (off.tool !== tool.name) return false;
         if (!argsPrefixCompatible(argsJson, off.args_summary)) return false;
-        // 时间邻近需两侧时间戳均可解析；缺失则无法确立邻近，保守不补。
+        // stored_at 是 eviction 落盘时刻（可能远晚于调用），只要求不早于 started_at，无上界；
+        // 先后关系需两侧时间戳均可解析；started_at 缺失则无法确立，保守不补。
         if (startedMs === null) return false;
         const storedMs = timeMs(off.stored_at);
         if (storedMs === null) return false;
-        return Math.abs(storedMs - startedMs) <= JOIN_TIME_WINDOW_MS;
+        return storedMs >= startedMs;
       });
       // 唯一命中才补；歧义（≥2）或无匹配（0）→ 保持 trace 截断版，不猜。
       if (candidates.length === 1) {
@@ -134,10 +132,16 @@ export function captureLogFixtures(input: {
       }
     }
 
-    // 同键去重：首条优先（相同 tool+args 的重复观测只保留一条）。
+    // 同键去重：full 优先——已有 truncated 而新条 full 时替换；其余（都 full/都 truncated/新条更差）保持首条。
     const key = fixtureMatchKey(tool.name, args);
-    if (seenKeys.has(key)) continue;
-    seenKeys.add(key);
+    const existingIndex = seenKeys.get(key);
+    if (existingIndex !== undefined) {
+      if (entries[existingIndex]!.fidelity === 'truncated' && fidelity === 'full') {
+        entries[existingIndex] = { tool: tool.name, args, result_text: finalResult, fidelity };
+      }
+      continue;
+    }
+    seenKeys.set(key, entries.length);
     entries.push({ tool: tool.name, args, result_text: finalResult, fidelity });
   }
 

@@ -112,7 +112,7 @@ test('output_preview 缺失 → result_text 空串、fidelity=full（空观测�
   assert.equal(entries[0]!.fidelity, 'full');
 });
 
-test('offload 唯一 join：trace 截断 + 同工具/前缀相容/时间邻近/唯一 → 换全量 result、fidelity=full', () => {
+test('offload 唯一 join：trace 截断 + 同工具/前缀相容/落盘晚于调用/唯一 → 换全量 result、fidelity=full', () => {
   const args = { service: 'pay', query: '招行', from: '2026-12-01T00:00:00Z', to: '2026-12-02T00:00:00Z' };
   const argsJson = JSON.stringify(args);
   assert.ok(argsJson.length > 80, '夹具 args 须超 80 字符以触发摘要截断');
@@ -146,14 +146,73 @@ test('offload 歧义（两条同前缀且时间邻近）→ 不补，保持 trac
   assert.equal(entries[0]!.result_text, truncated);
 });
 
-test('offload 时间超出 ±5min → 不补', () => {
+test('offload 落盘晚于调用 5min 以上仍可唯一 join（stored_at 是 eviction 落盘时刻，只要求 >= started_at，无上界）', () => {
   const args = { service: 'pay', query: '招行', from: '2026-12-01T00:00:00Z', to: '2026-12-02T00:00:00Z' };
   const argsJson = JSON.stringify(args);
   const truncated = '{"logs":[{"line":"招行…';
   const { entries } = captureLogFixtures({
     traceTools: [traceTool('query', args, truncated, '2026-12-01T10:00:00Z')],
     offloadEntries: [
-      { tool: 'query', args_summary: summarize(argsJson), result_text: '全量', stored_at: '2026-12-01T10:10:00Z' },
+      // eviction 可能远晚于调用时刻落盘（长会话/延迟钳制），±5min 上界会系统性漏 join
+      { tool: 'query', args_summary: summarize(argsJson), result_text: '全量', stored_at: '2026-12-01T18:30:00Z' },
+    ],
+    logToolNames: LOG_TOOLS,
+  });
+  assert.equal(entries[0]!.fidelity, 'full');
+  assert.equal(entries[0]!.result_text, '全量');
+});
+
+test('offload stored_at 早于 started_at → 不补（落盘不可能先于调用）', () => {
+  const args = { service: 'pay', query: '招行', from: '2026-12-01T00:00:00Z', to: '2026-12-02T00:00:00Z' };
+  const argsJson = JSON.stringify(args);
+  const truncated = '{"logs":[{"line":"招行…';
+  const { entries } = captureLogFixtures({
+    traceTools: [traceTool('query', args, truncated, '2026-12-01T10:00:00Z')],
+    offloadEntries: [
+      { tool: 'query', args_summary: summarize(argsJson), result_text: '全量', stored_at: '2026-12-01T09:59:00Z' },
+    ],
+    logToolNames: LOG_TOOLS,
+  });
+  assert.equal(entries[0]!.fidelity, 'truncated');
+});
+
+test('trace started_at 缺失 → 无法确立先后，保守不补', () => {
+  const args = { service: 'pay', query: '招行', from: '2026-12-01T00:00:00Z', to: '2026-12-02T00:00:00Z' };
+  const argsJson = JSON.stringify(args);
+  const truncated = '{"logs":[{"line":"招行…';
+  const { entries } = captureLogFixtures({
+    traceTools: [{ name: 'query', input_preview: argsJson, output_preview: truncated }],
+    offloadEntries: [
+      { tool: 'query', args_summary: summarize(argsJson), result_text: '全量', stored_at: '2026-12-01T10:01:00Z' },
+    ],
+    logToolNames: LOG_TOOLS,
+  });
+  assert.equal(entries[0]!.fidelity, 'truncated');
+});
+
+test('args_summary ≤80 无「…」→ 全串相等即可唯一 join', () => {
+  const args = { service: 'pay' };
+  const argsJson = JSON.stringify(args);
+  assert.ok(argsJson.length <= 80, '夹具 args 须在摘要限额内（无截断标记）');
+  const truncated = '{"logs":[{"line":"招行…';
+  const { entries } = captureLogFixtures({
+    traceTools: [traceTool('query', args, truncated, '2026-12-01T10:00:00Z')],
+    offloadEntries: [
+      { tool: 'query', args_summary: argsJson, result_text: '全量', stored_at: '2026-12-01T10:01:00Z' },
+    ],
+    logToolNames: LOG_TOOLS,
+  });
+  assert.equal(entries[0]!.fidelity, 'full');
+  assert.equal(entries[0]!.result_text, '全量');
+});
+
+test('args_summary 为完整短串但 trace args 更长（仅前缀相同）→ 不相容不补', () => {
+  // 完整摘要（无「…」）要求全串相等：'{"a":1}' 不是 '{"a":1,"b":2}' 的合法摘要
+  const truncated = '{"logs":[{"line":"招行…';
+  const { entries } = captureLogFixtures({
+    traceTools: [traceTool('query', { a: 1, b: 2 }, truncated, '2026-12-01T10:00:00Z')],
+    offloadEntries: [
+      { tool: 'query', args_summary: '{"a":1}', result_text: '全量', stored_at: '2026-12-01T10:01:00Z' },
     ],
     logToolNames: LOG_TOOLS,
   });
@@ -203,7 +262,7 @@ test('非日志工具过滤：不在 logToolNames 内的工具既不捕获也不
   assert.equal(dropped.length, 0);
 });
 
-test('同键去重：相同 tool+args 的多条观测只保留一条', () => {
+test('同键去重：相同 tool+args 的多条观测只保留一条（都为 full 保持首条）', () => {
   const args = { service: 'pay', query: '招行' };
   const { entries } = captureLogFixtures({
     traceTools: [
@@ -215,6 +274,27 @@ test('同键去重：相同 tool+args 的多条观测只保留一条', () => {
   });
   assert.equal(entries.length, 1);
   assert.equal(entries[0]!.result_text, '结果一');
+});
+
+test('同键去重 full 优先：首条 truncated + 后条可唯一 join 成 full → 保留 full', () => {
+  const args = { service: 'pay', query: '招行', from: '2026-12-01T00:00:00Z', to: '2026-12-02T00:00:00Z' };
+  const argsJson = JSON.stringify(args);
+  const truncated = '{"logs":[{"line":"招行…';
+  const { entries } = captureLogFixtures({
+    traceTools: [
+      // 首条缺 started_at → 保守不补，停留 truncated
+      { name: 'query', input_preview: argsJson, output_preview: truncated },
+      // 后条时间可解析且 offload 唯一命中 → 补成 full
+      traceTool('query', args, truncated, '2026-12-01T10:00:00Z'),
+    ],
+    offloadEntries: [
+      { tool: 'query', args_summary: summarize(argsJson), result_text: 'offload 全量', stored_at: '2026-12-01T10:01:00Z' },
+    ],
+    logToolNames: LOG_TOOLS,
+  });
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0]!.fidelity, 'full');
+  assert.equal(entries[0]!.result_text, 'offload 全量');
 });
 
 test('fixtureMatchKey：tool + \\n + 键排序稳定 JSON，与键插入顺序无关', () => {
