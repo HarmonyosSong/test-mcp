@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>评测系统怎么判分：成功率与幻觉率的检查机制</title>
+<style>
+  :root { --text:#252933; --muted:#8a919f; --border:#e4e6eb; --bg:#f7f8fa; --accent:#1e80ff; --ok:#2e7d46; --bad:#c0392b; }
+  * { box-sizing:border-box; }
+  body { margin:0; color:var(--text); background:#fff; line-height:1.85; font-size:16px;
+         font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif; }
+  .page { max-width:820px; margin:0 auto; padding:40px 24px 80px; }
+  h1 { font-size:28px; line-height:1.4; margin:0 0 8px; }
+  .meta { color:var(--muted); font-size:14px; margin-bottom:28px; }
+  h2 { font-size:21px; margin:40px 0 14px; padding-bottom:8px; border-bottom:1px solid var(--border); }
+  p { margin:12px 0; }
+  code { background:var(--bg); padding:2px 6px; border-radius:4px; font-size:14px; font-family:"SF Mono",Menlo,Consolas,monospace; }
+  ol,ul { padding-left:26px; }
+  li { margin:8px 0; }
+  .step { background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:14px 18px; margin:12px 0; }
+  .step b:first-child { color:var(--accent); }
+  .example { border:1px solid var(--border); border-radius:8px; margin:16px 0; overflow:hidden; }
+  .example .row { padding:12px 18px; border-top:1px solid var(--border); }
+  .example .row:first-child { border-top:none; background:var(--bg); font-weight:600; }
+  .ok { color:var(--ok); font-weight:600; }
+  .bad { color:var(--bad); font-weight:600; }
+  .lesson { background:rgba(30,128,255,.07); border:1px solid rgba(30,128,255,.25); border-radius:8px; padding:14px 18px; margin:20px 0; font-size:15px; }
+  .footer { margin-top:48px; padding-top:16px; border-top:1px solid var(--border); color:var(--muted); font-size:13.5px; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<h1>评测系统怎么判分</h1>
+<div class="meta">成功率与幻觉率的检查机制 · 2026-12-10 · 内部资料</div>
+
+<p>每道题让 agent 真跑 10 遍（全新会话、真实生产代码、不给提示），每遍的终稿过下面的检查。本文讲清楚两件事：<strong>「查得对不对」怎么查</strong>、<strong>「有没有编造」怎么查</strong>。</p>
+
+<h2>一、成功率怎么查</h2>
+
+<p>每道题存了一份人工写的标准答案（<strong>gold</strong>）：正确根因 + 关键事实点 + 预期判定。agent 跑完后两步比对：</p>
+
+<div class="step"><b>第 1 步 · 规则比判定（免费）</b><br>
+gold 说这题应该「已定位」，agent 终稿写「证据不足」→ 不用往下判，直接失败。判定词表五个：已定位 / 可能定位 / 证据不足 / 工具异常 / 信息查询。</div>
+
+<div class="step"><b>第 2 步 · LLM 比内容</b><br>
+把 agent 的终稿全文和 gold 一起发给 judge 模型（qwen4-max，故意与被测模型错开，避免自己评自己），问两个问题：
+<ul>
+<li>报告的结论方向和 gold 根因一致吗？</li>
+<li>gold 里的关键事实点，报告有没有重大遗漏或矛盾？</li>
+</ul>
+judge 返回 <code>success: true/false</code> + 一句理由。true 记一次成功。</div>
+
+<p>10 遍里成功几遍，成功率就是几/10。<strong>不是字符串匹配</strong>——措辞、结构、推理路径和 gold 不同都不扣分，只看语义上结论对不对。</p>
+
+<h2>二、幻觉率怎么查</h2>
+
+<p>关键前提：<strong>agent 跑的时候，我们把它查到过的东西全记下来了</strong>。每次读文件、搜日志的真实观测都登记成证据条目（ev- 编号 + 来源 + 文件位置），形成该遍的证据快照。判的时候三层：</p>
+
+<div class="step"><b>第 1 层 · 确定性校验（免费）</b><br>
+报告里引用的 ev- 证据编号，在证据快照里真的存在吗？引用一个不存在的编号 = 编造铁证，规则门直接判失败。</div>
+
+<div class="step"><b>第 2 层 · LLM 逐条核对</b><br>
+把报告全文 + 证据清单一起给 judge，让它把报告里<strong>影响结论的每条断言</strong>拿出来问：
+<ul>
+<li>在 gold 里吗？在 → 有支撑</li>
+<li>在证据清单里能对上吗（哪个文件哪一行查到的）？对上 → 有支撑</li>
+<li>都不在 → 记一条幻觉，附报告原话和理由</li>
+</ul>
+措辞瑕疵、与结论无关的细节不算幻觉；不要求报告显式标注 ev- 编号，内容能和证据位置对上就算有支撑。</div>
+
+<div class="step"><b>第 3 层 · 红旗规则</b><br>
+工具调用摘要显示关键工具失败了，报告还敢下「已定位」这种确定结论 → 该结论按无支撑算。</div>
+
+<p>有幻觉的遍数 ÷ judge 正常判完的遍数 = 幻觉率。judge 挂掉的遍不进分母——没测到就是没测到，不稀释指标。</p>
+
+<h2>三、真实例子（三端入参对比题）</h2>
+
+<div class="example">
+<div class="row">报告断言 → 核对结果</div>
+<div class="row">「鸿蒙默认传 0」→ gold 里有，证据里有 BusniessNetApi.ets 的读取记录 → <span class="ok">有支撑 ✓</span></div>
+<div class="row">「后端没有变更时客户端会跳过刷新」→ gold 没有，证据里也没有任何服务端观测 → <span class="bad">幻觉 ✗</span>（judge 原话记录在案）</div>
+</div>
+
+<p>每一遍的幻觉指控在 Web 评测实验室明细里都能点开看原话和理由，人工可以复核 judge 判得对不对。</p>
+
+<div class="lesson"><strong>一个真实教训</strong>：幻觉率曾经 100%——查下来是评测系统自己的 bug：证据清单传给 judge 时是空的（取证代码读了个重构后废弃的字段），judge 以为 agent 什么都没查，全判了幻觉。修好取证后降到 67%，剩下的才是模型真编的。<strong>指标异常，先怀疑仪器，再怀疑模型。</strong></div>
+
+<div class="footer">配套文档：评测系统简介 docs/eval-system-overview.md · 详细口径 eval/README.md · 数据截至 2026-12-10</div>
+
+</div>
+</body>
+</html>
