@@ -465,6 +465,10 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
       listConversationData: () => store.listConversationData(),
       // 线上同步源：本地「从线上同步」按钮拉取单副本；未配置时端点报 400（生产容器无远端，天然关闭）。
       remoteSync: { baseUrl: config.evalRemoteBaseUrl, token: config.evalServiceToken },
+      // 日志 fixture 捕获数据源：trace 主源（观测目录）+ offload 补充（超大结果）+ 真 log-mcp schema 快照。
+      observabilityDir: config.mastraObservabilityDir,
+      offloadDir: resolve(config.dataDir, 'evidence-offload'),
+      logMcpUrl: config.logMcpUrl,
     });
     app.route(EVAL_LAB_API_MOUNT, evalLabModule.routes);
 

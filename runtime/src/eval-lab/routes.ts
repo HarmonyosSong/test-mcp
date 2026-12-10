@@ -19,6 +19,11 @@ import {
 } from './dataset-store.js';
 import { aggregateReport, extractAttempts } from './report.js';
 import { syncPullFromRemote, type RemoteSyncOptions } from './remote-sync.js';
+import {
+  captureConversationLogFixtures,
+  readFixtureFile,
+  type FetchLogToolSchemas,
+} from './log-fixture-io.js';
 import type { RunManager } from './run-manager.js';
 
 const StartRunSchema = z.object({
@@ -30,6 +35,11 @@ const StartRunSchema = z.object({
   repeat: z.number().int().min(1).max(50).default(10),
 });
 
+/** 捕获日志 fixture 请求体：conversation_id 白名单与题 id 同口径（拼路径，挡穿越）。 */
+const CaptureLogFixturesSchema = z.object({
+  conversation_id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, '非法会话 id').refine((value) => !value.includes('..'), '会话 id 不允许 ..'),
+});
+
 /** eval-lab 路由（挂载于 EVAL_LAB_API_MOUNT=/api/eval-lab）：题库 CRUD + 评测 run 管理。 */
 export function createEvalLabRoutes(options: {
   datasetsDir: string;
@@ -38,6 +48,14 @@ export function createEvalLabRoutes(options: {
   listConversationData?: () => Promise<unknown[]>;
   /** 线上同步源（单副本拉取）；缺省时 POST /sync-pull 报未配置。 */
   remoteSync?: RemoteSyncOptions;
+  /** 会话观测根目录（trace 主源）；与 offloadDir 任一缺省时捕获端点报 503。 */
+  observabilityDir?: string;
+  /** evidence-offload 根目录（超大结果补充源）。 */
+  offloadDir?: string;
+  /** 真 log-mcp 地址（抓 inputSchema 快照）；缺省时 tool_schemas 为空对象。 */
+  logMcpUrl?: string;
+  /** schema 抓取注入点（测试不触网）；缺省走 MCPClient tools/list。 */
+  fetchLogToolSchemas?: FetchLogToolSchemas;
 }): Hono {
   const routes = new Hono();
   const dir = options.datasetsDir;
@@ -155,6 +173,54 @@ export function createEvalLabRoutes(options: {
       // If-Match → expectedHash，CAS 在写队列内执行
       await deleteCase(dir, context.req.param('file'), context.req.param('id'), ifMatchToHash(context.req.header('If-Match')));
       return context.json({ ok: true });
+    } catch (error) {
+      return toResponse(context, error);
+    }
+  });
+
+  // 捕获源会话日志工具观测为 fixture（A 方案精确回放）：trace 主源 + offload 补超大结果 + inputSchema 快照。
+  routes.post('/datasets/:file/cases/:id/capture-log-fixtures', async (context) => {
+    if (!options.observabilityDir || !options.offloadDir) {
+      return context.json({ error: '会话观测数据未接入（eval-lab 模块未配置 observabilityDir/offloadDir）' }, 503);
+    }
+    try {
+      const body: unknown = await context.req.json().catch(() => null);
+      const parsed = CaptureLogFixturesSchema.safeParse(body);
+      if (!parsed.success) {
+        return context.json({ error: `参数校验失败：${parsed.error.issues.map((issue) => issue.message).join('；')}` }, 400);
+      }
+      const caseId = context.req.param('id');
+      // 题存在性校验（404 语义与 PUT/DELETE 一致）：fixture 必须挂在真实题目上
+      const { cases } = await readCases(dir, context.req.param('file'));
+      if (!cases.some((item) => item.id === caseId)) throw new EvalLabNotFoundError(`题目不存在：${caseId}`);
+      const fixtures = await captureConversationLogFixtures({
+        datasetsDir: dir,
+        caseId,
+        conversationId: parsed.data.conversation_id,
+        observabilityDir: options.observabilityDir,
+        offloadDir: options.offloadDir,
+        ...(options.logMcpUrl ? { logMcpUrl: options.logMcpUrl } : {}),
+        ...(options.fetchLogToolSchemas ? { fetchToolSchemas: options.fetchLogToolSchemas } : {}),
+      });
+      return context.json({ fixtures });
+    } catch (error) {
+      return toResponse(context, error);
+    }
+  });
+
+  // fixture 摘要（题目表单展示 N 条 full/M 条 truncated）：无 fixture 文件 → null（现行为零变化）。
+  routes.get('/datasets/:file/cases/:id/log-fixtures', async (context) => {
+    try {
+      const fixture = await readFixtureFile(dir, context.req.param('id'));
+      if (!fixture) return context.json({ fixtures: null });
+      return context.json({
+        fixtures: {
+          full_count: fixture.entries.filter((entry) => entry.fidelity === 'full').length,
+          truncated_count: fixture.entries.filter((entry) => entry.fidelity === 'truncated').length,
+          dropped_count: fixture.dropped.length,
+          captured_at: fixture.captured_at,
+        },
+      });
     } catch (error) {
       return toResponse(context, error);
     }

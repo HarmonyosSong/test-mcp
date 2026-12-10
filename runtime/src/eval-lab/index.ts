@@ -5,6 +5,7 @@ import type { Hono } from 'hono';
 
 import type { RuntimeConfig } from '../config.js';
 import type { RemoteSyncOptions } from './remote-sync.js';
+import type { FetchLogToolSchemas } from './log-fixture-io.js';
 import { createEvalLabRoutes } from './routes.js';
 import { createRunManager, type RunManager, type RunManagerOptions } from './run-manager.js';
 
@@ -52,6 +53,14 @@ export function createEvalLabModule(options: {
   listConversationData?: () => Promise<unknown[]>;
   /** 线上同步源（单副本拉取）；缺省/未配置时 POST /sync-pull 报 400。 */
   remoteSync?: RemoteSyncOptions;
+  /** 会话观测根目录（config.mastraObservabilityDir）；与 offloadDir 任一缺省时捕获端点报 503。 */
+  observabilityDir?: string;
+  /** evidence-offload 根目录（resolve(config.dataDir,'evidence-offload')）。 */
+  offloadDir?: string;
+  /** 真 log-mcp 地址（config.logMcpUrl，抓 inputSchema 快照）；缺省时 tool_schemas 为空对象。 */
+  logMcpUrl?: string;
+  /** schema 抓取注入点（测试不触网）；缺省走 MCPClient tools/list。 */
+  fetchLogToolSchemas?: FetchLogToolSchemas;
 }): EvalLabModule {
   const evalDir = options.evalDir ?? resolve(options.config.projectRoot, 'eval');
   const datasetsDir = options.datasetsDir ?? resolve(evalDir, 'datasets');
@@ -70,6 +79,10 @@ export function createEvalLabModule(options: {
       runManager,
       ...(options.listConversationData ? { listConversationData: options.listConversationData } : {}),
       ...(options.remoteSync ? { remoteSync: options.remoteSync } : {}),
+      ...(options.observabilityDir ? { observabilityDir: options.observabilityDir } : {}),
+      ...(options.offloadDir ? { offloadDir: options.offloadDir } : {}),
+      ...(options.logMcpUrl ? { logMcpUrl: options.logMcpUrl } : {}),
+      ...(options.fetchLogToolSchemas ? { fetchLogToolSchemas: options.fetchLogToolSchemas } : {}),
     }),
     runManager,
   };

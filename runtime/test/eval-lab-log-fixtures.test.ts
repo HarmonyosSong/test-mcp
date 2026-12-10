@@ -1,12 +1,22 @@
 import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
+
+import type { Hono } from 'hono';
 
 import {
   captureLogFixtures,
   fixtureMatchKey,
   FIXTURES_DIRNAME,
   type LogFixtureEntry,
+  type LogFixtureFile,
 } from '../src/eval-lab/log-fixtures.js';
+import { readFixtureFile } from '../src/eval-lab/log-fixture-io.js';
+import { createEvalLabModule } from '../src/eval-lab/index.js';
+import { EvalLabBadRequestError } from '../src/eval-lab/dataset-store.js';
+import type { RuntimeConfig } from '../src/config.js';
 
 /**
  * 日志 fixture 捕获纯函数（2026-12-10，A 方案精确回放）。
@@ -327,4 +337,267 @@ test('去重键用稳定 JSON：键顺序不同但语义相同的两条观测视
     logToolNames: LOG_TOOLS,
   });
   assert.equal(entries.length, 1);
+});
+
+// ———— Task 2：捕获端点 + fixture 读取（IO 层，mkdtemp 造源数据 + 注入假 schema 抓取，不触网） ————
+
+const SEED_YAML = '- id: case-log\n  question: 微信支付失败，请分析。\n  gold:\n    root_cause: x\n    key_facts: []\n';
+
+/** 假 schema 抓取返回的 inputSchema 快照（形状任意，端点应原样存进 fixture）。 */
+const FAKE_SCHEMAS: Record<string, unknown> = {
+  query: { type: 'object', properties: { service: { type: 'string', description: '服务名' } } },
+  count: { type: 'object' },
+};
+
+/** cloud_search 的完整 args（超 80 字符，offload 摘要须截断）。 */
+const BIG_ARGS = { topic: 'pay-topic', query: '微信支付失败', from: '2026-12-01T00:00:00Z', to: '2026-12-02T00:00:00Z' };
+
+/**
+ * 造捕获环境：题库 + 会话观测目录（manifest + 两个 trace 文件）+ offload 文件。
+ * 观测设计：query full / count 坏 args dropped / cloud_search 截断经 offload 唯一 join 补 full /
+ * query(其他 args) 截断无 offload 保持 truncated / search_code 非日志过滤 / orphan_tools cloud_count full /
+ * 第二个 trace 重复 query 同键去重保持首条。
+ */
+async function setupCapture(options: {
+  injectDirs?: boolean;
+  logMcpUrl?: string;
+  fetchToolSchemas?: (url: string) => Promise<Record<string, unknown>>;
+} = {}) {
+  const datasetsDir = await mkdtemp(join(tmpdir(), 'eval-fixtures-ds-'));
+  const observabilityDir = await mkdtemp(join(tmpdir(), 'eval-fixtures-obs-'));
+  const offloadDir = await mkdtemp(join(tmpdir(), 'eval-fixtures-off-'));
+  await writeFile(join(datasetsDir, 'seed.yaml'), SEED_YAML);
+
+  const convDir = join(observabilityDir, 'conversations', '2026-12-01_10-00-00_conv-log');
+  await mkdir(join(convDir, 'traces'), { recursive: true });
+  const trace1 = {
+    steps: [{
+      tools: [
+        { name: 'query', input_preview: JSON.stringify({ service: 'pay', query: '招行' }), output_preview: '{"logs":["支付失败"]}', started_at: '2026-12-01T10:00:00Z' },
+        { name: 'count', input_preview: '{坏 JSON', output_preview: 'x', started_at: '2026-12-01T10:01:00Z' },
+        { name: 'cloud_search', input_preview: JSON.stringify(BIG_ARGS), output_preview: '{"logs":["超长被截…', started_at: '2026-12-01T10:05:00Z' },
+        { name: 'query', input_preview: JSON.stringify({ service: 'other' }), output_preview: '截断结果…', started_at: '2026-12-01T10:06:00Z' },
+        { name: 'search_code', input_preview: '{"query":"x"}', output_preview: 'code', started_at: '2026-12-01T10:07:00Z' },
+      ],
+    }],
+    orphan_tools: [
+      { name: 'cloud_count', input_preview: '{"topic":"t"}', output_preview: '0', started_at: '2026-12-01T10:08:00Z' },
+    ],
+  };
+  const trace2 = {
+    steps: [{
+      tools: [
+        // 与 trace1 首条同键（tool+args 相同）：去重保持首条结果
+        { name: 'query', input_preview: JSON.stringify({ service: 'pay', query: '招行' }), output_preview: '第二轮结果', started_at: '2026-12-01T11:00:00Z' },
+      ],
+    }],
+  };
+  await writeFile(join(convDir, 'traces', '2026-12-01_10-00-00_t1.json'), JSON.stringify(trace1));
+  await writeFile(join(convDir, 'traces', '2026-12-01_11-00-00_t2.json'), JSON.stringify(trace2));
+  await writeFile(join(convDir, 'manifest.jsonl'), [
+    JSON.stringify({ ts: '2026-12-01T10:09:00Z', trace_id: 't1', message_id: null, file: 'traces/2026-12-01_10-00-00_t1.json' }),
+    JSON.stringify({ ts: '2026-12-01T11:01:00Z', trace_id: 't2', message_id: null, file: 'traces/2026-12-01_11-00-00_t2.json' }),
+  ].join('\n') + '\n');
+
+  await mkdir(join(offloadDir, 'conv-log'), { recursive: true });
+  await writeFile(join(offloadDir, 'conv-log', 'call_1.json'), JSON.stringify({
+    tool: 'cloud_search',
+    args_summary: summarize(JSON.stringify(BIG_ARGS)),
+    result_text: '{"total":123}',
+    stored_at: '2026-12-01T10:07:00Z',
+  }));
+
+  const injectDirs = options.injectDirs !== false;
+  const module = createEvalLabModule({
+    config: { projectRoot: '/nonexistent' } as RuntimeConfig,
+    datasetsDir,
+    ...(injectDirs ? { observabilityDir, offloadDir } : {}),
+    ...(options.logMcpUrl !== undefined ? { logMcpUrl: options.logMcpUrl } : {}),
+    ...(options.fetchToolSchemas ? { fetchLogToolSchemas: options.fetchToolSchemas } : {}),
+  });
+  const cleanup = async () => {
+    await rm(datasetsDir, { recursive: true, force: true });
+    await rm(observabilityDir, { recursive: true, force: true });
+    await rm(offloadDir, { recursive: true, force: true });
+  };
+  return { datasetsDir, routes: module.routes, cleanup };
+}
+
+/** 发起捕获 POST 的便捷封装（Hono.request 返回 Response | Promise<Response>，调用方统一 await）。 */
+function capturePost(routes: Hono, body: unknown, caseId = 'case-log') {
+  return routes.request(`/datasets/seed.yaml/cases/${caseId}/capture-log-fixtures`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+test('POST 捕获：写 fixtures/<case-id>.json，统计正确，schema 快照来自注入抓取器', async () => {
+  const fetchedUrls: string[] = [];
+  const { datasetsDir, routes, cleanup } = await setupCapture({
+    logMcpUrl: 'http://127.0.0.1:9/mcp',
+    fetchToolSchemas: async (url) => { fetchedUrls.push(url); return FAKE_SCHEMAS; },
+  });
+  try {
+    const response = await capturePost(routes, { conversation_id: 'conv-log' });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { fixtures: { entries: LogFixtureEntry[]; full_count: number; truncated_count: number; dropped_count: number } };
+    // full：query(招行) + cloud_search(offload 补全) + cloud_count(orphan)；truncated：query(other)；dropped：count 坏 args
+    assert.equal(body.fixtures.full_count, 3);
+    assert.equal(body.fixtures.truncated_count, 1);
+    assert.equal(body.fixtures.dropped_count, 1);
+    assert.equal(body.fixtures.entries.length, 4);
+    const cloudSearch = body.fixtures.entries.find((entry) => entry.tool === 'cloud_search');
+    assert.equal(cloudSearch?.fidelity, 'full');
+    assert.equal(cloudSearch?.result_text, '{"total":123}');
+    // 同键去重保持首条（trace1 的结果，而非 trace2 的「第二轮结果」）
+    const query = body.fixtures.entries.find((entry) => entry.tool === 'query' && (entry.args as { query?: string }).query === '招行');
+    assert.equal(query?.result_text, '{"logs":["支付失败"]}');
+    assert.deepEqual(fetchedUrls, ['http://127.0.0.1:9/mcp']);
+
+    // 落盘文件：schema 快照原样、来源会话可审计、captured_at 为 ISO 时刻
+    const raw = JSON.parse(await readFile(join(datasetsDir, FIXTURES_DIRNAME, 'case-log.json'), 'utf8')) as LogFixtureFile;
+    assert.equal(raw.case_id, 'case-log');
+    assert.equal(raw.source_conversation, 'conv-log');
+    assert.deepEqual(raw.tool_schemas, FAKE_SCHEMAS);
+    assert.ok(!Number.isNaN(new Date(raw.captured_at).getTime()));
+    assert.deepEqual(raw.entries, body.fixtures.entries);
+    assert.deepEqual(raw.dropped, [{ tool: 'count', reason: 'args 不完整' }]);
+    // readFixtureFile 读回与落盘一致（Task 4 消费入口）
+    assert.deepEqual(await readFixtureFile(datasetsDir, 'case-log'), raw);
+  } finally {
+    await cleanup();
+  }
+});
+
+test('GET log-fixtures：捕获前 null；捕获后读回统计 + captured_at', async () => {
+  const { datasetsDir, routes, cleanup } = await setupCapture({
+    logMcpUrl: 'http://127.0.0.1:9/mcp',
+    fetchToolSchemas: async () => FAKE_SCHEMAS,
+  });
+  try {
+    const before = await routes.request('/datasets/seed.yaml/cases/case-log/log-fixtures');
+    assert.equal(before.status, 200);
+    assert.deepEqual(await before.json(), { fixtures: null });
+
+    assert.equal((await capturePost(routes, { conversation_id: 'conv-log' })).status, 200);
+    const after = await routes.request('/datasets/seed.yaml/cases/case-log/log-fixtures');
+    assert.equal(after.status, 200);
+    const body = await after.json() as { fixtures: { full_count: number; truncated_count: number; dropped_count: number; captured_at: string } };
+    assert.equal(body.fixtures.full_count, 3);
+    assert.equal(body.fixtures.truncated_count, 1);
+    assert.equal(body.fixtures.dropped_count, 1);
+    const file = await readFixtureFile(datasetsDir, 'case-log');
+    assert.equal(body.fixtures.captured_at, file?.captured_at);
+  } finally {
+    await cleanup();
+  }
+});
+
+test('题不存在 → 404（id 不存在 / 题库文件不存在），且不落盘 fixture', async () => {
+  const { datasetsDir, routes, cleanup } = await setupCapture({
+    logMcpUrl: 'http://127.0.0.1:9/mcp',
+    fetchToolSchemas: async () => FAKE_SCHEMAS,
+  });
+  try {
+    const missingCase = await capturePost(routes, { conversation_id: 'conv-log' }, 'case-nope');
+    assert.equal(missingCase.status, 404);
+    const missingFile = await routes.request('/datasets/none.yaml/cases/case-log/capture-log-fixtures', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ conversation_id: 'conv-log' }),
+    });
+    assert.equal(missingFile.status, 404);
+    assert.equal(await readFixtureFile(datasetsDir, 'case-log'), null);
+  } finally {
+    await cleanup();
+  }
+});
+
+test('observabilityDir/offloadDir 未注入 → 503', async () => {
+  const { routes, cleanup } = await setupCapture({ injectDirs: false });
+  try {
+    const response = await capturePost(routes, { conversation_id: 'conv-log' });
+    assert.equal(response.status, 503);
+  } finally {
+    await cleanup();
+  }
+});
+
+test('会话观测目录不存在 → 404', async () => {
+  const { routes, cleanup } = await setupCapture({
+    logMcpUrl: 'http://127.0.0.1:9/mcp',
+    fetchToolSchemas: async () => FAKE_SCHEMAS,
+  });
+  try {
+    const response = await capturePost(routes, { conversation_id: 'conv-missing' });
+    assert.equal(response.status, 404);
+  } finally {
+    await cleanup();
+  }
+});
+
+test('body 缺 conversation_id / 非法 conversation_id（路径穿越）→ 400', async () => {
+  const { routes, cleanup } = await setupCapture({
+    logMcpUrl: 'http://127.0.0.1:9/mcp',
+    fetchToolSchemas: async () => FAKE_SCHEMAS,
+  });
+  try {
+    assert.equal((await capturePost(routes, {})).status, 400);
+    assert.equal((await capturePost(routes, { conversation_id: '../evil' })).status, 400);
+    assert.equal((await capturePost(routes, { conversation_id: '' })).status, 400);
+  } finally {
+    await cleanup();
+  }
+});
+
+test('logMcpUrl 未注入 → tool_schemas 空对象，捕获仍成功（不调用抓取器）', async () => {
+  const { datasetsDir, routes, cleanup } = await setupCapture({
+    fetchToolSchemas: async () => { throw new Error('不应调用抓取器'); },
+  });
+  try {
+    const response = await capturePost(routes, { conversation_id: 'conv-log' });
+    assert.equal(response.status, 200);
+    const file = await readFixtureFile(datasetsDir, 'case-log');
+    assert.deepEqual(file?.tool_schemas, {});
+  } finally {
+    await cleanup();
+  }
+});
+
+test('schema 抓取失败 → 500 且不落盘 fixture（不静默降级空 schema）', async () => {
+  const { datasetsDir, routes, cleanup } = await setupCapture({
+    logMcpUrl: 'http://127.0.0.1:9/mcp',
+    fetchToolSchemas: async () => { throw new Error('log-mcp 不可达'); },
+  });
+  try {
+    const response = await capturePost(routes, { conversation_id: 'conv-log' });
+    assert.equal(response.status, 500);
+    assert.equal(await readFixtureFile(datasetsDir, 'case-log'), null);
+  } finally {
+    await cleanup();
+  }
+});
+
+test('readFixtureFile：不存在 → null；非法 caseId 抛 BadRequest；GET 非法 id → 400', async () => {
+  const { datasetsDir, routes, cleanup } = await setupCapture();
+  try {
+    assert.equal(await readFixtureFile(datasetsDir, 'absent'), null);
+    await assert.rejects(() => readFixtureFile(datasetsDir, '../evil'), EvalLabBadRequestError);
+    const response = await routes.request('/datasets/seed.yaml/cases/bad%20id!/log-fixtures');
+    assert.equal(response.status, 400);
+  } finally {
+    await cleanup();
+  }
+});
+
+test('GET 对不存在的题返回 null（fixture 视角，不做题存在性 404）', async () => {
+  const { routes, cleanup } = await setupCapture();
+  try {
+    const response = await routes.request('/datasets/seed.yaml/cases/case-nope/log-fixtures');
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { fixtures: null });
+  } finally {
+    await cleanup();
+  }
 });
