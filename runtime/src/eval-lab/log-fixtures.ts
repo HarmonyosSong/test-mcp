@@ -1,0 +1,145 @@
+/**
+ * 日志 fixture 捕获纯函数（2026-12-10，A 方案精确回放）。
+ *
+ * 数据源真相（设计 §3/§8 审查裁决）：
+ * - trace 的 input_preview/output_preview 在缺省配置下「2M 上限内基本完整」，是 args+result 双完整的主源；
+ * - offload 的 args_summary 只是 80 字符头部截断摘要（context-eviction.ts truncateMiddle），仅 result_text 完整；
+ * - 两源无法按调用 id 精确 join（offload 文件名＝toolCallId，trace FlowTool 无 toolCallId）。
+ *
+ * 因此：以 trace 为主源捕获；offload 仅在 trace result 截断、且按 tool+args 前缀+时间邻近**唯一**命中时补全量结果。
+ * 完整 args 恢复不了的调用直接丢弃（A 方案精确匹配不容忍残缺键）。本模块纯函数、无 IO。
+ */
+
+/** 单条 fixture 观测：tool + 完整 args + 结果文本 + 保真度。 */
+export type LogFixtureEntry = {
+  tool: string;
+  args: Record<string, unknown>;
+  result_text: string;
+  /** full＝结果完整可参与回放；truncated＝preview 截断，仅计数展示、不参与回放匹配。 */
+  fidelity: 'full' | 'truncated';
+};
+
+/** fixture 文件 schema（存储于 eval/datasets/fixtures/<case-id>.json，随题库 git 走）。 */
+export type LogFixtureFile = {
+  case_id: string;
+  source_conversation: string;
+  captured_at: string;
+  /** 捕获时从真 log-mcp tools/list 抓取的 inputSchema 快照，mock 原样服务防 schema 漂移。 */
+  tool_schemas: Record<string, unknown>;
+  entries: LogFixtureEntry[];
+  dropped: Array<{ tool: string; reason: string }>;
+};
+
+/** fixtures 目录名（ loaders 的 /\.ya?ml$/ 过滤天然忽略其中的 json）。 */
+export const FIXTURES_DIRNAME = 'fixtures';
+
+/** trace preview 截断标记：preview() 截断时末尾追加「…」（conversation-span-file-exporter.ts:373）。 */
+const TRUNCATION_MARKER = '…';
+
+/** offload join 的时间邻近窗口：stored_at 与 started_at 相差 ±5min 内视为同一次调用。 */
+const JOIN_TIME_WINDOW_MS = 5 * 60 * 1000;
+
+/** 键排序递归稳定 stringify：对象按键排序、数组保序，用于生成与键插入顺序无关的匹配键。 */
+function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== 'object') {
+    // 基本类型直接 JSON 序列化；undefined 等非 JSON 值兜底为 null（args 来自 JSON.parse，正常不含）。
+    return JSON.stringify(value) ?? 'null';
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => stableStringify(item)).join(',')}]`;
+  }
+  const record = value as Record<string, unknown>;
+  const keys = Object.keys(record).sort();
+  return `{${keys.map((key) => `${JSON.stringify(key)}:${stableStringify(record[key])}`).join(',')}}`;
+}
+
+/** 去重/回放匹配键＝tool + '\n' + 键排序稳定 JSON。 */
+export function fixtureMatchKey(tool: string, args: Record<string, unknown>): string {
+  return `${tool}\n${stableStringify(args)}`;
+}
+
+/** 宽松解析 ISO 时间串为毫秒；无效或缺失返回 null。 */
+function timeMs(value: string | undefined): number | null {
+  if (!value) return null;
+  const parsed = new Date(value).getTime();
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
+/**
+ * offload args_summary 与 trace args JSON 前缀相容判定。
+ * args_summary 是 JSON.stringify(args) 的头部截断（超长时末尾「…」）；去掉截断标记后，
+ * trace args 的自然序 JSON 串应以该前缀开头。注意：此处用自然序（与 offload 序列化一致），
+ * 而非 fixtureMatchKey 的键排序串——两者用途不同，不可混用。
+ */
+function argsPrefixCompatible(argsJson: string, argsSummary: string): boolean {
+  const prefix = argsSummary.endsWith(TRUNCATION_MARKER) ? argsSummary.slice(0, -1) : argsSummary;
+  return argsJson.startsWith(prefix);
+}
+
+/**
+ * 从 trace 主源 + offload 补充捕获日志工具观测。
+ * 只收 logToolNames 内工具；args 解析失败/缺失/非对象 → dropped；result 截断标 fidelity；
+ * 截断条目尝试 offload 唯一 join 补全量；最后按 fixtureMatchKey 去重（首条优先）。
+ */
+export function captureLogFixtures(input: {
+  traceTools: Array<{ name: string; input_preview?: string; output_preview?: string; started_at?: string }>;
+  offloadEntries: Array<{ tool: string; args_summary: string; result_text: string; stored_at: string }>;
+  logToolNames: readonly string[];
+}): { entries: LogFixtureEntry[]; dropped: Array<{ tool: string; reason: string }> } {
+  const logToolSet = new Set(input.logToolNames);
+  const entries: LogFixtureEntry[] = [];
+  const dropped: Array<{ tool: string; reason: string }> = [];
+  const seenKeys = new Set<string>();
+
+  for (const tool of input.traceTools) {
+    // 非日志工具直接过滤（既不捕获也不计 dropped）。
+    if (!logToolSet.has(tool.name)) continue;
+
+    // args 主源＝input_preview；缺失/坏 JSON/非记录对象 → 完整 args 恢复不了，丢弃不降级。
+    let args: Record<string, unknown>;
+    try {
+      const parsed: unknown = tool.input_preview ? JSON.parse(tool.input_preview) : undefined;
+      if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        dropped.push({ tool: tool.name, reason: 'args 不完整' });
+        continue;
+      }
+      args = parsed as Record<string, unknown>;
+    } catch {
+      dropped.push({ tool: tool.name, reason: 'args 不完整' });
+      continue;
+    }
+
+    // result 主源＝output_preview；缺失视为空观测（完整）；以「…」结尾判截断。
+    const resultText = tool.output_preview ?? '';
+    let fidelity: LogFixtureEntry['fidelity'] = resultText.endsWith(TRUNCATION_MARKER) ? 'truncated' : 'full';
+    let finalResult = resultText;
+
+    // offload 仅补超大（截断）结果：trace 已 full 时保持原结果（形状以 agent 实际所见为准，§8）。
+    if (fidelity === 'truncated') {
+      const argsJson = JSON.stringify(args);
+      const startedMs = timeMs(tool.started_at);
+      const candidates = input.offloadEntries.filter((off) => {
+        if (off.tool !== tool.name) return false;
+        if (!argsPrefixCompatible(argsJson, off.args_summary)) return false;
+        // 时间邻近需两侧时间戳均可解析；缺失则无法确立邻近，保守不补。
+        if (startedMs === null) return false;
+        const storedMs = timeMs(off.stored_at);
+        if (storedMs === null) return false;
+        return Math.abs(storedMs - startedMs) <= JOIN_TIME_WINDOW_MS;
+      });
+      // 唯一命中才补；歧义（≥2）或无匹配（0）→ 保持 trace 截断版，不猜。
+      if (candidates.length === 1) {
+        finalResult = candidates[0]!.result_text;
+        fidelity = 'full';
+      }
+    }
+
+    // 同键去重：首条优先（相同 tool+args 的重复观测只保留一条）。
+    const key = fixtureMatchKey(tool.name, args);
+    if (seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    entries.push({ tool: tool.name, args, result_text: finalResult, fidelity });
+  }
+
+  return { entries, dropped };
+}
