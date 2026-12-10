@@ -56,6 +56,7 @@ function stubClient(overrides: Partial<EvalClient>): EvalClient {
     getReport: unexpected('getReport'),
     listBadcases: unexpected('listBadcases'),
     getBadcase: unexpected('getBadcase'),
+    captureLogFixtures: unexpected('captureLogFixtures'),
   };
   return { ...base, ...overrides };
 }

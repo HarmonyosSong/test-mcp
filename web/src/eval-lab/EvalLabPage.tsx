@@ -3,12 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   cancelRun,
+  captureLogFixtures,
   createCase,
   deleteCase,
   EvalApiError,
   fetchBadcases,
   fetchCases,
   fetchDatasets,
+  fetchFixtureSummary,
   fetchRun,
   fetchRuns,
   startRun,
@@ -23,6 +25,7 @@ import type {
   EvalCaseItem,
   EvalRunDetail,
   EvalRunRecord,
+  FixtureSummary,
   RunAggregate,
   RunAttempt,
   SkippedCase,
@@ -77,8 +80,11 @@ export function EvalLabPage() {
   const [skipped, setSkipped] = useState<SkippedCase[]>([]);
   // 当前文件题目列表的 ETag（spec §6.1 乐观锁）：更新/删除带 If-Match，409 即他人已改。
   const [casesEtag, setCasesEtag] = useState<string | null>(null);
-  const [editing, setEditing] = useState<{ form: CaseForm; originalId: string | null } | null>(null);
+  // editing.sourceConversationId：badcase 导入草稿携带源会话 id，保存成功后据此自动捕获日志 fixture。
+  const [editing, setEditing] = useState<{ form: CaseForm; originalId: string | null; sourceConversationId?: string } | null>(null);
   const [badcases, setBadcases] = useState<BadcaseItem[] | null>(null);
+  // 逐题 fixture 摘要（徽标）：键为 `${file}/${id}`，跨文件切换不串数据；null = 未捕获。
+  const [fixtureSummaries, setFixtureSummaries] = useState<Record<string, FixtureSummary | null>>({});
   // ---- 触发 ----
   const [runScope, setRunScope] = useState<'all' | 'file'>('all');
   const [runCaseId, setRunCaseId] = useState('');
@@ -103,6 +109,19 @@ export function EvalLabPage() {
     }
   }, [showError]);
 
+  // 逐题拉 fixture 摘要（题量小，逐题 GET 可接受）：单题失败按未捕获兜底，不阻塞列表渲染。
+  const loadFixtureSummaries = useCallback(async (file: string, items: EvalCaseItem[]) => {
+    const entries = await Promise.all(items.map(async (item) => {
+      try {
+        const { fixtures } = await fetchFixtureSummary(file, item.id);
+        return [`${file}/${item.id}`, fixtures] as const;
+      } catch {
+        return [`${file}/${item.id}`, null] as const;
+      }
+    }));
+    setFixtureSummaries((prev) => ({ ...prev, ...Object.fromEntries(entries) }));
+  }, []);
+
   const loadCases = useCallback(async (file: string) => {
     if (!file) return;
     try {
@@ -110,10 +129,11 @@ export function EvalLabPage() {
       setCases(result.cases);
       setSkipped(result.skipped);
       setCasesEtag(result.etag);
+      void loadFixtureSummaries(file, result.cases);
     } catch (error) {
       showError(error);
     }
-  }, [showError]);
+  }, [showError, loadFixtureSummaries]);
 
   // 乐观锁冲突（If-Match 过期 → 409）：提示 + 刷新题目列表（取新 ETag）；
   // 编辑弹层保留用户编辑，由用户基于最新列表重新保存。返回是否已按冲突处理。
@@ -179,6 +199,28 @@ export function EvalLabPage() {
         await updateCase(selectedFile, editing.originalId, payload, casesEtag ?? undefined);
       } else {
         await createCase(selectedFile, payload);
+        // badcase 导入保存成功后 fire-and-forget 捕获源会话日志 fixture：失败仅提示，不阻塞保存。
+        if (editing.sourceConversationId) {
+          const file = selectedFile;
+          const caseId = payload.id;
+          void captureLogFixtures(file, caseId, editing.sourceConversationId)
+            .then(async ({ fixtures }) => {
+              setNotice({
+                kind: 'info',
+                text: `已保存到题库 YAML；日志 fixture 已捕获：${fixtures.full_count} full / ${fixtures.truncated_count} truncated${fixtures.dropped_count > 0 ? ` / ${fixtures.dropped_count} dropped` : ''}。`,
+              });
+              // 捕获成功后单题刷新徽标摘要（captured_at 以服务端为准）；刷新失败静默，下次加载列表再取。
+              try {
+                const { fixtures: summary } = await fetchFixtureSummary(file, caseId);
+                setFixtureSummaries((prev) => ({ ...prev, [`${file}/${caseId}`]: summary }));
+              } catch {
+                // 徽标刷新失败不影响捕获结果提示。
+              }
+            })
+            .catch((error: unknown) => {
+              setNotice({ kind: 'error', text: `题目已保存，但日志 fixture 捕获失败：${error instanceof Error ? error.message : String(error)}` });
+            });
+        }
       }
       setEditing(null);
       setNotice({ kind: 'info', text: '已保存到题库 YAML。' });
@@ -294,6 +336,8 @@ export function EvalLabPage() {
         trace_text: traceText,
       },
       originalId: null,
+      // 携带源会话 id：保存成功后自动捕获该会话的日志 fixture。
+      sourceConversationId: item.conversation_id,
     });
     setNotice({ kind: 'info', text: `已载入 badcase 草稿${traceNote}：补齐 gold 根因/关键事实/判定后保存。` });
   };
@@ -349,25 +393,38 @@ export function EvalLabPage() {
         </div>
         <table className="eval-lab-table">
           <thead>
-            <tr><th>id</th><th>题干</th><th>gold verdict</th><th>有效期</th><th></th></tr>
+            <tr><th>id</th><th>题干</th><th>gold verdict</th><th>有效期</th><th>fixture</th><th></th></tr>
           </thead>
           <tbody>
-            {cases.map((item) => (
+            {cases.map((item) => {
+              const fixture = fixtureSummaries[`${selectedFile}/${item.id}`];
+              return (
               <tr key={item.id}>
                 <td className="mono">{item.id}</td>
                 <td className="eval-lab-question" title={item.question}>{item.question.slice(0, 60)}{item.question.length > 60 ? '…' : ''}</td>
                 <td>{item.gold.verdict ?? '—'}</td>
                 <td>{item.evidence_valid_until ?? '—'}</td>
+                <td>
+                  {fixture ? (
+                    <span
+                      className="eval-lab-fixture"
+                      title={`捕获于 ${new Date(fixture.captured_at).toLocaleString('zh-CN')}${fixture.dropped_count > 0 ? `，${fixture.dropped_count} 条超大丢弃` : ''}`}
+                    >
+                      {fixture.full_count} full{fixture.truncated_count > 0 ? ` / ${fixture.truncated_count} trunc` : ''}
+                    </span>
+                  ) : '—'}
+                </td>
                 <td className="eval-lab-actions">
                   <button type="button" onClick={() => setEditing({ form: caseToForm(item), originalId: item.id })}>编辑</button>
                   <button type="button" onClick={() => void removeCase(item.id)}><Trash2 size={13} /></button>
                 </td>
               </tr>
-            ))}
+              );
+            })}
             {skipped.map((item) => (
               <tr key={item.id} className="eval-lab-skipped" title={item.reason}>
                 <td className="mono">{item.id}</td>
-                <td colSpan={3}>{item.reason}</td>
+                <td colSpan={4}>{item.reason}</td>
                 <td></td>
               </tr>
             ))}

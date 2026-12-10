@@ -149,6 +149,16 @@ export function buildTools(client: EvalClient): EvalToolDefinition[] {
       async (args) => client.getBadcase(args.conversation_id),
     ),
     defineTool(
+      'capture_log_fixtures',
+      '为指定题目捕获源会话的日志工具观测 fixture（评测精确回放）：trace 主源 + offload 补超大结果 + inputSchema 快照，返回 entries 与 full/truncated/dropped 计数。题目须已存在（否则 404）；观测数据未接入返回 503 原消息。',
+      z.object({
+        file: z.string().describe('数据集文件名'),
+        case_id: z.string().describe('题目 id（须已存在）'),
+        conversation_id: z.string().describe('源会话 id（badcases_list 返回的 conversation_id，或存为评测题时的会话 id）'),
+      }),
+      async (args) => client.captureLogFixtures(args.file, args.case_id, args.conversation_id),
+    ),
+    defineTool(
       'sync_pull',
       '全量拉取线上题库写本地 YAML 镜像（yaml 重序列化的语义副本，原子写 tmp+rename），返回文件清单。只含参评题（草稿/过期题不写盘，计数见 skipped_count）；git commit 由调用方 agent 做。',
       z.object({ targetDir: z.string().min(1).describe('本地镜像目录（不存在则创建），如 eval/datasets') }),

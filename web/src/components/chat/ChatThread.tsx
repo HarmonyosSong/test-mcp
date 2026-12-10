@@ -28,7 +28,7 @@ import { ReportCard } from './ReportCard';
 import { shouldRevealDiagnosticResult } from './resultReveal';
 import { ToolStepList } from './ToolStepList';
 import { CaseEditDialog } from '../../eval-lab/CaseEditDialog';
-import { createCase, fetchDatasets } from '../../eval-lab/api';
+import { captureLogFixtures, createCase, fetchDatasets } from '../../eval-lab/api';
 import {
   caseFormToEvalCase,
   extractFirstUserQuestion,
@@ -430,9 +430,18 @@ export function ChatThread({
     setSaveCase({ ...saveCase, saving: true, error: null });
     try {
       const payload = caseFormToEvalCase(saveCase.form);
-      await createCase(saveCase.file, payload);
+      const file = saveCase.file;
+      await createCase(file, payload);
       setSaveCase(null);
-      setSavedNotice(`已存为评测题 ${payload.id}（${saveCase.file}）`);
+      setSavedNotice(`已存为评测题 ${payload.id}（${file}）`);
+      // 保存成功后 fire-and-forget 捕获本会话日志 fixture：失败仅提示，不影响已保存的题目。
+      void captureLogFixtures(file, payload.id, conversation.id)
+        .then(({ fixtures }) => {
+          setSavedNotice(`已存为评测题 ${payload.id}（${file}）；日志 fixture 已捕获：${fixtures.full_count} full / ${fixtures.truncated_count} truncated`);
+        })
+        .catch((error: unknown) => {
+          setSavedNotice(`已存为评测题 ${payload.id}（${file}），但日志 fixture 捕获失败：${error instanceof Error ? error.message : String(error)}`);
+        });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       setSaveCase((prev) => (prev ? { ...prev, saving: false, error: message } : prev));

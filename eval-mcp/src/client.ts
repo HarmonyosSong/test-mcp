@@ -60,6 +60,7 @@ export type EvalClient = {
   getReport(id: string): Promise<unknown>;
   listBadcases(): Promise<BadcaseSummary[]>;
   getBadcase(conversationId: string): Promise<BadcaseDetail>;
+  captureLogFixtures(file: string, caseId: string, conversationId: string): Promise<unknown>;
 };
 
 export function createEvalClient(config: EvalClientConfig): EvalClient {
@@ -166,6 +167,13 @@ export function createEvalClient(config: EvalClientConfig): EvalClient {
       // 解包 {badcase}：详情全文题干 + trace（自动草稿必须走此端点，不得用清单展示值）。
       const { data } = await request('GET', `/badcases/${enc(conversationId)}`);
       return (data as { badcase: BadcaseDetail }).badcase;
+    },
+
+    async captureLogFixtures(file, caseId, conversationId) {
+      // 捕获源会话日志工具观测为题目 fixture（精确回放）：题目须已存在，服务端校验并透传错误。
+      return (await request('POST', `/datasets/${enc(file)}/cases/${enc(caseId)}/capture-log-fixtures`, {
+        body: { conversation_id: conversationId },
+      })).data;
     },
   };
 }

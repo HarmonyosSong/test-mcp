@@ -415,3 +415,48 @@ test('syncPull：POST /eval-lab/sync-pull，返回同步统计；400 透传服�
   globalThis.fetch = async () => new Response(JSON.stringify({ error: '未配置 EVAL_REMOTE_BASE_URL/EVAL_SERVICE_TOKEN，无法从线上同步' }), { status: 400 });
   await assert.rejects(syncPull(), /未配置/);
 });
+
+// ---- 日志 fixture 捕获/摘要（Task 5：建题自动捕获接线的 api 层） ----
+
+test('captureLogFixtures：POST capture-log-fixtures，body 为 {conversation_id}，返回 fixtures 计数', async (t) => {
+  const { captureLogFixtures } = await import('../src/eval-lab/api.ts');
+  const captureResult = { fixtures: { entries: [{ tool: 'query_logs' }], full_count: 1, truncated_count: 2, dropped_count: 1 } };
+  const calls = stubFetch(t, () => new Response(JSON.stringify(captureResult), { status: 200 }));
+  const result = await captureLogFixtures('a.yaml', 'case-a', 'conv-1');
+  assert.ok(calls[0].url.endsWith('/api/eval-lab/datasets/a.yaml/cases/case-a/capture-log-fixtures'));
+  assert.equal(calls[0].init.method, 'POST');
+  assert.deepEqual(JSON.parse(calls[0].init.body), { conversation_id: 'conv-1' });
+  assert.deepEqual(result, captureResult);
+});
+
+test('captureLogFixtures：503 透传服务端消息并携带 status（保存后 fire-and-forget 仅提示用）', async (t) => {
+  const { captureLogFixtures } = await import('../src/eval-lab/api.ts');
+  stubFetch(t, () => new Response(
+    JSON.stringify({ error: '会话观测数据未接入（eval-lab 模块未配置 observabilityDir/offloadDir）' }),
+    { status: 503 },
+  ));
+  await assert.rejects(
+    () => captureLogFixtures('a.yaml', 'case-a', 'conv-1'),
+    (error) => {
+      assert.equal(error.status, 503);
+      assert.equal(error.message, '会话观测数据未接入（eval-lab 模块未配置 observabilityDir/offloadDir）');
+      return true;
+    },
+  );
+});
+
+test('fetchFixtureSummary：GET log-fixtures；有 fixture 返回摘要，无 fixture 返回 null', async (t) => {
+  const { fetchFixtureSummary } = await import('../src/eval-lab/api.ts');
+  const summary = { full_count: 3, truncated_count: 1, dropped_count: 0, captured_at: '2026-12-10T08:00:00Z' };
+  const calls = stubFetch(t, (index) => new Response(
+    JSON.stringify({ fixtures: index === 0 ? summary : null }),
+    { status: 200 },
+  ));
+  const hit = await fetchFixtureSummary('a.yaml', 'case-a');
+  assert.ok(calls[0].url.endsWith('/api/eval-lab/datasets/a.yaml/cases/case-a/log-fixtures'));
+  assert.equal(calls[0].init.method ?? 'GET', 'GET');
+  assert.deepEqual(hit.fixtures, summary);
+
+  const miss = await fetchFixtureSummary('a.yaml', 'case-b');
+  assert.equal(miss.fixtures, null);
+});

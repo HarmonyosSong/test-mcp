@@ -81,3 +81,19 @@ export type BadcaseItem = {
   feedback_by: string | null;
   updated_at: string;
 };
+
+/** fixture 摘要（GET /cases/:id/log-fixtures）：fixtures 为 null 表示该题未捕获过 fixture。 */
+export type FixtureSummary = {
+  full_count: number;
+  truncated_count: number;
+  dropped_count: number;
+  captured_at: string;
+};
+
+/** 捕获结果（POST /cases/:id/capture-log-fixtures）：entries 为 fixture 原始条目，页面只消费计数。 */
+export type FixtureCaptureResult = {
+  entries: unknown[];
+  full_count: number;
+  truncated_count: number;
+  dropped_count: number;
+};

@@ -6,6 +6,8 @@ import type {
   EvalCaseItem,
   EvalRunDetail,
   EvalRunRecord,
+  FixtureCaptureResult,
+  FixtureSummary,
   RunAggregate,
   RunAttempt,
   SkippedCase,
@@ -109,4 +111,17 @@ export function fetchRun(id: string): Promise<{ run: EvalRunDetail; aggregate: R
 
 export function cancelRun(id: string): Promise<{ run: EvalRunRecord }> {
   return request(`/eval-lab/runs/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
+}
+
+/** 捕获源会话日志工具观测为题目 fixture（精确回放）：题目须已存在（404）；观测未接入 503，错误原样透传。 */
+export function captureLogFixtures(file: string, id: string, conversationId: string): Promise<{ fixtures: FixtureCaptureResult }> {
+  return request(`/eval-lab/datasets/${encodeURIComponent(file)}/cases/${encodeURIComponent(id)}/capture-log-fixtures`, {
+    method: 'POST',
+    body: JSON.stringify({ conversation_id: conversationId }),
+  });
+}
+
+/** fixture 摘要（列表徽标用）：fixtures 为 null 表示未捕获；请求失败由调用方决定兜底。 */
+export function fetchFixtureSummary(file: string, id: string): Promise<{ fixtures: FixtureSummary | null }> {
+  return request(`/eval-lab/datasets/${encodeURIComponent(file)}/cases/${encodeURIComponent(id)}/log-fixtures`);
 }

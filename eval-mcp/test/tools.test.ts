@@ -216,6 +216,7 @@ describe('buildTools MCP 工具', () => {
     'cases_list', 'cases_get', 'cases_upsert', 'cases_delete',
     'run_start', 'run_status', 'run_cancel', 'report_get',
     'badcases_list', 'badcase_fetch', 'sync_pull', 'badcase_auto_draft',
+    'capture_log_fixtures',
   ];
 
   function setup(responses: ResponseSpec[]) {
@@ -567,5 +568,59 @@ describe('badcase_auto_draft 工具', () => {
   it('zod 入参校验：缺 watermarkFile 拒绝', async () => {
     const { byName } = setup([{ body: {} }]);
     await assert.rejects(() => byName.get('badcase_auto_draft')!.execute({}));
+  });
+});
+
+describe('capture_log_fixtures 工具', () => {
+  /** 捕获成功响应（形状对齐服务端 CaptureLogFixturesResult）。 */
+  const CAPTURE_RESULT = {
+    fixtures: { entries: [{ tool: 'query_logs' }], full_count: 1, truncated_count: 0, dropped_count: 0 },
+  };
+
+  function setup(responses: ResponseSpec[]) {
+    const { fetcher, calls } = fakeFetcher(responses);
+    const client = createEvalClient({ baseUrl: BASE, token: TOKEN, fetcher });
+    const byName = new Map(buildTools(client).map((tool) => [tool.name, tool]));
+    return { client, byName, calls };
+  }
+
+  it('client.captureLogFixtures：POST /datasets/:file/cases/:id/capture-log-fixtures，body 为 {conversation_id}', async () => {
+    const { client, calls } = setup([{ body: CAPTURE_RESULT }]);
+    const result = await client.captureLogFixtures('a.yaml', 'c1', 'conv-1');
+    assert.equal(calls[0].url, `${API}/datasets/a.yaml/cases/c1/capture-log-fixtures`);
+    assert.equal(calls[0].method, 'POST');
+    assert.equal(calls[0].headers.Authorization, `Bearer ${TOKEN}`);
+    assert.equal(calls[0].headers['Content-Type'], 'application/json');
+    assert.deepEqual(JSON.parse(calls[0].body ?? ''), { conversation_id: 'conv-1' });
+    assert.deepEqual(result, CAPTURE_RESULT);
+  });
+
+  it('工具：返回捕获结果 JSON 文本（entries + full/truncated/dropped 计数）', async () => {
+    const { byName, calls } = setup([{ body: CAPTURE_RESULT }]);
+    const result = await byName.get('capture_log_fixtures')!.execute({ file: 'a.yaml', case_id: 'c1', conversation_id: 'conv-1' });
+    assert.equal(calls[0].url, `${API}/datasets/a.yaml/cases/c1/capture-log-fixtures`);
+    assert.equal(calls[0].method, 'POST');
+    assert.deepEqual(JSON.parse(calls[0].body ?? ''), { conversation_id: 'conv-1' });
+    assert.equal(result.isError, undefined);
+    assert.deepEqual(JSON.parse(result.content[0].text), CAPTURE_RESULT);
+  });
+
+  it('503（观测数据未接入）：isError + 原消息透传', async () => {
+    const { byName } = setup([{ status: 503, body: { error: '会话观测数据未接入（eval-lab 模块未配置 observabilityDir/offloadDir）' } }]);
+    const result = await byName.get('capture_log_fixtures')!.execute({ file: 'a.yaml', case_id: 'c1', conversation_id: 'conv-1' });
+    assert.equal(result.isError, true);
+    assert.equal(result.content[0].text, '会话观测数据未接入（eval-lab 模块未配置 observabilityDir/offloadDir）');
+  });
+
+  it('404（题目不存在）：isError + 原消息透传', async () => {
+    const { byName } = setup([{ status: 404, body: { error: '题目不存在：c1' } }]);
+    const result = await byName.get('capture_log_fixtures')!.execute({ file: 'a.yaml', case_id: 'c1', conversation_id: 'conv-1' });
+    assert.equal(result.isError, true);
+    assert.equal(result.content[0].text, '题目不存在：c1');
+  });
+
+  it('zod 入参校验：缺 conversation_id 拒绝', async () => {
+    const { byName } = setup([{ body: {} }]);
+    await assert.rejects(() => byName.get('capture_log_fixtures')!.execute({ file: 'a.yaml', case_id: 'c1' }));
   });
 });
