@@ -1,0 +1,192 @@
+/**
+ * mock log-mcp 精确回放测试（SDK Client + StreamableHTTPClientTransport 真握手）。
+ * 空形状期望值来自对本机真 log-mcp 的校准留档：
+ * .superpowers/sdd/2026-12-10-eval-log-fixture-replay/real-empty-responses.json 等。
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { startLogMock } from '../src/log-mock.js';
+import { LOG_MCP_TOOL_NAMES } from '../../runtime/src/model/metadata.js';
+import type { LogFixtureFile } from '../../runtime/src/eval-lab/log-fixtures.js';
+
+/** 最小 fixture：两条 full（search_services/count）、一条 truncated（query）、部分 schema 快照。 */
+function makeFixture(): LogFixtureFile {
+  return {
+    case_id: 'case-1',
+    source_conversation: 'conv-1',
+    captured_at: '2026-12-10T00:00:00.000Z',
+    tool_schemas: {
+      search_services: { type: 'object', properties: { keyword: { type: 'string' } }, required: ['keyword'] },
+      count: { type: 'object', properties: { serviceId: { type: 'integer' }, time: { type: 'string' } }, required: ['serviceId'] },
+    },
+    entries: [
+      { tool: 'search_services', args: { keyword: '学而思' }, result_text: '{"services":[{"id":1116}]}', fidelity: 'full' },
+      { tool: 'count', args: { serviceId: 1116, time: '15m' }, result_text: '{"total":42}', fidelity: 'full' },
+      { tool: 'query', args: { serviceId: 1116 }, result_text: '截断结果…', fidelity: 'truncated' },
+    ],
+    dropped: [],
+  };
+}
+
+/** 起 mock + 真握手客户端，收尾保证双侧关闭。 */
+async function withMock<T>(fixture: LogFixtureFile, fn: (client: Client, mock: Awaited<ReturnType<typeof startLogMock>>) => Promise<T>): Promise<T> {
+  const mock = await startLogMock(fixture);
+  const client = new Client({ name: 'log-mock-test', version: '0.0.1' });
+  try {
+    await client.connect(new StreamableHTTPClientTransport(new URL(mock.url)));
+    return await fn(client, mock);
+  } finally {
+    await client.close().catch(() => undefined);
+    await mock.close();
+  }
+}
+
+/** 取 callTool 结果首段文本。 */
+function textOf(result: Awaited<ReturnType<Client['callTool']>>): string {
+  const content = result.content as Array<{ type: string; text?: string }>;
+  return content.map((c) => c.text ?? '').join('\n');
+}
+
+test('tools/list 恰 14 个全量工具面，schema 来自 fixture 快照，缺省宽松 object', async () => {
+  const fixture = makeFixture();
+  await withMock(fixture, async (client) => {
+    const { tools } = await client.listTools();
+    assert.deepEqual(tools.map((t) => t.name), [...LOG_MCP_TOOL_NAMES]);
+    const byName = new Map(tools.map((t) => [t.name, t]));
+    // 有快照的工具原样服务（防 schema 漂移）。
+    assert.deepEqual(byName.get('search_services')!.inputSchema, fixture.tool_schemas.search_services);
+    assert.deepEqual(byName.get('count')!.inputSchema, fixture.tool_schemas.count);
+    // 无快照的工具宽松 object 兜底。
+    const loose = byName.get('query')!.inputSchema as { type?: string };
+    assert.equal(loose.type, 'object');
+  });
+});
+
+test('命中 full 条目返回原文，匹配与 args 键序无关', async () => {
+  await withMock(makeFixture(), async (client, mock) => {
+    const hit1 = await client.callTool({ name: 'search_services', arguments: { keyword: '学而思' } });
+    assert.equal(textOf(hit1), '{"services":[{"id":1116}]}');
+    // 键序颠倒仍精确命中（fixtureMatchKey 键排序稳定 JSON）。
+    const hit2 = await client.callTool({ name: 'count', arguments: { time: '15m', serviceId: 1116 } });
+    assert.equal(textOf(hit2), '{"total":42}');
+    assert.deepEqual(mock.stats(), { hits: 2, misses: 0 });
+  });
+});
+
+test('miss 返回校准空形状：search_services not_found、count 零命中并回显身份参数', async () => {
+  await withMock(makeFixture(), async (client, mock) => {
+    const miss1 = await client.callTool({ name: 'search_services', arguments: { keyword: '不存在的词' } });
+    assert.notEqual(miss1.isError, true);
+    assert.deepEqual(JSON.parse(textOf(miss1)), { source: 'logcenter', result_type: 'not_found', services: [] });
+    const miss2 = await client.callTool({ name: 'count', arguments: { serviceId: 2222, time: '1h' } });
+    const parsed = JSON.parse(textOf(miss2));
+    assert.equal(parsed.source, 'logcenter');
+    assert.equal(parsed.service_id, 2222); // 回显调用方自己的 serviceId，不泄露校准值
+    assert.equal(parsed.time, '1h');
+    assert.equal(parsed.total, 0);
+    assert.deepEqual(mock.stats(), { hits: 0, misses: 2 });
+  });
+});
+
+test('truncated 条目不参与回放：精确 args 也按 miss 返回空形状', async () => {
+  await withMock(makeFixture(), async (client, mock) => {
+    const res = await client.callTool({ name: 'query', arguments: { serviceId: 1116 } });
+    const text = textOf(res);
+    assert.notEqual(text, '截断结果…');
+    const parsed = JSON.parse(text);
+    assert.equal(parsed.total, 0);
+    assert.deepEqual(parsed.logs, []);
+    assert.equal(parsed.service_id, 1116);
+    assert.deepEqual(mock.stats(), { hits: 0, misses: 1 });
+  });
+});
+
+test('未记录工具返回该工具校准空形状（get_fields/get_storage_type）', async () => {
+  await withMock(makeFixture(), async (client) => {
+    const fields = await client.callTool({ name: 'get_fields', arguments: { serviceId: 999 } });
+    assert.deepEqual(JSON.parse(textOf(fields)), { source: 'logcenter', service_id: 999, found: false, fields: [] });
+    // get_storage_type 校准到的唯一形状是「服务不存在」错误（isError=true）。
+    const storage = await client.callTool({ name: 'get_storage_type', arguments: { serviceId: 999 } });
+    assert.equal(storage.isError, true);
+    const parsed = JSON.parse(textOf(storage));
+    assert.equal(parsed.error.code, 'upstream');
+    assert.equal(parsed.error.upstream.service_id, 999);
+  });
+});
+
+test('cloud_accounts：默认 vendor 返回校准元数据，其他 vendor 返回校准错误', async () => {
+  await withMock(makeFixture(), async (client) => {
+    const meta = await client.callTool({ name: 'cloud_accounts', arguments: {} });
+    const parsed = JSON.parse(textOf(meta));
+    assert.equal(parsed.source, 'cloud');
+    assert.equal(parsed.vendor, 'aliyun');
+    assert.equal(parsed.total, 57);
+    assert.equal(parsed.accounts.length, 57);
+    const err = await client.callTool({ name: 'cloud_accounts', arguments: { vendor: 'tencent' } });
+    assert.equal(err.isError, true);
+    assert.match(JSON.parse(textOf(err)).error.message, /vendor=tencent 不支持/);
+  });
+});
+
+test('search_both_logs 按是否传 cloud 选择校准变体', async () => {
+  await withMock(makeFixture(), async (client) => {
+    const base = await client.callTool({ name: 'search_both_logs', arguments: { time: '15m', keyword: 'zzz' } });
+    const baseParsed = JSON.parse(textOf(base));
+    assert.equal(baseParsed.cloud, null);
+    assert.deepEqual(baseParsed.logcenter.results, []);
+    const withCloud = await client.callTool({ name: 'search_both_logs', arguments: { time: '15m', cloud: { query: 'zzz' } } });
+    const cloudParsed = JSON.parse(textOf(withCloud));
+    assert.deepEqual(cloudParsed.cloud.results, []);
+    assert.equal(cloudParsed.cloud.matched_topics, 0);
+  });
+});
+
+test('cloud_search miss 回显 topic/account/collection/region 且零命中', async () => {
+  await withMock(makeFixture(), async (client) => {
+    const res = await client.callTool({
+      name: 'cloud_search',
+      arguments: { topic: 'my-topic', time: '1h', query: 'zzz', account: '123', collection: 'col', region: 'cn-hangzhou' },
+    });
+    const parsed = JSON.parse(textOf(res));
+    assert.equal(parsed.topic, 'my-topic');
+    assert.equal(parsed.account, '123');
+    assert.equal(parsed.collection, 'col');
+    assert.equal(parsed.region, 'cn-hangzhou');
+    assert.equal(parsed.time, '1h');
+    assert.equal(parsed.total, 0);
+    assert.deepEqual(parsed.logs, []);
+  });
+});
+
+test('未知工具（不在 14 工具面）报错且计 miss', async () => {
+  await withMock(makeFixture(), async (client, mock) => {
+    await assert.rejects(client.callTool({ name: 'not_a_log_tool', arguments: {} }));
+    assert.deepEqual(mock.stats(), { hits: 0, misses: 1 });
+  });
+});
+
+test('close 后端口不再接受连接；指定 port 可复用', async () => {
+  const mock1 = await startLogMock(makeFixture());
+  const port = Number(new URL(mock1.url).port);
+  assert.ok(port > 0);
+  assert.equal(new URL(mock1.url).pathname, '/mcp');
+  await mock1.close();
+  // 关闭后真握手应失败。
+  const client = new Client({ name: 'after-close', version: '0.0.1' });
+  await assert.rejects(client.connect(new StreamableHTTPClientTransport(new URL(mock1.url))));
+  await client.close().catch(() => undefined);
+  // 显式 port 复用（刚释放的端口）。
+  const mock2 = await startLogMock(makeFixture(), { port });
+  try {
+    assert.equal(Number(new URL(mock2.url).port), port);
+    const client2 = new Client({ name: 'reuse-port', version: '0.0.1' });
+    await client2.connect(new StreamableHTTPClientTransport(new URL(mock2.url)));
+    const { tools } = await client2.listTools();
+    assert.equal(tools.length, 14);
+    await client2.close();
+  } finally {
+    await mock2.close();
+  }
+});
