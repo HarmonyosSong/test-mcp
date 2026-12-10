@@ -167,6 +167,26 @@ test('未知工具（不在 14 工具面）报错且计 miss', async () => {
   });
 });
 
+test('未知/缺失会话回 404（MCP 规范：触发客户端重新 initialize，而非 400）', async () => {
+  const mock = await startLogMock(makeFixture());
+  try {
+    // POST 非 initialize 请求且无会话头 → 404。
+    const post = await fetch(mock.url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+    });
+    assert.equal(post.status, 404);
+    // GET/DELETE 带未知会话 ID → 404。
+    const get = await fetch(mock.url, { headers: { 'mcp-session-id': 'unknown-session' } });
+    assert.equal(get.status, 404);
+    const del = await fetch(mock.url, { method: 'DELETE', headers: { 'mcp-session-id': 'unknown-session' } });
+    assert.equal(del.status, 404);
+  } finally {
+    await mock.close();
+  }
+});
+
 test('close 后端口不再接受连接；指定 port 可复用', async () => {
   const mock1 = await startLogMock(makeFixture());
   const port = Number(new URL(mock1.url).port);

@@ -7,10 +7,13 @@ import type { RuntimeConfig } from '../../runtime/src/config.js';
 import type { ConversationRecord, ToolEvent } from '../../runtime/src/domain/schemas.js';
 import { parseVerdictMarker } from '../../runtime/src/diagnosis/final-answer-validator.js';
 import { bindingHistoryOf } from '../../runtime/src/diagnosis/source-binding.js';
+import { readFixtureFile } from '../../runtime/src/eval-lab/log-fixture-io.js';
+import type { LogFixtureFile } from '../../runtime/src/eval-lab/log-fixtures.js';
 
 import type { EvalCase } from './dataset.js';
 import { evaluateRuleGate } from './rules.js';
 import { judgeReport, type JudgeDeps, type JudgeOutcome, type StepSummary } from './judge.js';
+import { startLogMock } from './log-mock.js';
 
 /**
  * provider harness（spec §6.2）：每遍独立会话态（mkdtemp + 独立 LibSQL），
@@ -53,6 +56,8 @@ export type EvalMetadata = {
   /** 报告引用了但证据快照中不存在的 ev- 编号（确定性幻觉信号；空数组=引用全部可解析）。 */
   missing_evidence_citations: string[];
   trace_file: string | null;
+  /** 日志 fixture 回放观测：hits/misses 来自 mock 计数，entries 为 fixture 条目数；无 fixture 题为 null。 */
+  log_fixtures: { hits: number; misses: number; entries: number } | null;
   binding: { platform: string | null; version: string | null };
   tokens: { input: number | null; output: number | null; cache_read: number | null };
   elapsed_ms: number;
@@ -115,8 +120,9 @@ export async function readSseUntilTerminal(response: Response): Promise<SseEvent
   }
 }
 
-/** 覆盖且仅覆盖会话态目录；快照/mirrorDir/modelConfigFile 共享（spec §6.2 隔离边界拍板）。 */
-export function buildRunConfig(base: RuntimeConfig, scratch: string): RuntimeConfig {
+/** 覆盖且仅覆盖会话态目录；快照/mirrorDir/modelConfigFile 共享（spec §6.2 隔离边界拍板）。
+ * logMcpUrlOverride：题目有日志 fixture 时指向 mock log-mcp（Task 4 精确回放）；缺省不动原值。 */
+export function buildRunConfig(base: RuntimeConfig, scratch: string, logMcpUrlOverride?: string): RuntimeConfig {
   const dataDir = join(scratch, 'data');
   return {
     ...base,
@@ -128,6 +134,7 @@ export function buildRunConfig(base: RuntimeConfig, scratch: string): RuntimeCon
     // runtime 对 mirrorDir 原样保留相对值（消费端按 cwd 解析），而 promptfoo 的 cwd 是 eval/：
     // 必须锚到 projectRoot，否则每遍会去 eval/.data/mirrors 找镜像、全量回退网络 archive。
     mirrorDir: base.mirrorDir ? resolve(base.projectRoot, base.mirrorDir) : base.mirrorDir,
+    ...(logMcpUrlOverride !== undefined ? { logMcpUrl: logMcpUrlOverride } : {}),
   };
 }
 
@@ -257,6 +264,16 @@ export function boundPlatformsOf(conversation: ConversationRecord): string[] {
   return [...bindingHistoryOf(finalAssistant?.steps ?? [], conversation).bound].sort();
 }
 
+/** mock log-mcp 句柄（与 startLogMock 返回结构一致）：url 供 config 覆盖，stats 供 metadata 计数。 */
+export type LogMockHandle = {
+  url: string;
+  close(): Promise<void>;
+  stats(): { hits: number; misses: number };
+};
+
+/** mock 工厂注入点（单测不起真 HTTP）；缺省 startLogMock。 */
+export type LogMockFactory = (fixture: LogFixtureFile) => Promise<LogMockHandle>;
+
 export type HarnessEnv = {
   config: RuntimeConfig;
   judge: JudgeDeps;
@@ -266,6 +283,8 @@ export type HarnessEnv = {
   graceMs?: number;
   /** mkdtemp 注入点（测试模拟 ENOSPC 等失败）；默认 node:fs/promises 的 mkdtemp。 */
   mkdtempFn?: (prefix: string) => Promise<string>;
+  /** mock log-mcp 工厂注入点（测试不起真 HTTP）；默认 startLogMock。 */
+  logMockFactory?: LogMockFactory;
 };
 
 export type AppFactory = (config: RuntimeConfig) => Promise<Pick<RuntimeApp, 'app' | 'store'>>;
@@ -299,9 +318,19 @@ export async function runSingleDiagnosis(
   let scratch: string | null = null;
   let conversation: ConversationRecord | null = null;
   let failure: string | null = null;
+  // 日志 fixture 回放（Task 4）：fixture 存在才起 mock；启动失败走 catch 收敛为该遍 failed。
+  let fixture: LogFixtureFile | null = null;
+  let logMock: LogMockHandle | null = null;
   try {
     scratch = await (env.mkdtempFn ?? mkdtemp)(join(tmpdir(), 'agent-eval-'));
-    const config = buildRunConfig(env.config, scratch);
+    // fixture 目录与 createEvalLabModule 缺省同源：<projectRoot>/eval/datasets/fixtures。
+    // projectRoot 缺失（单测简化 config）时跳过查找——无 fixture 题行为零变化。
+    const datasetsDir = env.config.projectRoot ? resolve(env.config.projectRoot, 'eval', 'datasets') : null;
+    fixture = datasetsDir ? await readFixtureFile(datasetsDir, evalCase.id) : null;
+    if (fixture) {
+      logMock = await (env.logMockFactory ?? startLogMock)(fixture);
+    }
+    const config = buildRunConfig(env.config, scratch, logMock?.url);
     const runtime = await appFactory(config);
     try {
       // local auth：Host 为 loopback（localhost 字面量即满足），POST 需带 Origin。
@@ -338,6 +367,8 @@ export async function runSingleDiagnosis(
   } finally {
     const graceMs = env.graceMs ?? 3000;
     if (graceMs > 0) await new Promise((resolveGrace) => setTimeout(resolveGrace, graceMs));
+    // mock 在 grace 后随 scratch 一起清理：协查 settle 等后台收尾可能仍在调日志工具，不能提前掐断。
+    if (logMock) await logMock.close().catch(() => undefined);
     if (scratch) await rm(scratch, { recursive: true, force: true }).catch(() => undefined);
     release();
   }
@@ -400,6 +431,8 @@ export async function runSingleDiagnosis(
     bound_platforms: boundPlatforms,
     missing_evidence_citations: missingCitations,
     trace_file: traceFile,
+    // mock 计数在 close 后仍可读（闭包计数器不随关闭清零）；mock 未起成（启动失败）则为 null。
+    log_fixtures: fixture && logMock ? { ...logMock.stats(), entries: fixture.entries.length } : null,
     binding: outcome.binding,
     tokens: outcome.tokens,
     elapsed_ms: outcome.elapsed_ms,

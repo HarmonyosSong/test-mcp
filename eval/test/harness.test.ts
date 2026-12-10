@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
 import { ConversationRecordSchema, type ToolEvent } from '../../runtime/src/domain/schemas.js';
 import type { RuntimeConfig } from '../../runtime/src/config.js';
+import type { LogFixtureFile } from '../../runtime/src/eval-lab/log-fixtures.js';
 
 import {
   boundPlatformsOf,
@@ -17,6 +18,7 @@ import {
   parseSseEvents,
   runSingleDiagnosis,
   summarizeSteps,
+  type LogMockHandle,
 } from '../src/harness.js';
 import type { EvalCase } from '../src/dataset.js';
 
@@ -532,4 +534,212 @@ test('boundPlatformsOf：文本解析路径（args 无 platform）由会话主�
     ],
   });
   assert.deepEqual(boundPlatformsOf(unbound), []);
+});
+
+// ---------------------------------------------------------------------------
+// 日志 fixture 回放接线（2026-12-10，A 方案精确回放 Task 4）
+// ---------------------------------------------------------------------------
+
+/** 最小 fixture 文件（两条 full 条目）：布局与生产一致 <projectRoot>/eval/datasets/fixtures/<caseId>.json。 */
+function makeLogFixture(caseId: string): LogFixtureFile {
+  return {
+    case_id: caseId,
+    source_conversation: 'conv-src',
+    captured_at: '2026-12-10T00:00:00.000Z',
+    tool_schemas: {},
+    entries: [
+      { tool: 'search_services', args: { keyword: '学而思' }, result_text: '{"services":[]}', fidelity: 'full' },
+      { tool: 'count', args: { serviceId: 1116 }, result_text: '{"total":0}', fidelity: 'full' },
+    ],
+    dropped: [],
+  };
+}
+
+async function writeFixtureFile(root: string, fixture: LogFixtureFile): Promise<void> {
+  const dir = join(root, 'eval', 'datasets', 'fixtures');
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, `${fixture.case_id}.json`), JSON.stringify(fixture), 'utf8');
+}
+
+/** 假 mock 工厂：记录入参/close 次数，stats 返回固定计数（单测不起真 HTTP）。 */
+function fakeMockFactory() {
+  const seen: LogFixtureFile[] = [];
+  let closeCount = 0;
+  const handle: LogMockHandle = {
+    url: 'http://127.0.0.1:9/mcp',
+    close: async () => { closeCount += 1; },
+    stats: () => ({ hits: 2, misses: 1 }),
+  };
+  return {
+    factory: async (fixture: LogFixtureFile) => { seen.push(fixture); return handle; },
+    seen,
+    handle,
+    closeCount: () => closeCount,
+  };
+}
+
+/** 终态成功的 stubApp（RUN_FINISHED + 完整会话），并记录 appFactory 收到的 config。 */
+function successStubApp() {
+  return {
+    app: {
+      request: async (url: string) => url.endsWith('/messages')
+        ? new Response('event: RUN_FINISHED\ndata: {"type":"RUN_FINISHED","conversation_id":"conv-1"}\n\n')
+        : new Response(JSON.stringify({ id: 'conv-1' }), { status: 200 }),
+    },
+    store: { close: async () => {}, getConversation: async () => fixtureConversation() },
+  };
+}
+
+test('buildRunConfig：logMcpUrlOverride 覆盖 logMcpUrl；缺省保持原值', () => {
+  const base = {
+    projectRoot: '/repo',
+    dataDir: '/data',
+    databaseUrl: 'file:/data/runtime.db',
+    knowledgeQueryLog: '/data/kq.jsonl',
+    caseArchiveDir: '/data/cases',
+    mastraObservabilityDir: '/data/obs',
+    logMcpUrl: 'http://127.0.0.1:8766/mcp',
+  } as unknown as RuntimeConfig;
+  assert.equal(buildRunConfig(base, '/tmp/scratch-1').logMcpUrl, 'http://127.0.0.1:8766/mcp');
+  assert.equal(
+    buildRunConfig(base, '/tmp/scratch-1', 'http://127.0.0.1:54321/mcp').logMcpUrl,
+    'http://127.0.0.1:54321/mcp',
+  );
+});
+
+test('runSingleDiagnosis：有 fixture → 起 mock、logMcpUrl 被覆盖、metadata 记 hits/misses/entries、finally 停 mock', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'eval-harness-fixture-'));
+  const evalCase: EvalCase = { id: 'case-a', question: '问题', gold: { root_cause: '根因', key_facts: [] } };
+  await writeFixtureFile(root, makeLogFixture('case-a'));
+  const mock = fakeMockFactory();
+  let seenConfig: RuntimeConfig | null = null;
+  try {
+    const result = await runSingleDiagnosis(evalCase, {
+      config: { publicBaseUrl: 'http://localhost', projectRoot: root, logMcpUrl: 'http://127.0.0.1:8766/mcp' } as RuntimeConfig,
+      judge: { baseUrl: 'https://judge.test', apiKey: 'k', retryBackoffMs: [0, 0], fetcher: (async () => { throw new Error('judge 不可达'); }) as unknown as typeof fetch },
+      semaphore: createSemaphore(1),
+      tracesDir: join(root, 'traces'),
+      graceMs: 0,
+      logMockFactory: mock.factory,
+    }, async (config) => { seenConfig = config; return successStubApp() as never; });
+    // mock 工厂收到的是磁盘上的 fixture 文件内容。
+    assert.equal(mock.seen.length, 1);
+    assert.equal(mock.seen[0]!.case_id, 'case-a');
+    // 子进程 runtime 的 logMcpUrl 指向 mock，而非真 log-mcp。
+    assert.equal(seenConfig!.logMcpUrl, mock.handle.url);
+    // hits/misses 来自 mock.stats()，entries 来自 fixture 条目数。
+    assert.deepEqual(result.metadata.log_fixtures, { hits: 2, misses: 1, entries: 2 });
+    // 终稿后 mock 被关闭（恰好一次）。
+    assert.equal(mock.closeCount(), 1);
+    assert.equal(result.completed, true);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('runSingleDiagnosis：无 fixture → 不起 mock、logMcpUrl 不动、log_fixtures=null', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'eval-harness-nofixture-'));
+  const evalCase: EvalCase = { id: 'case-a', question: '问题', gold: { root_cause: '根因', key_facts: [] } };
+  const mock = fakeMockFactory();
+  let seenConfig: RuntimeConfig | null = null;
+  try {
+    const result = await runSingleDiagnosis(evalCase, {
+      config: { publicBaseUrl: 'http://localhost', projectRoot: root, logMcpUrl: 'http://127.0.0.1:8766/mcp' } as RuntimeConfig,
+      judge: { baseUrl: 'https://judge.test', apiKey: 'k', retryBackoffMs: [0, 0], fetcher: (async () => { throw new Error('judge 不可达'); }) as unknown as typeof fetch },
+      semaphore: createSemaphore(1),
+      tracesDir: join(root, 'traces'),
+      graceMs: 0,
+      logMockFactory: mock.factory,
+    }, async (config) => { seenConfig = config; return successStubApp() as never; });
+    assert.equal(mock.seen.length, 0);
+    assert.equal(mock.closeCount(), 0);
+    assert.equal(seenConfig!.logMcpUrl, 'http://127.0.0.1:8766/mcp');
+    assert.equal(result.metadata.log_fixtures, null);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('runSingleDiagnosis：mock 启动失败 → 该遍 failed 不抛出、不进 appFactory、不泄漏 permit', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'eval-harness-mockfail-'));
+  const evalCase: EvalCase = { id: 'case-a', question: '问题', gold: { root_cause: '根因', key_facts: [] } };
+  await writeFixtureFile(root, makeLogFixture('case-a'));
+  const semaphore = createSemaphore(1);
+  let appFactoryCalled = false;
+  try {
+    const result = await runSingleDiagnosis(evalCase, {
+      config: { publicBaseUrl: 'http://localhost', projectRoot: root } as RuntimeConfig,
+      judge: { baseUrl: 'https://judge.test', apiKey: 'k' },
+      semaphore,
+      tracesDir: join(root, 'traces'),
+      graceMs: 0,
+      logMockFactory: async () => { throw new Error('mock 启动失败：端口占用'); },
+    }, async () => { appFactoryCalled = true; throw new Error('不应到达 appFactory'); });
+    assert.equal(result.completed, false);
+    assert.ok(result.error?.includes('mock 启动失败'), `error=${result.error}`);
+    assert.equal(appFactoryCalled, false);
+    assert.equal(result.metadata.log_fixtures, null);
+    // permit 未泄漏：立刻能再 acquire。
+    const reacquired = await Promise.race([
+      semaphore.acquire().then(() => true),
+      new Promise((resolve) => setTimeout(() => resolve(false), 500)),
+    ]);
+    assert.equal(reacquired, true);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('runSingleDiagnosis：fixture 文件损坏 → 该遍 failed（不得静默当无 fixture）', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'eval-harness-corrupt-'));
+  const evalCase: EvalCase = { id: 'case-a', question: '问题', gold: { root_cause: '根因', key_facts: [] } };
+  const dir = join(root, 'eval', 'datasets', 'fixtures');
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, 'case-a.json'), '{坏 JSON', 'utf8');
+  const mock = fakeMockFactory();
+  try {
+    const result = await runSingleDiagnosis(evalCase, {
+      config: { publicBaseUrl: 'http://localhost', projectRoot: root } as RuntimeConfig,
+      judge: { baseUrl: 'https://judge.test', apiKey: 'k' },
+      semaphore: createSemaphore(1),
+      tracesDir: join(root, 'traces'),
+      graceMs: 0,
+      logMockFactory: mock.factory,
+    }, async () => { throw new Error('不应到达 appFactory'); });
+    assert.equal(result.completed, false);
+    assert.ok(result.error?.includes('损坏'), `error=${result.error}`);
+    assert.equal(mock.seen.length, 0);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('runSingleDiagnosis：诊断轮 RUN_ERROR 时 mock 仍被关闭、log_fixtures 仍记录计数', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'eval-harness-runerror-'));
+  const evalCase: EvalCase = { id: 'case-a', question: '问题', gold: { root_cause: '根因', key_facts: [] } };
+  await writeFixtureFile(root, makeLogFixture('case-a'));
+  const mock = fakeMockFactory();
+  const stubApp = {
+    app: {
+      request: async (url: string) => url.endsWith('/messages')
+        ? new Response('event: RUN_ERROR\ndata: {"type":"RUN_ERROR","error":"模型限流"}\n\n')
+        : new Response(JSON.stringify({ id: 'conv-1' }), { status: 200 }),
+    },
+    store: { close: async () => {} },
+  };
+  try {
+    const result = await runSingleDiagnosis(evalCase, {
+      config: { publicBaseUrl: 'http://localhost', projectRoot: root } as RuntimeConfig,
+      judge: { baseUrl: 'https://judge.test', apiKey: 'k' },
+      semaphore: createSemaphore(1),
+      tracesDir: join(root, 'traces'),
+      graceMs: 0,
+      logMockFactory: mock.factory,
+    }, async () => stubApp as never);
+    assert.equal(result.completed, false);
+    assert.equal(mock.closeCount(), 1);
+    assert.deepEqual(result.metadata.log_fixtures, { hits: 2, misses: 1, entries: 2 });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

@@ -107,13 +107,13 @@ const EMPTY_SHAPES: Record<string, EmptyShape> = {
   },
   cloud_probe: {
     pretty: true,
-    body: { source: 'cloud', accessible: false, vendor: 'aliyun', region: 'zzz-nonexistent-region', account: 'zzz-nonexistent-account', collection: 'zzz-nonexistent-collection', latency_ms: 119, topics: [] },
+    body: { source: 'cloud', accessible: false, vendor: 'aliyun', region: 'zzz-nonexistent-region', account: 'zzz-nonexistent-account', collection: 'zzz-nonexistent-collection', latency_ms: 111, topics: [] },
     echo: { vendor: 'vendor', region: 'region', account: 'account', collection: 'collection' },
   },
   search_both_logs: {
     pretty: true,
     body: {
-      logcenter: { scanned_services: 0, matched_services: 0, results: [], elapsed_ms: 168, partial_failures: [], truncated: { services_skipped: 0, topics_skipped: 0, logs_omitted: 0 } },
+      logcenter: { scanned_services: 0, matched_services: 0, results: [], elapsed_ms: 199, partial_failures: [], truncated: { services_skipped: 0, topics_skipped: 0, logs_omitted: 0 } },
       cloud: null,
       partial_failures: [],
       truncated: { services_skipped: 0, topics_skipped: 0 },
@@ -357,7 +357,8 @@ export async function startLogMock(fixture: LogFixtureFile, options?: { port?: n
             transport = created;
           }
           if (!transport) {
-            sendJsonError(res, 400, '无效或缺失的会话（需先 initialize）');
+            // MCP 规范：未知/缺失会话回 404，客户端据此重新 initialize（400 不会触发重初始化）。
+            sendJsonError(res, 404, '无效或缺失的会话（需先 initialize）');
             return;
           }
           await transport.handleRequest(req, res, body);
@@ -366,7 +367,8 @@ export async function startLogMock(fixture: LogFixtureFile, options?: { port?: n
         if (req.method === 'GET' || req.method === 'DELETE') {
           const transport = sessionId !== undefined ? sessions.get(sessionId) : undefined;
           if (!transport) {
-            sendJsonError(res, 400, '缺失或未知的会话 ID');
+            // 同上：GET/DELETE 带未知会话 ID 也回 404（MCP 规范触发客户端重初始化）。
+            sendJsonError(res, 404, '缺失或未知的会话 ID');
             return;
           }
           await transport.handleRequest(req, res);
