@@ -1,21 +1,15 @@
-/**
- * Opik 远程观测：原生 REST API 上报 trace + spans（保留 span 树结构）。
- *
- * 为什么不用官方 @mastra/otel-exporter（OTLP/HTTP）：
- *   Opik 的 OTEL 接收端不会把 span attributes 映射到 trace metadata，
- *   trace metadata 里永远只有 integration/otelTraceId/otelSpanId 三个固定字段。
- *   而原生 REST API（POST /v1/private/traces）的 body 里直接带 metadata 字段，
- *   写什么就是什么——x_opik_request_id 等 per-request 关联字段必须走这条路。
- *
- * 本 exporter 仍继承 Mastra 的 BaseExporter：span_ended 时把 ExportedSpan
- * 原样映射成 Opik REST 的 trace + span，parent_id 串起完整树结构。
- *
- * 注意：上报发生在 Node 服务端 → Opik，不是浏览器请求，DevTools Network 里看不到。
- */
-import type { AnyExportedSpan, InitExporterOptions, TracingEvent } from '@mastra/core/observability';
+import { createHash } from 'node:crypto';
+
+import type { TracingEvent } from '@mastra/core/observability';
+import { SpanType } from '@mastra/core/observability';
 import { BaseExporter } from '@mastra/observability';
 
 import { integrationError, integrationInfo, integrationWarn } from './integration-log.js';
+
+const DEFAULT_PREVIEW_CHARS = 32_000;
+const FLUSH_TIMEOUT_MS = 15_000;
+/** REST API 单次请求超时。 */
+const REST_TIMEOUT_MS = 30_000;
 
 export type OpikOtelExporterConfig = {
   /** 例如 https://host/eval-backend/api */
@@ -23,28 +17,48 @@ export type OpikOtelExporterConfig = {
   projectName: string;
   apiKey?: string;
   workspace?: string;
+  serviceName?: string;
+  /** input/output 截断；0 = 用默认 32k。 */
+  previewChars?: number;
+};
+
+type BufferedSpan = {
+  id: string;
+  parentSpanId?: string;
+  name: string;
+  type: string;
+  startTime: Date | null;
+  endTime: Date | null;
+  input?: unknown;
+  output?: unknown;
+  error?: unknown;
+  attributes?: Record<string, unknown>;
+  metadata?: Record<string, unknown>;
 };
 
 function trimSlash(url: string): string {
   return url.replace(/\/+$/, '');
 }
 
+/** OTLP 端点（probe 脚本用）。 */
 export function tracesEndpoint(baseUrl: string): string {
   return `${trimSlash(baseUrl)}/v1/private/otel/v1/traces`;
 }
 
-const OPIK_TEXT_LIMIT = 32_000;
-
-function clipOpikText(value: unknown): string | undefined {
-  if (value === undefined || value === null) return undefined;
-  const text = typeof value === 'string' ? value : JSON.stringify(value);
-  if (!text) return undefined;
-  return text.length <= OPIK_TEXT_LIMIT ? text : `${text.slice(0, OPIK_TEXT_LIMIT)}…`;
+/** REST API trace 创建端点。 */
+function restTracesEndpoint(baseUrl: string): string {
+  return `${trimSlash(baseUrl)}/v1/private/traces`;
 }
 
-// ─── UUID v7 生成 ───────────────────────────────────────────────
-// Opik 要求 trace/span id 是 UUID v7（时间戳前缀），v4 会 400。
+/** REST API span 创建端点。 */
+function restSpansEndpoint(baseUrl: string): string {
+  return `${trimSlash(baseUrl)}/v1/private/spans`;
+}
 
+/**
+ * UUID v7 生成：Opik REST API 要求 trace/span id 是标准 36 字符 UUID。
+ * v7 用时间戳前缀，保证单调递增；v4 会被 Opik 拒绝（400）。
+ */
 function uuidV7(): string {
   const ts = BigInt(Date.now());
   const rand = new Uint8Array(10);
@@ -64,245 +78,346 @@ function uuidV7(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
 }
 
-// ─── Mastra span → Opik span 类型映射 ────────────────────────────
+function preview(value: unknown, limit: number): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  const text = typeof value === 'string' ? value : JSON.stringify(value);
+  if (!text) return undefined;
+  return text.length <= limit ? text : `${text.slice(0, limit)}…`;
+}
 
-type OpikSpanType = 'general' | 'tool' | 'llm';
-
-function mapSpanType(mastraType: string | undefined): OpikSpanType {
-  const t = mastraType ?? '';
-  if (t.includes('MODEL')) return 'llm';
-  if (t.includes('TOOL')) return 'tool';
+function mapSpanType(type: string): 'llm' | 'tool' | 'general' {
+  if (
+    type === SpanType.MODEL_GENERATION
+    || type === SpanType.MODEL_STEP
+    || type === SpanType.MODEL_INFERENCE
+    || type === SpanType.MODEL_CHUNK
+  ) {
+    return 'llm';
+  }
+  if (type === SpanType.TOOL_CALL || type === SpanType.MCP_TOOL_CALL) return 'tool';
   return 'general';
 }
 
-// ─── 时间格式 ────────────────────────────────────────────────────
-// Opik 接受 ISO 8601（如 2026-12-09T20:04:09.752Z）。
-
-function toIso(date: Date | undefined): string | undefined {
-  return date ? date.toISOString() : undefined;
+function errorMessage(error: unknown): string | undefined {
+  if (!error) return undefined;
+  if (typeof error === 'string') return error;
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'object' && error && 'message' in error) {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === 'string') return message;
+  }
+  try {
+    return JSON.stringify(error);
+  } catch {
+    return String(error);
+  }
 }
 
-// ─── REST exporter ───────────────────────────────────────────────
+/**
+ * 把 Mastra span 以 Opik REST API（POST /v1/private/traces + /spans）推到内网 Opik。
+ *
+ * 为什么不用 OTLP 端点（/v1/private/otel/v1/traces）：
+ *   Opik 的 OTEL 接收端不会把 span attributes 映射到 trace metadata，
+ *   trace metadata 里永远只有 integration/otelTraceId/otelSpanId 三个固定字段。
+ *   而 REST API 的 body 里直接带 metadata 字段，写什么就是什么——
+ *   x_opik_request_id 等 per-request 关联字段必须走这条路。
+ *
+ * 仍继承 Mastra 的 BaseExporter 挂接，缓冲/flush 逻辑与原 OTLP 版一致：
+ * 子 span 先入队，根 span 到达时整包上报（先建 trace 再逐条发 span）。
+ */
+export class OpikOtelExporter extends BaseExporter {
+  name = 'troubleshoot-opik-otel-exporter';
 
-interface PendingTrace {
-  opikTraceId: string;
-  createdAt: number;
-  /** trace 建好前排队的子 span；建好后逐条 flush。 */
-  pendingSpans: AnyExportedSpan[];
-  /** Mastra span id → Opik span UUID v7。Opik 要求 span id/parent_span_id 都是 UUID v7。 */
-  spanIdMap: Map<string, string>;
-}
-
-export class OpikRestExporter extends BaseExporter {
-  name = 'opik-rest-exporter';
-
-  private readonly apiBase: string;
-  private readonly headers: Record<string, string>;
-  /** Mastra traceId → Opik trace 状态（含排队子 span）。 */
-  private readonly traceMap = new Map<string, PendingTrace>();
+  readonly #restTracesUrl: string;
+  readonly #restSpansUrl: string;
+  readonly #projectName: string;
+  readonly #apiKey: string;
+  readonly #workspace: string;
+  readonly #serviceName: string;
+  readonly #previewChars: number;
+  readonly #baseHeaders: Record<string, string>;
+  readonly #buffers = new Map<string, BufferedSpan[]>();
+  #inflight = Promise.resolve();
+  #exports = 0;
+  #failures = 0;
 
   constructor(config: OpikOtelExporterConfig) {
     super();
-    const base = trimSlash(config.baseUrl);
-    this.apiBase = `${base}/v1/private`;
-    const projectName = config.projectName.trim() || 'troubleshoot-odyssey';
-    const headers: Record<string, string> = { projectName };
-    const apiKey = config.apiKey?.trim() ?? '';
-    const workspace = config.workspace?.trim() ?? '';
-    if (apiKey) headers.Authorization = apiKey;
-    if (workspace) headers['Comet-Workspace'] = workspace;
-    this.headers = headers;
+    const baseUrl = config.baseUrl.trim();
+    if (!baseUrl) {
+      this.setDisabled('OPIK_URL_OVERRIDE is empty');
+      this.#restTracesUrl = '';
+      this.#restSpansUrl = '';
+      this.#projectName = '';
+      this.#apiKey = '';
+      this.#workspace = '';
+      this.#serviceName = 'troubleshoot-odyssey';
+      this.#previewChars = DEFAULT_PREVIEW_CHARS;
+      this.#baseHeaders = {};
+      return;
+    }
+    this.#restTracesUrl = restTracesEndpoint(baseUrl);
+    this.#restSpansUrl = restSpansEndpoint(baseUrl);
+    this.#projectName = config.projectName.trim() || 'troubleshoot-odyssey';
+    this.#apiKey = config.apiKey?.trim() ?? '';
+    this.#workspace = config.workspace?.trim() ?? '';
+    this.#serviceName = config.serviceName?.trim() || 'troubleshoot-odyssey';
+    this.#previewChars = config.previewChars && config.previewChars > 0
+      ? config.previewChars
+      : DEFAULT_PREVIEW_CHARS;
 
-    integrationInfo('opik', 'REST exporter enabled', {
-      apiBase: this.apiBase,
-      projectName,
-      workspace: workspace || '(default)',
-      hasApiKey: Boolean(apiKey),
+    const headers: Record<string, string> = { projectName: this.#projectName };
+    if (this.#apiKey) headers.Authorization = this.#apiKey;
+    if (this.#workspace) headers['Comet-Workspace'] = this.#workspace;
+    this.#baseHeaders = headers;
+
+    integrationInfo('opik', 'exporter enabled', {
+      restTracesUrl: this.#restTracesUrl,
+      restSpansUrl: this.#restSpansUrl,
+      projectName: this.#projectName,
+      workspace: this.#workspace || '(default)',
+      hasApiKey: Boolean(this.#apiKey),
       transport: 'rest',
     });
   }
 
-  init(_options: InitExporterOptions): void {
-    // 无需特殊初始化。
+  get stats(): { exports: number; failures: number; bufferedTraces: number } {
+    return {
+      exports: this.#exports,
+      failures: this.#failures,
+      bufferedTraces: this.#buffers.size,
+    };
   }
 
   protected async _exportTracingEvent(event: TracingEvent): Promise<void> {
     if (event.type !== 'span_ended') return;
-    const span = event.exportedSpan;
-    if (!span?.traceId || !span?.id) return;
+    const span = event.exportedSpan as {
+      id: string;
+      traceId: string;
+      parentSpanId?: string;
+      name: string;
+      type: string;
+      startTime?: Date | null;
+      endTime?: Date | null;
+      input?: unknown;
+      output?: unknown;
+      error?: unknown;
+      attributes?: Record<string, unknown>;
+      metadata?: Record<string, unknown>;
+    };
+    if (!span?.traceId || !span.id) return;
 
+    const list = this.#buffers.get(span.traceId) ?? [];
+    list.push({
+      id: span.id,
+      parentSpanId: span.parentSpanId,
+      name: span.name,
+      type: String(span.type),
+      startTime: span.startTime ?? null,
+      endTime: span.endTime ?? null,
+      input: span.input,
+      output: span.output,
+      error: span.error,
+      attributes: span.attributes,
+      metadata: span.metadata,
+    });
+    this.#buffers.set(span.traceId, list);
+
+    // 根 span 结束时整包上报，便于你立刻在 Opik 后台看到一轮诊断。
     const isRoot = !span.parentSpanId;
+    if (isRoot || span.type === SpanType.AGENT_RUN) {
+      await this.#enqueueFlush(span.traceId);
+    }
+  }
+
+  async flush(): Promise<void> {
+    const traceIds = [...this.#buffers.keys()];
+    for (const traceId of traceIds) {
+      await this.#enqueueFlush(traceId);
+    }
+    await this.#inflight;
+  }
+
+  async shutdown(): Promise<void> {
+    await this.flush();
+  }
+
+  #enqueueFlush(traceId: string): Promise<void> {
+    this.#inflight = this.#inflight
+      .then(() => this.#flushTrace(traceId))
+      .catch(() => undefined);
+    return this.#inflight;
+  }
+
+  async #flushTrace(traceId: string): Promise<void> {
+    const spans = this.#buffers.get(traceId);
+    if (!spans || spans.length === 0) return;
+    this.#buffers.delete(traceId);
+
+    // 找根 span（没有 parentSpanId 的那个），用于创建 trace。
+    const rootSpan = spans.find((s) => !s.parentSpanId) ?? spans[0]!;
+
+    // 从所有 span metadata 里提取 x_opik_request_id（通常根 span 上有）。
+    const opikRequestId = spans
+      .map((s) => s.metadata?.x_opik_request_id)
+      .find((v): v is string => typeof v === 'string' && v.length > 0);
+
+    // ── 1. 创建 trace ──────────────────────────────────────────
+    // Opik REST API 要求 trace id 是 UUID v7；Mastra 的 traceId 是任意字符串，需映射。
+    const opikTraceId = uuidV7();
+    // REST API 的 trace body 里 metadata 字段直接写入，Opik 后台 metadata 列可见。
+    const traceMetadata: Record<string, unknown> = {
+      ...(rootSpan.metadata ?? {}),
+      integration: 'troubleshoot-odyssey',
+      mastra_trace_id: traceId,
+    };
+
+    const traceBody: Record<string, unknown> = {
+      id: opikTraceId,
+      name: rootSpan.name || rootSpan.type || 'troubleshoot-odyssey trace',
+      project_name: this.#projectName,
+      start_time: rootSpan.startTime?.toISOString(),
+      end_time: rootSpan.endTime?.toISOString() ?? rootSpan.startTime?.toISOString(),
+      metadata: traceMetadata,
+    };
+    const traceInput = preview(rootSpan.input, this.#previewChars);
+    if (traceInput) traceBody.input = JSON.parse(traceInput);
+    const traceOutput = preview(rootSpan.output, this.#previewChars);
+    if (traceOutput) traceBody.output = JSON.parse(traceOutput);
+
+    const traceHeaders: Record<string, string> = {
+      ...this.#baseHeaders,
+      'Content-Type': 'application/json',
+    };
+    // 透传 x_opik_request_id 到 HTTP header，让 Opik 关联评测请求与 trace。
+    if (opikRequestId) traceHeaders['x_opik_request_id'] = opikRequestId;
+
     try {
-      if (isRoot) {
-        // 根 span 到达：建 trace，flush 排队的子 span，再发根 span 自己。
-        await this.createTrace(span);
-        const pending = this.traceMap.get(span.traceId);
-        if (pending) {
-          // 先预分配所有排队 span 的 Opik span id，保证 child 查 parent 时映射已存在。
-          for (const buffered of pending.pendingSpans) {
-            pending.spanIdMap.set(buffered.id, uuidV7());
-          }
-          for (const buffered of pending.pendingSpans) {
-            await this.createSpan(buffered, pending.opikTraceId, pending);
-          }
-          pending.pendingSpans = [];
-        }
-        if (pending) await this.createSpan(span, pending.opikTraceId, pending);
-      } else {
-        // 子 span 到达：trace 已建就直发，否则入队等根 span 到达时 flush。
-        const existing = this.traceMap.get(span.traceId);
-        if (existing && existing.opikTraceId) {
-          await this.createSpan(span, existing.opikTraceId, existing);
-        } else {
-          this.ensurePending(span.traceId).pendingSpans.push(span);
-        }
+      const traceOk = await this.#postJson(this.#restTracesUrl, traceBody, traceHeaders);
+      if (!traceOk) {
+        // trace 创建失败就不发 spans 了，等下次重试也没意义（span 依赖 trace）。
+        return;
       }
     } catch (error) {
-      integrationError('opik', 'REST 上报异常', error, {
-        traceId: span.traceId,
-        spanId: span.id,
-        spanType: span.type,
-        isRoot,
-      });
-    }
-  }
-
-  /** 确保某个 mastraTraceId 有 pending 条目（用于子 span 先到时占位）。 */
-  private ensurePending(mastraTraceId: string): PendingTrace {
-    let entry = this.traceMap.get(mastraTraceId);
-    if (!entry) {
-      entry = { opikTraceId: '', createdAt: Date.now(), pendingSpans: [], spanIdMap: new Map() };
-      this.traceMap.set(mastraTraceId, entry);
-
-      // 清理超过 5 分钟的旧映射，防内存泄漏。
-      if (this.traceMap.size > 200) {
-        const cutoff = Date.now() - 5 * 60 * 1000;
-        for (const [key, val] of this.traceMap) {
-          if (val.createdAt < cutoff) this.traceMap.delete(key);
-        }
-      }
-    }
-    return entry;
-  }
-
-  /** 根 span 到达时建 Opik trace，记下 mastraTraceId → opikTraceId 映射。 */
-  private async createTrace(span: AnyExportedSpan): Promise<void> {
-    const opikTraceId = uuidV7();
-    const pending = this.ensurePending(span.traceId);
-    pending.opikTraceId = opikTraceId;
-
-    const metadata: Record<string, unknown> = {
-      ...(span.metadata ?? {}),
-      integration: 'troubleshoot-odyssey-rest',
-    };
-    const body: Record<string, unknown> = {
-      id: opikTraceId,
-      name: span.name || 'troubleshoot-odyssey trace',
-      project_name: this.headers.projectName,
-      start_time: toIso(span.startTime),
-      end_time: toIso(span.endTime),
-      metadata,
-    };
-    const input = clipOpikText(span.input);
-    if (input) body.input = JSON.parse(input);
-    const output = clipOpikText(span.output);
-    if (output) body.output = JSON.parse(output);
-
-    const response = await fetch(`${this.apiBase}/traces`, {
-      method: 'POST',
-      headers: { ...this.headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(30_000),
-    });
-    if (!response.ok) {
-      const text = await response.text().catch(() => '');
-      throw new Error(`POST trace HTTP ${response.status}: ${text.slice(0, 300)}`);
-    }
-
-    integrationInfo('opik', 'trace 上报成功', {
-      opikTraceId,
-      mastraTraceId: span.traceId,
-      name: body.name,
-      metadataKeys: Object.keys(metadata),
-      opikRequestId: typeof metadata.x_opik_request_id === 'string' ? metadata.x_opik_request_id : undefined,
-    });
-  }
-
-  /** 每个 span（含根）都 POST 到 /spans，parent_span_id 串起树结构。 */
-  private async createSpan(span: AnyExportedSpan, opikTraceId: string | undefined, pending: PendingTrace): Promise<void> {
-    if (!opikTraceId) {
-      integrationWarn('opik', 'span 跳过：未找到对应 trace', {
-        mastraTraceId: span.traceId,
-        spanId: span.id,
+      this.#failures += 1;
+      integrationError('opik', 'trace 创建异常', error, {
+        endpoint: this.#restTracesUrl,
+        opikTraceId,
+        mastraTraceId: traceId,
       });
       return;
     }
 
-    // Opik 要求 span id 是 UUID v7；Mastra 的 span id 是 16 位 hex，不兼容。
+    // ── 2. 逐条创建 span ──────────────────────────────────────
+    // Opik REST API 要求 span id/parent_span_id 也是 UUID v7。
     // 为每个 Mastra span id 生成一个 Opik UUID v7，存映射，parent_span_id 查映射。
-    // 排队 span 的 id 在 flush 前已预分配，这里查已有的；没有就现生成。
-    const opikSpanId = pending.spanIdMap.get(span.id) ?? uuidV7();
-    pending.spanIdMap.set(span.id, opikSpanId);
-    const parentOpikSpanId = span.parentSpanId
-      ? pending.spanIdMap.get(span.parentSpanId) ?? null
-      : null;
-
-    const metadata = {
-      ...(span.metadata ?? {}),
-      mastra_span_type: span.type,
-    };
-    const body: Record<string, unknown> = {
-      id: opikSpanId,
-      trace_id: opikTraceId,
-      parent_span_id: parentOpikSpanId,
-      name: span.name || span.type || 'span',
-      type: mapSpanType(span.type),
-      project_name: this.headers.projectName,
-      start_time: toIso(span.startTime),
-      end_time: toIso(span.endTime),
-      metadata,
-    };    const input = clipOpikText(span.input);
-    if (input) body.input = JSON.parse(input);
-    const output = clipOpikText(span.output);
-    if (output) body.output = JSON.parse(output);
-    if (span.model) body.model = span.model;
-    if (span.provider) body.provider = span.provider;
-    if (span.errorInfo) body.error_info = span.errorInfo;
-
-    const response = await fetch(`${this.apiBase}/spans`, {
-      method: 'POST',
-      headers: { ...this.headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(30_000),
-    });
-    if (!response.ok) {
-      const text = await response.text().catch(() => '');
-      throw new Error(`POST span HTTP ${response.status}: ${text.slice(0, 300)}`);
+    const spanIdMap = new Map<string, string>();
+    for (const span of spans) {
+      spanIdMap.set(span.id, uuidV7());
     }
 
-    integrationInfo('opik', 'span 上报成功', {
-      opikTraceId,
-      spanName: body.name,
-      spanType: body.type,
-      hasParent: Boolean(span.parentSpanId),
-    });
+    let spanSuccess = 0;
+    let spanFail = 0;
+
+    for (const span of spans) {
+      const spanMetadata: Record<string, unknown> = {
+        ...(span.metadata ?? {}),
+        mastra_span_type: span.type,
+      };
+
+      const spanBody: Record<string, unknown> = {
+        id: spanIdMap.get(span.id)!,
+        trace_id: opikTraceId,
+        parent_span_id: span.parentSpanId
+          ? spanIdMap.get(span.parentSpanId) ?? null
+          : null,
+        name: span.name || span.type || 'span',
+        type: mapSpanType(span.type),
+        project_name: this.#projectName,
+        start_time: span.startTime?.toISOString(),
+        end_time: span.endTime?.toISOString() ?? span.startTime?.toISOString(),
+        metadata: spanMetadata,
+      };
+      const input = preview(span.input, this.#previewChars);
+      if (input) spanBody.input = JSON.parse(input);
+      const output = preview(span.output, this.#previewChars);
+      if (output) spanBody.output = JSON.parse(output);
+
+      const err = errorMessage(span.error);
+      if (err) spanBody.error_info = err.slice(0, 500);
+
+      const spanHeaders: Record<string, string> = {
+        ...this.#baseHeaders,
+        'Content-Type': 'application/json',
+      };
+      if (opikRequestId) spanHeaders['x_opik_request_id'] = opikRequestId;
+
+      try {
+        const ok = await this.#postJson(this.#restSpansUrl, spanBody, spanHeaders);
+        if (ok) spanSuccess += 1;
+        else spanFail += 1;
+      } catch {
+        spanFail += 1;
+      }
+    }
+
+    if (spanFail > 0) {
+      this.#failures += 1;
+        integrationWarn('opik', 'span 上报部分失败', {
+        opikTraceId,
+        mastraTraceId: traceId,
+        success: spanSuccess,
+        failures: spanFail,
+        total: spans.length,
+        ...(opikRequestId ? { opikRequestId } : {}),
+      });
+    } else {
+      this.#exports += 1;
+      integrationInfo('opik', 'trace exported', {
+        opikTraceId,
+        mastraTraceId: traceId,
+        spans: spans.length,
+        spanSuccess,
+        exports: this.#exports,
+        transport: 'rest',
+        ...(opikRequestId ? { opikRequestId } : {}),
+      });
+    }
   }
 
-  async flush(): Promise<void> {
-    // REST exporter 每个 span_ended 即时上报，无缓冲，flush 无需做事。
-  }
-
-  async shutdown(): Promise<void> {
-    this.traceMap.clear();
+  /** POST JSON 到 Opik REST API，返回是否成功。 */
+  async #postJson(
+    url: string,
+    body: unknown,
+    headers: Record<string, string>,
+  ): Promise<boolean> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REST_TIMEOUT_MS);
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        const text = await response.text().catch(() => '');
+        integrationWarn('opik', 'REST 上报失败', {
+          status: response.status,
+          body: text.slice(0, 300),
+          endpoint: url,
+        });
+        return false;
+      }
+      return true;
+    } catch (error) {
+      integrationError('opik', 'REST 上报异常', error, { endpoint: url });
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 }
-
-/** 组装 REST exporter。 */
-export function createOpikOtelExporter(config: OpikOtelExporterConfig): OpikRestExporter {
-  return new OpikRestExporter(config);
-}
-
-// ─── 保留：OTEL 直连探测（probe 脚本用，不经 Mastra） ───────────
 
 /** 直连探测：不经 Mastra，方便先确认内网 Opik OTEL 入口是否通。 */
 export async function probeOpikOtel(config: OpikOtelExporterConfig): Promise<{
@@ -313,22 +428,17 @@ export async function probeOpikOtel(config: OpikOtelExporterConfig): Promise<{
   error?: string;
 }> {
   const endpoint = tracesEndpoint(config.baseUrl);
-  // probe 仍用 OTEL 端点做连通性检查（只是探测入口可达，不涉及 metadata）。
-  const otelTraceId = crypto.randomUUID().replace(/-/g, '').slice(0, 32);
-  const spanId = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+  const otelTraceId = createHash('sha256').update(`probe:${Date.now()}`).digest('hex').slice(0, 32);
+  const spanId = createHash('sha256').update(`probe-span:${Date.now()}`).digest('hex').slice(0, 16);
   const now = Date.now();
   const projectName = config.projectName.trim() || 'troubleshoot-odyssey';
-  const attr = (key: string, value: string): { key: string; value: { stringValue: string } } => ({
-    key,
-    value: { stringValue: value },
-  });
   const payload = {
     resourceSpans: [
       {
         resource: {
           attributes: [
-            attr('service.name', 'troubleshoot-odyssey'),
-            attr('opik.project_name', projectName),
+            { key: 'service.name', value: { stringValue: config.serviceName || 'troubleshoot-odyssey' } },
+            { key: 'opik.project_name', value: { stringValue: projectName } },
           ],
         },
         scopeSpans: [
@@ -343,9 +453,9 @@ export async function probeOpikOtel(config: OpikOtelExporterConfig): Promise<{
                 startTimeUnixNano: `${BigInt(now - 1) * 1_000_000n}`,
                 endTimeUnixNano: `${BigInt(now) * 1_000_000n}`,
                 attributes: [
-                  attr('input.value', 'connectivity probe from troubleshoot-odyssey'),
-                  attr('output.value', 'ok'),
-                  attr('opik.span_type', 'general'),
+                  { key: 'input.value', value: { stringValue: 'connectivity probe from troubleshoot-odyssey' } },
+                  { key: 'output.value', value: { stringValue: 'ok' } },
+                  { key: 'opik.span_type', value: { stringValue: 'general' } },
                 ],
                 status: { code: 1 },
               },
@@ -355,47 +465,27 @@ export async function probeOpikOtel(config: OpikOtelExporterConfig): Promise<{
       },
     ],
   };
-
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     projectName,
   };
-  const apiKey = config.apiKey?.trim() ?? '';
-  const workspace = config.workspace?.trim() ?? '';
-  if (apiKey) headers.Authorization = apiKey;
-  if (workspace) headers['Comet-Workspace'] = workspace;
+  if (config.apiKey?.trim()) headers.Authorization = config.apiKey.trim();
+  if (config.workspace?.trim()) headers['Comet-Workspace'] = config.workspace.trim();
 
   try {
     const response = await fetch(endpoint, {
       method: 'POST',
       headers,
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(15_000),
     });
-    if (!response.ok) {
-      const body = await response.text().catch(() => '');
-      integrationError('opik', 'probe 上报失败', undefined, {
-        status: response.status,
-        endpoint,
-        error: body.slice(0, 300) || response.statusText,
-      });
-      return {
-        ok: false,
-        status: response.status,
-        endpoint,
-        otelTraceId,
-        error: body.slice(0, 300) || response.statusText,
-      };
-    }
-    integrationInfo('opik', '日志上报成功', {
-      transport: 'http/json',
-      method: 'POST',
+    return {
+      ok: response.ok,
+      status: response.status,
       endpoint,
-      via: 'probe',
-    });
-    return { ok: true, status: response.status, endpoint, otelTraceId };
+      otelTraceId,
+      ...(response.ok ? {} : { error: (await response.text().catch(() => '')).slice(0, 300) }),
+    };
   } catch (error) {
-    integrationError('opik', 'probe 上报失败', error, { endpoint });
     return {
       ok: false,
       endpoint,
