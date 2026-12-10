@@ -1,26 +1,3 @@
-- id: seed-android-crash-demo
-  question: 学而思安卓 7.106 用户反馈打开课程详情页即闪退，可能是什么原因？请分析。
-  expected_scope:
-    platform: android
-    version: 7.106.0
-  gold:
-    verdict: 已定位
-    root_cause: （示例）课程详情页 X 组件在 7.106 引入的空指针，证据：crash 堆栈 ev-xxx。
-    key_facts:
-      - （示例）堆栈 top frame 落在 CourseDetailFragment.onCreateView
-      - （示例）7.106 变更集含该组件重构 commit
-  evidence_valid_until: 2026-01-01
-- id: seed-hd-white-screen-demo
-  question: 学家云 HD 5.106 用户反馈首页打开白屏，可能是什么原因？请分析。
-  expected_scope:
-    platform: android
-    version: 5.106.0
-  gold:
-    verdict: 可能定位
-    root_cause: （示例）首页聚合接口在部分城市返回空，客户端无空态兜底。
-    key_facts:
-      - （示例）floorCardList 在故障窗口 httpCode=200 但 body 为空数组
-  evidence_valid_until: 2026-01-01
 - id: android_0001
   question: 分析下学而思 App 安卓端招商银行支付为什么启动不了招商银行 App
   expected_scope:
@@ -206,24 +183,37 @@
       - search_project_text(query=MODIFY_TIME target=compare)
       - read_project_file(relative_path=components/XesApp_Business_Modules__f6044882/ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/PYStudentInfoActivity.java
         target=compare)
-# 2026-12-08 重建：原始日志过保留期，证据自包含嵌入题干（来源 conv-87363f9a0e 终稿协查证据块）；补 scope 校验
 - id: badcase-20261126-87363f9a0e
-  question: |-
+  question: >-
     @beta-培优问题排查助手 11月19日 北京 165010784572 刘佳怡  微信支付  提示支付时遇到问题(2)   请给查一下啥原因啊、
 
+
     日志摘要（2026-11-26 服务端协查核对留存；原始线上日志已过保留期，以本摘要为准）：
+
     // 10:01–10:02 六次 v1/py/futurePay/doTrade
+
     payType=104 orderInfo="" -> status=2 "orderInfo为空"
+
     // 10:28:25 / 10:30:51 两次 doTrade 返回
+
     status=0 code=0 msg=
+
     payType=105
+
     wx_pay_info=null
+
     url=https://qr.alipay.com/bax01371opbgzr0wfihe25c8
+
     payFlowNo=010AA131961236385630208032
+
     // 10:30:41 getPayState
+
     下游 pay/trade/query status=1 payStatus=0
+
     聚合层 error_code=999999 status=999999 msg=查询时遇到问题(1-0) HTTP 200
-    设备：HUAWEI Pura X / OpenHarmony-7.0.0.111 / App 7.106.0（报障写 7.105.0，日志实际 7.106.0）
+
+    设备：HUAWEI Pura X / OpenHarmony-7.0.0.111 / App 7.106.0（报障写 7.105.0，日志实际
+    7.106.0）
   expected_scope:
     platform: harmony
     version: 7.106.0
@@ -412,3 +402,660 @@
         target=compare)
       - read_project_file(relative_path=components/XesApp_Business_Modules__f6044882/atc_course/src/main/java/com/tal/xes/business/atc/mvvm/crossreport/activity/CrossReportListActivity.kt
         target=compare)
+- id: case-20261209-1d7220e7f7
+  question: |-
+    班级ID:a4709adae8314f628c58c1de538cfdef
+    课程ID:1111-YVTEKaasanaueL3xFrdGqd
+    学员编码：185511952070
+    问题：呼叫平台赠送的回放，学生App不显示。
+  expected_scope:
+    platform: harmony
+    version: 7.106.0
+  gold:
+    verdict: 已定位
+    root_cause: |-
+      判定：已定位
+
+      **【给支持老师】**
+      该问题归属服务端，请同步学习页服务端研发同学跟进。
+
+      **【问题原因】**
+      - 现象：学员编码 185511952070（刘思言，uid 5741752）反馈，「呼叫平台赠送」的课程回放，在学生 App（鸿蒙学而思手机版 7.106.0，clientType=102）学习页不显示；涉及班级 `a4709adae8314f628c58c1de538cfdef`（【英语】高一暑期培优S），课程 `1111-YVTEKaasanaueL3xFrdGqd` 为该班 12 个课次的 `sourceId`。
+
+      - 直接原因：服务端学习页 `VideoStatusService.videoScene` 的「特殊情况 1」规则——「非学家云 App + 高中部 + 业务归属培优」——命中后直接置 0 并返回空按钮。该班 `categoryType=1`（在线）、`businessBelong=1`（学而思培优）、高一，鸿蒙学而思手机版 clientType=102 不在学家云名单内，且本班是在线课、不满足唯一例外「培优托管书机结合」，因此服务端对该班课次**不返回 `videoStatus` 字段、`videoBtn` 为空**。客户端在 `videoBtn` 为 undefined 时直接跳过、不渲染任何按钮，故学员看不到回放入口。「赠送回放」在服务端对应报名类型 `registType=4`，但它走同一套 `videoScene` 判定，未对特殊情况 1 加例外，无法绕过。另需注意：该学员近三年报名记录中没有 `a4709ada` 这个班，同名班级的报名是 `9cd36180e8ca404b921726641cb74200`（已缴费），需一并核实学员实际所在班级与赠送权益发放对象是否一致。
+
+      - 影响范围：客户端各端共用同一套渲染条件，鸿蒙端源码已确认无「赠送」「呼叫平台」相关实现、无 `registType` 构造逻辑，也不存在可切换的请求参数，非端侧缺陷，客户端无法绕过或修复。凡高中部、学而思培优业务归属、非学家云 App 的学员，其赠送回放（`registType=4`）入口都会被该规则屏蔽；本次仅确认 1 名学员，批量面待评估。
+
+      **【补充信息】**
+      学员ID：185511952070（uid 5741752）
+      其他备注：修复建议——在 `videoScene` 特殊情况 1 中为赠送回放（`registType==4`）加例外放行，或在权益侧单独下发回放入口；验收标准为学而思 App（clientType=102）对该课次返回非空 `videoBtn`，客户端侧只要 `videoBtn` 非空即可正常渲染按钮。近 7 天前端日志按该 uid 与班级 ID 均无命中，无法取证学员实际看到的字段；在线课堂/班课回放表中权益是否已写入，现有工具无回放查询接口，未能核实，建议服务端研发同学一并确认。对家长口径：问题已在服务端定位，修复后回放入口即可正常显示，暂无需学员侧操作。
+    key_facts: []
+    trace:
+      - 【第 1 轮】
+      - lookup_learner
+      - lookup_issue(query=赠送的回放 学生App不显示 回放列表)
+      - get_knowledge_entry(name=class-replay-and-cloud-listening)
+      - search_knowledge(query=赠送 回放 赠课 补课 呼叫平台 权益 不显示)
+      - get_knowledge_entry(name=learning-material-replay-missing)
+      - search_both_logs(query=5741752)
+      - search_services
+      - search_services
+      - prepare_source
+      - search_services
+      - search_services
+      - prepare_source(platform=harmony)
+      - search_project_text(query=赠送 target=incident)
+      - search_project_text(query=videoStatus target=incident)
+      - search_knowledge(query=呼叫平台 呼入 坐席 工单 补偿 赠课 补看回放)
+      - search_both_logs(query=a4709adae8314f628c58c1de538cfdef)
+      - search_services
+      - search_services
+      - search_services
+      - search_services
+      - get_knowledge_entry(name=cloudlearn-terms-vs-user-words)
+      - search_code_index(query=课程回放 赠送 回放视频 videoStatus 学习页)
+      - search_project_text(query=呼叫平台 target=incident)
+      - read_project_file(relative_path=XesCourseCenter/src/main/ets/components/view/LearnLessonListComponent.ets
+        target=incident)
+      - read_project_file(relative_path=XesCourseCenter/src/main/ets/components/view/LearnLessonListComponent.ets
+        target=incident)
+      - search_project_text(query=supportStatus target=incident)
+      - read_project_file(relative_path=XesStudy/src/main/ets/components/viewModel/NewCalendarViewModel.ets
+        target=incident)
+      - search_project_text(query=回放 target=incident)
+      - read_project_file(relative_path=XesCourseCenter/src/main/ets/components/view/LearnLessonListComponent.ets
+        target=incident)
+      - search_code_index(query=客服 呼叫 坐席 工单)
+      - request_compass_followup
+      - 【第 2 轮】
+      - search_project_text(query=videoScene)
+      - search_project_text(query=clientType)
+      - read_project_file(relative_path=XesBusiness/XesBusinessComm/src/main/ets/utils/XesConfig.ets)
+      - search_project_text(query=videoBtn)
+      - read_project_file(relative_path=XesStudy/src/main/ets/components/model/StudyPageModelV2.ets)
+      - search_project_text(query=toastMsg)
+      - 【第 3 轮】
+- id: case-20261209-7facaddc0d
+  question: >-
+    学员编号：265021808590
+
+    周钰霏
+
+    上海-15800769995
+
+    问题描述：家长苹果手机，APP李清除同步课程后，再次开启同步日历，手机日历不显示课程信息，尝试过卸载重装没有效果，辛苦@张鑫鑫
+    老师帮忙看看什么情况，谢谢 @培优问题排查助手
+  expected_scope:
+    platform: ios
+    version: 7.106.0
+  gold:
+    verdict: 可能定位
+    root_cause: >-
+      判定：可能定位
+
+
+      **【给支持老师】**
+
+      该问题归属 iOS 端，请同步 iOS 研发同学跟进
+
+
+      **【问题原因】**
+
+      - 现象：家长设备（iPhone 13 Pro Max / iOS 17.6.1 / 学而思 7.106.0）重装并重启后，2026
+      年课程可同步到系统日历，但新一年（次年及以后）的课程不出现在系统日历中。
+
+      - 直接原因：推断：服务端已正常下发课次（近 7 天该学员对 `/backstage/xes/study/v1/timetable/list` 共
+      17 次请求全部 HTTP 200，当天 12:46 那次返回 12-06 至 12-31 共 13
+      个有课日期），问题出在端上写系统日历这一步——`xesApp_syncAllCalendar` 先调
+      `cleanAllEventsWithCompletion:` 再逐条写入，清理谓词只覆盖「今天起 31 天」，跨年课次落在窗口外；且清理返回 NO
+      时整轮写入直接放弃，而已写好的当年事件仍保留，与现场表现一致。另需核实日期解析：`saveCalendarWithDate:`
+      注释掉了时区设置、按系统 locale 解析 `yyyy-MM-dd`，解析成 nil 时写入失败且只记日志、用户侧无感。客户端近 7
+      天日志仅有登录与 WS 心跳，无日历同步成功/失败上报，无法从日志确认是清理失败还是解析失败，需端上补查运行期日志佐证。
+
+
+      ```
+
+      // XesAppLocalCalendarManager.m:198-200 清理窗口只有未来 31 天
+
+      - (void)cleanAllEventsWithCompletion:(void(^)(BOOL result))completion {
+          NSArray *events = [self getCurLocalCalendarDataWithStartDate:[NSDate date] endDate:[NSDate dateWithTimeIntervalSinceNow:86400*31]];
+
+      // XesAppLocalCalendarManager.m:84-90 清理返回 YES 才写新事件
+
+      [weakSelf cleanAllEventsWithCompletion:^(BOOL result) {
+          for (NSString *key in resultData.allKeys) {
+              for (NSDictionary *data in [resultData objectForKey:key]) {
+                  [weakSelf saveCalendarWithDate:key dataDict:data];
+
+      // XesAppLocalCalendarManager.m:247-253 时区设置被注释，按系统 locale 解析
+
+      ```
+
+      - 影响范围：iOS 端开启「同步学习计划至手机日历」且课表跨年的账号；表现为新一年课程不写入系统日历，当年课程正常。服务端课表链路与
+      `studentIds` 为空均不构成原因。
+
+
+      **【补充信息】**
+
+      学员ID：265021808590（uid 24774930，四年级，上海）
+
+      故障时间：未提供具体时间，已按近 7 天查询双侧日志，客户端仅有登录与 WS 心跳记录
+
+      其他备注：已确认重装并重启手机可让 2026 年恢复同步，可作为临时规避口径告知家长；待核验项——请 iOS 研发补查 `XESAPPLOG`
+      中「移除event commit发生错误」「保存event发生错误」两类日志，确认是清理失败还是日期解析失败，并核实跨年课次是否需按年请求补齐。
+    key_facts: []
+    trace:
+      - 【第 1 轮】
+      - load_skill(name=lookup-learner-profile)
+      - lookup_learner
+      - load_skill(name=query-platform-logs)
+      - search_both_logs(query=24774930)
+      - prepare_source(platform=ios version=7.106.0)
+      - search_project_text(query=EKEventStore target=incident)
+      - search_project_text(query=同步日历 target=incident)
+      - read_project_file(relative_path=components/XesAppMainCode/XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift
+        target=incident)
+      - read_project_file(relative_path=components/XesAppBusinessServiceCode/XesAppBusinessService/Classes/Calendar/XesAppLocalCalendarManager.m
+        target=incident)
+      - read_project_file(relative_path=components/XesAppBusinessServiceCode/XesAppBusinessService/Classes/Calendar/XesAppLocalCalendarManager.m
+        target=incident)
+      - read_project_file(relative_path=components/XesAppMainCode/XesAppMain/XesAppMain/Class/Business/Timetable/Controller/XesAppNewTimetableController.m
+        target=incident)
+      - read_project_file(relative_path=components/XesAppBusinessServiceCode/XesAppBusinessService/Classes/Calendar/XesAppLocalCalendarManager.m
+        target=incident)
+      - read_project_file(relative_path=components/XesAppCategoryCode/XesAppCategory/CommonComponent/UIKit/UIDevice/UIDevice+XesAppDeviceInfo.m
+        target=incident)
+      - search_project_text(query=kXesAppMultiAccountTimetableKey
+        target=incident)
+      - search_project_text(query=timetable/list target=incident)
+      - read_project_file(relative_path=components/XesAppMainCode/XesAppMain/XesAppMain/Class/Business/Timetable/ViewModel/XesAppMultiTimetableTool.m
+        target=incident)
+      - read_project_file(relative_path=components/XesAppUserCenterCode/XesAppUserCenter/Classes/ViewController/Account/XesAppMyAccountVC.m
+        target=incident)
+      - cloud_topics
+      - cloud_search(query=24774930 and Calendar)
+      - cloud_search(query=24774930 and timetable)
+      - cloud_search(query=24774930)
+      - search_services
+      - search_services
+      - list_services
+      - request_compass_followup
+      - 【第 2 轮】
+      - load_skill(name=locate-app-issue)
+      - load_skill(name=query-platform-logs)
+      - prepare_source(platform=ios version=7.106.0)
+      - search_both_logs(query=24774930)
+      - search_project_text(query=LocalCalendarManager target=incident)
+      - search_project_text(query=syncAllCalendar target=incident)
+      - read_project_file(relative_path=components/XesAppBusinessServiceCode/XesAppBusinessService/Classes/Calendar/XesAppLocalCalendarManager.m
+        target=incident)
+      - read_project_file(relative_path=components/XesAppBusinessServiceCode/XesAppBusinessService/Classes/Calendar/XesAppLocalCalendarManager.m
+        target=incident)
+      - search_project_text(query=getUserIdArray target=incident)
+      - search_project_text(query=saveCalendarWithDate target=incident)
+      - read_project_file(relative_path=components/XesAppBusinessServiceCode/XesAppBusinessService/Classes/Calendar/XesAppLocalCalendarManager.m
+        target=incident)
+      - read_project_file(relative_path=components/XesAppBusinessServiceCode/XesAppBusinessService/Classes/Calendar/XesAppLocalCalendarManager.m
+        target=incident)
+      - read_project_file(relative_path=components/XesAppBusinessServiceCode/XesAppBusinessService/Classes/Calendar/XesAppLocalCalendarManager.m
+        target=incident)
+      - read_project_file(relative_path=components/XesAppMainCode/XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift
+        target=incident)
+      - read_project_file(relative_path=components/XesAppMainCode/XesAppMain/XesAppMain/Class/Business/Timetable/Controller/XesAppNewTimetableController.m
+        target=incident)
+      - 【第 3 轮】
+      - search_project_text(query=KXesAppSyncAllLocalCalendarDateKey
+        target=incident)
+      - search_project_text(query=EKEventStore target=incident)
+      - read_project_file(relative_path=components/XesAppBusinessServiceCode/XesAppBusinessService/Classes/Calendar/XesAppLocalCalendarManager.m
+        target=incident)
+      - read_project_file(relative_path=components/XesAppMainCode/XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift
+        target=incident)
+      - read_project_file(relative_path=components/XesAppBusinessServiceCode/XesAppBusinessService/Classes/Calendar/XesAppLocalCalendarManager.m
+        target=incident)
+      - read_project_file(relative_path=components/XesAppBusinessServiceCode/XesAppBusinessService/Classes/Calendar/XesAppLocalCalendarManager.m
+        target=incident)
+      - 【第 4 轮】
+- id: case-20261209-b1a8c0b906
+  question: |-
+    学生编号：241023943632
+    辛苦老师看下这个账号在11月18号有操作转班的记录嘛，家长一再确认说18号操作了寒假班和春季班的转班，但盘古系统和APP都没有查到对应的数据，而且都显示是未转班的状态
+  gold:
+    verdict: 已定位
+    root_cause: |-
+      判定：已定位
+
+      **【给支持老师】**
+      该问题归属服务端，请同步订单/转班服务端研发同学跟进。
+
+      **【问题原因】**
+      - 现象：家长称 11 月 18 日操作了「寒假班」和「春季班」的转班，但盘古系统与 App 均查不到转班记录，且都显示「未转班」。
+      - 直接原因：11-18 当天服务端未收到任何家长发起的寒假班/春季班转班请求，转班提交接口（如 `validateBizRuleTypeAndCancelChangeCourse`）当天零命中，说明客户端未发起转班，不存在拦截或失败原因码。当天唯一的转班记录为运营后台批处理「后开班批量转班」（来源 `master-course`，操作类型 `9`），将报名 `17c766b1ee0444d8853fbc3cbf03fb75`（月度复习课）转班，同批共 10 名学员，与寒假班/春季班无关，也非家长操作。另有一条相关线索：11-22 22:30:27 有一次 Android App 发起的寒假班转班校验（报名 `a860a61b30024dc5a001336fa182cf68`），走了 OMO 转班规则与「班级总价不相等、多退少补」校验，但 22:30:33 之后再无提交记录，未生成转班单；11-15 至 11-22 全程无春季班转班记录。家长很可能将 11-22 晚间这次操作记成了 18 号，且该次操作同样未最终完成。
+      - 影响范围：仅涉及该学员（uid `18213888`）的转班记录查询；盘古与 App 显示的「未转班」状态与服务端记录一致，系统数据无异常。
+
+      **【补充信息】**
+      学员ID：241023943632（uid 18213888）
+      故障时间：2026-11-18（家长描述的操作日）
+      其他备注：可向家长说明 11-18 当天无转班提交记录，其记忆中的操作可能为 11-22 晚间一次未完成的寒假班转班（春季班全程无转班记录）；如需继续办理，建议引导家长重新在 App 内完成转班提交，并留意是否有报错提示。
+    key_facts: []
+    trace:
+      - 【第 1 轮】
+      - load_skill(name=lookup-learner-profile)
+      - lookup_learner
+      - cloud_topics
+      - cloud_search(query=18213888)
+      - cloud_search(query=18213888)
+      - load_skill(name=locate-app-issue)
+      - lookup_issue(query=转班记录 转班失败 未转班 寒假班 春季班 转班)
+      - search_knowledge(query=转班)
+      - get_knowledge_entry(name=course-change-restricted)
+      - search_knowledge(query=转班 订单 剩余课次 换商品 跨季节 寒假 春季)
+      - get_knowledge_entry(name=course-swap-restrictions)
+      - search_both_logs(query=18213888)
+      - cloud_search(query=18213888)
+      - cloud_search(query=18213888)
+      - search_both_logs(query=18213888)
+      - cloud_topics
+      - cloud_probe
+      - cloud_search(query=18213888)
+      - cloud_search(query=18213888)
+      - cloud_search(query=18213888)
+      - cloud_search(query=18213888)
+      - request_compass_followup
+      - 【第 2 轮】
+- id: case-20261209-945f66dc24
+  question: |-
+    陈玲(128973-六科政史地生组)
+    学员姓名： 叶可馨
+    联系电话： 152****1966
+    学员编号： 264769741518
+    绑定分校： 东莞
+    "XesApp/7.106.0 (phone; Android 16; Scale/3.0)"
+    问题：学家云app-手机学生端-不显示课程信息】
+  expected_scope:
+    platform: android
+    version: 7.106.0
+  gold:
+    verdict: 已定位
+    root_cause: >-
+      判定：已定位
+
+
+      **【给支持老师】**该问题归属客户端端，请同步客户端研发同学跟进
+
+
+      **【问题原因】**
+
+      - 现象：学员叶可馨（东莞分校）使用学家云 Android 手机端 7.106.0 进入学习页时，课程信息不显示，呈空列表状态。
+
+      - 直接原因：学习页为 H5 页面，其请求
+      `/homepage/growth/ui/layout`、`/homepage/growth/ui/data` 的登录态依赖 WebView
+      容器注入 Cookie `tal_token`。客户端仅在页面初始化阶段通过 `bookSyncCookie()`
+      同步一次（`AppWebViewActivity.java:843-858`，调用点仅 `:819` 一处，且仅在
+      `!GuestBean.isGuest()` 时执行），之后不再刷新、不拦截补发 `Authorization`。会话过期或 token 尚未恢复时
+      Cookie 被写成空值，页面 XHR 拿不到有效 token，网关校验返回
+      `status=30002「您太久未操作，请重新登录」`，请求未进入业务层，课程数据未下发。服务端日志显示该 uid 在 11-21
+      18:27、19:08、19:42、19:58、23:37 及 11-22 07:37 的上述请求均因缺少 Authorization、token
+      校验失败被拒，访问日志虽记 HTTP 200 但返回体为错误信息。学员名下课程数据正常（秋季地理培优S 已缴费、16 讲课次排至
+      12-26，11-21 19:00–21:00 为第 11 讲），可排除无课或数据缺失。
+
+      - 影响范围：当前确认该学员在 Android 7.106.0 手机端出现；凡 H5 学习页加载时 token 为空或已过期、且 Cookie
+      仅同步一次未重试的场景均可能命中，尚无法判断是否多人复现。
+
+
+      **【补充信息】**
+
+      学员ID：24583010（学员编号 264769741518）
+
+      故障时间：2026-11-21 18:27 起至 11-22 07:37
+
+      其他备注：可先请学员退出重新登录后重进学习页临时规避；若仍为空列表，请按新的请求 trace 抓取 `growth/ui/data`
+      的入参与返回。建议客户端在 H5 加载前确认 `getToken()` 非空且未过期，并在收到 30002 时触发重新登录并重建页面。token
+      为何在页面加载时即为空/过期，现有源码快照无法解释，需端侧进一步核验。
+    key_facts: []
+    trace:
+      - 【第 1 轮】
+      - lookup_learner
+      - load_skill(name=locate-app-issue)
+      - lookup_issue(version=7.106.0 query=学家云app 学生端 不显示课程信息)
+      - search_both_logs(query=24583010)
+      - search_both_logs(query=24583010)
+      - cloud_topics
+      - cloud_search(query=24583010)
+      - prepare_source
+      - search_project_text(query=暂无课程 target=incident)
+      - search_code_index(platform=android version=7.106.0 query=学习页 课程列表 空状态)
+      - search_project_text(query=courseInfo target=incident)
+      - search_project_text(query=班级列表 target=incident)
+      - search_project_text(query=courselist target=incident)
+      - list_project_files(target=incident pattern=**/*Study*)
+      - read_project_file(relative_path=components/XesApp_Business_Modules/apphome/src/main/java/com/xes/jazhanghui/activity/mvp/navigator/model/StudyCourseBean.java
+        target=incident)
+      - cloud_search(query=24583010)
+      - request_compass_followup
+      - 【第 2 轮】
+      - search_project_text(query=growth/ui/data target=incident)
+      - search_project_text(query=Authorization target=incident)
+      - search_project_text(query=shouldInterceptRequest target=incident)
+      - search_project_text(query=growth target=incident)
+      - search_project_text(query=setUserAgentString target=incident)
+      - search_project_text(query=addJavascriptInterface target=incident)
+      - search_project_text(query=Custom-Authorization target=incident)
+      - search_project_text(query=token target=incident)
+      - read_project_file(relative_path=components/XesApp_Business_Modules/apphome/src/main/java/com/xes/jazhanghui/activity/mvp/web/AppWebViewActivity.java
+        target=incident)
+      - search_project_text(query=getToken target=incident)
+      - search_project_text(query=bookSyncCookie() target=incident)
+      - search_project_text(query=isGuest target=incident)
+      - 【第 3 轮】
+- id: case-20261209-b90dd0305b
+  question: 鸿蒙ios 安卓现在userinfo的接口 talModifiTime 字段入参是怎么给的
+  expected_scope:
+    platform: harmony
+    version: 7.106.0
+  gold:
+    verdict: 信息查询
+    root_cause: |-
+      我会在这三个风险端（HarmonyOS、iOS、Android）上查看 `userinfo` 接口的 `talModifiTime` 入参分别是怎么构建的。索引没有直接给出 `talModifiTime` 的位置，所以我直接绑定源码快照，改用全文搜索。已找到 HarmonyOS 中的相关代码。现在我来读取关键文件。现在我来查看 HarmonyOS 中调用方如何计算 `modifyTime`。现在我来查找 HarmonyOS 中 `sysServeUserInfo`、`onlySysServeUserInfo` 的调用点，看实际传入什么时间值。我来确认 `modify_time` 的来源，并查看 `UserBean` 如何定义这个字段。HarmonyOS 这边已经查清，现在我来针对同样的请求绑定 iOS 和 Android 的对照源码快照。iOS 对照源码快照已绑定，现在搜索 iOS 中的实现。我先读取 iOS 中关键的网络请求方法以及时间戳的传递路径。现在我来追踪 iOS 中 `getPeiyouUserInfo` 的调用方，以及 `modifyTimestamp` 是如何存储的。iOS 的语义已经清楚，现在我来绑定 Android 快照。Android 的对照绑定似乎继承了 iOS 的文件，所以它搜索的可能仍是 iOS 文件集合。我直接尝试搜索 Android 特有的路径。Android 已经找到字段拼写和调用点。现在我来读取关键文件，确认默认值和存储来源。判定：信息查询
+
+      **【三端 talModifyTime 入参给法】**
+
+      接口路径三端一致：`/backstage/xes/user/v1/user/info`，body 字段均为 `talModifyTime`（注意拼写是 Modify，不是 Modifi）。
+
+      **HarmonyOS（7.106.0）**
+      - 网络层：`XesBusiness/XesBusinessComm/src/main/ets/net/BusniessNetApi.ets:38` → `'talModifyTime': time`
+      - 封装层三个函数默认值都是 `0`：`onlySysServeUserInfo(modifyTime: number = 0)`、`sysServeUserInfo(modifyTime: number = 0)`、`sysServeUserInfoWithLogin(modifyTime: number = 0)`
+      - 实际调用：只有 3 处显式传上次响应里的 `data.modify_time`（`UserInfoPageHD.ets:139`、`SelectGradePage.ets:156`、`StudentInfoPage.ets:369`），其余场景（登录后拉取、切号、我的页刷新、模拟登录等）都走默认 `0`。
+
+      **iOS（7.106.0 对照快照）**
+      - `XesAppUserCenterNetworking.m:628` `getPeiyouUserInfo:time:`，`:633` 处判断 `if ([talModifyTime isNotBlank])` 才 `setObject:talModifyTime forKey:@"talModifyTime"` —— 即**空了就不传该字段**。
+      - 正常文值来源统一是 `[NSString stringWithFormat:@"%lld", responseModel.modifyTimestamp]`（改资料、改年级、换绑手机等接口响应里的 modifyTimestamp，毫秒级 long long 转字符串）。
+      - 有 fallback 分支：`XesAppBlindOrChangePhoneVC.m:295`、`XesAppSynchronousUpdateViewController.m:133` 会先给 `modifyTimestamp = @"-1"` 再请求；`XesAppSelectGradeViewController.m:100` 传空串 `@""`；`Home8.0/XesAppColorfulHomeVC.m:307`、`XesAppUserCenterManager+Helper.m:90` 传 `nil`（不带该字段）。
+
+      **Android（7.106.0 对照快照）**
+      - 接口定义 `LoginApis.java:112`：`@POST("/backstage/xes/user/v1/user/info")`，body 是 `Map<String,String>`。
+      - 组装字段 `UserRefreshPresenter.java:34`、`CompletePresenter.java:38`、`GradePresenter.java:126` 都是 `param.put("talModifyTime", talModifyTime)` —— **无条件必传**，值为空串时也传空串，不会省略字段。
+      - 值来源：`CompleteActivity.java:641` `talModifyTime = stringResp.modify_time;` 之后 `:353`/`:642` 用 `talModifyTime + ""` 传；`ChangeCellphoneNewActivity.java:457` 用 `"" + stringResp.modify_time`。
+      - 首次拉取/切学员等场景传空串 `""`：`StartPresenter.java:56`、`ChangeStudentHelper.java:173`、`AddStudentPresenter.java:155`。
+
+      **关键差异（给研发对照）**
+      1. 字段存在性：iOS 空值省略字段、Android 空值传 `""`、HarmonyOS 空值传数字 `0` —— 三端空值语义不一致，服务端若按「字段存在即做增量比对」处理，会得到不同结果。
+      2. 默认值：HarmonyOS 默认 `0`，Android 默认 `""`，iOS 默认不带。
+      3. 特殊值：仅 iOS 存在 `"-1"` 这个兜底值。
+
+      **【补充信息】**
+      其他备注：以上为源码快照对照结论；iOS/Android 为 7.106.0 版本登记快照，其中 iOS 有部分 Pod 未挂载、Android 的 cloudlearning/sobot 未挂载，若涉及这些模块内的调用点未覆盖。如需确认服务端对空值/`0`/`-1` 的具体处理逻辑，可再发起服务端协查。
+    key_facts: []
+    trace:
+      - load_skill(name=dynamic-source-context)
+      - search_code_index(query=userInfo talModifiTime)
+      - prepare_source(platform=harmony)
+      - search_project_text(query=talModifiTime)
+      - search_project_text(query=talModif)
+      - search_project_text(query=userinfo)
+      - read_project_file(relative_path=XesBusiness/XesBusinessComm/src/main/ets/net/BusniessNetApi.ets)
+      - search_project_text(query=getUserInfo)
+      - read_project_file(relative_path=XesBusiness/XesBusinessComm/src/main/ets/usercenter/XesUserInfo.ets)
+      - search_project_text(query=sysServeUserInfo)
+      - search_project_text(query=modify_time)
+      - read_project_file(relative_path=XesMine/src/main/ets/components/student/StudentInfoPage.ets)
+      - search_project_text(query=talModifyTime)
+      - prepare_source(platform=ios)
+      - search_project_text(query=talModifyTime target=compare)
+      - read_project_file(relative_path=components/XesAppUserCenter/XesAppUserCenter/Classes/Networking/XesAppUserCenterNetworking.m
+        target=compare)
+      - read_project_file(relative_path=components/XesAppUserCenter/XesAppUserCenter/Classes/Networking/XesAppUserCenterNetworking.h
+        target=compare)
+      - search_project_text(query=getPeiyouUserInfo target=compare)
+      - search_project_text(query=modifyTimestamp target=compare)
+      - prepare_source(platform=android)
+      - search_project_text(query=talModifyTime target=compare)
+      - search_project_text(query=talModifyTime target=compare)
+      - list_project_files(target=compare pattern=**/ucenter/**)
+      - read_project_file(relative_path=components/XesApp_Business_Modules__f0e70bd7/ucenter/src/main/java/com/tal/xes/business/ucenter/presenter/UserRefreshPresenter.java
+        target=compare)
+      - read_project_file(relative_path=components/XesApp_Business_Modules__f0e70bd7/xeslogin/src/main/java/com/tal/xes/xeslogin/view/presenter/StartPresenter.java
+        target=compare)
+      - read_project_file(relative_path=components/XesApp_Business_Modules__f0e70bd7/ucenter/src/main/java/com/tal/xes/business/ucenter/helper/ChangeStudentHelper.java
+        target=compare)
+      - read_project_file(relative_path=components/XesApp_Business_Modules__f0e70bd7/xeslogin/src/main/java/com/tal/xes/xeslogin/net/api/LoginApis.java
+        target=compare)
+- id: case-20261209-955e7b996a
+  question: >-
+    核查结果
+
+
+    调课列表接口 /backstage/xes/change/v1/adjust/course/list 只向报名系统拉取
+    courseStatus=0（未结课）的报名，每页 20 条，前端只取第 1 页（pageNo=1&pageSize=20）。
+
+    报名系统给这个学员（uid 23583514，北京 010）返回的未结课记录总数是 25 条。
+
+    第 1 页这 20
+    条全是寒假、春季、冬令营类（五年级春季S+预、春季人文小组、小高春季Z1-4、寒假S+预、思维攀峰冬令营、GESP备考等），秋季课一条也没进来。
+
+    第 2 页正好是那 5 条秋季课：五年级秋季S+预、五年级秋季人文小组（X自习）、五年级秋季A、小高秋季Z1-2、国际五年级秋季A+。
+
+    两端差异（今天现场）
+
+
+    时间：2026-12-01
+
+    安卓（client_type=2，Build 未取全）：13:36–13:40 多次请求了 pageNo=2，能翻到第 2 页，因此安卓侧能看到秋季课。
+
+    鸿蒙（client_type=102，7.107.0）：14:44:40 只请求了 pageNo=1，没有 pageNo=2 的请求记录，所以停在 20
+    条，看不到秋季课。
+
+    也就是说，鸿蒙端这次没有触发第二页加载（未下滑到底或未点“加载更多”），并非数据丢失。
+
+    另外，之前列出的“【人文创作】五年级26秋文境登峰”（11-24 缴费）不在这 25
+    条未结课记录里，说明它已被判定结课或报名不在未结课范围，调课列表按设计不会出现它。
+
+
+    是否要我继续确认鸿蒙端列表是否有触发加载更多的前端问题？
+
+
+    代码来源：backstage-aggregation · 引用 refs/tags/26.11.20（498a06e4）。  看一下鸿蒙的逻辑
+    做没做翻页
+  expected_scope:
+    platform: harmony
+    version: 7.106.0
+  gold:
+    verdict: 已定位
+    root_cause: |-
+      我将先加载日志查询纪律技能，然后检查鸿蒙客户端的调课列表分页逻辑。已定位到 `CourseAdjustmentPage.ets`。我来读取该文件。判定：已定位
+
+      **【给支持老师】该问题归属鸿蒙端（HarmonyOS 客户端）交互实现，请同步鸿蒙端研发同学跟进（确认是否为下拉手势触发阈值偏高）**
+
+      **【问题原因】**
+
+      - 现象：鸿蒙端（client_type=102，7.107.0）在 2026-12-01 14:44:40 只请求了调课列表 `pageNo=1`，未出现 `pageNo=2` 请求，列表停在 20 条，秋季课（在第 25 条未结课记录中的第 2 页）看不到；安卓端同日 13:36–13:40 有 `pageNo=2` 请求，所以能翻到。
+
+      - 直接原因：鸿蒙端**确实实现了翻页**，并非漏做；「加载更多」没有触发，是因为它依赖下拉/上拉手势触发，并不依据 List 的触底事件。`CourseAdjustmentPage` 把分页逻辑挂在 `CustomPullToRefresh` 的 `onLoadMore` 里，每次 `currentPage += 1` 后用新页码重新请求，再把结果 `push` 进 `courseList`；而 `CustomPullToRefresh` 只是把回调原样下传，最终触发点在 `CustomRefreshSource` 的手势回调里。触发条件为：`trYBottom < 0`（即上拉）、当前状态为 `IS_FREE`、`IS_PULL_UP_1` 或 `IS_PULL_UP_2`，且下拉行程比例 `-trYBottom / maxTranslate >= 0.75`；未达到 0.75 会走 `closeLoad()` 直接回弹、不加载。此外，列表上还有按 `total` 判断的 `isNoMore` 前置判断，`courseList.length >= total` 时会直接 resolve、不发请求。鸿蒙端未下滑到阈值或用下拉手势，因此没有第 2 页请求。
+
+      ```
+      // CourseAdjustmentPage.ets:74-84  上拉加载更多
+      onLoadMore: () => {
+        return new Promise<string>((resolve, reject) => {
+          this.currentPage += 1
+          requestCourseAdjustmentList(this.currentPage).then((res) => {
+            ...
+            this.courseList.push(...this.courseAdjustmentModel?.classList)
+
+      // CourseAdjustmentPage.ets:67  触发前的总量判定
+      isNoMore: this.courseAdjustmentModel.total !== undefined && this.courseList.length >= this.courseAdjustmentModel.total,
+
+      // CustomRefreshSource.ets:380-415  实际触发条件
+      } else if (this.trYBottom !== undefined && this.trYBottom < 0) { // 上拉结束
+        if (this.state == IS_FREE || this.state == IS_PULL_UP_1 || this.state == IS_PULL_UP_2) {
+          if (-this.trYBottom / maxTranslate < 0.75) {
+            this.closeLoad();          // 未过阈值：回弹，不加载
+          } else {
+            ...
+            if (this.onLoadMore !== undefined) { this.onLoadMore().then(...) }
+      ```
+
+      需要注意的两个实现点（非本次现象的直接原因，可一并转研发评估）：一是当前实现按手势阈值触发加载更多，并不依据列表滚动到底的 `onReachEnd`；同一仓库中其他列表页（如 `XesClassCalendarPage`、`TeacherCommentListComponent`）用的是 `onReachEnd`，调课页没有。二是页面本身在列表最后一条下方固定渲染「没有更多了」，与是否真的加载完无关，可能让用户误判已到底。
+
+      - 影响范围：仅鸿蒙端调课列表（`talxesapp://CourseCenter/CourseAdjustmentPage`）在报名记录超过一页（>20 条）时，学员需要主动到下拉/上拉手势且超过的阈值才能看到后续页；记录不超过 20 条的学员不受影响。数据侧无缺失，第 2 页 5 条秋季课（五年级秋季S+预、五年级秋季人文小组（X自习）、五年级秋季A、小高秋季Z1-2、国际五年级秋季A+）正常返回。「【人文创作】五年级26秋文境登峰」不在 25 条未结课范围内，按设计不出现。
+
+      **【补充信息】**
+      故障时间：2026-12-01 14:44:40（鸿蒙端请求观测）
+      其他备注：本轮核查使用的鸿蒙源码快照为已登记版本 7.106.0（现场报障版本 7.107.0 未在版本登记表中登记发布 tag，未找到对应快照）；7.107.0 是否有改动需研发以实际发版代码复核。上述翻页链路已在 7.106.0 快照中逐处读源码确认。
+    key_facts: []
+    trace:
+      - load_skill(name=query-platform-logs)
+      - prepare_source(platform=harmony version=7.107.0)
+      - prepare_source(platform=harmony)
+      - search_project_text(query=adjust/course/list target=incident)
+      - search_code_index(platform=harmony query=调课列表 分页 加载更多)
+      - read_project_file(relative_path=XesCourseCenter/src/main/ets/courseAdjustment/ViewModel/CourseAdjustmentViewModel.ets
+        target=incident)
+      - search_project_text(query=requestCourseAdjustmentList target=incident)
+      - search_project_text(query=onReachEnd target=incident)
+      - search_project_text(query=requestCourseAdjustmentList target=incident)
+      - search_project_text(query=onReachEnd target=incident)
+      - read_project_file(relative_path=XesCourseCenter/src/main/ets/courseAdjustment/View/CourseAdjustmentPage.ets
+        target=incident)
+      - read_project_file(relative_path=XesCommonUI/src/main/ets/components/RefreshCompV2.ets
+        target=incident)
+      - search_project_text(query=onLoadMore target=incident)
+      - read_project_file(relative_path=XesCommonUI/src/main/ets/components/CustomPullToRefresh.ets
+        target=incident)
+      - read_project_file(relative_path=XesCommonUI/src/main/ets/components/CustomPullToRefresh.ets
+        target=incident)
+      - search_project_text(query=backstage/xes/change/v1/adjust/course/list
+        target=incident)
+      - read_project_file(relative_path=XesCourseCenter/src/main/ets/courseAdjustment/Model/CourseAdjustmentModel.ets
+        target=incident)
+      - read_project_file(relative_path=XesCommonUI/src/main/ets/components/CustomRefreshSource.ets
+        target=incident)
+- id: case-20261209-2956fcb6fe
+  question: |-
+    raz绘本无法提交并提示积分加失败的问题
+    描述
+    学员编号：245010475743
+
+    家长问题：raz绘本aa级black怎么读绘本没法提交，总说加积分失败
+
+    课程ID:010-PV2zd8wE6z4DzuQt8PnvsU
+
+    第八讲
+
+    设备：iphone17promax
+
+    录音上传成功但是奖励回传失败导致提交不了积分结算不了，清理过缓存也删除app重新下载过都不行
+
+    bug原因
+    解决方案描述
+    测试解决方案
+    附件
+    历史记录  
+    2026-12-08 20:23:20, 由 陈明弟 编辑。 
+    @培优问题排查助手
+  expected_scope:
+    platform: ios
+    version: 7.106.0
+  gold:
+    verdict: 已定位
+    root_cause: >-
+      判定：已定位
+
+
+      **【给支持老师】**该问题归属服务端（积分发放链路），请同步服务端研发同学跟进。
+
+
+      **【问题原因】**
+
+      - 现象：学员在 iOS 端 RAZ 绘本（aa 级 Black，课程 ID 010-PV2zd8wE6z4DzuQt8PnvsU
+      第八讲）跟读环节，录音上传成功，但提交时提示「加积分失败」，绘本无法完成、积分不结算；清缓存、重装均无效。
+
+      - 直接原因：服务端为该学员这本书的 speak
+      加分生成的幂等标识在首次调用积分接口时读超时、无返回，标识被积分平台占用，此后同一标识的每次调用都返回「请求重复」，RAZ
+      服务据此判定加分失败并回滚整段事务，前端因此收到 HTTP 200
+      但业务失败（res-error）。需研发将「请求重复」按幂等成功处理，或让加分失败不阻断答题记录落库、为标识加轮次；仅改客户端无效。
+
+
+      ```
+
+      points-api-inner.speiyou.com/pointsOp/batch
+
+      外层：HTTP 200，code=000000
+
+      本笔业务码：PT110004-请求重复
+
+      requestId=275d0ef89b571044da9fb8a9489a819d（uid+绘本ID+speak 的 md5，永远不变）
+
+      首次调用 12-07 21:36:33，积分接口 3015ms 读超时、无返回；此后同标识仅回 PT110004
+
+      库内结果：该学员本书跟读答题记录 0 条，绘本完成明细中跟读星星、跟读积分均为 0
+
+      ```
+
+
+      - 影响范围：该学员这本书的 speak 环节持续失败，重置客户端无法恢复；同书其他学员 12-02 至今提交 57
+      次、无加分失败，即本书仅此学员受影响；但「请求重复」整体非个例，同期另有十余名学员命中，属可复现的通用缺陷。
+
+
+      **【补充信息】**
+
+      学员ID：245010475743（uid 19266137）
+
+      故障时间：2026-12-08 20:06 前后（该标识首次超时为 12-07 21:36:33）
+
+      其他备注：恢复提交需在积分平台侧处理该 requestId（重置或改用新标识补发）后重试，处理前无法保证成功；该 5
+      分在积分平台是否已真正入账，当前日志范围查不到，需积分平台侧核验。
+    key_facts: []
+    trace:
+      - 【第 1 轮】
+      - load_skill(name=lookup-learner-profile)
+      - load_skill(name=query-platform-logs)
+      - lookup_learner
+      - search_both_logs(query=19266137)
+      - cloud_search(query=加积分失败 and 19266137)
+      - prepare_h5_source
+      - search_project_text(query=加积分失败)
+      - search_project_text(query=speak-answer)
+      - search_project_text(query=加积分失败)
+      - read_project_file(relative_path=h5/english_book/project/english-book-library/src/api/XesNetworkUtils.ts)
+      - search_project_text(query=加分失败)
+      - search_project_text(query=commitSpeakAnswer)
+      - search_project_text(query=speakSubmitModule)
+      - read_project_file(relative_path=h5/english_book/project/english-book-library/src/utils/xesLoggerSdkConfig.ts)
+      - read_project_file(relative_path=h5/english_book/project/english-book-library/src/utils/speakSubmit.ts)
+      - search_project_text(query=加积分)
+      - search_project_text(query=addPoint)
+      - read_project_file(relative_path=h5/english_book/project/english-book-library/src/composables/useTaskRouter.ts)
+      - read_project_file(relative_path=h5/english_book/project/english-book-library/src/composables/useTaskRouter.ts)
+      - search_project_text(query=linkType)
+      - search_project_text(query=commitSpeakAnswer()
+      - read_project_file(relative_path=h5/english_book/project/english-book-library/src/apis/task/model.ts)
+      - search_project_text(query=speakAnswer)
+      - search_project_text(query=SpeakAnswer)
+      - read_project_file(relative_path=h5/english_book/project/english-book-library/src/apis/task/index.ts)
+      - read_project_file(relative_path=h5/english_book/project/english-book-library/src/utils/speakSubmit.ts)
+      - search_project_text(query=postSpeakAnswer)
+      - search_project_text(query=gres)
+      - search_project_text(query=pointSuccess)
+      - read_project_file(relative_path=components/CloudLearning_GameTask/CloudLearning_GameTask/XCLGameTask/ViewModel/XCLGameTaskViewModel.m)
+      - 【第 2 轮】
+      - request_compass_followup
+      - 【第 3 轮】
+      - search_project_text(query=speak-answer)
+      - search_project_text(query=requestId)
+      - read_project_file(relative_path=h5/english_book/project/english-book-library/src/apis/task/api.ts)
+      - search_project_text(query=res-error)
+      - read_project_file(relative_path=h5/english_book/packages/http/axios.ts)
+      - search_project_text(query=SpeakAnswer)
+      - read_project_file(relative_path=h5/english_book/project/english-book-library/src/utils/speakSubmit.ts)
+      - search_project_text(query=postSpeakAnswer)
+      - read_project_file(relative_path=h5/english_book/project/english-book-library/src/apis/task/index.ts)
+      - search_project_text(query=SpeakAnswerParams)
+      - search_project_text(query=interface SpeakAnswerParams)
+      - read_project_file(relative_path=h5/english_book/project/english-book-library/src/apis/task/model.ts
+        target=incident)
+      - search_project_text(query=加积分失败 target=incident)
+      - search_project_text(query=postSpeakAnswer( target=incident)
+      - search_project_text(query=speakTime target=incident)
+      - search_project_text(query=speakTime target=incident)
+      - search_project_text(query=postSpeakAnswer target=incident)
+      - 【第 4 轮】
