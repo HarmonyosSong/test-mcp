@@ -64,6 +64,42 @@ async function setup(overrides: {
   return { dir, manager, spawn, kills };
 }
 
+/**
+ * 轮询等待条件成立：小间隔（10ms）检查，带上限超时（2s），超时才失败。
+ * 替代固定短 sleep——高负载下异步落盘/事件处理可超过任何固定等待，曾三次造成全套抖动。
+ * stableTicks：条件须连续成立的轮数（负向断言「终态不被覆盖」用，任一轮被破坏立即重新计数，
+ * 持续观察窗口内出现覆盖即超时失败）。
+ */
+async function waitFor(
+  condition: () => boolean | Promise<boolean>,
+  options: { timeoutMs?: number; intervalMs?: number; stableTicks?: number } = {},
+): Promise<void> {
+  const { timeoutMs = 2000, intervalMs = 10, stableTicks = 1 } = options;
+  const deadline = Date.now() + timeoutMs;
+  let stable = 0;
+  for (;;) {
+    if (await condition()) {
+      stable += 1;
+      if (stable >= stableTicks) return;
+    } else {
+      stable = 0;
+    }
+    if (Date.now() >= deadline) {
+      throw new Error(`轮询等待 ${timeoutMs}ms 超时（条件未连续 ${stableTicks} 轮成立）`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  }
+}
+
+/** 读 runs.json（尚未落盘/瞬时损坏 → 空数组，轮询继续）。 */
+async function readRuns(path: string): Promise<Array<{ id: string; status: string }>> {
+  try {
+    return JSON.parse(await readFile(path, 'utf8')) as Array<{ id: string; status: string }>;
+  } catch {
+    return [];
+  }
+}
+
 test('start→running，互斥冲突 409 语义；子进程 exit 0 → done 且 runs.json 落盘', async () => {
   const { dir, manager, spawn } = await setup();
   try {
@@ -81,12 +117,14 @@ test('start→running，互斥冲突 409 语义；子进程 exit 0 → done 且 
     await assert.rejects(() => manager.start({ dataset: 'datasets', caseId: null, repeat: 10 }), /在跑/);
 
     spawn.children[0]!.emit('exit', 0);
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // 轮询等内存终态与 runs.json 落盘双双就绪（exit 钩子是异步链，固定短等待高负载下会超时）
+    await waitFor(() => manager.get(run.id)?.status === 'done');
+    await waitFor(async () => (await readRuns(manager.runsFilePath)).some((item) => item.id === run.id && item.status === 'done'));
     const after = manager.get(run.id);
     assert.equal(after?.status, 'done');
     assert.ok(after?.ended_at);
 
-    const persisted = JSON.parse(await readFile(manager.runsFilePath, 'utf8')) as Array<{ id: string; status: string }>;
+    const persisted = await readRuns(manager.runsFilePath);
     assert.deepEqual(persisted.map((item) => [item.id, item.status]), [[run.id, 'done']]);
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -100,9 +138,12 @@ test('cancel：杀进程组、状态 cancelled、互斥释放可再起', async (
     const cancelled = manager.cancel(run.id);
     assert.equal(cancelled.status, 'cancelled');
     assert.deepEqual(kills, [-4321]);
-    // exit 事件迟到也不改 cancelled 终态
+    // exit 事件迟到也不改 cancelled 终态：等 cancel 落盘就绪后持续观察终态不被覆盖
     spawn.children[0]!.emit('exit', null, 'SIGTERM');
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await waitFor(async () => {
+      if (manager.get(run.id)?.status !== 'cancelled') return false;
+      return (await readRuns(manager.runsFilePath)).some((item) => item.id === run.id && item.status === 'cancelled');
+    }, { stableTicks: 5 });
     assert.equal(manager.get(run.id)?.status, 'cancelled');
     // 互斥已释放
     const next = await manager.start({ dataset: 'datasets', caseId: null, repeat: 1 });
@@ -147,7 +188,8 @@ test('子进程 exit 非 0 → failed，error 带日志尾', async () => {
     spawn.children[0]!.stdout.emit('data', Buffer.from('promptfoo: some progress\n'));
     spawn.children[0]!.stderr.emit('data', Buffer.from('judge 端点不可达\n'));
     spawn.children[0]!.emit('exit', 2);
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // 轮询等 failed 终态（error/log_tail 与终态同批写入，终态就绪即可断言）
+    await waitFor(() => manager.get(run.id)?.status === 'failed');
     const after = manager.get(run.id);
     assert.equal(after?.status, 'failed');
     assert.match(after?.error ?? '', /judge 端点不可达/);
@@ -177,7 +219,7 @@ test('promptfoo 退出码 100（断言未过）+ 报告已产出 → done（断�
     await mkdir(join(dir, 'reports'), { recursive: true });
     await writeFile(join(dir, run.report_path!), '{"results":{"results":[]}}');
     spawn.children[0]!.emit('exit', 100);
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await waitFor(() => manager.get(run.id)?.status === 'done');
     const after = manager.get(run.id);
     assert.equal(after?.status, 'done');
     assert.equal(after?.error, null);
@@ -196,7 +238,11 @@ test('finalize 读报告期间 cancel 到达：终态保持 cancelled 不被 don
     spawn.children[0]!.emit('exit', 0);
     // finalize 在 await 处挂起，cancel 同步落 cancelled 终态
     manager.cancel(run.id);
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // 等 cancel 落盘就绪后持续观察：finalize 恢复后终态保持 cancelled 不被 done 覆盖
+    await waitFor(async () => {
+      if (manager.get(run.id)?.status !== 'cancelled') return false;
+      return (await readRuns(manager.runsFilePath)).some((item) => item.id === run.id && item.status === 'cancelled');
+    }, { stableTicks: 5 });
     assert.equal(manager.get(run.id)?.status, 'cancelled');
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -205,7 +251,7 @@ test('finalize 读报告期间 cancel 到达：终态保持 cancelled 不被 don
 
 test('defaultKill 收负 pid 杀整个进程组（孙进程不留孤儿）', async (t) => {
   // 真进程组验证生产默认实现（测试套件其余路径全走注入 killFn，覆盖不到它）
-  const { spawn: realSpawn } = await import('node:child_process');
+  const { spawn: realSpawn, spawnSync } = await import('node:child_process');
   const { defaultKill } = await import('../src/eval-lab/run-manager.js');
   const child = realSpawn('sh', ['-c', 'sleep 60 & wait'], { detached: true, stdio: 'ignore' });
   const pid = child.pid;
@@ -221,16 +267,18 @@ test('defaultKill 收负 pid 杀整个进程组（孙进程不留孤儿）', asy
       return false;
     }
   };
+  // 孙进程是否已起（ps 查 ppid，macOS/Linux 通用）：固定 300ms 等待高负载下不可靠，
+  // 孙进程未起就杀组会空过「杀孙进程」的验证点，必须轮询确认它真的在跑。
+  const grandchildAlive = () => {
+    const result = spawnSync('ps', ['-A', '-o', 'ppid='], { encoding: 'utf8' });
+    return (result.stdout ?? '').split('\n').some((line) => line.trim() === String(pid));
+  };
   try {
-    await new Promise((resolve) => setTimeout(resolve, 300)); // 等孙进程 sleep 起来
+    await waitFor(grandchildAlive); // 等孙进程 sleep 起来
     assert.equal(groupAlive(), true);
     defaultKill(-pid);
-    let alive = true;
-    for (let i = 0; i < 30 && alive; i += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      alive = groupAlive();
-    }
-    assert.equal(alive, false, '杀进程组后孙进程仍在（只杀掉了 sh 包装进程）');
+    await waitFor(() => !groupAlive());
+    assert.equal(groupAlive(), false, '杀进程组后孙进程仍在（只杀掉了 sh 包装进程）');
   } finally {
     try {
       process.kill(-pid, 'SIGKILL');
@@ -252,7 +300,7 @@ test('spawnEnv 透传：context.env 含 HARMONY_AGENT_RUN_MODE=local，run 记�
     assert.equal(process.env.HARMONY_AGENT_RUN_MODE, parentRunMode);
     // run 管理语义不变：exit 0 → done 落盘
     spawn.children[0]!.emit('exit', 0);
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await waitFor(() => manager.get(run.id)?.status === 'done');
     assert.equal(manager.get(run.id)?.status, 'done');
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -458,10 +506,8 @@ test('cancel 身份守卫：陈旧 running 记录（无 live 子进程）→ kil
       probeFn: () => true,
       readStarttimeFn: () => 999888,
     });
-    // 等 runs.json 异步装载完成（cancel 是同步接口，不 await ready）
-    for (let i = 0; i < 100 && !manager.get('run-stale'); i += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 5));
-    }
+    // 等 runs.json 异步装载完成（cancel 是同步接口，不 await ready）；超时才失败
+    await waitFor(() => manager.get('run-stale') !== null);
     const cancelled = manager.cancel('run-stale');
     assert.deepEqual(kills, [], '无 live entry 说明非本世子进程：PID 可能已被复用，绝不能杀');
     assert.equal(cancelled.status, 'cancelled');
