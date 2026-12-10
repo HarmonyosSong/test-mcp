@@ -88,13 +88,22 @@ npx promptfoo eval -c promptfooconfig.yaml --repeat 10 --no-cache --output repor
 - tools/list 返回**全量 14 个日志工具**（收窄工具面＝改变行为空间，违背难度不变），inputSchema 用 fixture 快照（缺快照的工具宽松 object 兜底）。
 - tools/call 按 **tool + args 键排序稳定 JSON** 精确匹配（匹配前两侧 args 先按 schema 默认值规范化，见下条）：命中 full 条目 → 返回 result_text 原文；未命中/truncated/工具面内未记录条目的工具 → 返回该工具**对真 server 校准到的真实空/元数据响应形状**（身份字段回显调用方自己的 args；不编造结果、不代理真 server）；14 工具面之外的工具报未知工具错误。
 - **miss 语义（A 方案已知代价，用户拍板的难度口径）**：查询措辞偏离原会话（时间窗/关键词/size 等任一参数不同）即 miss 查空——题目可能因此「查不到而不可解」，这不是管线 bug。每遍 metadata `log_fixtures: {hits, misses, entries}` 显式暴露回放覆盖率；**miss 高的遍先核对查询措辞是否偏离原路径**（gold.trace 可给原查询参考）。
-- **args 默认值规范化（2026-12-10 用户批准设计变更，弥合跨模型参数形态差异）**：精确匹配键含 args 全部键值。若评测模型与源会话模型不同，参数填充风格可能不同——实测源会话模型（deepseek-flash）发稀疏 args（只带显式参数），而评测模型（deepseek-v4.1-flash）把 schema 默认值全部显式写进 args（`env="prod"`/`page=1`/`keyword=null`/`max_services=10` 等），语义一致的查询也因多出默认参数键而 miss（T6 验收 hits 全 0 的主因；mock 与 MCP 客户端层均不填默认值，差异来自模型生成层）。**现在匹配前两侧 args 按 fixture.tool_schemas 的 default 规范化**（`normalizeArgsWithDefaults`）：缺失键补属性 schema 声明的 default（已存在的嵌套对象值递归补齐；缺失的嵌套对象键不按子级 default 凭空合成——传不传是真实语义差异）；**显式值（含显式 null）一律不被 default 覆盖**；显式非默认值规范化后仍不同键 → 照样 miss（仍是 A 方案：只回放原会话查过的，不引入新数据）；无 schema 快照的工具原样匹配（向后兼容）。捕获端去重键同口径；**fixture 条目存储的 args 保持原样**（审计）。
+- **args 默认值规范化（2026-12-10 用户批准设计变更，弥合跨模型参数形态差异）**：精确匹配键含 args 全部键值。若评测模型与源会话模型不同，参数填充风格可能不同——实测源会话模型（deepseek-flash）发稀疏 args（只带显式参数），而评测模型（deepseek-v4.1-flash）把 schema 默认值全部显式写进 args（`env="prod"`/`page=1`/`keyword=null`/`max_services=10` 等），语义一致的查询也因多出默认参数键而 miss（T6 验收 hits 全 0 的主因；mock 与 MCP 客户端层均不填默认值，差异来自模型生成层）。**现在匹配前两侧 args 按 fixture.tool_schemas 的 default 规范化**（`normalizeArgsWithDefaults`）：缺失键补属性 schema 声明的 default（已存在的嵌套对象值递归补齐；补齐的顶层 default 本身为对象且有嵌套 properties 时同样递归补子级 default；缺失的嵌套对象键不按子级 default 凭空合成——传不传是真实语义差异）；**显式值（含显式 null）一律不被 default 覆盖**；显式非默认值规范化后仍不同键 → 照样 miss（仍是 A 方案：只回放原会话查过的，不引入新数据）；无 schema 快照的工具原样匹配（向后兼容）。捕获端去重键同口径；mock 索引遇规范化后同键的多条条目（T7 前捕获的旧 fixture 可能存在）合并策略镜像捕获去重——**full 优先替换 truncated，其余保持首条**；**fixture 条目存储的 args 保持原样**（审计）。
 
 ### 验收记录（2026-12-10）
 
 - **捕获**（badcase-20261126-87363f9a0e ← conv-87363f9a0e）：**21 full / 0 truncated / 0 dropped**；14 个工具 inputSchema 快照齐全；offload 3 条超大结果（cloud_search 11865 字符、search_both_logs 15213/15132 字符）与 fixture 对应条目逐字节一致。产物 `eval/datasets/fixtures/badcase-20261126-87363f9a0e.json`（约 182 KB）。
 - **×10 回放**：4 遍网关抖动（run_completed=false，按口径剔除）；6 完成遍成功 **0/6**（基线嵌入证据版 1/10），judge 全 skipped（规则门槛挂）故幻觉率无测量，**hits 全 0**、misses 2–8（合计 29）。hits=0 主因是**跨模型参数形态差异**（见上「args 默认值规范化」；本验收跑在规范化引入之前，干净重跑见后续验收）：当前评测模型 deepseek-v4.1-flash 显式填全 schema 默认值，源会话模型 deepseek-flash 发稀疏 args，语义一致查询也被默认参数键击穿；叠加措辞偏离。探针验证 mock 与 MCP 客户端层不填默认值（稀疏 args 精确命中）、基线真 log-mcp trace 同样带满默认参数——管线忠实，差异在模型生成层。**成功率对比被环境混淆**：6 完成遍 prepare_source 全报 `snapshot_conflict`（worktree 与主树共享 .data、快照身份不一致）→ 6/6 未绑定 → 规则门槛在 scope 处即挂，故 0/6 主要由环境绑定失败驱动，**不构成 fixture 致成功率下降的干净证据**；hits=0 根因独立于绑定成立。
 - **无 fixture 回归**（three_0001 ×1）：**`log_fixtures=null` ✓**（核心断言，无 fixture 不起 mock、logMcpUrl 不动）；run_completed=true，走正常无 fixture 路径（code_index→prepare_source→云日志→consult_compass）。该遍亦因 snapshot_conflict 未绑定、判证据不足（环境问题，非 fixture 回归；历史 three_0001 ×10 本有 4/10 未绑定）。无 fixture 代码路径零变化。
+
+### 规范化后干净验收（2026-12-10，Task 8）
+
+- **环境前提与两处环境问题的如实记录**：主树 8000 runtime 已停（用户批准）。① T6 的 `snapshot_conflict` 根因**不是进程争用而是词典路径身份**——快照 metadata 的 `workspace_path` 存主树绝对路径，worktree 的 `.data` 是软链而 `path.resolve` 不解析软链，两侧词典路径不同 → `assertSnapshotIdentity` 必冲突（停进程不清盘上已存路径；未修复的中间跑 7/10 遍仍冲突）。环境准备：`HARMONY_MASTRA_SNAPSHOT_DIR` 显式指主树 workspaces 绝对路径（物理同一共享目录，非口径变更），harmony 7.106.0 快照身份逐字段验证一致。② promptfoo 进程内首条网关连接稳定撞 undici 10s connect timeout（同时刻 plain node 探针正常），4 次标准跑全在 preflight 挂；改用**预热探针壳**（callApi 前先发与 preflight 同形的 1-token 探针带重试，预热连接池后 preflight 复用即过；诊断/判定/指标管线零改动，壳留档 SDD 目录）。
+- **重捕**（新口径）：21 full / 0 truncated / 0 dropped，除 `captured_at` 外与 T6 产物逐字节一致（真 schema 无对象 default、无规范化同键条目，两条 Minor 修复对该 fixture 内容零影响）。
+- **×10 回放**：**10/10 完成**（无网关抖动剔除）。成功率 **2/10**（基线嵌入证据版 1/10；T6 被快照冲突污染的 0/6 不再可比）；judge ok 7 遍，幻觉率 **6/7**（基线 6/6，仍高，属被测模型本题已知行为）；scope_mismatch **3/10**（基线 4/10）——**snapshot_conflict 0/10**，7 遍调用 prepare_source 全部成功绑定 harmony/7.106.0，3 未绑定遍均为 agent 未调用 prepare_source 的纯模型行为方差。
+- **hits/misses**：hits 分布 [2,2,2,0,0,1,1,2,2,2] 合计 **14**（8/10 遍 >0；T6 规范化前全 0）——默认值规范化消除了跨模型默认参数键的系统性 miss。misses 合计 55（0–13/遍）；用 fixture 规范化索引对 trace 逐调用重算归因，与 metadata 计数 **10/10 遍一致**，miss 全部为措辞/参数偏离（时间窗 `3d`/错年 2025/分隔符 `~`、关键词 futurePay/doTrade、size、serviceId 等）——A 方案已知代价，非管线 bug。
+- **成功遍路径**：遍1（hits=2）日志证据+源码绑定；遍4（hits=0）3 次日志 miss 后转源码分析定位根因——成功不依赖日志命中，源码路径可承载（遍5 hits=0 misses=0 直接源码分析，judge ok 但 success=false）。
+- **结论**：fixture 回放+规范化管线按设计工作，成功率对比不再被快照冲突混淆（2/10 vs 1/10，样本小不作强结论）；判定/指标口径未动。产物 `eval/reports/rerun-fixture-normalized.json`（gitignore）。
 
 ## 已知限制（v1）
 
