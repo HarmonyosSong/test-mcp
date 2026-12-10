@@ -35,7 +35,7 @@
 | `eval/` 源码 | 评测管线（`src/generate-tests.ts`、`promptfoo-provider.mjs/.ts`、`promptfooconfig.yaml`、断言 js）随镜像 |
 | `eval/node_modules` | 含 devDependencies 全量安装（promptfoo/tsx 在 devDependencies，勿用 `--omit=dev`）；线上 run 由 runtime spawn 子进程跑同一 CLI 管线 |
 | 卷化软链 | 镜像内 `eval/datasets` 与 `eval/reports` 软链到数据根卷（如 `/data/troubleshoot-odyssey/eval/datasets`、`/data/troubleshoot-odyssey/eval/reports`，实际路径以平台挂卷为准）。评测管线路径锚定代码位置，**不要用配置覆盖 evalDir/datasetsDir**（会分裂单副本）。题库、`reports/runs.json`、`reports/<runId>.json` 全部落卷，容器重建不丢 |
-| 题库播种层目录 | 镜像内置一份题库 YAML 播种层（如 `eval/datasets-seed/`），供持久卷为空时恢复。**配置 `HARMONY_AGENT_EVAL_SEED_DIR` 指向镜像播种层**（生产入口 app.ts 已接线，经 `createEvalLabModule` 的 `seedDir` 选项生效）：空卷首启自动播种，**仅空目录（含不存在）触发**，非空一律不动；只拷顶层 `.yaml/.yml`。见 §2.3 确认项 |
+| 题库播种层目录 | 镜像内置一份题库 YAML 播种层（如 `eval/datasets-seed/`），供持久卷为空时恢复。**配置 `HARMONY_AGENT_EVAL_SEED_DIR` 指向镜像播种层**（生产入口 app.ts 已接线，经 `createEvalLabModule` 的 `seedDir` 选项生效）：空卷首启自动播种，**仅空目录（含不存在）触发**，非空一律不动；只拷顶层 `.yaml/.yml`（`fixtures/` 不在播种范围，见 §5.6）。见 §2.3 确认项 |
 | mcp_server 运行环境 | 确认镜像含 uv/Python（知识 MCP 依赖；评测 preflight 会检查 `mcp_server` 与知识库目录在位） |
 
 ### 2.2 生产 `.env-prd` 追加项
@@ -81,6 +81,8 @@ HARMONY_AGENT_EVAL_SEED_DIR=<镜像播种层绝对路径>
 | `POST /runs` / `GET /runs` / `GET /runs/<id>` / `POST /runs/<id>/cancel` | 触发 / 列表 / 详情（含报告）/ 取消 |
 | `GET /badcases` | badcase 清单（question 为 500 字符展示截断值） |
 | `GET /badcases/<conversationId>` | badcase 详情：全文题干（不截断）+ 完整 trace |
+| `POST /datasets/<file>/cases/<id>/capture-log-fixtures` | 捕获源会话日志工具观测为 fixture（body `{conversation_id}`；题须在题库，草稿/过期题也算）；返回 full/truncated/dropped 计数。见 §5.6 |
+| `GET /datasets/<file>/cases/<id>/log-fixtures` | fixture 摘要（full/truncated/dropped 计数 + captured_at）；无 fixture 文件 → `fixtures: null` |
 
 鉴权行为（`runtime/src/auth/middleware.ts` requireIdentity）：
 
@@ -160,7 +162,7 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json
 }
 ```
 
-### 5.3 工具清单（12 个）
+### 5.3 工具清单（13 个）
 
 | 工具 | 用途 |
 | --- | --- |
@@ -174,8 +176,9 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json
 | `report_get` | 取 run 报告（aggregate 聚合 + attempts 逐遍明细） |
 | `badcases_list` | 线上 badcase 清单（feedback_at 倒序；question 为 500 展示截断值） |
 | `badcase_fetch` | 单个 badcase 详情：全文题干 + 完整 trace（导入建题必须走此工具，勿用清单截断值） |
-| `sync_pull` | 全量拉线上题库写本地 YAML 镜像（targetDir 必填，如 `eval/datasets`） |
+| `sync_pull` | 全量拉线上题库写本地 YAML 镜像（targetDir 必填，如 `eval/datasets`）；**不含 fixtures**，见 §5.6 |
 | `badcase_auto_draft` | 自动草稿：水位对比 → 新 badcase 建占位草稿题（watermarkFile 必填；file 缺省 `badcases.yaml`） |
+| `capture_log_fixtures` | 手动补捕日志 fixture（file/case_id/conversation_id 必填）：线上观测 → `eval/datasets/fixtures/<case-id>.json`；建题自动捕获失败时的兜底 |
 
 ### 5.4 sync_pull 与本地 CLI 评测 / git 审计
 
@@ -200,6 +203,16 @@ sync_pull(targetDir=eval/datasets)
   - **永久失败（HTTP 400 校验类毒丸，如空题干）**：逐条隔离记入返回的 `skipped_permanent`，水位越过该条继续后续——不会卡死水位阻塞后续 badcase。
   - **瞬时失败（网络/409/5xx）**：停止且水位不动，下次重试语义。
 
+### 5.6 日志 fixture 随题库走（2026-12-10）
+
+日志 fixture 精确回放（用法与 miss 语义见 [`eval/README.md`](../eval/README.md)「日志 fixture 精确回放」节）的存储与同步口径：
+
+- **线上捕获落卷**：fixture 写 `eval/datasets/fixtures/<case-id>.json`。生产 `eval/datasets` 整体软链到持久卷（§2.1），fixtures 子目录随之落卷——线上「badcase 导入 / 存为评测题」自动捕获与 MCP `capture_log_fixtures` 手动补捕都写卷，容器重建不丢；线上 run 直接读卷回放，无需额外配置。
+- **播种不含 fixtures**：空卷播种只拷播种层顶层 `.yaml/.yml`（§2.1），`fixtures/` 不在播种范围。卷重建后题库可自动恢复，但 fixture 题会退回「无 fixture」行为（照旧打真 log-mcp，日志已过期的题将查空）——需从 git 审计导出恢复 `eval/datasets/fixtures/`。
+- **sync_pull 不含 fixtures**：语义镜像只重序列化题库 YAML，**不拉 fixture 文件**。本地 CLI 评测要回放 fixture 题，须另行同步 `eval/datasets/fixtures/` 目录（git 审计导出或手动拷贝）；缺文件时该题按无 fixture 跑，不报错。此为当前已知边界（§7），如需随 sync_pull 自动拉取可后续加 fixtures 同步端点。
+- **git 审计包含 fixtures**：本地 agent 对镜像目录做审计 commit 时，`eval/datasets/fixtures/*.json` 一并纳入（`git add eval/datasets` 天然覆盖）；fixture 文件含源会话日志原文，体积可观（单题可达数百 KB），属预期。
+- **捕获依赖线上观测**：捕获端点读生产会话的 trace/offload 数据（数据根卷），并要求生产 log-mcp 在线抓 inputSchema 快照；观测目录不存在报 404、schema 抓取失败报 500（不静默降级）。
+
 ## 6. 验收清单（照设计 §7 分期展开）
 
 ### P1 单副本通道（卷化 + 服务令牌 + 乐观锁）
@@ -223,7 +236,7 @@ sync_pull(targetDir=eval/datasets)
 
 ### P3 eval-mcp + 闭环
 
-1. 本地配 §5.1 两变量 + mcp.json；Claude Code 中可见 12 个工具。
+1. 本地配 §5.1 两变量 + mcp.json；Claude Code 中可见 13 个工具。
 2. 一条链路跑通：`badcases_list` 列线上 badcase → `badcase_fetch` 取详情 → 导入建题（`cases_upsert`，gold 人工确认）→ `run_start` 评测 → `report_get` 查报告。
 3. `sync_pull(targetDir=eval/datasets)` → 本地 `make agent-eval` 跑通（镜像只含参评题）。
 4. 审计留痕：本地 agent 对镜像目录 git commit，历史可追溯。
@@ -238,4 +251,5 @@ sync_pull(targetDir=eval/datasets)
 - **改题 id 不支持**：带 if_match 的 `cases_upsert` 用 `case.id` 拼 PUT 路径 `/cases/<id>`——body 里换新 id 会请求到不存在的新 id（404），并不会重命名原题；改 id 需删旧建新（`cases_delete` + 无锁 POST）。
 - **autoDraft 批内 id 碰撞**：同批两条 badcase 推导出相同题 id（同会话同日多次反馈）时，首跑第一条 POST 成功、第二条显式 409 停止（水位不动）；重试批靠已建 id 去重跳过第二条。概率极低，语义为「重试收敛」而非丢数据。
 - **配额共用**：评测与生产流量共用模型网关配额；单 run 互斥沿用，长 run 期间 GC 推迟带来快照配额压力（已拍板接受）。
+- **fixture 不随 sync_pull/播种走**（2026-12-10）：`sync_pull` 只镜像题库 YAML，播种层只拷顶层 yaml——`eval/datasets/fixtures/` 须靠 git 审计导出或手动拷贝同步（§5.6）；缺 fixture 文件的题按无 fixture 行为跑（打真 log-mcp），不报错。
 - **令牌管理**：不进 git；轮换 = 改生产 env 重启 + 同步更新本地 eval-mcp 配置。
