@@ -27,7 +27,10 @@ export async function loadIosComponentRules(path: string): Promise<IosComponentR
  * （cloudlearning_online_baselib ↔ CloudLearning_Online_BaseLib）。小写化后 strip 尾部 code。
  */
 export function normalizePodName(name: string): string {
-  return name.toLowerCase().replace(/code$/, '');
+  // _HD 是 HD 构建变体后缀：打包记录的 repo 名不带它（CloudLearning_StudyMerge），
+  // Podfile 依赖名带它（CloudLearning_StudyMerge_HD）——不剥离会导致已绑组件匹配
+  // 不上 skipPods，推断链重复 findTag HD 版本号失败、产出假「未挂载」（conv-65023bba4e）。
+  return name.toLowerCase().replace(/_hd$/, '').replace(/code$/, '');
 }
 
 export type IosDependency = {

@@ -147,3 +147,28 @@ test('组件数量受限，取消信号不中途转为成功', async () => {
     await assert.rejects(() => resolveIosComponents({ workspacePath: path, client, gitlabBaseUrl: 'https://git.example.test', rules: RULES, signal: AbortSignal.abort() }), /abort/i);
   });
 });
+
+test('normalizePodName：strip _HD 构建变体后缀（打包记录 repo 名不带 _HD ↔ Podfile 依赖名带 _HD）', () => {
+  assert.equal(normalizePodName('CloudLearning_StudyMerge_HD'), 'cloudlearning_studymerge');
+  assert.equal(normalizePodName('CloudLearning_StudyMerge'), 'cloudlearning_studymerge');
+  // NewHD 无下划线分隔且打包记录中本就缺失（真缺口），不强行剥 hd，避免误伤合法命名
+  assert.equal(normalizePodName('CloudLearning_Online_NewHD'), 'cloudlearning_online_newhd');
+  assert.equal(normalizePodName('cloudlearning_courselearn_hd'), 'cloudlearning_courselearn');
+});
+
+test('skipPods：打包记录 repo 名（无 _HD）可跳过 Podfile 的 _HD 变体依赖，不产误导未挂载文案', async () => {
+  // 复刻 conv-65023bba4e：记录 exactComponents 的 CloudLearning_StudyMerge_HD → repo CloudLearning_StudyMerge，
+  // Podfile 依赖名带 _HD——归一化必须去 _HD 才命中跳过集合，否则推断链拿 HD 独立版本号 findTag 404 产生假「未挂载」。
+  await workspace("pod 'CloudLearning_StudyMerge_HD', '5.0.12'", async (path) => {
+    let requests = 0;
+    const client = new GitLabArchiveClient({ baseUrl: 'https://git.example.test', token: 'fixture', fetchImpl: async () => { requests++; return new Response('', { status: 404 }); } });
+    const result = await resolveIosComponents({
+      workspacePath: path, client, gitlabBaseUrl: 'https://git.example.test', rules: RULES,
+      skipPods: new Set([normalizePodName('CloudLearning_StudyMerge')]),
+    });
+    assert.equal(requests, 0, '已绑定的 _HD 变体不请求 GitLab');
+    const text = result.limitations.join('\n');
+    assert.match(text, /已由分发平台打包记录精确绑定，推断链跳过：CloudLearning_StudyMerge_HD/);
+    assert.equal(/CloudLearning_StudyMerge_HD 未挂载/.test(text), false, '不产误导的 tag 失败文案');
+  });
+});
