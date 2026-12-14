@@ -11,9 +11,13 @@ const VERSION = /^\d+(?:\.\d+)+(?:[-+][A-Za-z0-9_.-]+)?$/;
 const COMMIT = /^[a-f0-9]{40,64}$/;
 const RulesSchema = z.object({ rules: z.array(z.object({
   prefix: z.string().regex(NAME),
-  namespace: z.string().regex(/^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/),
-  suffix: z.string().regex(/^[A-Za-z0-9_-]*$/),
+  namespace: z.string().regex(/^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/).optional(),
+  suffix: z.string().regex(/^[A-Za-z0-9_-]*$/).optional(),
   strip_suffix: z.string().regex(/^[A-Za-z0-9_-]+$/).optional(),
+  /** 精确仓库路径覆盖：Pods 名与仓名不按惯例对应时直接指定（如 CloudLearning_Online_NewHD → CloudLearning_Online）。 */
+  repository: z.string().regex(/^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)+$/).optional(),
+}).refine((rule) => Boolean(rule.repository) || (rule.namespace !== undefined && rule.suffix !== undefined), {
+  message: '规则需提供 repository，或同时提供 namespace 与 suffix',
 })) });
 export type IosComponentRules = z.infer<typeof RulesSchema>['rules'];
 
@@ -158,6 +162,14 @@ async function findPodfiles(root: string, depth = 0): Promise<string[]> {
   return files;
 }
 
+/** 剥离变体后缀：先匹配带下划线写法（_HD），再容忍无下划线写法（CloudLearning_Online_BaseLibHD 的 HD）。 */
+function stripVariantSuffix(name: string, suffix: string | undefined): string {
+  if (!suffix) return name;
+  if (name.endsWith(suffix)) return name.slice(0, -suffix.length);
+  if (suffix.startsWith('_') && name.endsWith(suffix.slice(1))) return name.slice(0, -(suffix.length - 1));
+  return name;
+}
+
 export async function resolveIosComponents(options: {
   workspacePath: string;
   client: GitLabArchiveClient | null;
@@ -188,11 +200,12 @@ export async function resolveIosComponents(options: {
     const rule = options.rules.find((candidate) => dependency.name.startsWith(candidate.prefix));
     if (!dependency.git && !rule) { unmapped.push(dependency.name); continue; }
     try {
-      const name = rule?.strip_suffix && dependency.name.endsWith(rule.strip_suffix)
-        ? dependency.name.slice(0, -rule.strip_suffix.length) : dependency.name;
+      // HD 变体后缀有两种写法（CloudLearning_StudyMerge_HD / CloudLearning_Online_BaseLibHD）：
+      // strip_suffix 带下划线时要同时容忍无下划线形式，否则后一种 Pod 名无法映射到真实仓。
+      const name = stripVariantSuffix(dependency.name, rule?.strip_suffix);
       const repositoryId = dependency.git
         ? gitlabRepository(dependency.git, options.gitlabBaseUrl)
-        : `${rule!.namespace}/${name}${rule!.suffix}`;
+        : (rule!.repository ?? `${rule!.namespace}/${name}${rule!.suffix}`);
       if (dependency.conflict) throw new Error('依赖版本冲突或只有可变分支');
       if (!dependency.version && !dependency.commit && !dependency.tag) throw new Error('只有本地路径或版本约束，缺少固定版本');
       mapped.push({ dependency, repositoryId });

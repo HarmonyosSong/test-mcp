@@ -172,3 +172,32 @@ test('skipPods：打包记录 repo 名（无 _HD）可跳过 Podfile 的 _HD 变
     assert.equal(/CloudLearning_StudyMerge_HD 未挂载/.test(text), false, '不产误导的 tag 失败文案');
   });
 });
+
+test('规则支持 repository 精确仓覆盖：pod 名与仓名不符时直接指定仓库', async () => {
+  // 复刻 CloudLearning_Online_NewHD → 真实仓 peiyou_online_app/CloudLearning_Online（New 是 pod 侧命名）。
+  const rules: IosComponentRules = [
+    { prefix: 'CloudLearning_Online_NewHD', repository: 'peiyou_online_app/CloudLearning_Online' } as never,
+  ];
+  await workspace("pod 'CloudLearning_Online_NewHD', '5.18.5'", async (path) => {
+    let requested = '';
+    const client = new GitLabArchiveClient({ baseUrl: 'https://git.example.test', token: 'fixture', fetchImpl: async (url) => { requested = String(url); return Response.json({ name: '5.18.5', commit: { id: SHA } }); } });
+    const result = await resolveIosComponents({ workspacePath: path, client, gitlabBaseUrl: 'https://git.example.test', rules });
+    assert.equal(result.repositories.length, 1);
+    assert.equal(result.repositories[0]!.repository_id, 'peiyou_online_app/CloudLearning_Online');
+    assert.match(requested, /peiyou_online_app%2FCloudLearning_Online/);
+    assert.equal(/未挂载/.test(result.limitations.join('\n')), false, '精确仓覆盖后不产未挂载文案');
+  });
+});
+
+test('规则支持仅 namespace（Online 家族映射到 peiyou_online_app 命名空间）', async () => {
+  const rules: IosComponentRules = [
+    { prefix: 'CloudLearning_Online_', namespace: 'peiyou_online_app', suffix: '', strip_suffix: '_HD' },
+  ];
+  await workspace("pod 'CloudLearning_Online_BaseLibHD', '5.20.71'", async (path) => {
+    let requested = '';
+    const client = new GitLabArchiveClient({ baseUrl: 'https://git.example.test', token: 'fixture', fetchImpl: async (url) => { requested = String(url); return Response.json({ name: '5.20.71', commit: { id: SHA } }); } });
+    const result = await resolveIosComponents({ workspacePath: path, client, gitlabBaseUrl: 'https://git.example.test', rules });
+    assert.equal(result.repositories[0]!.repository_id, 'peiyou_online_app/CloudLearning_Online_BaseLib');
+    assert.match(requested, /peiyou_online_app%2FCloudLearning_Online_BaseLib/);
+  });
+});
