@@ -6,6 +6,14 @@ import { loadRuntimeConfig } from '../src/config.js';
 
 const PROJECT_ROOT = '/tmp/troubleshoot-odyssey-data-root-test';
 
+test('字符串静态推演须显式启用', () => {
+  assert.equal(loadRuntimeConfig({}).stringFlowEnabled,false);
+  assert.equal(loadRuntimeConfig({HARMONY_AGENT_STRING_FLOW_ENABLED:'true'}).stringFlowEnabled,true);
+  for (const value of ['false','0','yes','']) {
+    assert.equal(loadRuntimeConfig({HARMONY_AGENT_STRING_FLOW_ENABLED:value}).stringFlowEnabled,false);
+  }
+});
+
 test('defaults data paths under projectRoot/.data when DATA_ROOT is unset', () => {
   const config = loadRuntimeConfig({
     HARMONY_MASTRA_PROJECT_ROOT: PROJECT_ROOT,

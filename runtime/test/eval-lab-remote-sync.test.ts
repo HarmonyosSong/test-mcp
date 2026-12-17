@@ -31,13 +31,16 @@ test('syncPullFromRemote：远端覆盖本地同名文件、本地独有保留�
   try {
     await writeFile(join(dir, 'seed.yaml'), '- id: old\n  question: 旧题\n  gold:\n    root_cause: x\n    key_facts: []\n');
     await writeFile(join(dir, 'local-only.yaml'), '- id: local\n  question: 本地实验题\n  gold:\n    root_cause: y\n    key_facts: []\n');
+    await writeFile(join(dir, 'reviewed.yaml'), 'local review');
     const { fetcher, calls } = fakeRemote({
-      '/api/eval-lab/datasets': { status: 200, body: { datasets: [{ file: 'seed.yaml' }, { file: 'extra.yaml' }] } },
+      '/api/eval-lab/datasets': { status: 200, body: { datasets: [{ file: 'seed.yaml' }, { file: 'extra.yaml' }, { file: 'reviewed.yaml' }] } },
       '/api/eval-lab/datasets/seed.yaml/cases': { status: 200, body: { cases: [CASE_A], skipped: [] } },
       '/api/eval-lab/datasets/extra.yaml/cases': { status: 200, body: { cases: [CASE_B], skipped: [] } },
     });
     const result = await syncPullFromRemote({ remoteBaseUrl: 'https://prod.example/xesapp-agent/', token: 'tk', datasetsDir: dir, fetcher });
     assert.deepEqual(result.files, [{ file: 'seed.yaml', case_count: 1 }, { file: 'extra.yaml', case_count: 1 }]);
+    assert.equal(await readFile(join(dir, 'reviewed.yaml'), 'utf8'), 'local review');
+    assert.ok(!calls.some(url => url.endsWith('/reviewed.yaml/cases')));
     const seed = parseYaml(await readFile(join(dir, 'seed.yaml'), 'utf8')) as Array<{ id: string }>;
     assert.deepEqual(seed.map((item) => item.id), ['case-a'], '同名文件被远端覆盖');
     const extra = parseYaml(await readFile(join(dir, 'extra.yaml'), 'utf8')) as Array<{ id: string }>;

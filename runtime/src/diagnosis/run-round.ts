@@ -1,3 +1,8 @@
+import { receiptEvidence } from './followup-evidence.js';
+import { activeTopic } from './active-topic.js';
+import { ObservationRegistry } from './observations.js';
+import { CompassBudget, type FollowupCapacity } from '../orchestration/compass-budget.js';
+import { investigationFor, activeObservationsIn, type Progress } from './investigation.js';
 import { randomUUID } from 'node:crypto';
 
 import type {
@@ -26,7 +31,7 @@ import {
   type ExternalConsultation,
 } from '../orchestration/consultation.js';
 import type { RemoteConclusion } from '../domain/schemas.js';
-import type { BoundSourceContext } from '../capabilities/source-binding.js';
+import { BINDING_FIELDS, resetTopicBinding, pickBindingSnapshot, type BindingSnapshot, type BoundSourceContext } from '../capabilities/source-binding.js';
 import { prepareConversationSource, prepareRoundStartSource } from '../capabilities/prepare-source.js';
 import type { ModelConfiguration } from '../model/configuration.js';
 import type { ProductStore } from '../product/store.js';
@@ -35,7 +40,7 @@ import { redactRecord, redactRecordInPlace, redactSensitiveText } from '../secur
 import { appendDiagnosisOutcome, archiveDiagnosisCase } from '../observability/cases.js';
 import { recordConversationEvent } from '../observability/conversation-span-file-exporter.js';
 import { DiagnosisAgent, type DiagnosisStreamEvent } from './agent.js';
-import { analyzeFollowupWithSource, synthesizeYachFollowupReply } from './followup-analysis.js';
+import { analyzeFollowupWithSource, synthesizeYachFollowupReply, type FollowupAnalysis } from './followup-analysis.js';
 import { createStreamRedactor } from '../security/stream-redaction.js';
 import type { AgentSlotRegistry } from '../orchestration/agent-slot-registry.js';
 
@@ -53,12 +58,15 @@ export interface RunDiagnosisRoundOptions {
   /** Compass A2A 配置完成才挂载 consult_compass 工具（工具可用性即能力边界）。 */
   compassAvailable?: boolean;
   investigationBudget?: InvestigationBudget;
+  followupCapacity?: FollowupCapacity;
   /** 后台协查（request_compass_followup）出结果后回调：知音楼用来主动推送，web 缺省只落库。 */
   onCompassFollowupSettled?: (info: {
     conversation: ConversationRecord;
     message: ChatMessage;
     outcome: CompassFollowupOutcome;
   }) => void | Promise<void>;
+  /** 协查已结束但没有回执可推送（会话被删、重复收尾或写库失败）。 */
+  onCompassFollowupClosed?: () => void;
   /** Bind a read-only source snapshot after logs reveal the real client/version. */
   createConversationSource?: (input: {
     platform: Exclude<ConversationRecord['platform'], null>;
@@ -143,22 +151,7 @@ async function persistTerminalConversation(
   throw lastError;
 }
 
-/** 绑定字段清单：prepare/settle 兜底可写，其余写者不碰；冲突合并按字段判定。 */
-const BINDING_FIELDS = [
-  'workspace_path', 'repository_id', 'repository_name', 'requested_ref', 'resolved_commit',
-  'platform', 'product_line', 'form_factor', 'version', 'build',
-  'source_repositories', 'h5_sources', 'compare_sources', 'source_completeness', 'source_limitations',
-] as const;
-
-type BindingField = (typeof BINDING_FIELDS)[number];
-type BindingSnapshot = Pick<ConversationRecord, BindingField>;
-
-// 导出供测试直接钉住合并语义（写通道回归测试经 saveWithRetry 调用）。
-export function pickBindingSnapshot(conversation: ConversationRecord): BindingSnapshot {
-  const snapshot = {} as Record<BindingField, unknown>;
-  for (const field of BINDING_FIELDS) snapshot[field] = conversation[field];
-  return snapshot as BindingSnapshot;
-}
+export { pickBindingSnapshot };
 
 /** 已终态的 consultation 状态集合：轮次检查点不得覆盖（施加前查状态）。 */
 const TERMINAL_CONSULTATION_STATUSES = new Set(['completed', 'failed', 'expired', 'rejected']);
@@ -224,6 +217,7 @@ export function applyRoundDelta(
   // 绑定字段：只在轮次自身确实变更（与轮首快照不同）时写入，否则保留最新值
   // （settle 兜底绑定等非轮次写者的增量不被抹掉）。
   const merged: ConversationRecord = {
+    // 标题由轮初自动命名和 PATCH 管理，后续检查点沿用 latest.title。
     ...latest,
     messages,
     consultations,
@@ -232,7 +226,6 @@ export function applyRoundDelta(
     // 轮次独占整字段。
     messages_state: current.messages_state,
     evidence_state: current.evidence_state,
-    title: current.title,
     updated_at: current.updated_at,
   };
   for (const field of BINDING_FIELDS) {
@@ -332,7 +325,9 @@ function scheduleCompassFollowupSettle(input: {
     question: string;
     /** 发起协查那一轮的 assistant 消息 id：锚定「客户端侧初步判定」。 */
     preliminaryMessageId?: string;
-  }) => Promise<{ text: string; inputTokens: number | null; outputTokens: number | null } | null>;
+    onGap: (gap: string) => void;
+    onUsage: (usage: Pick<FollowupAnalysis, 'inputTokens' | 'outputTokens'>) => void;
+  }) => Promise<FollowupAnalysis | null>;
   /** 知音楼渠道：把初步判定+协查结论+客户端分析综合成模板 v2 终稿；null 回退拼装文案。 */
   synthesizeYachReply?: (info: {
     conversation: ConversationRecord;
@@ -340,14 +335,20 @@ function scheduleCompassFollowupSettle(input: {
     analysis: string | null;
     question: string;
     preliminaryMessageId?: string;
-  }) => Promise<{ text: string; inputTokens: number | null; outputTokens: number | null } | null>;
+    onUsage: (usage: Pick<FollowupAnalysis, 'inputTokens' | 'outputTokens'>) => void;
+  }) => Promise<FollowupAnalysis | null>;
 }): void {
   const handle = input.followupState.handle;
   if (!handle) return;
   const settle = async () => {
     const outcome = await handle.promise;
-    // 重新拉取会话：协查等待期间用户可能已开始下一轮，不能用旧对象覆盖。
     const conversation = await input.store.getConversation(input.conversationId);
+    const consultation = conversation.consultations.find((item) => item.id === handle.consultationId);
+    if (consultation?.status !== 'sent') return;
+    // 最新记录只用于读取原轮终稿及校验状态。分析和兜底绑定都限定在发起时的源码与历史。
+    const anchor = conversation.messages.findIndex((message) => message.id === consultation.message_id);
+    conversation.messages = anchor < 0 ? [] : conversation.messages.slice(0, anchor + 1);
+    Object.assign(conversation, handle.binding, { model_override: handle.modelOverride });
     // 时间线事件：协查发起与回执（等待期间主轮 trace 早已封盘，只能靠事件通道看见这段）。
     // 两条顺序落盘，保证 events.jsonl 文件顺序即发生顺序。
     await emitFollowupEventOrdered(conversation.id, conversation.created_at, {
@@ -369,8 +370,7 @@ function scheduleCompassFollowupSettle(input: {
         truncated: outcome.truncated,
       },
     });
-    const consultation = conversation.consultations.find((item) => item.id === handle.consultationId);
-    const finding: RemoteConclusion | null = outcome.state === 'completed' && consultation
+    const finding: RemoteConclusion | null = outcome.state === 'completed'
       ? {
         consultation_id: handle.consultationId,
         task_id: outcome.taskId,
@@ -389,28 +389,34 @@ function scheduleCompassFollowupSettle(input: {
     // 协查成功时尝试客户端侧源码交叉分析（纯服务端原因/失败时返回 null，消息保持纯转发）。
     // question/preliminaryMessageId 锚定发起协查那一轮：协查在途期间会话可能已推进，
     // 取会话尾部素材会把本协查的结论嫁接到新问题上（张冠李戴）。
-    const analysis = input.analyzeFollowup
+    const usages: Pick<FollowupAnalysis, 'inputTokens' | 'outputTokens'>[] = [];
+    const gaps: string[] = [];
+    const onUsage = (usage: Pick<FollowupAnalysis, 'inputTokens' | 'outputTokens'>) => usages.push(usage);
+    const usable = anchor >= 0 && !!finding && !!finding.text.trim() && !finding.truncated;
+    const analysis = usable && input.analyzeFollowup
       ? await input.analyzeFollowup({
         conversation,
         outcome,
         question: handle.question,
-        preliminaryMessageId: consultation?.message_id,
-      }).catch(() => null)
+        preliminaryMessageId: consultation.message_id, onUsage, onGap: gap => gaps.push(gap),
+      }).catch(() => {
+        gaps.push('客户端补充分析执行失败，请核实客户端实现。');
+        return null;
+      })
       : null;
     // 知音楼渠道：第二轮改发模板 v2 综合终稿（初步判定+协查结论+分析），失败回退拼装文案。
-    const synthesis = conversation.channel === 'yach_im' && outcome.state === 'completed' && input.synthesizeYachReply
+    const synthesis = conversation.channel === 'yach_im' && usable && input.synthesizeYachReply
       ? await input.synthesizeYachReply({
         conversation,
         outcome,
         analysis: analysis?.text ?? null,
         question: handle.question,
-        preliminaryMessageId: consultation?.message_id,
+        preliminaryMessageId: consultation.message_id, onUsage,
       }).catch(() => null)
       : null;
-    const sumTokens = (
-      a: number | null | undefined,
-      b: number | null | undefined,
-    ): number | null => (a == null && b == null ? null : (a ?? 0) + (b ?? 0));
+    const sumTokens = (key: 'inputTokens' | 'outputTokens') =>
+      usages.length && usages.every(usage => usage[key] != null)
+        ? usages.reduce((sum, usage) => sum + usage[key]!, 0) : null;
     const message: ChatMessage = {
       id: `msg-${randomUUID().replaceAll('-', '').slice(0, 10)}`,
       role: 'assistant',
@@ -419,32 +425,42 @@ function scheduleCompassFollowupSettle(input: {
       status: 'completed',
       error: null,
       report: null,
-      input_tokens: sumTokens(analysis?.inputTokens, synthesis?.inputTokens),
-      output_tokens: sumTokens(analysis?.outputTokens, synthesis?.outputTokens),
+      input_tokens: sumTokens('inputTokens'),
+      output_tokens: sumTokens('outputTokens'),
       // 协查回执消息不记水位：头部快照以主诊断轮消息为准。
       context_tokens: null,      context_cache_read_tokens: null,
       analysis_feedback: null,
       tool_usage: {
         compass_followup: 1,
+        parent_message_id: consultation.message_id,
+        followup_model_rounds: usages.length,
         ...(analysis ? { followup_analysis: 1 } : {}),
         ...(synthesis ? { followup_synthesis: 1 } : {}),
       },
       created_at: new Date().toISOString(),
     };
-    // 分析兜底绑定已写进预读副本：CAS 合并时按「最新值空位才补」施加。
-    const bindingFallback = pickBindingSnapshot(conversation);
+    const parent = conversation.messages[anchor];
+    if (parent) {
+      message.followup_evidence = receiptEvidence(conversation, parent, handle.consultationId, outcome, analysis?.sources, gaps);
+      const remote = message.followup_evidence?.entries.find(entry => entry.kind === 'external');
+      if (remote && conversation.channel === 'web') {
+        message.content = message.content.replace(outcome.text, () => outcome.text + '\n\n协查依据 ' + remote.id);
+      }
+    }
+    // 兜底绑定只允许补回发起协查的原轮，避免将两个版本的字段混合成一个快照。
+    const bindingFallback = !handle.binding.workspace_path && conversation.workspace_path
+      ? pickBindingSnapshot(conversation) : null;
     // CAS 落库：冲突时重读重施加 settle 增量（回执消息/终态/finding），
     // 轮次在途检查点的增量不被整记录覆写丢失。
     const saved = await saveWithRetry(input.store, input.conversationId, (latest) => {
       // consultation：施加前查状态，已终态跳过（可能已被另一 settle 或重启对账落终态）。
       const index = latest.consultations.findIndex((item) => item.id === handle.consultationId);
-      if (index >= 0 && !TERMINAL_CONSULTATION_STATUSES.has(latest.consultations[index]!.status)) {
-        latest.consultations[index] = transitionExternalConsultation(
-          latest.consultations[index] as ExternalConsultation,
-          outcome.state === 'completed' ? 'completed' : 'failed',
-          { taskId: outcome.taskId, contextId: outcome.contextId },
-        );
-      }
+      if (index < 0 || latest.consultations[index]!.status !== 'sent') return latest;
+      latest.consultations[index] = transitionExternalConsultation(
+        latest.consultations[index] as ExternalConsultation,
+        outcome.state === 'completed' ? 'completed' : 'failed',
+        { taskId: outcome.taskId, contextId: outcome.contextId },
+      );
       // finding：按 consultation_id upsert。
       if (finding) {
         const findingIndex = latest.external_findings.findIndex(
@@ -455,33 +471,23 @@ function scheduleCompassFollowupSettle(input: {
       }
       // 回执消息：按 id 查重追加。
       if (!latest.messages.some((item) => item.id === message.id)) latest.messages.push(message);
-      // 绑定字段兜底：新快照值非空（含非空数组）时保留，settle 只补空位。
-      for (const field of BINDING_FIELDS) {
-        if (field === 'compare_sources') {
-          // 多平台槽位按 key 补空（设计②）：只补 latest 缺失的平台 key，已有条目不动。
-          const fallbackMap = bindingFallback.compare_sources;
-          if (fallbackMap) {
-            const currentMap = { ...(latest.compare_sources ?? {}) };
-            for (const [key, value] of Object.entries(fallbackMap)) {
-              const platform = key as 'harmony' | 'android' | 'ios';
-              if (!currentMap[platform] && value) currentMap[platform] = value;
-            }
-            latest.compare_sources = Object.keys(currentMap).length > 0 ? currentMap : null;
-          }
-          continue;
-        }
-        const currentValue = latest[field];
-        const empty = currentValue == null || (Array.isArray(currentValue) && currentValue.length === 0);
-        if (empty && bindingFallback[field] != null) {
-          (latest as Record<string, unknown>)[field] = bindingFallback[field];
-        }
+      if (bindingFallback && anchor >= 0 && latest.messages[anchor]?.id === consultation.message_id
+        && !latest.messages.slice(anchor + 1).some((item) => item.role === 'user')
+        && JSON.stringify(pickBindingSnapshot(latest)) === JSON.stringify(handle.binding)) {
+        Object.assign(latest, bindingFallback);
       }
       return redactConversationForPersistence(latest, input.redact);
     });
+    if (!saved.record.messages.some((item) => item.id === message.id)) return;
     await input.options?.onCompassFollowupSettled?.({ conversation: saved.record, message, outcome });
   };
-  void settle().catch(() => {
+  void settle().catch((error) => {
     // 协查收尾失败不拖累主流程；consultation 停留在 sent，重启后按中断修复。
+    console.warn('[compass] 协查收尾失败', input.conversationId, handle.consultationId,
+      error instanceof Error ? error.name : 'unknown');
+  }).finally(() => {
+    handle.release?.();
+    input.options?.onCompassFollowupClosed?.();
   });
 }
 
@@ -569,6 +575,16 @@ export async function prepareDiagnosisRound(
     for (const field of BINDING_FIELDS) {
       (latest as Record<string, unknown>)[field] = input.conversation[field];
     }
+    const topic = activeTopic(latest.messages);
+    if (topic.switched) {
+      resetTopicBinding(latest, topic.userTexts.at(-1)!);
+      latest.messages_state = [];
+      latest.evidence_state = ObservationRegistry.restore(latest.evidence_state, { topicId: topic.boundaryId }).snapshot();
+    }
+    assistantMessage.investigation = investigationFor({
+      current: latest, original: latest, message: assistantMessage, verdict: null,
+      questionId: userMessage.id, initialIds: new Set(activeObservationsIn(latest.evidence_state).map(entry => entry.id)),
+    });
     return redactConversationForPersistence(latest, redact);
   });
   // saved.record 里的两条自有消息换成原始对象：轮次继续就地改写 assistantMessage，
@@ -584,7 +600,7 @@ export async function prepareDiagnosisRound(
  * 单 loop 诊断轮次（去编排化后的唯一路径，Web 与知音楼 IM 共用）。
  *
  * 不再有 Supervisor/分支/阶段：准入与持久化占位后，一次性 agent.stream，
- * 模型在护栏（RoundGuard：串行/缓存/失败防重试/无进展提醒/软时限）内自主完成
+ * 模型在护栏（RoundGuard：有界并发/缓存/失败防重试/无进展提醒/软时限）内自主完成
  * 知识检索 → 日志观察 → prepare_source 绑定快照 → 读码 → 按需 consult_compass →
  * 含判定锚点的最终回答。最终回答经 FinalAnswerValidator 校验后才放出（agent 内缓冲）。
  */
@@ -601,7 +617,15 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
   // CAS 写通道：每次检查点读-施加-CAS（冲突时重读重施加轮次增量），成功后把合并态
   // 同步回内存对象，后续增量（含 settle 回执）在下一轮检查点继续保留。
   const ownMessages = [prepared.userMessage, prepared.assistantMessage] as const;
+  const initialIds = new Set(activeObservationsIn(conversation.evidence_state).map(entry => entry.id));
+  let progress: Progress | undefined;
+  let gaps: string[] = [];
+  let verdict: NonNullable<ChatMessage['investigation']>['verdict'] = null;
   const saveConversation = async (current: ConversationRecord) => {
+    assistantMessage.investigation = investigationFor({
+      current, original: bindingSnapshot, message: assistantMessage, initialIds, progress, gaps,
+      questionId: prepared.userMessage.id, verdict: assistantMessage.status === 'completed' ? verdict : null,
+    });
     const saved = await saveWithRetry(store, current.id, (latest) =>
       redactConversationForPersistence(
         applyRoundDelta(latest, current, ownMessages, bindingSnapshot),
@@ -714,6 +738,7 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
       });
     }
     if (options.slotRegistry && options.compassAvailable) {
+      const remoteBudget = new CompassBudget(budget.maxRemoteCalls);
       // 知音楼渠道强制「先行结论 + 后台协查」：不挂同步 consult_compass，
       // 模型只能走 request_compass_followup，避免支持老师干等远端数分钟。
       if (conversation.channel !== 'yach_im') {
@@ -725,7 +750,7 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
           capabilityContext,
           saveConversation,
           content,
-          maxCalls: budget.maxRemoteCalls,
+          budget: remoteBudget,
         });
       }
       roundTools.request_compass_followup = createRequestCompassFollowupTool({
@@ -737,6 +762,8 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
         saveConversation,
         content,
         followupState,
+        budget: remoteBudget,
+        capacity: options.followupCapacity,
       });
     }
 
@@ -748,6 +775,12 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
 
     for await (const event of diagnosisAgent.stream({
       conversation,
+      sourceHolder,
+      caseArchiveDir: options.caseArchiveDir,
+      onProgress: (notes, limitations) => {
+        progress = notes && redactRecord(notes, redact);
+        gaps = limitations;
+      },
       content,
       toolsets,
       abortSignal,
@@ -777,6 +810,7 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
         conversation.updated_at = new Date().toISOString();
         await saveConversation(conversation);
       } else if (event.type === 'completed' && !terminal) {
+        verdict = event.verdict ?? null;
         assistantMessage.content = redact(event.text);
         assistantMessage.status = 'completed';
         assistantMessage.report = null;
@@ -855,15 +889,13 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
     conversationId: conversation.id,
     followupState,
     options,
-    analyzeFollowup: async ({ conversation: latest, outcome, question: anchoredQuestion }) => {
-      // 兜底绑源码：分析轮的性命不该捏在主轮手里——主轮没走 prepare_source 时，
-      // 按会话已有上下文（端/版本/历史消息）补绑，让协查结论永远能映射回客户端代码。
-      // 绑定结果随 settle 末尾的 saveConversation 一并落库。
+    analyzeFollowup: async ({ conversation: latest, outcome, question: anchoredQuestion, onUsage, onGap }) => {
+      if (outcome.state !== 'completed') return null;
+      // 仅用原轮提问和发起时的版本兜底，禁止从后续轮次推断版本。
       if (!latest.workspace_path && options.createConversationSource) {
-        const lastUser = [...latest.messages].reverse().find((message) => message.role === 'user');
         await prepareConversationSource(
           latest,
-          lastUser?.content ?? '',
+          content,
           options.createConversationSource,
         ).catch(() => undefined);
         if (latest.workspace_path) {
@@ -885,10 +917,11 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
         outcome,
         question: anchoredQuestion,
         mastra: input.diagnosisAgent.tracingMastra,
+        onUsage, onGap,
         onSkip: (reason) =>
           emitFollowupEvent(latest.id, latest.created_at, {
             kind: 'followup_analysis_skipped',
-            title: '客户端侧源码分析未执行',
+            title: '未追加客户端侧源码分析',
             data: { reason },
           }),
       });
@@ -902,7 +935,7 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
       }
       return analysis;
     },
-    synthesizeYachReply: async ({ conversation: latest, outcome, analysis, question: anchoredQuestion, preliminaryMessageId }) => {
+    synthesizeYachReply: async ({ conversation: latest, outcome, analysis, question: anchoredQuestion, preliminaryMessageId, onUsage }) => {
       const synthesis = await synthesizeYachFollowupReply({
         modelConfiguration: input.modelConfiguration,
         conversation: latest,
@@ -911,6 +944,7 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
         preliminaryMessageId,
         analysis,
         mastra: input.diagnosisAgent.tracingMastra,
+        onUsage,
         onSkip: (reason) =>
           emitFollowupEvent(latest.id, latest.created_at, {
             kind: 'followup_synthesis_fallback',

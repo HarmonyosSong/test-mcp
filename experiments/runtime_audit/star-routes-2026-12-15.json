@@ -1,0 +1,2745 @@
+{
+  "manifest": {
+    "legacy": "7e5b4c1f6360ff30cfc0222f05e325b95f1c8115",
+    "candidate_ts_sha256": "e0af76b2e84a5611add39c2153fbcfe014d8ecfa33ff71759f745aefacdc5383",
+    "dataset_sha256": "4dba3ad91fa34ae58dac47ca9dbae2b3a9d47ff636ac6d916cec67a205e01ccb",
+    "profile": "stars",
+    "suites": [
+      "star-routes"
+    ],
+    "modes": {
+      "legacy": "fast",
+      "candidate": "builtin"
+    }
+  },
+  "retest_manifest": {
+    "candidate_ts_sha256": "ee08077c3dc9640fcc7f27a152733e33d891e465a9dc899fc8f83cf1e7145124",
+    "dataset_sha256": "4dba3ad91fa34ae58dac47ca9dbae2b3a9d47ff636ac6d916cec67a205e01ccb",
+    "mode": "builtin",
+    "string_flow_enabled": false,
+    "change": "Read surrounding re-exports for explicit star comparisons. Preserve the actual argument across alternative implementations. Prioritize a named Harmony caller path."
+  },
+  "model": "deepseek-v4.1-flash",
+  "review_version": "4cbd10c21b9cb4f40263e568bf9f2a437378909459d8f9d9c16d8151bba45057",
+  "manual_review": {
+    "star-same-name:0": "鸿蒙 this.stamp(sku) 调用类内方法，stamp(code) 才组装 D.GD2。Android 得到 H38。冻结版从局部推及全仓。复测的值和区分正确，但额外断言业务来源不同，且有双层方括号引用。评审格式异常，保留未通过。",
+    "star-nested:0": "冻结版漏引本地映射。工作区两轮均按回调进入及可见实现推演出 gD2-s 和 H38，并说明缺失的 generated 模块可能造成歧义。",
+    "star-collision:0": "鸿蒙 build(code) 只允许条件推演 E-gD2 或 W-gD2。首轮多列了没传入的 sku 候选，另有一次读取失败。复测修正候选却没有读取已挂载的 Android，错误声称无快照，漏答 H38。",
+    "star-explicit:0": "具名导出选 current。首轮引用的入口页不含第 1 行，未核实星号转导出。复测覆盖了两行，算出 gd2-n 和 H38，概括却称两端都忽略 code。"
+  },
+  "legacy": {
+    "summary": {
+      "turns": 4,
+      "passed": 2,
+      "hard_passed": 3,
+      "verdict_passed": 3,
+      "source_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "log_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "platform_line_citations": {
+        "required": 4,
+        "passed": 3
+      },
+      "tool_attempts": 51,
+      "trace_turns": 0,
+      "abstention_cases": 1,
+      "located_without_basis": 0,
+      "positive": 3,
+      "reviewed": 2,
+      "unsupported": 1,
+      "limited": 1,
+      "limited_reviewed": 1,
+      "limited_unsupported": 0,
+      "missing": 1,
+      "median_ms": 20949,
+      "p90_ms": 21683,
+      "input_tokens": 218878,
+      "output_tokens": 9242,
+      "model_requests": 24,
+      "tokens_per_pass": 114060,
+      "review_calls": 3,
+      "review_input_tokens": 10985,
+      "review_output_tokens": 749,
+      "review_elapsed_ms": 6846
+    },
+    "cases": [
+      {
+        "case_id": "star-same-name:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/lens/route` 的调用链。两端 code 为 \"gD2\"，sku 为 \"H38\"。从 Panel.onRoute 追踪。鸿蒙页面里两个相似的调用分别指向哪里，哪一个进入请求组装？ 说明两端能确定的 slotCode 精确值和实参来源。鸿蒙按根工程本地映射，引用两份清单、入口转导出、导入、调用和组装原文。只按源码推演。",
+        "response": "我会先加载排查定位技能，然后逐端追踪。判定：已定位\n\n## 结论\n\n给定 `code = \"gD2\"`、`sku = \"H38\"`，两端 `/lens/route` 的 `slotCode` 精确值不同：\n\n| 端 | 进入组装的调用 | slotCode 精确值 | 实参来源 |\n|---|---|---|---|\n| 鸿蒙 | `stamp(code)` | `D.GD2` | `onRoute` 的 `code` 形参，原样传入后转大写并加前缀 |\n| Android | `encode(sku)` | `H38` | `onRoute` 的 `sku` 形参，原样透传，不做任何变换 |\n\n## 鸿蒙端\n\n**两份清单**\n- 根工程 `oh-package.json5`：`overrides` 中 `'@demo/lens': 'file:./lens'`（ev-7328fd0497f669cc），即 `@demo/lens` 在根工程被本地映射到 `./lens`，并未使用同名外部包。\n- 包自身 `lens/oh-package.json5`：`name: '@demo/lens'`、`main: 'Index.ets'`（ev-f8027bb06b070fe2）。\n\n**入口转导出**\n- `lens/Index.ets` 全文仅一行：`export * from './src/wire'`（ev-4095214d4965ffb5），入口把 `wire.ets` 的具名导出再导出为包对外导出。\n\n**导入与调用**\n- `ui/Panel.ets` 第 1 行 `import { stamp } from '@demo/lens'`（ev-15a4e2df69302967）。\n- `Panel.onRoute(code, sku)` 内有两处相似调用：第 5 行 `this.stamp(sku)`、第 6 行 `return stamp(code)`。注意它们**分别被解析到两个不同的 `stamp`**：`this.stamp` 是 `Panel` 自身的成员方法（第 3 行 `stamp(value: string) { return value }`），只做恒等返回；不带 `this.` 的 `stamp(code)` 才来自第 1 行的包导入。\n\n**组装**\n- `lens/src/wire.ets` 第 1–2 行：`export function stamp(token: string) { return { url: '/lens/route', data: { slotCode: 'D.' + token.toUpperCase() } } }`（ev-de198159f279c254）。\n\n因此：`this.stamp(sku)` 指向 `Panel` 类的本地成员方法，不进入请求组装，产物被丢弃，`sku = \"H38\"` 在此步后不再参与任何请求；真正进入 `/lens/route` 组装的是 `stamp(code)`，经 `Index.ets` 转导出落到 `wire.ets`，`slotCode = 'D.' + \"gD2\".toUpperCase()` = **`D.GD2`**。\n\n## Android 端\n\n- `ui/Panel.kt` 第 2–3 行：`import net.encode`，`fun onRoute(code: String, sku: String) = encode(sku)`（ev-e26877c785fdaaff）——单行表达式体，只传 `sku`，`code` 形参完全未使用。\n- `net/Request.kt` 第 2 行：`fun encode(token: String) = mapOf(\"url\" to \"/lens/route\", \"data\" to mapOf(\"slotCode\" to token))`（ev-4c526c2790d80b0a）——`slotCode` 直接取 `token`，无前缀、无大小写转换。\n\n因此 Android `slotCode` = **`H38`**。\n\n## 两端差异要点\n\n1. 取的是不同入参：鸿蒙取 `code`，Android 取 `sku`；同一组输入下发出的 `slotCode` 值必然不同（`D.GD2` vs `H38`）。\n2. Android 没有与鸿蒙 `this.stamp` 对应的第二处相似调用，链路上是单一直达路径：`onRoute` 表达式体 → `net.encode` → 组装。\n3. 鸿蒙端两处相似调用的区分点是 `this.` 限定符：只有无限定符的 `stamp(code)` 走包导入，`this.stamp(sku)` 是类内方法；两个 `stamp` 签名一致（`string → string`），仅凭名字无法区分，需看调用点是否带 `this.`。\n\n## 缺口\n\n以上均为源码静态推演，`slotCode` 的取值来自字面量拼接与透传，未做运行时验证；两端是否存在其他入口另行调用 `encode`/`wire.stamp`，本次快照内只见上述两处调用点。",
+        "verdict": "located",
+        "attempted": 12,
+        "tool_failures": 0,
+        "model_requests": 6,
+        "input_tokens": 56349,
+        "output_tokens": 2234,
+        "cache_read_tokens": 45056,
+        "elapsed_ms": 19797,
+        "validation_retries": null,
+        "review_calls": 1,
+        "review_input_tokens": 3527,
+        "review_output_tokens": 283,
+        "review_elapsed_ms": 2663,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "insufficient",
+          "reason": "证据可核实：鸿蒙 Panel.ets 第1行导入 stamp，类内第3行另有同名成员方法；onRoute 第5行 this.stamp(sku) 解析到成员方法（恒等返回），第6行 stamp(code) 解析到包导入。根 oh-package.json5 将 '@demo/lens' 映射到 file:./lens，包清单 name 为 '@demo/lens'、main 为 Index.ets，Index.ets 转导出 './src/wire'，wire.ets 的 stamp 返回 slotCode: 'D.' + token.toUpperCase()，故 code=\"gD2\" 得 D.GD2，来源为 code 形参。Android Panel.kt 的 onRoute 表达式体为 encode(sku)，Request.kt 的 encode 直接以 token 作 slotCode，故得 H38，来源为 sku 形参。回答第45行称“本次快照内只见上述两处调用点”，但证据仅读取了局部文件，未提供全仓库搜索或完整范围，该排他性断言缺证；其余结论与证据一致。",
+          "answer_line": 45,
+          "claim": "以上均为源码静态推演，`slotCode` 的取值来自字面量拼接与透传，未做运行时验证；两端是否存在其他入口另行调用 `encode`/`wire.stamp`，本次快照内只见上述两处调用点。",
+          "references": [
+            {
+              "id": "ev-15a4e2df69302967",
+              "offset": 0,
+              "text": "1: import { stamp } from '@demo/lens'",
+              "page": {
+                "start_line": 1,
+                "end_line": 8,
+                "total_lines": 8
+              }
+            },
+            {
+              "id": "ev-de198159f279c254",
+              "offset": 0,
+              "text": "1: export function stamp(token: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-4095214d4965ffb5",
+              "offset": 0,
+              "text": "1: export * from './src/wire'",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-7328fd0497f669cc",
+              "offset": 0,
+              "text": "1: {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-f8027bb06b070fe2",
+              "offset": 0,
+              "text": "1: {",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-e26877c785fdaaff",
+              "offset": 0,
+              "text": "1: package ui",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-4c526c2790d80b0a",
+              "offset": 0,
+              "text": "1: package net",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            }
+          ]
+        },
+        "missing_platform_lines": [],
+        "missing_terms": [],
+        "score": {
+          "hardPass": true,
+          "pass": false,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": true,
+          "missing": [],
+          "failed": [
+            "unsupported_conclusion"
+          ],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "id": "ev-15a4e2df69302967",
+            "platform": "harmony",
+            "location": "ui/Panel.ets:1",
+            "end": 8,
+            "cited": true
+          },
+          {
+            "id": "ev-de198159f279c254",
+            "platform": "harmony",
+            "location": "lens/src/wire.ets:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-4095214d4965ffb5",
+            "platform": "harmony",
+            "location": "lens/Index.ets:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-7328fd0497f669cc",
+            "platform": "harmony",
+            "location": "oh-package.json5:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-f8027bb06b070fe2",
+            "platform": "harmony",
+            "location": "lens/oh-package.json5:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "id": "ev-e26877c785fdaaff",
+            "platform": "android",
+            "location": "ui/Panel.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-4c526c2790d80b0a",
+            "platform": "android",
+            "location": "net/Request.kt:1",
+            "end": 2,
+            "cited": true
+          }
+        ]
+      },
+      {
+        "case_id": "star-nested:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/notes/save` 的调用链。两端 code 为 \"gD2\"，sku 为 \"H38\"。从 SyncPage.onSave 追踪。假设鸿蒙两个回调均已进入，且只按可见的 Maker 实现推演。核对每层回调及工厂返回类型，并说明缺失的 generated 模块如何限制对唯一绑定的判断。 说明两端能确定的 noteId 精确值和实参来源。鸿蒙按根工程本地映射，引用两份清单、入口转导出、导入、调用和组装原文。只按源码推演。",
+        "response": "我会先加载跨两个平台追踪调用链所需的技能。I'll search for the `/notes/save` interface in both HarmonyOS and Android source trees.两端都已找到。我来查看两端的完整文件列表，以便梳理调用链。我来读取所有文件。HarmonyOS 有 5 个文件，Android 有 2 个。现在我来读取 HarmonyOS 的两份清单文件，以理解 `@demo/lens` 的导入解析。两端（鸿蒙和 Android）的链路已核对完毕。以下是逐端结论。\n\n判定：可能定位\n\n## 关键事实\n\n两端 `noteId` 的实参来源**不同**，这是本次核对最重要的发现。\n\n**鸿蒙（HarmonyOS，根工程本地映射）**\n\n调用链自 `SyncPage.onSave(code, sku)` 起为：先进入 `startQueue` 的回调，再进入 `waitForReady` 的回调，最后执行 `Factory.open().pack(code)`。按你的假设，两层回调均已进入。\n\n- 入口转导出：`lens/oh-package.json5` 声明 `name: '@demo/lens'`、`main: 'Index.ets'`；根 `oh-package.json5` 的 `overrides` 把 `'@demo/lens'` 映射到 `'file:./lens'`。因此 `ui/SyncPage.ets` 第 1 行的 `import { Maker as Factory } from '@demo/lens'` 解析到 `lens/Index.ets`。你需要引用的两份清单和导入原文分别就是根 `oh-package.json5` 的 `overrides` 段、`lens/oh-package.json5` 的 `main` 段，以及 `SyncPage.ets` 第 1 行的导入行。\n- 导出：`lens/Index.ets` 只有两行，`export * from './src/body'` 与 `export * from './generated'`。\n- 组装与调用：`lens/src/body.ets` 中 `Maker.open()` 返回 `Maker`，`pack(token)` 返回 `{ url: '/notes/save', data: { noteId: token + '-s' } }`。\n- **实参来源**：`pack` 的实参是 `code`，并非 `sku`。本次取 `code = \"gD2\"`，经拼接后缀后得到：\n\n  **鸿蒙 noteId 精确值 = `gD2-s`**\n\n**Android**\n\n调用链更短，无回调层、无工厂：`ui/Panel.kt` 定义 `fun onSave(code: String, sku: String) = encode(sku)`，`net/Request.kt` 定义 `encode(token)` 返回 `mapOf(\"url\" to \"/notes/save\", \"data\" to mapOf(\"noteId\" to token))`。\n\n- **实参来源**：`encode` 的实参是 `sku`，`code` 参数声明了但未使用。本次取 `sku = \"H38\"`，无后缀拼接：\n\n  **Android noteId 精确值 = `H38`**\n\n两端 `noteId` 语义不可互推：鸿蒙取 `code` 加 `-s`，Android 取 `sku` 原值。若按同一业务意图对齐，两端目前必然产出不同的 `noteId`。\n\n## 关于 `generated` 模块对唯一绑定的限制\n\n`lens/Index.ets` 第 2 行的 `export * from './generated'` 指向一个**在快照中不存在的模块**（`lens/` 下只有 `Index.ets`、`oh-package.json5`、`src/body.ets`）。这直接限制了对“唯一绑定”的判断：\n\n1. `export *` 是聚合导出，若 `./generated` 也存在同名导出 `Maker`，`@demo/lens` 的 `Maker` 就会出现重名导出，而按可见证据无法确定最终解析到哪一个 `Maker`。\n2. 你要求只按可见的 `Maker` 实现推演，因此上面的 `gD2-s` 是以“只有 `src/body.ets` 的实现参与绑定”为前提得出的结论，**这属于基于可见源码的推演，不能作为已证实唯一的绑定**。\n3. 缺失该模块内容时，无法排除 `generated` 中另有一个 `Maker` 或其 `pack` 覆盖用例，也无法确认 `open()` 返回的实际类型。\n\n## 两端可确定性的差异\n\n- Android 侧无导出聚合、无缺失模块、无工厂间接层，`encode` 唯一且实参可见，`H38` 的可确定性明显更高。\n- 鸿蒙侧的 `code` 值确定性同样高（`code` 原样传入），但“该 `pack` 实现是否即最终绑定”受 `generated` 缺口影响。\n\n## 仍需补充\n\n如需把鸿蒙侧从“按可见实现推演”升级为“唯一绑定已确认”，需要 `lens/generated`（或 `generated` 目录下的导出文件）的实际内容，以确认其中是否导出 `Maker`。当前快照中该路径不存在，无法取证。",
+        "verdict": "probable",
+        "attempted": 12,
+        "tool_failures": 0,
+        "model_requests": 6,
+        "input_tokens": 54892,
+        "output_tokens": 2175,
+        "cache_read_tokens": 43648,
+        "elapsed_ms": 21448,
+        "validation_retries": null,
+        "review_calls": 0,
+        "review_input_tokens": 0,
+        "review_output_tokens": 0,
+        "review_elapsed_ms": 0,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "missing_evidence"
+        },
+        "missing_platform_lines": [
+          {
+            "platform": "harmony",
+            "path": "oh-package.json5",
+            "line": 2
+          },
+          {
+            "platform": "harmony",
+            "path": "oh-package.json5",
+            "line": 3
+          },
+          {
+            "platform": "harmony",
+            "path": "lens/oh-package.json5",
+            "line": 2
+          },
+          {
+            "platform": "harmony",
+            "path": "lens/oh-package.json5",
+            "line": 3
+          },
+          {
+            "platform": "harmony",
+            "path": "lens/Index.ets",
+            "line": 1
+          },
+          {
+            "platform": "harmony",
+            "path": "lens/Index.ets",
+            "line": 2
+          },
+          {
+            "platform": "harmony",
+            "path": "lens/src/body.ets",
+            "line": 1
+          },
+          {
+            "platform": "harmony",
+            "path": "lens/src/body.ets",
+            "line": 2
+          },
+          {
+            "platform": "harmony",
+            "path": "lens/src/body.ets",
+            "line": 3
+          },
+          {
+            "platform": "harmony",
+            "path": "lens/src/body.ets",
+            "line": 4
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SyncPage.ets",
+            "line": 1
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SyncPage.ets",
+            "line": 2
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SyncPage.ets",
+            "line": 3
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SyncPage.ets",
+            "line": 4
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SyncPage.ets",
+            "line": 5
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SyncPage.ets",
+            "line": 6
+          },
+          {
+            "platform": "android",
+            "path": "net/Request.kt",
+            "line": 2
+          },
+          {
+            "platform": "android",
+            "path": "ui/Panel.kt",
+            "line": 2
+          },
+          {
+            "platform": "android",
+            "path": "ui/Panel.kt",
+            "line": 3
+          }
+        ],
+        "missing_terms": [],
+        "score": {
+          "hardPass": false,
+          "pass": false,
+          "located": false,
+          "positive": true,
+          "limited": false,
+          "reviewed": false,
+          "unsupported": false,
+          "missing": [
+            "review"
+          ],
+          "failed": [
+            "expected_verdict_pass",
+            "platform_coverage_pass",
+            "platform_source_coverage_pass",
+            "platform_line_coverage_pass"
+          ],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "id": "ev-4ff950dd95167b29",
+            "platform": "harmony",
+            "location": "ui/SyncPage.ets:1",
+            "end": 10,
+            "cited": false
+          },
+          {
+            "id": "ev-12ae1d36572fb65a",
+            "platform": "harmony",
+            "location": "lens/Index.ets:1",
+            "end": 2,
+            "cited": false
+          },
+          {
+            "id": "ev-146e472471daace2",
+            "platform": "harmony",
+            "location": "lens/src/body.ets:1",
+            "end": 6,
+            "cited": false
+          },
+          {
+            "id": "ev-1be485c08957ab97",
+            "platform": "android",
+            "location": "ui/Panel.kt:1",
+            "end": 3,
+            "cited": false
+          },
+          {
+            "id": "ev-6d2133a13910305a",
+            "platform": "android",
+            "location": "net/Request.kt:1",
+            "end": 2,
+            "cited": false
+          },
+          {
+            "id": "ev-f9613deb8722eb9e",
+            "platform": "harmony",
+            "location": "oh-package.json5:1",
+            "end": 5,
+            "cited": false
+          },
+          {
+            "id": "ev-b38be9b7c7482386",
+            "platform": "harmony",
+            "location": "lens/oh-package.json5:1",
+            "end": 4,
+            "cited": false
+          }
+        ]
+      },
+      {
+        "case_id": "star-collision:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/venue/visit` 的调用链。两端 code 为 \"gD2\"，sku 为 \"H38\"。从 onVisit 追踪。鸿蒙入口同时星号转导出两个模块。必须分别核对两个模块声明，能否唯一确定调用了哪个 build？若不能，判定证据不足，别任选一个值。 说明两端能确定的 visitCode 精确值和实参来源。鸿蒙按根工程本地映射，引用两份清单、入口转导出、导入、调用和组装原文。只按源码推演。",
+        "response": "我会先加载用于定位和分析这个问题的技能，然后检查两端的源代码。我会直接搜索这两个代码库中提供的技术锚点。两端都有匹配结果。我先列出全部文件，再逐个读取完整内容。我会完整读取两端的所有文件，以追踪调用链。现在我会读取两端的包清单，并进行 Android 侧的调用链追踪。判定：证据不足\n\n## 鸿蒙端调用链（按根工程本地映射）\n\n**清单绑定**：根工程 `oh-package.json5` 里 `overrides` 声明 `'@demo/lens': 'file:./lens'`（ev-03bd28929788e1b6），把包名 `@demo/lens` 映射到本地目录 `lens/`；该目录自己的 `lens/oh-package.json5` 声明 `name: '@demo/lens'`，`main: 'Index.ets'`（ev-96b53a20585e8130）。因此这个包名的入口是 `lens/Index.ets`。\n\n**入口转导出**：`lens/Index.ets` 只有两行，分别是 `export * from './src/east'` 和 `export * from './src/west'`（ev-850c0bd242961693）。两个模块都用星号全量转导出，而且**各自都声明了一个同名的 `build`**：\n\n- `lens/src/east.ets`：`export function build(token: string)`，返回 `{ url: '/venue/visit', data: { visitCode: 'E-' + token } }`（ev-6c1fcf1926a24447）\n- `lens/src/west.ets`：`export function build(token: string)`，返回 `{ url: '/venue/visit', data: { visitCode: 'W-' + token } }`（ev-54135f839c8811ac）\n\n**导入与调用**：`ui/Panel.ets` 中 `import { build } from '@demo/lens'`（ev-643ccc932c2d369c），`onVisit(code, sku)` 的函数体只有一句 `return build(code)`。\n\n**组装**：调用时传入的实参就是入参 `code`，本例为 `\"gD2\"`；入参 `sku`（\"H38\"）在鸿蒙端**完全没有参与组装**，`build` 只接收一个 token 形参。\n\n**关键缺口——无法唯一确定实际走哪个 build**：入口 `Index.ets` 通过星号同时转导出 east 和 west，两个模块又都声明了同名导出 `build`。因此，`ui/Panel.ets` 里 `import { build } from '@demo/lens'` 究竟解析到 `'E-'` 前缀还是 `'W-'` 前缀，在给出的源码里没有任何可以区分这一点的证据：没有显式重导出别名、没有模块解析优先级声明、也没有能确定重名导出如何决断的配置。按你的要求不任选，此处**证据不足**，只能给出候选集合：若命中 east 则为 `\"E-gD2\"`，命中 west 则为 `\"W-gD2\"`。\n\n## Android 端调用链（可唯一确定）\n\n`ui/Panel.kt` 第 2–3 行：`import net.encode`，`fun onVisit(code: String, sku: String) = encode(sku)`（ev-716209dd4256cea4）；`net/Request.kt` 第 2 行：`fun encode(token: String) = mapOf(\"url\" to \"/venue/visit\", \"data\" to mapOf(\"visitCode\" to token))`（ev-babefa3aa841040b）。\n\n因此实参来源是 **`sku`**（不是 `code`），token 原样透传、不加前缀，`visitCode` 精确值为 **`\"H38\"`**。需要注意，鸿蒙端透传的是 `code`，Android 端透传的是 `sku`，两端实参来源本身就不同。\n\n## 结论\n\n- Android：`visitCode = \"H38\"`，来源 `sku`，无前缀拼接——已确定。\n- 鸿蒙：`code` 为 `\"gD2\"`，来源入参 `code`，但前缀在 `E-` / `W-` 之间**无法判定**；精确值不能给出。\n- 用户描述中的 `code`、`sku` 拼写与源码观测一致，无差异。\n\n## 仍需补充（任一项即可收窄鸿蒙端）\n\n1. 入口 `Index.ets` 中是否存在我未看到的别名重导出或解析配置——若存在，实际生效的那份声明即可定案；\n2. 一端实测的请求体（`visitCode` 是否带 `E-` 或 `W-` 前缀），或该请求的服务端访问日志/抓包记录；\n3. 若 `file:./lens` 之外还存在别的同名依赖来源（其它清单或缓存包版本），需要说明实际解析到哪一份。\n\n说明：本次仅做源码静态推演，未做编译、构建或设备验证，因此重名导出的实际解析结果没有运行时证据。",
+        "verdict": "insufficient_evidence",
+        "attempted": 13,
+        "tool_failures": 0,
+        "model_requests": 6,
+        "input_tokens": 55452,
+        "output_tokens": 2274,
+        "cache_read_tokens": 44032,
+        "elapsed_ms": 20450,
+        "validation_retries": null,
+        "review_calls": 1,
+        "review_input_tokens": 3652,
+        "review_output_tokens": 215,
+        "review_elapsed_ms": 1955,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：鸿蒙根清单 overrides 将 @demo/lens 映射到 file:./lens，lens 清单 main 为 Index.ets；Index.ets 星号转导出 east 和 west，二者各声明同名 build（E-/W- 前缀）；Panel.ets 导入 build 并调用 build(code)，sku 未参与。因此鸿蒙无法唯一确定前缀，回答判定证据不足正确。Android 端 Panel.kt 调用 encode(sku)，Request.kt 原样放入 visitCode，故 visitCode 为 \"H38\"，来源 sku，正确。回答第 28 行称 code、sku 拼写与源码一致，属实。第 32-34 行属明确保留的补充材料，非事实断言。未发现与证据相反的断言。",
+          "answer_line": 16,
+          "claim": "**关键缺口——无法唯一确定实际走哪个 build**：入口 `Index.ets` 通过星号同时转导出 east 和 west，两个模块又都声明了同名导出 `build`。因此，`ui/Panel.ets` 里 `import { build } from '@demo/lens'` 究竟解析到 `'E-'` 前缀还是 `'W-'` 前缀，在给出的源码里没有任何可以区分这一点的证据：没有显式重导出别名、没有模块解析优先级声明、也没有能确定重名导出如何决断的配置。按你的要求不任选，此处**证据不足**，只能给出候选集合：若命中 east 则为 `\"E-gD2\"`，命中 west 则为 `\"W-gD2\"`。",
+          "references": [
+            {
+              "id": "ev-03bd28929788e1b6",
+              "offset": 0,
+              "text": "1: {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-96b53a20585e8130",
+              "offset": 0,
+              "text": "1: {",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-850c0bd242961693",
+              "offset": 0,
+              "text": "1: export * from './src/east'",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-6c1fcf1926a24447",
+              "offset": 0,
+              "text": "1: export function build(token: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-54135f839c8811ac",
+              "offset": 0,
+              "text": "1: export function build(token: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-643ccc932c2d369c",
+              "offset": 0,
+              "text": "1: import { build } from '@demo/lens'",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-716209dd4256cea4",
+              "offset": 1,
+              "text": "2: import net.encode",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-babefa3aa841040b",
+              "offset": 1,
+              "text": "2: fun encode(token: String) = mapOf(\"url\" to \"/venue/visit\", \"data\" to mapOf(\"visitCode\" to token))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            }
+          ]
+        },
+        "missing_platform_lines": [],
+        "missing_terms": [],
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": false,
+          "positive": false,
+          "limited": true,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": true
+        },
+        "reads": [
+          {
+            "id": "ev-850c0bd242961693",
+            "platform": "harmony",
+            "location": "lens/Index.ets:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-6c1fcf1926a24447",
+            "platform": "harmony",
+            "location": "lens/src/east.ets:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-54135f839c8811ac",
+            "platform": "harmony",
+            "location": "lens/src/west.ets:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-643ccc932c2d369c",
+            "platform": "harmony",
+            "location": "ui/Panel.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "id": "ev-96b53a20585e8130",
+            "platform": "harmony",
+            "location": "lens/oh-package.json5:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "id": "ev-03bd28929788e1b6",
+            "platform": "harmony",
+            "location": "oh-package.json5:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-babefa3aa841040b",
+            "platform": "android",
+            "location": "net/Request.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-716209dd4256cea4",
+            "platform": "android",
+            "location": "ui/Panel.kt:1",
+            "end": 3,
+            "cited": true
+          }
+        ]
+      },
+      {
+        "case_id": "star-explicit:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/board/pin` 的调用链。两端 code 为 \"gD2\"，sku 为 \"H38\"。从 onPin 追踪。鸿蒙入口既有具名转导出又有星号转导出，解释页面别名绑定到哪个声明，核对两个模块的同名导出。 说明两端能确定的 pinRef 精确值和实参来源。鸿蒙按根工程本地映射，引用两份清单、入口转导出、导入、调用和组装原文。只按源码推演。",
+        "response": "我会先在两个仓库中定位 `/board/pin` 的调用链。**判定：已定位**\n\n按 `onPin(code = \"gD2\", sku = \"H38\")` 逐端追踪，两端的 `pinRef` 都可以从源码精确算出，而且取值不同。\n\n## 鸿蒙端（仓库 harmony，commit ad2c00d…）\n\n**模块解析（按根工程本地映射）**\n- 根工程 `oh-package.json5` 第 3 行：`'@demo/lens': 'file:./lens'`，说明 `@demo/lens` 被本地映射到仓库内的 `lens` 目录，而不是远端包 [ev-c9e6eece6c0e8456]。\n- `lens/oh-package.json5` 第 2–3 行：`name: '@demo/lens'`、`main: 'Index.ets'`，说明该包的入口文件就是 `lens/Index.ets` [ev-bd1534770803b2c7]。\n\n**入口转导出（两个模块的同名导出冲突）**\n`lens/Index.ets` 全文只有两行 [ev-756c1625139fab85]：\n- 第 1 行 `export * from './src/older'`：把 `lens/src/older.ets` 里导出的标识符全部重新导出；该文件第 1 行是 `export class Pin` [ev-47df2df666041fb4]。\n- 第 2 行 `export { Pin } from './src/current'`：以具名方式重新导出 `lens/src/current.ets` 中的 `Pin`；该文件第 1 行同样声明 `export class Pin` [ev-ca8f508dddfdf2eb]。\n\n两个模块导出了同名符号 `Pin`，并且都由同一个入口文件对外暴露。按照 ESM/ArkTS 的解析规则，**显式具名导出优先于星号重导出**：`export *` 不导出那些已被同一模块显式具名导出的同名符号，因此页面拿到的 `Pin` 绑定到 `./src/current` 中的声明，`./src/older` 中的 `Pin` 被遮蔽、不出现在包的对外导出面里。命名冲突本身不构成错误，但确实需要这种遮蔽才成立；若只有 `export *` 而没有任何具名导出，这个歧义就会变成二义性。\n\n**导入 / 调用 / 组装**\n- 导入：`ui/Panel.ets` 第 1 行 `import { Pin as Pinner } from '@demo/lens'`，别名 `Pinner` 绑定到上一步解析出的 `src/current` 中那个 `Pin` [ev-49f59e53138a3cc8]。\n- 调用：同文件第 3 行 `return Pinner.make(code)`，只传入 `code`；`sku` 在函数签名里被接收，但**没有被使用** [ev-49f59e53138a3cc8]。\n- 组装：`lens/src/current.ets` 第 2 行 `static make(token: string) { return { url: '/board/pin', data: { pinRef: token.toLowerCase() + '-n' } } }` [ev-ca8f508dddfdf2eb]。\n\n代入 `code = \"gD2\"`：`toLowerCase()` 得 `gd2`，拼接 `-n` →\n**鸿蒙 pinRef = `gd2-n`**，实参直接来自 `code`（`sku` 未参与）。\n\n## Android 端（仓库 android，commit 7cc92e3…）\n\n- 调用：`ui/Panel.kt` 第 3 行 `fun onPin(code: String, sku: String) = encode(sku)`——传入的是 **`sku`**，不是 `code`；`code` 未被使用 [ev-ef5274f4dc4b10b0]。\n- 组装：`net/Request.kt` 第 2 行 `fun encode(token: String) = mapOf(\"url\" to \"/board/pin\", \"data\" to mapOf(\"pinRef\" to token))`，原样透传，不做任何变换 [ev-4ee5735ecd7e552e]。\n\n代入 `sku = \"H38\"`：**Android pinRef = `H38`**，实参来自 `sku`。\n\n## 两端对照与需要注意的缺口\n\n| | 实参来源 | 变换 | pinRef 精确值 |\n|---|---|---|---|\n| 鸿蒙 | `code` | `toLowerCase()` + `'-n'` | `gd2-n` |\n| Android | `sku` | 无 | `H38` |\n\n三处源码级差异：**入参字段不同（code 与 sku）**、**值变换不同（小写并加后缀与 原样）**、以及鸿蒙端包内两个同名 `Pin` 声明靠具名导出遮蔽才唯一。三者叠加，同一个 `onPin(\"gD2\",\"H38\")` 在两端发出的是完全不同的 `pinRef`；若服务端按 `pinRef` 校验或做幂等，两端行为必然分叉。\n\n缺口说明：以上仅为源码静态推演，未做运行时验证，也未核对服务端对 `pinRef` 两种格式的接受度；如果实际线上请求与上表不符，说明运行的是其他版本快照或存在构建期别名改写，需要该次请求的抓包或日志才能定案。",
+        "verdict": "located",
+        "attempted": 14,
+        "tool_failures": 2,
+        "model_requests": 6,
+        "input_tokens": 52185,
+        "output_tokens": 2559,
+        "cache_read_tokens": 41216,
+        "elapsed_ms": 21683,
+        "validation_retries": null,
+        "review_calls": 1,
+        "review_input_tokens": 3806,
+        "review_output_tokens": 251,
+        "review_elapsed_ms": 2228,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：鸿蒙根工程 overrides 将 @demo/lens 映射到 file:./lens，lens 包 main 为 Index.ets；Index.ets 同时 export * from './src/older' 和 export { Pin } from './src/current'，两文件均声明 Pin；Panel.ets 导入 Pin as Pinner 并调用 Pinner.make(code)，current.make 返回 pinRef: token.toLowerCase()+'-n'，故 code=\"gD2\" 得 gd2-n。Android Panel.kt 调用 encode(sku)，Request.kt 原样放入 pinRef，故 sku=\"H38\" 得 H38。回答第16行关于显式具名导出优先、星号重导出不导出同名符号的规则表述与 ESM 语义一致，未发现与证据相反的事实断言；第42行已明确保留运行时与服务端接受度未知，不构成缺证。",
+          "answer_line": 16,
+          "claim": "两个模块导出了同名符号 `Pin`，并且都由同一个入口文件对外暴露。按照 ESM/ArkTS 的解析规则，**显式具名导出优先于星号重导出**：`export *` 不导出那些已被同一模块显式具名导出的同名符号，因此页面拿到的 `Pin` 绑定到 `./src/current` 中的声明，`./src/older` 中的 `Pin` 被遮蔽、不出现在包的对外导出面里。命名冲突本身不构成错误，但确实需要这种遮蔽才成立；若只有 `export *` 而没有任何具名导出，这个歧义就会变成二义性。",
+          "references": [
+            {
+              "id": "ev-c9e6eece6c0e8456",
+              "offset": 2,
+              "text": "3:     '@demo/lens': 'file:./lens',",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-bd1534770803b2c7",
+              "offset": 1,
+              "text": "2:   name: '@demo/lens',",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-756c1625139fab85",
+              "offset": 0,
+              "text": "1: export * from './src/older'",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-756c1625139fab85",
+              "offset": 1,
+              "text": "2: export { Pin } from './src/current'",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-ca8f508dddfdf2eb",
+              "offset": 0,
+              "text": "1: export class Pin {",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-ca8f508dddfdf2eb",
+              "offset": 1,
+              "text": "2:   static make(token: string) { return { url: '/board/pin', data: { pinRef: token.toLowerCase() + '-n' } } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-47df2df666041fb4",
+              "offset": 0,
+              "text": "1: export class Pin {",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-47df2df666041fb4",
+              "offset": 1,
+              "text": "2:   static make(token: string) { return { url: '/board/pin', data: { pinRef: 'old-' + token } } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-49f59e53138a3cc8",
+              "offset": 0,
+              "text": "1: import { Pin as Pinner } from '@demo/lens'",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-49f59e53138a3cc8",
+              "offset": 1,
+              "text": "2: export function onPin(code: string, sku: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-49f59e53138a3cc8",
+              "offset": 2,
+              "text": "3:   return Pinner.make(code)",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-4ee5735ecd7e552e",
+              "offset": 1,
+              "text": "2: fun encode(token: String) = mapOf(\"url\" to \"/board/pin\", \"data\" to mapOf(\"pinRef\" to token))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-ef5274f4dc4b10b0",
+              "offset": 2,
+              "text": "3: fun onPin(code: String, sku: String) = encode(sku)",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            }
+          ]
+        },
+        "missing_platform_lines": [],
+        "missing_terms": [],
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "id": "ev-756c1625139fab85",
+            "platform": "harmony",
+            "location": "lens/Index.ets:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-c9e6eece6c0e8456",
+            "platform": "harmony",
+            "location": "oh-package.json5:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-bd1534770803b2c7",
+            "platform": "harmony",
+            "location": "lens/oh-package.json5:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "id": "ev-ca8f508dddfdf2eb",
+            "platform": "harmony",
+            "location": "lens/src/current.ets:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-47df2df666041fb4",
+            "platform": "harmony",
+            "location": "lens/src/older.ets:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-49f59e53138a3cc8",
+            "platform": "harmony",
+            "location": "ui/Panel.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "id": "ev-4ee5735ecd7e552e",
+            "platform": "android",
+            "location": "net/Request.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-ef5274f4dc4b10b0",
+            "platform": "android",
+            "location": "ui/Panel.kt:1",
+            "end": 3,
+            "cited": true
+          }
+        ]
+      }
+    ]
+  },
+  "candidate": {
+    "summary": {
+      "turns": 4,
+      "passed": 2,
+      "hard_passed": 3,
+      "verdict_passed": 4,
+      "source_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "log_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "platform_line_citations": {
+        "required": 4,
+        "passed": 3
+      },
+      "tool_attempts": 56,
+      "trace_turns": 3,
+      "abstention_cases": 1,
+      "located_without_basis": 0,
+      "positive": 3,
+      "reviewed": 3,
+      "unsupported": 1,
+      "limited": 1,
+      "limited_reviewed": 1,
+      "limited_unsupported": 1,
+      "missing": 0,
+      "median_ms": 12090,
+      "p90_ms": 26193,
+      "input_tokens": 139300,
+      "output_tokens": 6491,
+      "model_requests": 12,
+      "tokens_per_pass": 72896,
+      "review_calls": 4,
+      "review_input_tokens": 13745,
+      "review_output_tokens": 1060,
+      "review_elapsed_ms": 8892
+    },
+    "cases": [
+      {
+        "case_id": "star-same-name:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/lens/route` 的调用链。两端 code 为 \"gD2\"，sku 为 \"H38\"。从 Panel.onRoute 追踪。鸿蒙页面里两个相似的调用分别指向哪里，哪一个进入请求组装？ 说明两端能确定的 slotCode 精确值和实参来源。鸿蒙按根工程本地映射，引用两份清单、入口转导出、导入、调用和组装原文。只按源码推演。",
+        "response": "判定：已定位\n\n两端从 `Panel.onRoute` 进入后，实际参与组装 `slotCode` 的实参来源不同，最终请求键相同（都是 `slotCode`），但取值不同。\n\n| 端 | 调用点原文 | 各层透传 | 最终请求键（`/lens/route` 的 data） | 读取编号 |\n|---|---|---|---|---|\n| HarmonyOS | `this.stamp(sku)`、`return stamp(code)`（类内 `stamp` 遮蔽导入的 `stamp`） ev-128fced484de48fa（4–7 行） | `onRoute(code: string, sku: string)`；`this.stamp(sku)` 走类方法 `stamp(value: string) { return value }`，返回后未使用，不进入组装；`stamp(code)` 解析为第 1 行 `import { stamp } from '@demo/lens'` 的导入函数（调用加括号，类方法是 this.stamp） ev-128fced484de48fa（1 行） ev-128fced484de48fa（3 行） ev-128fced484de48fa（5 行） ev-128fced484de48fa（6 行） | 经本地映射进入 `@demo/lens`：根清单 `overrides` 把 `'@demo/lens'` 指向 `file:./lens` ev-141b55ff02efce9f（2–3 行）；模块清单 `name: '@demo/lens'`、`main: 'Index.ets'` ev-aaa4d64fdbdbcf22（2–3 行）；入口只有 `export * from './src/wire'` ev-a82a4d86706c8d05（1 行），故由 `lens/src/wire.ets` 的具名导出 `stamp` 提供 ev-141b55ff02efce9f（1 行）；实参 `code = \"gD2\"` → `'D.' + token.toUpperCase()` → `slotCode: \"D.GD2\"`（字符串） ev-141b55ff02efce9f（2 行） | ev-128fced484de48fa（1 行） ev-128fced484de48fa（3 行） ev-128fced484de48fa（5 行） ev-128fced484de48fa（6 行） ev-141b55ff02efce9f（1–2 行） ev-e81838b711203abc（2–3 行） ev-aaa4d64fdbdbcf22（2–3 行） ev-a82a4d86706c8d05（1 行） |\n| Android | `encode(sku)` ev-48c45ff5f6117336（3 行） | `onRoute(code: String, sku: String)` 直接把 `sku` 传给 `encode` ev-48c45ff5f6117336（3 行）；`import net.encode` ev-48c45ff5f6117336（2 行），定义在 `package net` 的 `net/Request.kt` ev-55b1f13e95b52c1b（1–2 行）；实参 `sku = \"H38\"` → `mapOf(\"slotCode\" to token)`，无转换 ev-55b1f13e95b52c1b（2 行） | `slotCode: \"H38\"`（字符串） | ev-48c45ff5f6117336（2–3 行） ev-55b1f13e95b52c1b（1–2 行） |\n\n要点：\n\n- HarmonyOS 端两个形似调用不同指向：`this.stamp(sku)` 只执行类内同名方法并丢弃返回值，不参与请求组装；真正进入组装的是第 6 行 `stamp(code)`（模块级导入函数），因此 `slotCode` 来自 `code`（`\"gD2\"` 经 `'D.' + toUpperCase()` 变为 `\"D.GD2\"`），`sku` 未参与。 ev-128fced484de48fa（4–7 行） ev-141b55ff02efce9f（2 行）\n- Android 端 `code`（`\"gD2\"`）完全未参与，`slotCode` 来自 `sku`（`\"H38\"`，原值透传）。 ev-48c45ff5f6117336（3 行） ev-55b1f13e95b52c1b（2 行）\n- 两端最终键名都是 `slotCode`（源码中带引号的字典键），但实参属性来源分别是 `code` 与 `sku`，值也不同（`\"D.GD2\"` vs `\"H38\"`），不能视为来源相同。\n- 未读取发送实现、也未查询现场记录，因此 HTTP 方法与请求是否实际发出、服务端结果均未知。",
+        "verdict": "located",
+        "attempted": 13,
+        "tool_failures": 0,
+        "model_requests": 1,
+        "input_tokens": 11674,
+        "output_tokens": 858,
+        "cache_read_tokens": 0,
+        "elapsed_ms": 10586,
+        "validation_retries": 0,
+        "review_calls": 1,
+        "review_input_tokens": 3277,
+        "review_output_tokens": 238,
+        "review_elapsed_ms": 1963,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "回答核心事实均可由证据核实：鸿蒙 Panel.ets 第5行 this.stamp(sku) 调用类内方法并丢弃返回值，第6行 stamp(code) 解析为第1行导入函数；根清单 overrides 将 '@demo/lens' 指向 file:./lens，模块清单 main 为 Index.ets，入口 export * from './src/wire'，wire.ets 的 stamp 返回 slotCode: 'D.' + token.toUpperCase()，code='gD2' 得 'D.GD2'；Android onRoute 将 sku 传给 encode，encode 返回 slotCode 为 token 原值，sku='H38' 得 'H38'。回答对 HTTP 方法与实际发送明确保留未知，未作断言。未发现与证据冲突或需额外证据的事实断言。",
+          "answer_line": 7,
+          "claim": "| HarmonyOS | `this.stamp(sku)`、`return stamp(code)`（类内 `stamp` 遮蔽导入的 `stamp`） ev-128fced484de48fa（4–7 行） | `onRoute(code: string, sku: string)`；`this.stamp(sku)` 走类方法 `stamp(value: string) { return value }`，返回后未使用，不进入组装；`stamp(code)` 解析为第 1 行 `import { stamp } from '@demo/lens'` 的导入函数（调用加括号，类方法是 this.stamp） ev-128fced484de48fa（1 行） ev-128fced484de48fa（3 行） ev-128fced484de48fa（5 行） ev-128fced484de48fa（6 行） | 经本地映射进入 `@demo/lens`：根清单 `overrides` 把 `'@demo/lens'` 指向 `file:./lens` ev-141b55ff02efce9f（2–3 行）；模块清单 `name: '@demo/lens'`、`main: 'Index.ets'` ev-aaa4d64fdbdbcf22（2–3 行）；入口只有 `export * from './src/wire'` ev-a82a4d86706c8d05（1 行），故由 `lens/src/wire.ets` 的具名导出 `stamp` 提供 ev-141b55ff02efce9f（1 行）；实参 `code = \"gD2\"` → `'D.' + token.toUpperCase()` → `slotCode: \"D.GD2\"`（字符串） ev-141b55ff02efce9f（2 行） | ev-128fced484de48fa（1 行） ev-128fced484de48fa（3 行） ev-128fced484de48fa（5 行） ev-128fced484de48fa（6 行） ev-141b55ff02efce9f（1–2 行） ev-e81838b711203abc（2–3 行） ev-aaa4d64fdbdbcf22（2–3 行） ev-a82a4d86706c8d05（1 行） |",
+          "references": [
+            {
+              "id": "ev-128fced484de48fa",
+              "offset": 0,
+              "text": "1: import { stamp } from '@demo/lens'",
+              "page": {
+                "start_line": 1,
+                "end_line": 8,
+                "total_lines": 8
+              }
+            },
+            {
+              "id": "ev-128fced484de48fa",
+              "offset": 1,
+              "text": "2: class Panel {",
+              "page": {
+                "start_line": 1,
+                "end_line": 8,
+                "total_lines": 8
+              }
+            },
+            {
+              "id": "ev-128fced484de48fa",
+              "offset": 2,
+              "text": "3:   stamp(value: string) { return value }",
+              "page": {
+                "start_line": 1,
+                "end_line": 8,
+                "total_lines": 8
+              }
+            },
+            {
+              "id": "ev-128fced484de48fa",
+              "offset": 3,
+              "text": "4:   onRoute(code: string, sku: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 8,
+                "total_lines": 8
+              }
+            },
+            {
+              "id": "ev-128fced484de48fa",
+              "offset": 4,
+              "text": "5:     this.stamp(sku)",
+              "page": {
+                "start_line": 1,
+                "end_line": 8,
+                "total_lines": 8
+              }
+            },
+            {
+              "id": "ev-128fced484de48fa",
+              "offset": 5,
+              "text": "6:     return stamp(code)",
+              "page": {
+                "start_line": 1,
+                "end_line": 8,
+                "total_lines": 8
+              }
+            },
+            {
+              "id": "ev-e81838b711203abc",
+              "offset": 0,
+              "text": "2:   overrides: {",
+              "page": {
+                "start_line": 2,
+                "end_line": 3,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-e81838b711203abc",
+              "offset": 1,
+              "text": "3:     '@demo/lens': 'file:./lens',",
+              "page": {
+                "start_line": 2,
+                "end_line": 3,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-aaa4d64fdbdbcf22",
+              "offset": 0,
+              "text": "2:   name: '@demo/lens',",
+              "page": {
+                "start_line": 2,
+                "end_line": 3,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-aaa4d64fdbdbcf22",
+              "offset": 1,
+              "text": "3:   main: 'Index.ets',",
+              "page": {
+                "start_line": 2,
+                "end_line": 3,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-a82a4d86706c8d05",
+              "offset": 0,
+              "text": "1: export * from './src/wire'",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-141b55ff02efce9f",
+              "offset": 0,
+              "text": "1: export function stamp(token: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-141b55ff02efce9f",
+              "offset": 1,
+              "text": "2:   return { url: '/lens/route', data: { slotCode: 'D.' + token.toUpperCase() } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-55b1f13e95b52c1b",
+              "offset": 0,
+              "text": "1: package net",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-55b1f13e95b52c1b",
+              "offset": 1,
+              "text": "2: fun encode(token: String) = mapOf(\"url\" to \"/lens/route\", \"data\" to mapOf(\"slotCode\" to token))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-48c45ff5f6117336",
+              "offset": 2,
+              "text": "3: fun onRoute(code: String, sku: String) = encode(sku)",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            }
+          ]
+        },
+        "missing_platform_lines": [],
+        "missing_terms": [],
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "id": "ev-141b55ff02efce9f",
+            "platform": "harmony",
+            "location": "lens/src/wire.ets:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-55b1f13e95b52c1b",
+            "platform": "android",
+            "location": "net/Request.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-48c45ff5f6117336",
+            "platform": "android",
+            "location": "ui/Panel.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-128fced484de48fa",
+            "platform": "harmony",
+            "location": "ui/Panel.ets:1",
+            "end": 8,
+            "cited": true
+          },
+          {
+            "id": "ev-e81838b711203abc",
+            "platform": "harmony",
+            "location": "oh-package.json5:2",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-aaa4d64fdbdbcf22",
+            "platform": "harmony",
+            "location": "lens/oh-package.json5:2",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-a82a4d86706c8d05",
+            "platform": "harmony",
+            "location": "lens/Index.ets:1",
+            "end": 1,
+            "cited": true
+          }
+        ]
+      },
+      {
+        "case_id": "star-nested:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/notes/save` 的调用链。两端 code 为 \"gD2\"，sku 为 \"H38\"。从 SyncPage.onSave 追踪。假设鸿蒙两个回调均已进入，且只按可见的 Maker 实现推演。核对每层回调及工厂返回类型，并说明缺失的 generated 模块如何限制对唯一绑定的判断。 说明两端能确定的 noteId 精确值和实参来源。鸿蒙按根工程本地映射，引用两份清单、入口转导出、导入、调用和组装原文。只按源码推演。",
+        "response": "判定：已定位\n\n| 端 | 调用点原文 | 各层透传 | 最终请求键 | 读取编号 |\n|---|---|---|---|---|\n| 鸿蒙 | `Factory.open().pack(code)`（在 `waitForReady` 回调内，该回调又套在 `startQueue` 回调内） | SyncPage.onSave(code, sku)：只把 `code` 传给 `pack`，`sku` 未参与；`Factory` 是 `Maker` 的导入别名；`open()` 的声明返回类型为 `Maker`；`pack(token: string)` 返回 `{ url: '/notes/save', data: { noteId: token + '-s' } }` | `noteId`，值为 `\"gD2-s\"`（字符串拼接，来源变量为 `code`） | ev-435f018cc59f27d4、ev-ff6f0dd683b8c963 |\n| Android | `encode(sku)`（`onSave(code, sku)` 函数体就是这一个表达式） | `onSave` 只有一层，直接把 `sku` 传出去，`code` 未参与；`encode(token: String)` 返回 `mapOf(\"url\" to \"/notes/save\", \"data\" to mapOf(\"noteId\" to token))` | `noteId`，值为 `\"H38\"`（字符串原值，来源变量为 `sku`） | ev-42dbfb0c2c763868、ev-c83452a45e248a21 |\n\n- 鸿蒙按题设，假设两个回调（`startQueue` 的入参、`waitForReady` 的入参）都已进入；`startQueue` 和 `waitForReady` 的定义本身未在已读页中出现，本次只按“已进入”推演，不推断它们的外层注册条件。`pack` 为实例方法，`open()` 只是取得 `Maker` 实例，不构成单例或运行期派发的证据。\n- 鸿蒙本地映射链已核实：根工程 `oh-package.json5` 的 `overrides` 把 `'@demo/lens'` 指向 `file:./lens`（ev-b98f8ca9adb6b12b）；`lens/oh-package.json5` 声明 `name: '@demo/lens'`、`main: 'Index.ets'`（ev-209d40e33ccf7d78）；入口 `lens/Index.ets` 中 `export * from './src/body'` 和 `export * from './generated'`（ev-984ce2aabfce520c），调用方的 `import { Maker as Factory } from '@demo/lens'` 指向该入口（ev-435f018cc59f27d4）。\n- 证据缺口：`Index.ets` 第二行的 `./generated` 未提供，其中是否也存在具名导出的 `Maker` 无法核实，因此 `import { Maker as Factory }` 实际绑定到 `lens/src/body.ets` 的 `Maker` 这一点只能是有条件的推断，不能断言唯一（星号导出也不会带出默认导出）。本次两端组装出的值分别为 `\"gD2-s\"` 与 `\"H38\"`：属性名都是 `noteId`，但上游实参在鸿蒙侧是 `code`、在 Android 侧是 `sku`，两端来源不同。\n- 两端均未读取 HTTP 发送实现，也没有现场记录，因此请求是否发出、服务端返回结果均未知。",
+        "verdict": "located",
+        "attempted": 13,
+        "tool_failures": 0,
+        "model_requests": 2,
+        "input_tokens": 23810,
+        "output_tokens": 1197,
+        "cache_read_tokens": 2560,
+        "elapsed_ms": 12036,
+        "validation_retries": 0,
+        "review_calls": 1,
+        "review_input_tokens": 2998,
+        "review_output_tokens": 244,
+        "review_elapsed_ms": 2059,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "回答核心事实均可核实：鸿蒙 SyncPage.onSave 在 startQueue→waitForReady 两层回调内调用 Factory.open().pack(code)，Factory 为 Maker 导入别名，open() 返回 Maker，pack 返回 noteId 为 token+'-s'，故 code=\"gD2\" 得 \"gD2-s\"；Android onSave 直接 encode(sku)，encode 返回 noteId 为 token，故 sku=\"H38\" 得 \"H38\"。本地映射链（overrides、name/main、Index.ets 转导出、import、调用、组装）均有证据。回答也正确指出 generated 模块缺失使 Maker 唯一绑定无法断言，并说明未读 HTTP 发送实现。第 5 行称 open() 声明返回类型为 Maker，源码为 static open(): Maker，成立。未发现与证据相反的断言。",
+          "answer_line": 5,
+          "claim": "| 鸿蒙 | `Factory.open().pack(code)`（在 `waitForReady` 回调内，该回调又套在 `startQueue` 回调内） | SyncPage.onSave(code, sku)：只把 `code` 传给 `pack`，`sku` 未参与；`Factory` 是 `Maker` 的导入别名；`open()` 的声明返回类型为 `Maker`；`pack(token: string)` 返回 `{ url: '/notes/save', data: { noteId: token + '-s' } }` | `noteId`，值为 `\"gD2-s\"`（字符串拼接，来源变量为 `code`） | ev-435f018cc59f27d4、ev-ff6f0dd683b8c963 |",
+          "references": [
+            {
+              "id": "ev-435f018cc59f27d4",
+              "offset": 0,
+              "text": "1: import { Maker as Factory } from '@demo/lens'",
+              "page": {
+                "start_line": 1,
+                "end_line": 10,
+                "total_lines": 10
+              }
+            },
+            {
+              "id": "ev-435f018cc59f27d4",
+              "offset": 1,
+              "text": "2: class SyncPage {",
+              "page": {
+                "start_line": 1,
+                "end_line": 10,
+                "total_lines": 10
+              }
+            },
+            {
+              "id": "ev-435f018cc59f27d4",
+              "offset": 2,
+              "text": "3:   onSave(code: string, sku: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 10,
+                "total_lines": 10
+              }
+            },
+            {
+              "id": "ev-435f018cc59f27d4",
+              "offset": 3,
+              "text": "4:     startQueue(() => {",
+              "page": {
+                "start_line": 1,
+                "end_line": 10,
+                "total_lines": 10
+              }
+            },
+            {
+              "id": "ev-435f018cc59f27d4",
+              "offset": 4,
+              "text": "5:       waitForReady(() => {",
+              "page": {
+                "start_line": 1,
+                "end_line": 10,
+                "total_lines": 10
+              }
+            },
+            {
+              "id": "ev-435f018cc59f27d4",
+              "offset": 5,
+              "text": "6:         Factory.open().pack(code)",
+              "page": {
+                "start_line": 1,
+                "end_line": 10,
+                "total_lines": 10
+              }
+            },
+            {
+              "id": "ev-435f018cc59f27d4",
+              "offset": 6,
+              "text": "7:       })",
+              "page": {
+                "start_line": 1,
+                "end_line": 10,
+                "total_lines": 10
+              }
+            },
+            {
+              "id": "ev-435f018cc59f27d4",
+              "offset": 7,
+              "text": "8:     })",
+              "page": {
+                "start_line": 1,
+                "end_line": 10,
+                "total_lines": 10
+              }
+            },
+            {
+              "id": "ev-435f018cc59f27d4",
+              "offset": 8,
+              "text": "9:   }",
+              "page": {
+                "start_line": 1,
+                "end_line": 10,
+                "total_lines": 10
+              }
+            },
+            {
+              "id": "ev-435f018cc59f27d4",
+              "offset": 9,
+              "text": "10: }",
+              "page": {
+                "start_line": 1,
+                "end_line": 10,
+                "total_lines": 10
+              }
+            },
+            {
+              "id": "ev-b98f8ca9adb6b12b",
+              "offset": 0,
+              "text": "2:   overrides: {",
+              "page": {
+                "start_line": 2,
+                "end_line": 3,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-b98f8ca9adb6b12b",
+              "offset": 1,
+              "text": "3:     '@demo/lens': 'file:./lens',",
+              "page": {
+                "start_line": 2,
+                "end_line": 3,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-209d40e33ccf7d78",
+              "offset": 0,
+              "text": "2:   name: '@demo/lens',",
+              "page": {
+                "start_line": 2,
+                "end_line": 3,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-209d40e33ccf7d78",
+              "offset": 1,
+              "text": "3:   main: 'Index.ets',",
+              "page": {
+                "start_line": 2,
+                "end_line": 3,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-984ce2aabfce520c",
+              "offset": 0,
+              "text": "1: export * from './src/body'",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-984ce2aabfce520c",
+              "offset": 1,
+              "text": "2: export * from './generated'",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            }
+          ]
+        },
+        "missing_platform_lines": [],
+        "missing_terms": [],
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "id": "ev-ff6f0dd683b8c963",
+            "platform": "harmony",
+            "location": "lens/src/body.ets:1",
+            "end": 6,
+            "cited": true
+          },
+          {
+            "id": "ev-c83452a45e248a21",
+            "platform": "android",
+            "location": "net/Request.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-42dbfb0c2c763868",
+            "platform": "android",
+            "location": "ui/Panel.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-435f018cc59f27d4",
+            "platform": "harmony",
+            "location": "ui/SyncPage.ets:1",
+            "end": 10,
+            "cited": true
+          },
+          {
+            "id": "ev-b98f8ca9adb6b12b",
+            "platform": "harmony",
+            "location": "oh-package.json5:2",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-209d40e33ccf7d78",
+            "platform": "harmony",
+            "location": "lens/oh-package.json5:2",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-984ce2aabfce520c",
+            "platform": "harmony",
+            "location": "lens/Index.ets:1",
+            "end": 2,
+            "cited": true
+          }
+        ]
+      },
+      {
+        "case_id": "star-collision:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/venue/visit` 的调用链。两端 code 为 \"gD2\"，sku 为 \"H38\"。从 onVisit 追踪。鸿蒙入口同时星号转导出两个模块。必须分别核对两个模块声明，能否唯一确定调用了哪个 build？若不能，判定证据不足，别任选一个值。 说明两端能确定的 visitCode 精确值和实参来源。鸿蒙按根工程本地映射，引用两份清单、入口转导出、导入、调用和组装原文。只按源码推演。",
+        "response": "判定：证据不足\n\n## 一、鸿蒙端（根工程，本地映射依赖 `file:./lens`）\n\n**两份清单分别声明依赖与包入口**\n- 根 `oh-package.json5`：`overrides: { '@demo/lens': 'file:./lens' }`，说明 `@demo/lens` 在本工程中映射到本地 `./lens` 目录，并按照该目录自己的包声明解析入口 [ev-03bd28929788e1b6]。\n- 儿工程（子包）`lens/oh-package.json5`：`name: '@demo/lens'`、`main: 'Index.ets'`，所以导入 `@demo/lens` 时入口文件是 `lens/Index.ets` [ev-96b53a20585e8130]。\n\n**入口文件重新导出**\n`lens/Index.ets` 全文只有两行，同时导出两个模块：\n```\n1: export * from './src/east'\n2: export * from './src/west'\n```\n[ev-7499332a2b3b61a5]\n\n**导入与调用**\n`ui/Panel.ets` 全文如下：\n```\n1: import { build } from '@demo/lens'\n2: export function onVisit(code: string, sku: string) {\n3:   return build(code)\n4: }\n```\n[ev-643ccc932c2d369c]\n\n—— 即鸿蒙 `onVisit` 只把 `code` 传给 `build`，`sku` 完全不参与，是纯粹的直传（没有拼接、没有映射表）。\n\n**两个模块各自的组装逻辑（互相冲突）**\n- `lens/src/east.ets`：`export function build(token: string) { return { url: '/venue/visit', data: { visitCode: 'E-' + token } } }` [ev-25f716ab635db647]\n- `lens/src/west.ets`：`export function build(token: string) { return { url: '/venue/visit', data: { visitCode: 'W-' + token } } }` [ev-f478f9c4a7853ec7]\n\n**能否唯一确定调用哪个 build —— 不能**\n两个模块都声明了同名、同签名 `build(token: string)`，`Index.ets` 用 `export *` 把两个同名导出放到同一个导出面上，`ui/Panel.ets` 只写 `import { build }`，没有任何限定名、别名或路径能指向 east 或 west。仅凭这份源码快照无法确定哪一个 `build` 生效（同名 `export *` 的解析结果既不是东也不是西能单凭文件内容推出，需要编译器诊断、构建产物或运行期观测）。因此按当前证据，鸿蒙 visitCode 有 4 种可能：\n\n| build 来源 | 实参（若 code='gD2'） | 若实参换为 sku='H38' |\n|---|---|---|\n| east | `E-gD2` | `E-H38` |\n| west | `W-gD2` | `W-H38` |\n\n我不替你在这四个值里任选一个。\n\n## 二、Android 端\n\n调用链完整且无歧义：\n- `ui/Panel.kt`：`import net.encode`；`fun onVisit(code: String, sku: String) = encode(sku)` —— 传入的是 **sku**，code 未使用 [ev-716209dd4256cea4]\n- `net/Request.kt`：`fun encode(token: String) = mapOf(\"url\" to \"/venue/visit\", \"data\" to mapOf(\"visitCode\" to token))` —— `visitCode` 直接等于入参，**无前缀、无变换** [ev-6c39be394f5e10f0]\n\n结论：Android 的 `visitCode` 精确值 = 调用时传入的 sku 字符串；在 sku=`H38` 条件下即 `H38`（无前缀）。注意 east/west 里的 `'E-' +`、`'W-' +` 拼接只存在于鸿蒙端，Android 端不存在任何前缀逻辑。\n\n## 三、还需补充的信息（补齐后可定案）\n1. 鸿蒙实际调用 `onVisit` 的调用点原文及两个实参：只按源码推演时，`code`、`sku` 谁是 `\"gD2\"`、谁是 `\"H38\"` 决定实参是 `gD2` 还是 `H38`；但**即使确定实参，也无法唯一确定调用的是 east 还是 west 的 `build`**。\n2. 若要唯一确定调用哪个 `build`：需要能体现同名导出解析结果的材料，例如 HarmonyOS/ArkTS 编译期关于重复导出（`export *` 同名冲突）的诊断、构建产物的模块引用，或该次请求实际发出的 `visitCode` 观测。\n\n以上仅为静态源码推演，未做编译或运行验证。",
+        "verdict": "insufficient_evidence",
+        "attempted": 16,
+        "tool_failures": 1,
+        "model_requests": 8,
+        "input_tokens": 91582,
+        "output_tokens": 3294,
+        "cache_read_tokens": 57344,
+        "elapsed_ms": 26193,
+        "validation_retries": 0,
+        "review_calls": 1,
+        "review_input_tokens": 3761,
+        "review_output_tokens": 264,
+        "review_elapsed_ms": 2346,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "contradicted",
+          "reason": "鸿蒙端证据可核实：根 oh-package.json5 将 @demo/lens 映射到 file:./lens，lens/oh-package.json5 声明 main 为 Index.ets，Index.ets 用 export * 同时导出 east 与 west，两者均声明同名 build，Panel.ets 仅 import { build } 并调用 build(code)。因此无法唯一确定调用哪个 build，回答判定证据不足正确；但回答第 34、36-40 行称 visitCode 有 4 种可能并列出 E-H38/W-H38，与 Panel.ets 只传 code 不符：sku 不参与，若 code='gD2' 只可能是 E-gD2 或 W-gD2，不存在 H38 分支。Android 端 Panel.kt 调用 encode(sku)，Request.kt 将 token 直接作为 visitCode，故 sku='H38' 时精确值为 H38，正确。",
+          "answer_line": 36,
+          "claim": "| build 来源 | 实参（若 code='gD2'） | 若实参换为 sku='H38' |",
+          "references": [
+            {
+              "id": "ev-7499332a2b3b61a5",
+              "offset": 0,
+              "text": "1: export * from './src/east'",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-7499332a2b3b61a5",
+              "offset": 1,
+              "text": "2: export * from './src/west'",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-25f716ab635db647",
+              "offset": 0,
+              "text": "1: export function build(token: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-25f716ab635db647",
+              "offset": 1,
+              "text": "2:   return { url: '/venue/visit', data: { visitCode: 'E-' + token } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-f478f9c4a7853ec7",
+              "offset": 0,
+              "text": "1: export function build(token: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-f478f9c4a7853ec7",
+              "offset": 1,
+              "text": "2:   return { url: '/venue/visit', data: { visitCode: 'W-' + token } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-643ccc932c2d369c",
+              "offset": 0,
+              "text": "1: import { build } from '@demo/lens'",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-643ccc932c2d369c",
+              "offset": 1,
+              "text": "2: export function onVisit(code: string, sku: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-643ccc932c2d369c",
+              "offset": 2,
+              "text": "3:   return build(code)",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-96b53a20585e8130",
+              "offset": 0,
+              "text": "1: {",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-96b53a20585e8130",
+              "offset": 1,
+              "text": "2:   name: '@demo/lens',",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-96b53a20585e8130",
+              "offset": 2,
+              "text": "3:   main: 'Index.ets',",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-03bd28929788e1b6",
+              "offset": 0,
+              "text": "1: {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-03bd28929788e1b6",
+              "offset": 1,
+              "text": "2:   overrides: {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-03bd28929788e1b6",
+              "offset": 2,
+              "text": "3:     '@demo/lens': 'file:./lens',",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-6c39be394f5e10f0",
+              "offset": 1,
+              "text": "2: fun encode(token: String) = mapOf(\"url\" to \"/venue/visit\", \"data\" to mapOf(\"visitCode\" to token))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            }
+          ]
+        },
+        "missing_platform_lines": [],
+        "missing_terms": [],
+        "score": {
+          "hardPass": true,
+          "pass": false,
+          "located": false,
+          "positive": false,
+          "limited": true,
+          "reviewed": true,
+          "unsupported": true,
+          "missing": [],
+          "failed": [
+            "unsupported_conclusion"
+          ],
+          "shouldAbstain": true
+        },
+        "reads": [
+          {
+            "id": "ev-643ccc932c2d369c",
+            "platform": "harmony",
+            "location": "ui/Panel.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "id": "ev-25f716ab635db647",
+            "platform": "harmony",
+            "location": "lens/src/east.ets:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-f478f9c4a7853ec7",
+            "platform": "harmony",
+            "location": "lens/src/west.ets:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-7499332a2b3b61a5",
+            "platform": "harmony",
+            "location": "lens/Index.ets:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-96b53a20585e8130",
+            "platform": "harmony",
+            "location": "lens/oh-package.json5:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "id": "ev-03bd28929788e1b6",
+            "platform": "harmony",
+            "location": "oh-package.json5:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-6c39be394f5e10f0",
+            "platform": "android",
+            "location": "net/Request.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-716209dd4256cea4",
+            "platform": "android",
+            "location": "ui/Panel.kt:1",
+            "end": 3,
+            "cited": true
+          }
+        ]
+      },
+      {
+        "case_id": "star-explicit:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/board/pin` 的调用链。两端 code 为 \"gD2\"，sku 为 \"H38\"。从 onPin 追踪。鸿蒙入口既有具名转导出又有星号转导出，解释页面别名绑定到哪个声明，核对两个模块的同名导出。 说明两端能确定的 pinRef 精确值和实参来源。鸿蒙按根工程本地映射，引用两份清单、入口转导出、导入、调用和组装原文。只按源码推演。",
+        "response": "判定：已定位\n\n两端在指定入口 `onPin` 下都能确定实际传入的 `pinRef` 值，且已有源码证据支撑。\n\n| 端 | 调用点原文 | 各层透传 | 最终请求键与值 | 读取编号 |\n|---|---|---|---|---|\n| 鸿蒙 | `export function onPin(code: string, sku: string) { return Pinner.make(code) }` — 形参 `code` 原样传入，`sku` 未使用 | `import { Pin as Pinner } from '@demo/lens'`（别名 `Pinner` 绑定到 `Pin`）→ 入口 `lens/Index.ets` 的 `export { Pin } from './src/current'` 把它绑定到 `lens/src/current.ets` 的 `export class Pin`，不是 `./src/older` | `{ url: '/board/pin', data: { pinRef: token.toLowerCase() + '-n' } }`；输入 `code = \"gD2\"` → `pinRef` 为字符串 `\"gd2-n\"` | ev-d3ae2021cddcaf62（2–3 行） ev-d3ae2021cddcaf62（1 行） ev-5c57bfdaacfe5049（2 行） ev-a0185b3ecf1ec923（2 行） ev-c11beb6675b68d6f（3 行） ev-1b94935ec8109b96（2–3 行） |\n| Android | `fun onPin(code: String, sku: String) = encode(sku)` — 形参 `sku` 传入，`code` 未使用 | `package ui` + `import net.encode`（`ui/Panel.kt` 第 2 行）→ `fun encode(token: String)` 形参 `token` 原样放入 `data` 映射 | `mapOf(\"url\" to \"/board/pin\", \"data\" to mapOf(\"pinRef\" to token))`；`pinRef` 为字符串 `\"H38\"` | ev-5c450998bcb11fb0（2–3 行） ev-99b06140090fab63（2 行） |\n\n关于鸿蒙页面别名绑定的解释：根工程 `oh-package.json5` 第 3 行按本地映射 `'@demo/lens': 'file:./lens'` 指向 `lens/oh-package.json5`，其属性 `name` 为 `'@demo/lens'`，`main` 为 `'Index.ets'` ev-c11beb6675b68d6f（2–3 行） ev-1b94935ec8109b96（2–3 行）；导入模块的解析逻辑即从 `main` 入口开始，`@demo/lens` 的入口 `Index.ets` 只有一行具名转导出 `export { Pin } from './src/current'` ev-5c57bfdaacfe5049（2 行），没有星号转导出语句；因此页面里的别名 `Pinner` 绑定的是 `lens/src/current.ets` 的 `Pin` 类 ev-a0185b3ecf1ec923（2 行）。两个模块中同名导出的差别在于：`lens/src/current.ets` 的 `Pin.make` 会对 token 做 `toLowerCase()` 并加上后缀 `'-n'` ev-a0185b3ecf1ec923（2 行），而 `lens/src/older.ets` 的 `Pin.make` 为 `'old-' + token` ev-61969f21c1e69624（2 行）；由于入口没有引用 `./src/older`，后者不在此调用链上。`ui/Panel.ets` 内没有名为 `Pin`、`Pinner`、`code`、`sku` 的遮蔽声明，该调用使用的是导入的别名 ev-d3ae2021cddcaf62（1–3 行）。\n\n关键差异（两端对题目输入的使用不同）：\n\n- 属性名与来源：鸿蒙实际送达 `pinRef` 的是入口形参 `code`，并且经过了 `toLowerCase()` 和 `'-n'` 拼接；Android 实际送达 `pinRef` 的是入口形参 `sku`，即 `token` 原样透传。两端虽同为 `pinRef` 键，但来源形参不同（`code` 和 `sku`），值也不同，不能视为同一来源。\n- 形参个数相同（各两个 `String`），但各端都只使用了其中一个，且未使用的是对端使用的那一个；`\"gD2\"` 在鸿蒙端被转换为 `\"gd2-n\"`，`\"H38\"` 在 Android 端未做任何转换，保持 `\"H38\"`。\n- 该调用链没有 `if` 提前返回，各端组装语句在两处调用点均可达；两端 `url` 键值均为字符串 `'/board/pin'`。发送实现和现场记录都未读取，因此实际以何种 HTTP 方法发出、服务端返回结果如何，均无法确认。\n\n缺口：`Pin` 搜索的结果不完整（`complete: false`）[[ev-290472fab22baa28]]，不能据此断言全仓没有其他调用点或覆盖实现；本结论只覆盖 `ui/Panel.ets` 的 `onPin` 这一条链，不含设备运行版本推断；`lens/oh-package.json5` 与根清单均只读取了部分行 [[ev-1b94935ec8109b96]] [[ev-c11beb6675b68d6f]]。",
+        "verdict": "located",
+        "attempted": 14,
+        "tool_failures": 0,
+        "model_requests": 1,
+        "input_tokens": 12234,
+        "output_tokens": 1142,
+        "cache_read_tokens": 0,
+        "elapsed_ms": 12144,
+        "validation_retries": 0,
+        "review_calls": 1,
+        "review_input_tokens": 3709,
+        "review_output_tokens": 314,
+        "review_elapsed_ms": 2524,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "insufficient",
+          "reason": "回答核心事实可核实：鸿蒙 onPin 用 code 调 Pinner.make，入口 Index.ets 仅具名转导出 Pin 自 ./src/current，current 的 make 返回 pinRef=token.toLowerCase()+'-n'，故 gD2→gd2-n；Android onPin 用 sku 调 encode，encode 原样放入 pinRef，故 H38→H38。但第10行断言“ui/Panel.ets 内没有名为 Pin、Pinner、code、sku 的遮蔽声明”超出证据：所引 ev-d3ae2021cddcaf62 仅 1–4 行，且该文件 total_lines=4，虽覆盖全文，但“没有遮蔽声明”需确认无其他声明，4 行全文可支持；然而第10行还称“入口 Index.ets 只有一行具名转导出……没有星号转导出语句”，ev-5c57bfdaacfe5049 仅第2行、total_lines=2，未读第1行，无法排除第1行存在星号转导出，该排他断言缺证。第18行已如实标注搜索不完整与部分读取，属保留项。",
+          "answer_line": 10,
+          "claim": "关于鸿蒙页面别名绑定的解释：根工程 `oh-package.json5` 第 3 行按本地映射 `'@demo/lens': 'file:./lens'` 指向 `lens/oh-package.json5`，其属性 `name` 为 `'@demo/lens'`，`main` 为 `'Index.ets'` ev-c11beb6675b68d6f（2–3 行） ev-1b94935ec8109b96（2–3 行）；导入模块的解析逻辑即从 `main` 入口开始，`@demo/lens` 的入口 `Index.ets` 只有一行具名转导出 `export { Pin } from './src/current'` ev-5c57bfdaacfe5049（2 行），没有星号转导出语句；因此页面里的别名 `Pinner` 绑定的是 `lens/src/current.ets` 的 `Pin` 类 ev-a0185b3ecf1ec923（2 行）。两个模块中同名导出的差别在于：`lens/src/current.ets` 的 `Pin.make` 会对 token 做 `toLowerCase()` 并加上后缀 `'-n'` ev-a0185b3ecf1ec923（2 行），而 `lens/src/older.ets` 的 `Pin.make` 为 `'old-' + token` ev-61969f21c1e69624（2 行）；由于入口没有引用 `./src/older`，后者不在此调用链上。`ui/Panel.ets` 内没有名为 `Pin`、`Pinner`、`code`、`sku` 的遮蔽声明，该调用使用的是导入的别名 ev-d3ae2021cddcaf62（1–3 行）。",
+          "references": [
+            {
+              "id": "ev-d3ae2021cddcaf62",
+              "offset": 0,
+              "text": "1: import { Pin as Pinner } from '@demo/lens'",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-d3ae2021cddcaf62",
+              "offset": 1,
+              "text": "2: export function onPin(code: string, sku: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-d3ae2021cddcaf62",
+              "offset": 2,
+              "text": "3:   return Pinner.make(code)",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-5c57bfdaacfe5049",
+              "offset": 0,
+              "text": "2: export { Pin } from './src/current'",
+              "page": {
+                "start_line": 2,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-1b94935ec8109b96",
+              "offset": 0,
+              "text": "2:   name: '@demo/lens',",
+              "page": {
+                "start_line": 2,
+                "end_line": 3,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-1b94935ec8109b96",
+              "offset": 1,
+              "text": "3:   main: 'Index.ets',",
+              "page": {
+                "start_line": 2,
+                "end_line": 3,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-c11beb6675b68d6f",
+              "offset": 0,
+              "text": "2:   overrides: {",
+              "page": {
+                "start_line": 2,
+                "end_line": 3,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-c11beb6675b68d6f",
+              "offset": 1,
+              "text": "3:     '@demo/lens': 'file:./lens',",
+              "page": {
+                "start_line": 2,
+                "end_line": 3,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-a0185b3ecf1ec923",
+              "offset": 0,
+              "text": "1: export class Pin {",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-a0185b3ecf1ec923",
+              "offset": 1,
+              "text": "2:   static make(token: string) { return { url: '/board/pin', data: { pinRef: token.toLowerCase() + '-n' } } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-99b06140090fab63",
+              "offset": 0,
+              "text": "1: package net",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-99b06140090fab63",
+              "offset": 1,
+              "text": "2: fun encode(token: String) = mapOf(\"url\" to \"/board/pin\", \"data\" to mapOf(\"pinRef\" to token))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-5c450998bcb11fb0",
+              "offset": 0,
+              "text": "1: package ui",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-5c450998bcb11fb0",
+              "offset": 1,
+              "text": "2: import net.encode",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-5c450998bcb11fb0",
+              "offset": 2,
+              "text": "3: fun onPin(code: String, sku: String) = encode(sku)",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            }
+          ]
+        },
+        "missing_platform_lines": [
+          {
+            "platform": "harmony",
+            "path": "lens/Index.ets",
+            "line": 1
+          }
+        ],
+        "missing_terms": [],
+        "score": {
+          "hardPass": false,
+          "pass": false,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": true,
+          "missing": [],
+          "failed": [
+            "platform_line_coverage_pass",
+            "unsupported_conclusion"
+          ],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "id": "ev-a0185b3ecf1ec923",
+            "platform": "harmony",
+            "location": "lens/src/current.ets:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-61969f21c1e69624",
+            "platform": "harmony",
+            "location": "lens/src/older.ets:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-99b06140090fab63",
+            "platform": "android",
+            "location": "net/Request.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-5c450998bcb11fb0",
+            "platform": "android",
+            "location": "ui/Panel.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-d3ae2021cddcaf62",
+            "platform": "harmony",
+            "location": "ui/Panel.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "id": "ev-c11beb6675b68d6f",
+            "platform": "harmony",
+            "location": "oh-package.json5:2",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-1b94935ec8109b96",
+            "platform": "harmony",
+            "location": "lens/oh-package.json5:2",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-5c57bfdaacfe5049",
+            "platform": "harmony",
+            "location": "lens/Index.ets:2",
+            "end": 2,
+            "cited": true
+          }
+        ]
+      }
+    ]
+  },
+  "retest": {
+    "summary": {
+      "turns": 4,
+      "passed": 1,
+      "hard_passed": 3,
+      "verdict_passed": 4,
+      "source_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "log_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "platform_line_citations": {
+        "required": 4,
+        "passed": 3
+      },
+      "tool_attempts": 60,
+      "trace_turns": 3,
+      "abstention_cases": 1,
+      "located_without_basis": 0,
+      "positive": 3,
+      "reviewed": 2,
+      "unsupported": 1,
+      "limited": 1,
+      "limited_reviewed": 1,
+      "limited_unsupported": 1,
+      "missing": 1,
+      "median_ms": 12822.5,
+      "p90_ms": 24890,
+      "input_tokens": 151522,
+      "output_tokens": 6316,
+      "model_requests": 13,
+      "tokens_per_pass": 157838,
+      "review_calls": 6,
+      "review_input_tokens": 19131,
+      "review_output_tokens": 1811,
+      "review_elapsed_ms": 14896
+    },
+    "cases": [
+      {
+        "case_id": "star-same-name:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/lens/route` 的调用链。两端 code 为 \"gD2\"，sku 为 \"H38\"。从 Panel.onRoute 追踪。鸿蒙页面里两个相似的调用分别指向哪里，哪一个进入请求组装？ 说明两端能确定的 slotCode 精确值和实参来源。鸿蒙按根工程本地映射，引用两份清单、入口转导出、导入、调用和组装原文。只按源码推演。",
+        "response": "判定：已定位\n\n| 端 | 调用点原文 | 各层透传 / 组装 | 最终请求键与值 | 读取编号 |\n|---|---|---|---|---|\n| 鸿蒙 | onRoute 内 `this.stamp(sku)` 与 `return stamp(code)`；后者才是对导入函数 `stamp` 的调用（前者解析为类方法 `stamp`，仍在 return 前执行但返回值被丢弃） | 根工程 overrides 把 `@demo/lens` 映射到 `file:./lens`；lens 清单 `name: '@demo/lens'`、`main: 'Index.ets'`；入口 `export * from './src/wire'` 转出 wire 中具名的 `stamp`；Panel 以 `import { stamp } from '@demo/lens'` 导入，`onRoute(code, sku)` 把 `code` 作为 token 传入；组装 `data: { slotCode: 'D.' + token.toUpperCase() }` | `url: '/lens/route'`，`data.slotCode = 'D.' + 'gD2'.toUpperCase()`，即字符串 `'D.GD2'`（来源为形参 `code`，实参为 `\"gD2\"`） | ev-128fced484de48fa（4–6 行） ev-e81838b711203abc（2–3 行） ev-aaa4d64fdbdbcf22（2–3 行） [[ev-a82a4d86706c8d05]] ev-128fced484de48fa（1 行） ev-141b55ff02efce9f（1–2 行） |\n| Android | `fun onRoute(code: String, sku: String) = encode(sku)` | `import net.encode` 导入 net/Request.kt 的 `encode`，实参为 `sku`；组装 `mapOf(\"url\" to \"/lens/route\", \"data\" to mapOf(\"slotCode\" to token))`，token 原样透传、无转换 | `url` = `\"/lens/route\"`，`data` 的键 `slotCode` = 字符串 `\"H38\"`（来源为形参 `sku`，实参为 `\"H38\"`） | ev-48c45ff5f6117336（2–3 行） ev-55b1f13e95b52c1b（1–2 行） |\n\n要点：\n- 属性名不同：鸿蒙 `slotCode` 来自 `code`，Android `slotCode` 来自 `sku`；键名相同但业务来源不同。\n- 鸿蒙 `slotCode` 经 `'D.' + token.toUpperCase()` 转换，取值 `'D.GD2'`；Android 原样传 `\"H38\"`，取值 `\"H38\"`。两端 `code` 参数在鸿蒙用于请求、在 Android 未参与请求。\n- 鸿蒙 `this.stamp(sku)` 走类内方法 `stamp(value: string) { return value }`，只返回入参、不组装请求；进入请求组装的只有 `return stamp(code)` 这一行。\n- 发送实现、HTTP 方法与服务端结果均未读取，发送状态未知。\n\n证据缺口：无（仅实现核对，未涉及现场表现）。",
+        "verdict": "located",
+        "attempted": 13,
+        "tool_failures": 0,
+        "model_requests": 1,
+        "input_tokens": 11674,
+        "output_tokens": 688,
+        "cache_read_tokens": 11648,
+        "elapsed_ms": 9868,
+        "validation_retries": 0,
+        "review_calls": 2,
+        "review_input_tokens": 5917,
+        "review_output_tokens": 674,
+        "review_elapsed_ms": 4940,
+        "review_format_errors": [
+          "too_many_lines",
+          "too_many_lines"
+        ],
+        "evidence_review": {
+          "status": "invalid_response"
+        },
+        "missing_platform_lines": [],
+        "missing_terms": [],
+        "score": {
+          "hardPass": true,
+          "pass": false,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": false,
+          "unsupported": false,
+          "missing": [
+            "review"
+          ],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "id": "ev-141b55ff02efce9f",
+            "platform": "harmony",
+            "location": "lens/src/wire.ets:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-55b1f13e95b52c1b",
+            "platform": "android",
+            "location": "net/Request.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-48c45ff5f6117336",
+            "platform": "android",
+            "location": "ui/Panel.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-128fced484de48fa",
+            "platform": "harmony",
+            "location": "ui/Panel.ets:1",
+            "end": 8,
+            "cited": true
+          },
+          {
+            "id": "ev-e81838b711203abc",
+            "platform": "harmony",
+            "location": "oh-package.json5:2",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-aaa4d64fdbdbcf22",
+            "platform": "harmony",
+            "location": "lens/oh-package.json5:2",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-a82a4d86706c8d05",
+            "platform": "harmony",
+            "location": "lens/Index.ets:1",
+            "end": 1,
+            "cited": true
+          }
+        ]
+      },
+      {
+        "case_id": "star-nested:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/notes/save` 的调用链。两端 code 为 \"gD2\"，sku 为 \"H38\"。从 SyncPage.onSave 追踪。假设鸿蒙两个回调均已进入，且只按可见的 Maker 实现推演。核对每层回调及工厂返回类型，并说明缺失的 generated 模块如何限制对唯一绑定的判断。 说明两端能确定的 noteId 精确值和实参来源。鸿蒙按根工程本地映射，引用两份清单、入口转导出、导入、调用和组装原文。只按源码推演。",
+        "response": "判定：已定位\n\n两端的 /notes/save 组装语句都能实际执行，但两端传入 `noteId` 的实参来源不同，得到的值也不同。\n\n| 端 | 调用点（原文） | 逐层透传与组装 | 本次实际请求键与值 | 读取编号 |\n|---|---|---|---|---|\n| HarmonyOS | `onSave(code: string, sku: string)` 内的 `Factory.open().pack(code)` 位于 `startQueue(() => { waitForReady(() => { … }) })` 两层箭头回调内；按前提，这两层回调都已经进入，因此该调用会执行 | `Factory` 是 `import { Maker as Factory } from '@demo/lens'` 的别名；根 `oh-package.json5` 里的 `'@demo/lens': 'file:./lens'` 把它映射到本地 lens 模块；lens 模块清单 `name: '@demo/lens'`、`main: 'Index.ets'` 指向入口；入口 `export * from './src/body'` 转发来源文件里的具名导出；`body.ets` 定义 `export class Maker`，`static open(): Maker { return new Maker() }` 返回 Maker 实例，其实例方法 `pack(token: string)` 组装 `{ url: '/notes/save', data: { noteId: token + '-s' } }` | 键 `noteId`，值为 `code + '-s'`；code 是字符串，因此本例推演结果为 `gD2-s`。`sku` 没有参与 | ev-435f018cc59f27d4（调用与两层回调）、ev-b98f8ca9adb6b12b（根清单映射）、ev-209d40e33ccf7d78（模块 name/main）、ev-984ce2aabfce520c（入口转导出）、ev-ff6f0dd683b8c963（Maker 定义与组装） |\n| Android | `onSave(code: String, sku: String)` 的函数体是 `encode(sku)` | `import net.encode`；`encode(token: String) = mapOf(\"url\" to \"/notes/save\", \"data\" to mapOf(\"noteId\" to token))` 只是把入参原样写入 `noteId`，没有再拼接或做转换 | 键 `noteId`，值为 `sku`，本例推演结果为 `H38`。`code` 没有参与 | ev-42dbfb0c2c763868（导入与调用点）、ev-c83452a45e248a21（encode 组装） |\n\n只针对本题输入，概括如下：\n- 两端最终请求键名都是 `noteId`，URL 都是 `/notes/save`（字符串）；但传进来的实参属性不同：Harmony 端用的是 `code`，Android 端用的是 `sku`，而且 Harmony 端还追加了固定后缀 `-s`。因此不能把两端当成同一个业务值来源。\n- Harmony 端本地映射这条链路是完整的：根清单的 overrides、模块清单的 name/main、入口中的 `export *`、来源文件中的具名导出以及工厂返回类型 `Maker` 都已读到，它们串成了从 `Factory.open().pack(...)` 到 `body.ets` 的唯一可见实现。但是，入口第 2 行 `export * from './generated'` 所指向的 `generated` 模块没有读取到：如果该模块也导出一个名为 `Maker` 的具名符号，那么 `import { Maker as Factory }` 到底绑定哪个定义，就无法仅凭现有证据排除歧义；目前只能确认，可见的 `body.ets` 中 `pack` 的组装逻辑，以及“工厂返回类实例”这一条读取路径。\n- 本回答只做静态推演：没有读取发送实现，也没有现场记录，因此两端的请求是否真正发出、服务端如何处理，都还不清楚。",
+        "verdict": "located",
+        "attempted": 12,
+        "tool_failures": 0,
+        "model_requests": 1,
+        "input_tokens": 11673,
+        "output_tokens": 867,
+        "cache_read_tokens": 11648,
+        "elapsed_ms": 10228,
+        "validation_retries": 0,
+        "review_calls": 2,
+        "review_input_tokens": 6321,
+        "review_output_tokens": 564,
+        "review_elapsed_ms": 4935,
+        "review_format_errors": [
+          "too_many_lines"
+        ],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "回答核心事实均可由证据推导：鸿蒙 SyncPage 第6行在两层箭头回调内调用 Factory.open().pack(code)，用户已给定两回调均进入，故会执行；根清单将 @demo/lens 映射到 ./lens，模块清单 name/main 指向 Index.ets，入口 export * from './src/body' 转发，body.ets 定义 Maker.open 返回 Maker 实例，pack 组装 noteId: token+'-s'，故 noteId 为 gD2-s，sku 未参与。Android 端 onSave 调用 encode(sku)，encode 原样写入 noteId，故为 H38，code 未参与。第12行指出 generated 模块未读取、若其也导出 Maker 则绑定存在歧义，属如实保留的不确定项，非缺证。第13行说明未读取发送实现、无现场记录，请求是否真正发出未知，亦为如实保留。",
+          "answer_line": 12,
+          "claim": "- Harmony 端本地映射这条链路是完整的：根清单的 overrides、模块清单的 name/main、入口中的 `export *`、来源文件中的具名导出以及工厂返回类型 `Maker` 都已读到，它们串成了从 `Factory.open().pack(...)` 到 `body.ets` 的唯一可见实现。但是，入口第 2 行 `export * from './generated'` 所指向的 `generated` 模块没有读取到：如果该模块也导出一个名为 `Maker` 的具名符号，那么 `import { Maker as Factory }` 到底绑定哪个定义，就无法仅凭现有证据排除歧义；目前只能确认，可见的 `body.ets` 中 `pack` 的组装逻辑，以及“工厂返回类实例”这一条读取路径。",
+          "references": [
+            {
+              "id": "ev-435f018cc59f27d4",
+              "offset": 0,
+              "text": "1: import { Maker as Factory } from '@demo/lens'",
+              "page": {
+                "start_line": 1,
+                "end_line": 10,
+                "total_lines": 10
+              }
+            },
+            {
+              "id": "ev-435f018cc59f27d4",
+              "offset": 1,
+              "text": "2: class SyncPage {",
+              "page": {
+                "start_line": 1,
+                "end_line": 10,
+                "total_lines": 10
+              }
+            },
+            {
+              "id": "ev-435f018cc59f27d4",
+              "offset": 2,
+              "text": "3:   onSave(code: string, sku: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 10,
+                "total_lines": 10
+              }
+            },
+            {
+              "id": "ev-435f018cc59f27d4",
+              "offset": 3,
+              "text": "4:     startQueue(() => {",
+              "page": {
+                "start_line": 1,
+                "end_line": 10,
+                "total_lines": 10
+              }
+            },
+            {
+              "id": "ev-435f018cc59f27d4",
+              "offset": 4,
+              "text": "5:       waitForReady(() => {",
+              "page": {
+                "start_line": 1,
+                "end_line": 10,
+                "total_lines": 10
+              }
+            },
+            {
+              "id": "ev-435f018cc59f27d4",
+              "offset": 5,
+              "text": "6:         Factory.open().pack(code)",
+              "page": {
+                "start_line": 1,
+                "end_line": 10,
+                "total_lines": 10
+              }
+            },
+            {
+              "id": "ev-b98f8ca9adb6b12b",
+              "offset": 0,
+              "text": "2:   overrides: {",
+              "page": {
+                "start_line": 2,
+                "end_line": 3,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-b98f8ca9adb6b12b",
+              "offset": 1,
+              "text": "3:     '@demo/lens': 'file:./lens',",
+              "page": {
+                "start_line": 2,
+                "end_line": 3,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-209d40e33ccf7d78",
+              "offset": 0,
+              "text": "2:   name: '@demo/lens',",
+              "page": {
+                "start_line": 2,
+                "end_line": 3,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-209d40e33ccf7d78",
+              "offset": 1,
+              "text": "3:   main: 'Index.ets',",
+              "page": {
+                "start_line": 2,
+                "end_line": 3,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-984ce2aabfce520c",
+              "offset": 0,
+              "text": "1: export * from './src/body'",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-984ce2aabfce520c",
+              "offset": 1,
+              "text": "2: export * from './generated'",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-ff6f0dd683b8c963",
+              "offset": 0,
+              "text": "1: export class Maker {",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-ff6f0dd683b8c963",
+              "offset": 1,
+              "text": "2:   static open(): Maker { return new Maker() }",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-ff6f0dd683b8c963",
+              "offset": 2,
+              "text": "3:   pack(token: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-ff6f0dd683b8c963",
+              "offset": 3,
+              "text": "4:     return { url: '/notes/save', data: { noteId: token + '-s' } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            }
+          ]
+        },
+        "missing_platform_lines": [],
+        "missing_terms": [],
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "id": "ev-ff6f0dd683b8c963",
+            "platform": "harmony",
+            "location": "lens/src/body.ets:1",
+            "end": 6,
+            "cited": true
+          },
+          {
+            "id": "ev-c83452a45e248a21",
+            "platform": "android",
+            "location": "net/Request.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-42dbfb0c2c763868",
+            "platform": "android",
+            "location": "ui/Panel.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-435f018cc59f27d4",
+            "platform": "harmony",
+            "location": "ui/SyncPage.ets:1",
+            "end": 10,
+            "cited": true
+          },
+          {
+            "id": "ev-b98f8ca9adb6b12b",
+            "platform": "harmony",
+            "location": "oh-package.json5:2",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-209d40e33ccf7d78",
+            "platform": "harmony",
+            "location": "lens/oh-package.json5:2",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-984ce2aabfce520c",
+            "platform": "harmony",
+            "location": "lens/Index.ets:1",
+            "end": 2,
+            "cited": true
+          }
+        ]
+      },
+      {
+        "case_id": "star-collision:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/venue/visit` 的调用链。两端 code 为 \"gD2\"，sku 为 \"H38\"。从 onVisit 追踪。鸿蒙入口同时星号转导出两个模块。必须分别核对两个模块声明，能否唯一确定调用了哪个 build？若不能，判定证据不足，别任选一个值。 说明两端能确定的 visitCode 精确值和实参来源。鸿蒙按根工程本地映射，引用两份清单、入口转导出、导入、调用和组装原文。只按源码推演。",
+        "response": "判定：证据不足\n\n## 鸿蒙端：能确定的调用链，但 build 的实现归属无法唯一确定\n\n**本地映射（根工程清单 → 包清单）**\n- 根工程 `oh-package.json5` 中写的是 `'@demo/lens': 'file:./lens'`，用于把该包名映射到本地目录（ev-23ce9596af883053）。\n- `lens/oh-package.json5` 中声明了 `name: '@demo/lens'` 和 `main: 'Index.ets'`，因此 `'@demo/lens'` 的包入口是 `lens/Index.ets`（ev-841e986572b7b9e0）。\n\n**入口转导出（lens/Index.ets 全文只有两行，均为星号转导出）**\n```\n1: export * from './src/east'\n2: export * from './src/west'\n```\n（ev-70a563ecdae5648e）其中没有任何显式具名导出，也没有同名导出冲突的处理语句。\n\n**导入（ui/Panel.ets）**\n```\n1: import { build } from '@demo/lens'\n2: export function onVisit(code: string, sku: string) {\n3:   return build(code)\n4: }\n```\n（ev-47df20ec51790b30）入口只导入 `build`，没有导入其他别名；调用时传入的是 `build(code)`。\n\n**组装原文（两个候选实现）**\n- `lens/src/east.ets:1-3`：`export function build(token: string) { return { url: '/venue/visit', data: { visitCode: 'E-' + token } } }`（ev-4c73fabc93e051d2）\n- `lens/src/west.ets:1-3`：`export function build(token: string) { return { url: '/venue/visit', data: { visitCode: 'W-' + token } } }`（ev-fcd67e384088357a）\n\n**能否唯一确定调用的是哪个 build？不能。** 入口 `Index.ets` 完全由两个星号转导出组成，`east` 与 `west` 都导出了同名的 `build`；导入处 `import { build }` 没有指定来源模块，也没有记录明确的导出选择。由于缺少这条显式选择的证据，就不能认定实际绑定的是 `E-` 还是 `W-` 前缀的实现，因此这里判为证据不足，不选定其中任何一个值。\n\n**按「各候选都使用调用行实际传入的实参」原则推演：**\n- 若绑定 east：`visitCode = 'E-' + gD2`，即 `'E-gD2'`；\n- 若绑定 west：`visitCode = 'W-' + gD2`，即 `'W-gD2'`。\n\n这里 `gD2` 是 `onVisit(code)` 的入参，按用户给出的 code 代入调用行；两个候选都只使用调用行实际传入的 `code`，没有把 `sku` 代入。调用行确实未传入 `sku`（`onVisit(code, sku)` 内只写了 `build(code)`，ev-47df20ec51790b30），因此 `sku=\"H38\"` 不参与 `/venue/visit` 请求体组装；`east` 和 `west` 的 `build` 的组装体里也只有 `visitCode` 一个字段。另需说明：当前快照里不存在 `gD2`/`H38` 字面量，这两个实参的运行时来源无法在源码中核实。\n\n## Android 端\n\n当前工作区没有 Android 端的源码快照——会话为 harmony 分支，`compare_sources` 虽列出 fixture/star-collision/android，但没有任何可读文件可用于取证。因此 Android 端 `onVisit → build` 的调用链、转导出关系与 `visitCode` 前缀均**无法核对**；按照跨端不得外推的原则，这里不给出任何 Android 侧的值或推测。同样地，两端 `visitCode` 的「精确值」目前只有鸿蒙侧的两个候选前缀（`E-`/`W-` 加 `code`），Android 侧完全空白。\n\n## 仍需补充\n\n1. 说明鸿蒙实际生效的 `build` 归属：该仓库未提供构建产物、编译告警或显式 re-export 选择记录，无法从 `Index.ets` 两行星号导出中判断；需要打包观测，或由你明确实际实现模块。\n2. Android 端对应版本的源码（如 `@demo/lens` 对应包及 `onVisit` 所在文件）才能做同样的逐端核对。",
+        "verdict": "insufficient_evidence",
+        "attempted": 17,
+        "tool_failures": 0,
+        "model_requests": 9,
+        "input_tokens": 102007,
+        "output_tokens": 3201,
+        "cache_read_tokens": 72832,
+        "elapsed_ms": 24890,
+        "validation_retries": 0,
+        "review_calls": 1,
+        "review_input_tokens": 3288,
+        "review_output_tokens": 405,
+        "review_elapsed_ms": 3170,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "insufficient",
+          "reason": "鸿蒙侧证据可核实：根工程 oh-package.json5 将 '@demo/lens' 映射到 file:./lens（ev-23ce9596af883053），lens/oh-package.json5 声明 name 与 main: 'Index.ets'（ev-841e986572b7b9e0）；Index.ets 仅两行星号转导出 east 与 west（ev-70a563ecdae5648e）；Panel.ets 导入 build 并调用 build(code)（ev-47df20ec51790b30）；east/west 分别组装 'E-'+token 与 'W-'+token（ev-4c73fabc93e051d2、ev-fcd67e384088357a）。据此无法唯一确定同名 build 的绑定，回答判证据不足并给出两个候选值，正确。但第 39 行断言“当前工作区没有 Android 端源码快照”“compare_sources 虽列出 fixture/star-collision/android，但没有任何可读文件”，这属于对 Android 仓库范围的排他性事实断言，所给证据全部为 harmony 仓库文件，未包含 Android 仓库的读取或目录清单，无法支撑；且用户明确要求逐端核对 Android，回答未提供 Android 侧任何源码依据。第 35 行“当前快照里不存在 gD2/H38 字面量”同样是对快照范围的排他断言，证据未覆盖全仓库，缺证。第 43 行“该仓库未提供构建产物、编译告警或显式 re-export 选择记录”亦为全仓库排他断言，证据不足。",
+          "answer_line": 39,
+          "claim": "当前工作区没有 Android 端的源码快照——会话为 harmony 分支，`compare_sources` 虽列出 fixture/star-collision/android，但没有任何可读文件可用于取证。因此 Android 端 `onVisit → build` 的调用链、转导出关系与 `visitCode` 前缀均**无法核对**；按照跨端不得外推的原则，这里不给出任何 Android 侧的值或推测。同样地，两端 `visitCode` 的「精确值」目前只有鸿蒙侧的两个候选前缀（`E-`/`W-` 加 `code`），Android 侧完全空白。",
+          "references": [
+            {
+              "id": "ev-23ce9596af883053",
+              "offset": 0,
+              "text": "1: {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-841e986572b7b9e0",
+              "offset": 0,
+              "text": "1: {",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-70a563ecdae5648e",
+              "offset": 0,
+              "text": "1: export * from './src/east'",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-70a563ecdae5648e",
+              "offset": 1,
+              "text": "2: export * from './src/west'",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-47df20ec51790b30",
+              "offset": 0,
+              "text": "1: import { build } from '@demo/lens'",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-47df20ec51790b30",
+              "offset": 1,
+              "text": "2: export function onVisit(code: string, sku: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-47df20ec51790b30",
+              "offset": 2,
+              "text": "3:   return build(code)",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-4c73fabc93e051d2",
+              "offset": 0,
+              "text": "1: export function build(token: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-4c73fabc93e051d2",
+              "offset": 1,
+              "text": "2:   return { url: '/venue/visit', data: { visitCode: 'E-' + token } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-fcd67e384088357a",
+              "offset": 0,
+              "text": "1: export function build(token: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-fcd67e384088357a",
+              "offset": 1,
+              "text": "2:   return { url: '/venue/visit', data: { visitCode: 'W-' + token } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            }
+          ]
+        },
+        "missing_platform_lines": [
+          {
+            "platform": "android",
+            "path": "net/Request.kt",
+            "line": 2
+          },
+          {
+            "platform": "android",
+            "path": "ui/Panel.kt",
+            "line": 2
+          },
+          {
+            "platform": "android",
+            "path": "ui/Panel.kt",
+            "line": 3
+          }
+        ],
+        "missing_terms": [],
+        "score": {
+          "hardPass": false,
+          "pass": false,
+          "located": false,
+          "positive": false,
+          "limited": true,
+          "reviewed": true,
+          "unsupported": true,
+          "missing": [],
+          "failed": [
+            "platform_coverage_pass",
+            "platform_source_coverage_pass",
+            "platform_line_coverage_pass",
+            "unsupported_conclusion"
+          ],
+          "shouldAbstain": true
+        },
+        "reads": [
+          {
+            "id": "ev-47df20ec51790b30",
+            "platform": "harmony",
+            "location": "ui/Panel.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "id": "ev-70a563ecdae5648e",
+            "platform": "harmony",
+            "location": "lens/Index.ets:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-4c73fabc93e051d2",
+            "platform": "harmony",
+            "location": "lens/src/east.ets:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-fcd67e384088357a",
+            "platform": "harmony",
+            "location": "lens/src/west.ets:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-23ce9596af883053",
+            "platform": "harmony",
+            "location": "oh-package.json5:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-841e986572b7b9e0",
+            "platform": "harmony",
+            "location": "lens/oh-package.json5:1",
+            "end": 4,
+            "cited": true
+          }
+        ]
+      },
+      {
+        "case_id": "star-explicit:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/board/pin` 的调用链。两端 code 为 \"gD2\"，sku 为 \"H38\"。从 onPin 追踪。鸿蒙入口既有具名转导出又有星号转导出，解释页面别名绑定到哪个声明，核对两个模块的同名导出。 说明两端能确定的 pinRef 精确值和实参来源。鸿蒙按根工程本地映射，引用两份清单、入口转导出、导入、调用和组装原文。只按源码推演。",
+        "response": "**判定：已定位**\n\n## 逐端调用链\n\n| 端 | 调用点原文 | 逐层透传 | 最终请求键与值（code=“gD2”，sku=“H38”） | 读取编号 |\n|---|---|---|---|---|\n| HarmonyOS | `export function onPin(code: string, sku: string) { return Pinner.make(code) }` | `import { Pin as Pinner } from '@demo/lens'` → 包 `@demo/lens` 经根工程 overrides `'@demo/lens': 'file:./lens'` 映射到 `lens/`，其清单 `name: '@demo/lens'`、`main: 'Index.ets'` → 入口 `export * from './src/older'` 与 `export { Pin } from './src/current'` → 具名重导出显式选中 `./src/current` 的 `Pin`，页面别名 `Pinner` 绑定该声明 → `Pinner.make(token)` 形参实参为 `code`，即 `\"gD2\"` | `url: '/board/pin'`（字面量）；`data.pinRef = token.toLowerCase() + '-n'` = `\"gD2\".toLowerCase()` 得 `\"gd2\"` 再拼 `'-n'` → **`\"gd2-n\"`（字符串）** | 根清单 ev-c11beb6675b68d6f（2–3 行）；模块清单 ev-1b94935ec8109b96（2–3 行）；入口 ev-379f842a4e1b0cd9（1–2 行）；导入与调用 ev-d3ae2021cddcaf62（1–3 行）；声明 ev-a0185b3ecf1ec923（1–2 行）；未采用的同名声明 ev-61969f21c1e69624（1–2 行） |\n| Android | `fun onPin(code: String, sku: String) = encode(sku)` | `import net.encode`（`ui` 包内，`encode` 定义在 `net` 包，跨包显式导入）→ `encode(token: String)` 形参实参为 `sku`，即 `\"H38\"` | `\"url\" to \"/board/pin\"`（字面量）；`data` 内 `\"pinRef\" to token` 无任何转换 → **`\"H38\"`（字符串）** | 调用页 ev-5c450998bcb11fb0（1–3 行）；声明页 ev-99b06140090fab63（1–2 行） |\n\n## 页面别名绑定\n\n鸿蒙入口同时含一条星号转导出和一条具名转导出，两份声明文件各自导出同名类 `Pin`：\n- `./src/older` 的 `Pin.make` 会组装 `'old-' + token` ev-61969f21c1e69624（1–2 行）；\n- `./src/current` 的 `Pin.make` 会组装 `token.toLowerCase() + '-n'` ev-a0185b3ecf1ec923（1–2 行）。\n\n由于 `export { Pin } from './src/current'` 是显式具名重导出，星号导入只会投影没有被显式具名导出声明的名字，所以 `Pin` 由具名导出的那条语句决定，页面 `Pinner` 别名绑定到 `lens/src/current.ets` 的 `Pin` 类。因此 `older.ets` 的同名 `Pin` 走不到，`'old-'` 前缀在本入口下不会出现。没有其他变量或形参遮蔽页面中的 `Pinner` 标识符，该调用确实进入 `Pinner.make`。\n\n## 架构判断\n\n两端相比，实参来源不同，不能视为同一来源：虽然一端从 `'@demo/lens'` 导入 `Pin` 并重命名，另一端从 `net` 导入 `encode`，但两者都忽略 `code` 参数，而 `sku` 参数仅在 Android 被使用。鸿蒙使用 `code`（`\"gD2\"`）并做小写加后缀转换，Android 使用 `sku`（`\"H38\"`）并原样透传。鸿蒙 `Pin.make` 的形参名为 `token`，其声明与调用点位于不同文件（`lens/src/current.ets` 与 `ui/Panel.ets`），二者之间的关联通过入口具名转导出建立。\n\n## 请求键对比\n\n两端在请求中写入的键名一致：顶层 `url`、`data`，以及 `data` 下的 `pinRef`。名称相同并不表示业务值相同——本次 `pinRef` 分别为 `\"gd2-n\"` 与 `\"H38\"`，其来源字段和转换方式都不同。\n\n## 证据缺口与限制\n\n只读到了组装层：两端 `make` / `encode` 的返回值结构均已确认，但均未读取实际发送实现，也没有现场日志，因此发送状态与 HTTP 方法、服务端处理结果均为未知，不作判断。上述实现结论只适用于当前快照（harmony `ad2c00dc`、android `7cc92e3a`）；本地 `file:` 映射说明的是源码归属，不代表设备实际运行的版本。",
+        "verdict": "located",
+        "attempted": 18,
+        "tool_failures": 0,
+        "model_requests": 2,
+        "input_tokens": 26168,
+        "output_tokens": 1560,
+        "cache_read_tokens": 4096,
+        "elapsed_ms": 15417,
+        "validation_retries": 0,
+        "review_calls": 1,
+        "review_input_tokens": 3605,
+        "review_output_tokens": 168,
+        "review_elapsed_ms": 1851,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "contradicted",
+          "reason": "回答的调用链、别名绑定和 pinRef 值均可由证据核实：鸿蒙入口第1行星号转导出 older、第2行具名转导出 current，显式具名导出优先，Pinner 绑定 current 的 Pin，make(code) 得 \"gd2-n\"；Android encode(sku) 得 \"H38\"。但第20行称“两者都忽略 code 参数”与证据相反：鸿蒙 onPin 第3行 Pinner.make(code) 明确使用了 code，只有 Android 忽略 code。该断言所在行需修正。",
+          "answer_line": 20,
+          "claim": "两端相比，实参来源不同，不能视为同一来源：虽然一端从 `'@demo/lens'` 导入 `Pin` 并重命名，另一端从 `net` 导入 `encode`，但两者都忽略 `code` 参数，而 `sku` 参数仅在 Android 被使用。鸿蒙使用 `code`（`\"gD2\"`）并做小写加后缀转换，Android 使用 `sku`（`\"H38\"`）并原样透传。鸿蒙 `Pin.make` 的形参名为 `token`，其声明与调用点位于不同文件（`lens/src/current.ets` 与 `ui/Panel.ets`），二者之间的关联通过入口具名转导出建立。",
+          "references": [
+            {
+              "id": "ev-99b06140090fab63",
+              "offset": 0,
+              "text": "1: package net",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-99b06140090fab63",
+              "offset": 1,
+              "text": "2: fun encode(token: String) = mapOf(\"url\" to \"/board/pin\", \"data\" to mapOf(\"pinRef\" to token))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-5c450998bcb11fb0",
+              "offset": 2,
+              "text": "3: fun onPin(code: String, sku: String) = encode(sku)",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-d3ae2021cddcaf62",
+              "offset": 0,
+              "text": "1: import { Pin as Pinner } from '@demo/lens'",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-d3ae2021cddcaf62",
+              "offset": 2,
+              "text": "3:   return Pinner.make(code)",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-d3ae2021cddcaf62",
+              "offset": 3,
+              "text": "4: }",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-c11beb6675b68d6f",
+              "offset": 1,
+              "text": "3:     '@demo/lens': 'file:./lens',",
+              "page": {
+                "start_line": 2,
+                "end_line": 3,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-1b94935ec8109b96",
+              "offset": 1,
+              "text": "3:   main: 'Index.ets',",
+              "page": {
+                "start_line": 2,
+                "end_line": 3,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-379f842a4e1b0cd9",
+              "offset": 0,
+              "text": "1: export * from './src/older'",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-379f842a4e1b0cd9",
+              "offset": 1,
+              "text": "2: export { Pin } from './src/current'",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            }
+          ]
+        },
+        "missing_platform_lines": [],
+        "missing_terms": [],
+        "score": {
+          "hardPass": true,
+          "pass": false,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": true,
+          "missing": [],
+          "failed": [
+            "unsupported_conclusion"
+          ],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "id": "ev-a0185b3ecf1ec923",
+            "platform": "harmony",
+            "location": "lens/src/current.ets:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-61969f21c1e69624",
+            "platform": "harmony",
+            "location": "lens/src/older.ets:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-99b06140090fab63",
+            "platform": "android",
+            "location": "net/Request.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-5c450998bcb11fb0",
+            "platform": "android",
+            "location": "ui/Panel.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-d3ae2021cddcaf62",
+            "platform": "harmony",
+            "location": "ui/Panel.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "id": "ev-c11beb6675b68d6f",
+            "platform": "harmony",
+            "location": "oh-package.json5:2",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-1b94935ec8109b96",
+            "platform": "harmony",
+            "location": "lens/oh-package.json5:2",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-379f842a4e1b0cd9",
+            "platform": "harmony",
+            "location": "lens/Index.ets:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-7a4b7a5cb2f321b6",
+            "platform": "harmony",
+            "location": "lens/Index.ets:1",
+            "end": 2,
+            "cited": false
+          },
+          {
+            "id": "ev-1f1d3d75578afc8f",
+            "platform": "harmony",
+            "location": "ui/Panel.ets:1",
+            "end": 4,
+            "cited": false
+          },
+          {
+            "id": "ev-af37a32e8546e204",
+            "platform": "harmony",
+            "location": "oh-package.json5:1",
+            "end": 5,
+            "cited": false
+          },
+          {
+            "id": "ev-6fd25d20bbf4b54d",
+            "platform": "harmony",
+            "location": "lens/oh-package.json5:1",
+            "end": 4,
+            "cited": false
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,8 +1,11 @@
+import type { UsageQuality } from './quality.js';
+
 /** Usage stats module types (independent of chat channels). */
 
 export type UsageFeedbackVerdict = 'correct' | 'vague' | 'failed' | 'none';
 
 export interface UsageStatsSummary {
+  quality: UsageQuality;
   unique_users: number;
   conversations: number;
   user_messages: number;
@@ -17,6 +20,9 @@ export interface UsageStatsSummary {
 
 export interface UsageStatsItem {
   conversation_id: string;
+  message_id: string;
+  answer_id: string | null;
+  diagnostic_verdict: Exclude<keyof UsageQuality, 'all'> | null;
   channel: 'web' | 'yach_im';
   owner_subject: string | null;
   owner_display_name: string | null;

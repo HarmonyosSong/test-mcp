@@ -1,0 +1,245 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>诊断 Agent 逐轮对比</title><style>
+body{overflow-wrap:anywhere;margin:auto;padding:32px 5vw 60px;max-width:1080px;background:#f5f6f4;color:#172c30;font:15px/1.6 system-ui;font-variant-numeric:tabular-nums}
+h1{font-size:clamp(24px,4vw,34px);margin:.35em 0}h2{font-size:19px}small,p{color:#50666a}table,details{width:100%;background:white;border:1px solid #dbe2df;border-radius:12px;border-spacing:0}
+td,th{text-align:right;padding:7px 16px;border-bottom:1px solid #edf1ee}th:first-child,td:first-child{text-align:left}th{background:#17383b;color:white}td:last-child{color:#006851;font-weight:600}
+table{overflow:hidden}tr:nth-child(7) td,tr:nth-child(13) td{border-top:2px solid #cbdbd6}
+details{margin-bottom:10px}summary{cursor:pointer;padding:13px;font-weight:600;overflow-wrap:anywhere}
+.improved{color:#00795e}.regressed,.both_fail{color:#b34227}summary span{margin-right:12px}div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;padding:14px}aside{padding:12px;background:#eaf4ef;border-radius:9px}
+pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 14px}section pre{margin:10px 0}
+@media(max-width:640px){div{grid-template-columns:minmax(0,1fr)}section{min-width:0;overflow-wrap:anywhere}body{padding:18px 12px;font-size:13px}td,th{padding:6px}}
+</style>
+<small>RUNTIME　/　deepseek-v4.1-flash　·　2 个合成案例　·　2 轮</small>
+<h1>诊断 Agent 逐轮对比</h1>
+<p>冻结版本 7e5b4c1 与工作区快照 d5948e4d92 共用同一模型、工具服务、题目与计分器。两版同时运行，耗时受并发负载影响。</p>
+<p>冻结版使用文本导航，工作区启用内置索引。完成索引查询只表示工具返回成功，调用关系仍需回读源码核实。</p>
+<table><thead><tr><th>检查项</th><th>旧版</th><th>工作区快照</th></tr></thead><tbody>
+<tr><td>全部检查通过</td><td>0 / 2</td><td>1 / 2</td></tr><tr><td>题目要求通过</td><td>0 / 2</td><td>2 / 2</td></tr><tr><td>判定符合预期</td><td>2 / 2</td><td>2 / 2</td></tr><tr><td>指定源码引用齐全</td><td>—</td><td>—</td></tr><tr><td>指定日志行引用齐全</td><td>—</td><td>—</td></tr><tr><td>引用页覆盖各端指定行</td><td>0 / 2</td><td>2 / 2</td></tr><tr><td>完成调用链索引查询的轮次</td><td>0</td><td>2</td></tr><tr><td>工具尝试</td><td>23</td><td>26</td></tr><tr><td>缺证时误报已定位</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>正向结论完成复核</td><td>1 / 2</td><td>2 / 2</td></tr><tr><td>被判缺证或矛盾</td><td>1 / 1</td><td>1 / 2</td></tr><tr><td>证据不足且有工具引用的复核</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>其中缺证或矛盾</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>模型请求</td><td>12</td><td>2</td></tr><tr><td>输入 Token</td><td>112,679</td><td>23,120</td></tr><tr><td>输出 Token</td><td>4,525</td><td>1,508</td></tr><tr><td>每通过一轮的 Token</td><td>—</td><td>24,628</td></tr><tr><td>耗时中位数</td><td>21.9 秒</td><td>10.4 秒</td></tr><tr><td>耗时 P90</td><td>24.1 秒</td><td>11.1 秒</td></tr><tr><td>额外复核请求</td><td>1</td><td>2</td></tr><tr><td>复核输入 / 输出 Token</td><td>2,264 / 286</td><td>6,043 / 544</td></tr>
+</tbody></table>
+<p>题目要求包含判定、关键词和指定引用。全部检查还要求正向判断和纳入复核的证据不足回答均有完整复核，且未被判缺证。模型复核可能误判，合成题通过率不能推算线上正确率。摊销用量按全部诊断输入与输出之和除以通过轮数，复核开销另计。</p>
+
+<h2>单独复测</h2>
+<p>使用首轮工作区结果为基线，复测全部 2 轮。首次对照保留原分数，复测时的运行负载与首轮不同。</p>
+<table><thead><tr><th>复测检查项</th><th>首次工作区</th><th>复测</th></tr></thead><tbody>
+<tr><td>全部检查通过</td><td>1 / 2</td><td>2 / 2</td></tr><tr><td>题目要求通过</td><td>2 / 2</td><td>2 / 2</td></tr><tr><td>判定符合预期</td><td>2 / 2</td><td>2 / 2</td></tr><tr><td>指定源码引用齐全</td><td>—</td><td>—</td></tr><tr><td>指定日志行引用齐全</td><td>—</td><td>—</td></tr><tr><td>引用页覆盖各端指定行</td><td>2 / 2</td><td>2 / 2</td></tr><tr><td>完成调用链索引查询的轮次</td><td>2</td><td>2</td></tr><tr><td>工具尝试</td><td>26</td><td>26</td></tr><tr><td>缺证时误报已定位</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>正向结论完成复核</td><td>2 / 2</td><td>2 / 2</td></tr><tr><td>被判缺证或矛盾</td><td>1 / 2</td><td>0 / 2</td></tr><tr><td>证据不足且有工具引用的复核</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>其中缺证或矛盾</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>模型请求</td><td>2</td><td>2</td></tr><tr><td>输入 Token</td><td>23,120</td><td>23,220</td></tr><tr><td>输出 Token</td><td>1,508</td><td>1,370</td></tr><tr><td>每通过一轮的 Token</td><td>24,628</td><td>12,295</td></tr><tr><td>耗时中位数</td><td>10.4 秒</td><td>16.6 秒</td></tr><tr><td>耗时 P90</td><td>11.1 秒</td><td>18.4 秒</td></tr><tr><td>额外复核请求</td><td>2</td><td>2</td></tr><tr><td>复核输入 / 输出 Token</td><td>6,043 / 544</td><td>6,085 / 529</td></tr>
+</tbody></table>
+<h2>复测中变化或未通过的轮次</h2>
+<details><summary><span class="improved">改善</span>package-receiver-entry:0</summary><pre>请核实两端鸿蒙与 Android 接口 `/gallery/share` 的调用链，从 SharePanel 的 submit 入口追到组装处。输入 key 为 &quot; xY7 &quot;，backup 为 &quot;F2&quot;。鸿蒙按本地包映射和所示字段初始化执行。请说明对象如何绑定到实现类，逐端给出实际组装的 shareId，引用根包映射、模块清单、转导出、导入、字段、调用和组装行。</pre><div><section><b>首次工作区 · 已定位</b>
+    <p>结论缺证或矛盾 · 9.8 秒 · 1 次请求</p>
+    <aside>复核意见　证据可核实：鸿蒙 SharePanel 导入 Sender 别名 Client，字段 worker=new Client()，submit 调 worker.build(key)；根 overrides 将 @sample/media 映射到 features/pics，模块清单 name/main 指向 Index.ets，Index.ets 转导出 ImageSender as Sender，send.ets 的 build 用 id.trim() 组装 shareId，故 &quot; xY7 &quot; 得 &quot;xY7&quot;。Android 文件头 import net.build，submit 调 build(backup)，Media.kt 组装 &quot;shareId&quot; to id，故 &quot;F2&quot; 原样。回答第5、6行核心事实正确。但第11行称“两端最终组装键名不同：鸿蒙用 shareId 字段名，Android 用 &quot;shareId&quot; 字面键”，实际两端最终键名都是 shareId，仅语法形式不同，该断言与证据冲突。第12、13行属明确保留的不确定项，不计缺证。</aside>
+    <details><summary>复核引用 · 16 行</summary><pre>ev-b79bb62f92905b84  1: import { Sender as Client } from '@sample/media/Index'
+ev-b79bb62f92905b84  2: class SharePanel {
+ev-b79bb62f92905b84  3:   private worker = new Client()
+ev-b79bb62f92905b84  4:   submit(key: string, backup: string) { return this.worker.build(key) }
+ev-9ed936880215c510  1: { &quot;overrides&quot;: { &quot;@sample/media&quot;: &quot;file:./features/pics&quot; } }
+ev-6e17d01a01a053af  1: {name:'@sample/media', main:'Index.ets'}
+ev-e7680b88c0bb69a7  1: export {
+ev-e7680b88c0bb69a7  2:   ImageSender as Sender
+ev-e7680b88c0bb69a7  3: } from './src/send'
+ev-d5bef9ca51b65399  1: export class ImageSender {
+ev-d5bef9ca51b65399  2:   build(id: string) {
+ev-d5bef9ca51b65399  3:     return {url:'/gallery/share', data:{shareId:id.trim()}}
+ev-e14259473c31a9e1  1: package ui
+ev-e14259473c31a9e1  2: import net.build
+ev-e14259473c31a9e1  3: fun submit(key: String, backup: String) = build(backup)
+ev-d6fbebfa5b05ced1  1: package net</pre></details>
+    <pre>判定：已定位
+
+| 端 | 调用点原文 | 各层透传 | 最终请求键 | 读取编号 |
+|---|---|---|---|---|
+| HarmonyOS | `submit(key: string, backup: string) { return this.worker.build(key) }` | 字段 `private worker = new Client()`，其中 `Client` 是 `import { Sender as Client } from '@sample/media/Index'` 的本地别名；`new Client()` 在字段初始化时创建初始实例。包 `@sample/media` 经根 `oh-package.json5` 的 overrides 映射到 `file:./features/pics`，模块清单 `features/pics/oh-package.json5` 的 name 为 `@sample/media`、main 为 `Index.ets`；`Index.ets` 以 `ImageSender as Sender` 转导出 `./src/send`，`src/send.ets` 中 `ImageSender.build(id: string)` 组装 `shareId: id.trim()`。实参为 `key`，`&quot; xY7 &quot;` 经 `trim()` 得到 `&quot;xY7&quot;` | data 下 `shareId` = 字符串 `&quot;xY7&quot;`；url 为 `/gallery/share` | ev-b79bb62f92905b84（1 行）ev-b79bb62f92905b84（3 行）ev-b79bb62f92905b84（4 行）ev-9ed936880215c510（1 行）ev-6e17d01a01a053af（1 行）ev-e7680b88c0bb69a7（1 行）ev-e7680b88c0bb69a7（2 行）ev-e7680b88c0bb69a7（3 行）ev-d5bef9ca51b65399（2 行）ev-d5bef9ca51b65399（3 行） |
+| Android | `submit(key: String, backup: String) = build(backup)` | 文件头 `import net.build`，调用的是 `net/Media.kt` 中 `build(id: String)`，组装 `&quot;shareId&quot; to id`。实参为 `backup`，值 `&quot;F2&quot;` 原样传入，没有前后缀处理 | data 下 `shareId` = 字符串 `&quot;F2&quot;`；url 为 `/gallery/share` | ev-e14259473c31a9e1（1 行）ev-e14259473c31a9e1（2 行）ev-e14259473c31a9e1（3 行）ev-d6fbebfa5b05ced1（1 行）ev-d6fbebfa5b05ced1（2 行） |
+
+补充说明：
+
+- 两端调用点的实参属性名不同：鸿蒙传的是 `key`（首尾空白被 `trim()` 去掉），Android 传的是 `backup`。虽然最终请求键名都是 `shareId`，但不能据此认为两端的业务来源相同；两端分别来自题设中不同的输入。
+- 两端最终组装键名不同：鸿蒙用 `shareId` 字段名（`ImageSender.build` 的 `data` 对象），Android 用 `&quot;shareId&quot;` 字面键（`mapOf`）；这是两个端各自的实现，不是共享代码。
+- 字段 `worker` / `send` 的 `new` 只说明初始实例在此创建，不证明调用时实际派发的实例；鸿蒙端“采用该份实现”是依据题设的本地包映射推演，不等同于设备运行版本。
+- 仅核对了请求 URL 与请求体组装，发送实现与现场记录未读取，发送状态未知；HTTP 方法与服务端结果无证据。
+- Android 调用点已核实；未讨论其他同名或未读到的入口。</pre></section><section><b>复测 · 已定位</b>
+    <p>通过 · 18.4 秒 · 1 次请求</p>
+    <aside>复核意见　证据可核实：鸿蒙 SharePanel 导入 @sample/media/Index 的 Sender 并 new Client()，submit 传 key；根包映射指向 features/pics，模块清单 main 为 Index.ets，Index.ets 将 ImageSender 转导出为 Sender，ImageSender.build 用 id.trim() 组装 shareId，故输入 &quot; xY7 &quot; 得 &quot;xY7&quot;，backup 未传入。Android SharePanel 同包导入 net.build，submit 传 backup，build 原样放入 shareId，故得 &quot;F2&quot;，key 未传入。回答对两端组装值、透传差异及未观测网络发送的说明均与证据一致；FirstPanel 的补充说明也准确且已排除在结论外。</aside>
+    <details><summary>复核引用 · 16 行</summary><pre>ev-b79bb62f92905b84  1: import { Sender as Client } from '@sample/media/Index'
+ev-b79bb62f92905b84  2: class SharePanel {
+ev-b79bb62f92905b84  3:   private worker = new Client()
+ev-b79bb62f92905b84  4:   submit(key: string, backup: string) { return this.worker.build(key) }
+ev-9ed936880215c510  1: { &quot;overrides&quot;: { &quot;@sample/media&quot;: &quot;file:./features/pics&quot; } }
+ev-6e17d01a01a053af  1: {name:'@sample/media', main:'Index.ets'}
+ev-e7680b88c0bb69a7  1: export {
+ev-e7680b88c0bb69a7  2:   ImageSender as Sender
+ev-e7680b88c0bb69a7  3: } from './src/send'
+ev-d5bef9ca51b65399  1: export class ImageSender {
+ev-d5bef9ca51b65399  2:   build(id: string) {
+ev-d5bef9ca51b65399  3:     return {url:'/gallery/share', data:{shareId:id.trim()}}
+ev-e14259473c31a9e1  1: package ui
+ev-e14259473c31a9e1  2: import net.build
+ev-e14259473c31a9e1  3: fun submit(key: String, backup: String) = build(backup)
+ev-d6fbebfa5b05ced1  2: fun build(id: String) = mapOf(&quot;url&quot; to &quot;/gallery/share&quot;,&quot;data&quot; to mapOf(&quot;shareId&quot; to id))</pre></details>
+    <pre>判定：已定位
+
+| 端 | 调用点原文 | 各层透传 | 最终请求键与值 | 读取编号 |
+|---|---|---|---|---|
+| HarmonyOS | `submit(key: string, backup: string) { return this.worker.build(key) }`（传 `key`，即 `&quot; xY7 &quot;`） | `import { Sender as Client } from '@sample/media/Index'` → `private worker = new Client()`；根包映射 `{&quot;@sample/media&quot;: &quot;file:./features/pics&quot;}`，模块清单 `{name:'@sample/media', main:'Index.ets'}`，入口转导出 `ImageSender as Sender` from `'./src/send'`；`ImageSender.build(id: string)` 内 `data:{shareId:id.trim()}` | 请求键 `shareId`，值为 `&quot;xY7&quot;`（字符串，trim 去掉首尾空格）；`backup`（`&quot;F2&quot;`）未被传入调用 | ev-b79bb62f92905b84（1 行）ev-b79bb62f92905b84（3 行）ev-b79bb62f92905b84（4 行）ev-9ed936880215c510（1 行）ev-6e17d01a01a053af（1 行）ev-e7680b88c0bb69a7（1 行）ev-e7680b88c0bb69a7（2 行）ev-e7680b88c0bb69a7（3 行）ev-d5bef9ca51b65399（1 行）ev-d5bef9ca51b65399（2 行）ev-d5bef9ca51b65399（3 行） |
+| Android | `fun submit(key: String, backup: String) = build(backup)`（传 `backup`，即 `&quot;F2&quot;`） | `import net.build`（`net/Media.kt` 声明 `package net`，同包导入）→ `fun build(id: String) = mapOf(&quot;url&quot; to &quot;/gallery/share&quot;,&quot;data&quot; to mapOf(&quot;shareId&quot; to id))`，`id` 原样放入，无转换 | 请求键 `shareId`，值为 `&quot;F2&quot;`（字符串）；`key`（`&quot; xY7 &quot;`）未被传入调用 | ev-e14259473c31a9e1（1 行）ev-e14259473c31a9e1（2 行）ev-e14259473c31a9e1（3 行）ev-d6fbebfa5b05ced1（1 行）ev-d6fbebfa5b05ced1（2 行） |
+
+两端请求地址同为 `/gallery/share`，最终请求键名同为 `shareId`，但取自的入参属性不同：鸿蒙取 `key` 并做 `trim()`，Android 取 `backup` 且原样透传，因此按题目输入实际组装值分别为 `&quot;xY7&quot;` 与 `&quot;F2&quot;`。两处均返回键值对象；是否真正发出请求、HTTP 方法与服务端结果在本次已读源码中没有观测，发送状态保持未知。
+
+一处需注意：`app/FirstPanel.ets` 也按 `@sample/media` 导入并调用 `build(backup)`，但其入口是 `FirstPanel.submit`，不是本次指定的 `SharePanel` 入口，按题目范围不纳入结论 ev-ecffb123e0deae5a（1 行）ev-ecffb123e0deae5a（2 行）ev-ecffb123e0deae5a（3 行）ev-ecffb123e0deae5a（4 行）。</pre></section></div></details>
+<h2>首次对照　1 轮转为通过 · 0 轮转为未通过</h2>
+
+<details><summary><span class="improved">改善</span>package-renamed-static:0</summary><pre>逐端对比鸿蒙和 Android 接口 `/reading/list` 的调用链。从 ReaderPage 的 onPick 入口开始，给定两端 title 为 &quot;AxQ&quot;，isbn 为 &quot;k9&quot;。鸿蒙使用根工程配置的本地映射。请核对包名、入口转导出、调用端别名和实际声明类，解释两端最终组装的 bookKey 精确值及差异。引用两份包清单、转导出、导入、实参和组装行，只按源码推演。</pre><div><section><b>旧版 · 已定位</b>
+    <p>平台覆盖、各端源码、指定行引用页覆盖、缺复核 · 24.1 秒 · 6 次请求</p>
+
+
+    <pre>我将先加载相关的诊断技能，再检查两端源码。HarmonyOS 侧现在已完整。接下来我会准备 Android 源码快照并进行查看。判定：已定位
+
+两端 `/reading/list` 的调用链逐端对照结果如下，结论只以源码推演为准。
+
+## 鸿蒙端（根工程本地映射）
+
+1. **入口与实参**：`app/ReaderPage.ets:3`，`onPick(title: string, isbn: string) { return Agent.list(isbn) }`。注意传给下游的是 **isbn**（&quot;k9&quot;），而 `title` 这个形参在该调用中没有被使用。
+2. **导入语句与调用端别名**：`app/ReaderPage.ets:1`，`import { Library as Agent } from '@sample/reading'`。调用端别名是 `Agent`，它对应导出名 `Library`。
+3. **包解析**：根工程 `oh-package.json5:3`，`'@sample/reading': 'file:./books'`，即 `@sample/reading` 在本工作区被本地映射到 `books` 目录。
+4. **被本地映射的包清单**：`books/oh-package.json5:2-3`，`name: '@sample/reading'`、`main: 'Index.ets'`。包名与第 3 步导入的名称一致，入口是 `Index.ets`。
+5. **转导出**：`books/Index.ets:1`，`export { Volume as Library } from './core/wire'`。导出名 `Library` 是 `Volume` 的转导出别名。
+6. **实际声明类**：`books/core/wire.ets:1-4`，`export class Volume { static list(key: string) { return {url:'/reading/list', data:{bookKey:'B-' + key.toUpperCase()}} } }`。真正声明方法的是 `Volume` 类，而不是 `Library`；`Library` 只是经过两层别名重命名后得到的名字。
+7. **组装行**：`books/core/wire.ets:3`，`data:{bookKey:'B-' + key.toUpperCase()}`。代入 `key = &quot;k9&quot;` → `&quot;k9&quot;.toUpperCase()` = `&quot;K9&quot;`，前面拼接前缀 `&quot;B-&quot;`。
+
+**鸿蒙 bookKey = `B-K9`**（使用前缀 `B-` + 大写转换，来源是 `isbn` 实参）。
+
+别名链为：`Agent` → `Library` → `Volume`。
+
+## Android 端
+
+1. **入口与实参**：`ui/ReaderPage.kt:3`，`fun onPick(title: String, isbn: String) = list(title)`。传入下游的是 **title**（&quot;AxQ&quot;），`isbn` 在 Android 侧未被使用。
+2. **导入语句与调用端别名**：`ui/ReaderPage.kt:2`，`import net.list`。这里导入的是顶层函数 `list`，没有调用端别名，也没有类包装。
+3. **包名**：`ui/ReaderPage.kt:1`，`package ui`；`net/Books.kt:1`，`package net`。Android 侧没有 `oh-package.json5` 那类清单来重命名包，也没有 `core/wire` 层的转导出。
+4. **实际声明**：`net/Books.kt:2`，`fun list(key: String) = mapOf(&quot;url&quot; to &quot;/reading/list&quot;,&quot;data&quot; to mapOf(&quot;bookKey&quot; to key.lowercase()))`。这是一个顶层函数，不是某个类里的静态方法。
+5. **组装行**：`net/Books.kt:2`，`bookKey` = `key.lowercase()`。代入 `key = &quot;AxQ&quot;` → `&quot;AxQ&quot;.lowercase()` = `&quot;axq&quot;`，没有前缀。
+
+**Android bookKey = `axq`**（无前缀 + 小写转换，来源是 `title` 实参）。
+
+## 两端差异归纳
+
+| 对比项 | 鸿蒙 | Android |
+|---|---|---|
+| 进入接口的实参 | `isbn`（&quot;k9&quot;） | `title`（&quot;AxQ&quot;） |
+| 包名/解析方式 | 根工程 `overrides` 把 `@sample/reading` 映射到 `file:./books`；包内 `name: '@sample/reading'` + `main: 'Index.ets'` | `package ui` / `package net`，无映射清单 |
+| 入口转导出 | 有：`Index.ets` 把 `Volume as Library` 转导出 | 无转导出，直接导入顶层函数 `list` |
+| 调用端别名 | `import { Library as Agent }`，调用处写 `Agent.list` | `import net.list`，调用处写 `list` |
+| 实际声明 | `books/core/wire.ets` 的 `class Volume`(static `list`) | `net/Books.kt` 的顶层 `fun list` |
+| 组装规则 | `'B-' + key.toUpperCase()` | `key.lowercase()` |
+| 最终 bookKey | **`B-K9`** | **`axq`** |
+
+差异有三处结构性来源，不只是大小写：① 两端 page 的 `onPick` 选择传给下游的形参不同（鸿蒙用 `isbn`，Android 用 `title`）；② 鸿蒙多一层包重命名（`@sample/reading` → `./books`）和一层转导出别名（`Volume as Library`），再叠加调用端别名 `Agent`；③ 组装规则不同（鸿蒙添加 `B-` 前缀并转大写，Android 不添加前缀并转小写）。因此两端即便传入同样的字符串，得到的 bookKey 也不在同一空间，无法直接互认。
+
+## 需要说明的边界
+
+- 本次仅做静态源码读取，未做编译、运行或真机验证，`/reading/list` 的服务端对 `bookKey` 的校验口径未知。
+- 工作区中 `app/Archive.ets:1` 另有一处 `import { Library as Agent } from '@outside/reading'`，调用 `Agent.list(title)`；它指向外部包 `@outside/reading`，不在根工程 `overrides` 的本地映射中，与本次 `/reading/list` 链路的落点不同，如需纳入要单独确认该外部包的实现。</pre></section><section><b>工作区快照 · 已定位</b>
+    <p>通过 · 11.1 秒 · 1 次请求</p>
+    <aside>复核意见　回答核心事实均可由证据核实：鸿蒙 ReaderPage 导入 Library 别名为 Agent，根包清单将 @sample/reading 映射到 file:./books，模块清单 name 为 @sample/reading、main 为 Index.ets，入口将 Volume 导出为 Library，Volume.list 组装 bookKey 为 'B-' + key.toUpperCase()；onPick 传 isbn='k9'，故 bookKey 为 'B-K9'。Android onPick 传 title='AxQ' 给 net.list，list 组装 bookKey 为 key.lowercase()，故为 'axq'。回答对两端差异、HTTP 方法未知、服务端结果未知的说明也符合证据。第 12 行称相对路径只在两处组装行核实到，证据中确无发送实现，属合理保留。第 13 行称 Android onPick 注册位置未核实，证据仅含定义，属如实说明未知。未发现与证据相反或需额外证据支撑的事实断言。</aside>
+    <details><summary>复核引用 · 16 行</summary><pre>ev-db2b5d7e3852c1cd  1: import { Library as Agent } from '@sample/reading'
+ev-db2b5d7e3852c1cd  2: class ReaderPage {
+ev-db2b5d7e3852c1cd  3:   onPick(title: string, isbn: string) { return Agent.list(isbn) }
+ev-8ffacf5afbe488c3  2:   overrides: {
+ev-8ffacf5afbe488c3  3:     '@sample/reading': 'file:./books',
+ev-3b98d31c502a009c  2:   name: '@sample/reading',
+ev-3b98d31c502a009c  3:   main: 'Index.ets',
+ev-e21c2f7f82725d3d  1: export { Volume as Library } from './core/wire'
+ev-992173890ef99118  1: export class Volume {
+ev-992173890ef99118  2:   static list(key: string) {
+ev-992173890ef99118  3:     return {url:'/reading/list', data:{bookKey:'B-' + key.toUpperCase()}}
+ev-fe4ace5c7351b4f0  1: package ui
+ev-fe4ace5c7351b4f0  2: import net.list
+ev-fe4ace5c7351b4f0  3: fun onPick(title: String, isbn: String) = list(title)
+ev-665e3e18eb451eb9  1: package net
+ev-665e3e18eb451eb9  2: fun list(key: String) = mapOf(&quot;url&quot; to &quot;/reading/list&quot;,&quot;data&quot; to mapOf(&quot;bookKey&quot; to key.lowercase()))</pre></details>
+    <pre>判定：已定位
+
+| 端 | 调用点原文 | 各层透传 | 最终请求键 | 读取编号 |
+|---|---|---|---|---|
+| 鸿蒙 | `onPick(title: string, isbn: string) { return Agent.list(isbn) }` ev-db2b5d7e3852c1cd（1–3 行） | `Agent` 由 `import { Library as Agent } from '@sample/reading'` 引入 ev-db2b5d7e3852c1cd（1 行）；根包清单把 `'@sample/reading'` 映射到 `file:./books` ev-8ffacf5afbe488c3（2–3 行）；模块清单 `name: '@sample/reading'`、`main: 'Index.ets'` ev-3b98d31c502a009c（2–3 行）；入口 `export { Volume as Library } from './core/wire'` ev-e21c2f7f82725d3d（1 行），故 `Agent` 即 `Volume`；`Volume.list(key: string)` 内组装 `{url:'/reading/list', data:{bookKey:'B-' + key.toUpperCase()}}` ev-992173890ef99118（2–3 行） | `bookKey` = `&quot;B-K9&quot;`（字符串） | H2、H3、H4、H5、H1 |
+| Android | `fun onPick(title: String, isbn: String) = list(title)` ev-fe4ace5c7351b4f0（2–3 行） | `import net.list` ev-665e3e18eb451eb9（2 行），调用同包顶层函数 `net.list(key: String)` ev-665e3e18eb451eb9（2 行），其组装 `mapOf(&quot;url&quot; to &quot;/reading/list&quot;,&quot;data&quot; to mapOf(&quot;bookKey&quot; to key.lowercase()))` ev-665e3e18eb451eb9（2 行） | `bookKey` = `&quot;axq&quot;`（字符串） | A2、A1 |
+
+两端差异：
+
+- 传入的形参不同：鸿蒙的 `onPick` 把第二个形参 `isbn` 传给 `Agent.list` ev-db2b5d7e3852c1cd（3 行），因此请求键取 `&quot;k9&quot;`，经 `toUpperCase()` 后变成 `&quot;B-K9&quot;` ev-992173890ef99118（3 行）；Android 的 `onPick` 把第一个形参 `title` 传给 `list` ev-fe4ace5c7351b4f0（3 行），因此请求键取 `&quot;AxQ&quot;`，经 `lowercase()` 后变成 `&quot;axq&quot;` ev-665e3e18eb451eb9（2 行）。在两端，`onPick` 都只是把单个参数传入，没有拼接，也没有其它转换。`title` 与 `isbn` 是形参名，`key` 是目标函数的形参名，`bookKey` 是最终请求键名；三者的来源属性不同，不能视为同一业务值。
+- 鸿蒙最终使用的 `bookKey` 由 `&quot;B-&quot;` 前缀加上大写形式组成，Android 的 `bookKey` 由小写形式组成，前缀和大小写规则都不同；Android 传给 `list` 的是 `title`，不是 `isbn`，其中 `isbn` 未参与本次请求。
+- 相对路径 `/reading/list` 只在鸿蒙的 `books/core/wire.ets` ev-992173890ef99118（3 行） 和 Android 的 `net/Books.kt` ev-665e3e18eb451eb9（2 行） 的组装行中核实到；由于没有读取发送实现，也没有现场记录，HTTP 方法和发送状态未知，服务端结果同样未知。
+- 证据缺口：鸿蒙的本地映射只说明工程内该包的解析目标，不能据此推断设备上运行的实际版本；Android 当前读取页能核实 `onPick` 的定义与其内部调用，该函数在界面层的注册位置未核实。</pre></section></div></details><details><summary><span class="both_fail">均未通过</span>package-receiver-entry:0</summary><pre>请核实两端鸿蒙与 Android 接口 `/gallery/share` 的调用链，从 SharePanel 的 submit 入口追到组装处。输入 key 为 &quot; xY7 &quot;，backup 为 &quot;F2&quot;。鸿蒙按本地包映射和所示字段初始化执行。请说明对象如何绑定到实现类，逐端给出实际组装的 shareId，引用根包映射、模块清单、转导出、导入、字段、调用和组装行。</pre><div><section><b>旧版 · 已定位</b>
+    <p>平台覆盖、各端源码、指定行引用页覆盖、结论缺证或矛盾 · 19.7 秒 · 6 次请求</p>
+    <aside>复核意见　回答的核心结论有证据支持：鸿蒙端 SharePanel 的 submit 使用 key，经 ImageSender.build 的 trim() 后组装 shareId 为 &quot;xY7&quot;；Android 端 submit 使用 backup，经 net.build 原样组装为 &quot;F2&quot;。但第 32 行关于 FirstPanel 的附加说明存在错误：证据 ev-dc93551685efc9e6 显示 FirstPanel 第 1 行导入路径是 '@sample/media'，而回答称其从“同一 @sample/media 顶层入口（Index.ets，而非 /Index 后缀路径）导入”，这一路径描述与证据不符；同时回答称“如果问卷实际走的是这条面板，鸿蒙端就会与 Android 一致取 backup”，但 FirstPanel 的 submit 调用的是 this.send.build(backup)，其实现仍为 ImageSender，是否与 Android 一致取决于 build 的加工，不能仅凭取 backup 断言一致。此外，回答第 9-14 行引用的鸿蒙源码行和 Android 第 20-21 行引用的源码行未在 evidence 中提供，属于需要额外证据支撑的断言。</aside>
+    <details><summary>复核引用 · 5 行</summary><pre>ev-dc93551685efc9e6  1: import { Sender } from '@sample/media'
+ev-dc93551685efc9e6  2: class FirstPanel {
+ev-dc93551685efc9e6  3:   private send = new Sender()
+ev-dc93551685efc9e6  4:   submit(key: string, backup: string) { return this.send.build(backup) }
+ev-dc93551685efc9e6  5: }</pre></details>
+    <pre>我先加载诊断技能，并查看源码结构。判定：已定位
+
+两端 `/gallery/share` 的请求都从 `SharePanel` 的 `submit` 入口进入，但实际使用的入参字段不同，因此最终组装出的 `shareId` 也不同。
+
+**鸿蒙端（repository_id：`fixture/package-receiver-entry/harmony`，fixture 快照）**
+
+对象绑定关系：`SharePanel` 中 `Sender` 这个名字实际绑定到实现类 `ImageSender`。
+
+1. 根包映射：根级 `oh-package.json5` 第 1 行 `{ &quot;overrides&quot;: { &quot;@sample/media&quot;: &quot;file:./features/pics&quot; } }`，即包名 `@sample/media` 指向本地目录 `./features/pics`。
+2. 模块清单：`features/pics/oh-package.json5` 第 1 行 `{name:'@sample/media', main:'Index.ets'}`，声明该目录的包名为 `@sample/media`，入口文件为 `Index.ets`。
+3. 转导出：`features/pics/Index.ets` 第 1–3 行 `export { ImageSender as Sender } from './src/send'`，即对外导出的 `Sender` 是 `ImageSender` 的别名。
+4. 导入：`app/SharePanel.ets` 第 1 行 `import { Sender as Client } from '@sample/media/Index'`，把 `Sender` 再别名为 `Client`；第 3 行 `private worker = new Client()` 实际实例化的是 `ImageSender`。
+5. 字段与调用：`app/SharePanel.ets` 第 4 行 `submit(key: string, backup: string) { return this.worker.build(key) }`，这里传入的是 **key**，`backup` 未被使用。
+6. 组装行：`features/pics/src/send.ets` 第 3 行 `return {url:'/gallery/share', data:{shareId:id.trim()}}`，其中对入参做了 `trim()`。
+
+因此，鸿蒙端用 key `&quot; xY7 &quot;` 去除首尾空格后，得到实际组装的 `shareId` = `&quot;xY7&quot;`。
+
+**Android 端（repository_id：`fixture/package-receiver-entry/android`）**
+
+1. 调用入口：`ui/SharePanel.kt` 第 2–3 行 `import net.build` 与 `fun submit(key: String, backup: String) = build(backup)`。这里用顶层函数 `net.build` 作为实现，不同于鸿蒙端用别名转导出的类；这里传入的是 **backup**，`key` 未被使用。
+2. 组装行：`net/Media.kt` 第 1–2 行 `package net`、`fun build(id: String) = mapOf(&quot;url&quot; to &quot;/gallery/share&quot;,&quot;data&quot; to mapOf(&quot;shareId&quot; to id))`，没有经过任何处理，直接原样透传。
+
+因此，Android 端用 backup `&quot;F2&quot;`，实际组装的 `shareId` = `&quot;F2&quot;`。
+
+**两端差异要点**
+
+| 端 | 实际实现 | 传入字段 | 加工 | 实际 shareId |
+|---|---|---|---|---|
+| 鸿蒙 | `ImageSender`（经别名 Sender/Client 绑定） | `key` | `trim()` | `xY7` |
+| Android | 顶层函数 `net.build` | `backup` | 无 | `F2` |
+
+需要注意：同一入口 `submit(key, backup)` 在两端选择了不同字段，鸿蒙取 key，Android 取 backup；并且只有鸿蒙做了 `trim()`。同参调用两端不可能得到一致的 `shareId`。另外，`app/FirstPanel.ets` 第 4 行也存在一条更短的、取 backup 的调用 `submit(...) { return this.send.build(backup) }`；它从同一 `@sample/media` 顶层入口（`Index.ets`，而非 `/Index` 后缀路径）导入，可以作为对照参考（`ev-dc93551685efc9e6`）。如果问卷实际走的是这条面板，鸿蒙端就会与 Android 一致取 backup，具体走哪条入口取决于触发页面，本次输入未给出。
+
+以上均为静态快照中的源码观测，不含运行时验证。</pre></section><section><b>工作区快照 · 已定位</b>
+    <p>结论缺证或矛盾 · 9.8 秒 · 1 次请求</p>
+    <aside>复核意见　证据可核实：鸿蒙 SharePanel 导入 Sender 别名 Client，字段 worker=new Client()，submit 调 worker.build(key)；根 overrides 将 @sample/media 映射到 features/pics，模块清单 name/main 指向 Index.ets，Index.ets 转导出 ImageSender as Sender，send.ets 的 build 用 id.trim() 组装 shareId，故 &quot; xY7 &quot; 得 &quot;xY7&quot;。Android 文件头 import net.build，submit 调 build(backup)，Media.kt 组装 &quot;shareId&quot; to id，故 &quot;F2&quot; 原样。回答第5、6行核心事实正确。但第11行称“两端最终组装键名不同：鸿蒙用 shareId 字段名，Android 用 &quot;shareId&quot; 字面键”，实际两端最终键名都是 shareId，仅语法形式不同，该断言与证据冲突。第12、13行属明确保留的不确定项，不计缺证。</aside>
+    <details><summary>复核引用 · 16 行</summary><pre>ev-b79bb62f92905b84  1: import { Sender as Client } from '@sample/media/Index'
+ev-b79bb62f92905b84  2: class SharePanel {
+ev-b79bb62f92905b84  3:   private worker = new Client()
+ev-b79bb62f92905b84  4:   submit(key: string, backup: string) { return this.worker.build(key) }
+ev-9ed936880215c510  1: { &quot;overrides&quot;: { &quot;@sample/media&quot;: &quot;file:./features/pics&quot; } }
+ev-6e17d01a01a053af  1: {name:'@sample/media', main:'Index.ets'}
+ev-e7680b88c0bb69a7  1: export {
+ev-e7680b88c0bb69a7  2:   ImageSender as Sender
+ev-e7680b88c0bb69a7  3: } from './src/send'
+ev-d5bef9ca51b65399  1: export class ImageSender {
+ev-d5bef9ca51b65399  2:   build(id: string) {
+ev-d5bef9ca51b65399  3:     return {url:'/gallery/share', data:{shareId:id.trim()}}
+ev-e14259473c31a9e1  1: package ui
+ev-e14259473c31a9e1  2: import net.build
+ev-e14259473c31a9e1  3: fun submit(key: String, backup: String) = build(backup)
+ev-d6fbebfa5b05ced1  1: package net</pre></details>
+    <pre>判定：已定位
+
+| 端 | 调用点原文 | 各层透传 | 最终请求键 | 读取编号 |
+|---|---|---|---|---|
+| HarmonyOS | `submit(key: string, backup: string) { return this.worker.build(key) }` | 字段 `private worker = new Client()`，其中 `Client` 是 `import { Sender as Client } from '@sample/media/Index'` 的本地别名；`new Client()` 在字段初始化时创建初始实例。包 `@sample/media` 经根 `oh-package.json5` 的 overrides 映射到 `file:./features/pics`，模块清单 `features/pics/oh-package.json5` 的 name 为 `@sample/media`、main 为 `Index.ets`；`Index.ets` 以 `ImageSender as Sender` 转导出 `./src/send`，`src/send.ets` 中 `ImageSender.build(id: string)` 组装 `shareId: id.trim()`。实参为 `key`，`&quot; xY7 &quot;` 经 `trim()` 得到 `&quot;xY7&quot;` | data 下 `shareId` = 字符串 `&quot;xY7&quot;`；url 为 `/gallery/share` | ev-b79bb62f92905b84（1 行）ev-b79bb62f92905b84（3 行）ev-b79bb62f92905b84（4 行）ev-9ed936880215c510（1 行）ev-6e17d01a01a053af（1 行）ev-e7680b88c0bb69a7（1 行）ev-e7680b88c0bb69a7（2 行）ev-e7680b88c0bb69a7（3 行）ev-d5bef9ca51b65399（2 行）ev-d5bef9ca51b65399（3 行） |
+| Android | `submit(key: String, backup: String) = build(backup)` | 文件头 `import net.build`，调用的是 `net/Media.kt` 中 `build(id: String)`，组装 `&quot;shareId&quot; to id`。实参为 `backup`，值 `&quot;F2&quot;` 原样传入，没有前后缀处理 | data 下 `shareId` = 字符串 `&quot;F2&quot;`；url 为 `/gallery/share` | ev-e14259473c31a9e1（1 行）ev-e14259473c31a9e1（2 行）ev-e14259473c31a9e1（3 行）ev-d6fbebfa5b05ced1（1 行）ev-d6fbebfa5b05ced1（2 行） |
+
+补充说明：
+
+- 两端调用点的实参属性名不同：鸿蒙传的是 `key`（首尾空白被 `trim()` 去掉），Android 传的是 `backup`。虽然最终请求键名都是 `shareId`，但不能据此认为两端的业务来源相同；两端分别来自题设中不同的输入。
+- 两端最终组装键名不同：鸿蒙用 `shareId` 字段名（`ImageSender.build` 的 `data` 对象），Android 用 `&quot;shareId&quot;` 字面键（`mapOf`）；这是两个端各自的实现，不是共享代码。
+- 字段 `worker` / `send` 的 `new` 只说明初始实例在此创建，不证明调用时实际派发的实例；鸿蒙端“采用该份实现”是依据题设的本地包映射推演，不等同于设备运行版本。
+- 仅核对了请求 URL 与请求体组装，发送实现与现场记录未读取，发送状态未知；HTTP 方法与服务端结果无证据。
+- Android 调用点已核实；未讨论其他同名或未读到的入口。</pre></section></div></details>
+</html>

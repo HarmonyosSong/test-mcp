@@ -169,7 +169,15 @@ test('日志 fixture 回放集成：真 runtime 的 @mastra/mcp 客户端与 moc
     assert.equal(handle.stats().hits, 1, `hits=${handle.stats().hits} misses=${handle.stats().misses}`);
     assert.equal(handle.stats().misses, 0);
     // 3) metadata 记录回放观测。
-    assert.deepEqual(result.metadata.log_fixtures, { hits: 1, misses: 0, entries: 1 });
+    assert.deepEqual(result.metadata.log_fixtures, {
+      hits: 1,
+      misses: 0,
+      entries: 1,
+      diagnostics: {
+        hit_kinds: { log_records: 0, aggregate: 0, metadata: 1, empty: 0, incomplete: 0, unknown: 0 },
+        miss_kinds: { truncated_entry: 0, unrecorded_query: 0, unrecorded_tool: 0 },
+      },
+    });
     // 4) 终稿后 mock 被关闭（恰好一次）。
     assert.equal(handle.closeCalls, 1);
     // 5) 全链路本身跑通：终稿完成、verdict 正确。

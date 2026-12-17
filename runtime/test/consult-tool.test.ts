@@ -298,3 +298,46 @@ test('后台协查：凭据区逐条限量（≤8 条、每条 ≤200 字），�
   assert.ok(lines[1]!.startsWith('2. traceId=xxx'));
   assert.ok(lines[1]!.endsWith('…（截断）'));
 });
+
+test('同步和异步共用预算，后台满载和检查点失败均不发出远端调用', async () => {
+  const { FollowupCapacity, CompassBudget } = await import('../src/orchestration/compass-budget.js');
+  const capacity = new FollowupCapacity(1);
+  const budget = new CompassBudget(1);
+  const invokeCalls: unknown[] = [];
+  const conversation = makeConversation(['q']);
+  const options = {
+    conversation, messageId: 'msg-a', runId: 'run-1', registry: makeSlotRegistry({ invokeCalls }),
+    capabilityContext: capabilityContext(), saveConversation: async () => {}, content: 'q',
+    capacity, budget, followupState: { handle: null },
+  };
+  const tool = createRequestCompassFollowupTool(options);
+  const invoke = async (target = tool) => (await target.execute!(
+    { question: 'q', key_evidence: ['fact'] }, {} as never,
+  ) as { status: string }).status;
+  const release = capacity.tryAcquire()!;
+  assert.equal(await invoke(), 'busy');
+  assert.equal(conversation.consultations.length, 0);
+  release();
+  release();
+  assert.equal(capacity.inUse, 0);
+  const broken = createRequestCompassFollowupTool({
+    ...options, budget: new CompassBudget(1), saveConversation: async () => { throw new Error('write failed'); },
+  });
+  await assert.rejects(invoke(broken), /write failed/);
+  assert.equal(capacity.inUse, 0);
+  assert.equal(conversation.consultations.length, 0);
+  assert.equal(invokeCalls.length, 0);
+  await createConsultCompassTool(options).execute!({ question: 'q' }, {} as never);
+  assert.equal(await invoke(), 'budget_exhausted');
+  assert.equal(capacity.inUse, 0);
+  assert.equal(invokeCalls.length, 1);
+});
+
+test('协查只带当前问题，历史过长优先保留最后的纠正', () => {
+  const conversation = makeConversation(['uid=410001 旧问题', 'uid=410002 新工单', '补充时间']);
+  const brief = buildConsultationBrief(conversation, '排查', '');
+  assert.doesNotMatch(brief, /410001|旧问题/);
+  assert.match(brief, /410002 新工单[\s\S]*补充时间/);
+  const long = makeConversation([...Array(8).fill('甲'.repeat(1500)), '更正为周六']);
+  assert.match(buildConsultationBrief(long, '排查', ''), /未包含[\s\S]*更正为周六/);
+});

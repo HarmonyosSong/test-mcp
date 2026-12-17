@@ -14,6 +14,22 @@
  * 3. 纯格式变换，不做内容摘要；认不出 logs 结构的结果原样返回，不强行转换。
  */
 
+export const LOG_PROJECTION_HEADER = '# 日志检索结果（投影：仅格式优化，字段无删减）';
+
+/** 历史 fixture 走 MCP 文本通道。只解包单个结果，错误和混合内容原样保留。 */
+export function unwrapLogResult(value: unknown): unknown {
+  if (!isRecord(value) || value.isError || value.error || value.ok === false) return value;
+  if (isRecord(value.structuredContent)) return value.structuredContent;
+  if (!Array.isArray(value.content) || value.content.length !== 1) return value;
+  const [part] = value.content;
+  if (!isRecord(part) || part.type !== 'text' || typeof part.text !== 'string') return value;
+  if (part.text.startsWith(LOG_PROJECTION_HEADER + '\n')) return part.text;
+  try {
+    const parsed: unknown = JSON.parse(part.text);
+    return isRecord(parsed) ? parsed : value;
+  } catch { return value; }
+}
+
 const PRIORITY_COLUMNS = [
   'ts',
   'time',
@@ -141,7 +157,7 @@ function renderGroup(title: string, logs: unknown[], lines: string[]): void {
  */
 export function projectLogResult(result: unknown): unknown {
   if (!isRecord(result)) return result;
-  const lines: string[] = ['# 日志检索结果（投影：仅格式优化，字段无删减）'];
+  const lines: string[] = [LOG_PROJECTION_HEADER];
   let found = false;
 
   const walk = (value: unknown, path: string[]): void => {

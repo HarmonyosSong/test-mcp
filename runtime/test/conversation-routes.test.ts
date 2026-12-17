@@ -776,7 +776,10 @@ test('message stream persists completion and emits the stable AG-UI terminal seq
       'STATE_SNAPSHOT', 'RUN_FINISHED',
     ]);
     assert.match(stream, /"status":"running"/);
+    const toolEnd = JSON.parse(stream.match(/event: TOOL_CALL_END\ndata: (.+)/)?.[1] ?? '{}');
     const saved = await store.getConversation(conversation.id);
+    assert.equal(toolEnd.investigation?.question_id, saved.messages[0]?.id);
+    assert.equal(toolEnd.investigation?.validation, 'pending');
     assert.equal(saved.messages.at(-1)?.status, 'completed');
     assert.equal(saved.messages.at(-1)?.content, '已检查。');
     assert.equal(saved.messages.at(-1)?.input_tokens, 123);
@@ -1251,7 +1254,7 @@ test('web 归档评价：故障终稿可评价、覆盖写、非终稿 422', asy
     // 终稿可评价：写入身份与时间
     const ok = await app.request(`/conversations/${conversation.id}/messages/m-final/feedback`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ verdict: 'correct' }),
+      body: JSON.stringify({ verdict: 'correct', actual_cause: ' 服务端超时 ', resolution: '已恢复', resolution_state: 'resolved', failure_reason: 'scope' }),
     });
     assert.equal(ok.status, 200);
     const saved = await store.getConversation(conversation.id);
@@ -1259,16 +1262,30 @@ test('web 归档评价：故障终稿可评价、覆盖写、非终稿 422', asy
     assert.equal(feedback?.verdict, 'correct');
     assert.equal(feedback?.by_work_code, 'teacher-9');
     assert.equal(feedback?.by_name, '归档老师');
+    assert.equal(feedback?.actual_cause, '服务端超时');
+    assert.equal(feedback?.resolution, '已恢复');
+    assert.equal(feedback?.resolution_state, 'resolved');
+    assert.equal(feedback?.failure_reason, undefined);
     assert.ok(feedback?.at);
 
+    const invalidReason = await app.request(`/conversations/${conversation.id}/messages/m-final/feedback`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ verdict: 'failed', failure_reason: 'unrecognized' }),
+    });
+    assert.equal(invalidReason.status, 422);
     // 重复评价以最新覆盖（允许点错纠正）
     const again = await app.request(`/conversations/${conversation.id}/messages/m-final/feedback`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ verdict: 'failed' }),
+      body: JSON.stringify({ verdict: 'failed', failure_reason: 'tool' }),
     });
     assert.equal(again.status, 200);
     const overwritten = await store.getConversation(conversation.id);
     assert.equal(overwritten.messages.find((m) => m.id === 'm-final')?.analysis_feedback?.verdict, 'failed');
+
+    const revised = overwritten.messages.find(m => m.id === 'm-final')?.analysis_feedback;
+    assert.equal(revised?.resolution, '已恢复');
+    assert.equal(revised?.resolution_state, 'resolved');
+    assert.equal(revised?.failure_reason, 'tool');
 
     // 非终稿不可评价
     const plain = await app.request(`/conversations/${conversation.id}/messages/m-plain/feedback`, {

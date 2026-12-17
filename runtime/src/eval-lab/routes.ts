@@ -4,6 +4,8 @@ import { resolve } from 'node:path';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
+import { reviewQuality } from '../evaluation/review-quality.js';
+import { collectReviewedDrafts, currentReviewedCause, REVIEWED_FILE } from './reviewed-drafts.js';
 import { EvalCaseSchema } from './dataset.js';
 
 import { badcaseDetailOf, extractBadcases } from './badcases.js';
@@ -12,8 +14,10 @@ import {
   EvalLabBadRequestError,
   EvalLabConflictError,
   EvalLabNotFoundError,
+  appendReviewedDrafts,
   deleteCase,
   listDatasets,
+  readCase,
   readCases,
   upsertCase,
 } from './dataset-store.js';
@@ -37,12 +41,14 @@ const StartRunSchema = z.object({
 
 /** 捕获日志 fixture 请求体：conversation_id 白名单与题 id 同口径（拼路径，挡穿越）。 */
 const CaptureLogFixturesSchema = z.object({
+  message_id: z.string().trim().min(1).optional(),
   conversation_id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, '非法会话 id').refine((value) => !value.includes('..'), '会话 id 不允许 ..'),
 });
 
 /** eval-lab 路由（挂载于 EVAL_LAB_API_MOUNT=/api/eval-lab）：题库 CRUD + 评测 run 管理。 */
 export function createEvalLabRoutes(options: {
   datasetsDir: string;
+  caseArchiveDir?: string;
   evalDir: string;
   runManager: RunManager;
   listConversationData?: () => Promise<unknown[]>;
@@ -94,6 +100,27 @@ export function createEvalLabRoutes(options: {
     }
   });
 
+  routes.get('/review-quality', async (context) => {
+    if (!options.caseArchiveDir) return context.json({ error: '未配置案例归档目录' }, 503);
+    context.header('Cache-Control', 'no-store');
+    try {
+      return context.json(await reviewQuality(options.caseArchiveDir));
+    } catch {
+      return context.json({ error: '读取复核统计失败' }, 503);
+    }
+  });
+
+  routes.post('/reviewed-drafts', async (context) => {
+    if (!options.caseArchiveDir) return context.json({ error: '未配置案例归档目录' }, 503);
+    try {
+      const { drafts, unconfirmed, invalid } = await collectReviewedDrafts(options.caseArchiveDir);
+      const created = await appendReviewedDrafts(dir, drafts);
+      return context.json({ file: REVIEWED_FILE, created, existing: drafts.length - created, unconfirmed, invalid });
+    } catch (error) {
+      return toResponse(context, error);
+    }
+  });
+
   routes.get('/datasets', async (context) => {
     try {
       return context.json({ datasets: await listDatasets(dir) });
@@ -108,7 +135,7 @@ export function createEvalLabRoutes(options: {
       return context.json({ error: '会话数据未接入（eval-lab 模块未配置 listConversationData）' }, 503);
     }
     try {
-      return context.json({ badcases: extractBadcases(await options.listConversationData()) });
+      return context.json({ badcases: extractBadcases(await options.listConversationData(), context.req.query('scope') === 'turn') });
     } catch (error) {
       return toResponse(context, error);
     }
@@ -120,7 +147,7 @@ export function createEvalLabRoutes(options: {
       return context.json({ error: '会话数据未接入（eval-lab 模块未配置 listConversationData）' }, 503);
     }
     try {
-      const detail = badcaseDetailOf(await options.listConversationData(), context.req.param('conversationId'));
+      const detail = badcaseDetailOf(await options.listConversationData(), context.req.param('conversationId'), context.req.query('message_id'));
       if (!detail) return context.json({ error: 'badcase 不存在（会话 id 不存在或未归档失败/模糊反馈）' }, 404);
       return context.json({ badcase: detail });
     } catch (error) {
@@ -139,6 +166,22 @@ export function createEvalLabRoutes(options: {
     }
   });
 
+  // Keep skipped bodies out of bulk listing and sync. The reviewer explicitly opens one item.
+  routes.get('/datasets/:file/cases/:id', async (context) => {
+    try {
+      const { hash, ...data } = await readCase(dir, context.req.param('file'), context.req.param('id'));
+      if (data.case.draft_source?.review_digest && context.req.query('review') === 'true') {
+        context.header('Cache-Control', 'no-store');
+        context.header('ETag', `"${hash}"`);
+        return context.json({ ...data, reviewed_cause: await currentReviewedCause(options.caseArchiveDir, data.case) ?? null });
+      }
+      context.header('ETag', `"${hash}"`);
+      return context.json(data);
+    } catch (error) {
+      return toResponse(context, error);
+    }
+  });
+
   routes.post('/datasets/:file/cases', async (context) => {
     try {
       const body: unknown = await context.req.json().catch(() => null);
@@ -146,8 +189,8 @@ export function createEvalLabRoutes(options: {
       if (!parsed.success) {
         return context.json({ error: `题目校验失败：${parsed.error.issues.map((issue) => issue.message).join('；')}` }, 400);
       }
-      await upsertCase(dir, context.req.param('file'), parsed.data);
-      return context.json({ case: parsed.data }, 201);
+      const saved = await upsertCase(dir, context.req.param('file'), parsed.data);
+      return context.json({ case: saved }, 201);
     } catch (error) {
       return toResponse(context, error);
     }
@@ -161,8 +204,11 @@ export function createEvalLabRoutes(options: {
         return context.json({ error: `题目校验失败：${parsed.error.issues.map((issue) => issue.message).join('；')}` }, 400);
       }
       // If-Match → expectedHash，CAS 在写队列内执行（不匹配 → 409「题目已被他人修改，请重取再改」）
-      await upsertCase(dir, context.req.param('file'), parsed.data, context.req.param('id'), ifMatchToHash(context.req.header('If-Match')));
-      return context.json({ case: parsed.data });
+      const saved = await upsertCase(dir, context.req.param('file'), parsed.data, context.req.param('id'),
+        ifMatchToHash(context.req.header('If-Match')), {
+          archiveDir: options.caseArchiveDir, manual: context.req.header('X-Review-Mode') === 'manual',
+        });
+      return context.json({ case: saved });
     } catch (error) {
       return toResponse(context, error);
     }
@@ -200,6 +246,7 @@ export function createEvalLabRoutes(options: {
         datasetsDir: dir,
         caseId,
         conversationId: parsed.data.conversation_id,
+        messageId: parsed.data.message_id,
         observabilityDir: options.observabilityDir,
         offloadDir: options.offloadDir,
         ...(options.logMcpUrl ? { logMcpUrl: options.logMcpUrl } : {}),

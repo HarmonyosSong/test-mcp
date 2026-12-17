@@ -1,3 +1,4 @@
+import { FollowupCapacity } from './orchestration/compass-budget.js';
 import { Hono } from 'hono';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { cors } from 'hono/cors';
@@ -143,6 +144,8 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
         offloadDir: resolve(config.dataDir, 'evidence-offload'),
       },
       loadCodeIndexScopeSummary(resolve(config.codeIndexScopeFile)),
+      config.codeIndexMode,
+      config.stringFlowEnabled,
     );
     const admission = new InMemoryRunAdmission(config.maxConcurrentRuns);
     const slotRegistry = new InMemoryAgentSlotRegistry();
@@ -385,48 +388,18 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
       mcp_tools: [
         ...REPOSITORY_MCP_TOOL_NAMES,
         ...CODE_CATALOG_MCP_TOOL_NAMES,
-        ...(config.codeIndexCommand ? CODE_INDEX_MCP_TOOL_NAMES : []),
+        ...(config.codeIndexCommand || config.codeIndexMode==='builtin' ? CODE_INDEX_MCP_TOOL_NAMES : []),
         ...(config.logMcpUrl ? [...LOG_MCP_TOOL_NAMES] : []),
       ],
       constraints: ['read-only', 'no-shell', 'no-code-changes', 'no-deveco-cli'],
       context_windows: MODEL_CONTEXT_WINDOWS,
       model_prices: MODEL_PRICES,
     }));
-    app.route('/api', createConversationRoutes(store, diagnosisAgent, capabilities, modelConfiguration, {
-      config,
-      knowledgeQueryLog: config.knowledgeQueryLog,
-      caseArchiveDir: config.caseArchiveDir,
-      observabilityDir: config.mastraObservabilityDir,
-      admission,
-      slotRegistry,
-      compassAvailable: isCompassA2AConfigured(config.a2aToken),
-      investigationBudget: {
-        maxSeconds: config.investigationMaxSeconds,
-        maxRemoteCalls: config.investigationMaxRemoteCalls,
-      },
-      createConversationSource,
-      // H5 仓挂载与 App 绑定共用快照设施；无 GitLab token 时整体降级（工具不装配）。
-      h5Source: gitlabArchiveClient ? {
-        client: gitlabArchiveClient,
-        repositories,
-        gitlabBaseUrl: config.gitlabBaseUrl,
-        contractsDir: resolve(config.projectRoot, 'runtime/contracts'),
-        snapshotDir: config.snapshotDir,
-      } : undefined,
-      decompileBinary: {
-        jadxPath: config.jadxPath,
-        // 反编译产物按内容哈希缓存，与快照同根（快照目录已在 dataRoot 下）。
-        cacheRoot: resolve(config.snapshotDir, 'derived'),
-      },
-      opikEvalToken: config.opikEvalToken,
-    }));
-    app.route('/api', createModelRoutes(modelConfiguration));
-    const usageModule = createUsageModule({ store, config });
-    app.route(USAGE_API_MOUNT, usageModule.routes);
     const diagnosisRoundOptions = {
       knowledgeQueryLog: config.knowledgeQueryLog,
       caseArchiveDir: config.caseArchiveDir,
       slotRegistry,
+      followupCapacity: new FollowupCapacity(config.maxConcurrentFollowups),
       compassAvailable: isCompassA2AConfigured(config.a2aToken),
       investigationBudget: {
         maxSeconds: config.investigationMaxSeconds,
@@ -445,6 +418,16 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
         cacheRoot: resolve(config.snapshotDir, 'derived'),
       },
     };
+    app.route('/api', createConversationRoutes(store, diagnosisAgent, capabilities, modelConfiguration, {
+      ...diagnosisRoundOptions,
+      config,
+      observabilityDir: config.mastraObservabilityDir,
+      admission,
+      opikEvalToken: config.opikEvalToken,
+    }));
+    app.route('/api', createModelRoutes(modelConfiguration));
+    const usageModule = createUsageModule({ store, config });
+    app.route(USAGE_API_MOUNT, usageModule.routes);
     const bugEvaluationModule = createBugEvaluationModule({
       client: database,
       config,
@@ -514,30 +497,7 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
         capabilities,
         modelConfiguration,
         admission,
-        // 与网页共用编排：否则 IM 只走 legacy，模型写了 next_action=external 也不会真调 Compass。
-        diagnosisOptions: {
-          knowledgeQueryLog: config.knowledgeQueryLog,
-          caseArchiveDir: config.caseArchiveDir,
-          slotRegistry,
-          compassAvailable: isCompassA2AConfigured(config.a2aToken),
-          investigationBudget: {
-            maxSeconds: config.investigationMaxSeconds,
-            maxRemoteCalls: config.investigationMaxRemoteCalls,
-          },
-          createConversationSource,
-          // H5 仓挂载与 App 绑定共用快照设施；无 GitLab token 时整体降级（工具不装配）。
-          h5Source: gitlabArchiveClient ? {
-            client: gitlabArchiveClient,
-            repositories,
-            gitlabBaseUrl: config.gitlabBaseUrl,
-            contractsDir: resolve(config.projectRoot, 'runtime/contracts'),
-            snapshotDir: config.snapshotDir,
-          } : undefined,
-          decompileBinary: {
-            jadxPath: config.jadxPath,
-            cacheRoot: resolve(config.snapshotDir, 'derived'),
-          },
-        },
+        diagnosisOptions: diagnosisRoundOptions,
       })
       : null;
     return {

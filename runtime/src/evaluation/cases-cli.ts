@@ -7,6 +7,8 @@ import {
   resolveCasePath,
   reviewCase,
 } from './cases.js';
+import { reviewQuality } from './review-quality.js';
+import { reviewFields } from './case-review.js';
 import { loadRuntimeConfig } from '../config.js';
 import { isAbsolute, resolve } from 'node:path';
 import { redactConfiguredError } from '../security/configured-redaction.js';
@@ -24,7 +26,11 @@ async function main() {
   if (knowledge) config.knowledgeRoot = isAbsolute(knowledge) ? knowledge : resolve(config.projectRoot, knowledge);
   const command = args[0];
   if (!command || command === '--help' || command === '-h') {
-    console.log('Usage: cases list [--directory DIR]\n       cases capture --conversation ID --message ID\n       cases review CASE --outcome confirmed|rejected|uncertain --root-cause TEXT --reviewer NAME [--evidence-id ID ...]\n       cases draft CASE --name ID --domain DOMAIN\n       cases apply CASE\n       cases link CASE --name ID');
+    console.log('Usage: cases list [--directory DIR]\n       cases quality [--directory DIR]\n       cases capture --conversation ID --message ID\n       cases review CASE --outcome confirmed|rejected|uncertain --root-cause TEXT --reviewer NAME [--evidence-id ID ...] [--diagnosis correct|incorrect|unrated]\n       cases draft CASE --name ID --domain DOMAIN\n       cases apply CASE\n       cases link CASE --name ID');
+    return;
+  }
+  if (command === 'quality') {
+    console.log(JSON.stringify(await reviewQuality(directory), null, 2));
     return;
   }
   if (command === 'list') {
@@ -46,7 +52,8 @@ async function main() {
     const rootCause = value(args, '--root-cause');
     const reviewer = value(args, '--reviewer');
     if (!outcome || !rootCause || !reviewer) throw new Error('review requires outcome, root cause, and reviewer');
-    await reviewCase(path, { outcome, rootCause, reviewer, evidenceIds: args.flatMap((item, index) => item === '--evidence-id' && args[index + 1] ? [args[index + 1]] : []) });
+    const diagnosis = reviewFields.shape.diagnosis.parse(value(args, '--diagnosis'));
+    await reviewCase(path, { outcome, rootCause, reviewer, diagnosis, evidenceIds: args.flatMap((item, index) => item === '--evidence-id' && args[index + 1] ? [args[index + 1]] : []) });
   } else if (command === 'draft') {
     const name = value(args, '--name');
     const domain = value(args, '--domain');

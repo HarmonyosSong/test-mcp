@@ -1,0 +1,532 @@
+[
+  {
+    "manifest": {
+      "legacy": "7e5b4c1f6360ff30cfc0222f05e325b95f1c8115",
+      "candidate_ts_sha256": "d5948e4d92476f47539e65d1f294d52fd3d8f1351d6ddeffd4ec8e6a5f39c7c1",
+      "dataset_sha256": "1a7baf37c655d2a5e14df4820bf613821f025a4aea909fac4e7bb1d97619645d",
+      "profile": "packages",
+      "suites": [
+        "package-routes"
+      ],
+      "modes": {
+        "legacy": "fast",
+        "candidate": "builtin"
+      }
+    },
+    "model": "deepseek-v4.1-flash",
+    "review_version": "4cbd10c21b9cb4f40263e568bf9f2a437378909459d8f9d9c16d8151bba45057",
+    "retest_ts_sha256": "ad3ee1b9a2df0347df8571aaeffc4e103e6001078937ebd23f5fe0bc41925f4f",
+    "legacy": {
+      "summary": {
+        "turns": 2,
+        "passed": 0,
+        "hard_passed": 0,
+        "verdict_passed": 2,
+        "source_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "log_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "platform_line_citations": {
+          "required": 2,
+          "passed": 0
+        },
+        "tool_attempts": 23,
+        "trace_turns": 0,
+        "abstention_cases": 0,
+        "located_without_basis": 0,
+        "positive": 2,
+        "reviewed": 1,
+        "unsupported": 1,
+        "limited": 0,
+        "limited_reviewed": 0,
+        "limited_unsupported": 0,
+        "missing": 1,
+        "median_ms": 21893,
+        "p90_ms": 24095,
+        "input_tokens": 112679,
+        "output_tokens": 4525,
+        "model_requests": 12,
+        "tokens_per_pass": null,
+        "review_calls": 1,
+        "review_input_tokens": 2264,
+        "review_output_tokens": 286,
+        "review_elapsed_ms": 2648
+      },
+      "cases": [
+        {
+          "case_id": "package-renamed-static:0",
+          "verdict": "located",
+          "model_requests": 6,
+          "attempted": 12,
+          "elapsed_ms": 24095,
+          "input_tokens": 56050,
+          "output_tokens": 2502,
+          "validation_retries": null,
+          "missing_terms": [],
+          "platform_line_coverage_pass": false,
+          "review_calls": 0,
+          "review_format_errors": [],
+          "score": {
+            "hardPass": false,
+            "pass": false,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": false,
+            "unsupported": false,
+            "missing": [
+              "review"
+            ],
+            "failed": [
+              "platform_coverage_pass",
+              "platform_source_coverage_pass",
+              "platform_line_coverage_pass"
+            ],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "missing_evidence"
+          }
+        },
+        {
+          "case_id": "package-receiver-entry:0",
+          "verdict": "located",
+          "model_requests": 6,
+          "attempted": 11,
+          "elapsed_ms": 19691,
+          "input_tokens": 56629,
+          "output_tokens": 2023,
+          "validation_retries": null,
+          "missing_terms": [],
+          "platform_line_coverage_pass": false,
+          "review_calls": 1,
+          "review_format_errors": [],
+          "score": {
+            "hardPass": false,
+            "pass": false,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": true,
+            "missing": [],
+            "failed": [
+              "platform_coverage_pass",
+              "platform_source_coverage_pass",
+              "platform_line_coverage_pass",
+              "unsupported_conclusion"
+            ],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "contradicted",
+            "reason": "回答的核心结论有证据支持：鸿蒙端 SharePanel 的 submit 使用 key，经 ImageSender.build 的 trim() 后组装 shareId 为 \"xY7\"；Android 端 submit 使用 backup，经 net.build 原样组装为 \"F2\"。但第 32 行关于 FirstPanel 的附加说明存在错误：证据 ev-dc93551685efc9e6 显示 FirstPanel 第 1 行导入路径是 '@sample/media'，而回答称其从“同一 @sample/media 顶层入口（Index.ets，而非 /Index 后缀路径）导入”，这一路径描述与证据不符；同时回答称“如果问卷实际走的是这条面板，鸿蒙端就会与 Android 一致取 backup”，但 FirstPanel 的 submit 调用的是 this.send.build(backup)，其实现仍为 ImageSender，是否与 Android 一致取决于 build 的加工，不能仅凭取 backup 断言一致。此外，回答第 9-14 行引用的鸿蒙源码行和 Android 第 20-21 行引用的源码行未在 evidence 中提供，属于需要额外证据支撑的断言。"
+          }
+        }
+      ]
+    },
+    "candidate": {
+      "summary": {
+        "turns": 2,
+        "passed": 1,
+        "hard_passed": 2,
+        "verdict_passed": 2,
+        "source_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "log_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "platform_line_citations": {
+          "required": 2,
+          "passed": 2
+        },
+        "tool_attempts": 26,
+        "trace_turns": 2,
+        "abstention_cases": 0,
+        "located_without_basis": 0,
+        "positive": 2,
+        "reviewed": 2,
+        "unsupported": 1,
+        "limited": 0,
+        "limited_reviewed": 0,
+        "limited_unsupported": 0,
+        "missing": 0,
+        "median_ms": 10435.5,
+        "p90_ms": 11077,
+        "input_tokens": 23120,
+        "output_tokens": 1508,
+        "model_requests": 2,
+        "tokens_per_pass": 24628,
+        "review_calls": 2,
+        "review_input_tokens": 6043,
+        "review_output_tokens": 544,
+        "review_elapsed_ms": 5487
+      },
+      "cases": [
+        {
+          "case_id": "package-renamed-static:0",
+          "verdict": "located",
+          "model_requests": 1,
+          "attempted": 13,
+          "elapsed_ms": 11077,
+          "input_tokens": 11446,
+          "output_tokens": 785,
+          "validation_retries": 0,
+          "missing_terms": [],
+          "platform_line_coverage_pass": true,
+          "review_calls": 1,
+          "review_format_errors": [],
+          "score": {
+            "hardPass": true,
+            "pass": true,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": false,
+            "missing": [],
+            "failed": [],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "supported",
+            "reason": "回答核心事实均可由证据核实：鸿蒙 ReaderPage 导入 Library 别名为 Agent，根包清单将 @sample/reading 映射到 file:./books，模块清单 name 为 @sample/reading、main 为 Index.ets，入口将 Volume 导出为 Library，Volume.list 组装 bookKey 为 'B-' + key.toUpperCase()；onPick 传 isbn='k9'，故 bookKey 为 'B-K9'。Android onPick 传 title='AxQ' 给 net.list，list 组装 bookKey 为 key.lowercase()，故为 'axq'。回答对两端差异、HTTP 方法未知、服务端结果未知的说明也符合证据。第 12 行称相对路径只在两处组装行核实到，证据中确无发送实现，属合理保留。第 13 行称 Android onPick 注册位置未核实，证据仅含定义，属如实说明未知。未发现与证据相反或需额外证据支撑的事实断言。"
+          },
+          "response": "判定：已定位\n\n| 端 | 调用点原文 | 各层透传 | 最终请求键 | 读取编号 |\n|---|---|---|---|---|\n| 鸿蒙 | `onPick(title: string, isbn: string) { return Agent.list(isbn) }` ev-db2b5d7e3852c1cd（1–3 行） | `Agent` 由 `import { Library as Agent } from '@sample/reading'` 引入 ev-db2b5d7e3852c1cd（1 行）；根包清单把 `'@sample/reading'` 映射到 `file:./books` ev-8ffacf5afbe488c3（2–3 行）；模块清单 `name: '@sample/reading'`、`main: 'Index.ets'` ev-3b98d31c502a009c（2–3 行）；入口 `export { Volume as Library } from './core/wire'` ev-e21c2f7f82725d3d（1 行），故 `Agent` 即 `Volume`；`Volume.list(key: string)` 内组装 `{url:'/reading/list', data:{bookKey:'B-' + key.toUpperCase()}}` ev-992173890ef99118（2–3 行） | `bookKey` = `\"B-K9\"`（字符串） | H2、H3、H4、H5、H1 |\n| Android | `fun onPick(title: String, isbn: String) = list(title)` ev-fe4ace5c7351b4f0（2–3 行） | `import net.list` ev-665e3e18eb451eb9（2 行），调用同包顶层函数 `net.list(key: String)` ev-665e3e18eb451eb9（2 行），其组装 `mapOf(\"url\" to \"/reading/list\",\"data\" to mapOf(\"bookKey\" to key.lowercase()))` ev-665e3e18eb451eb9（2 行） | `bookKey` = `\"axq\"`（字符串） | A2、A1 |\n\n两端差异：\n\n- 传入的形参不同：鸿蒙的 `onPick` 把第二个形参 `isbn` 传给 `Agent.list` ev-db2b5d7e3852c1cd（3 行），因此请求键取 `\"k9\"`，经 `toUpperCase()` 后变成 `\"B-K9\"` ev-992173890ef99118（3 行）；Android 的 `onPick` 把第一个形参 `title` 传给 `list` ev-fe4ace5c7351b4f0（3 行），因此请求键取 `\"AxQ\"`，经 `lowercase()` 后变成 `\"axq\"` ev-665e3e18eb451eb9（2 行）。在两端，`onPick` 都只是把单个参数传入，没有拼接，也没有其它转换。`title` 与 `isbn` 是形参名，`key` 是目标函数的形参名，`bookKey` 是最终请求键名；三者的来源属性不同，不能视为同一业务值。\n- 鸿蒙最终使用的 `bookKey` 由 `\"B-\"` 前缀加上大写形式组成，Android 的 `bookKey` 由小写形式组成，前缀和大小写规则都不同；Android 传给 `list` 的是 `title`，不是 `isbn`，其中 `isbn` 未参与本次请求。\n- 相对路径 `/reading/list` 只在鸿蒙的 `books/core/wire.ets` ev-992173890ef99118（3 行） 和 Android 的 `net/Books.kt` ev-665e3e18eb451eb9（2 行） 的组装行中核实到；由于没有读取发送实现，也没有现场记录，HTTP 方法和发送状态未知，服务端结果同样未知。\n- 证据缺口：鸿蒙的本地映射只说明工程内该包的解析目标，不能据此推断设备上运行的实际版本；Android 当前读取页能核实 `onPick` 的定义与其内部调用，该函数在界面层的注册位置未核实。",
+          "reads": [
+            {
+              "id": "ev-992173890ef99118",
+              "platform": "harmony",
+              "location": "books/core/wire.ets:1",
+              "end": 5
+            },
+            {
+              "id": "ev-665e3e18eb451eb9",
+              "platform": "android",
+              "location": "net/Books.kt:1",
+              "end": 2
+            },
+            {
+              "id": "ev-fe4ace5c7351b4f0",
+              "platform": "android",
+              "location": "ui/ReaderPage.kt:1",
+              "end": 3
+            },
+            {
+              "id": "ev-db2b5d7e3852c1cd",
+              "platform": "harmony",
+              "location": "app/ReaderPage.ets:1",
+              "end": 4
+            },
+            {
+              "id": "ev-8ffacf5afbe488c3",
+              "platform": "harmony",
+              "location": "oh-package.json5:2",
+              "end": 3
+            },
+            {
+              "id": "ev-3b98d31c502a009c",
+              "platform": "harmony",
+              "location": "books/oh-package.json5:2",
+              "end": 3
+            },
+            {
+              "id": "ev-e21c2f7f82725d3d",
+              "platform": "harmony",
+              "location": "books/Index.ets:1",
+              "end": 1
+            }
+          ]
+        },
+        {
+          "case_id": "package-receiver-entry:0",
+          "verdict": "located",
+          "model_requests": 1,
+          "attempted": 13,
+          "elapsed_ms": 9794,
+          "input_tokens": 11674,
+          "output_tokens": 723,
+          "validation_retries": 0,
+          "missing_terms": [],
+          "platform_line_coverage_pass": true,
+          "review_calls": 1,
+          "review_format_errors": [],
+          "score": {
+            "hardPass": true,
+            "pass": false,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": true,
+            "missing": [],
+            "failed": [
+              "unsupported_conclusion"
+            ],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "contradicted",
+            "reason": "证据可核实：鸿蒙 SharePanel 导入 Sender 别名 Client，字段 worker=new Client()，submit 调 worker.build(key)；根 overrides 将 @sample/media 映射到 features/pics，模块清单 name/main 指向 Index.ets，Index.ets 转导出 ImageSender as Sender，send.ets 的 build 用 id.trim() 组装 shareId，故 \" xY7 \" 得 \"xY7\"。Android 文件头 import net.build，submit 调 build(backup)，Media.kt 组装 \"shareId\" to id，故 \"F2\" 原样。回答第5、6行核心事实正确。但第11行称“两端最终组装键名不同：鸿蒙用 shareId 字段名，Android 用 \"shareId\" 字面键”，实际两端最终键名都是 shareId，仅语法形式不同，该断言与证据冲突。第12、13行属明确保留的不确定项，不计缺证。"
+          },
+          "response": "判定：已定位\n\n| 端 | 调用点原文 | 各层透传 | 最终请求键 | 读取编号 |\n|---|---|---|---|---|\n| HarmonyOS | `submit(key: string, backup: string) { return this.worker.build(key) }` | 字段 `private worker = new Client()`，其中 `Client` 是 `import { Sender as Client } from '@sample/media/Index'` 的本地别名；`new Client()` 在字段初始化时创建初始实例。包 `@sample/media` 经根 `oh-package.json5` 的 overrides 映射到 `file:./features/pics`，模块清单 `features/pics/oh-package.json5` 的 name 为 `@sample/media`、main 为 `Index.ets`；`Index.ets` 以 `ImageSender as Sender` 转导出 `./src/send`，`src/send.ets` 中 `ImageSender.build(id: string)` 组装 `shareId: id.trim()`。实参为 `key`，`\" xY7 \"` 经 `trim()` 得到 `\"xY7\"` | data 下 `shareId` = 字符串 `\"xY7\"`；url 为 `/gallery/share` | ev-b79bb62f92905b84（1 行）ev-b79bb62f92905b84（3 行）ev-b79bb62f92905b84（4 行）ev-9ed936880215c510（1 行）ev-6e17d01a01a053af（1 行）ev-e7680b88c0bb69a7（1 行）ev-e7680b88c0bb69a7（2 行）ev-e7680b88c0bb69a7（3 行）ev-d5bef9ca51b65399（2 行）ev-d5bef9ca51b65399（3 行） |\n| Android | `submit(key: String, backup: String) = build(backup)` | 文件头 `import net.build`，调用的是 `net/Media.kt` 中 `build(id: String)`，组装 `\"shareId\" to id`。实参为 `backup`，值 `\"F2\"` 原样传入，没有前后缀处理 | data 下 `shareId` = 字符串 `\"F2\"`；url 为 `/gallery/share` | ev-e14259473c31a9e1（1 行）ev-e14259473c31a9e1（2 行）ev-e14259473c31a9e1（3 行）ev-d6fbebfa5b05ced1（1 行）ev-d6fbebfa5b05ced1（2 行） |\n\n补充说明：\n\n- 两端调用点的实参属性名不同：鸿蒙传的是 `key`（首尾空白被 `trim()` 去掉），Android 传的是 `backup`。虽然最终请求键名都是 `shareId`，但不能据此认为两端的业务来源相同；两端分别来自题设中不同的输入。\n- 两端最终组装键名不同：鸿蒙用 `shareId` 字段名（`ImageSender.build` 的 `data` 对象），Android 用 `\"shareId\"` 字面键（`mapOf`）；这是两个端各自的实现，不是共享代码。\n- 字段 `worker` / `send` 的 `new` 只说明初始实例在此创建，不证明调用时实际派发的实例；鸿蒙端“采用该份实现”是依据题设的本地包映射推演，不等同于设备运行版本。\n- 仅核对了请求 URL 与请求体组装，发送实现与现场记录未读取，发送状态未知；HTTP 方法与服务端结果无证据。\n- Android 调用点已核实；未讨论其他同名或未读到的入口。",
+          "reads": [
+            {
+              "id": "ev-d5bef9ca51b65399",
+              "platform": "harmony",
+              "location": "features/pics/src/send.ets:1",
+              "end": 5
+            },
+            {
+              "id": "ev-d6fbebfa5b05ced1",
+              "platform": "android",
+              "location": "net/Media.kt:1",
+              "end": 2
+            },
+            {
+              "id": "ev-e14259473c31a9e1",
+              "platform": "android",
+              "location": "ui/SharePanel.kt:1",
+              "end": 3
+            },
+            {
+              "id": "ev-b79bb62f92905b84",
+              "platform": "harmony",
+              "location": "app/SharePanel.ets:1",
+              "end": 5
+            },
+            {
+              "id": "ev-9ed936880215c510",
+              "platform": "harmony",
+              "location": "oh-package.json5:1",
+              "end": 1
+            },
+            {
+              "id": "ev-6e17d01a01a053af",
+              "platform": "harmony",
+              "location": "features/pics/oh-package.json5:1",
+              "end": 1
+            },
+            {
+              "id": "ev-e7680b88c0bb69a7",
+              "platform": "harmony",
+              "location": "features/pics/Index.ets:1",
+              "end": 3
+            }
+          ]
+        }
+      ]
+    },
+    "retest": {
+      "summary": {
+        "turns": 2,
+        "passed": 2,
+        "hard_passed": 2,
+        "verdict_passed": 2,
+        "source_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "log_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "platform_line_citations": {
+          "required": 2,
+          "passed": 2
+        },
+        "tool_attempts": 26,
+        "trace_turns": 2,
+        "abstention_cases": 0,
+        "located_without_basis": 0,
+        "positive": 2,
+        "reviewed": 2,
+        "unsupported": 0,
+        "limited": 0,
+        "limited_reviewed": 0,
+        "limited_unsupported": 0,
+        "missing": 0,
+        "median_ms": 16554.5,
+        "p90_ms": 18354,
+        "input_tokens": 23220,
+        "output_tokens": 1370,
+        "model_requests": 2,
+        "tokens_per_pass": 12295,
+        "review_calls": 2,
+        "review_input_tokens": 6085,
+        "review_output_tokens": 529,
+        "review_elapsed_ms": 4389
+      },
+      "cases": [
+        {
+          "case_id": "package-renamed-static:0",
+          "verdict": "located",
+          "model_requests": 1,
+          "attempted": 13,
+          "elapsed_ms": 14755,
+          "input_tokens": 11496,
+          "output_tokens": 721,
+          "validation_retries": 0,
+          "missing_terms": [],
+          "platform_line_coverage_pass": true,
+          "review_calls": 1,
+          "review_format_errors": [],
+          "score": {
+            "hardPass": true,
+            "pass": true,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": false,
+            "missing": [],
+            "failed": [],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "supported",
+            "reason": "回答逐层核对了鸿蒙侧：根工程 overrides 将 '@sample/reading' 指向 file:./books（ev-8ffacf5afbe488c3），books 清单 name 为 '@sample/reading'、main 为 Index.ets（ev-3b98d31c502a009c），Index.ets 将 Volume 转导出为 Library（ev-e21c2f7f82725d3d），ReaderPage 导入 Library 并别名为 Agent，onPick 传 isbn（ev-db2b5d7e3852c1cd），Volume.list 组装 'B-' + key.toUpperCase()（ev-992173890ef99118），故 bookKey 为 \"B-K9\"，正确。Android 侧 ReaderPage 导入 net.list，onPick 传 title（ev-fe4ace5c7351b4f0），net.list 组装 key.lowercase()（ev-665e3e18eb451eb9），故 bookKey 为 \"axq\"，正确。两端 URL 均为 /reading/list 也有依据。回答对发送状态明确保留未知，未作无据断言。"
+          },
+          "response": "判定：已定位\n\n| 端 | 调用点原文 | 各层透传 | 最终请求键名 | 键值（给定 title=\"AxQ\"，isbn=\"k9\"） | 读取编号 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `onPick(title: string, isbn: string) { return Agent.list(isbn) }`（`Agent` 为 `import { Library as Agent } from '@sample/reading'` 的别名） | `Agent.list(isbn)` → `Library` 为 `export { Volume as Library } from './core/wire'` 转导出 → 实参 `isbn` 传入 `Volume.list(key: string)` | `data.bookKey`（对象属性，组装为 `'B-' + key.toUpperCase()`） | 实参 `isbn`=\"k9\"（string）→ `key`=\"k9\" → `key.toUpperCase()`=\"K9\" → bookKey 精确值 `\"B-K9\"`（string） | ev-db2b5d7e3852c1cd（1–3 行）、ev-e21c2f7f82725d3d（1 行）、ev-992173890ef99118（1–3 行） |\n| Android | `fun onPick(title: String, isbn: String) = list(title)`（`import net.list`） | `list(title)` → `net.list(key: String)` | `data.bookKey`（`mapOf` 字符串键） | 实参 `title`=\"AxQ\"（String）→ `key`=\"AxQ\" → `key.lowercase()`=\"axq\" → bookKey 精确值 `\"axq\"`（String；注意 `isbn`=\"k9\" 未参与） | ev-fe4ace5c7351b4f0（1–3 行）、ev-665e3e18eb451eb9（1–2 行） |\n\n包名与映射核对（鸿蒙侧）：根工程 `overrides` 把 `'@sample/reading'` 指向 `file:./books`（ev-8ffacf5afbe488c3（2–3 行））；`books` 模块清单 `name: '@sample/reading'`、`main: 'Index.ets'`（ev-3b98d31c502a009c（2–3 行）），因此 `@sample/reading` 的确解析到本仓 `books` 模块，入口文件为 `Index.ets`，其显式转导出把 `Volume` 更名为 `Library`（ev-e21c2f7f82725d3d（1 行）），调用方又把 `Library` 别名成 `Agent`（ev-db2b5d7e3852c1cd（1 行））。实际声明类是 `books/core/wire.ets` 中的 `Volume`，`list` 为静态方法（ev-992173890ef99118（1–3 行））。本地映射只说明本快照的解析关系，不代表设备实际运行版本。\n\n两端差异集中在两处：一是入口实参字段不同——鸿蒙传 `isbn`，Android 传 `title`，所以题目给的 title/isbn 在两端只有一个是参与组装的；二是转换不同——鸿蒙 `toUpperCase()` 加前缀 `'B-'`，Android `lowercase()` 无前缀。键名两者同为 `bookKey`，且都是字符串类型，但来源字段与生成值不同，不能视为同一业务值（上述键名相同不足以判断业务含义）。两端最终 URL 均为 `/reading/list`（ev-992173890ef99118（3 行）、ev-665e3e18eb451eb9（2 行））。未读取发送实现，发送状态未知。",
+          "reads": [
+            {
+              "id": "ev-992173890ef99118",
+              "platform": "harmony",
+              "location": "books/core/wire.ets:1",
+              "end": 5
+            },
+            {
+              "id": "ev-665e3e18eb451eb9",
+              "platform": "android",
+              "location": "net/Books.kt:1",
+              "end": 2
+            },
+            {
+              "id": "ev-fe4ace5c7351b4f0",
+              "platform": "android",
+              "location": "ui/ReaderPage.kt:1",
+              "end": 3
+            },
+            {
+              "id": "ev-db2b5d7e3852c1cd",
+              "platform": "harmony",
+              "location": "app/ReaderPage.ets:1",
+              "end": 4
+            },
+            {
+              "id": "ev-8ffacf5afbe488c3",
+              "platform": "harmony",
+              "location": "oh-package.json5:2",
+              "end": 3
+            },
+            {
+              "id": "ev-3b98d31c502a009c",
+              "platform": "harmony",
+              "location": "books/oh-package.json5:2",
+              "end": 3
+            },
+            {
+              "id": "ev-e21c2f7f82725d3d",
+              "platform": "harmony",
+              "location": "books/Index.ets:1",
+              "end": 1
+            }
+          ]
+        },
+        {
+          "case_id": "package-receiver-entry:0",
+          "verdict": "located",
+          "model_requests": 1,
+          "attempted": 13,
+          "elapsed_ms": 18354,
+          "input_tokens": 11724,
+          "output_tokens": 649,
+          "validation_retries": 0,
+          "missing_terms": [],
+          "platform_line_coverage_pass": true,
+          "review_calls": 1,
+          "review_format_errors": [],
+          "score": {
+            "hardPass": true,
+            "pass": true,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": false,
+            "missing": [],
+            "failed": [],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "supported",
+            "reason": "证据可核实：鸿蒙 SharePanel 导入 @sample/media/Index 的 Sender 并 new Client()，submit 传 key；根包映射指向 features/pics，模块清单 main 为 Index.ets，Index.ets 将 ImageSender 转导出为 Sender，ImageSender.build 用 id.trim() 组装 shareId，故输入 \" xY7 \" 得 \"xY7\"，backup 未传入。Android SharePanel 同包导入 net.build，submit 传 backup，build 原样放入 shareId，故得 \"F2\"，key 未传入。回答对两端组装值、透传差异及未观测网络发送的说明均与证据一致；FirstPanel 的补充说明也准确且已排除在结论外。"
+          },
+          "response": "判定：已定位\n\n| 端 | 调用点原文 | 各层透传 | 最终请求键与值 | 读取编号 |\n|---|---|---|---|---|\n| HarmonyOS | `submit(key: string, backup: string) { return this.worker.build(key) }`（传 `key`，即 `\" xY7 \"`） | `import { Sender as Client } from '@sample/media/Index'` → `private worker = new Client()`；根包映射 `{\"@sample/media\": \"file:./features/pics\"}`，模块清单 `{name:'@sample/media', main:'Index.ets'}`，入口转导出 `ImageSender as Sender` from `'./src/send'`；`ImageSender.build(id: string)` 内 `data:{shareId:id.trim()}` | 请求键 `shareId`，值为 `\"xY7\"`（字符串，trim 去掉首尾空格）；`backup`（`\"F2\"`）未被传入调用 | ev-b79bb62f92905b84（1 行）ev-b79bb62f92905b84（3 行）ev-b79bb62f92905b84（4 行）ev-9ed936880215c510（1 行）ev-6e17d01a01a053af（1 行）ev-e7680b88c0bb69a7（1 行）ev-e7680b88c0bb69a7（2 行）ev-e7680b88c0bb69a7（3 行）ev-d5bef9ca51b65399（1 行）ev-d5bef9ca51b65399（2 行）ev-d5bef9ca51b65399（3 行） |\n| Android | `fun submit(key: String, backup: String) = build(backup)`（传 `backup`，即 `\"F2\"`） | `import net.build`（`net/Media.kt` 声明 `package net`，同包导入）→ `fun build(id: String) = mapOf(\"url\" to \"/gallery/share\",\"data\" to mapOf(\"shareId\" to id))`，`id` 原样放入，无转换 | 请求键 `shareId`，值为 `\"F2\"`（字符串）；`key`（`\" xY7 \"`）未被传入调用 | ev-e14259473c31a9e1（1 行）ev-e14259473c31a9e1（2 行）ev-e14259473c31a9e1（3 行）ev-d6fbebfa5b05ced1（1 行）ev-d6fbebfa5b05ced1（2 行） |\n\n两端请求地址同为 `/gallery/share`，最终请求键名同为 `shareId`，但取自的入参属性不同：鸿蒙取 `key` 并做 `trim()`，Android 取 `backup` 且原样透传，因此按题目输入实际组装值分别为 `\"xY7\"` 与 `\"F2\"`。两处均返回键值对象；是否真正发出请求、HTTP 方法与服务端结果在本次已读源码中没有观测，发送状态保持未知。\n\n一处需注意：`app/FirstPanel.ets` 也按 `@sample/media` 导入并调用 `build(backup)`，但其入口是 `FirstPanel.submit`，不是本次指定的 `SharePanel` 入口，按题目范围不纳入结论 ev-ecffb123e0deae5a（1 行）ev-ecffb123e0deae5a（2 行）ev-ecffb123e0deae5a（3 行）ev-ecffb123e0deae5a（4 行）。",
+          "reads": [
+            {
+              "id": "ev-d5bef9ca51b65399",
+              "platform": "harmony",
+              "location": "features/pics/src/send.ets:1",
+              "end": 5
+            },
+            {
+              "id": "ev-d6fbebfa5b05ced1",
+              "platform": "android",
+              "location": "net/Media.kt:1",
+              "end": 2
+            },
+            {
+              "id": "ev-e14259473c31a9e1",
+              "platform": "android",
+              "location": "ui/SharePanel.kt:1",
+              "end": 3
+            },
+            {
+              "id": "ev-b79bb62f92905b84",
+              "platform": "harmony",
+              "location": "app/SharePanel.ets:1",
+              "end": 5
+            },
+            {
+              "id": "ev-9ed936880215c510",
+              "platform": "harmony",
+              "location": "oh-package.json5:1",
+              "end": 1
+            },
+            {
+              "id": "ev-6e17d01a01a053af",
+              "platform": "harmony",
+              "location": "features/pics/oh-package.json5:1",
+              "end": 1
+            },
+            {
+              "id": "ev-e7680b88c0bb69a7",
+              "platform": "harmony",
+              "location": "features/pics/Index.ets:1",
+              "end": 3
+            },
+            {
+              "id": "ev-ecffb123e0deae5a",
+              "platform": "harmony",
+              "location": "app/FirstPanel.ets:1",
+              "end": 5
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

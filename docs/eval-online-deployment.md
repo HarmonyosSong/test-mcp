@@ -74,14 +74,15 @@ HARMONY_AGENT_EVAL_SEED_DIR=<镜像播种层绝对路径>
 | 方法与路径 | 用途 |
 | --- | --- |
 | `GET /datasets` | 数据集文件清单（case_count/skipped_count） |
-| `GET /datasets/<file>/cases` | 该文件题目（cases/skipped），响应带 `ETag` |
+| `GET /datasets/<file>/cases` | 参评题和跳过清单，附文件版本 `ETag` |
+| `GET /datasets/<file>/cases/<id>` | 单题全文和状态 `draft`、`expired` 或 `active`，附同一份文件快照的 `ETag` |
 | `POST /datasets/<file>/cases` | 新建题目（不带锁仅新建，id 已存在返回 409，不做 upsert）；更新须带 `If-Match` 走 PUT |
 | `PUT /datasets/<file>/cases/<id>` | 更新单题；可带 `If-Match: <ETag>` 乐观锁 |
 | `DELETE /datasets/<file>/cases/<id>` | 删除单题；可带 `If-Match` |
 | `POST /runs` / `GET /runs` / `GET /runs/<id>` / `POST /runs/<id>/cancel` | 触发 / 列表 / 详情（含报告）/ 取消 |
-| `GET /badcases` | badcase 清单（question 为 500 字符展示截断值） |
-| `GET /badcases/<conversationId>` | badcase 详情：全文题干（不截断）+ 完整 trace |
-| `POST /datasets/<file>/cases/<id>/capture-log-fixtures` | 捕获源会话日志工具观测为 fixture（body `{conversation_id}`；题须在题库，草稿/过期题也算）；返回 full/truncated/dropped 计数。见 §5.6 |
+| `GET /badcases` | 默认每会话只返回最近一次失败或模糊反馈。传 `?scope=turn` 按回答列出，问题最多展示 500 字符 |
+| `GET /badcases/<conversationId>` | 用 `?message_id=<回答ID>` 取本轮完整题干、原步骤和可选人工根因。找不到指定回答时返回 404 |
+| `POST /datasets/<file>/cases/<id>/capture-log-fixtures` | 请求体 `{conversation_id, message_id}` 指定本轮。省略回答 ID 时兼容整会话捕获。草稿和过期题均可捕获 |
 | `GET /datasets/<file>/cases/<id>/log-fixtures` | fixture 摘要（full/truncated/dropped 计数 + captured_at）；无 fixture 文件 → `fixtures: null` |
 
 鉴权行为（`runtime/src/auth/middleware.ts` requireIdentity）：
@@ -167,18 +168,18 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json
 | 工具 | 用途 |
 | --- | --- |
 | `cases_list` | 不带 file 列数据集清单；带 file 列题目（cases/skipped）+ ETag |
-| `cases_get` | 按 id 取单题（含所在文件当前 ETag） |
+| `cases_get` | 按题号读取单题和当前文件的 ETag，包括草稿和过期题 |
 | `cases_upsert` | 新建/更新：不带 if_match 仅新建（POST，id 已存在 409，不做 upsert）；更新须带 if_match（ETag）走 PUT 乐观锁，冲突 409 原消息透传 |
 | `cases_delete` | 删除题目；可选 if_match 乐观锁 |
 | `run_start` | 触发评测（dataset 缺省全目录；case_id 限定单题；repeat 服务端默认 10） |
 | `run_status` | 查 run 状态（run/aggregate/attempts） |
 | `run_cancel` | 取消运行中的 run |
 | `report_get` | 取 run 报告（aggregate 聚合 + attempts 逐遍明细） |
-| `badcases_list` | 线上 badcase 清单（feedback_at 倒序；question 为 500 展示截断值） |
-| `badcase_fetch` | 单个 badcase 详情：全文题干 + 完整 trace（导入建题必须走此工具，勿用清单截断值） |
+| `badcases_list` | 用 `scope="turn"` 按回答列出失败或模糊反馈，默认按会话列出 |
+| `badcase_fetch` | 传清单中的 `conversation_id` 和 `message_id` 取得完整题干和原步骤 |
 | `sync_pull` | 全量拉线上题库写本地 YAML 镜像（targetDir 必填，如 `eval/datasets`）；**不含 fixtures**，见 §5.6 |
 | `badcase_auto_draft` | 自动草稿：水位对比 → 新 badcase 建占位草稿题（watermarkFile 必填；file 缺省 `badcases.yaml`） |
-| `capture_log_fixtures` | 手动补捕日志 fixture（file/case_id/conversation_id 必填）：线上观测 → `eval/datasets/fixtures/<case-id>.json`；建题自动捕获失败时的兜底 |
+| `capture_log_fixtures` | 传 `file`、`case_id`、`conversation_id` 和可选的 `message_id` 补捕日志。按轮建题时请带上回答 ID |
 
 ### 5.4 sync_pull 与本地 CLI 评测 / git 审计
 
@@ -194,14 +195,14 @@ sync_pull(targetDir=eval/datasets)
 
 注意：`sync_pull` **不清理远端已删文件**——只覆盖本次清单里的文件，镜像目录中残留的陈旧 YAML 会被本地全量评测照跑。`targetDir` 宜用专用镜像目录并定期清空（或拉取前清空），勿与其他来源的题库文件混放。
 
-### 5.5 badcase 闭环（人工 + 自动）
+### 5.5 从失败反馈到回归题
 
-- **人工**：`badcases_list` 挑题 → `badcase_fetch` 取全文题干与 trace → 导入建题（MCP `cases_upsert` 或网页「导入 badcase」，现有管线：草稿护栏 / gold 人工确认）→ 评测。
-- **自动**：本地定时任务调 `badcase_auto_draft`：
-  - 读水位文件（记录已处理的最大 `feedback_at`；缺失视为首次全量）→ 对比线上清单 → 新 badcase 取详情全文建草稿题，`gold.root_cause` 以「（待人工补」开头占位 → **服务端不参评**（generate-tests 与 Web 列表都跳过）→ 人工补齐根因后**自动恢复参评**，无需其他操作。
-  - 只 POST 新建，不改既有题；gold 人工确认契约不破。
-  - **永久失败（HTTP 400 校验类毒丸，如空题干）**：逐条隔离记入返回的 `skipped_permanent`，水位越过该条继续后续——不会卡死水位阻塞后续 badcase。
-  - **瞬时失败（网络/409/5xx）**：停止且水位不动，下次重试语义。
+1. 人工导入可在网页「导入 badcase」选择回答，或用 `badcases_list(scope="turn")` 和 `badcase_fetch` 读取完整题干。协查反馈归到原回答，同一回答只保留最新的失败或模糊反馈。没有回答标识的旧数据只能取会话最近一条可复现的反馈。
+2. 定时任务调用 `badcase_auto_draft`。新题用会话和回答 ID 生成稳定题号，跨日补充根因不会另建一题。自动任务只新建草稿，原排查步骤保存在 `draft_source.trace`。根因占位以「（待人工补」开头，草稿不参评。
+3. 网页在未参评清单中点击「打开复核」，核对问题、反馈根因和排查步骤。采用根因和采用正确链路是独立操作。MCP 用 `cases_get` 取回草稿，核对后用原 ETag 作为 `if_match` 更新。若返回 409，请重新打开题目核对差异。
+4. 转正时清除草稿来源。网页在没有已有 fixture 时按回答 ID 捕获日志，缺少回答 ID 时跳过。MCP 可用 `capture_log_fixtures` 手动捕获。
+
+保留 `watermarkFile` 及其相邻的 `<watermarkFile>.turns.json`。前者记录最大反馈时间，仍用于无逐轮题号的旧记录。后者仅记录逐轮题号与反馈时间，允许补录旧时间水位之前遗漏的回答和时间相同的回答。首次升级会检查已有题号与旧草稿来源。题目校验失败（HTTP 400）会记录到 `skipped_permanent` 并继续，反馈更新后可重试。网络错误、409、5xx 或详情与清单不一致时停止，不推进导入记录。重试按已有题号去重。
 
 ### 5.6 日志 fixture 随题库走（2026-12-10）
 
@@ -249,7 +250,7 @@ sync_pull(targetDir=eval/datasets)
 - **镜像格式噪声**：sync_pull 为 yaml 重序列化语义副本，审计 diff 含格式差异；如需逐字节审计可后续加原始字节端点。
 - **清单截断口径**：`badcases_list`/网页清单的 question 是 500 字符展示值；导入建题必须走 `badcase_fetch` 详情（全文不截断）。
 - **改题 id 不支持**：带 if_match 的 `cases_upsert` 用 `case.id` 拼 PUT 路径 `/cases/<id>`——body 里换新 id 会请求到不存在的新 id（404），并不会重命名原题；改 id 需删旧建新（`cases_delete` + 无锁 POST）。
-- **autoDraft 批内 id 碰撞**：同批两条 badcase 推导出相同题 id（同会话同日多次反馈）时，首跑第一条 POST 成功、第二条显式 409 停止（水位不动）；重试批靠已建 id 去重跳过第二条。概率极低，语义为「重试收敛」而非丢数据。
+- 旧日期题号优先按草稿来源匹配。如果缺失来源，只能匹配同会话中唯一且未截断的相同题干。歧义、长题或题干已改写时可能生成待人工核对的重复草稿，原题保持不变。
 - **配额共用**：评测与生产流量共用模型网关配额；单 run 互斥沿用，长 run 期间 GC 推迟带来快照配额压力（已拍板接受）。
 - **fixture 不随 sync_pull/播种走**（2026-12-10）：`sync_pull` 只镜像题库 YAML，播种层只拷顶层 yaml——`eval/datasets/fixtures/` 须靠 git 审计导出或手动拷贝同步（§5.6）；缺 fixture 文件的题按无 fixture 行为跑（打真 log-mcp），不报错。
 - **令牌管理**：不进 git；轮换 = 改生产 env 重启 + 同步更新本地 eval-mcp 配置。

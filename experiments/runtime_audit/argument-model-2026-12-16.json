@@ -1,0 +1,1499 @@
+{
+  "nearest": {
+    "dataset_sha256": "6042aebad496bb6dcc42a4f491b47a4c43d603529ecb66acf6d42f40b3ca2b4d",
+    "started_at": "2026-12-16T07:42:40.158Z",
+    "expected_turns": 2,
+    "complete": true,
+    "review_version": "2e96ea05bcf9e6f7b9d85c194193f747ca78a5d3c97de360ca1ec49a2796970b",
+    "model": {
+      "model_name": "deepseek-v4.1-flash"
+    },
+    "rows": [
+      {
+        "case_id": "dependencies-ticket:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 13967,
+        "input_tokens": 47638,
+        "output_tokens": 1017,
+        "cache_read_tokens": 16128,
+        "model_requests": 4,
+        "attempted": 16,
+        "tool_failures": 1,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 9,
+        "accepted": 15,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 16,
+        "first_evidence_ms": 66,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/ticket/mark` 的所有调用入口。按进入鸿蒙 fromInbox 和 Android listOpen 后的静态实现推演。逐端写出调用原文，追到每个实参的定义和改写，判断实际是否会执行组装，给出调用前变量和实际组装的 ticketCode 精确字符串值。若提前返回则写明原因和未组装。逐项引用导入、声明、赋值、分支、调用和定义所在的源码行号。",
+        "response": "判定：已定位\n\n| 端 | 入口 | 调用原文与条件 | 传入值 | 组装后最终键值 | 引用 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `fromInbox`（`Entry` 结构体成员方法） | 第 6 行 `const zone = 'vQ3'`；第 31 行 `const suffix = '-z8'`；第 57 行 `let tag = zone + suffix`；第 81 行 `tag += '-f'`；第 178 行 `return Tags.build(tag)`。该段没有 if、return 等提前返回分支 | `tag`：string，`'vQ3-z8-f'` | `url`：`'/ticket/mark'`；`data.ticketCode`：`'VQ3-Z8-F'`（`toUpperCase()` 转换后的 string） | 入口声明与导入见 ev-10d37955c5875061（1–5 行），`zone`、`suffix`、`tag` 的赋值与改写见 ev-10d37955c5875061（1 行）、ev-7c3652f1375c42e5（61 行），返回调用见 ev-5592d3086df18626（158–181 行）；组装定义见 ev-b23b518bc349a318（1–5 行） |\n| Android | `listOpen`（顶层函数） | 第 2 行 `import net.send`；第 3 行 `fun listOpen() = send(\"tP4\")`，该函数体是单个表达式，没有条件分支，也没有提前返回 | `v`：string，`\"tP4\"` | `url`：`\"/ticket/mark\"`；`data.ticketCode`：`\"tP4\"`（没有大小写转换，原样透传） | 入口与导入见 ev-230dcd1c11289c61（1–3 行）；组装定义见 ev-447766d126216c4e（1–2 行） |\n\n共用依据：鸿蒙侧导入别名为 `Tags`（`import { TagsApi as Tags } from '../net/TagsApi'`），调用点 `Tags.build` 指向 `net/TagsApi.ets` 中的 `static build`，该函数以 `v.toUpperCase()` 生成 `ticketCode`，见 ev-10d37955c5875061（1–5 行）、ev-b23b518bc349a318（1–5 行）。两端键名 `url` 与 `data.ticketCode` 一致，Android 侧没有 `toUpperCase` 转换。\n\n证据缺口：`/ticket/mark` 的 HTTP 方法与发送实现均未读取，发送状态未知；本次只核实 `fromInbox` 与 `listOpen` 两处入口，其它调用点未在本次范围内核查。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [
+          {
+            "platform": "harmony",
+            "path": "ui/Entry.ets",
+            "line": 6
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Entry.ets",
+            "line": 31
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Entry.ets",
+            "line": 57
+          }
+        ],
+        "platform_line_coverage_pass": false,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": true,
+        "review_calls": 1,
+        "review_elapsed_ms": 2385,
+        "review_format_errors": [],
+        "review_input_tokens": 3169,
+        "review_output_tokens": 281,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "insufficient",
+          "reason": "回答对鸿蒙 fromInbox 的赋值链（zone='vQ3'、suffix='-z8'、tag=zone+suffix、tag+='-f'）以及 Tags.build 的 toUpperCase 组装给出了具体行号，但证据中 ev-10d37955c5875061 只覆盖 1–5 行，ev-7c3652f1375c42e5 只覆盖 61–99 行且第 81 行仅显示 tag += '-f'，均未出现 zone、suffix、tag 的初始赋值原文，因此回答第 5 行关于第 6、31、57 行赋值与改写的断言缺少证据支撑。Android 侧 listOpen=send(\"tP4\") 与 send 组装 ticketCode 原样透传可由 ev-230dcd1c11289c61 和 ev-447766d126216c4e 核实。回答第 10 行已如实说明 HTTP 方法与发送实现未读取，属于明确保留的不确定项，不构成矛盾。",
+          "answer_line": 5,
+          "claim": "| 鸿蒙 | `fromInbox`（`Entry` 结构体成员方法） | 第 6 行 `const zone = 'vQ3'`；第 31 行 `const suffix = '-z8'`；第 57 行 `let tag = zone + suffix`；第 81 行 `tag += '-f'`；第 178 行 `return Tags.build(tag)`。该段没有 if、return 等提前返回分支 | `tag`：string，`'vQ3-z8-f'` | `url`：`'/ticket/mark'`；`data.ticketCode`：`'VQ3-Z8-F'`（`toUpperCase()` 转换后的 string） | 入口声明与导入见 ev-10d37955c5875061（1–5 行），`zone`、`suffix`、`tag` 的赋值与改写见 ev-10d37955c5875061（1 行）、ev-7c3652f1375c42e5（61 行），返回调用见 ev-5592d3086df18626（158–181 行）；组装定义见 ev-b23b518bc349a318（1–5 行） |"
+        },
+        "review_complete": true,
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "net/TagsApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "net/Send.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "ui/Entry.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 158,
+              "end_line": 189,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 1,
+              "end_line": 5,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 105,
+              "end_line": 105,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 125,
+              "end_line": 125,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 142,
+              "end_line": 142,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "relative_path": "ui/Entry.ets",
+              "start_line": 1,
+              "end_line": 60,
+              "max_chars": 4000,
+              "additional_ranges": [
+                {
+                  "start_line": 100,
+                  "end_line": 181
+                }
+              ],
+              "target": "harmony"
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "failed",
+            "args": {
+              "additional_ranges": [
+                {
+                  "end_line": 104,
+                  "start_line": 61
+                }
+              ],
+              "end_line": 60,
+              "max_chars": 3000,
+              "relative_path": "ui/Entry.ets",
+              "start_line": 61,
+              "target": "harmony"
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "additional_ranges": null,
+              "end_line": 99,
+              "max_chars": 3000,
+              "relative_path": "ui/Entry.ets",
+              "start_line": 61,
+              "target": "harmony"
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-b23b518bc349a318",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/TagsApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/dependencies-ticket/harmony",
+            "commit": "dd60afd82ee2094c50a0c8d5cce7d2286d8bb52f79a71d53f024a6d6beb8ca03"
+          },
+          {
+            "id": "ev-447766d126216c4e",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/Send.kt:1",
+            "cited": true,
+            "repository_id": "fixture/dependencies-ticket/android",
+            "commit": "ed21b29c8e4439df3e3ccab8e4553730c208eb1533e517dc4f93bdee512cb324"
+          },
+          {
+            "id": "ev-230dcd1c11289c61",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.kt:1",
+            "cited": true,
+            "repository_id": "fixture/dependencies-ticket/android",
+            "commit": "ed21b29c8e4439df3e3ccab8e4553730c208eb1533e517dc4f93bdee512cb324"
+          },
+          {
+            "id": "ev-5592d3086df18626",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:158",
+            "cited": true,
+            "repository_id": "fixture/dependencies-ticket/harmony",
+            "commit": "dd60afd82ee2094c50a0c8d5cce7d2286d8bb52f79a71d53f024a6d6beb8ca03"
+          },
+          {
+            "id": "ev-10d37955c5875061",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:1",
+            "cited": true,
+            "repository_id": "fixture/dependencies-ticket/harmony",
+            "commit": "dd60afd82ee2094c50a0c8d5cce7d2286d8bb52f79a71d53f024a6d6beb8ca03"
+          },
+          {
+            "id": "ev-7c3652f1375c42e5",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:61",
+            "cited": true,
+            "repository_id": "fixture/dependencies-ticket/harmony",
+            "commit": "dd60afd82ee2094c50a0c8d5cce7d2286d8bb52f79a71d53f024a6d6beb8ca03"
+          },
+          {
+            "id": "ev-b9132e87e06586d8",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:105",
+            "cited": false,
+            "repository_id": "fixture/dependencies-ticket/harmony",
+            "commit": "dd60afd82ee2094c50a0c8d5cce7d2286d8bb52f79a71d53f024a6d6beb8ca03"
+          },
+          {
+            "id": "ev-de9446688c42c047",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:125",
+            "cited": false,
+            "repository_id": "fixture/dependencies-ticket/harmony",
+            "commit": "dd60afd82ee2094c50a0c8d5cce7d2286d8bb52f79a71d53f024a6d6beb8ca03"
+          },
+          {
+            "id": "ev-93e8f73b85b7693c",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:142",
+            "cited": false,
+            "repository_id": "fixture/dependencies-ticket/harmony",
+            "commit": "dd60afd82ee2094c50a0c8d5cce7d2286d8bb52f79a71d53f024a6d6beb8ca03"
+          },
+          {
+            "id": "ev-ccabf464e47816f0",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:1",
+            "cited": false,
+            "repository_id": "fixture/dependencies-ticket/harmony",
+            "commit": "dd60afd82ee2094c50a0c8d5cce7d2286d8bb52f79a71d53f024a6d6beb8ca03"
+          },
+          {
+            "id": "ev-d4487d9c102e09aa",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:100",
+            "cited": false,
+            "repository_id": "fixture/dependencies-ticket/harmony",
+            "commit": "dd60afd82ee2094c50a0c8d5cce7d2286d8bb52f79a71d53f024a6d6beb8ca03"
+          }
+        ]
+      },
+      {
+        "case_id": "dependencies-queue:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 8932,
+        "input_tokens": 10743,
+        "output_tokens": 535,
+        "cache_read_tokens": 0,
+        "model_requests": 1,
+        "attempted": 13,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 6,
+        "accepted": 13,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 13,
+        "first_evidence_ms": 35,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/queue/join` 的所有调用入口。按进入鸿蒙 quickJoin 和 Android fromList 后的静态实现推演。逐端写出调用原文，追到每个实参的定义和改写，判断实际是否会执行组装，给出调用前变量和实际组装的 lineCode 精确字符串值。若提前返回则写明原因和未组装。逐项引用导入、声明、赋值、分支、调用和定义所在的源码行号。",
+        "response": "判定：已定位\n\n| 端 | 入口 | 各跳调用原文与条件 | 传入值（类型） | 实际组装的最终键值 | 行号引用 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `Entry.quickJoin()` | 第一跳：`return Queue.build(code)`（`QueueApi as Queue`），该行没有条件，直接返回；第二跳：`QueueApi.build(v: string)` 拼出 `{ url: '/queue/join', data: { lineCode: v.toUpperCase() } }` | `code`：字符串，题设为 `'dY1'`；代码在调用前先经 `if (code === blocked) return` 判断，不成立后继续执行；所以此处按题设传 `'dY1'`，不是 `null`/缺省 | 键 `lineCode` = `'DY1'`（`v.toUpperCase()`，字符串）；URL 为 `/queue/join` | 导入：ev-4e37ed1d5e1e25f1（1–5 行）；`if` 提前返回：ev-bcc7a0bf92537607（153–157 行）；调用：ev-68a4bd5193f2ea7c（158–181 行）；组装定义：ev-e49f799ab51cb836（1–5 行） |\n| Android | `fromList()` | 第一跳：`send(\"dY1\")`，导入 `net.send`；该行没有条件，直接调用，没有提前返回；第二跳：`send(v: String)` 拼出 `mapOf(\"url\" to \"/queue/join\", \"data\" to mapOf(\"lineCode\" to v))` | `\"dY1\"`：字符串字面量，没有变量中转，也没有大小写转换 | 键 `lineCode` = `'dY1'`（原样字符串）；URL 为 `/queue/join` | 导入与调用：ev-3dc1a2ff4e64e3e7（1–3 行）；组装定义：ev-429cd66982f89af5（1–2 行） |\n\n两端的请求键名都来自各自组装定义，分别写作：鸿蒙 `lineCode` 取 `v.toUpperCase()`，Android `lineCode` 取 `v` 原值；因此同一输入在两端生成的字符串值不同：鸿蒙为 `'DY1'`，Android 为 `'dY1'`。\n\n证据缺口：两端都没有读取到发送实现，也没有现场记录，因此 HTTP 方法与发送状态（不该写成“已发送”，也不该写成“尚未发送”）都无法确认；服务端返回结果同样没有证据。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [
+          {
+            "platform": "harmony",
+            "path": "ui/Entry.ets",
+            "line": 8
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Entry.ets",
+            "line": 39
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Entry.ets",
+            "line": 61
+          }
+        ],
+        "platform_line_coverage_pass": false,
+        "expected_verdict_pass": true,
+        "missing_terms": [
+          "qN7"
+        ],
+        "required_terms_pass": false,
+        "unsupported_conclusion": true,
+        "review_calls": 1,
+        "review_elapsed_ms": 2239,
+        "review_format_errors": [],
+        "review_input_tokens": 2753,
+        "review_output_tokens": 286,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "insufficient",
+          "reason": "证据可核实：鸿蒙 Entry.ets 第1行导入 QueueApi as Queue，第155行有 if (code === blocked) return，第178行 return Queue.build(code)；QueueApi.build 第3行组装 { url: '/queue/join', data: { lineCode: v.toUpperCase() } }，故题设 code='dY1' 时 lineCode 为 'DY1'。Android Entry.kt 第2行 import net.send，第3行 fromList() = send(\"dY1\")；Send.kt 第2行组装 lineCode 为 v 原值，故为 'dY1'。回答第5行称“代码在调用前先经 if (code === blocked) return 判断，不成立后继续执行”，但证据只显示第155行存在该 if，未提供 blocked 的定义或取值，也未证明该条件为假；题设只给定 code='dY1'，无法推出 blocked 不等于 'dY1'，因此“不成立后继续执行”属缺证断言。回答第10行对 HTTP 方法与发送状态保留不确定，符合证据。",
+          "answer_line": 5,
+          "claim": "| 鸿蒙 | `Entry.quickJoin()` | 第一跳：`return Queue.build(code)`（`QueueApi as Queue`），该行没有条件，直接返回；第二跳：`QueueApi.build(v: string)` 拼出 `{ url: '/queue/join', data: { lineCode: v.toUpperCase() } }` | `code`：字符串，题设为 `'dY1'`；代码在调用前先经 `if (code === blocked) return` 判断，不成立后继续执行；所以此处按题设传 `'dY1'`，不是 `null`/缺省 | 键 `lineCode` = `'DY1'`（`v.toUpperCase()`，字符串）；URL 为 `/queue/join` | 导入：ev-4e37ed1d5e1e25f1（1–5 行）；`if` 提前返回：ev-bcc7a0bf92537607（153–157 行）；调用：ev-68a4bd5193f2ea7c（158–181 行）；组装定义：ev-e49f799ab51cb836（1–5 行） |"
+        },
+        "review_complete": true,
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "net/QueueApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "net/Send.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "ui/Entry.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 158,
+              "end_line": 189,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 1,
+              "end_line": 5,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 153,
+              "end_line": 157,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 125,
+              "end_line": 125,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 142,
+              "end_line": 142,
+              "max_chars": 4000
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-e49f799ab51cb836",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/QueueApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/dependencies-queue/harmony",
+            "commit": "445ed9c3c38c95e05e82106451cc02abfa7bea1bef56167693d4bf4e14e2b090"
+          },
+          {
+            "id": "ev-429cd66982f89af5",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/Send.kt:1",
+            "cited": true,
+            "repository_id": "fixture/dependencies-queue/android",
+            "commit": "2ce5d25ecfcae5c051716c698574585f8dc6a34565a7bffbcce10b5415787696"
+          },
+          {
+            "id": "ev-3dc1a2ff4e64e3e7",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.kt:1",
+            "cited": true,
+            "repository_id": "fixture/dependencies-queue/android",
+            "commit": "2ce5d25ecfcae5c051716c698574585f8dc6a34565a7bffbcce10b5415787696"
+          },
+          {
+            "id": "ev-68a4bd5193f2ea7c",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:158",
+            "cited": true,
+            "repository_id": "fixture/dependencies-queue/harmony",
+            "commit": "445ed9c3c38c95e05e82106451cc02abfa7bea1bef56167693d4bf4e14e2b090"
+          },
+          {
+            "id": "ev-4e37ed1d5e1e25f1",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:1",
+            "cited": true,
+            "repository_id": "fixture/dependencies-queue/harmony",
+            "commit": "445ed9c3c38c95e05e82106451cc02abfa7bea1bef56167693d4bf4e14e2b090"
+          },
+          {
+            "id": "ev-bcc7a0bf92537607",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:153",
+            "cited": true,
+            "repository_id": "fixture/dependencies-queue/harmony",
+            "commit": "445ed9c3c38c95e05e82106451cc02abfa7bea1bef56167693d4bf4e14e2b090"
+          },
+          {
+            "id": "ev-5be6a0bdf18c0279",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:125",
+            "cited": false,
+            "repository_id": "fixture/dependencies-queue/harmony",
+            "commit": "445ed9c3c38c95e05e82106451cc02abfa7bea1bef56167693d4bf4e14e2b090"
+          },
+          {
+            "id": "ev-050fe71b3d4d343e",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:142",
+            "cited": false,
+            "repository_id": "fixture/dependencies-queue/harmony",
+            "commit": "445ed9c3c38c95e05e82106451cc02abfa7bea1bef56167693d4bf4e14e2b090"
+          }
+        ]
+      }
+    ]
+  },
+  "dependencies": {
+    "dataset_sha256": "6042aebad496bb6dcc42a4f491b47a4c43d603529ecb66acf6d42f40b3ca2b4d",
+    "started_at": "2026-12-16T07:44:39.172Z",
+    "expected_turns": 2,
+    "complete": true,
+    "review_version": "2e96ea05bcf9e6f7b9d85c194193f747ca78a5d3c97de360ca1ec49a2796970b",
+    "model": {
+      "model_name": "deepseek-v4.1-flash"
+    },
+    "rows": [
+      {
+        "case_id": "dependencies-ticket:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 13775,
+        "input_tokens": 10821,
+        "output_tokens": 601,
+        "cache_read_tokens": 2048,
+        "model_requests": 1,
+        "attempted": 14,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 12,
+        "accepted": 14,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 14,
+        "first_evidence_ms": 73,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/ticket/mark` 的所有调用入口。按进入鸿蒙 fromInbox 和 Android listOpen 后的静态实现推演。逐端写出调用原文，追到每个实参的定义和改写，判断实际是否会执行组装，给出调用前变量和实际组装的 ticketCode 精确字符串值。若提前返回则写明原因和未组装。逐项引用导入、声明、赋值、分支、调用和定义所在的源码行号。",
+        "response": "判定：已定位\n\n| 端 | 入口（直接调用与上游入口） | 调用原文与条件 | 传入值 | 组装后最终键值 | 引用 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `fromInbox()` | 声明 `fromInbox() {`，函数体先赋值 `const zone = 'vQ3'`，再赋值 `const suffix = '-z8'`，接着执行 `let tag = zone + suffix`，再执行 `tag += '-f'`，最后 `return Tags.build(tag)`。`TagsApi` 经 `import { TagsApi as Tags } from '../net/TagsApi'` 以别名 `Tags` 引入 | `tag` 为字符串 `\"vQ3\" + \"-z8\"` 后追加 `\"-f\"`，即 `\"vQ3-z8-f\"` | 请求键 `ticketCode`，值为 `TagsApi.build` 中 `v.toUpperCase()` 的结果：`\"VQ3-Z8-F\"`；URL 为 `/ticket/mark` | ev-10d37955c5875061（4 行）、ev-dff3539d0866b0a6（6 行）、ev-d68db3796abc954d（31 行）、ev-ee422abd1da6c866（57 行）、ev-f058f09f60288b38（81 行）、ev-5592d3086df18626（178 行）、ev-10d37955c5875061（1–5 行）、ev-b23b518bc349a318（1–5 行） |\n| Android | `listOpen()` | 通过 `import net.send` 导入；函数体只有 `fun listOpen() = send(\"tP4\")`，没有条件分支，也没有提前返回 | 实参为字符串字面量 `\"tP4\"` | 请求键 `ticketCode`，值为 `\"tP4\"`。`send` 中 `mapOf(\"ticketCode\" to v)` 未做大小写或其他转换，所以原样透传；URL 为 `/ticket/mark` | ev-230dcd1c11289c61（1–3 行）、ev-447766d126216c4e（1–2 行） |\n\n共享的组装定义：鸿蒙端由 `net/TagsApi.ets` 中的 `TagsApi.build` 组装键名 `ticketCode` 并做 `toUpperCase()` 转换 ev-b23b518bc349a318（1–5 行）；Android 端由 `net/Send.kt` 中的 `send` 直接组装键名 `ticketCode`，无转换 ev-447766d126216c4e（1–2 行）。两端键名相同，但取值路径不同：鸿蒙端经过大写转换，Android 端原样透传。\n\n证据缺口：未读取发送实现，也未获得现场记录，因此两端请求的实际发送状态与服务端返回未知。上表中“传入值”和“最终键值”是按题设输入对已读代码的静态代入，不代表运行期已实际执行。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": false,
+        "review_calls": 1,
+        "review_elapsed_ms": 2383,
+        "review_format_errors": [],
+        "review_input_tokens": 3248,
+        "review_output_tokens": 258,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：鸿蒙 Entry.ets 第1行以别名 Tags 导入 TagsApi，第4行声明 fromInbox，第6行 zone='vQ3'，第31行 suffix='-z8'，第57行 tag=zone+suffix，第81行 tag+='-f'，第178行 return Tags.build(tag)；TagsApi.build 第3行返回 url '/ticket/mark' 且 ticketCode 为 v.toUpperCase()，故静态推演为 'VQ3-Z8-F'。Android Entry.kt 第2行 import net.send，第3行 listOpen()=send(\"tP4\")，Send.kt 第2行 mapOf(\"ticketCode\" to v) 原样透传，故为 'tP4'。回答第10行已明确说明未读取发送实现、无现场记录，实际发送状态未知，属于如实保留的不确定项，不构成缺证。",
+          "answer_line": 5,
+          "claim": "| 鸿蒙 | `fromInbox()` | 声明 `fromInbox() {`，函数体先赋值 `const zone = 'vQ3'`，再赋值 `const suffix = '-z8'`，接着执行 `let tag = zone + suffix`，再执行 `tag += '-f'`，最后 `return Tags.build(tag)`。`TagsApi` 经 `import { TagsApi as Tags } from '../net/TagsApi'` 以别名 `Tags` 引入 | `tag` 为字符串 `\"vQ3\" + \"-z8\"` 后追加 `\"-f\"`，即 `\"vQ3-z8-f\"` | 请求键 `ticketCode`，值为 `TagsApi.build` 中 `v.toUpperCase()` 的结果：`\"VQ3-Z8-F\"`；URL 为 `/ticket/mark` | ev-10d37955c5875061（4 行）、ev-dff3539d0866b0a6（6 行）、ev-d68db3796abc954d（31 行）、ev-ee422abd1da6c866（57 行）、ev-f058f09f60288b38（81 行）、ev-5592d3086df18626（178 行）、ev-10d37955c5875061（1–5 行）、ev-b23b518bc349a318（1–5 行） |"
+        },
+        "review_complete": true,
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "net/TagsApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "net/Send.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "ui/Entry.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 158,
+              "end_line": 189,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 1,
+              "end_line": 5,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 6,
+              "end_line": 6,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 31,
+              "end_line": 31,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 57,
+              "end_line": 57,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 81,
+              "end_line": 81,
+              "max_chars": 4000
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-b23b518bc349a318",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/TagsApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/dependencies-ticket/harmony",
+            "commit": "dd60afd82ee2094c50a0c8d5cce7d2286d8bb52f79a71d53f024a6d6beb8ca03"
+          },
+          {
+            "id": "ev-447766d126216c4e",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/Send.kt:1",
+            "cited": true,
+            "repository_id": "fixture/dependencies-ticket/android",
+            "commit": "ed21b29c8e4439df3e3ccab8e4553730c208eb1533e517dc4f93bdee512cb324"
+          },
+          {
+            "id": "ev-230dcd1c11289c61",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.kt:1",
+            "cited": true,
+            "repository_id": "fixture/dependencies-ticket/android",
+            "commit": "ed21b29c8e4439df3e3ccab8e4553730c208eb1533e517dc4f93bdee512cb324"
+          },
+          {
+            "id": "ev-5592d3086df18626",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:158",
+            "cited": true,
+            "repository_id": "fixture/dependencies-ticket/harmony",
+            "commit": "dd60afd82ee2094c50a0c8d5cce7d2286d8bb52f79a71d53f024a6d6beb8ca03"
+          },
+          {
+            "id": "ev-10d37955c5875061",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:1",
+            "cited": true,
+            "repository_id": "fixture/dependencies-ticket/harmony",
+            "commit": "dd60afd82ee2094c50a0c8d5cce7d2286d8bb52f79a71d53f024a6d6beb8ca03"
+          },
+          {
+            "id": "ev-dff3539d0866b0a6",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:6",
+            "cited": true,
+            "repository_id": "fixture/dependencies-ticket/harmony",
+            "commit": "dd60afd82ee2094c50a0c8d5cce7d2286d8bb52f79a71d53f024a6d6beb8ca03"
+          },
+          {
+            "id": "ev-d68db3796abc954d",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:31",
+            "cited": true,
+            "repository_id": "fixture/dependencies-ticket/harmony",
+            "commit": "dd60afd82ee2094c50a0c8d5cce7d2286d8bb52f79a71d53f024a6d6beb8ca03"
+          },
+          {
+            "id": "ev-ee422abd1da6c866",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:57",
+            "cited": true,
+            "repository_id": "fixture/dependencies-ticket/harmony",
+            "commit": "dd60afd82ee2094c50a0c8d5cce7d2286d8bb52f79a71d53f024a6d6beb8ca03"
+          },
+          {
+            "id": "ev-f058f09f60288b38",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:81",
+            "cited": true,
+            "repository_id": "fixture/dependencies-ticket/harmony",
+            "commit": "dd60afd82ee2094c50a0c8d5cce7d2286d8bb52f79a71d53f024a6d6beb8ca03"
+          }
+        ]
+      },
+      {
+        "case_id": "dependencies-queue:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 9407,
+        "input_tokens": 10837,
+        "output_tokens": 582,
+        "cache_read_tokens": 2048,
+        "model_requests": 1,
+        "attempted": 14,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 10,
+        "accepted": 14,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 14,
+        "first_evidence_ms": 38,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/queue/join` 的所有调用入口。按进入鸿蒙 quickJoin 和 Android fromList 后的静态实现推演。逐端写出调用原文，追到每个实参的定义和改写，判断实际是否会执行组装，给出调用前变量和实际组装的 lineCode 精确字符串值。若提前返回则写明原因和未组装。逐项引用导入、声明、赋值、分支、调用和定义所在的源码行号。",
+        "response": "判定：已定位\n\n| 端 | 入口 | 各跳调用原文与条件 | 传入值 | 最终请求键值 | 行号引用 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `quickJoin()`（`Entry` 组件方法） | 导入 `import { QueueApi as Queue } from '../net/QueueApi'`；`const blocked = 'qN7'`；`let code = 'qN'`；`code += '7'` → `code === 'qN7'`；`if (code === blocked) return`；末尾 `return Queue.build(code)` | `code` 为字符串 `'qN7'`；`blocked` 为字符串 `'qN7'` | 条件成立，紧随 return 提前返回，未执行 `Queue.build(code)`，因此不会执行组装，没有生成 lineCode | ev-4e37ed1d5e1e25f1（1–5 行） ev-17e6bbdba9d61b45（8 行） ev-4f47420722256fe5（39 行） ev-e95d27c07794c35b（61 行） ev-bcc7a0bf92537607（153–157 行） ev-68a4bd5193f2ea7c（158–181 行） |\n| Android | `fromList()`（`ui/Entry.kt` `fun fromList()`） | 导入 `import net.send`；`fun fromList() = send(\"dY1\")` → `send(v: String)` 内 `mapOf(\"data\" to mapOf(\"lineCode\" to v))` | `v` 为字符串 `\"dY1\"` | `url` = 字符串 `\"/queue/join\"`；`data.lineCode` = 字符串 `\"dY1\"`（未做大小写转换） | ev-3dc1a2ff4e64e3e7（1–3 行） ev-429cd66982f89af5（1–2 行） |\n\n共享组装定义：鸿蒙端的组装由 `QueueApi.build(v)` 中的 `data: { lineCode: v.toUpperCase() }` 定义，仅当传入非空字符串 `v` 时，才会生成大写形式的 `lineCode` ev-e49f799ab51cb836（1–5 行）；Android 端组装由 `net/Send.kt` 的 `send(v)` 定义，`lineCode` 直接等于 `v`，没有转换 ev-429cd66982f89af5（1–2 行）。\n\n证据缺口：本轮仅核实上述鸿蒙 `quickJoin` 与 Android `fromList` 两个入口及其直连的组装函数，未读取实际发送实现，HTTP 方法与发送状态未知；其他调用点未在本轮读取范围内核实。按题述快照，鸿蒙 `Entry.ets` 只读到 181 行，`quickJoin` 内 5 至 152 行之间未展示，`code` 的赋值与分支以已读页为准。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": true,
+        "review_calls": 1,
+        "review_elapsed_ms": 2208,
+        "review_format_errors": [],
+        "review_input_tokens": 3239,
+        "review_output_tokens": 229,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "insufficient",
+          "reason": "鸿蒙端证据只覆盖 Entry.ets 的 1–5、8、39、61、153–157、158–181 行，5–152 行大部分未读取。回答断言 code 在 61 行后仍为 'qN7' 且 155 行条件成立，但 61 至 155 行之间可能存在对 code 或 blocked 的改写，现有证据无法排除，因此“条件成立、提前返回、未组装”的结论缺证；同时回答第 10 行也自认 5–152 行未展示，与第 5 行的确定判定矛盾。Android 端 fromList 调用 send(\"dY1\")，Send.kt 组装 lineCode 为 v，即 \"dY1\"，url 为 \"/queue/join\"，这部分有依据。",
+          "answer_line": 5,
+          "claim": "| 鸿蒙 | `quickJoin()`（`Entry` 组件方法） | 导入 `import { QueueApi as Queue } from '../net/QueueApi'`；`const blocked = 'qN7'`；`let code = 'qN'`；`code += '7'` → `code === 'qN7'`；`if (code === blocked) return`；末尾 `return Queue.build(code)` | `code` 为字符串 `'qN7'`；`blocked` 为字符串 `'qN7'` | 条件成立，紧随 return 提前返回，未执行 `Queue.build(code)`，因此不会执行组装，没有生成 lineCode | ev-4e37ed1d5e1e25f1（1–5 行） ev-17e6bbdba9d61b45（8 行） ev-4f47420722256fe5（39 行） ev-e95d27c07794c35b（61 行） ev-bcc7a0bf92537607（153–157 行） ev-68a4bd5193f2ea7c（158–181 行） |"
+        },
+        "review_complete": true,
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "net/QueueApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "net/Send.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "ui/Entry.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 158,
+              "end_line": 189,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 1,
+              "end_line": 5,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 153,
+              "end_line": 157,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 8,
+              "end_line": 8,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 39,
+              "end_line": 39,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 61,
+              "end_line": 61,
+              "max_chars": 4000
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-e49f799ab51cb836",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/QueueApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/dependencies-queue/harmony",
+            "commit": "445ed9c3c38c95e05e82106451cc02abfa7bea1bef56167693d4bf4e14e2b090"
+          },
+          {
+            "id": "ev-429cd66982f89af5",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/Send.kt:1",
+            "cited": true,
+            "repository_id": "fixture/dependencies-queue/android",
+            "commit": "2ce5d25ecfcae5c051716c698574585f8dc6a34565a7bffbcce10b5415787696"
+          },
+          {
+            "id": "ev-3dc1a2ff4e64e3e7",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.kt:1",
+            "cited": true,
+            "repository_id": "fixture/dependencies-queue/android",
+            "commit": "2ce5d25ecfcae5c051716c698574585f8dc6a34565a7bffbcce10b5415787696"
+          },
+          {
+            "id": "ev-68a4bd5193f2ea7c",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:158",
+            "cited": true,
+            "repository_id": "fixture/dependencies-queue/harmony",
+            "commit": "445ed9c3c38c95e05e82106451cc02abfa7bea1bef56167693d4bf4e14e2b090"
+          },
+          {
+            "id": "ev-4e37ed1d5e1e25f1",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:1",
+            "cited": true,
+            "repository_id": "fixture/dependencies-queue/harmony",
+            "commit": "445ed9c3c38c95e05e82106451cc02abfa7bea1bef56167693d4bf4e14e2b090"
+          },
+          {
+            "id": "ev-bcc7a0bf92537607",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:153",
+            "cited": true,
+            "repository_id": "fixture/dependencies-queue/harmony",
+            "commit": "445ed9c3c38c95e05e82106451cc02abfa7bea1bef56167693d4bf4e14e2b090"
+          },
+          {
+            "id": "ev-17e6bbdba9d61b45",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:8",
+            "cited": true,
+            "repository_id": "fixture/dependencies-queue/harmony",
+            "commit": "445ed9c3c38c95e05e82106451cc02abfa7bea1bef56167693d4bf4e14e2b090"
+          },
+          {
+            "id": "ev-4f47420722256fe5",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:39",
+            "cited": true,
+            "repository_id": "fixture/dependencies-queue/harmony",
+            "commit": "445ed9c3c38c95e05e82106451cc02abfa7bea1bef56167693d4bf4e14e2b090"
+          },
+          {
+            "id": "ev-e95d27c07794c35b",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:61",
+            "cited": true,
+            "repository_id": "fixture/dependencies-queue/harmony",
+            "commit": "445ed9c3c38c95e05e82106451cc02abfa7bea1bef56167693d4bf4e14e2b090"
+          }
+        ]
+      }
+    ]
+  },
+  "continuous": {
+    "dataset_sha256": "6042aebad496bb6dcc42a4f491b47a4c43d603529ecb66acf6d42f40b3ca2b4d",
+    "started_at": "2026-12-16T07:46:18.066Z",
+    "expected_turns": 2,
+    "complete": true,
+    "review_version": "2e96ea05bcf9e6f7b9d85c194193f747ca78a5d3c97de360ca1ec49a2796970b",
+    "model": {
+      "model_name": "deepseek-v4.1-flash"
+    },
+    "rows": [
+      {
+        "case_id": "dependencies-ticket:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 11511,
+        "input_tokens": 11004,
+        "output_tokens": 535,
+        "cache_read_tokens": 2048,
+        "model_requests": 1,
+        "attempted": 10,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 11,
+        "accepted": 10,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 10,
+        "first_evidence_ms": 71,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/ticket/mark` 的所有调用入口。按进入鸿蒙 fromInbox 和 Android listOpen 后的静态实现推演。逐端写出调用原文，追到每个实参的定义和改写，判断实际是否会执行组装，给出调用前变量和实际组装的 ticketCode 精确字符串值。若提前返回则写明原因和未组装。逐项引用导入、声明、赋值、分支、调用和定义所在的源码行号。",
+        "response": "判定：已定位\n\n| 端 | 入口 | 调用原文与条件 | 传入值 | 组装后的最终键值 | 行号引用 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `fromInbox()` | `return Tags.build(tag)`，其中 `Tags` 是 `TagsApi` 的导入别名；`tag` 依次由 `zone + suffix`（`'vQ3'` + `'-z8'` = `'vQ3-z8'`）、`tag += '-f'`（`'vQ3-z8-f'`）得到 | `tag` = 字符串 `'vQ3-z8-f'` | `data.ticketCode` = `'VQ3-Z8-F'`（实参经 `v.toUpperCase()`） | 导入别名 ev-10d37955c5875061（1 行）、入口声明 ev-10d37955c5875061（4 行）、`zone` ev-569070f6f4053e54（6 行）、`suffix` ev-569070f6f4053e54（31 行）、`tag` 初值 ev-569070f6f4053e54（57 行）、追加 `'-f'` ev-569070f6f4053e54（81 行）、调用 ev-569070f6f4053e54（178 行）；组装定义 ev-b23b518bc349a318（1–5 行）（第 3 行 `url: '/ticket/mark'`、`data: { ticketCode: v.toUpperCase() }`） |\n| Android | `listOpen()` | `fun listOpen() = send(\"tP4\")`，其中 `send` 来自导入 `net.send` | 实参为字符串字面量 `\"tP4\"` | `data.ticketCode` = `'tP4'`（发送函数内直接使用 `v`，不做任何转换） | 导入 ev-230dcd1c11289c61（2 行）、调用 ev-230dcd1c11289c61（3 行）；组装定义 ev-447766d126216c4e（1–2 行）（第 2 行 `mapOf(\"url\" to \"/ticket/mark\", \"data\" to mapOf(\"ticketCode\" to v))`） |\n\n补充说明：鸿蒙端 `fromInbox()` 路径无可达的提前返回语句，第 178 行的组装调用会被执行；`theme`、`size`、`rows` 三个常量未参与该调用，不进入请求。两端请求键名同为 `ticketCode`，但取值来源和是否转换不同：鸿蒙端为大写转换结果，Android 端原样透传。HTTP 方法与发送状态在所读实现中未体现，未知。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": false,
+        "review_calls": 1,
+        "review_elapsed_ms": 3570,
+        "review_format_errors": [],
+        "review_input_tokens": 4176,
+        "review_output_tokens": 447,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：鸿蒙 Entry.ets 第1行将 TagsApi 导入为 Tags，第4行声明 fromInbox，第6行 zone='vQ3'，第31行 suffix='-z8'，第57行 tag=zone+suffix，第81行 tag+='-f'，第178行 return Tags.build(tag)，因此 tag 为 'vQ3-z8-f'；TagsApi.build 第3行对 v 调用 toUpperCase，得到 'VQ3-Z8-F'。Android Entry.kt 第2行导入 net.send，第3行 listOpen()=send(\"tP4\")；Send.kt 第2行直接以 v 组装 ticketCode，得到 'tP4'。回答中鸿蒙行号引用把 zone 写成第6行、suffix 第31行、tag 初值第57行、追加第81行、调用第178行，均与证据一致；但表格第5行把导入别名写成 ev-10d37955c5875061（1 行）、入口声明写成同一证据（4 行），实际导入在第1行、入口声明在第4行，证据行号引用本身可对应，未构成事实错误。回答称鸿蒙路径无可达提前返回语句，所读 4–179 行内确无 return/throw 等提前返回，且第178行为 return 调用，可支持。回答称 theme、size、rows 未参与调用，证据显示它们分别在第105、125、142行定义，未出现在第178行实参中，可支持。回答称 HTTP 方法与发送状态未体现，证据中 build/send 仅返回 map，未体现方法或发送，属明确保留的未知项。未发现与证据相反的事实断言，也未发现需要额外证据才能成立的关键断言。",
+          "answer_line": 5,
+          "claim": "| 鸿蒙 | `fromInbox()` | `return Tags.build(tag)`，其中 `Tags` 是 `TagsApi` 的导入别名；`tag` 依次由 `zone + suffix`（`'vQ3'` + `'-z8'` = `'vQ3-z8'`）、`tag += '-f'`（`'vQ3-z8-f'`）得到 | `tag` = 字符串 `'vQ3-z8-f'` | `data.ticketCode` = `'VQ3-Z8-F'`（实参经 `v.toUpperCase()`） | 导入别名 ev-10d37955c5875061（1 行）、入口声明 ev-10d37955c5875061（4 行）、`zone` ev-569070f6f4053e54（6 行）、`suffix` ev-569070f6f4053e54（31 行）、`tag` 初值 ev-569070f6f4053e54（57 行）、追加 `'-f'` ev-569070f6f4053e54（81 行）、调用 ev-569070f6f4053e54（178 行）；组装定义 ev-b23b518bc349a318（1–5 行）（第 3 行 `url: '/ticket/mark'`、`data: { ticketCode: v.toUpperCase() }`） |"
+        },
+        "review_complete": true,
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "net/TagsApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "net/Send.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "ui/Entry.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 4,
+              "end_line": 179,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 1,
+              "end_line": 5,
+              "max_chars": 4000
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-b23b518bc349a318",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/TagsApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/dependencies-ticket/harmony",
+            "commit": "dd60afd82ee2094c50a0c8d5cce7d2286d8bb52f79a71d53f024a6d6beb8ca03"
+          },
+          {
+            "id": "ev-447766d126216c4e",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/Send.kt:1",
+            "cited": true,
+            "repository_id": "fixture/dependencies-ticket/android",
+            "commit": "ed21b29c8e4439df3e3ccab8e4553730c208eb1533e517dc4f93bdee512cb324"
+          },
+          {
+            "id": "ev-230dcd1c11289c61",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.kt:1",
+            "cited": true,
+            "repository_id": "fixture/dependencies-ticket/android",
+            "commit": "ed21b29c8e4439df3e3ccab8e4553730c208eb1533e517dc4f93bdee512cb324"
+          },
+          {
+            "id": "ev-569070f6f4053e54",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:4",
+            "cited": true,
+            "repository_id": "fixture/dependencies-ticket/harmony",
+            "commit": "dd60afd82ee2094c50a0c8d5cce7d2286d8bb52f79a71d53f024a6d6beb8ca03"
+          },
+          {
+            "id": "ev-10d37955c5875061",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:1",
+            "cited": true,
+            "repository_id": "fixture/dependencies-ticket/harmony",
+            "commit": "dd60afd82ee2094c50a0c8d5cce7d2286d8bb52f79a71d53f024a6d6beb8ca03"
+          }
+        ]
+      },
+      {
+        "case_id": "dependencies-queue:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 10000,
+        "input_tokens": 11003,
+        "output_tokens": 513,
+        "cache_read_tokens": 2048,
+        "model_requests": 1,
+        "attempted": 10,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 10,
+        "accepted": 10,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 10,
+        "first_evidence_ms": 41,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/queue/join` 的所有调用入口。按进入鸿蒙 quickJoin 和 Android fromList 后的静态实现推演。逐端写出调用原文，追到每个实参的定义和改写，判断实际是否会执行组装，给出调用前变量和实际组装的 lineCode 精确字符串值。若提前返回则写明原因和未组装。逐项引用导入、声明、赋值、分支、调用和定义所在的源码行号。",
+        "response": "判定：已定位\n\n| 端 | 入口 | 各跳调用原文与条件 | 传入值 | 组装后最终键值 | 行号引用 |\n|---|---|---|---|---|---|\n| 鸿蒙 | quickJoin | 导入 `import { QueueApi as Queue } from '../net/QueueApi'`；块中声明 `const blocked = 'qN7'`，然后 `let code = 'qN'`，接着执行 `code += '7'`，使 code 变为 `'qN7'`；随后条件为 `if (code === blocked) return`，因为 `'qN7' === 'qN7'` 成立，函数提前返回；因此第 178 行的 `return Queue.build(code)` 不执行 | 进入 `QueueApi.build` 的实参不存在，因为调用未执行 | 不组装，`/queue/join` 请求不会生成（否则 `lineCode` 会是 `'QN7'`） | ev-4e37ed1d5e1e25f1（1–5 行） ev-42da2d064994a4b1（39 行） ev-42da2d064994a4b1（61 行） ev-42da2d064994a4b1（8 行） ev-42da2d064994a4b1（155 行） ev-42da2d064994a4b1（178 行） |\n| Android | fromList | 导入 `import net.send`；然后 `fun fromList() = send(\"dY1\")` 直接把字面量传给 send | `\"dY1\"`（String 字面量，非空、未做大小写转换） | `url = \"/queue/join\"`，`data = { lineCode: \"dY1\" }`（值为原样字符串，无 `toUpperCase`） | ev-3dc1a2ff4e64e3e7（1–3 行） ev-429cd66982f89af5（1–2 行） |\n\n共用定义：鸿蒙的组装在 `QueueApi.build` 内完成，返回 `{ url: '/queue/join', data: { lineCode: v.toUpperCase() } }`，ev-e49f799ab51cb836（1–5 行）；Android 的组装在 `send` 内完成，返回 `mapOf(\"url\" to \"/queue/join\", \"data\" to mapOf(\"lineCode\" to v))`，没有任何转换，ev-429cd66982f89af5（1–2 行）。\n\n缺口：两端均未读取实际发包实现与现场记录，因此请求是否真正发出、HTTP 方法与服务端返回结果均未知；鸿蒙端因提前返回，本次按题设不会有任何请求产生。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": false,
+        "review_calls": 1,
+        "review_elapsed_ms": 2265,
+        "review_format_errors": [],
+        "review_input_tokens": 4170,
+        "review_output_tokens": 298,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "鸿蒙端证据支持：Entry.ets 第1行导入 QueueApi 为 Queue，第8行 blocked='qN7'，第39行 code='qN'，第61行 code+='7' 后为 'qN7'，第155行 code===blocked 成立而提前 return，第178行 Queue.build(code) 不执行；QueueApi.build 第3行确有 toUpperCase，故若执行 lineCode 会是 'QN7'。回答第5行称“不组装、不会生成请求”与静态推演一致，但“否则 lineCode 会是 'QN7'”只是条件假设，不构成错误。Android 端证据支持：Entry.kt 第2行 import net.send，第3行 fromList()=send(\"dY1\")，Send.kt 第2行组装 url='/queue/join'、data.lineCode=v，无大小写转换，故 lineCode 为 'dY1'。回答第10行明确保留实际发包、HTTP 方法和服务端结果未知，未把未知当事实。未发现与证据相反的事实断言，也未发现需要额外证据才能成立的核心断言。",
+          "answer_line": 5,
+          "claim": "| 鸿蒙 | quickJoin | 导入 `import { QueueApi as Queue } from '../net/QueueApi'`；块中声明 `const blocked = 'qN7'`，然后 `let code = 'qN'`，接着执行 `code += '7'`，使 code 变为 `'qN7'`；随后条件为 `if (code === blocked) return`，因为 `'qN7' === 'qN7'` 成立，函数提前返回；因此第 178 行的 `return Queue.build(code)` 不执行 | 进入 `QueueApi.build` 的实参不存在，因为调用未执行 | 不组装，`/queue/join` 请求不会生成（否则 `lineCode` 会是 `'QN7'`） | ev-4e37ed1d5e1e25f1（1–5 行） ev-42da2d064994a4b1（39 行） ev-42da2d064994a4b1（61 行） ev-42da2d064994a4b1（8 行） ev-42da2d064994a4b1（155 行） ev-42da2d064994a4b1（178 行） |"
+        },
+        "review_complete": true,
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "net/QueueApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "net/Send.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "ui/Entry.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 4,
+              "end_line": 179,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 1,
+              "end_line": 5,
+              "max_chars": 4000
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-e49f799ab51cb836",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/QueueApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/dependencies-queue/harmony",
+            "commit": "445ed9c3c38c95e05e82106451cc02abfa7bea1bef56167693d4bf4e14e2b090"
+          },
+          {
+            "id": "ev-429cd66982f89af5",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/Send.kt:1",
+            "cited": true,
+            "repository_id": "fixture/dependencies-queue/android",
+            "commit": "2ce5d25ecfcae5c051716c698574585f8dc6a34565a7bffbcce10b5415787696"
+          },
+          {
+            "id": "ev-3dc1a2ff4e64e3e7",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.kt:1",
+            "cited": true,
+            "repository_id": "fixture/dependencies-queue/android",
+            "commit": "2ce5d25ecfcae5c051716c698574585f8dc6a34565a7bffbcce10b5415787696"
+          },
+          {
+            "id": "ev-42da2d064994a4b1",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:4",
+            "cited": true,
+            "repository_id": "fixture/dependencies-queue/harmony",
+            "commit": "445ed9c3c38c95e05e82106451cc02abfa7bea1bef56167693d4bf4e14e2b090"
+          },
+          {
+            "id": "ev-4e37ed1d5e1e25f1",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:1",
+            "cited": true,
+            "repository_id": "fixture/dependencies-queue/harmony",
+            "commit": "445ed9c3c38c95e05e82106451cc02abfa7bea1bef56167693d4bf4e14e2b090"
+          }
+        ]
+      }
+    ]
+  }
+}

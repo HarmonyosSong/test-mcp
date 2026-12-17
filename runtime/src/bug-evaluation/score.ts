@@ -11,16 +11,22 @@ function clampScore(value: number): number {
   return Math.max(0, Math.min(100, Math.round(value)));
 }
 
-/** 优先摘「判定：」段，否则整段助手正文。 */
+/** 标准模板将判定词、直接原因和证据分段。代码块与补充信息不参与根因匹配。 */
 export function extractVerdictText(agentText: string): string {
-  const trimmed = agentText.trim();
-  if (!trimmed) return '';
-  const match = trimmed.match(/判定[：:]\s*([\s\S]*?)(?=\n{2,}|$)/);
-  if (match?.[1]?.trim()) return match[1].trim();
-  // 兼容「判定」单独成行后的后续段落。
-  const lineMatch = trimmed.match(/(?:^|\n)\s*判定[：:]?\s*\n([\s\S]+)$/);
-  if (lineMatch?.[1]?.trim()) return lineMatch[1].trim();
-  return trimmed;
+  let inCode = false;
+  const trimmed = agentText.split(/\r?\n/).filter(line => {
+    if (!/^\s*`{3}/.test(line)) return !inCode;
+    inCode = !inCode;
+    return false;
+  }).join('\n').replace(/\*\*/g, '').trim();
+  const match = trimmed.match(/(?:^|\n)[ \t#-]*判定(?:\s*[：:]\s*|[ \t]*\n+)([\s\S]*)/);
+  const body = (match?.[1] ?? trimmed).trim();
+  const label = body.match(/^(已定位|可能定位|证据不足|工具异常|信息查询)(?=[\s，。:：]|$)/)?.[1];
+  if (!label) return match ? body.split(/\n\s*\n/)[0]!.trim() : body;
+  const rest = body.slice(label.length).trim().split(/(?:\n|^)[ \t#-]*(?:【补充信息】|影响范围[：:])/)[0]!;
+  const cause = rest.match(/(?:^|\n)[ \t#-]*(?:直接原因|根因|问题根因)\s*[：:]\s*([^\n]+)/)?.[1];
+  const lead = cause ? '直接原因：' + cause.trim() : rest.split(/\n\s*\n/)[0]!.trim();
+  return [label, lead].filter(Boolean).join('\n');
 }
 
 function normalizeCompact(text: string): string {
@@ -94,10 +100,16 @@ export function finalizeEvalScore(
 export function scoreAgainstReason(agentText: string, reason: string): RuleScoreOutcome {
   const verdict = extractVerdictText(agentText);
   const reasonTrimmed = reason.trim();
-  const verdictNorm = normalizeCompact(verdict);
+  // 比对肯定的原因，避免「已排除 X，实际是 Y」靠 X 的字面重合得分。
+  const claim = verdict.replace(/^(?:已定位|可能定位)\s*/, '').replace(/^直接原因[：:]\s*/, '');
+  const asserted = claim.split(/(?:[，,。；;\n]|而是|实际(?:原因)?是)/).map(part => part.trim())
+    .filter(part => !/已排除|被排除|可以排除|可排除|排除了|并非|不是|并不由|不能确认|无法确认|尚未证实|不能排除|不排除|未能排除|^排除|并未导致|不是根因/.test(part))
+    .join('，');
+  const verdictNorm = normalizeCompact(asserted);
   const reasonNorm = normalizeCompact(reasonTrimmed);
 
-  if (!verdictNorm || verdictNorm.length < 8 || looksLikeAskingMore(verdict)) {
+  if (/^(证据不足|工具异常|信息查询)/.test(verdict) || !verdictNorm
+    || (verdictNorm.length < 8 && (verdictNorm.length < 4 || verdictNorm !== reasonNorm)) || looksLikeAskingMore(asserted)) {
     const score = clampScore(Math.min(35, verdictNorm.length * 2));
     return {
       result: 'not_found',
@@ -108,7 +120,7 @@ export function scoreAgainstReason(agentText: string, reason: string): RuleScore
   }
 
   const reasonTokens = extractTokens(reasonTrimmed);
-  const verdictTokens = extractTokens(verdict);
+  const verdictTokens = extractTokens(asserted);
   const overlap = overlapRatio(reasonTokens, verdictTokens);
   const substringHit =
     (reasonNorm.length >= 6 && verdictNorm.includes(reasonNorm)) ||
@@ -124,7 +136,7 @@ export function scoreAgainstReason(agentText: string, reason: string): RuleScore
     };
   }
 
-  if (looksLikeRootCause(verdict) && overlap < 0.15) {
+  if (looksLikeRootCause(asserted) && overlap < 0.15) {
     const score = clampScore(20 + overlap * 100);
     return {
       result: 'wrong',
@@ -146,7 +158,7 @@ export function scoreAgainstReason(agentText: string, reason: string): RuleScore
 
   const score = clampScore(25 + overlap * 80);
   return {
-    result: looksLikeRootCause(verdict) ? 'wrong' : 'not_found',
+    result: looksLikeRootCause(asserted) ? 'wrong' : 'not_found',
     score,
     summary: `结论与 reason 重合偏低（${(overlap * 100).toFixed(0)}%）。摘录：${verdict.slice(0, 160)}`,
     verdict_excerpt: verdict.slice(0, 400),

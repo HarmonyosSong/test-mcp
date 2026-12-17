@@ -1,3 +1,4 @@
+import { outcome } from './investigation.ts';
 import type { ChatMessage } from '../../types';
 
 export type AgentVisualState =
@@ -30,31 +31,16 @@ export function resolveAgentStatus({
   progressText,
   followupPending,
 }: ResolveAgentStatusInput): AgentVisualModel {
-  const assistant = [...messages].reverse().find((message) => message.role === 'assistant');
-  // 评测后台开跑 / 刷新重进：消息仍是 streaming，但本页 sending=false，不能当成中断。
-  const inFlight = sending || assistant?.status === 'streaming';
-
-  if (inFlight) {
-    if (assistant?.content) {
-      return {
-        state: 'evidence',
-        stage: 3,
-        text: '正在汇总代码、日志与工具证据',
-      };
-    }
-    if (assistant?.steps.length) {
-      const step = [...assistant.steps].reverse().find((item) => item.status === 'running') ?? assistant.steps.at(-1)!;
-      return {
-        state: 'tool',
-        stage: 2,
-        text: `正在调用 ${step.tool} · ${step.summary}`,
-      };
-    }
-    return {
-      state: 'thinking',
-      stage: 1,
-      text: progressText || '正在理解问题并规划排查路径',
-    };
+  const replies = [...messages].reverse().filter(message => message.role === 'assistant');
+  const pending = replies.find(message => message.status === 'streaming');
+  const assistant = replies[0];
+  if (sending || pending) {
+    const step = pending?.steps.find(item => item.status === 'running');
+    if (step) return { state: 'tool', stage: 2, text: step.tool === 'record_investigation'
+      ? '整理调查进展' : [step.summary, step.tool].filter(Boolean).join(' · ') };
+    if (pending?.content) return { state: 'evidence', stage: 3, text: '正在生成回复' };
+    return { state: 'thinking', stage: 1,
+      text: pending?.steps.length ? '分析检索结果' : progressText || '正在理解问题并规划排查路径' };
   }
 
   if (followupPending) {
@@ -74,11 +60,10 @@ export function resolveAgentStatus({
   }
 
   if (assistant?.status === 'completed') {
-    return {
-      state: 'success',
-      stage: 4,
-      text: '诊断完成 · 证据与结论已同步',
-    };
+    const text = outcome(assistant);
+    if (text === '工具异常' || text === '排查中断') return { state: 'error', stage: 4, text };
+    if (text === '证据不足' || text === '结论待核实') return { state: 'waiting', stage: 4, text };
+    return { state: 'success', stage: 4, text };
   }
 
   return {

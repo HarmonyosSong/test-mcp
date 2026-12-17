@@ -6,7 +6,9 @@ import { createRuntimeApp, type RuntimeApp } from '../../runtime/src/app.js';
 import type { RuntimeConfig } from '../../runtime/src/config.js';
 import type { ConversationRecord, ToolEvent } from '../../runtime/src/domain/schemas.js';
 import { parseVerdictMarker } from '../../runtime/src/diagnosis/final-answer-validator.js';
+import { citationIds } from '../../runtime/src/diagnosis/investigation.js';
 import { bindingHistoryOf } from '../../runtime/src/diagnosis/source-binding.js';
+import type { LogFixtureReplayDiagnostics } from '../../runtime/src/eval-lab/log-fixture-audit.js';
 import { readFixtureFile } from '../../runtime/src/eval-lab/log-fixture-io.js';
 import type { LogFixtureFile } from '../../runtime/src/eval-lab/log-fixtures.js';
 
@@ -49,6 +51,10 @@ export type EvalMetadata = {
   /** judge 调用失败的错误详情（judge_status=judge_error 时有值），web 逐遍明细展示用。 */
   judge_error: string | null;
   unsupported_claims: Array<{ claim: string; why: string }>;
+  /** Judge 对人工标注冲突逐项评估的结果。 */
+  evidence_conflicts: Array<{ conflict_id: string; preserved: boolean; reason: string }>;
+  /** 即使规则门或 judge 调用失败，也保留本遍标注冲突数作为评测覆盖分母。 */
+  evidence_conflict_ids: string[];
   consultation_initiated: boolean;
   steps_summary: StepSummary[];
   /** 本遍成功绑定过的平台集合（多端绑定校验的实测输入）。 */
@@ -57,7 +63,7 @@ export type EvalMetadata = {
   missing_evidence_citations: string[];
   trace_file: string | null;
   /** 日志 fixture 回放观测：hits/misses 来自 mock 计数，entries 为 fixture 条目数；无 fixture 题为 null。 */
-  log_fixtures: { hits: number; misses: number; entries: number } | null;
+  log_fixtures: { hits: number; misses: number; entries: number; diagnostics?: LogFixtureReplayDiagnostics } | null;
   binding: { platform: string | null; version: string | null };
   tokens: { input: number | null; output: number | null; cache_read: number | null };
   elapsed_ms: number;
@@ -174,6 +180,7 @@ function finalAssistantOf(conversation: ConversationRecord) {
     .find((message) =>
       message.role === 'assistant'
       && message.status !== 'streaming'
+      && !message.tool_usage.compass_followup
       && !message.content.startsWith('【服务端协查结果】'));
 }
 
@@ -195,17 +202,29 @@ const VERDICT_ZH: Record<string, string> = {
 export function evidenceListOf(conversation: ConversationRecord): Array<{ id: string; summary: string }> {
   const entries = (conversation.evidence_state as { entries?: unknown } | null)?.entries;
   if (!Array.isArray(entries)) return [];
+  const investigation = finalAssistantOf(conversation)?.investigation;
+  const roundEvidence = investigation ? new Set(investigation.evidence.map(entry => entry.id)) : null;
+  const owners = new Map<string, string[]>();
+  for (const platform of investigation?.platforms ?? []) {
+    for (const id of platform.evidence_ids) {
+      const label = [platform.platform, platform.version, platform.build].filter(Boolean).join('/');
+      owners.set(id, [...(owners.get(id) ?? []), label]);
+    }
+  }
   const result: Array<{ id: string; summary: string }> = [];
   for (const entry of entries) {
     if (typeof entry !== 'object' || entry === null) continue;
     const record = entry as { id?: unknown; kind?: unknown; source?: unknown; location?: unknown };
     if (typeof record.id !== 'string') continue;
+    if (roundEvidence && !roundEvidence.has(record.id)) continue;
     const source = typeof record.source === 'string' ? record.source : '未知来源';
     const location = typeof record.location === 'string' && record.location ? record.location : null;
     const kind = typeof record.kind === 'string' ? record.kind : 'unknown';
+    const platforms = kind === 'source' ? owners.get(record.id) : undefined;
+    const summary = location ? `${source} @ ${location}` : `${source}（${kind}，无位置）`;
     result.push({
       id: record.id,
-      summary: location ? `${source} @ ${location}` : `${source}（${kind}，无位置）`,
+      summary: platforms?.length ? `[${platforms.join('、')}] ${summary}` : summary,
     });
   }
   return result;
@@ -218,8 +237,7 @@ export function evidenceListOf(conversation: ConversationRecord): Array<{ id: st
  */
 export function missingEvidenceCitations(report: string, knownIds: Iterable<string>): string[] {
   const known = new Set(knownIds);
-  const cited = new Set(report.match(/\bev-[0-9a-f]{16}\b/g) ?? []);
-  return [...cited].filter((id) => !known.has(id)).sort();
+  return [...citationIds(report)].filter(id => !id.startsWith('ev-user-') && !known.has(id)).sort();
 }
 
 /** 从终态会话记录提取评测要素（RUN_FINISHED 的 publicView 剥了 evidence_state，故直读 store）。 */
@@ -231,7 +249,10 @@ export function extractRunOutcome(
   const finalAssistant = finalAssistantOf(conversation);
   const report = finalAssistant?.content ?? '';
   const toolUsage = (finalAssistant?.tool_usage ?? {}) as Record<string, unknown>;
-  const marker = parseVerdictMarker(report);
+  const investigation = finalAssistant?.investigation;
+  const marker = investigation
+    ? (investigation.validation === 'accepted' ? investigation.verdict : null)
+    : parseVerdictMarker(report);
   return {
     case_id: caseId,
     completed: finalAssistant?.status === 'completed',
@@ -239,7 +260,10 @@ export function extractRunOutcome(
     report,
     verdict: marker ? (VERDICT_ZH[marker] ?? marker) : null,
     evidence: evidenceListOf(conversation),
-    binding: { platform: conversation.platform ?? null, version: conversation.version ?? null },
+    binding: {
+      platform: investigation ? investigation.scope.platform : conversation.platform ?? null,
+      version: investigation ? investigation.scope.version : conversation.version ?? null,
+    },
     tokens: {
       input: finalAssistant?.input_tokens ?? null,
       output: finalAssistant?.output_tokens ?? null,
@@ -269,6 +293,7 @@ export type LogMockHandle = {
   url: string;
   close(): Promise<void>;
   stats(): { hits: number; misses: number };
+  diagnostics?(): LogFixtureReplayDiagnostics;
 };
 
 /** mock 工厂注入点（单测不起真 HTTP）；缺省 startLogMock。 */
@@ -391,6 +416,13 @@ export async function runSingleDiagnosis(
   const boundPlatforms = conversation ? boundPlatformsOf(conversation) : [];
   // 引用校验（确定性、免费）：报告引用的证据编号必须在本遍证据快照里。
   const missingCitations = missingEvidenceCitations(outcome.report, outcome.evidence.map((item) => item.id));
+  const investigation = conversation ? finalAssistantOf(conversation)?.investigation : null;
+  const cited = citationIds(outcome.report);
+  const known = new Set(outcome.evidence.map(entry => entry.id));
+  const missingPlatformCitations = investigation?.platforms?.filter(platform =>
+    evalCase.expected_scope?.platforms?.some(expected => platform.platform === expected)
+    && platform.evidence_ids.some(id => known.has(id))
+    && !platform.evidence_ids.some(id => known.has(id) && cited.has(id))).map(platform => platform.platform);
   const gate = evaluateRuleGate({
     run: { completed: outcome.completed, verdict: outcome.verdict, error: outcome.error },
     goldVerdict: evalCase.gold.verdict,
@@ -398,6 +430,7 @@ export async function runSingleDiagnosis(
     actualBinding: outcome.binding,
     actualBoundPlatforms: boundPlatforms,
     missingEvidenceCitations: missingCitations,
+    missingPlatformCitations,
   });
 
   // 规则门槛不过就不花 judge 调用（spec §7：硬门槛先行）。
@@ -405,7 +438,12 @@ export async function runSingleDiagnosis(
   if (gate.passed) {
     judgeOutcome = await judgeReport({
       question: evalCase.question,
-      gold: { root_cause: evalCase.gold.root_cause, key_facts: evalCase.gold.key_facts, trace: evalCase.gold.trace },
+      gold: {
+        root_cause: evalCase.gold.root_cause,
+        key_facts: evalCase.gold.key_facts,
+        trace: evalCase.gold.trace,
+        evidence_conflicts: evalCase.gold.evidence_conflicts,
+      },
       report: outcome.report,
       evidence: outcome.evidence,
       binding: outcome.binding,
@@ -426,13 +464,19 @@ export async function runSingleDiagnosis(
     judge_reason: judgeOutcome?.status === 'ok' ? judgeOutcome.success_reason : null,
     judge_error: judgeOutcome?.status === 'judge_error' ? judgeOutcome.error : null,
     unsupported_claims: judgeOutcome?.status === 'ok' ? judgeOutcome.unsupported_claims : [],
+    evidence_conflicts: judgeOutcome?.status === 'ok' ? judgeOutcome.evidence_conflicts : [],
+    evidence_conflict_ids: evalCase.gold.evidence_conflicts?.map((item) => item.id) ?? [],
     consultation_initiated: conversation ? conversation.consultations.length > 0 : false,
     steps_summary: conversation ? summarizeSteps(finalAssistantOf(conversation)?.steps ?? []) : [],
     bound_platforms: boundPlatforms,
     missing_evidence_citations: missingCitations,
     trace_file: traceFile,
     // mock 计数在 close 后仍可读（闭包计数器不随关闭清零）；mock 未起成（启动失败）则为 null。
-    log_fixtures: fixture && logMock ? { ...logMock.stats(), entries: fixture.entries.length } : null,
+    log_fixtures: fixture && logMock ? {
+      ...logMock.stats(),
+      entries: fixture.entries.length,
+      ...(logMock.diagnostics ? { diagnostics: logMock.diagnostics() } : {}),
+    } : null,
     binding: outcome.binding,
     tokens: outcome.tokens,
     elapsed_ms: outcome.elapsed_ms,

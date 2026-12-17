@@ -13,6 +13,10 @@ import { z } from 'zod';
 /** verdict 判定锚点词表：与 runtime final-answer-validator 保持一致。 */
 export const VERDICT_TERMS = ['已定位', '可能定位', '证据不足', '工具异常', '信息查询'] as const;
 
+function isDraft(item: { gold: { root_cause: string } }): boolean {
+  return item.gold.root_cause.startsWith('（待人工补');
+}
+
 /** 单题 schema 导出：runtime eval-lab CRUD 校验复用（schema 单一事实源，不复制）。 */
 export const EvalCaseSchema = z.object({
   id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, 'id 只能含字母数字 ._- 且以字母数字开头'),
@@ -31,8 +35,42 @@ export const EvalCaseSchema = z.object({
     key_facts: z.array(z.string()),
     // 人工确认的正确链路参考（步骤序列），存在时进 judge prompt 供比对关键环节。
     trace: z.array(z.string().trim().min(1)).max(200, 'gold.trace 最多 200 步').optional(),
+    // 人工标注的矛盾证据对，供 judge 逐项评估报告是否保留双方观察及冲突关系。
+    evidence_conflicts: z.array(z.object({
+      id: z.string().trim().min(1).max(80),
+      description: z.string().trim().min(1).max(1000),
+      observation_a: z.string().trim().min(1).max(2000),
+      observation_b: z.string().trim().min(1).max(2000),
+    })).max(50).optional().superRefine((items, ctx) => {
+      if (!items) return;
+      const ids = new Set<string>();
+      items.forEach((item, index) => {
+        if (ids.has(item.id)) ctx.addIssue({ code: 'custom', path: [index, 'id'], message: 'evidence_conflicts.id 必须唯一' });
+        ids.add(item.id);
+      });
+    }),
   }),
   evidence_valid_until: z.string().optional(),
+  draft_trace: z.array(z.string().trim().min(1)).max(200).optional(),
+  // Import provenance is only needed while reviewing a draft. It never goes to the judge.
+  draft_source: z.object({
+    conversation_id: z.string().min(1),
+    message_id: z.string().min(1).optional(),
+    feedback_at: z.string().min(1),
+    review_digest: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+    trace: z.array(z.string().trim().min(1)).max(200).optional(),
+  }).optional(),
+}).transform(item => {
+  if (!isDraft(item)) {
+    delete item.draft_source;
+    delete item.draft_trace;
+  } else if (!item.draft_source && !item.draft_trace && item.gold.trace && item.id.startsWith('badcase-')) {
+    // Old automatic drafts stored failed paths in gold. A root-cause-only edit
+    // must never silently endorse those steps, even in a read/modify/write client.
+    item.draft_trace = item.gold.trace;
+    delete item.gold.trace;
+  }
+  return item;
 });
 
 export type EvalCase = z.infer<typeof EvalCaseSchema>;
@@ -42,11 +80,16 @@ export type ParseEvalDatasetResult = {
   skipped: Array<{ id: string; reason: string }>;
 };
 
-export function parseEvalDataset(raw: string, now: Date = new Date()): ParseEvalDatasetResult {
+export function caseStatus(item: EvalCase, now: Date = new Date()): 'draft' | 'expired' | 'active' {
+  if (isDraft(item)) return 'draft';
+  if (item.evidence_valid_until && Date.parse(item.evidence_valid_until) < now.getTime()) return 'expired';
+  return 'active';
+}
+
+export function parseAllCases(raw: string): EvalCase[] {
   const parsed: unknown = parseYaml(raw);
   if (!Array.isArray(parsed)) throw new Error('数据集顶层必须是数组（- id: ...）');
   const cases: EvalCase[] = [];
-  const skipped: Array<{ id: string; reason: string }> = [];
   const ids = new Set<string>();
   for (const [index, item] of parsed.entries()) {
     const result = EvalCaseSchema.safeParse(item);
@@ -57,12 +100,22 @@ export function parseEvalDataset(raw: string, now: Date = new Date()): ParseEval
     const evalCase = result.data;
     if (ids.has(evalCase.id)) throw new Error(`数据集存在重复 id：${evalCase.id}`);
     ids.add(evalCase.id);
-    // badcase 草稿（导入时 root_cause 占位「（待人工补）」）：可留库但不进评测，防污染成功率。
-    if (evalCase.gold.root_cause.startsWith('（待人工补')) {
-      skipped.push({ id: evalCase.id, reason: 'gold 待人工补（badcase 草稿），补齐后自动恢复参评' });
+    cases.push(evalCase);
+  }
+  return cases;
+}
+
+export function parseEvalDataset(raw: string, now: Date = new Date()): ParseEvalDatasetResult {
+  const cases: EvalCase[] = [];
+  const skipped: ParseEvalDatasetResult['skipped'] = [];
+  for (const evalCase of parseAllCases(raw)) {
+    const status = caseStatus(evalCase, now);
+    if (status === 'draft') {
+      skipped.push({ id: evalCase.id, reason: evalCase.draft_source?.review_digest
+        ? '已复核案例，待人工确认标准答案' : 'gold 待人工补（badcase 草稿），补齐后自动恢复参评' });
       continue;
     }
-    if (evalCase.evidence_valid_until && Date.parse(evalCase.evidence_valid_until) < now.getTime()) {
+    if (status === 'expired') {
       skipped.push({ id: evalCase.id, reason: `证据已过期（evidence_valid_until=${evalCase.evidence_valid_until}）` });
       continue;
     }

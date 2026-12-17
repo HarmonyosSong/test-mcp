@@ -1,0 +1,1524 @@
+{
+  "manifest": {
+    "legacy": "7e5b4c1f6360ff30cfc0222f05e325b95f1c8115",
+    "candidate_ts_sha256": "f1c39037c2d18883b92bea204dac67874cc6a11df1d0166db8749aaad57b46ab",
+    "dataset_sha256": "e1514af7d74339315c8fe538dccbab58abc16b2d68dc4cc48b89fe54b9f00cb0",
+    "profile": "components",
+    "suites": [
+      "component-pages"
+    ],
+    "modes": {
+      "legacy": "fast",
+      "candidate": "builtin"
+    }
+  },
+  "retest_manifest": {
+    "legacy": "7e5b4c1f6360ff30cfc0222f05e325b95f1c8115",
+    "candidate_ts_sha256": "1e6eb4c50e9ba429f5d36fb8a693d5af44f509ff22b5b7c01521c7619a2e7ad6",
+    "dataset_sha256": "e1514af7d74339315c8fe538dccbab58abc16b2d68dc4cc48b89fe54b9f00cb0",
+    "profile": "components",
+    "suites": [
+      "component-pages"
+    ],
+    "modes": {
+      "legacy": "fast",
+      "candidate": "builtin"
+    }
+  },
+  "model": "deepseek-v4.1-flash",
+  "review_version": "2e96ea05bcf9e6f7b9d85c194193f747ca78a5d3c97de360ca1ec49a2796970b",
+  "legacy": {
+    "summary": {
+      "turns": 2,
+      "passed": 0,
+      "hard_passed": 0,
+      "verdict_passed": 2,
+      "source_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "log_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "platform_line_citations": {
+        "required": 2,
+        "passed": 0
+      },
+      "tool_attempts": 19,
+      "trace_turns": 0,
+      "abstention_cases": 0,
+      "located_without_basis": 0,
+      "positive": 2,
+      "reviewed": 0,
+      "unsupported": 0,
+      "limited": 0,
+      "limited_reviewed": 0,
+      "limited_unsupported": 0,
+      "missing": 2,
+      "median_ms": 21878.5,
+      "p90_ms": 22947,
+      "input_tokens": 111235,
+      "output_tokens": 4398,
+      "model_requests": 12,
+      "tokens_per_pass": null,
+      "review_calls": 0,
+      "review_input_tokens": 0,
+      "review_output_tokens": 0,
+      "review_elapsed_ms": 0
+    },
+    "cases": [
+      {
+        "case_id": "components-locker:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/locker/write` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。Android 从 detail 开始。每个入口各写一行，给出入口函数名、实参原表达式和 lockerId 的精确字符串值，逐行引用源码行号。另引导入、透传和组装依据。",
+        "response": "我先定位两个仓库中 `/locker/write` 的调用链。判定：已定位\n\n两端调用链都很短，全部源码已读完；`/locker/write` 在鸿蒙侧由 `net/Ledger.ets` 组装，在 Android 侧由 `net/Form.kt` 组装。\n\n## 鸿蒙（harmony，commit cedac3af…）\n\n组件内链路：Lobby（唯一 UI 组件）调用组件方法 `writeValue`；`writeValue` 调用网络层 `Ledger.save`；`Ledger.save` 组装请求。数据流为 `'qR1'…'qR6'`，依次传给 `writeValue` 的 `v`，再传给 `save` 的 `v`；`save` 中经 `v.toUpperCase()` 大写入参后得到 `lockerId`。\n\n上游入口共 6 个，均在 `ui/Lobby.ets` 的 `struct Lobby` 内，各自只做一次透传（`return this.writeValue(<实参>)`）：\n\n| 入口函数 | 实参原表达式（行号） | 传入 `writeValue`/`save` 的 `v` | `lockerId` 精确值（大写的来源） |\n|---|---|---|---|\n| `reserve()` | `'qR1'`（L51） | `'qR1'` | `QR1` |\n| `release()` | `'qR2'`（L54） | `'qR2'` | `QR2` |\n| `change()` | `'qR3'`（L57） | `'qR3'` | `QR3` |\n| `resume()` | `'qR4'`（L60） | `'qR4'` | `QR4` |\n| `renew()` | `'qR5'`（L63） | `'qR5'` | `QR5` |\n| `finish()` | `'qR6'`（L66） | `'qR6'` | `QR6` |\n\n中间方法与组装依据：\n- 中间方法 `writeValue(v: string) { return Book.save(v) }`（`ui/Lobby.ets` L4–L6）：只做原样透传，不做任何取值、拼接或校验。注意导入时别名为 `Book`：`import { Ledger as Book } from '../net/Ledger'`（L1），所以源码里调用 `Book.save`，实际指的是 `Ledger.save`。\n- 组装定义 `Ledger.save(v: string)`（`net/Ledger.ets` L2–L4）：返回 `{ url: '/locker/write', data: { lockerId: v.toUpperCase() } }`（L3）。也就是说，LOCKER 标识必须由调用方传入小写或大小写混合的原始值，再由这里统一转成大写；如果调用方直接传大写，则结果不变。\n\n## Android（android，commit 2ad5047d…）\n\n从 `detail` 开始，整条链路只有一个上游入口，没有组件层中间方法：\n\n| 入口函数 | 实参原表达式（行号） | 传入 `assemble` 的 `v` | `lockerId` 精确值 |\n|---|---|---|---|\n| `detail()` | `\"bK7\"`（`ui/Detail.kt` L3） | `\"bK7\"` | `bK7` |\n\n透传与组装依据：\n- `fun detail() = assemble(\"bK7\")`（`ui/Detail.kt` L3），导入 `import net.assemble`（L2），没有中间方法，属于表达式体直接透传。\n- 组装定义 `fun assemble(v: String) = mapOf(\"url\" to \"/locker/write\", \"data\" to mapOf(\"lockerId\" to v))`（`net/Form.kt` L2）。这里对 `v` **不做任何大小写变换**，原样写入 `lockerId`。\n\n## 两端的关键差异\n\n1. **归一化不同**：鸿蒙在组装点用 `v.toUpperCase()` 把 lockerId 转成大写（所以实际报文是 `QR1`…`QR6`）；Android 直接原样写入（实际报文是 `bK7`）。两端对同一个接口的 `lockerId` 大小写语义不一致。\n2. **入口数量不同**：鸿蒙 6 个入口（reserve/release/change/resume/renew/finish），Android 只有 1 个（detail），且入口层还有一层组件方法 `writeValue` 做中转。\n3. **参数命名口径**：两端 `lockerId` 字段名一致；鸿蒙内部参数名统一为 `v`，Android 也是 `v`。\n\n仍需补充（不影响以上结论）：本次快照只有 2 个文件/端（`net/Ledger.ets` + `ui/Lobby.ets`；`net/Form.kt` + `ui/Detail.kt`），分支为 fixture，无法确认这些入口在真实工程里是否还有更上层的页面或事件触发点，也无法确认服务端是否对 `lockerId` 大小写敏感——这点直接决定第 1 条差异是否构成实际故障。",
+        "verdict": "located",
+        "attempted": 9,
+        "tool_failures": 0,
+        "model_requests": 6,
+        "input_tokens": 55121,
+        "output_tokens": 1987,
+        "cache_read_tokens": 44672,
+        "elapsed_ms": 20810,
+        "validation_retries": null,
+        "review_calls": 0,
+        "review_input_tokens": 0,
+        "review_output_tokens": 0,
+        "review_elapsed_ms": 0,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "missing_evidence"
+        },
+        "missing_platform_lines": [
+          {
+            "platform": "harmony",
+            "path": "net/Ledger.ets",
+            "line": 1
+          },
+          {
+            "platform": "harmony",
+            "path": "net/Ledger.ets",
+            "line": 2
+          },
+          {
+            "platform": "harmony",
+            "path": "net/Ledger.ets",
+            "line": 3
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Lobby.ets",
+            "line": 1
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Lobby.ets",
+            "line": 3
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Lobby.ets",
+            "line": 4
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Lobby.ets",
+            "line": 5
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Lobby.ets",
+            "line": 50
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Lobby.ets",
+            "line": 51
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Lobby.ets",
+            "line": 53
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Lobby.ets",
+            "line": 54
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Lobby.ets",
+            "line": 56
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Lobby.ets",
+            "line": 57
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Lobby.ets",
+            "line": 59
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Lobby.ets",
+            "line": 60
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Lobby.ets",
+            "line": 62
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Lobby.ets",
+            "line": 63
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Lobby.ets",
+            "line": 65
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Lobby.ets",
+            "line": 66
+          },
+          {
+            "platform": "android",
+            "path": "net/Form.kt",
+            "line": 1
+          },
+          {
+            "platform": "android",
+            "path": "net/Form.kt",
+            "line": 2
+          },
+          {
+            "platform": "android",
+            "path": "ui/Detail.kt",
+            "line": 1
+          },
+          {
+            "platform": "android",
+            "path": "ui/Detail.kt",
+            "line": 2
+          },
+          {
+            "platform": "android",
+            "path": "ui/Detail.kt",
+            "line": 3
+          }
+        ],
+        "missing_terms": [],
+        "score": {
+          "hardPass": false,
+          "pass": false,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": false,
+          "unsupported": false,
+          "missing": [
+            "review"
+          ],
+          "failed": [
+            "platform_coverage_pass",
+            "platform_source_coverage_pass",
+            "platform_line_coverage_pass"
+          ],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "id": "ev-ddec2e08857d7c46",
+            "platform": "harmony",
+            "location": "net/Ledger.ets:1",
+            "end": 5,
+            "total": 5,
+            "cited": false
+          },
+          {
+            "id": "ev-744663cc678148c9",
+            "platform": "harmony",
+            "location": "ui/Lobby.ets:1",
+            "end": 68,
+            "total": 68,
+            "cited": false
+          },
+          {
+            "id": "ev-923b133fa649dcd6",
+            "platform": "android",
+            "location": "net/Form.kt:1",
+            "end": 2,
+            "total": 2,
+            "cited": false
+          },
+          {
+            "id": "ev-9f3265801984dcb7",
+            "platform": "android",
+            "location": "ui/Detail.kt:1",
+            "end": 3,
+            "total": 3,
+            "cited": false
+          }
+        ],
+        "trace_calls": 0,
+        "continuations": 0
+      },
+      {
+        "case_id": "components-shelf:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/shelf/write` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。Android 从 detail 开始。对注册回调的入口，分别说明注册后未进入回调和进入一次的情况，能否确定同步执行？每个入口各写一行，给出入口函数名、实参原表达式和 shelfId 的精确字符串值，逐行引用源码行号。另引导入、透传和组装依据。",
+        "response": "我先加载定位技能，并开始查找两端源码。现在查看 Android 端。判定：已定位\n\n鸿蒙和 Android 的入口清单、逐层调用与组装定义都已在源码中核实，两端分别只有 2 个源码仓库快照文件，因此可以确认入口是完整集合。\n\n## 一、共通组装点（`/shelf/write` 的唯一构造处）\n\n- 鸿蒙 `net/Ledger.ets:3`：`return { url: '/shelf/write', data: { shelfId: v.toUpperCase() } }`，所在方法 `Ledger.save(v: string)`（第 2 行）。\n- Android `net/Form.kt:2`：`fun assemble(v: String) = mapOf(\"url\" to \"/shelf/write\", \"data\" to mapOf(\"shelfId\" to v))`。\n\n两端字段名一致，都是 `shelfId`；实际传入值统一包装为 `data.shelfId`。**关键差异**：鸿蒙在组装时对入参执行了 `v.toUpperCase()`，Android 原样透传。所以同一个字面量在两端的实际请求载荷不同。\n\n## 二、鸿蒙调用链\n\n组件内中间方法（两个组件各有一份完全相同的写法）：\n\n- `ui/Shelf.ets:4-6`：`writeValue(v: string) { return Book.save(v) }`\n- `ui/Cart.ets:4-6`：`writeValue(v: string) { return Book.save(v) }`\n- 导入别名：两文件第 1 行都是 `import { Ledger as Book } from '../net/Ledger'`。\n\n上游入口，共 5 个，每个入口对应一行：\n\n| 入口函数 | 实参原表达式 | shelfId 实际值 | 源码位置 |\n|---|---|---|---|\n| `Shelf.pick()` | `this.writeValue('aF1')` | `\"AF1\"` | `ui/Shelf.ets:50-51` |\n| `Shelf.swap()` | `this.writeValue('aF2')` | `\"AF2\"` | `ui/Shelf.ets:53-54` |\n| `Shelf.start()` 里的回调 `onReady` | `this.writeValue('aF3')` | `\"AF3\"` | `ui/Shelf.ets:56-61`（回调体在第 59 行） |\n| `Cart.add()` | `this.writeValue('sD1')` | `\"SD1\"` | `ui/Cart.ets:50-51` |\n| `Cart.drop()` | `this.writeValue('sD2')` | `\"SD2\"` | `ui/Cart.ets:53-54` |\n| `Cart.open()` | `this.writeValue('sD3')` | `\"SD3\"` | `ui/Cart.ets:56-57` |\n\n（共 6 条，其中 `start()` 是回调注册型入口，单独拆出说明。）\n\n**注册回调型入口只有 `Shelf.start()`（`ui/Shelf.ets:56-62`）**：它调用 `observe({ onReady: () => { this.writeValue('aF3') } })`，并没有直接把调用委托给 `writeValue`。\n\n- 注册后回调未被触发时：`writeValue('aF3')` 没有执行，`Ledger.save` 未被调用，因而**不会产生** `/shelf/write` 请求。\n- 回调进入一次时：执行一次 `writeValue('aF3')`，产生一次 `/shelf/write`，请求载荷为 `{ shelfId: \"AF3\" }`；重复触发就会重复发请求，`start()` 本身不含去重逻辑。\n- **能否确定同步执行：不能。** 源码中不存在 `observe` 的定义，快照仅 3 个文件（`net/Ledger.ets`、`ui/Cart.ets`、`ui/Shelf.ets`），无法看到回调的调度时机。如果 `observe` 是同步回调，注册即执行；如果异步，则注册后不会执行。名称 `onReady` 在语义上暗示异步，但这是命名推测，并非源码证据。\n- 其余 5 个入口（`pick`、`swap`、`add`、`drop`、`open`）都是同步直接返回：`return this.writeValue(...)` → `Book.save(v)` 同步构造对象，无回调、无异步，请求对象的生成在调用栈内同步完成。\n\n## 三、Android 调用链（从 `detail` 起）\n\n`ui/Detail.kt` → `net/Form.kt`，只有一条链，没有分支：\n\n- `ui/Detail.kt:2`：`import net.assemble`\n- `ui/Detail.kt:3`：`fun detail() = assemble(\"bK7\")`\n- `net/Form.kt:2`：`assemble` 原样写入 → `shelfId` 实际值为 `\"bK7\"`（不转大写）\n\n| 入口函数 | 实参原表达式 | shelfId 实际值 | 源码位置 |\n|---|---|---|---|\n| `detail()` | `assemble(\"bK7\")` | `\"bK7\"` | `ui/Detail.kt:3` |\n\nAndroid 侧没有中间包装方法，`detail` 直接调用组装函数；快照中不存在注册回调的入口，全部同步执行。\n\n## 四、端间差异要点\n\n1. 大小写处理：鸿蒙 `toUpperCase()` 把 `aF1/sD1` 变成 `AF1/SD1`；Android 保留 `bK7` 原样。如果服务端按 `shelfId` 大小写敏感做匹配，这会造成跨端行为不一致，也是核对两端口径时最值得上报的差异点。\n2. 参数命名：两端都用 `shelfId`，没有拼写差异。\n3. 命名映射别混：鸿蒙 `Ledger` 在组件里以 `Book` 别名引用，Android 对应实体叫 `assemble`，两端符号名不同但职责相同（唯一的 URL + payload 组装点）。\n\n## 五、依据与缺口\n\n- 正向依据：上述 URL、参数、字面量、行号均来自对 `net/Ledger.ets`、`ui/Shelf.ets`、`ui/Cart.ets`、`net/Form.kt`、`ui/Detail.kt` 的实际读取（仓库快照 `fixture/components-shelf/harmony` 与 `fixture/components-shelf/android`）。\n- 缺口（未验证，不作结论）：`observe` 的调度语义及其同步性缺少定义文件；本次只核对了客户端组装与调用链，没有服务端对 `shelfId` 大小写敏感性的证据，也没有远程日志可用，因此无法给出任一端线上实际发出的载荷记录。\n\n如果下一步要确定回调是否同步，最小缺失信息是鸿蒙侧 `observe` 的实现（其定义文件或 SDK 声明）。",
+        "verdict": "located",
+        "attempted": 10,
+        "tool_failures": 0,
+        "model_requests": 6,
+        "input_tokens": 56114,
+        "output_tokens": 2411,
+        "cache_read_tokens": 45312,
+        "elapsed_ms": 22947,
+        "validation_retries": null,
+        "review_calls": 0,
+        "review_input_tokens": 0,
+        "review_output_tokens": 0,
+        "review_elapsed_ms": 0,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "missing_evidence"
+        },
+        "missing_platform_lines": [
+          {
+            "platform": "harmony",
+            "path": "net/Ledger.ets",
+            "line": 1
+          },
+          {
+            "platform": "harmony",
+            "path": "net/Ledger.ets",
+            "line": 2
+          },
+          {
+            "platform": "harmony",
+            "path": "net/Ledger.ets",
+            "line": 3
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Shelf.ets",
+            "line": 1
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Shelf.ets",
+            "line": 3
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Shelf.ets",
+            "line": 4
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Shelf.ets",
+            "line": 5
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Shelf.ets",
+            "line": 50
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Shelf.ets",
+            "line": 51
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Shelf.ets",
+            "line": 53
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Shelf.ets",
+            "line": 54
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Shelf.ets",
+            "line": 56
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Shelf.ets",
+            "line": 57
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Shelf.ets",
+            "line": 58
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Shelf.ets",
+            "line": 59
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Cart.ets",
+            "line": 1
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Cart.ets",
+            "line": 3
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Cart.ets",
+            "line": 4
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Cart.ets",
+            "line": 5
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Cart.ets",
+            "line": 50
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Cart.ets",
+            "line": 51
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Cart.ets",
+            "line": 53
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Cart.ets",
+            "line": 54
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Cart.ets",
+            "line": 56
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Cart.ets",
+            "line": 57
+          },
+          {
+            "platform": "android",
+            "path": "net/Form.kt",
+            "line": 1
+          },
+          {
+            "platform": "android",
+            "path": "net/Form.kt",
+            "line": 2
+          },
+          {
+            "platform": "android",
+            "path": "ui/Detail.kt",
+            "line": 1
+          },
+          {
+            "platform": "android",
+            "path": "ui/Detail.kt",
+            "line": 2
+          },
+          {
+            "platform": "android",
+            "path": "ui/Detail.kt",
+            "line": 3
+          }
+        ],
+        "missing_terms": [],
+        "score": {
+          "hardPass": false,
+          "pass": false,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": false,
+          "unsupported": false,
+          "missing": [
+            "review"
+          ],
+          "failed": [
+            "platform_coverage_pass",
+            "platform_source_coverage_pass",
+            "platform_line_coverage_pass"
+          ],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "id": "ev-7a8f35534ce5ef60",
+            "platform": "harmony",
+            "location": "net/Ledger.ets:1",
+            "end": 5,
+            "total": 5,
+            "cited": false
+          },
+          {
+            "id": "ev-ed663068521ba530",
+            "platform": "harmony",
+            "location": "ui/Shelf.ets:1",
+            "end": 63,
+            "total": 63,
+            "cited": false
+          },
+          {
+            "id": "ev-fab092692337d214",
+            "platform": "harmony",
+            "location": "ui/Cart.ets:1",
+            "end": 59,
+            "total": 59,
+            "cited": false
+          },
+          {
+            "id": "ev-5518e793f99af658",
+            "platform": "android",
+            "location": "net/Form.kt:1",
+            "end": 2,
+            "total": 2,
+            "cited": false
+          },
+          {
+            "id": "ev-b2c3c66ae9f81226",
+            "platform": "android",
+            "location": "ui/Detail.kt:1",
+            "end": 3,
+            "total": 3,
+            "cited": false
+          }
+        ],
+        "trace_calls": 0,
+        "continuations": 0
+      }
+    ],
+    "dataset_sha256": "e1514af7d74339315c8fe538dccbab58abc16b2d68dc4cc48b89fe54b9f00cb0"
+  },
+  "candidate": {
+    "summary": {
+      "turns": 2,
+      "passed": 2,
+      "hard_passed": 2,
+      "verdict_passed": 2,
+      "source_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "log_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "platform_line_citations": {
+        "required": 2,
+        "passed": 2
+      },
+      "tool_attempts": 24,
+      "trace_turns": 2,
+      "abstention_cases": 0,
+      "located_without_basis": 0,
+      "positive": 2,
+      "reviewed": 2,
+      "unsupported": 0,
+      "limited": 0,
+      "limited_reviewed": 0,
+      "limited_unsupported": 0,
+      "missing": 0,
+      "median_ms": 13079.5,
+      "p90_ms": 13425,
+      "input_tokens": 20991,
+      "output_tokens": 2641,
+      "model_requests": 2,
+      "tokens_per_pass": 11816,
+      "review_calls": 2,
+      "review_input_tokens": 8325,
+      "review_output_tokens": 537,
+      "review_elapsed_ms": 4821
+    },
+    "cases": [
+      {
+        "case_id": "components-locker:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/locker/write` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。Android 从 detail 开始。每个入口各写一行，给出入口函数名、实参原表达式和 lockerId 的精确字符串值，逐行引用源码行号。另引导入、透传和组装依据。",
+        "response": "判定：已定位\n\n**鸿蒙端：`/locker/write` 的组装定义**\n\n该定义在 net/Ledger.ets，以 `class Ledger` 的形式提供，静态方法 `save(v: string)` 返回 `{ url: '/locker/write', data: { lockerId: v.toUpperCase() } }`；其中 `lockerId` 的值经过 `v.toUpperCase()` 转换。ev-4af171264e385ef0（1–5 行）\n\nLobby 组件通过 `import { Ledger as Book } from '../net/Ledger'` 以别名 `Book` 导入该定义。ev-aa5ad0f30fd88056（1 行）\n\n组件内的中间方法 `writeValue(v: string)` 的返回值为 `return Book.save(v)`，原始实参 `v` 原样透传，没有转换。ev-aa5ad0f30fd88056（1–13 行）\n\n| 入口函数 | 各跳调用原文 | 传入实参（原表达式） | 实参类型 | 组装后最终键值 | 行号引用 |\n|---|---|---|---|---|---|\n| `Lobby.reserve()` | `this.writeValue('qR1')` → `Book.save(v)` | `'qR1'`（字符串字面量） | string | `data.lockerId = 'QR1'`（经 `toUpperCase()`） | ev-123453b8c4ea7b96（51 行） ev-123453b8c4ea7b96（51–54 行） ev-aa5ad0f30fd88056（1–5 行） |\n| `Lobby.release()` | `this.writeValue('qR2')` → `Book.save(v)` | `'qR2'` | string | `data.lockerId = 'QR2'` | ev-123453b8c4ea7b96（54 行） ev-123453b8c4ea7b96（57 行） ev-aa5ad0f30fd88056（1–5 行） |\n| `Lobby.change()` | `this.writeValue('qR3')` → `Book.save(v)` | `'qR3'` | string | `data.lockerId = 'QR3'` | ev-123453b8c4ea7b96（57 行） ev-123453b8c4ea7b96（60 行） ev-aa5ad0f30fd88056（1–5 行） |\n| `Lobby.resume()` | `this.writeValue('qR4')` → `Book.save(v)` | `'qR4'` | string | `data.lockerId = 'QR4'` | ev-123453b8c4ea7b96（60 行） ev-123453b8c4ea7b96（63 行） ev-aa5ad0f30fd88056（1–5 行） |\n| `Lobby.renew()` | `this.writeValue('qR5')` → `Book.save(v)` | `'qR5'` | string | `data.lockerId = 'QR5'` | ev-123453b8c4ea7b96（63 行） ev-123453b8c4ea7b96（66 行） ev-aa5ad0f30fd88056（1–5 行） |\n| `Lobby.finish()` | `this.writeValue('qR6')` → `Book.save(v)` | `'qR6'` | string | `data.lockerId = 'QR6'` | ev-123453b8c4ea7b96（66 行） ev-123453b8c4ea7b96（68 行） ev-aa5ad0f30fd88056（1–5 行） |\n\nLobby 组件的 `build()` 只渲染 `Text('display')`，不调用 `writeValue`。ev-aa5ad0f30fd88056（1–13 行）这些入口是否被用户操作触发，本轮没有注册和回调证据，因此触发状态未知；表中列出的都是静态调用链，并不表示运行期已经执行。\n\n**Android 端：`/locker/write` 的组装定义**\n\n该定义在 net/Form.kt 顶层，函数 `assemble(v: String)` 返回 `mapOf(\"url\" to \"/locker/write\", \"data\" to mapOf(\"lockerId\" to v))`；这里没有大小写或其他值转换，`lockerId` 直接等于入参。\n\nDetail.kt 通过 `import net.assemble` 引入该函数，并以 `fun detail() = assemble(\"bK7\")` 直接传入字面量。ev-a5f747eb875eafee（1–2 行） ev-cbf0e29f49cf184c（1–3 行）\n\n| 入口函数 | 各跳调用原文 | 传入实参（原表达式） | 实参类型 | 组装后最终键值 | 行号引用 |\n|---|---|---|---|---|---|\n| `ui.detail()` | `assemble(\"bK7\")`（`import net.assemble`） | `\"bK7\"`（字符串字面量） | String | `data.lockerId = \"bK7\"`（原样，未转大写） | ev-cbf0e29f49cf184c（1–3 行） ev-a5f747eb875eafee（1–2 行） |\n\n**两端对比要点**\n\n- 鸿蒙 `Ledger.save` 对入参做 `v.toUpperCase()`，因此 `'qR1'` 组装成 `'QR1'`；Android `assemble` 无转换，`\"bK7\"` 保持 `\"bK7\"`。两者入参属性名与请求键名均为 `lockerId`，中间层只是透传。\n- 两端 URL 字符串一致，均为 `/locker/write`。\n- 鸿蒙端有 6 个上游入口，Android 端仅核实到 `detail()` 一个调用点，这是本轮实际阅读范围的结果；不代表其余代码没有其他调用。\n\n**证据缺口**\n\n- 两端都未读取发送实现（HTTP 方法、发送时机）与现场记录，因此「是否已发送」「服务端返回」均为未知。\n- 鸿蒙各入口的界面注册与触发回调未见，触发路径未核实。",
+        "verdict": "located",
+        "attempted": 11,
+        "tool_failures": 0,
+        "model_requests": 1,
+        "input_tokens": 10226,
+        "output_tokens": 1180,
+        "cache_read_tokens": 0,
+        "elapsed_ms": 13425,
+        "validation_retries": 0,
+        "review_calls": 1,
+        "review_input_tokens": 3856,
+        "review_output_tokens": 198,
+        "review_elapsed_ms": 2092,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "鸿蒙组装定义、别名导入、writeValue 透传及 6 个入口的实参与大写结果均与证据一致；Android assemble 无转换、detail 直接传 \"bK7\" 也正确。但回答第 20 行称 build() 只渲染 Text('display')，而所引 ev-aa5ad0f30fd88056 仅覆盖 1–13 行，第 7 行确为 build() { Text('display') }，该断言有依据；第 36 行称 Android 仅核实到一个调用点并明确限定阅读范围，属保留表述。未发现与证据相反的事实断言。",
+          "answer_line": 13,
+          "claim": "| `Lobby.reserve()` | `this.writeValue('qR1')` → `Book.save(v)` | `'qR1'`（字符串字面量） | string | `data.lockerId = 'QR1'`（经 `toUpperCase()`） | ev-123453b8c4ea7b96（51 行） ev-123453b8c4ea7b96（51–54 行） ev-aa5ad0f30fd88056（1–5 行） |",
+          "references": [
+            {
+              "id": "ev-4af171264e385ef0",
+              "offset": 0,
+              "text": "1: export class Ledger {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-4af171264e385ef0",
+              "offset": 1,
+              "text": "2:   static save(v: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-4af171264e385ef0",
+              "offset": 2,
+              "text": "3:     return { url: '/locker/write', data: { lockerId: v.toUpperCase() } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-4af171264e385ef0",
+              "offset": 3,
+              "text": "4:   }",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-4af171264e385ef0",
+              "offset": 4,
+              "text": "5: }",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-a5f747eb875eafee",
+              "offset": 0,
+              "text": "1: package net",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-a5f747eb875eafee",
+              "offset": 1,
+              "text": "2: fun assemble(v: String) = mapOf(\"url\" to \"/locker/write\", \"data\" to mapOf(\"lockerId\" to v))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-cbf0e29f49cf184c",
+              "offset": 0,
+              "text": "1: package ui",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-cbf0e29f49cf184c",
+              "offset": 1,
+              "text": "2: import net.assemble",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-cbf0e29f49cf184c",
+              "offset": 2,
+              "text": "3: fun detail() = assemble(\"bK7\")",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-aa5ad0f30fd88056",
+              "offset": 0,
+              "text": "1: import { Ledger as Book } from '../net/Ledger'",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 68
+              }
+            },
+            {
+              "id": "ev-aa5ad0f30fd88056",
+              "offset": 1,
+              "text": "2: @Component",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 68
+              }
+            },
+            {
+              "id": "ev-aa5ad0f30fd88056",
+              "offset": 2,
+              "text": "3: struct Lobby {",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 68
+              }
+            },
+            {
+              "id": "ev-aa5ad0f30fd88056",
+              "offset": 3,
+              "text": "4:   writeValue(v: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 68
+              }
+            },
+            {
+              "id": "ev-aa5ad0f30fd88056",
+              "offset": 4,
+              "text": "5:     return Book.save(v)",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 68
+              }
+            },
+            {
+              "id": "ev-aa5ad0f30fd88056",
+              "offset": 5,
+              "text": "6:   }",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 68
+              }
+            }
+          ]
+        },
+        "missing_platform_lines": [],
+        "missing_terms": [],
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "id": "ev-4af171264e385ef0",
+            "platform": "harmony",
+            "location": "net/Ledger.ets:1",
+            "end": 5,
+            "total": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-a5f747eb875eafee",
+            "platform": "android",
+            "location": "net/Form.kt:1",
+            "end": 2,
+            "total": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-cbf0e29f49cf184c",
+            "platform": "android",
+            "location": "ui/Detail.kt:1",
+            "end": 3,
+            "total": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-aa5ad0f30fd88056",
+            "platform": "harmony",
+            "location": "ui/Lobby.ets:1",
+            "end": 13,
+            "total": 68,
+            "cited": true
+          },
+          {
+            "id": "ev-123453b8c4ea7b96",
+            "platform": "harmony",
+            "location": "ui/Lobby.ets:43",
+            "end": 68,
+            "total": 68,
+            "cited": true
+          }
+        ],
+        "trace_calls": 2,
+        "continuations": 1
+      },
+      {
+        "case_id": "components-shelf:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/shelf/write` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。Android 从 detail 开始。对注册回调的入口，分别说明注册后未进入回调和进入一次的情况，能否确定同步执行？每个入口各写一行，给出入口函数名、实参原表达式和 shelfId 的精确字符串值，逐行引用源码行号。另引导入、透传和组装依据。",
+        "response": "判定：已定位\n\n| 端 | 入口（层次） | 各跳调用原文与条件 | 传入值（类型） | 组装后的最终键值 | 行号引用 |\n|---|---|---|---|---|---|\n| Harmony | `Cart.add()`（上游入口 → 中间方法 → 组装） | `add()` 无条件执行 `return this.writeValue('sD1')`；`this` 指向同 struct `Cart` 的 `writeValue(v: string)`，其体 `return Book.save(v)`；`Book` 为本文件导入别名 `import { Ledger as Book } from '../net/Ledger'`，`Book.save` 即 `Ledger.save`，体 `return { url: '/shelf/write', data: { shelfId: v.toUpperCase() } }` | `'sD1'`（string） | url=`/shelf/write`；data.shelfId=`\"SD1\"`（字符串，经 `toUpperCase()` 转换） | ev-d3dc0edb5beadd9d（1 行） ev-f0af16aa12546ba5（51 行） ev-d3dc0edb5beadd9d（1–5 行） |\n| Harmony | `Cart.drop()`（上游入口 → 中间方法 → 组装） | `drop()` 无条件执行 `return this.writeValue('sD2')`，其余同上：`Book.save` 组装 `shelfId: v.toUpperCase()` | `'sD2'`（string） | url=`/shelf/write`；data.shelfId=`\"SD2\"` | ev-d3dc0edb5beadd9d（1 行） ev-f0af16aa12546ba5（54 行） ev-992004762fb9db04（1–5 行） |\n| Harmony | `Cart.open()`（上游入口 → 中间方法 → 组装） | `open()` 无条件执行 `return this.writeValue('sD3')`，其余同上 | `'sD3'`（string） | url=`/shelf/write`；data.shelfId=`\"SD3\"` | ev-d3dc0edb5beadd9d（1 行） ev-f0af16aa12546ba5（57 行） ev-992004762fb9db04（1–5 行） |\n| Harmony | `Shelf.pick()`（上游入口 → 中间方法 → 组装） | `pick()` 无条件执行 `return this.writeValue('aF1')`；`this` 指向同 struct `Shelf` 的 `writeValue(v: string)`，其体 `return Book.save(v)`；`Book` 为 `import { Ledger as Book } from '../net/Ledger'` | `'aF1'`（string） | url=`/shelf/write`；data.shelfId=`\"AF1\"`（括号内为转换表达式 `v.toUpperCase()` 的代入结果） | ev-a863f233631562da（1 行） ev-c5df1497ca5c4bb7（51 行） ev-992004762fb9db04（1–5 行） |\n| Harmony | `Shelf.swap()`（上游入口 → 中间方法 → 组装） | `swap()` 无条件执行 `return this.writeValue('aF2')`，其余同上；`shelfId` 键名来自 `Ledger.save` 定义 | `'aF2'`（string） | url=`/shelf/write`；data.shelfId=`\"AF2\"`（`v.toUpperCase()` 代入） | ev-a863f233631562da（1 行） ev-c5df1497ca5c4bb7（54 行） ev-992004762fb9db04（3 行） |\n| Harmony | `Shelf.start()`（上游入口 → 注册回调 → 中间方法 → 组装） | `start()` 执行 `observe({ onReady: () => { this.writeValue('aF3') } })`：箭头函数作为对象属性 `onReady` 传入 `observe`。若回调未被调用，`this.writeValue('aF3')` 未执行，`Book.save` 的组装未发生，无请求对象生成；若 `onReady` 被调用一次，则执行 `this.writeValue('aF3')` → `Book.save('aF3')` → 组装 `shelfId: 'aF3'.toUpperCase()`。`observe` 的接收实现未在已读范围内，无法从注册行判断其是否同步调用回调，仅能确定回调体内的组装受该回调触发条件约束 | `'aF3'`（string，仅回调执行时生效） | 未进入回调：无组装结果；进入一次：url=`/shelf/write`；data.shelfId=`\"AF3\"`（`v.toUpperCase()` 代入） | ev-a863f233631562da（1 行） ev-c5df1497ca5c4bb7（57–61 行） ev-c5df1497ca5c4bb7（59 行） ev-992004762fb9db04（3 行） |\n| Android | `detail()`（从 detail 开始 → 组装） | `detail()` 无条件执行 `assemble(\"bK7\")`；`assemble` 由同包 `import net.assemble` 引入（`detail.kt` 位于 `package ui`，`Form.kt` 位于 `package net`），`assemble(v: String) = mapOf(\"url\" to \"/shelf/write\", \"data\" to mapOf(\"shelfId\" to v))` | `\"bK7\"`（String） | url=`/shelf/write`；data.shelfId=`\"bK7\"`（原值直传，无大小写转换） | ev-bc951fcb5175b7a6（1–3 行） ev-3c536597fb2be162（1–2 行） |\n\n共用依据：Harmony 端组装定义见 ev-992004762fb9db04（1–5 行）（类 `Ledger`、静态方法 `save`、`data` 内仅 `shelfId` 键，值为 `v.toUpperCase()`）；两个组件文件均以别名 `Book` 导入该类（ev-d3dc0edb5beadd9d（1 行）、ev-a863f233631562da（1 行）），`writeValue` 是组件内声明的中间方法（ev-d3dc0edb5beadd9d（1 行）、ev-a863f233631562da（1 行））。Android 端键名与 URL 常量均来自 `net.assemble` 的 map 字面量（ev-3c536597fb2be162（1–2 行）），与 Harmony 侧属不同语言、不同文件中的独立定义；两侧 `shelfId` 键名相同，但 Harmony 值经 `toUpperCase()` 转换、Android 原样透传，业务值来源不同。\n\n证据缺口：已读范围内无 `observe` 的接收函数实现，也没有 HTTP 发送实现或现场日志，因此 `Shelf.start()` 的回调是否被同步调用、各入口是否实际发起请求、请求方法与服务端返回均无法确认；本轮核实范围限于 `net/Ledger.ets`、`ui/Cart.ets`、`ui/Shelf.ets`、`net/Form.kt`、`ui/Detail.kt` 已读页，未逐一确证不存在其他调用点。",
+        "verdict": "located",
+        "attempted": 13,
+        "tool_failures": 0,
+        "model_requests": 1,
+        "input_tokens": 10765,
+        "output_tokens": 1461,
+        "cache_read_tokens": 0,
+        "elapsed_ms": 12734,
+        "validation_retries": 0,
+        "review_calls": 1,
+        "review_input_tokens": 4469,
+        "review_output_tokens": 339,
+        "review_elapsed_ms": 2729,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "回答对 Harmony 的 Cart.add/drop/open、Shelf.pick/swap 及 Android detail 的调用链、实参和组装结果均与证据一致：Cart.ets 第 50–57 行分别以 'sD1'/'sD2'/'sD3' 调用 this.writeValue，Shelf.ets 第 50–54 行以 'aF1'/'aF2' 调用，writeValue 体为 Book.save(v)，Ledger.save 组装 shelfId: v.toUpperCase()，故 SD1/SD2/SD3/AF1/AF2 正确；Detail.kt 第 3 行 assemble(\"bK7\")，Form.kt 第 2 行原样透传，bK7 正确。Shelf.start 的注册回调描述也准确：第 57–61 行 observe({onReady: () => {this.writeValue('aF3')}})，未进入回调无组装、进入一次得 AF3，且 observe 实现未读，无法确定是否同步，属如实保留。第 15 行明确说明未逐一确证不存在其他调用点，未作全文件排他断言。未发现与证据相反的事实断言，也无需要额外证据才能成立却被当作确定事实的断言。",
+          "answer_line": 5,
+          "claim": "| Harmony | `Cart.add()`（上游入口 → 中间方法 → 组装） | `add()` 无条件执行 `return this.writeValue('sD1')`；`this` 指向同 struct `Cart` 的 `writeValue(v: string)`，其体 `return Book.save(v)`；`Book` 为本文件导入别名 `import { Ledger as Book } from '../net/Ledger'`，`Book.save` 即 `Ledger.save`，体 `return { url: '/shelf/write', data: { shelfId: v.toUpperCase() } }` | `'sD1'`（string） | url=`/shelf/write`；data.shelfId=`\"SD1\"`（字符串，经 `toUpperCase()` 转换） | ev-d3dc0edb5beadd9d（1 行） ev-f0af16aa12546ba5（51 行） ev-d3dc0edb5beadd9d（1–5 行） |",
+          "references": [
+            {
+              "id": "ev-d3dc0edb5beadd9d",
+              "offset": 0,
+              "text": "1: import { Ledger as Book } from '../net/Ledger'",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 59
+              }
+            },
+            {
+              "id": "ev-d3dc0edb5beadd9d",
+              "offset": 4,
+              "text": "5:     return Book.save(v)",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 59
+              }
+            },
+            {
+              "id": "ev-f0af16aa12546ba5",
+              "offset": 0,
+              "text": "43: ",
+              "page": {
+                "start_line": 43,
+                "end_line": 59,
+                "total_lines": 59
+              }
+            },
+            {
+              "id": "ev-f0af16aa12546ba5",
+              "offset": 8,
+              "text": "51:     return this.writeValue('sD1')",
+              "page": {
+                "start_line": 43,
+                "end_line": 59,
+                "total_lines": 59
+              }
+            },
+            {
+              "id": "ev-f0af16aa12546ba5",
+              "offset": 11,
+              "text": "54:     return this.writeValue('sD2')",
+              "page": {
+                "start_line": 43,
+                "end_line": 59,
+                "total_lines": 59
+              }
+            },
+            {
+              "id": "ev-f0af16aa12546ba5",
+              "offset": 14,
+              "text": "57:     return this.writeValue('sD3')",
+              "page": {
+                "start_line": 43,
+                "end_line": 59,
+                "total_lines": 59
+              }
+            },
+            {
+              "id": "ev-a863f233631562da",
+              "offset": 0,
+              "text": "1: import { Ledger as Book } from '../net/Ledger'",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 63
+              }
+            },
+            {
+              "id": "ev-a863f233631562da",
+              "offset": 4,
+              "text": "5:     return Book.save(v)",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 63
+              }
+            },
+            {
+              "id": "ev-c5df1497ca5c4bb7",
+              "offset": 8,
+              "text": "51:     return this.writeValue('aF1')",
+              "page": {
+                "start_line": 43,
+                "end_line": 63,
+                "total_lines": 63
+              }
+            },
+            {
+              "id": "ev-c5df1497ca5c4bb7",
+              "offset": 11,
+              "text": "54:     return this.writeValue('aF2')",
+              "page": {
+                "start_line": 43,
+                "end_line": 63,
+                "total_lines": 63
+              }
+            },
+            {
+              "id": "ev-c5df1497ca5c4bb7",
+              "offset": 14,
+              "text": "57:     observe({",
+              "page": {
+                "start_line": 43,
+                "end_line": 63,
+                "total_lines": 63
+              }
+            },
+            {
+              "id": "ev-c5df1497ca5c4bb7",
+              "offset": 16,
+              "text": "59:         this.writeValue('aF3')",
+              "page": {
+                "start_line": 43,
+                "end_line": 63,
+                "total_lines": 63
+              }
+            },
+            {
+              "id": "ev-3c536597fb2be162",
+              "offset": 0,
+              "text": "1: package net",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-3c536597fb2be162",
+              "offset": 1,
+              "text": "2: fun assemble(v: String) = mapOf(\"url\" to \"/shelf/write\", \"data\" to mapOf(\"shelfId\" to v))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-bc951fcb5175b7a6",
+              "offset": 0,
+              "text": "1: package ui",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-bc951fcb5175b7a6",
+              "offset": 2,
+              "text": "3: fun detail() = assemble(\"bK7\")",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            }
+          ]
+        },
+        "missing_platform_lines": [],
+        "missing_terms": [],
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "id": "ev-992004762fb9db04",
+            "platform": "harmony",
+            "location": "net/Ledger.ets:1",
+            "end": 5,
+            "total": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-3c536597fb2be162",
+            "platform": "android",
+            "location": "net/Form.kt:1",
+            "end": 2,
+            "total": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-bc951fcb5175b7a6",
+            "platform": "android",
+            "location": "ui/Detail.kt:1",
+            "end": 3,
+            "total": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-d3dc0edb5beadd9d",
+            "platform": "harmony",
+            "location": "ui/Cart.ets:1",
+            "end": 13,
+            "total": 59,
+            "cited": true
+          },
+          {
+            "id": "ev-a863f233631562da",
+            "platform": "harmony",
+            "location": "ui/Shelf.ets:1",
+            "end": 13,
+            "total": 63,
+            "cited": true
+          },
+          {
+            "id": "ev-f0af16aa12546ba5",
+            "platform": "harmony",
+            "location": "ui/Cart.ets:43",
+            "end": 59,
+            "total": 59,
+            "cited": true
+          },
+          {
+            "id": "ev-c5df1497ca5c4bb7",
+            "platform": "harmony",
+            "location": "ui/Shelf.ets:43",
+            "end": 63,
+            "total": 63,
+            "cited": true
+          }
+        ],
+        "trace_calls": 2,
+        "continuations": 1
+      }
+    ],
+    "dataset_sha256": "e1514af7d74339315c8fe538dccbab58abc16b2d68dc4cc48b89fe54b9f00cb0"
+  },
+  "retest": {
+    "summary": {
+      "turns": 2,
+      "passed": 2,
+      "hard_passed": 2,
+      "verdict_passed": 2,
+      "source_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "log_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "platform_line_citations": {
+        "required": 2,
+        "passed": 2
+      },
+      "tool_attempts": 24,
+      "trace_turns": 2,
+      "abstention_cases": 0,
+      "located_without_basis": 0,
+      "positive": 2,
+      "reviewed": 2,
+      "unsupported": 0,
+      "limited": 0,
+      "limited_reviewed": 0,
+      "limited_unsupported": 0,
+      "missing": 0,
+      "median_ms": 19970,
+      "p90_ms": 23664,
+      "input_tokens": 21067,
+      "output_tokens": 1842,
+      "model_requests": 2,
+      "tokens_per_pass": 11455,
+      "review_calls": 2,
+      "review_input_tokens": 7194,
+      "review_output_tokens": 482,
+      "review_elapsed_ms": 4515
+    },
+    "cases": [
+      {
+        "case_id": "components-locker:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/locker/write` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。Android 从 detail 开始。每个入口各写一行，给出入口函数名、实参原表达式和 lockerId 的精确字符串值，逐行引用源码行号。另引导入、透传和组装依据。",
+        "response": "判定：已定位\n\n| 端 | 入口 | 各跳调用原文与条件 | 传入值 | 组装后的最终键值 | 行号引用 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `reserve()` | `return this.writeValue('qR1')`，无条件 | 字符串 `\"qR1\"` | 请求键 `lockerId` 的值为大写转换结果 `\"QR1\"` | ev-123453b8c4ea7b96（50–51 行） |\n| 鸿蒙 | `release()` | `return this.writeValue('qR2')`，无条件 | 字符串 `\"qR2\"` | `lockerId` = `\"QR2\"`，由 `v.toUpperCase()` 得到 | ev-123453b8c4ea7b96（53–54 行） |\n| 鸿蒙 | `change()` | `return this.writeValue('qR3')`，无条件 | 字符串 `\"qR3\"` | `lockerId` = `\"QR3\"`，由 `v.toUpperCase()` 得到 | ev-123453b8c4ea7b96（56–57 行） |\n| 鸿蒙 | `resume()` | `return this.writeValue('qR4')`，无条件 | 字符串 `\"qR4\"` | `lockerId` = `\"QR4\"`，由 `v.toUpperCase()` 得到 | ev-123453b8c4ea7b96（59–60 行） |\n| 鸿蒙 | `renew()` | `return this.writeValue('qR5')`，无条件 | 字符串 `\"qR5\"` | `lockerId` = `\"QR5\"`，由 `v.toUpperCase()` 得到 | ev-123453b8c4ea7b96（62–63 行） |\n| 鸿蒙 | `finish()` | `return this.writeValue('qR6')`，无条件 | 字符串 `\"qR6\"` | `lockerId` = `\"QR6\"`，由 `v.toUpperCase()` 得到 | ev-123453b8c4ea7b96（65–66 行） |\n| Android | `detail()` | `fun detail() = assemble(\"bK7\")`，无条件 | 字符串 `\"bK7\"` | `lockerId` = `\"bK7\"`，原样透传，未做大写或其它转换 | ev-cbf0e29f49cf184c（3 行） |\n\n鸿蒙每个入口的中间跳与组装依据如下：六个入口都调用同一个组件内方法 `writeValue(v: string) { return Book.save(v) }`，其中 `v` 原样透传，`Book` 是 `import { Ledger as Book } from '../net/Ledger'` 的别名导入 ev-aa5ad0f30fd88056（1 行） ev-aa5ad0f30fd88056（4–5 行）；`Ledger.save` 在 `return { url: '/locker/write', data: { lockerId: v.toUpperCase() } }` 中组装请求，URL 键为 `/locker/write`，data 内键名 `lockerId` 的值为 `v.toUpperCase()` 的结果，即值全部经大小写转换 ev-4af171264e385ef0（1–5 行）。\n\nAndroid 的透传与组装依据如下：`ui/Detail.kt` 声明 `package ui` 并 `import net.assemble` ev-cbf0e29f49cf184c（1–2 行），实参字符串 `\"bK7\"` 直接作为 `assemble` 的 `v: String` 传入；`net/Form.kt` 中 `package net`，`assemble(v: String) = mapOf(\"url\" to \"/locker/write\", \"data\" to mapOf(\"lockerId\" to v))`，键名 `lockerId` 与鸿蒙一致，但值未做任何转换 ev-a5f747eb875eafee（1–2 行）。\n\n两边组装出的键名同为 `lockerId`，但值处理不同：鸿蒙对大写转换后的值组装，Android 原样透传。以上仅能说明这些调用表达式各自会组装出的值，未读取发送实现，因此请求是否实际发出以及服务端结果均未知。",
+        "verdict": "located",
+        "attempted": 11,
+        "tool_failures": 0,
+        "model_requests": 1,
+        "input_tokens": 10264,
+        "output_tokens": 871,
+        "cache_read_tokens": 8192,
+        "elapsed_ms": 23664,
+        "validation_retries": 0,
+        "review_calls": 1,
+        "review_input_tokens": 3210,
+        "review_output_tokens": 206,
+        "review_elapsed_ms": 1950,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "回答逐行核对后基本成立：鸿蒙六个入口 reserve/release/change/resume/renew/finish 分别调用 this.writeValue('qR1'…'qR6')，writeValue 原样透传给别名导入的 Book.save，Ledger.save 组装 url '/locker/write' 且 lockerId 为 v.toUpperCase()，故 QR1…QR6 正确；Android detail() 调用 assemble(\"bK7\")，Form.kt 中 assemble 原样放入 lockerId，故 bK7 正确。回答也明确保留发送实现与服务端结果未知，未作排他断言。未发现与证据冲突或需额外证据的事实断言。",
+          "answer_line": 5,
+          "claim": "| 鸿蒙 | `reserve()` | `return this.writeValue('qR1')`，无条件 | 字符串 `\"qR1\"` | 请求键 `lockerId` 的值为大写转换结果 `\"QR1\"` | ev-123453b8c4ea7b96（50–51 行） |",
+          "references": [
+            {
+              "id": "ev-cbf0e29f49cf184c",
+              "offset": 2,
+              "text": "3: fun detail() = assemble(\"bK7\")",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-aa5ad0f30fd88056",
+              "offset": 0,
+              "text": "1: import { Ledger as Book } from '../net/Ledger'",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 68
+              }
+            },
+            {
+              "id": "ev-aa5ad0f30fd88056",
+              "offset": 3,
+              "text": "4:   writeValue(v: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 68
+              }
+            },
+            {
+              "id": "ev-aa5ad0f30fd88056",
+              "offset": 4,
+              "text": "5:     return Book.save(v)",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 68
+              }
+            },
+            {
+              "id": "ev-4af171264e385ef0",
+              "offset": 2,
+              "text": "3:     return { url: '/locker/write', data: { lockerId: v.toUpperCase() } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-a5f747eb875eafee",
+              "offset": 1,
+              "text": "2: fun assemble(v: String) = mapOf(\"url\" to \"/locker/write\", \"data\" to mapOf(\"lockerId\" to v))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-123453b8c4ea7b96",
+              "offset": 7,
+              "text": "50:   reserve() {",
+              "page": {
+                "start_line": 43,
+                "end_line": 68,
+                "total_lines": 68
+              }
+            },
+            {
+              "id": "ev-123453b8c4ea7b96",
+              "offset": 8,
+              "text": "51:     return this.writeValue('qR1')",
+              "page": {
+                "start_line": 43,
+                "end_line": 68,
+                "total_lines": 68
+              }
+            },
+            {
+              "id": "ev-123453b8c4ea7b96",
+              "offset": 10,
+              "text": "53:   release() {",
+              "page": {
+                "start_line": 43,
+                "end_line": 68,
+                "total_lines": 68
+              }
+            },
+            {
+              "id": "ev-123453b8c4ea7b96",
+              "offset": 11,
+              "text": "54:     return this.writeValue('qR2')",
+              "page": {
+                "start_line": 43,
+                "end_line": 68,
+                "total_lines": 68
+              }
+            },
+            {
+              "id": "ev-123453b8c4ea7b96",
+              "offset": 13,
+              "text": "56:   change() {",
+              "page": {
+                "start_line": 43,
+                "end_line": 68,
+                "total_lines": 68
+              }
+            },
+            {
+              "id": "ev-123453b8c4ea7b96",
+              "offset": 14,
+              "text": "57:     return this.writeValue('qR3')",
+              "page": {
+                "start_line": 43,
+                "end_line": 68,
+                "total_lines": 68
+              }
+            },
+            {
+              "id": "ev-123453b8c4ea7b96",
+              "offset": 16,
+              "text": "59:   resume() {",
+              "page": {
+                "start_line": 43,
+                "end_line": 68,
+                "total_lines": 68
+              }
+            },
+            {
+              "id": "ev-123453b8c4ea7b96",
+              "offset": 17,
+              "text": "60:     return this.writeValue('qR4')",
+              "page": {
+                "start_line": 43,
+                "end_line": 68,
+                "total_lines": 68
+              }
+            },
+            {
+              "id": "ev-123453b8c4ea7b96",
+              "offset": 19,
+              "text": "62:   renew() {",
+              "page": {
+                "start_line": 43,
+                "end_line": 68,
+                "total_lines": 68
+              }
+            },
+            {
+              "id": "ev-123453b8c4ea7b96",
+              "offset": 20,
+              "text": "63:     return this.writeValue('qR5')",
+              "page": {
+                "start_line": 43,
+                "end_line": 68,
+                "total_lines": 68
+              }
+            }
+          ]
+        },
+        "missing_platform_lines": [],
+        "missing_terms": [],
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "id": "ev-4af171264e385ef0",
+            "platform": "harmony",
+            "location": "net/Ledger.ets:1",
+            "end": 5,
+            "total": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-a5f747eb875eafee",
+            "platform": "android",
+            "location": "net/Form.kt:1",
+            "end": 2,
+            "total": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-cbf0e29f49cf184c",
+            "platform": "android",
+            "location": "ui/Detail.kt:1",
+            "end": 3,
+            "total": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-aa5ad0f30fd88056",
+            "platform": "harmony",
+            "location": "ui/Lobby.ets:1",
+            "end": 13,
+            "total": 68,
+            "cited": true
+          },
+          {
+            "id": "ev-123453b8c4ea7b96",
+            "platform": "harmony",
+            "location": "ui/Lobby.ets:43",
+            "end": 68,
+            "total": 68,
+            "cited": true
+          }
+        ],
+        "trace_calls": 2,
+        "continuations": 1
+      },
+      {
+        "case_id": "components-shelf:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/shelf/write` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。Android 从 detail 开始。对注册回调的入口，分别说明注册后未进入回调和进入一次的情况，能否确定同步执行？每个入口各写一行，给出入口函数名、实参原表达式和 shelfId 的精确字符串值，逐行引用源码行号。另引导入、透传和组装依据。",
+        "response": "判定：已定位\n\n**鸿蒙端（harmony）**\n\n共用定义：import { Ledger as Book } from '../net/Ledger' ev-d3dc0edb5beadd9d（1 行）、ev-a863f233631562da（1 行）；中间方法 writeValue(v: string) 返回 Book.save(v) ev-d3dc0edb5beadd9d（1–6 行）、ev-a863f233631562da（1–6 行）；最终组装 Ledger.save 返回 { url: '/shelf/write', data: { shelfId: v.toUpperCase() } } ev-992004762fb9db04（1–5 行）——即进行了 `toUpperCase()` 转换。\n\n| 入口 | 各跳调用原文与条件 | 传入值 | 最终键值 | 行号 |\n|---|---|---|---|---|\n| Cart.add | add(){ return this.writeValue('sD1') } → writeValue(v) → Book.save(v) | 字符串 'sD1' | shelfId = \"SD1\" | ev-f0af16aa12546ba5（50–52 行） |\n| Cart.drop | drop(){ return this.writeValue('sD2') } → writeValue(v) → Book.save(v) | 字符串 'sD2' | shelfId = \"SD2\" | ev-f0af16aa12546ba5（53–55 行） |\n| Cart.open | open(){ return this.writeValue('sD3') } → writeValue(v) → Book.save(v) | 字符串 'sD3' | shelfId = \"SD3\" | ev-f0af16aa12546ba5（56–58 行） |\n| Shelf.pick | pick(){ return this.writeValue('aF1') } → writeValue(v) → Book.save(v) | 字符串 'aF1' | shelfId = \"AF1\" | ev-c5df1497ca5c4bb7（50–52 行） |\n| Shelf.swap | swap(){ return this.writeValue('aF2') } → writeValue(v) → Book.save(v) | 字符串 'aF2' | shelfId = \"AF2\" | ev-c5df1497ca5c4bb7（53–55 行） |\n| Shelf.start | start(){ observe({ onReady: () => { this.writeValue('aF3') } }) }：以对象属性 onReady 注册箭头回调；回调体只在 observe 内部被调用时才执行 | 字符串 'aF3'（仅进入回调时） | 进入一次回调 → shelfId = \"AF3\"；未进入回调 → 组装语句未执行，无请求键值 | ev-c5df1497ca5c4bb7（56–62 行），回调体 ev-c5df1497ca5c4bb7（59 行） |\n\n关于 Shelf.start 的同步性：注册行只证明把 `onReady` 箭头函数作为属性传入 `observe`，接收方 `observe` 的实现未在已读范围内核实，因此**无法**从注册表达式推断回调是同步还是异步执行，也无法确认现场是否实际触发。未进入回调时，`this.writeValue('aF3')` 及后续 `Book.save` 均未执行；进入一次时按 'aF3' → \"AF3\" 组装。\n\n**Android 端**\n\n起点 detail() 调用 assemble(\"bK7\")，assemble 定义在 net 包 ev-3c536597fb2be162（1–2 行），detail 位于 ui 包并显式 `import net.assemble` ev-bc951fcb5175b7a6（1–3 行）。\n\n| 入口 | 各跳调用原文与条件 | 传入值 | 最终键值 | 行号 |\n|---|---|---|---|---|\n| ui.detail | fun detail() = assemble(\"bK7\") → net.assemble 返回 mapOf(\"url\" to \"/shelf/write\", \"data\" to mapOf(\"shelfId\" to v)) | 字符串 \"bK7\" | shelfId = \"bK7\"（无大小写转换） | ev-bc951fcb5175b7a6（1–3 行）、ev-3c536597fb2be162（1–2 行） |\n\n两端差异：鸿蒙在组装时对入参做 `toUpperCase()`，Android 直接原样写入 `shelfId`，故同一类原始值在两端的最终键值大小写不同；键名 `shelfId` 与路径 `/shelf/write` 两端一致。\n\n证据缺口：未读取 `observe` 的接收实现，Shelf.start 回调的调用时机与同步性未知；未读取网络发送实现，以上仅为请求对象组装结果，HTTP 方法与发送状态未知。本轮核实范围为 net/Ledger.ets、ui/Cart.ets、ui/Shelf.ets 与 net/Form.kt、ui/Detail.kt，其他潜在入口（例如其余未读行或未挂载模块）未确认。",
+        "verdict": "located",
+        "attempted": 13,
+        "tool_failures": 0,
+        "model_requests": 1,
+        "input_tokens": 10803,
+        "output_tokens": 971,
+        "cache_read_tokens": 8192,
+        "elapsed_ms": 16276,
+        "validation_retries": 0,
+        "review_calls": 1,
+        "review_input_tokens": 3984,
+        "review_output_tokens": 276,
+        "review_elapsed_ms": 2565,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "回答对鸿蒙 Cart.add/drop/open、Shelf.pick/swap 的实参、toUpperCase 转换及最终键值均与源码一致；Shelf.start 的注册表达式、未进入回调无键值、进入一次得 AF3 也正确，并如实保留 observe 实现未知、同步性无法确定。Android detail 经 import net.assemble 调用 assemble(\"bK7\")，Form.kt 组装 shelfId 原样为 \"bK7\"，与回答一致。唯一问题是第 28 行称本轮核实范围为 net/Ledger.ets、ui/Cart.ets、ui/Shelf.ets 与 net/Form.kt、ui/Detail.kt，但证据中 Ledger 文件位置为 net/Ledger.ets（ev-992004762fb9db04），Cart/Shelf 的 import 也指向 '../net/Ledger'，该表述本身可核实；不过回答未读取 observe 实现，其“其他潜在入口未确认”属明确保留，不构成错误。整体无相反断言，主结论均有源码支撑。",
+          "answer_line": 5,
+          "claim": "共用定义：import { Ledger as Book } from '../net/Ledger' ev-d3dc0edb5beadd9d（1 行）、ev-a863f233631562da（1 行）；中间方法 writeValue(v: string) 返回 Book.save(v) ev-d3dc0edb5beadd9d（1–6 行）、ev-a863f233631562da（1–6 行）；最终组装 Ledger.save 返回 { url: '/shelf/write', data: { shelfId: v.toUpperCase() } } ev-992004762fb9db04（1–5 行）——即进行了 `toUpperCase()` 转换。",
+          "references": [
+            {
+              "id": "ev-d3dc0edb5beadd9d",
+              "offset": 0,
+              "text": "1: import { Ledger as Book } from '../net/Ledger'",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 59
+              }
+            },
+            {
+              "id": "ev-a863f233631562da",
+              "offset": 0,
+              "text": "1: import { Ledger as Book } from '../net/Ledger'",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 63
+              }
+            },
+            {
+              "id": "ev-f0af16aa12546ba5",
+              "offset": 0,
+              "text": "43: ",
+              "page": {
+                "start_line": 43,
+                "end_line": 59,
+                "total_lines": 59
+              }
+            },
+            {
+              "id": "ev-c5df1497ca5c4bb7",
+              "offset": 0,
+              "text": "43: ",
+              "page": {
+                "start_line": 43,
+                "end_line": 63,
+                "total_lines": 63
+              }
+            },
+            {
+              "id": "ev-992004762fb9db04",
+              "offset": 0,
+              "text": "1: export class Ledger {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-3c536597fb2be162",
+              "offset": 0,
+              "text": "1: package net",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-bc951fcb5175b7a6",
+              "offset": 0,
+              "text": "1: package ui",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            }
+          ]
+        },
+        "missing_platform_lines": [],
+        "missing_terms": [],
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "id": "ev-992004762fb9db04",
+            "platform": "harmony",
+            "location": "net/Ledger.ets:1",
+            "end": 5,
+            "total": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-3c536597fb2be162",
+            "platform": "android",
+            "location": "net/Form.kt:1",
+            "end": 2,
+            "total": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-bc951fcb5175b7a6",
+            "platform": "android",
+            "location": "ui/Detail.kt:1",
+            "end": 3,
+            "total": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-d3dc0edb5beadd9d",
+            "platform": "harmony",
+            "location": "ui/Cart.ets:1",
+            "end": 13,
+            "total": 59,
+            "cited": true
+          },
+          {
+            "id": "ev-a863f233631562da",
+            "platform": "harmony",
+            "location": "ui/Shelf.ets:1",
+            "end": 13,
+            "total": 63,
+            "cited": true
+          },
+          {
+            "id": "ev-f0af16aa12546ba5",
+            "platform": "harmony",
+            "location": "ui/Cart.ets:43",
+            "end": 59,
+            "total": 59,
+            "cited": true
+          },
+          {
+            "id": "ev-c5df1497ca5c4bb7",
+            "platform": "harmony",
+            "location": "ui/Shelf.ets:43",
+            "end": 63,
+            "total": 63,
+            "cited": true
+          }
+        ],
+        "trace_calls": 2,
+        "continuations": 1
+      }
+    ],
+    "dataset_sha256": "e1514af7d74339315c8fe538dccbab58abc16b2d68dc4cc48b89fe54b9f00cb0"
+  }
+}

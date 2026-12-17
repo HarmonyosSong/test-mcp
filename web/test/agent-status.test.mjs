@@ -73,3 +73,9 @@ test('后台 streaming（评测/重进会话，sending=false）仍视为进行�
   assert.equal(model.stage, 1);
   assert.match(model.text, /规划排查/);
 });
+
+test('工具异常、未通过校验以及旧回执晚到都不能冒充成功定位', () => {
+  assert.equal(resolve([assistant({status:'completed',content:'判定：工具异常'})]).state,'error');
+  assert.equal(resolve([assistant({status:'completed',investigation:{validation:'degraded'}})]).text,'结论待核实');
+  assert.equal(resolve([assistant(),assistant({status:'completed',content:'【服务端协查结果】'})]).state,'thinking');
+});

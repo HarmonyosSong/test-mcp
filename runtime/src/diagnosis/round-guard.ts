@@ -1,13 +1,16 @@
+import { withReviewedCases } from './reviewed-cases.js';
 import { CODE_INDEX_MCP_TOOL_NAMES } from '../model/metadata.js';
 import { CodeLocatorRegistry } from './locator-guidance.js';
-import { projectLogResult } from './log-projection.js';
+import { EmptySearchCoverage, searchHint } from './source-search.js';
+import { sourceBatch, sourceReadHint } from './source-read.js';
+import { projectLogResult, unwrapLogResult } from './log-projection.js';
 import type { ObservationRegistry } from './observations.js';
 
 /**
  * RoundGuard：去编排化后的工具护栏（替代 withToolBudget 的 ToolBudget 编排）。
  *
  * 保留的护栏（资源与防呆，不指挥流程）：
- * - 串行 dispatch（工具调用串行执行，避免并发写竞争）；
+ * - 独立读取有界并发，状态变更按提交顺序独占执行；
  * - 调用/失败硬上限（防烧钱兜底）；
  * - 同签名失败禁原样重试（transient 允许一次）；
  * - 可复用结果缓存（签名 + 注册表存在性校验）。
@@ -30,7 +33,7 @@ const DEFAULT_TOOL_ARGS: Record<string, Record<string, unknown>> = {
   search_code_symbols: { file_pattern: '**/*', limit: 20, target: 'incident' },
   search_code_index: { limit: 10 },
   get_code_outline: { limit: 100, target: 'incident' },
-  trace_code_path: { direction: 'inbound', depth: 1, limit: 20, target: 'incident' },
+  trace_code_path: { direction: 'inbound', depth: 1, expand_components: false, limit: 20, target: 'incident' },
   read_project_file: { start_line: 1, end_line: 200, max_chars: 6000, target: 'incident' },
   list_project_files: { pattern: '**/*', limit: 100, target: 'incident' },
   load_business_context: { target: 'incident' },
@@ -54,6 +57,21 @@ const REUSABLE_TOOLS = new Set([
   'load_business_context',
   'parse_hilog',
 ]);
+
+// Read-only calls that do not depend on one another may overlap. Everything else
+// remains exclusive because it can change bindings, session state, or round state.
+const PARALLEL_READ_TOOLS: Record<string, ReadonlySet<string>> = {
+  knowledge: new Set(['lookup_issue', 'search_knowledge', 'get_knowledge_entry', 'list_knowledge_domains', 'list_symptoms']),
+  log: new Set(['search_both_logs', 'query', 'cloud_search']),
+  repository: new Set([
+    'read_project_file', 'search_project_text', 'list_project_files', 'search_code_symbols',
+    'search_code_index', 'get_code_outline', 'trace_code_path', 'load_business_context',
+  ]),
+};
+
+export const READ_CONCURRENCY = 4;
+
+type DispatchWaiter = { kind: 'read' | 'exclusive'; resolve: () => void };
 
 const NO_PROGRESS_REMINDER =
   '近期多次调用未取得新的有效信息。请检查已有结果：调整有证据支持的排查方向、改用不同来源、' +
@@ -130,7 +148,32 @@ function navigationResultKeys(value: unknown, prefix = ''): Set<string> | null {
       keys.add(`${location}:${JSON.stringify(stableValue(identity))}`);
     }
   }
-  for (const field of ['navigation', 'groups', 'callers', 'callees', 'semantic']) {
+  // Count positions, never cursors. Outbound path points to the declaration,
+  // whereas call_line and call_byte_column belong to the caller.
+  if (Array.isArray(record.callees)) {
+    for (const row of record.callees) {
+      if (typeof row?.caller_path==='string' && typeof row.qualified_name==='string' &&
+          Number.isSafeInteger(row.call_line) && row.call_line>0) {
+        const extra = Array.isArray(row.additional_sites) ? row.additional_sites.slice(0,5) : [];
+        for (const site of [row,...extra]) {
+          if (!Number.isSafeInteger(site?.call_line) || site.call_line<=0) continue;
+          keys.add(JSON.stringify([location,record.function,row.caller_path,row.qualified_name,site.call_line,
+            Number.isSafeInteger(site.call_byte_column) && site.call_byte_column>0 ? site.call_byte_column : null]));
+        }
+      }
+    }
+  }
+  if (Array.isArray(record.locations)) {
+    recognized = true;
+    for (const row of record.locations) {
+      if (typeof row?.path==='string' && Number.isSafeInteger(row.call_line) && row.call_line>0) {
+        keys.add(JSON.stringify([location,record.target??record.function,row.path,row.call_line,
+          Number.isSafeInteger(row.call_byte_column) && row.call_byte_column>0 ? row.call_byte_column : null]));
+      }
+    }
+  }
+  for (const field of ['navigation', 'groups', 'callers', 'callees', 'semantic',
+      'import_navigation','receiver_navigation','method_navigation']) {
     if (!(field in record)) continue;
     const children = Array.isArray(record[field]) ? record[field] : [record[field]];
     if (Array.isArray(record[field])) recognized = true;
@@ -173,6 +216,8 @@ export type RoundGuardStats = {
   failures: number;
   blocked: number;
   cacheHits: number;
+  coalescedReads: number;
+  peakReads: number;
   nudges: number;
   softClosed: boolean;
 };
@@ -183,21 +228,33 @@ export class RoundGuard {
     failures: 0,
     blocked: 0,
     cacheHits: 0,
+    coalescedReads: 0,
+    peakReads: 0,
     nudges: 0,
     softClosed: false,
   };
 
-  private dispatch: Promise<void> = Promise.resolve();
+  private readonly searchCoverage = new EmptySearchCoverage();
+  readonly emptySearches = this.searchCoverage.routes;
   private readonly cache = new Map<string, unknown>();
   private readonly failedSignatures = new Map<string, boolean>();
   private readonly resultSignatures = new Set<string>();
   private readonly searchSeen = new Map<string, Set<string>>();
+  private readonly dispatchWaiters: DispatchWaiter[] = [];
+  private activeReads = 0;
+  private activeExclusive = false;
+  private executingReads = 0;
+  private readBatch = new Map<string, Promise<unknown>>();
   private consecutiveNoProgress = 0;
   private readonly locators = new CodeLocatorRegistry();
 
   constructor(
     private readonly options: {
       observations: ObservationRegistry;
+      caseArchiveDir?: string;
+      onObservation?: (id: string) => void;
+      onLogFailure?: (name: string, args: Record<string, unknown>) => void;
+      onRawResult?: (name: string, args: Record<string, unknown>, result: unknown) => void;
       softDeadlineAt?: number | null;
       callLimit?: number;
       failureLimit?: number;
@@ -217,6 +274,10 @@ export class RoundGuard {
     return this.options.failureLimit ?? 40;
   }
 
+  get stalled(): boolean {
+    return this.consecutiveNoProgress >= this.noProgressNudgeAt;
+  }
+
   private get noProgressNudgeAt(): number {
     return this.options.noProgressNudgeAt ?? 4;
   }
@@ -224,6 +285,11 @@ export class RoundGuard {
   /** 软时限到期：调用方据此切换系统提示，要求模型直接收尾。 */
   get pastSoftDeadline(): boolean {
     return this.softDeadlineAt !== null && Date.now() >= this.softDeadlineAt;
+  }
+
+  get remainingCalls(): number {
+    if (this.pastSoftDeadline || this.stats.failures >= this.failureLimit) return 0;
+    return Math.max(0, this.callLimit - this.stats.attempts);
   }
 
   wrap<T extends { execute?: (...args: any[]) => any }>(tool: T, server: string, name: string): T {
@@ -245,20 +311,57 @@ export class RoundGuard {
             message: `工具 ${name} 收到的参数不是合法 JSON 对象（空或被截断）。请重新生成完整合法的 JSON 参数后再调用本工具，字段要求见工具描述。`,
           };
         }
-        const previous = guard.dispatch;
-        let release!: () => void;
-        const lock = new Promise<void>((resolve) => {
-          release = resolve;
-        });
-        guard.dispatch = previous.then(() => lock);
-        await previous;
-        try {
-          return await guard.dispatchGuarded(execute, server, name, args, context);
-        } finally {
-          release();
+        const operation = () => guard.dispatchGuarded(execute, server, name, args, context);
+        if (!PARALLEL_READ_TOOLS[server]?.has(name)) {
+          // Each mutation starts a new group, even while the mutation is queued.
+          // Resolve the actual source route only after admission to that group.
+          guard.readBatch = new Map();
+          return guard.schedule('exclusive', operation);
         }
+        const batch = guard.readBatch;
+        const key = stableSignature(server, name, args);
+        const pending = batch.get(key);
+        if (pending) {
+          guard.stats.coalescedReads += 1;
+          return pending;
+        }
+        const read = guard.schedule('read', operation).finally(() => batch.delete(key));
+        batch.set(key, read);
+        return read;
       },
     } as T;
+  }
+
+  private async schedule(kind: DispatchWaiter['kind'], operation: () => Promise<unknown>): Promise<unknown> {
+    await new Promise<void>((resolve) => {
+      this.dispatchWaiters.push({ kind, resolve });
+      this.drainDispatchWaiters();
+    });
+    try {
+      return await operation();
+    } finally {
+      if (kind === 'read') this.activeReads -= 1;
+      else this.activeExclusive = false;
+      this.drainDispatchWaiters();
+    }
+  }
+
+  private drainDispatchWaiters(): void {
+    // Reserve room for every in-flight read to fail. At zero, admit one at a
+    // time so dispatchGuarded can return the actual limit error to each caller.
+    const capacity = Math.min(READ_CONCURRENCY, Math.max(1, this.failureLimit - this.stats.failures));
+    while (!this.activeExclusive && this.dispatchWaiters.length) {
+      const next = this.dispatchWaiters[0]!;
+      if (next.kind === 'exclusive') {
+        if (this.activeReads) return;
+        this.activeExclusive = true;
+      } else {
+        if (this.activeReads >= capacity) return;
+        this.activeReads += 1;
+      }
+      this.dispatchWaiters.shift();
+      next.resolve();
+    }
   }
 
   private async dispatchGuarded(
@@ -285,7 +388,9 @@ export class RoundGuard {
       throw new Error(`本轮工具失败次数已达到 ${this.failureLimit} 次上限，请说明缺口并收尾`);
     }
 
-    const signature = stableSignature(server, name, args);
+    const route = server === 'repository' ? observations.resolveSource?.(args.target) : undefined;
+    // 路由在前序状态变更完成后读取，换绑后同参成功缓存和失败签名均不再命中。
+    const signature = stableSignature(server, name, args) + (route?.key ?? '');
     const cached = REUSABLE_TOOLS.has(name) ? this.cache.get(signature) : undefined;
     if (cached !== undefined) {
       const cachedRefs = typeof cached === 'object' && cached !== null && 'evidence_refs' in cached
@@ -295,7 +400,10 @@ export class RoundGuard {
       if (!stale) {
         this.stats.cacheHits += 1;
         this.noteNoProgress(true);
-        return this.maybeNudge(cached);
+        const current = name === 'lookup_issue' && this.options.caseArchiveDir
+          ? await withReviewedCases(this.options.caseArchiveDir, cached)
+          : cached;
+        return this.maybeNudge(current);
       }
     }
     if (this.failedSignatures.get(signature) === false) {
@@ -304,9 +412,15 @@ export class RoundGuard {
     }
 
     this.stats.attempts += 1;
+    const isRead = PARALLEL_READ_TOOLS[server]?.has(name);
+    if (isRead) this.stats.peakReads = Math.max(this.stats.peakReads, ++this.executingReads);
     const retryingTransient = this.failedSignatures.get(signature) === true;
+    let received = false;
     try {
-      const result = await execute(args, context);
+      const raw = await execute(args, context);
+      received = true;
+      const result = server === 'log' ? unwrapLogResult(raw) : raw;
+      this.options.onRawResult?.(name, args, result);
       const navigationStatus = typeof result === 'object' && result !== null && 'status' in result
         ? (result as { status: unknown }).status
         : undefined;
@@ -318,7 +432,15 @@ export class RoundGuard {
       }
       if (retryingTransient) this.failedSignatures.set(signature, false);
 
-      let guided = result;
+      if (server === 'repository') {
+        if (isToolResultError(result) || ['unbound', 'unavailable', 'failed', 'error'].includes(String(navigationStatus))) {
+          return result;
+        }
+      }
+
+      let guided = name === 'lookup_issue' && this.options.caseArchiveDir
+        ? await withReviewedCases(this.options.caseArchiveDir, result)
+        : result;
       if (['lookup_issue', 'get_knowledge_entry', 'search_knowledge'].includes(name)) {
         this.locators.register(result);
       }
@@ -330,18 +452,35 @@ export class RoundGuard {
         typeof result.start_line === 'number' && typeof result.end_line === 'number' &&
         result.end_line >= result.start_line
       ) {
-        this.locators.markRead(args.relative_path, result.start_line, result.end_line);
+        if (args.additional_ranges!=null || 'additional_pages' in result) {
+          for (const part of sourceBatch(args,result)??[]) {
+            this.locators.markRead(part.path,part.start_line,part.end_line);
+          }
+        } else this.locators.markRead(args.relative_path, result.start_line, result.end_line);
       }
       if (name === 'search_project_text') {
         const hint = this.locators.hint(String(args.query ?? ''));
-        if (hint) {
-          guided = typeof result === 'object' && result !== null && !Array.isArray(result)
-            ? { ...result, locator_hint: hint }
-            : { matches: result, locator_hint: hint };
+        if (typeof result === 'object' && result !== null && !Array.isArray(result)) {
+          const page = { ...result, matches: 'matches' in result && Array.isArray(result.matches) ? result.matches : undefined };
+          if (route) this.searchCoverage.observe(route.key, args, page);
+          const coverage = searchHint(page);
+          if (hint || coverage) guided = { ...result, ...(hint && { locator_hint: hint }), ...(coverage && { coverage_hint: coverage }) };
+        } else if (hint) {
+          guided = { matches: result, locator_hint: hint };
         }
       }
+      if (name === 'read_project_file') {
+        const hint = sourceReadHint(result);
+        if (hint && typeof result === 'object' && result !== null) guided = { ...result, coverage_hint: hint };
+      }
 
-      const observed = observations.capture(name, args, guided);
+      const observed = observations.capture(name, args, guided, route);
+      if (this.options.onObservation && typeof observed === 'object' && observed !== null &&
+          'evidence_refs' in observed && Array.isArray(observed.evidence_refs)) {
+        for (const ref of observed.evidence_refs) {
+          if (typeof ref?.id === 'string' && observations.get(ref.id)) this.options.onObservation(ref.id);
+        }
+      }
       const observedResult = typeof observed === 'object' && observed !== null && 'result' in observed
         ? (observed as { result: unknown }).result
         : observed;
@@ -353,9 +492,10 @@ export class RoundGuard {
             ('matches' in observedResult && Array.isArray((observedResult as { matches: unknown }).matches) &&
               (observedResult as { matches: unknown[] }).matches.length === 0)));
       const navigationKeys = CODE_NAVIGATION_TOOLS.has(name) ? navigationResultKeys(observedResult) : null;
+      const fingerprint = resultFingerprint(name, observedResult);
       let noProgress =
         empty || navigationKeys?.size === 0 ||
-        this.resultSignatures.has(resultFingerprint(name, observedResult));
+        this.resultSignatures.has(fingerprint);
       if (SEARCH_TOOLS.has(name) || navigationKeys !== null) {
         const keys = navigationKeys ?? searchResultKeys(observed);
         const previous = this.searchSeen.get(name) ?? new Set<string>();
@@ -363,15 +503,18 @@ export class RoundGuard {
         if (keys.size > 0) this.searchSeen.set(name, new Set([...previous, ...keys]));
       }
       this.noteNoProgress(noProgress);
-      this.resultSignatures.add(resultFingerprint(name, observedResult));
-      if (REUSABLE_TOOLS.has(name)) this.cache.set(signature, observed);
+      this.resultSignatures.add(fingerprint);
+      if (route !== null && REUSABLE_TOOLS.has(name) && !isToolResultError(result)) this.cache.set(signature, observed);
       // 日志结果只在呈现给模型的这一跳投影成 Markdown；
       // 注册/缓存/指纹都基于原始 JSON，保真与行为不变。
       return this.maybeNudge(this.present(server, observed));
     } catch (error) {
+      if (server === 'log' && !received) this.options.onLogFailure?.(name, args);
       this.stats.failures += 1;
       this.failedSignatures.set(signature, !retryingTransient && transientFailure(error));
       throw error;
+    } finally {
+      if (isRead) this.executingReads -= 1;
     }
   }
 
@@ -392,6 +535,11 @@ export class RoundGuard {
   /** 日志工具（log 命名空间）的结果在送模型前做 Markdown 投影；其余原样。 */
   private present(server: string, result: unknown): unknown {
     if (server !== 'log') return result;
-    return projectLogResult(result);
+    if (typeof result !== 'object' || !result || !('evidence_refs' in result) ||
+        !Array.isArray(result.evidence_refs) || !('result' in result)) return projectLogResult(result);
+    const markdown = projectLogResult(result.result);
+    if (typeof markdown !== 'string') return result;
+    const refs = result.evidence_refs.map(ref => `${ref.id} (${ref.location})`).join('、');
+    return markdown.replace('\n', () => `\nevidence_refs: ${refs}\n`);
   }
 }

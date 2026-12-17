@@ -1,10 +1,12 @@
 import { SendHorizonal, Square } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode } from 'react';
 import { MagneticButton } from '../MagneticButton';
 
 interface ChatComposerProps {
   disabled: boolean;
   sending: boolean;
+  value: string;
+  onChange: (text: string) => void;
   /** 操作区左侧的附加内容（模型选择器、上下文用量等） */
   toolbarExtra?: ReactNode;
   onSend: (content: string) => void;
@@ -14,24 +16,24 @@ interface ChatComposerProps {
 export function ChatComposer({
   disabled,
   sending,
+  value,
+  onChange,
   toolbarExtra,
   onSend,
   onStop,
 }: ChatComposerProps) {
-  const [value, setValue] = useState('');
 
   const submit = () => {
     const content = value.trim();
     if (!content || disabled || sending) return;
     onSend(content);
-    setValue('');
   };
 
   return (
     <div className="chat-composer">
       <textarea
         value={value}
-        onChange={(event) => setValue(event.target.value)}
+        onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
             event.preventDefault();
@@ -39,10 +41,10 @@ export function ChatComposer({
           }
         }}
         placeholder={
-          disabled ? '配置模型后即可开始对话' : '描述你遇到的 App 问题（鸿蒙/Android/iOS），可粘贴日志或代码…'
+          sending || disabled ? '请等待当前操作完成…' : '描述现象、发生时间和版本，或粘贴日志…'
         }
         disabled={disabled || sending}
-        rows={3}
+        rows={2}
         aria-label="消息输入框"
       />
       <div className="chat-composer-actions">

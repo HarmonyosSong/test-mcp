@@ -1,9 +1,9 @@
-import { Activity, AlertTriangle, MessageSquare, X } from 'lucide-react';
+import { PanelLeft, Activity, AlertTriangle, MessageSquare, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import { logout, useServerSession } from './auth';
 import { ChatPanel } from './components/chat/ChatPanel';
-import { NewConversationDialog } from './components/chat/NewConversationDialog';
+import { hasActiveAssistantStream } from './lib/followup';
 import { ChatThread } from './components/chat/ChatThread';
 import { HudBar } from './components/HudBar';
 import { ModelSettingsDialog } from './components/ModelSettingsDialog';
@@ -58,7 +58,7 @@ function App() {
   const [connection, setConnection] = useState<ConnectionState>('checking');
   const [meta, setMeta] = useState<MetaResponse>(EMPTY_META);
   const [showModelSettings, setShowModelSettings] = useState(false);
-  const [showNewConversation, setShowNewConversation] = useState(false);
+  const [mobileNav, setMobileNav] = useState(false);
   const [modelProviders, setModelProviders] = useState<ModelProviderPreset[]>([]);
   const [modelStatus, setModelStatus] = useState<ModelStatus>(OFFLINE_MODEL_STATUS);
   const [refreshing, setRefreshing] = useState(false);
@@ -69,6 +69,7 @@ function App() {
     if (isEvalLabRoute()) return 'eval-lab';
     return 'chat';
   });
+  const [review, setReview] = useState<{ conversation: string; answer: string } | null>(null);
   const initialized = useRef(false);
 
   const chat = useChatSessions({
@@ -78,6 +79,7 @@ function App() {
 
   useEffect(() => {
     const syncRoute = () => {
+      setReview(null);
       if (isUsageRoute()) setActiveNav('usage');
       else if (isEvaluationRoute()) setActiveNav('eval');
       else if (isEvalLabRoute()) setActiveNav('eval-lab');
@@ -173,7 +175,10 @@ function App() {
 
   return (
     <div className="app-shell">
-      <div className="body-row">
+      <button className="mobile-sidebar-toggle" onClick={() => setMobileNav(!mobileNav)} aria-expanded={mobileNav}>
+        <PanelLeft size={17} />{mobileNav ? '返回工作台' : '导航和会话'}
+      </button>
+      <div className="body-row" data-mobile-view={mobileNav ? 'cases' : 'chat'}>
         <Sidebar
           connection={connection}
           refreshing={refreshing}
@@ -181,19 +186,23 @@ function App() {
           activeNav={activeNav}
           onNavigateChat={() => {
             navigateToChat();
+            setMobileNav(false);
             setActiveNav('chat');
             void chat.refreshList();
           }}
           onNavigateUsage={() => {
             navigateToUsage();
+            setMobileNav(false);
             setActiveNav('usage');
           }}
           onNavigateEval={() => {
             navigateToEvaluation();
+            setMobileNav(false);
             setActiveNav('eval');
           }}
           onNavigateEvalLab={() => {
             navigateToEvalLab();
+            setMobileNav(false);
             setActiveNav('eval-lab');
           }}
           onRefresh={() => void refreshWorkspace()}
@@ -203,9 +212,9 @@ function App() {
           <ChatPanel
             summaries={chat.summaries}
             activeId={chat.activeId}
-            onSelect={chat.select}
-            onCreate={() => setShowNewConversation(true)}
-            onDelete={(id) => void chat.remove(id)}
+            onSelect={(id) => { setMobileNav(false); setReview(null); void chat.select(id); }}
+            onCreate={() => { setMobileNav(false); void chat.createNew(); }}
+            onDelete={(id) => { if (window.confirm('删除这个会话及其消息？')) void chat.remove(id); }}
           />
         </Sidebar>
 
@@ -227,7 +236,16 @@ function App() {
                 </button>
               </div>
             ) : (
-              <UsageStatsPage />
+              <UsageStatsPage
+                available={new Set(chat.summaries.map(item => item.id))}
+                onReview={async (conversation, answer) => {
+                  const from = window.location.href;
+                  if (!await chat.select(conversation, answer) || window.location.href !== from) return;
+                  navigateToChat();
+                  setReview({ conversation, answer });
+                  setMobileNav(false);
+                }}
+              />
             )
           ) : activeNav === 'eval-lab' ? (
             connection !== 'connected' ? (
@@ -245,7 +263,13 @@ function App() {
                 </button>
               </div>
             ) : (
-              <EvalLabPage />
+              <EvalLabPage onReview={async (conversation, answer) => {
+                const from = window.location.href;
+                if (!await chat.select(conversation, answer) || window.location.href !== from) return;
+                navigateToChat();
+                setReview({ conversation, answer });
+                setMobileNav(false);
+              }} />
             )
           ) : activeNav === 'eval' ? (
             connection !== 'connected' ? (
@@ -312,9 +336,13 @@ function App() {
                 </div>
               ) : chat.active ? (
                 <ChatThread
+                  key={chat.active.id}
+                  reviewAnswer={review?.conversation === chat.active.id ? review.answer : undefined}
+                  draft={chat.draft}
+                  onDraftChange={chat.setDraft}
                   conversation={chat.active}
                   sending={chat.sending}
-                  composerDisabled={false}
+                  composerDisabled={chat.switching || hasActiveAssistantStream(chat.active)}
                   modelStatus={modelStatus}
                   contextWindows={meta.context_windows || {}}
                   modelPrices={meta.model_prices || {}}
@@ -363,13 +391,6 @@ function App() {
           status={modelStatus}
           onClose={() => setShowModelSettings(false)}
           onChanged={handleModelChanged}
-        />
-      )}
-
-      {showNewConversation && (
-        <NewConversationDialog
-          onClose={() => setShowNewConversation(false)}
-          onCreate={chat.createNew}
         />
       )}
 

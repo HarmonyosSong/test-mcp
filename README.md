@@ -10,6 +10,14 @@ React/Vite 网页 -> Mastra + Hono runtime -> 只读 MCP 能力 -> 模型供应�
 
 诊断能力只读，不修改业务仓库，也不执行任意 Shell 命令、构建、设备操作或 DevEco CLI。源码来自版本登记表对应的 GitLab archive，Runtime 校验登记的 commit 后在自己的数据目录物化快照，不要求用户登记仓库、选择分支或提供本地工作区。
 
+## 使用调查工作台
+
+描述现象后，可以补充时间、端和版本。每轮回答保留当时的调查范围。正文里的短编号会展开本轮对应的日志、源码位置或协查记录。点「复制交接摘要」可带走提问、结论、关键引用和下一步。历史会话仍可阅读。
+
+如需纠正已绑定的版本，可单独发一条「实际版本是 9.4.6」。同端明确改版时会重新取证。比较不同版本或平台时请直接说明对比目标。已定位和可能定位必须有可用的工具观测，校验失败时会提示继续核实。证据引用的有效性和因果判断的正确性仍需分别复核。
+
+[调查记录、并发与验收](docs/investigation-workbench.md) · [当前架构](docs/ARCHITECTURE.md)
+
 ## 功能
 
 - 多轮对话和 SSE 流式回复；单进程 runtime 的中断状态修复与重启续聊已通过自动化和生产冒烟验证，多进程并发准入尚不支持。
@@ -132,6 +140,9 @@ HARMONY_MASTRA_SERVE_WEB=true npm --prefix runtime start
 
 | 变量 | 默认值 | 作用 |
 | --- | --- | --- |
+| `HARMONY_AGENT_MAX_CONCURRENT_RUNS` | 4 | 单实例前台诊断上限 |
+| `HARMONY_AGENT_MAX_CONCURRENT_FOLLOWUPS` | 4 | 同一实例的后台协查上限，设为 0 可关闭后台协查 |
+| `HARMONY_AGENT_INVESTIGATION_MAX_REMOTE_CALLS` | 4 | 每轮同步与后台协查共用的次数上限 |
 | `HARMONY_MASTRA_HOST` | `127.0.0.1` | 监听地址 |
 | `HARMONY_MASTRA_PORT` | `8000` | API/网页端口 |
 | `HARMONY_MASTRA_SERVE_WEB` | `false` | 是否托管 `web/dist` |
@@ -145,8 +156,9 @@ HARMONY_MASTRA_SERVE_WEB=true npm --prefix runtime start
 | `HARMONY_MASTRA_MCP_COMMAND` | `uv` | 启动 Python MCP 的命令 |
 | `HARMONY_AGENT_CODE_INDEX_COMMAND` | 空 | 可选 codebase-memory-mcp 可执行文件路径；只由 Repository MCP 内部调用，不直接暴露给模型 |
 | `HARMONY_AGENT_CODE_INDEX_CACHE` | `.data/codebase-memory` | 代码索引缓存目录，按快照复用的派生产物 |
-| `HARMONY_AGENT_CODE_INDEX_MODE` | `fast` | 首版仅接受 `fast`，其他模式会明确报错 |
-| `HARMONY_AGENT_CODE_INDEX_TIMEOUT_SECONDS` | `90` | 单次索引或查询的超时，范围 5–600 秒；首次调用包含两个操作 |
+| `HARMONY_AGENT_CODE_INDEX_TRANSPORT` | `stdio` | 配置索引命令后，按快照复用私有引擎进程。仅支持单次命令的包装脚本可选择 `cli` |
+| `HARMONY_AGENT_CODE_INDEX_MODE` | `fast` | `fast` 需配置外部命令，留空时关闭。选 `builtin` 使用内置 Tree-sitter 索引，忽略外部命令 |
+| `HARMONY_AGENT_CODE_INDEX_TIMEOUT_SECONDS` | `90` | 单次索引或查询的超时，范围 5–600 秒。CBM 首次调用包含两个操作 |
 | `HARMONY_MASTRA_SKILLS_DIR` | `skills` | Skill Markdown 目录 |
 | `HARMONY_MASTRA_SNAPSHOT_DIR` | `<data-root>/workspaces` | 版本登记表选中的 GitLab archive 快照目录 |
 | `HARMONY_AGENT_VERSION_REGISTRY_ROOT` | `version-registry` | 多端版本登记表根目录；只加载 `verified: true` 的精确 commit 映射 |
@@ -184,9 +196,15 @@ HARMONY_MASTRA_SERVE_WEB=true npm --prefix runtime start
 
 知识 MCP 是可选能力。它不可用时 runtime 仍可启动，聊天会在没有知识工具的情况下继续。源码 MCP 只按当前会话动态解析出的固定 archive 快照启动；知识检索和源码检查需要 Python/uv 已安装，并已通过 `make setup` 安装 `mcp_server/` 依赖。
 
-代码图索引是 Repository MCP 的可选内部后端。配置 `HARMONY_AGENT_CODE_INDEX_COMMAND` 后，仓库 MCP 会在当前快照中按需建立或复用 CBM 索引，并仅挂载 `search_code_symbols`、`get_code_outline`、`trace_code_path` 三个只读导航工具。模型不能创建、删除或指定索引；索引命中、outline 和调用边只能缩小源码范围，必须继续调用 `read_project_file`。命令未配置时不挂载扩展工具，命令不可用、索引失败或超时时会明确报错并保留文本搜索兜底。
+Repository MCP 可按需挂载三个只读导航工具。用 `search_code_symbols` 或 `get_code_outline` 找到当前快照内的限定名 `qn`，再用 `trace_code_path` 查调用关系。调用候选只能用于定位，引用代码前仍须通过 `read_project_file` 回读。索引不可用或没有命中时保留文本检索。
 
-启用时在部署环境放置 **codebase-memory-mcp 0.12.1** 二进制，并在 `.env` 填写 `HARMONY_AGENT_CODE_INDEX_COMMAND=/absolute/path/to/codebase-memory-mcp`，重启 Runtime 后生效；不需要额外配置一个 MCP 服务。索引只处理当前动态绑定快照中的代码副本，排除已知依赖目录、符号链接和超大文件；查询前后核对源码内容指纹，快照变化时拒绝旧图查询。`.data/codebase-memory` 下的 `source-views/` 和 `engine/` 分别保存源码副本与派生索引，Docker 部署应挂载持久卷；缓存可清理重建，不替代会话和证据数据的持久化。真实 HarmonyOS 工程已验证导航与源码回读，iOS/Android 的关系精度及真实诊断效果仍待验收。
+| 使用方式 | Runtime 配置 | 范围与存储 |
+| --- | --- | --- |
+| 默认文本检索 | `fast` 且命令为空 | 不启动图索引 |
+| 内置 Tree-sitter | `HARMONY_AGENT_CODE_INDEX_MODE=builtin` | 在 Repository MCP 进程内按需解析 `.ts` 和 `.ets`，无需 CBM。ArkUI 组件需要[可选 ArkTS 扩展](mcp_server/README.md#optional-arkts-navigation)。其他文件继续用文本检索 |
+| 外部 CBM 0.12.1 | `fast` 且设置 `HARMONY_AGENT_CODE_INDEX_COMMAND=/absolute/path/to/codebase-memory-mcp` | 以允许的源码副本建图。`.data/codebase-memory` 下的 `source-views/` 和 `engine/` 可清理重建，容器可挂载持久卷 |
+
+修改配置后重启 Runtime。两种后端均在绑定快照内工作，排除已知依赖目录、符号链接和超大文件。检测到内容指纹变化时拒绝复用旧图。具体范围和验证结果见[核心能力说明](docs/agent-core-capabilities.md)。
 
 学员档案：配置 `HARMONY_AGENT_UCENTER_BASE_URL` 后挂载 `lookup_learner`（按学员编号查 uid/姓名/年级等）。仅确认学员信息时走 Skill `lookup-learner-profile`：有编号先查档案再查近 3 天登录线索，仅 uid 则直接查 log-mcp，输出 `判定：信息查询` 模板，不走故障排查。远程日志由独立 `log-mcp` 提供，Runtime 每轮经 HTTP 挂入工具会话（连不上则本轮降级）。
 

@@ -249,7 +249,48 @@ export const ToolEventSchema = z.object({
   created_at: isoDateTime.default(nowIsoDateTime),
 });
 
+const ResolutionStateSchema = z.enum(['unknown', 'open', 'resolved']);
+export const FailureReasonSchema = z.enum(['unknown', 'scope', 'missing_evidence', 'reasoning', 'tool', 'communication']);
+
+export const InvestigationSchema = z.object({
+  question_id: z.string(),
+  scope: z.object({ platform: nullableText, version: nullableText, build: nullableText }),
+  verdict: VerdictSchema.nullable(),
+  validation: z.enum(['pending', 'accepted', 'degraded', 'interrupted']),
+  platforms: z.array(z.object({
+    platform: z.string(), version: nullableText, build: nullableText, evidence_ids: z.array(z.string()),
+  })).optional(),
+  evidence: z.array(z.object({
+    id: z.string(), kind: z.string(), source: z.string(), location: nullableText, cited: z.boolean(),
+    repository_id: z.string().optional(), commit: z.string().optional(),
+  })),
+  gaps: z.array(z.string()),
+  facts: z.array(z.string()),
+  fact_evidence: z.array(z.array(z.string())),
+  hypotheses: z.array(z.object({
+    text: z.string(), status: z.enum(['pending','supported','rejected']), evidence_ids: z.array(z.string()),
+  })),
+  next_checks: z.array(z.string()),
+  scope_changed: z.boolean(),
+});
+export type Investigation = z.infer<typeof InvestigationSchema>;
+
+// Receipt observations belong to the originating message. A concurrent main
+// round owns evidence_state and must not be able to overwrite a late receipt.
+export const FollowupEvidenceSchema = z.object({
+  question_id: z.string(),
+  scope: InvestigationSchema.shape.scope,
+  consultation_id: z.string(),
+  gaps: z.array(z.string()),
+  entries: z.array(z.object({
+    id: z.string(), kind: z.enum(['source', 'external']), source: z.string(), location: nullableText,
+    observation_context: z.record(z.string(), z.unknown()).optional(),
+    source_context: SourceObservationContextSchema.optional(),
+  })),
+});
 export const ChatMessageSchema = z.object({
+  followup_evidence: FollowupEvidenceSchema.optional(),
+  investigation: InvestigationSchema.optional(),
   id: z.string().default(defaultMessageId),
   role: z.enum(['user', 'assistant']),
   content: z.string().default(''),
@@ -266,6 +307,10 @@ export const ChatMessageSchema = z.object({
   /** 问题归档：支持老师在知音楼点「问题分析正确/失败」链接后的回写结果；null=未归档。
    *  重复点击以最新一次覆盖（允许点错纠正）。 */
   analysis_feedback: z.object({
+    resolution_state: ResolutionStateSchema.optional(),
+    failure_reason: FailureReasonSchema.optional(),
+    actual_cause: z.string().optional(),
+    resolution: z.string().optional(),
     verdict: z.enum(['correct', 'vague', 'failed']),
     by_work_code: z.string().nullable().default(null),
     by_name: z.string().nullable().default(null),
@@ -435,6 +480,10 @@ export const UpdateConversationRequestSchema = z.object({
 });
 /** 归档评价提交（web 端）：对故障终稿回写 正确/模糊/失败，与知音楼归档同口径。 */
 export const SubmitMessageFeedbackSchema = z.strictObject({
+  resolution_state: ResolutionStateSchema.optional(),
+  failure_reason: FailureReasonSchema.optional(),
+  actual_cause: z.string().trim().max(1000).optional(),
+  resolution: z.string().trim().max(1000).optional(),
   verdict: z.enum(['correct', 'vague', 'failed']),
 });
 

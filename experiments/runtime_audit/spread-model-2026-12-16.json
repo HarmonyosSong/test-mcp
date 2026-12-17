@@ -1,0 +1,2251 @@
+{
+  "single": {
+    "model": {
+      "provider": "openai",
+      "provider_name": "OpenAI",
+      "model_name": "deepseek-v4.1-flash",
+      "compatibility_mode": "standard"
+    },
+    "dataset_sha256": "d044925c87d51caab0f05f4ec694b3138c7f9c0fc11794b8db54aaec7113789f",
+    "started_at": "2026-12-16T07:20:13.045Z",
+    "expected_turns": 1,
+    "complete": true,
+    "review_version": "2e96ea05bcf9e6f7b9d85c194193f747ca78a5d3c97de360ca1ec49a2796970b",
+    "rows": [
+      {
+        "case_id": "spread-pass-entries:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 13535,
+        "input_tokens": 14435,
+        "output_tokens": 1393,
+        "cache_read_tokens": 0,
+        "model_requests": 1,
+        "attempted": 33,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 41,
+        "accepted": 33,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 33,
+        "first_evidence_ms": 67,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/passes/claim` 的调用链。列出鸿蒙所有上游入口，遇到透传方法继续追到调用它的入口。Android 从 browse 开始。每个入口一行，写目录名、入口方法、各跳调用原文和 passKey 的精确字符串值，分别引用该文件的导入、方法和调用行。另引共用组装定义。只分析静态实现。",
+        "response": "判定：已定位\n\n| 端 | 入口（目录） | 各跳调用原文与条件 | 传入值（题设代入） | 组装后的最终键值 | 引用 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `ui/area01` | 入口 `Entry1.openPreview()` → `Claim.submit('dM2')`；透传方法 `PassApi.submit(v: string)` → `v.toUpperCase()` | 字符串字面量 `'dM2'` | `url: '/passes/claim'`，`data.passKey: 'DM2'` | ev-c73a1d4519fcdb7d（85 行）、ev-e8136bd2f7d47cb0（1–3 行）、ev-5270711335dce28d（1–5 行） |\n| 鸿蒙 | `ui/area02` | `Entry2.reserveNow()` → `Claim.submit('eS8')`；`PassApi.submit` → `v.toUpperCase()` | `'eS8'` | `passKey: 'ES8'` | ev-067e1e50d3521612（85 行）、ev-d8f16ac47b18828c（1–3 行）、ev-5270711335dce28d（1–5 行） |\n| 鸿蒙 | `ui/area03` | `Entry3.beginTrial()` → `Claim.submit('zC4')`；`v.toUpperCase()` | `'zC4'` | `passKey: 'ZC4'` | ev-2aa36ca3d322fd0c（85 行）、ev-2d8a071c1d202350（1–3 行）、ev-5270711335dce28d（1–5 行） |\n| 鸿蒙 | `ui/area04` | `Entry4.renewCard()` → `Claim.submit('aH7')`；`v.toUpperCase()` | `'aH7'` | `passKey: 'AH7'` | ev-c88328e9a60c09c4（85 行）、ev-a60f275710775bc1（1–3 行）、ev-5270711335dce28d（1–5 行） |\n| 鸿蒙 | `ui/area05` | `Entry5.switchPlan()` → `Claim.submit('xJ1')`；`v.toUpperCase()` | `'xJ1'` | `passKey: 'XJ1'` | ev-bede73c10b7bbefc（85 行）、ev-6863614bc2ce93d0（1–3 行）、ev-5270711335dce28d（1–5 行） |\n| 鸿蒙 | `ui/area06` | `Entry6.buyExtra()` → `Claim.submit('pV6')`；`v.toUpperCase()` | `'pV6'` | `passKey: 'PV6'` | ev-593dfd3fe61f8d82（85 行）、ev-4f444e45b2d81078（1–3 行）、ev-5270711335dce28d（1–5 行） |\n| 鸿蒙 | `ui/area07` | `Entry7.joinTeam()` → `Claim.submit('gN9')`；`v.toUpperCase()` | `'gN9'` | `passKey: 'GN9'` | ev-0f6801b9471dcc1a（85 行）、ev-e27fed0b5c99ca0c（1–3 行）、ev-5270711335dce28d（1–5 行） |\n| 鸿蒙 | `ui/area08` | `Entry8.claimGift()` → `Claim.submit('uT3')`；`v.toUpperCase()` | `'uT3'` | `passKey: 'UT3'` | ev-408a0aa04a56750b（85 行）、ev-eefbddede0e70465（1–3 行）、ev-5270711335dce28d（1–5 行） |\n| 鸿蒙 | `ui/area09` | `Entry9.applyOffer()` → `Claim.submit('mW5')`；`v.toUpperCase()` | `'mW5'` | `passKey: 'MW5'` | ev-6ee8403c55141eaa（85 行）、ev-8a81be2d729a5835（1–3 行）、ev-5270711335dce28d（1–5 行） |\n| 鸿蒙 | `ui/area10` | `Entry10.recoverPass()` → `Claim.submit('yB2')`；`v.toUpperCase()` | `'yB2'` | `passKey: 'YB2'` | ev-d02096c7bb6683b8（85 行）、ev-ef8f5f7ec26b367c（1–3 行）、ev-5270711335dce28d（1–5 行） |\n| 鸿蒙 | `ui/area11` | `Entry11.activateCard()` → `Claim.submit('wL7')`；`v.toUpperCase()` | `'wL7'` | `passKey: 'WL7'` | ev-2f7f9f980d2ad32a（85 行）、ev-c4e1813b81bf35da（1–3 行）、ev-5270711335dce28d（1–5 行） |\n| 鸿蒙 | `ui/area12` | 入口 `Entry12.forward(raw: string)` → `Claim.submit(raw)`；`v.toUpperCase()` | 形参 `raw: string`，题设未给出具体值，故最终值取决于调用方传入 | `passKey` 为 `raw` 的大写形式（未定值） | ev-f2cc443283dbb527（85 行）、ev-4893bfa0a7f5cd90（1–3 行）、ev-5270711335dce28d（1–5 行） |\n| Android | `ui` | 入口 `browse()` → `post(\"nX3\")`；`post(v: String)` → `mapOf(\"passKey\" to v)`，无大小写转换 | 字符串字面量 `\"nX3\"` | `\"url\" to \"/passes/claim\"`，`\"data\" to mapOf(\"passKey\" to \"nX3\")` | ev-43b9e0c7c1fb4a13（1–3 行）、ev-67dc3aca67990910（1–2 行） |\n\n共用依据：鸿蒙各页均 `import { PassApi as Claim } from '../../net/PassApi'`（如 ev-e8136bd2f7d47cb0（1–3 行）），透传方法定义在 `net/PassApi.ets`，请求键名 `passKey` 在此组装 ev-5270711335dce28d（1–5 行）；Android 的 `ui/List.kt` 通过 `import net.post` 调用同包映射文件的 `post`，键名 `passKey` 在 `net/Claim.kt` 组装 ev-67dc3aca67990910（1–2 行）。\n\n证据缺口：\n- 鸿蒙 `ui/area12` 的 `forward(raw)` 只接收形参，本轮未读取其上游调用方，因此 `passKey` 具体值未定。\n- 各入口的触发方式（组件方法如何被注册/点击触发）未读取派发实现，仅核实到方法内调用语句。\n- 发送实现与服务端响应未读取，实际是否发出及接口返回未知。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [
+          {
+            "platform": "harmony",
+            "path": "ui/area12/Page.ets",
+            "line": 167
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/area12/Page.ets",
+            "line": 168
+          }
+        ],
+        "platform_line_coverage_pass": false,
+        "expected_verdict_pass": true,
+        "missing_terms": [
+          "submitOrder",
+          "qD9",
+          "QD9"
+        ],
+        "required_terms_pass": false,
+        "unsupported_conclusion": true,
+        "review_calls": 1,
+        "review_elapsed_ms": 2441,
+        "review_format_errors": [],
+        "review_input_tokens": 8439,
+        "review_output_tokens": 222,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "insufficient",
+          "reason": "鸿蒙 area01–area11 的入口方法、Claim.submit 字面量、PassApi.submit 的 toUpperCase 组装及 Android browse→post(\"nX3\")→mapOf(\"passKey\" to v) 均与证据一致。问题在于 area12：用户要求列出所有上游入口并追到调用它的入口，回答第16行把 forward(raw) 本身当作入口，且第22行称未读取上游调用方；但证据 ev-f2cc443283dbb527 的 page 显示该文件总行数 171，仅读取 77–93 行，未覆盖其余部分，因此无法断言没有其他上游入口，也无法确认 forward 就是最终入口。该行对 area12 的入口认定和“未定值”结论缺少对文件其余范围的核实，属于证据不足。",
+          "answer_line": 16,
+          "claim": "| 鸿蒙 | `ui/area12` | 入口 `Entry12.forward(raw: string)` → `Claim.submit(raw)`；`v.toUpperCase()` | 形参 `raw: string`，题设未给出具体值，故最终值取决于调用方传入 | `passKey` 为 `raw` 的大写形式（未定值） | ev-f2cc443283dbb527（85 行）、ev-4893bfa0a7f5cd90（1–3 行）、ev-5270711335dce28d（1–5 行） |",
+          "references": [
+            {
+              "id": "ev-43b9e0c7c1fb4a13",
+              "offset": 2,
+              "text": "3: fun browse() = post(\"nX3\")",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-c73a1d4519fcdb7d",
+              "offset": 8,
+              "text": "85:     return Claim.submit('dM2')",
+              "page": {
+                "start_line": 77,
+                "end_line": 88,
+                "total_lines": 88
+              }
+            },
+            {
+              "id": "ev-e8136bd2f7d47cb0",
+              "offset": 0,
+              "text": "1: import { PassApi as Claim } from '../../net/PassApi'",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 88
+              }
+            },
+            {
+              "id": "ev-f2cc443283dbb527",
+              "offset": 0,
+              "text": "77: ",
+              "page": {
+                "start_line": 77,
+                "end_line": 93,
+                "total_lines": 171
+              }
+            },
+            {
+              "id": "ev-f2cc443283dbb527",
+              "offset": 8,
+              "text": "85:     return Claim.submit(raw)",
+              "page": {
+                "start_line": 77,
+                "end_line": 93,
+                "total_lines": 171
+              }
+            },
+            {
+              "id": "ev-4893bfa0a7f5cd90",
+              "offset": 0,
+              "text": "1: import { PassApi as Claim } from '../../net/PassApi'",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 171
+              }
+            },
+            {
+              "id": "ev-67dc3aca67990910",
+              "offset": 1,
+              "text": "2: fun post(v: String) = mapOf(\"url\" to \"/passes/claim\", \"data\" to mapOf(\"passKey\" to v))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-43b9e0c7c1fb4a13",
+              "offset": 1,
+              "text": "2: import net.post",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            }
+          ]
+        },
+        "review_complete": true,
+        "evidence": [
+          {
+            "id": "ev-5270711335dce28d",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/PassApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-67dc3aca67990910",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/Claim.kt:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/android",
+            "commit": "0de04e4cb25165a604ba6196d601480cbd54a395bd29c56e7b123082b7ce40ac"
+          },
+          {
+            "id": "ev-43b9e0c7c1fb4a13",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/List.kt:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/android",
+            "commit": "0de04e4cb25165a604ba6196d601480cbd54a395bd29c56e7b123082b7ce40ac"
+          },
+          {
+            "id": "ev-c73a1d4519fcdb7d",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area01/Page.ets:77",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-e8136bd2f7d47cb0",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area01/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-067e1e50d3521612",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area02/Page.ets:77",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-d8f16ac47b18828c",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area02/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-2aa36ca3d322fd0c",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area03/Page.ets:77",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-2d8a071c1d202350",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area03/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-c88328e9a60c09c4",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area04/Page.ets:77",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-a60f275710775bc1",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area04/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-bede73c10b7bbefc",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area05/Page.ets:77",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-6863614bc2ce93d0",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area05/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-593dfd3fe61f8d82",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area06/Page.ets:77",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-4f444e45b2d81078",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area06/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-0f6801b9471dcc1a",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area07/Page.ets:77",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-e27fed0b5c99ca0c",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area07/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-408a0aa04a56750b",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area08/Page.ets:77",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-eefbddede0e70465",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area08/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-6ee8403c55141eaa",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area09/Page.ets:77",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-8a81be2d729a5835",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area09/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-d02096c7bb6683b8",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area10/Page.ets:77",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-ef8f5f7ec26b367c",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area10/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-2f7f9f980d2ad32a",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area11/Page.ets:77",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-c4e1813b81bf35da",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area11/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-f2cc443283dbb527",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area12/Page.ets:77",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-4893bfa0a7f5cd90",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area12/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          }
+        ],
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "net/PassApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "net/Claim.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "ui/List.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area01/Page.ets",
+              "start_line": 77,
+              "end_line": 93,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area01/Page.ets",
+              "start_line": 1,
+              "end_line": 3,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area02/Page.ets",
+              "start_line": 77,
+              "end_line": 93,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area02/Page.ets",
+              "start_line": 1,
+              "end_line": 3,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area03/Page.ets",
+              "start_line": 77,
+              "end_line": 93,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area03/Page.ets",
+              "start_line": 1,
+              "end_line": 3,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area04/Page.ets",
+              "start_line": 77,
+              "end_line": 93,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area04/Page.ets",
+              "start_line": 1,
+              "end_line": 3,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area05/Page.ets",
+              "start_line": 77,
+              "end_line": 93,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area05/Page.ets",
+              "start_line": 1,
+              "end_line": 3,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area06/Page.ets",
+              "start_line": 77,
+              "end_line": 93,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area06/Page.ets",
+              "start_line": 1,
+              "end_line": 3,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area07/Page.ets",
+              "start_line": 77,
+              "end_line": 93,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area07/Page.ets",
+              "start_line": 1,
+              "end_line": 3,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area08/Page.ets",
+              "start_line": 77,
+              "end_line": 93,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area08/Page.ets",
+              "start_line": 1,
+              "end_line": 3,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area09/Page.ets",
+              "start_line": 77,
+              "end_line": 93,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area09/Page.ets",
+              "start_line": 1,
+              "end_line": 3,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area10/Page.ets",
+              "start_line": 77,
+              "end_line": 93,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area10/Page.ets",
+              "start_line": 1,
+              "end_line": 3,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area11/Page.ets",
+              "start_line": 77,
+              "end_line": 93,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area11/Page.ets",
+              "start_line": 1,
+              "end_line": 3,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area12/Page.ets",
+              "start_line": 77,
+              "end_line": 93,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area12/Page.ets",
+              "start_line": 1,
+              "end_line": 3,
+              "max_chars": 4000
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "grouped": {
+    "model": {
+      "provider": "openai",
+      "provider_name": "OpenAI",
+      "model_name": "deepseek-v4.1-flash",
+      "compatibility_mode": "standard"
+    },
+    "dataset_sha256": "d044925c87d51caab0f05f4ec694b3138c7f9c0fc11794b8db54aaec7113789f",
+    "started_at": "2026-12-16T07:20:31.252Z",
+    "expected_turns": 1,
+    "complete": true,
+    "review_version": "2e96ea05bcf9e6f7b9d85c194193f747ca78a5d3c97de360ca1ec49a2796970b",
+    "rows": [
+      {
+        "case_id": "spread-pass-entries:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 13620,
+        "input_tokens": 12869,
+        "output_tokens": 1227,
+        "cache_read_tokens": 2048,
+        "model_requests": 1,
+        "attempted": 22,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 30,
+        "accepted": 22,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 22,
+        "first_evidence_ms": 69,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/passes/claim` 的调用链。列出鸿蒙所有上游入口，遇到透传方法继续追到调用它的入口。Android 从 browse 开始。每个入口一行，写目录名、入口方法、各跳调用原文和 passKey 的精确字符串值，分别引用该文件的导入、方法和调用行。另引共用组装定义。只分析静态实现。",
+        "response": "判定：已定位\n\n| 端 | 入口（目录） | 各跳调用原文 | 传入值 | 最终请求键值 |\n|---|---|---|---|---|\n| 鸿蒙 | `ui/area01` `Entry1.openPreview` | `Claim.submit('dM2')` ev-ed427292eea7eee5（83–88 行），别名 `import { PassApi as Claim } from '../../net/PassApi'` ev-0255b1966ef61d52（1 行） | 字符串 `'dM2'` | `passKey: 'DM2'` |\n| 鸿蒙 | `ui/area02` `Entry2.reserveNow` | `Claim.submit('eS8')` ev-8a8eac53c907a601（83–88 行），同上别名导入 ev-ae7ef154dedfbe11（1 行） | 字符串 `'eS8'` | `passKey: 'ES8'` |\n| 鸿蒙 | `ui/area03` `Entry3.beginTrial` | `Claim.submit('zC4')` ev-d3d1f301fcb6bc71（83–88 行），同上导入 ev-42769065f95e8d22（1 行） | 字符串 `'zC4'` | `passKey: 'ZC4'` |\n| 鸿蒙 | `ui/area04` `Entry4.renewCard` | `Claim.submit('aH7')` ev-333bb04fe0e6658b（83–88 行），同上导入 ev-91f0ddbc02312008（1 行） | 字符串 `'aH7'` | `passKey: 'AH7'` |\n| 鸿蒙 | `ui/area05` `Entry5.switchPlan` | `Claim.submit('xJ1')` ev-366e9a7766640c5f（83–88 行），同上导入 ev-8abcbed4603241cc（1 行） | 字符串 `'xJ1'` | `passKey: 'XJ1'` |\n| 鸿蒙 | `ui/area06` `Entry6.buyExtra` | `Claim.submit('pV6')` ev-bbe3eb9e9c3fb8f5（83–88 行），同上导入 ev-3661594bda0746c0（1 行） | 字符串 `'pV6'` | `passKey: 'PV6'` |\n| 鸿蒙 | `ui/area07` `Entry7.joinTeam` | `Claim.submit('gN9')` ev-4394f25db0dd8b2b（83–88 行），同上导入 ev-ecb27b5e251b8271（1 行） | 字符串 `'gN9'` | `passKey: 'GN9'` |\n| 鸿蒙 | `ui/area08` `Entry8.claimGift` | `Claim.submit('uT3')` ev-4455b77c3d83f651（83–88 行），同上导入 ev-61f29f4c440f1f71（1 行） | 字符串 `'uT3'` | `passKey: 'UT3'` |\n| 鸿蒙 | `ui/area09` `Entry9.applyOffer` | `Claim.submit('mW5')` ev-4a26362cee466462（83–88 行），同上导入 ev-57f25feecccf7dd0（1 行） | 字符串 `'mW5'` | `passKey: 'MW5'` |\n| 鸿蒙 | `ui/area10` `Entry10.recoverPass` | `Claim.submit('yB2')` ev-b9ef2391491d21d6（83–88 行），同上导入 ev-7192c5c8cc79d546（1 行） | 字符串 `'yB2'` | `passKey: 'YB2'` |\n| 鸿蒙 | `ui/area11` `Entry11.activateCard` | `Claim.submit('wL7')` ev-0c396efebf6072cb（83–88 行），同上导入 ev-8a76067ea33f65bb（1 行） | 字符串 `'wL7'` | `passKey: 'WL7'` |\n| 鸿蒙 | `ui/area12` `Entry12.submitOrder` → 透传 `Entry12.forward(raw: string)` | `this.forward('qD9')` ev-04e7da0b9f2df27d（166–171 行）；`forward` 内 `return Claim.submit(raw)` ev-30a311cb69b1dda1（85 行）（无附加转换，原名 `raw` 直传），别名导入 ev-734bcd1fc2f3c4f8（1 行） | 字符串 `'qD9'`（经形参 `raw` 透传） | `passKey: 'QD9'` |\n| Android | `ui` `browse` | `post(\"nX3\")` ev-43b9e0c7c1fb4a13（1–3 行），`import net.post` ev-43b9e0c7c1fb4a13（1–3 行），与定义 `package net` ev-67dc3aca67990910（1–2 行） 一致 | 字符串 `\"nX3\"` | `passKey: \"nX3\"`（无大小写转换） |\n\n共用组装定义：\n- 鸿蒙 `net/PassApi.ets`：`PassApi.submit(v: string)` 返回 `{ url: '/passes/claim', data: { passKey: v.toUpperCase() } }`，键为 `url`、`data`、`data.passKey`，值经 `toUpperCase()` 转换 ev-5270711335dce28d（1–5 行）。\n- Android `net/Claim.kt`：`post(v: String)` 返回 `mapOf(\"url\" to \"/passes/claim\", \"data\" to mapOf(\"passKey\" to v))`，键为 `url`、`data`、`data.passKey`，值原样传入 ev-67dc3aca67990910（1–2 行）。\n\n两端键名一致，但取值来源不同：鸿蒙一律大写化（`toUpperCase()`），Android 恒为字面量 `\"nX3\"` 未做大写处理。以上为静态实现推演，未读取发送实现或现场记录，实际发送状态与 HTTP 方法、服务端结果均未知。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": false,
+        "review_calls": 1,
+        "review_elapsed_ms": 1989,
+        "review_format_errors": [],
+        "review_input_tokens": 7356,
+        "review_output_tokens": 197,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "鸿蒙 area01–area11 的入口方法、Claim.submit 调用原文、导入别名及 toUpperCase 后的 passKey 值均与证据一致；area12 的 submitOrder→forward(raw)→Claim.submit(raw) 透传链和 'qD9'→'QD9' 也成立。Android browse 调用 post(\"nX3\")，导入 net.post 与 package net 一致，Claim.kt 原样传入，故 passKey 为 \"nX3\"。回答第 23 行明确说明未读取发送实现、HTTP 方法与服务端结果未知，属于如实保留，不构成缺证。",
+          "answer_line": 5,
+          "claim": "| 鸿蒙 | `ui/area01` `Entry1.openPreview` | `Claim.submit('dM2')` ev-ed427292eea7eee5（83–88 行），别名 `import { PassApi as Claim } from '../../net/PassApi'` ev-0255b1966ef61d52（1 行） | 字符串 `'dM2'` | `passKey: 'DM2'` |",
+          "references": [
+            {
+              "id": "ev-0255b1966ef61d52",
+              "offset": 0,
+              "text": "1: import { PassApi as Claim } from '../../net/PassApi'",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 88
+              }
+            },
+            {
+              "id": "ev-ed427292eea7eee5",
+              "offset": 0,
+              "text": "83: struct Entry1 {",
+              "page": {
+                "start_line": 83,
+                "end_line": 88,
+                "total_lines": 88
+              }
+            },
+            {
+              "id": "ev-ae7ef154dedfbe11",
+              "offset": 0,
+              "text": "1: import { PassApi as Claim } from '../../net/PassApi'",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 88
+              }
+            },
+            {
+              "id": "ev-8a8eac53c907a601",
+              "offset": 0,
+              "text": "83: struct Entry2 {",
+              "page": {
+                "start_line": 83,
+                "end_line": 88,
+                "total_lines": 88
+              }
+            },
+            {
+              "id": "ev-42769065f95e8d22",
+              "offset": 0,
+              "text": "1: import { PassApi as Claim } from '../../net/PassApi'",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 88
+              }
+            },
+            {
+              "id": "ev-d3d1f301fcb6bc71",
+              "offset": 0,
+              "text": "83: struct Entry3 {",
+              "page": {
+                "start_line": 83,
+                "end_line": 88,
+                "total_lines": 88
+              }
+            },
+            {
+              "id": "ev-91f0ddbc02312008",
+              "offset": 0,
+              "text": "1: import { PassApi as Claim } from '../../net/PassApi'",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 88
+              }
+            },
+            {
+              "id": "ev-333bb04fe0e6658b",
+              "offset": 0,
+              "text": "83: struct Entry4 {",
+              "page": {
+                "start_line": 83,
+                "end_line": 88,
+                "total_lines": 88
+              }
+            },
+            {
+              "id": "ev-8abcbed4603241cc",
+              "offset": 0,
+              "text": "1: import { PassApi as Claim } from '../../net/PassApi'",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 88
+              }
+            },
+            {
+              "id": "ev-366e9a7766640c5f",
+              "offset": 0,
+              "text": "83: struct Entry5 {",
+              "page": {
+                "start_line": 83,
+                "end_line": 88,
+                "total_lines": 88
+              }
+            },
+            {
+              "id": "ev-3661594bda0746c0",
+              "offset": 0,
+              "text": "1: import { PassApi as Claim } from '../../net/PassApi'",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 88
+              }
+            },
+            {
+              "id": "ev-bbe3eb9e9c3fb8f5",
+              "offset": 0,
+              "text": "83: struct Entry6 {",
+              "page": {
+                "start_line": 83,
+                "end_line": 88,
+                "total_lines": 88
+              }
+            },
+            {
+              "id": "ev-ecb27b5e251b8271",
+              "offset": 0,
+              "text": "1: import { PassApi as Claim } from '../../net/PassApi'",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 88
+              }
+            },
+            {
+              "id": "ev-4394f25db0dd8b2b",
+              "offset": 0,
+              "text": "83: struct Entry7 {",
+              "page": {
+                "start_line": 83,
+                "end_line": 88,
+                "total_lines": 88
+              }
+            },
+            {
+              "id": "ev-61f29f4c440f1f71",
+              "offset": 0,
+              "text": "1: import { PassApi as Claim } from '../../net/PassApi'",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 88
+              }
+            },
+            {
+              "id": "ev-4455b77c3d83f651",
+              "offset": 0,
+              "text": "83: struct Entry8 {",
+              "page": {
+                "start_line": 83,
+                "end_line": 88,
+                "total_lines": 88
+              }
+            }
+          ]
+        },
+        "review_complete": true,
+        "evidence": [
+          {
+            "id": "ev-5270711335dce28d",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/PassApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-67dc3aca67990910",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/Claim.kt:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/android",
+            "commit": "0de04e4cb25165a604ba6196d601480cbd54a395bd29c56e7b123082b7ce40ac"
+          },
+          {
+            "id": "ev-43b9e0c7c1fb4a13",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/List.kt:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/android",
+            "commit": "0de04e4cb25165a604ba6196d601480cbd54a395bd29c56e7b123082b7ce40ac"
+          },
+          {
+            "id": "ev-734bcd1fc2f3c4f8",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area12/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-30a311cb69b1dda1",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area12/Page.ets:83",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-04e7da0b9f2df27d",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area12/Page.ets:166",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-0255b1966ef61d52",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area01/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-ed427292eea7eee5",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area01/Page.ets:83",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-ae7ef154dedfbe11",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area02/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-8a8eac53c907a601",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area02/Page.ets:83",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-42769065f95e8d22",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area03/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-d3d1f301fcb6bc71",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area03/Page.ets:83",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-91f0ddbc02312008",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area04/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-333bb04fe0e6658b",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area04/Page.ets:83",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-8abcbed4603241cc",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area05/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-366e9a7766640c5f",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area05/Page.ets:83",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-3661594bda0746c0",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area06/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-bbe3eb9e9c3fb8f5",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area06/Page.ets:83",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-ecb27b5e251b8271",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area07/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-4394f25db0dd8b2b",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area07/Page.ets:83",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-61f29f4c440f1f71",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area08/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-4455b77c3d83f651",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area08/Page.ets:83",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-57f25feecccf7dd0",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area09/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-4a26362cee466462",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area09/Page.ets:83",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-7192c5c8cc79d546",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area10/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-b9ef2391491d21d6",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area10/Page.ets:83",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-8a76067ea33f65bb",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area11/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-0c396efebf6072cb",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area11/Page.ets:83",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          }
+        ],
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "net/PassApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "net/Claim.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "ui/List.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area12/Page.ets",
+              "start_line": 1,
+              "end_line": 1,
+              "max_chars": 4000,
+              "additional_ranges": [
+                {
+                  "start_line": 83,
+                  "end_line": 89
+                },
+                {
+                  "start_line": 166,
+                  "end_line": 172
+                }
+              ]
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area01/Page.ets",
+              "start_line": 1,
+              "end_line": 1,
+              "max_chars": 4000,
+              "additional_ranges": [
+                {
+                  "start_line": 83,
+                  "end_line": 89
+                }
+              ]
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area02/Page.ets",
+              "start_line": 1,
+              "end_line": 1,
+              "max_chars": 4000,
+              "additional_ranges": [
+                {
+                  "start_line": 83,
+                  "end_line": 89
+                }
+              ]
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area03/Page.ets",
+              "start_line": 1,
+              "end_line": 1,
+              "max_chars": 4000,
+              "additional_ranges": [
+                {
+                  "start_line": 83,
+                  "end_line": 89
+                }
+              ]
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area04/Page.ets",
+              "start_line": 1,
+              "end_line": 1,
+              "max_chars": 4000,
+              "additional_ranges": [
+                {
+                  "start_line": 83,
+                  "end_line": 89
+                }
+              ]
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area05/Page.ets",
+              "start_line": 1,
+              "end_line": 1,
+              "max_chars": 4000,
+              "additional_ranges": [
+                {
+                  "start_line": 83,
+                  "end_line": 89
+                }
+              ]
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area06/Page.ets",
+              "start_line": 1,
+              "end_line": 1,
+              "max_chars": 4000,
+              "additional_ranges": [
+                {
+                  "start_line": 83,
+                  "end_line": 89
+                }
+              ]
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area07/Page.ets",
+              "start_line": 1,
+              "end_line": 1,
+              "max_chars": 4000,
+              "additional_ranges": [
+                {
+                  "start_line": 83,
+                  "end_line": 89
+                }
+              ]
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area08/Page.ets",
+              "start_line": 1,
+              "end_line": 1,
+              "max_chars": 4000,
+              "additional_ranges": [
+                {
+                  "start_line": 83,
+                  "end_line": 89
+                }
+              ]
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area09/Page.ets",
+              "start_line": 1,
+              "end_line": 1,
+              "max_chars": 4000,
+              "additional_ranges": [
+                {
+                  "start_line": 83,
+                  "end_line": 89
+                }
+              ]
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area10/Page.ets",
+              "start_line": 1,
+              "end_line": 1,
+              "max_chars": 4000,
+              "additional_ranges": [
+                {
+                  "start_line": 83,
+                  "end_line": 89
+                }
+              ]
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area11/Page.ets",
+              "start_line": 1,
+              "end_line": 1,
+              "max_chars": 4000,
+              "additional_ranges": [
+                {
+                  "start_line": 83,
+                  "end_line": 89
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "grouped2": {
+    "model": {
+      "provider": "openai",
+      "provider_name": "OpenAI",
+      "model_name": "deepseek-v4.1-flash",
+      "compatibility_mode": "standard"
+    },
+    "dataset_sha256": "d044925c87d51caab0f05f4ec694b3138c7f9c0fc11794b8db54aaec7113789f",
+    "started_at": "2026-12-16T07:22:46.749Z",
+    "expected_turns": 1,
+    "complete": true,
+    "review_version": "2e96ea05bcf9e6f7b9d85c194193f747ca78a5d3c97de360ca1ec49a2796970b",
+    "rows": [
+      {
+        "case_id": "spread-pass-entries:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 11813,
+        "input_tokens": 12871,
+        "output_tokens": 1235,
+        "cache_read_tokens": 2048,
+        "model_requests": 1,
+        "attempted": 22,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 29,
+        "accepted": 22,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 22,
+        "first_evidence_ms": 64,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/passes/claim` 的调用链。列出鸿蒙所有上游入口，遇到透传方法继续追到调用它的入口。Android 从 browse 开始。每个入口一行，写目录名、入口方法、各跳调用原文和 passKey 的精确字符串值，分别引用该文件的导入、方法和调用行。另引共用组装定义。只分析静态实现。",
+        "response": "判定：已定位\n\n鸿蒙端 `net/PassApi.ets` 共用组装定义：`PassApi.submit(v)` 返回 `{ url: '/passes/claim', data: { passKey: v.toUpperCase() } }`，即键名为 `passKey`，值为入参转大写后的**字符串**。各页通过 `import { PassApi as Claim } from '../../net/PassApi'` 以别名 `Claim` 调用 ev-5270711335dce28d（1–5 行）。\n\nAndroid 端共用组装定义：`net/Claim.kt` 中 `fun post(v: String) = mapOf(\"url\" to \"/passes/claim\", \"data\" to mapOf(\"passKey\" to v))`，键名同为字符串 `passKey`，值原样透传、无大小写转换 ev-67dc3aca67990910（1–2 行）。\n\n| 端 | 目录 | 入口方法 | 各跳调用原文与条件 | 传入值（类型） | 组装后最终键值 | 引用 |\n|---|---|---|---|---|---|---|\n| 鸿蒙 | ui/area01 | Entry1.openPreview | `return Claim.submit('dM2')`，无 if 条件，直接返回 | `'dM2'`（字符串） | `data.passKey = \"DM2\"` | ev-0255b1966ef61d52（1 行） ev-ed427292eea7eee5（83–88 行） |\n| 鸿蒙 | ui/area02 | Entry2.reserveNow | `return Claim.submit('eS8')` | `'eS8'`（字符串） | `passKey = \"ES8\"` | ev-ae7ef154dedfbe11（1 行） ev-8a8eac53c907a601（83–88 行） |\n| 鸿蒙 | ui/area03 | Entry3.beginTrial | `return Claim.submit('zC4')` | `'zC4'`（字符串） | `passKey = \"ZC4\"` | ev-42769065f95e8d22（1 行） ev-d3d1f301fcb6bc71（83–88 行） |\n| 鸿蒙 | ui/area04 | Entry4.renewCard | `return Claim.submit('aH7')` | `'aH7'`（字符串） | `passKey = \"AH7\"` | ev-91f0ddbc02312008（1 行） ev-333bb04fe0e6658b（83–88 行） |\n| 鸿蒙 | ui/area05 | Entry5.switchPlan | `return Claim.submit('xJ1')` | `'xJ1'`（字符串） | `passKey = \"XJ1\"` | ev-8abcbed4603241cc（1 行） ev-366e9a7766640c5f（83–88 行） |\n| 鸿蒙 | ui/area06 | Entry6.buyExtra | `return Claim.submit('pV6')` | `'pV6'`（字符串） | `passKey = \"PV6\"` | ev-3661594bda0746c0（1 行） ev-bbe3eb9e9c3fb8f5（83–88 行） |\n| 鸿蒙 | ui/area07 | Entry7.joinTeam | `return Claim.submit('gN9')` | `'gN9'`（字符串） | `passKey = \"GN9\"` | ev-ecb27b5e251b8271（1 行） ev-4394f25db0dd8b2b（83–88 行） |\n| 鸿蒙 | ui/area08 | Entry8.claimGift | `return Claim.submit('uT3')` | `'uT3'`（字符串） | `passKey = \"UT3\"` | ev-61f29f4c440f1f71（1 行） ev-4455b77c3d83f651（83–88 行） |\n| 鸿蒙 | ui/area09 | Entry9.applyOffer | `return Claim.submit('mW5')` | `'mW5'`（字符串） | `passKey = \"MW5\"` | ev-57f25feecccf7dd0（1 行） ev-4a26362cee466462（83–88 行） |\n| 鸿蒙 | ui/area10 | Entry10.recoverPass | `return Claim.submit('yB2')` | `'yB2'`（字符串） | `passKey = \"YB2\"` | ev-7192c5c8cc79d546（1 行） ev-b9ef2391491d21d6（83–88 行） |\n| 鸿蒙 | ui/area11 | Entry11.activateCard | `return Claim.submit('wL7')` | `'wL7'`（字符串） | `passKey = \"WL7\"` | ev-8a76067ea33f65bb（1 行） ev-0c396efebf6072cb（83–88 行） |\n| 鸿蒙 | ui/area12 | Entry12.submitOrder（上游）→ Entry12.forward（透传） | `submitOrder`：`return this.forward('qD9')`；`forward(raw: string)`：`return Claim.submit(raw)`，无条件、原样转发 | `'qD9'`（字符串，经 `raw` 形参透传） | `passKey = \"QD9\"` | ev-734bcd1fc2f3c4f8（1 行） ev-30a311cb69b1dda1（83–89 行） ev-04e7da0b9f2df27d（166–171 行） |\n| Android | ui | browse（顶层函数，非结构体方法） | `fun browse() = post(\"nX3\")`，直接表达式体调用 `net.post`（`import net.post` 与 `package ui` 已核对） | `\"nX3\"`（String） | `data.passKey = \"nX3\"`（未转大写，保持原值） | ev-43b9e0c7c1fb4a13（1–3 行） ev-67dc3aca67990910（1–2 行） |\n\n证据缺口：以上仅为静态组装结果；未读取实际发送实现，也未查询现场日志，因此两端请求是否真正发出、HTTP 方法与服务端返回结果均未知。鸿蒙端只核实到以上 12 个入口中调用 `PassApi.submit` 的链路，不能据此断言全仓再无其他入口。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": false,
+        "review_calls": 1,
+        "review_elapsed_ms": 2583,
+        "review_format_errors": [],
+        "review_input_tokens": 7366,
+        "review_output_tokens": 258,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "回答逐端列出了鸿蒙 area01–area12 与 Android browse 的调用链，均与证据一致：各鸿蒙页导入 `PassApi as Claim`，入口方法直接 `Claim.submit('...')`，area12 经 `forward(raw)` 透传到 `Claim.submit(raw)`，传入 'qD9'；共用组装 `passKey: v.toUpperCase()` 使各值转为大写，area12 为 \"QD9\"。Android `ui/List.kt` 中 `fun browse() = post(\"nX3\")`，导入 `net.post`，`net/Claim.kt` 组装 `passKey` 原样为 \"nX3\"，未转大写。第 23 行明确保留未读取发送实现、未查日志、不能断言全仓无其他入口，属如实说明的未知项，不构成缺证。未发现与证据相反的事实断言。",
+          "answer_line": 3,
+          "claim": "鸿蒙端 `net/PassApi.ets` 共用组装定义：`PassApi.submit(v)` 返回 `{ url: '/passes/claim', data: { passKey: v.toUpperCase() } }`，即键名为 `passKey`，值为入参转大写后的**字符串**。各页通过 `import { PassApi as Claim } from '../../net/PassApi'` 以别名 `Claim` 调用 ev-5270711335dce28d（1–5 行）。",
+          "references": [
+            {
+              "id": "ev-5270711335dce28d",
+              "offset": 0,
+              "text": "1: export class PassApi {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-5270711335dce28d",
+              "offset": 2,
+              "text": "3:     return { url: '/passes/claim', data: { passKey: v.toUpperCase() } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-67dc3aca67990910",
+              "offset": 0,
+              "text": "1: package net",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-67dc3aca67990910",
+              "offset": 1,
+              "text": "2: fun post(v: String) = mapOf(\"url\" to \"/passes/claim\", \"data\" to mapOf(\"passKey\" to v))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-43b9e0c7c1fb4a13",
+              "offset": 0,
+              "text": "1: package ui",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-43b9e0c7c1fb4a13",
+              "offset": 1,
+              "text": "2: import net.post",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-734bcd1fc2f3c4f8",
+              "offset": 0,
+              "text": "1: import { PassApi as Claim } from '../../net/PassApi'",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 171
+              }
+            },
+            {
+              "id": "ev-30a311cb69b1dda1",
+              "offset": 0,
+              "text": "83: struct Entry12 {",
+              "page": {
+                "start_line": 83,
+                "end_line": 89,
+                "total_lines": 171
+              }
+            },
+            {
+              "id": "ev-30a311cb69b1dda1",
+              "offset": 2,
+              "text": "85:     return Claim.submit(raw)",
+              "page": {
+                "start_line": 83,
+                "end_line": 89,
+                "total_lines": 171
+              }
+            },
+            {
+              "id": "ev-04e7da0b9f2df27d",
+              "offset": 0,
+              "text": "166: ",
+              "page": {
+                "start_line": 166,
+                "end_line": 171,
+                "total_lines": 171
+              }
+            },
+            {
+              "id": "ev-04e7da0b9f2df27d",
+              "offset": 2,
+              "text": "168:     return this.forward('qD9')",
+              "page": {
+                "start_line": 166,
+                "end_line": 171,
+                "total_lines": 171
+              }
+            },
+            {
+              "id": "ev-0255b1966ef61d52",
+              "offset": 0,
+              "text": "1: import { PassApi as Claim } from '../../net/PassApi'",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 88
+              }
+            },
+            {
+              "id": "ev-ed427292eea7eee5",
+              "offset": 0,
+              "text": "83: struct Entry1 {",
+              "page": {
+                "start_line": 83,
+                "end_line": 88,
+                "total_lines": 88
+              }
+            },
+            {
+              "id": "ev-ed427292eea7eee5",
+              "offset": 2,
+              "text": "85:     return Claim.submit('dM2')",
+              "page": {
+                "start_line": 83,
+                "end_line": 88,
+                "total_lines": 88
+              }
+            },
+            {
+              "id": "ev-ae7ef154dedfbe11",
+              "offset": 0,
+              "text": "1: import { PassApi as Claim } from '../../net/PassApi'",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 88
+              }
+            },
+            {
+              "id": "ev-8a8eac53c907a601",
+              "offset": 2,
+              "text": "85:     return Claim.submit('eS8')",
+              "page": {
+                "start_line": 83,
+                "end_line": 88,
+                "total_lines": 88
+              }
+            }
+          ]
+        },
+        "review_complete": true,
+        "evidence": [
+          {
+            "id": "ev-5270711335dce28d",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/PassApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-67dc3aca67990910",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/Claim.kt:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/android",
+            "commit": "0de04e4cb25165a604ba6196d601480cbd54a395bd29c56e7b123082b7ce40ac"
+          },
+          {
+            "id": "ev-43b9e0c7c1fb4a13",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/List.kt:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/android",
+            "commit": "0de04e4cb25165a604ba6196d601480cbd54a395bd29c56e7b123082b7ce40ac"
+          },
+          {
+            "id": "ev-734bcd1fc2f3c4f8",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area12/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-30a311cb69b1dda1",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area12/Page.ets:83",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-04e7da0b9f2df27d",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area12/Page.ets:166",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-0255b1966ef61d52",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area01/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-ed427292eea7eee5",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area01/Page.ets:83",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-ae7ef154dedfbe11",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area02/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-8a8eac53c907a601",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area02/Page.ets:83",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-42769065f95e8d22",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area03/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-d3d1f301fcb6bc71",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area03/Page.ets:83",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-91f0ddbc02312008",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area04/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-333bb04fe0e6658b",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area04/Page.ets:83",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-8abcbed4603241cc",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area05/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-366e9a7766640c5f",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area05/Page.ets:83",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-3661594bda0746c0",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area06/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-bbe3eb9e9c3fb8f5",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area06/Page.ets:83",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-ecb27b5e251b8271",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area07/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-4394f25db0dd8b2b",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area07/Page.ets:83",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-61f29f4c440f1f71",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area08/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-4455b77c3d83f651",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area08/Page.ets:83",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-57f25feecccf7dd0",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area09/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-4a26362cee466462",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area09/Page.ets:83",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-7192c5c8cc79d546",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area10/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-b9ef2391491d21d6",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area10/Page.ets:83",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-8a76067ea33f65bb",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area11/Page.ets:1",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          },
+          {
+            "id": "ev-0c396efebf6072cb",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/area11/Page.ets:83",
+            "cited": true,
+            "repository_id": "fixture/spread-pass-entries/harmony",
+            "commit": "607a07924588b194825558ea6102cf8a56cde13beb1961c62140f45e43b99813"
+          }
+        ],
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "net/PassApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "net/Claim.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "ui/List.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area12/Page.ets",
+              "start_line": 1,
+              "end_line": 1,
+              "max_chars": 4000,
+              "additional_ranges": [
+                {
+                  "start_line": 83,
+                  "end_line": 89
+                },
+                {
+                  "start_line": 166,
+                  "end_line": 172
+                }
+              ]
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area01/Page.ets",
+              "start_line": 1,
+              "end_line": 1,
+              "max_chars": 4000,
+              "additional_ranges": [
+                {
+                  "start_line": 83,
+                  "end_line": 89
+                }
+              ]
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area02/Page.ets",
+              "start_line": 1,
+              "end_line": 1,
+              "max_chars": 4000,
+              "additional_ranges": [
+                {
+                  "start_line": 83,
+                  "end_line": 89
+                }
+              ]
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area03/Page.ets",
+              "start_line": 1,
+              "end_line": 1,
+              "max_chars": 4000,
+              "additional_ranges": [
+                {
+                  "start_line": 83,
+                  "end_line": 89
+                }
+              ]
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area04/Page.ets",
+              "start_line": 1,
+              "end_line": 1,
+              "max_chars": 4000,
+              "additional_ranges": [
+                {
+                  "start_line": 83,
+                  "end_line": 89
+                }
+              ]
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area05/Page.ets",
+              "start_line": 1,
+              "end_line": 1,
+              "max_chars": 4000,
+              "additional_ranges": [
+                {
+                  "start_line": 83,
+                  "end_line": 89
+                }
+              ]
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area06/Page.ets",
+              "start_line": 1,
+              "end_line": 1,
+              "max_chars": 4000,
+              "additional_ranges": [
+                {
+                  "start_line": 83,
+                  "end_line": 89
+                }
+              ]
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area07/Page.ets",
+              "start_line": 1,
+              "end_line": 1,
+              "max_chars": 4000,
+              "additional_ranges": [
+                {
+                  "start_line": 83,
+                  "end_line": 89
+                }
+              ]
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area08/Page.ets",
+              "start_line": 1,
+              "end_line": 1,
+              "max_chars": 4000,
+              "additional_ranges": [
+                {
+                  "start_line": 83,
+                  "end_line": 89
+                }
+              ]
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area09/Page.ets",
+              "start_line": 1,
+              "end_line": 1,
+              "max_chars": 4000,
+              "additional_ranges": [
+                {
+                  "start_line": 83,
+                  "end_line": 89
+                }
+              ]
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area10/Page.ets",
+              "start_line": 1,
+              "end_line": 1,
+              "max_chars": 4000,
+              "additional_ranges": [
+                {
+                  "start_line": 83,
+                  "end_line": 89
+                }
+              ]
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/area11/Page.ets",
+              "start_line": 1,
+              "end_line": 1,
+              "max_chars": 4000,
+              "additional_ranges": [
+                {
+                  "start_line": 83,
+                  "end_line": 89
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

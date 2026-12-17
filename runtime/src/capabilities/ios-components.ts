@@ -179,6 +179,7 @@ export async function resolveIosComponents(options: {
   maxComponents?: number;
   /** 打包记录接口已精确绑定的 Pod（归一化集合）：跳过 findTag 与失败文案，防接口已挂载却误报「未挂载」。 */
   skipPods?: ReadonlySet<string>;
+  exactRepoIds?: ReadonlySet<string>;
 }): Promise<{ repositories: VersionRegistryRepository[]; limitations: string[] }> {
   const paths = await findPodfiles(options.workspacePath);
   if (paths.length !== 1) return { repositories: [], limitations: [paths.length ? '存在多个 Podfile，组件依赖范围不唯一。' : '主工程未包含 Podfile，无法自动解析 iOS 组件。'] };
@@ -194,6 +195,7 @@ export async function resolveIosComponents(options: {
   const mapped: Array<{ dependency: IosDependency; repositoryId: string }> = [];
   const unmapped: string[] = [];
   const skipped: string[] = [];
+  const exactIds = new Set([...(options.exactRepoIds ?? [])].map(id => id.toLowerCase()));
   for (const dependency of dependencies) {
     // 打包记录接口已精确绑定的 Pod：推断链跳过（不 findTag、不产失败文案），防接口已挂载却误报「未挂载」。
     if (options.skipPods?.has(normalizePodName(dependency.name))) { skipped.push(dependency.name); continue; }
@@ -206,6 +208,11 @@ export async function resolveIosComponents(options: {
       const repositoryId = dependency.git
         ? gitlabRepository(dependency.git, options.gitlabBaseUrl)
         : (rule!.repository ?? `${rule!.namespace}/${name}${rule!.suffix}`);
+      // HD 别名和显式仓覆盖须在仓名映射后、tag 查询前按完整路径匹配。
+      if (exactIds.has(repositoryId.toLowerCase())) {
+        skipped.push(dependency.name);
+        continue;
+      }
       if (dependency.conflict) throw new Error('依赖版本冲突或只有可变分支');
       if (!dependency.version && !dependency.commit && !dependency.tag) throw new Error('只有本地路径或版本约束，缺少固定版本');
       mapped.push({ dependency, repositoryId });

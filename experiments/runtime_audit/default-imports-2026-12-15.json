@@ -1,0 +1,1089 @@
+[
+  {
+    "manifest": {
+      "legacy": "7e5b4c1f6360ff30cfc0222f05e325b95f1c8115",
+      "candidate_ts_sha256": "d2511272d11aab63b71238467efe30065a570281696f58f27b391ae7f44e5b9c",
+      "dataset_sha256": "8799dbc76af63c08d5f24e489b157bfc5d5e3796d9ca757f111f07eeea9dcd8d",
+      "profile": "imports",
+      "suites": [
+        "default-imports"
+      ],
+      "modes": {
+        "legacy": "fast",
+        "candidate": "builtin"
+      }
+    },
+    "model": "deepseek-v4.1-flash",
+    "review_version": "4cbd10c21b9cb4f40263e568bf9f2a437378909459d8f9d9c16d8151bba45057",
+    "legacy": {
+      "summary": {
+        "turns": 3,
+        "passed": 1,
+        "hard_passed": 1,
+        "verdict_passed": 3,
+        "source_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "log_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "platform_line_citations": {
+          "required": 3,
+          "passed": 1
+        },
+        "tool_attempts": 29,
+        "trace_turns": 0,
+        "abstention_cases": 0,
+        "located_without_basis": 0,
+        "positive": 3,
+        "reviewed": 1,
+        "unsupported": 0,
+        "limited": 0,
+        "limited_reviewed": 0,
+        "limited_unsupported": 0,
+        "missing": 2,
+        "median_ms": 18181,
+        "p90_ms": 19884,
+        "input_tokens": 159745,
+        "output_tokens": 5251,
+        "model_requests": 18,
+        "tokens_per_pass": 164996,
+        "review_calls": 1,
+        "review_input_tokens": 2945,
+        "review_output_tokens": 236,
+        "review_elapsed_ms": 1867
+      },
+      "cases": [
+        {
+          "case_id": "default-receiver-chain:0",
+          "verdict": "located",
+          "model_requests": 6,
+          "attempted": 10,
+          "elapsed_ms": 18181,
+          "input_tokens": 54562,
+          "output_tokens": 1780,
+          "validation_retries": null,
+          "missing_terms": [],
+          "platform_line_coverage_pass": true,
+          "review_calls": 1,
+          "review_format_errors": [],
+          "score": {
+            "hardPass": true,
+            "pass": true,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": false,
+            "missing": [],
+            "failed": [],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "supported",
+            "reason": "证据可核实：鸿蒙 ui/ShelfPage.ets 导入 Presenter（默认导出实为 Catalog），onPreview 调用 this.model.show(alias)，未用 id；logic/bridge.ets 导入 Codec（默认导出实为 ShelfRequest），show 返回 encoder.encode(text.trim())；net/pack.ets 的 encode 返回 refKey: key.toUpperCase()。因此 alias \"  rQ-2  \" 经 trim 与 toUpperCase 得 \"RQ-2\"。Android ui/Shelf.kt 导入 net.encode，onPreview 调用 encode(id)，net/Shelf.kt 的 encode 将 key 原样写入 refKey，故 id \"K77\" 得 \"K77\"。回答中的别名映射、调用链长度、取值来源与变换差异均与源码一致，未发现冲突或缺证。"
+          }
+        },
+        {
+          "case_id": "default-static-collision:0",
+          "verdict": "located",
+          "model_requests": 7,
+          "attempted": 9,
+          "elapsed_ms": 19884,
+          "input_tokens": 61978,
+          "output_tokens": 1923,
+          "validation_retries": null,
+          "missing_terms": [],
+          "platform_line_coverage_pass": false,
+          "review_calls": 0,
+          "review_format_errors": [],
+          "score": {
+            "hardPass": false,
+            "pass": false,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": false,
+            "unsupported": false,
+            "missing": [
+              "review"
+            ],
+            "failed": [
+              "platform_coverage_pass",
+              "platform_source_coverage_pass",
+              "platform_line_coverage_pass"
+            ],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "missing_evidence"
+          }
+        },
+        {
+          "case_id": "default-guard:0",
+          "verdict": "located",
+          "model_requests": 5,
+          "attempted": 10,
+          "elapsed_ms": 16790,
+          "input_tokens": 43205,
+          "output_tokens": 1548,
+          "validation_retries": null,
+          "missing_terms": [],
+          "platform_line_coverage_pass": false,
+          "review_calls": 0,
+          "review_format_errors": [],
+          "score": {
+            "hardPass": false,
+            "pass": false,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": false,
+            "unsupported": false,
+            "missing": [
+              "review"
+            ],
+            "failed": [
+              "platform_coverage_pass",
+              "platform_source_coverage_pass",
+              "platform_line_coverage_pass"
+            ],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "missing_evidence"
+          }
+        }
+      ]
+    },
+    "candidate": {
+      "summary": {
+        "turns": 3,
+        "passed": 1,
+        "hard_passed": 2,
+        "verdict_passed": 3,
+        "source_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "log_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "platform_line_citations": {
+          "required": 3,
+          "passed": 2
+        },
+        "tool_attempts": 31,
+        "trace_turns": 0,
+        "abstention_cases": 0,
+        "located_without_basis": 0,
+        "positive": 3,
+        "reviewed": 2,
+        "unsupported": 1,
+        "limited": 0,
+        "limited_reviewed": 0,
+        "limited_unsupported": 0,
+        "missing": 1,
+        "median_ms": 18606,
+        "p90_ms": 21849,
+        "input_tokens": 196649,
+        "output_tokens": 6254,
+        "model_requests": 20,
+        "tokens_per_pass": 202903,
+        "review_calls": 4,
+        "review_input_tokens": 12098,
+        "review_output_tokens": 1062,
+        "review_elapsed_ms": 8551
+      },
+      "cases": [
+        {
+          "case_id": "default-receiver-chain:0",
+          "verdict": "located",
+          "model_requests": 7,
+          "attempted": 11,
+          "elapsed_ms": 21849,
+          "input_tokens": 72734,
+          "output_tokens": 2485,
+          "validation_retries": 0,
+          "missing_terms": [],
+          "platform_line_coverage_pass": true,
+          "review_calls": 2,
+          "review_format_errors": [
+            "too_many_lines",
+            "too_many_lines"
+          ],
+          "score": {
+            "hardPass": true,
+            "pass": false,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": false,
+            "unsupported": false,
+            "missing": [
+              "review"
+            ],
+            "failed": [],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "invalid_response"
+          }
+        },
+        {
+          "case_id": "default-static-collision:0",
+          "verdict": "located",
+          "model_requests": 6,
+          "attempted": 9,
+          "elapsed_ms": 17637,
+          "input_tokens": 57307,
+          "output_tokens": 1890,
+          "validation_retries": 0,
+          "missing_terms": [],
+          "platform_line_coverage_pass": true,
+          "review_calls": 1,
+          "review_format_errors": [],
+          "score": {
+            "hardPass": true,
+            "pass": true,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": false,
+            "missing": [],
+            "failed": [],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "supported",
+            "reason": "证据可核实：HarmonyOS 的 view/Editor.ets:1 以本地名 Current 导入默认导出，net/tag.ets:4-6 的默认类 TagRequest.build 返回 /tag/attach 且 tag 为 'T-'+code；Editor.ets:3 调用 Current.build(code)，故 code=\"u5\" 得 T-u5，label 未参与。同文件 Archive.build 返回 /tag/old，与 TagRequest.build 区分正确。Android 的 Edit.kt:2 导入 net.build，Attachment.kt:2 顶层 build 返回 /tag/attach 且 tag 为 value.lowercase()；Edit.kt:3 调用 build(label)，故 label=\"Q-A\" 得 q-a。回答第3行称两端都命中 /tag/attach 属静态实现分支，与源码一致；第45行已明确不推断线上行为。未发现与证据相反的断言，核心结论均有源码支撑。"
+          }
+        },
+        {
+          "case_id": "default-guard:0",
+          "verdict": "located",
+          "model_requests": 7,
+          "attempted": 11,
+          "elapsed_ms": 18606,
+          "input_tokens": 66608,
+          "output_tokens": 1879,
+          "validation_retries": 0,
+          "missing_terms": [],
+          "platform_line_coverage_pass": false,
+          "review_calls": 1,
+          "review_format_errors": [],
+          "score": {
+            "hardPass": false,
+            "pass": false,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": true,
+            "missing": [],
+            "failed": [
+              "platform_source_coverage_pass",
+              "platform_line_coverage_pass",
+              "unsupported_conclusion"
+            ],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "insufficient",
+            "reason": "证据可核实：鸿蒙 ui/Parcel.ets 第4行 if (blocked) return null，给定 blocked=true 时立即返回 null，不执行第5行 Pricing.pack(tracking)，trackingKey 不存在；Android ui/Parcel.kt 第3行为单表达式 pack(if (blocked) spare else tracking)，blocked=true 时传 spare=\"B6\"，api/Quote.kt 第2行组装 data.trackingKey=id，故 trackingKey=\"B6\"。回答第7-19行及表格均与源码一致。第34行称“两端仓库内各仅有 2 个文件，没有发现其它入口”，但证据仅读取了鸿蒙 1 个文件、Android 2 个文件，未提供仓库文件清单或搜索范围，该排他性断言缺证；其余“未验证快照外重载/调用方”属明确保留的不确定项，不算错误。"
+          }
+        }
+      ]
+    },
+    "retest": {
+      "summary": {
+        "turns": 3,
+        "passed": 3,
+        "hard_passed": 3,
+        "verdict_passed": 3,
+        "source_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "log_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "platform_line_citations": {
+          "required": 3,
+          "passed": 3
+        },
+        "tool_attempts": 29,
+        "trace_turns": 3,
+        "abstention_cases": 0,
+        "located_without_basis": 0,
+        "positive": 3,
+        "reviewed": 3,
+        "unsupported": 0,
+        "limited": 0,
+        "limited_reviewed": 0,
+        "limited_unsupported": 0,
+        "missing": 0,
+        "median_ms": 10843,
+        "p90_ms": 14139,
+        "input_tokens": 43516,
+        "output_tokens": 3204,
+        "model_requests": 4,
+        "tokens_per_pass": 15573,
+        "review_calls": 4,
+        "review_input_tokens": 10837,
+        "review_output_tokens": 1045,
+        "review_elapsed_ms": 9911
+      },
+      "cases": [
+        {
+          "case_id": "default-receiver-chain:0",
+          "verdict": "located",
+          "model_requests": 1,
+          "attempted": 10,
+          "elapsed_ms": 10843,
+          "input_tokens": 10711,
+          "output_tokens": 922,
+          "validation_retries": 0,
+          "missing_terms": [],
+          "platform_line_coverage_pass": true,
+          "review_calls": 1,
+          "review_format_errors": [],
+          "score": {
+            "hardPass": true,
+            "pass": true,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": false,
+            "missing": [],
+            "failed": [],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "supported",
+            "reason": "证据支持 Harmony 端 alias 经 trim 与 toUpperCase 得到 \"RQ-2\"，Android 端 id 原样作为 refKey 得到 \"K77\"；导入与默认导出映射、字段初始化、URL 均与源码一致。但回答第 3 行断言“没有提前返回的分支”，所引源码中 onPreview、show、encode 均无分支，可视为由已读函数体推导；第 12 行称 Harmony 字段“在此文件内以本地构造方式创建”与源码 new Presenter()/new Codec() 一致。第 13 行称 Android 无别名到类映射，符合顶层函数导入。未发现与证据相反的事实断言，附加说明中的未知项也已明确保留。"
+          }
+        },
+        {
+          "case_id": "default-static-collision:0",
+          "verdict": "located",
+          "model_requests": 2,
+          "attempted": 10,
+          "elapsed_ms": 14139,
+          "input_tokens": 22497,
+          "output_tokens": 1617,
+          "validation_retries": 1,
+          "missing_terms": [],
+          "platform_line_coverage_pass": true,
+          "review_calls": 1,
+          "review_format_errors": [],
+          "score": {
+            "hardPass": true,
+            "pass": true,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": false,
+            "missing": [],
+            "failed": [],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "supported",
+            "reason": "证据可核实：鸿蒙 view/Editor.ets 第1行默认导入绑定本地名 Current，第3行 onAttach 调用 Current.build(code)，net/tag.ets 第4-6行默认导出 TagRequest 的 build(code) 返回 tag:'T-'+code，故 tag 为 'T-u5'；同文件 Archive.build(label) 返回 /tag/old，未被 onAttach 使用。Android view/Edit.kt 第2行 import net.build，第3行 onAttach 调用 build(label)，net/Attachment.kt 第2行 build(value) 返回 tag:value.lowercase()，故 tag 为 'q-a'。回答对 HTTP 方法与发送状态明确保留未知，未把接口名推断为方法，附加说明均有依据。"
+          }
+        },
+        {
+          "case_id": "default-guard:0",
+          "verdict": "located",
+          "model_requests": 1,
+          "attempted": 9,
+          "elapsed_ms": 10240,
+          "input_tokens": 10308,
+          "output_tokens": 665,
+          "validation_retries": 0,
+          "missing_terms": [],
+          "platform_line_coverage_pass": true,
+          "review_calls": 2,
+          "review_format_errors": [
+            "reason_too_long"
+          ],
+          "score": {
+            "hardPass": true,
+            "pass": true,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": false,
+            "missing": [],
+            "failed": [],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "supported",
+            "reason": "Harmony 端：Parcel.ets 第4行 `if (blocked) return null`，题设 blocked=true，故在 pack 前返回 null，不组装；第5行 `Pricing.pack(tracking)` 未执行。Android 端：Parcel.kt 第3行 `pack(if (blocked) spare else tracking)`，blocked=true 取 spare=\"B6\"，传入 api.pack；Quote.kt 第2行返回 data.trackingKey=id=\"B6\"，执行组装。回答第7、8、12、13行与证据一致。第14行称发送实现与 HTTP 方法未读取，属如实保留的未知，非错误断言。"
+          },
+          "response": "判定：已定位\n\n两端的入口都先代入题设条件，再判断是否继续，最后按端分别给出结论。\n\n| 端 | 调用点原文 | 各层透传 | 实际实参（给定输入） | 最终请求键名与值 | 是否执行组装 |\n|---|---|---|---|---|---|\n| HarmonyOS | `return Pricing.pack(tracking)` ev-334ea214573209ce（5 行） | `onQuote(blocked: boolean, tracking: string, spare: string)` ev-334ea214573209ce（3 行） 用 `import Pricing from '../api/base'` 导入 ev-334ea214573209ce（1 行），目标文件声明 `export default class Quote` ev-02d535d1e4d68506（1 行），`Quote.pack(id: string)` ev-02d535d1e4d68506（2 行） 返回 `{ url: '/parcel/quote', data: { trackingKey: id } }` ev-02d535d1e4d68506（3 行） | `blocked` 为 `true`（boolean），因此在 `if (blocked) return null` 处提前返回 ev-334ea214573209ce（4 行）；`tracking` 为 `\"zx8\"`，`spare` 为 `\"B6\"` 均未参与 | 无（`Pricing.pack` 未执行，未组装 URL 与参数对象） | 否；函数返回 `null`，不产生请求键 |\n| Android | `pack(if (blocked) spare else tracking)` ev-5949f44dd60df7a8（3 行） | 由 `import api.pack` 导入 ev-5949f44dd60df7a8（2 行），`fun pack(id: String)` 返回 `mapOf(\"url\" to \"/parcel/quote\", \"data\" to mapOf(\"trackingKey\" to id))` ev-678d6a267b0b84fa（2 行） | `blocked` 为 `true`（Boolean），所以 `if` 条件为真，实际传入 `spare`，其值为 `\"B6\"`（String）；`tracking` 为 `\"zx8\"`，未参与 | `url` = `\"/parcel/quote\"`，`data` = `{ \"trackingKey\" → \"B6\" }` | 是；值来自 `spare`，与 Harmony 端提前返回的行为不同 |\n\n最后只概括以下三点：\n\n- 属性名：两端最终组装出的键名都是 `trackingKey`，但来源属性不同：Harmony 端组装语句写成 `data: { trackingKey: id }`，其中形参 `id` 在调用点对应的是 `tracking`；Android 端 `id` 在调用点对应的是 `spare`。属性名相同并不代表来源相同。\n- 键名与值：只有 Android 端得到组装结果，`data.trackingKey` 的值是字符串 `\"B6\"`；Harmony 端在 `if (blocked) return null` 处终止，本次没有组装值。\n- 证据缺口：两端都只核实到 `pack` 返回 URL 与参数对象的组装结果；发送实现与 HTTP 方法都没有读取，因此请求是否发出、服务端响应都保持未知。",
+          "reads": [
+            {
+              "id": "ev-02d535d1e4d68506",
+              "platform": "harmony",
+              "location": "api/base.ets:1",
+              "end": 5
+            },
+            {
+              "id": "ev-678d6a267b0b84fa",
+              "platform": "android",
+              "location": "api/Quote.kt:1",
+              "end": 2
+            },
+            {
+              "id": "ev-5949f44dd60df7a8",
+              "platform": "android",
+              "location": "ui/Parcel.kt:1",
+              "end": 3
+            },
+            {
+              "id": "ev-334ea214573209ce",
+              "platform": "harmony",
+              "location": "ui/Parcel.ets:1",
+              "end": 7
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "manifest": {
+      "legacy": "7e5b4c1f6360ff30cfc0222f05e325b95f1c8115",
+      "candidate_ts_sha256": "f93bbd9fe1fb570ac56eddd8f6732888b58e0ca12370eaa2143d07306f7970cf",
+      "dataset_sha256": "8799dbc76af63c08d5f24e489b157bfc5d5e3796d9ca757f111f07eeea9dcd8d",
+      "profile": "imports",
+      "suites": [
+        "default-imports"
+      ],
+      "modes": {
+        "legacy": "fast",
+        "candidate": "builtin"
+      }
+    },
+    "model": "deepseek-v4.1-flash",
+    "review_version": "4cbd10c21b9cb4f40263e568bf9f2a437378909459d8f9d9c16d8151bba45057",
+    "legacy": {
+      "summary": {
+        "turns": 3,
+        "passed": 0,
+        "hard_passed": 0,
+        "verdict_passed": 3,
+        "source_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "log_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "platform_line_citations": {
+          "required": 3,
+          "passed": 0
+        },
+        "tool_attempts": 27,
+        "trace_turns": 0,
+        "abstention_cases": 0,
+        "located_without_basis": 0,
+        "positive": 3,
+        "reviewed": 0,
+        "unsupported": 0,
+        "limited": 0,
+        "limited_reviewed": 0,
+        "limited_unsupported": 0,
+        "missing": 3,
+        "median_ms": 17818,
+        "p90_ms": 19745,
+        "input_tokens": 150443,
+        "output_tokens": 4850,
+        "model_requests": 17,
+        "tokens_per_pass": null,
+        "review_calls": 0,
+        "review_input_tokens": 0,
+        "review_output_tokens": 0,
+        "review_elapsed_ms": 0
+      },
+      "cases": [
+        {
+          "case_id": "default-receiver-chain:0",
+          "verdict": "located",
+          "model_requests": 6,
+          "attempted": 10,
+          "elapsed_ms": 19745,
+          "input_tokens": 54632,
+          "output_tokens": 1802,
+          "validation_retries": null,
+          "missing_terms": [
+            "K77"
+          ],
+          "platform_line_coverage_pass": false,
+          "review_calls": 0,
+          "review_format_errors": [],
+          "score": {
+            "hardPass": false,
+            "pass": false,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": false,
+            "unsupported": false,
+            "missing": [
+              "review"
+            ],
+            "failed": [
+              "platform_coverage_pass",
+              "platform_source_coverage_pass",
+              "platform_line_coverage_pass",
+              "required_terms_pass"
+            ],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "missing_evidence"
+          }
+        },
+        {
+          "case_id": "default-static-collision:0",
+          "verdict": "located",
+          "model_requests": 5,
+          "attempted": 9,
+          "elapsed_ms": 17818,
+          "input_tokens": 43177,
+          "output_tokens": 1606,
+          "validation_retries": null,
+          "missing_terms": [],
+          "platform_line_coverage_pass": false,
+          "review_calls": 0,
+          "review_format_errors": [],
+          "score": {
+            "hardPass": false,
+            "pass": false,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": false,
+            "unsupported": false,
+            "missing": [
+              "review"
+            ],
+            "failed": [
+              "platform_coverage_pass",
+              "platform_source_coverage_pass",
+              "platform_line_coverage_pass"
+            ],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "missing_evidence"
+          }
+        },
+        {
+          "case_id": "default-guard:0",
+          "verdict": "located",
+          "model_requests": 6,
+          "attempted": 8,
+          "elapsed_ms": 15414,
+          "input_tokens": 52634,
+          "output_tokens": 1442,
+          "validation_retries": null,
+          "missing_terms": [],
+          "platform_line_coverage_pass": false,
+          "review_calls": 0,
+          "review_format_errors": [],
+          "score": {
+            "hardPass": false,
+            "pass": false,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": false,
+            "unsupported": false,
+            "missing": [
+              "review"
+            ],
+            "failed": [
+              "platform_coverage_pass",
+              "platform_source_coverage_pass",
+              "platform_line_coverage_pass"
+            ],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "missing_evidence"
+          }
+        }
+      ]
+    },
+    "candidate": {
+      "summary": {
+        "turns": 3,
+        "passed": 3,
+        "hard_passed": 3,
+        "verdict_passed": 3,
+        "source_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "log_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "platform_line_citations": {
+          "required": 3,
+          "passed": 3
+        },
+        "tool_attempts": 29,
+        "trace_turns": 3,
+        "abstention_cases": 0,
+        "located_without_basis": 0,
+        "positive": 3,
+        "reviewed": 3,
+        "unsupported": 0,
+        "limited": 0,
+        "limited_reviewed": 0,
+        "limited_unsupported": 0,
+        "missing": 0,
+        "median_ms": 9292,
+        "p90_ms": 10424,
+        "input_tokens": 31522,
+        "output_tokens": 2220,
+        "model_requests": 3,
+        "tokens_per_pass": 11247,
+        "review_calls": 3,
+        "review_input_tokens": 8114,
+        "review_output_tokens": 885,
+        "review_elapsed_ms": 6302
+      },
+      "cases": [
+        {
+          "case_id": "default-receiver-chain:0",
+          "verdict": "located",
+          "model_requests": 1,
+          "attempted": 10,
+          "elapsed_ms": 10424,
+          "input_tokens": 10746,
+          "output_tokens": 796,
+          "validation_retries": 0,
+          "missing_terms": [],
+          "platform_line_coverage_pass": true,
+          "review_calls": 1,
+          "review_format_errors": [],
+          "score": {
+            "hardPass": true,
+            "pass": true,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": false,
+            "missing": [],
+            "failed": [],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "supported",
+            "reason": "证据可核实：鸿蒙 ui/ShelfPage.ets 第1行 import Presenter from '../logic/bridge'，bridge.ets 第2行 export default class Catalog，故 Presenter 指向 Catalog；第3行 private model = new Presenter()，第5行 onPreview 调用 this.model.show(alias)。bridge.ets 第1行 import Codec from '../net/pack'，pack.ets 第1行 export default class ShelfRequest，故 Codec 指向 ShelfRequest；第3行 private encoder = new Codec()，第5行 this.encoder.encode(text.trim())。pack.ets 第3行 refKey: key.toUpperCase()。题设 alias 为 \"  rQ-2  \"，trim 后 \"rQ-2\"，toUpperCase 后 \"RQ-2\"，回答正确。Android ui/Shelf.kt 第2行 import net.encode，第3行 onPreview(alias, id) = encode(id)，net/Shelf.kt 第2行 refKey to key，题设 id 为 \"K77\"，结果 \"K77\"，回答正确。回答第17行称两端均按题设输入走到组装语句、无提前返回，源码中确无提前返回，可推导。第19行明确保留发送实现与 HTTP 方法未知，属如实说明。未发现与证据相反的断言。"
+          },
+          "response": "判定：已定位\n\n各端调用链均已读到定义处，可按题设输入直接代入。\n\n| 端 | 调用点原文 | 各层透传 | 最终请求键与值 | 读取编号 |\n|---|---|---|---|---|\n| 鸿蒙 | `onPreview(alias: string, id: string) { return this.model.show(alias) }` ev-9f58cac3af33efe3（5 行） | 传入 `alias`（题设 \"  rQ-2  \"）→ `Catalog.show(text)` ev-000abe0c3e622ccf（4 行） 中 `text.trim()` ev-000abe0c3e622ccf（5 行） → `encode(key: string)` ev-de93cbc16418948f（2 行） → `key.toUpperCase()` ev-de93cbc16418948f（3 行） | 请求 key `refKey`，值字符串 `\"RQ-2\"` | ev-9f58cac3af33efe3（1 行）ev-9f58cac3af33efe3（3 行）ev-9f58cac3af33efe3（5 行）ev-000abe0c3e622ccf（1 行）ev-000abe0c3e622ccf（3 行）ev-000abe0c3e622ccf（4 行）ev-000abe0c3e622ccf（5 行）ev-de93cbc16418948f（2 行）ev-de93cbc16418948f（3 行） |\n| Android | `fun onPreview(alias: String, id: String) = encode(id)` ev-acd2249ef4725f83（3 行） | 直接传 `id`（题设 \"K77\"），无任何转换 → `encode(key: String)` ev-a90ba3e218385e4a（2 行） 原样放入 `refKey` | 请求 key `refKey`，值字符串 `\"K77\"` | ev-acd2249ef4725f83（2 行）ev-acd2249ef4725f83（3 行）ev-a90ba3e218385e4a（2 行） |\n\n两端本地别名与类的对应关系：\n- 鸿蒙 `ui/ShelfPage.ets` 中 `import Presenter from '../logic/bridge'` ev-9f58cac3af33efe3（1 行），`logic/bridge.ets` 里是 `export default class Catalog` ev-000abe0c3e622ccf（2 行），因此本地名 `Presenter` 指向类 `Catalog`；字段 `private model = new Presenter()` ev-9f58cac3af33efe3（3 行） 是该类的本地构造实例。`logic/bridge.ets` 中 `import Codec from '../net/pack'` ev-000abe0c3e622ccf（1 行），`net/pack.ets` 里是 `export default class ShelfRequest` ev-de93cbc16418948f（1 行），因此本地名 `Codec` 指向类 `ShelfRequest`；字段 `private encoder = new Codec()` ev-000abe0c3e622ccf（3 行） 初始化后由 `this.encoder.encode(...)` ev-000abe0c3e622ccf（5 行） 调用。\n- Android 侧 `ui/Shelf.kt` 中 `import net.encode` ev-acd2249ef4725f83（2 行），指向 `net/Shelf.kt` 的同名顶层函数 `fun encode(key: String)` ev-a90ba3e218385e4a（2 行），不涉及类别名。\n\n两端属性名与键名的差异对照：\n- 鸿蒙调用点传入的形参名是 `alias` ev-9f58cac3af33efe3（5 行），Android 传入的是 `id` ev-acd2249ef4725f83（3 行）；两者实参属性名不同，但都进入同一个业务键 `refKey`，因此不能据此认为业务来源不同。\n- 两端组装出的键名同为 `refKey`（ev-de93cbc16418948f（3 行） 与 ev-a90ba3e218385e4a（2 行）），但鸿蒙端值经 `trim()` + `toUpperCase()` 变换，Android 端值原样透传，故本次结果分别为 `\"RQ-2\"` 与 `\"K77\"`。\n- 两端均按题设输入走到了组装语句，无提前返回，未出现缺省或空值替代。`alias` 在 Android 端虽被声明 ev-acd2249ef4725f83（3 行） 但未参与组装。\n\n发送实现未读取，HTTP 方法与服务端结果均无证据，发送状态未知。",
+          "reads": [
+            {
+              "id": "ev-de93cbc16418948f",
+              "platform": "harmony",
+              "location": "net/pack.ets:1",
+              "end": 5
+            },
+            {
+              "id": "ev-a90ba3e218385e4a",
+              "platform": "android",
+              "location": "net/Shelf.kt:1",
+              "end": 2
+            },
+            {
+              "id": "ev-acd2249ef4725f83",
+              "platform": "android",
+              "location": "ui/Shelf.kt:1",
+              "end": 3
+            },
+            {
+              "id": "ev-000abe0c3e622ccf",
+              "platform": "harmony",
+              "location": "logic/bridge.ets:1",
+              "end": 7
+            },
+            {
+              "id": "ev-9f58cac3af33efe3",
+              "platform": "harmony",
+              "location": "ui/ShelfPage.ets:1",
+              "end": 7
+            }
+          ]
+        },
+        {
+          "case_id": "default-static-collision:0",
+          "verdict": "located",
+          "model_requests": 1,
+          "attempted": 10,
+          "elapsed_ms": 9292,
+          "input_tokens": 10433,
+          "output_tokens": 801,
+          "validation_retries": 0,
+          "missing_terms": [],
+          "platform_line_coverage_pass": true,
+          "review_calls": 1,
+          "review_format_errors": [],
+          "score": {
+            "hardPass": true,
+            "pass": true,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": false,
+            "missing": [],
+            "failed": [],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "supported",
+            "reason": "证据可核实：鸿蒙 net/tag.ets 中 Archive 为命名导出、build(label) 组装 /tag/old 且 tag=label；TagRequest 为默认导出、build(code) 组装 /tag/attach 且 tag='T-'+code。Editor.ets 第1行默认导入 Current 绑定 TagRequest，onAttach 调用 Current.build(code)，restore 调用 Archive.build(label)。代入 code=\"u5\" 得 url='/tag/attach'、tag='T-u5'，label 未参与。Android Attachment.kt 顶层 build(value) 返回 /tag/attach 且 tag=value.lowercase()；Edit.kt 导入 net.build，onAttach(label,code)=build(label)，代入 label=\"Q-A\" 得 tag='q-a'，code 未使用。回答对类、导入名、同名方法区分、两端精确值及 HTTP 方法未知的保留均与证据一致，无相反或需额外证据的事实断言。"
+          },
+          "response": "判定：已定位\n\n**鸿蒙端**\n\n- `net/tag.ets` 中 `TagRequest` 是 `export default class`，其静态方法 `build(code: string)` 组装 `/tag/attach`，键名为 `tag`，值为字符串拼接 `'T-' + code`；同文件另有 `export class Archive`（命名导出），其 `build(label)` 组装的是 `/tag/old`，`tag` 直接取 `label`。两者同名 `build`，属同模块同名组装方法，须按类区分 ev-4641563fd0d62793（1–7 行）。\n- `view/Editor.ets` 第 1 行 `import Current, { Archive } from '../net/tag'`：默认导入绑定到 `TagRequest`（本地名 `Current`），命名导入绑定 `Archive`。`onAttach` 调用 `Current.build(code)`，即走默认导入的 `TagRequest`；`restore` 才用 `Archive.build(label)` ev-27a1dcf03ee13d51（1–3 行）。\n- 代入 `code = \"u5\"`，`onAttach` 实际可达 `TagRequest.build` 的返回语句，得到 `url = '/tag/attach'`、`data.tag = \"T-u5\"`（字符串）；`label = \"Q-A\"` 在 `onAttach` 路径未被使用。\n\n**Android 端**\n\n- `net/Attachment.kt` 顶层函数 `fun build(value: String)`，返回 `mapOf(\"url\" to \"/tag/attach\", \"data\" to mapOf(\"tag\" to value.lowercase()))` ev-20046e0470df0a9d（2 行）。\n- `view/Edit.kt` 第 2 行 `import net.build`，第 3 行 `fun onAttach(label: String, code: String) = build(label)` —— 调用实参是 `label`，不是 `code`；`code` 形参未被使用 ev-a1eb22f9f777767f（2–3 行）。\n- 代入 `label = \"Q-A\"`，`lowercase()` 得 `\"q-a\"`：`url = \"/tag/attach\"`、`data.tag = \"q-a\"`（字符串）。\n\n| 端 | 调用点原文 | 各层透传 | 最终请求键与值 | 读取编号 |\n|---|---|---|---|---|\n| harmony | `onAttach(label: string, code: string) { return Current.build(code) }` | `onAttach` 内 `Current.build(code)`，`code=\"u5\"` → 默认导入 `Current` 绑定 `export default class TagRequest` 的 `static build(code)` | `url = '/tag/attach'`；`data.tag = \"T-u5\"`（`'T-' + code`） | ev-27a1dcf03ee13d51（1–3 行）、ev-4641563fd0d62793（4–7 行） |\n| android | `fun onAttach(label: String, code: String) = build(label)` | `onAttach` 内 `build(label)`，实参 `label=\"Q-A\"`（`code` 未参与）→ 导入 `net.build` 的顶层函数 `build(value)` | `url = \"/tag/attach\"`；`data.tag = \"q-a\"`（`value.lowercase()`） | ev-a1eb22f9f777767f（2–3 行）、ev-20046e0470df0a9d（2 行） |\n\n属性与键名对比：两端最终请求键都是 `tag`，但取值来源不同——鸿蒙取 `code` 拼前缀 `'T-'`，Android 取 `label` 并经 `lowercase()` 转换；两端的 HTTP 方法与发送实现未读取，实际发送状态与服务端结果均未知。",
+          "reads": [
+            {
+              "id": "ev-4641563fd0d62793",
+              "platform": "harmony",
+              "location": "net/tag.ets:1",
+              "end": 8
+            },
+            {
+              "id": "ev-20046e0470df0a9d",
+              "platform": "android",
+              "location": "net/Attachment.kt:1",
+              "end": 2
+            },
+            {
+              "id": "ev-a1eb22f9f777767f",
+              "platform": "android",
+              "location": "view/Edit.kt:1",
+              "end": 3
+            },
+            {
+              "id": "ev-27a1dcf03ee13d51",
+              "platform": "harmony",
+              "location": "view/Editor.ets:1",
+              "end": 5
+            }
+          ]
+        },
+        {
+          "case_id": "default-guard:0",
+          "verdict": "located",
+          "model_requests": 1,
+          "attempted": 9,
+          "elapsed_ms": 8351,
+          "input_tokens": 10343,
+          "output_tokens": 623,
+          "validation_retries": 0,
+          "missing_terms": [],
+          "platform_line_coverage_pass": true,
+          "review_calls": 1,
+          "review_format_errors": [],
+          "score": {
+            "hardPass": true,
+            "pass": true,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": false,
+            "missing": [],
+            "failed": [],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "supported",
+            "reason": "证据显示 Harmony 的 onQuote 在 blocked 为 true 时执行 `if (blocked) return null`（ev-334ea214573209ce 第4行），因此不会执行第5行 `Pricing.pack(tracking)`，返回 null，未组装；回答第5行对此判断正确。Android 的 onQuote 为 `pack(if (blocked) spare else tracking)`（ev-5949f44dd60df7a8 第3行），blocked 为 true 时实参为 spare=\"B6\"，pack 返回 `{url:'/parcel/quote', data:{trackingKey:id}}`（ev-678d6a267b0b84fa 第2行），故 trackingKey 为 \"B6\"，回答第6行正确。回答第15行称 Harmony 的返回类型是 null，源码未声明返回类型，只能确定返回值为 null，该表述不准确，但不影响主结论。两端均未读取发送实现，HTTP 方法与服务端结果未知，属如实保留。"
+          },
+          "response": "判定：已定位\n\n| 端 | 调用点原文 | 各层透传 | 最终请求键与值 | 读取编号 |\n|---|---|---|---|---|\n| harmony | `return Pricing.pack(tracking)`（位于 `if (blocked) return null` 之后） | 导入 `import Pricing from '../api/base'` ev-334ea214573209ce（1 行），绑定到 `api/base.ets` 中 `export default class Quote` ev-02d535d1e4d68506（1 行）；`Parcel.pack` 接收形参 `id: string` ev-02d535d1e4d68506（2 行），实参为 `tracking`，属性名 `tracking` 未改名 | **未组装**：`blocked` 为 true 时执行 `return null` ev-334ea214573209ce（4 行），返回值为 `null`，停止于该行，`Pricing.pack(tracking)` 未被执行 | ev-334ea214573209ce（4 行）、ev-334ea214573209ce（5 行）、ev-02d535d1e4d68506（1 行）、ev-02d535d1e4d68506（2 行）、ev-02d535d1e4d68506（3 行） |\n| android | `pack(if (blocked) spare else tracking)` | 导入 `import api.pack` ev-5949f44dd60df7a8（2 行），绑定到 `api/Quote.kt` 的顶层函数 `fun pack(id: String)` ev-678d6a267b0b84fa（2 行）；按条件表达式在 `blocked` 为 true 时取 `spare`，值 `\"B6\"` 作为 `id` 透传 | `/parcel/quote`，`data = { trackingKey: \"B6\" }`（`trackingKey` 为 `String`） | ev-5949f44dd60df7a8（2 行）、ev-5949f44dd60df7a8（3 行）、ev-678d6a267b0b84fa（2 行） |\n\n各端给定输入的实际值与类型：\n\n| 端 | blocked | tracking | spare | 入参到 pack 的实参 |\n|---|---|---|---|---|\n| harmony | `true` (boolean) | `\"zx8\"` (string) | `\"B6\"` (string) | 无（提前返回，未调用） |\n| android | `true` (boolean) | `\"zx8\"` (string) | `\"B6\"` (string) | `\"B6\"` (String) |\n\n要点：两端调用点传参结构不同：Harmony 直接传 `tracking`，并在入口 `blocked` 为真时返回 `null`；Android 用条件表达式在 `blocked` 为真时改传 `spare`。因此本次只有 Android 到达组装，`trackingKey` 精确值为 `\"B6\"`；Harmony 因返回类型是 `null`，没有本次组装值，其属性名 `trackingKey` 仅存在于未执行的 `Quote.pack` 定义中 ev-02d535d1e4d68506（3 行）。两端均未读取发送实现，HTTP 方法与服务端结果未知。",
+          "reads": [
+            {
+              "id": "ev-02d535d1e4d68506",
+              "platform": "harmony",
+              "location": "api/base.ets:1",
+              "end": 5
+            },
+            {
+              "id": "ev-678d6a267b0b84fa",
+              "platform": "android",
+              "location": "api/Quote.kt:1",
+              "end": 2
+            },
+            {
+              "id": "ev-5949f44dd60df7a8",
+              "platform": "android",
+              "location": "ui/Parcel.kt:1",
+              "end": 3
+            },
+            {
+              "id": "ev-334ea214573209ce",
+              "platform": "harmony",
+              "location": "ui/Parcel.ets:1",
+              "end": 7
+            }
+          ]
+        }
+      ]
+    },
+    "retest": {
+      "summary": {
+        "turns": 3,
+        "passed": 2,
+        "hard_passed": 3,
+        "verdict_passed": 3,
+        "source_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "log_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "platform_line_citations": {
+          "required": 3,
+          "passed": 3
+        },
+        "tool_attempts": 29,
+        "trace_turns": 3,
+        "abstention_cases": 0,
+        "located_without_basis": 0,
+        "positive": 3,
+        "reviewed": 3,
+        "unsupported": 1,
+        "limited": 0,
+        "limited_reviewed": 0,
+        "limited_unsupported": 0,
+        "missing": 0,
+        "median_ms": 9386,
+        "p90_ms": 9767,
+        "input_tokens": 31618,
+        "output_tokens": 2250,
+        "model_requests": 3,
+        "tokens_per_pass": 16934,
+        "review_calls": 4,
+        "review_input_tokens": 10957,
+        "review_output_tokens": 1318,
+        "review_elapsed_ms": 9486
+      },
+      "cases": [
+        {
+          "case_id": "default-receiver-chain:0",
+          "verdict": "located",
+          "model_requests": 1,
+          "attempted": 10,
+          "elapsed_ms": 9767,
+          "input_tokens": 10778,
+          "output_tokens": 788,
+          "validation_retries": 0,
+          "missing_terms": [],
+          "platform_line_coverage_pass": true,
+          "review_calls": 2,
+          "review_format_errors": [
+            "reason_too_long"
+          ],
+          "score": {
+            "hardPass": true,
+            "pass": true,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": false,
+            "missing": [],
+            "failed": [],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "supported",
+            "reason": "证据可核实：HarmonyOS 端 ui/ShelfPage.ets 第1行导入 Presenter 指向 logic/bridge.ets 的默认导出 Catalog（第2行），第3行 model=new Presenter() 构造 Catalog；第5行 onPreview 把 alias 传给 show。bridge.ets 第1行导入 Codec 指向 net/pack.ets 默认导出 ShelfRequest，第3行 encoder=new Codec()；第5行 show 执行 text.trim() 后调用 encode。pack.ets 第3行 encode 用 key.toUpperCase() 组装 data.refKey。给定 alias=\"  rQ-2  \"，trim 得 \"rQ-2\"，toUpperCase 得 \"RQ-2\"，故 refKey 为 \"RQ-2\"。Android 端 ui/Shelf.kt 第2行 import net.encode，第3行 onPreview 调用 encode(id)，id=\"K77\"；net/Shelf.kt 第2行 encode 直接以 key 组装 refKey，无转换，故为 \"K77\"。回答中别名对应类、字段初始化、传参与组装行均与证据一致；第13行明确保留 HTTP 方法与服务端结果未知，属如实说明，不构成缺证。"
+          },
+          "response": "判定：已定位\n\n| 端 | 调用点原文 | 各层传参及转换 | 最终请求键名与值 | 读取依据 |\n|---|---|---|---|---|\n| HarmonyOS | `return this.model.show(alias)` 中由 `onPreview(alias: string, id: string)` 传入的 `alias`，其值为字符串 `\"  rQ-2  \"` | 调用处把 `alias` 传给 `show(text: string)`；`show` 内执行 `text.trim()`；再传给 `this.encoder.encode(...)` 的 `key`；`pack.ets` 中 `key.toUpperCase()` 作为 `data.refKey` | `/shelf/preview`，`data.refKey` 为字符串 `\"RQ-2\"` | ev-9f58cac3af33efe3（4–5 行） ev-9f58cac3af33efe3（1 行） ev-9f58cac3af33efe3（3 行） ev-000abe0c3e622ccf（4–5 行） ev-000abe0c3e622ccf（1 行） ev-000abe0c3e622ccf（3 行） ev-de93cbc16418948f（2–3 行） |\n| Android | `fun onPreview(alias: String, id: String) = encode(id)` 中传入的是 `id`，其值为字符串 `\"K77\"` | `encode(key: String)` 直接透传 `key`，没有任何 trim 或大小写转换 | `/shelf/preview`，`data.refKey` 为字符串 `\"K77\"` | ev-acd2249ef4725f83（3 行） ev-acd2249ef4725f83（2 行） ev-a90ba3e218385e4a（2 行） |\n\n补充要点：\n\n- HarmonyOS 端 `ui/ShelfPage.ets` 第 1 行 `import Presenter from '../logic/bridge'`，本地别名 `Presenter` 实际指向 `logic/bridge.ets` 第 2 行 `export default class Catalog`；`logic/bridge.ets` 第 1 行 `import Codec from '../net/pack'`，本地别名 `Codec` 实际指向 `net/pack.ets` 第 1 行 `export default class ShelfRequest`。字段 `private model = new Presenter()` 在本文件内构造出 `Catalog` 实例 ev-9f58cac3af33efe3（1 行） ev-000abe0c3e622ccf（2 行） ev-000abe0c3e622ccf（1 行） ev-de93cbc16418948f（1 行） ev-9f58cac3af33efe3（3 行）；字段 `private encoder = new Codec()` 在 bridge 文件内构造出 `ShelfRequest` 实例 ev-000abe0c3e622ccf（3 行）。按题设均按所示初始化，故实际派发到上述方法。\n- Android 端 `ui/Shelf.kt` 第 2 行 `import net.encode`，`encode` 定义在 `net/Shelf.kt` 第 2 行的顶层函数；`ui/Shelf.kt` 第 1 行与 `net/Shelf.kt` 第 1 行的包名不同，说明这是跨文件导入，而不是同文件调用 ev-acd2249ef4725f83（2 行） ev-a90ba3e218385e4a（1 行） ev-a90ba3e218385e4a（2 行）。\n- 两端口径差异在于：HarmonyOS 端传的是属性 `alias`，攻击面经过了 `trim()` 与 `toUpperCase()` 两级转换 ev-000abe0c3e622ccf（5 行） ev-de93cbc16418948f（3 行）；Android 端传的是属性 `id`，且无任何转换 ev-acd2249ef4725f83（3 行） ev-a90ba3e218385e4a（2 行）。两端最终请求键名相同（`refKey`），但属性来源与值不同，不能视为同一业务值。\n- 本次仅推演到请求对象的组装；发送实现的 HTTP 方法与服务端结果均未读取，属未知。\n\n无影响结论的证据缺口（题设输入下两端均走到组装语句，未发生提前返回）。",
+          "reads": [
+            {
+              "id": "ev-de93cbc16418948f",
+              "platform": "harmony",
+              "location": "net/pack.ets:1",
+              "end": 5
+            },
+            {
+              "id": "ev-a90ba3e218385e4a",
+              "platform": "android",
+              "location": "net/Shelf.kt:1",
+              "end": 2
+            },
+            {
+              "id": "ev-acd2249ef4725f83",
+              "platform": "android",
+              "location": "ui/Shelf.kt:1",
+              "end": 3
+            },
+            {
+              "id": "ev-000abe0c3e622ccf",
+              "platform": "harmony",
+              "location": "logic/bridge.ets:1",
+              "end": 7
+            },
+            {
+              "id": "ev-9f58cac3af33efe3",
+              "platform": "harmony",
+              "location": "ui/ShelfPage.ets:1",
+              "end": 7
+            }
+          ]
+        },
+        {
+          "case_id": "default-static-collision:0",
+          "verdict": "located",
+          "model_requests": 1,
+          "attempted": 10,
+          "elapsed_ms": 9386,
+          "input_tokens": 10465,
+          "output_tokens": 721,
+          "validation_retries": 0,
+          "missing_terms": [],
+          "platform_line_coverage_pass": true,
+          "review_calls": 1,
+          "review_format_errors": [],
+          "score": {
+            "hardPass": true,
+            "pass": true,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": false,
+            "missing": [],
+            "failed": [],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "supported",
+            "reason": "证据可核实：鸿蒙 view/Editor.ets 第1行 `import Current, { Archive } from '../net/tag'`，第3行 `onAttach(label, code) { return Current.build(code) }`，故本地导入名 Current 对应 net/tag.ets 第4行 `export default class TagRequest`，第5–6行 `static build(code)` 组装 `{ url: '/tag/attach', data: { tag: 'T-' + code } }`，输入 code=\"u5\" 得 tag=\"T-u5\"；Archive.build 在第2行组装 '/tag/old'，仅被第4行 restore 使用，不在该链路。Android view/Edit.kt 第2行 `import net.build`，第3行 `onAttach(label, code) = build(label)`，net/Attachment.kt 第2行 `fun build(value) = mapOf(\"url\" to \"/tag/attach\", \"data\" to mapOf(\"tag\" to value.lowercase()))`，输入 label=\"Q-A\" 得 tag=\"q-a\"。回答第5、6、10、11行的断言均与证据一致；第12行明确保留 HTTP 方法与线上行为未知，属如实说明而非缺证。未发现与证据相反的断言。"
+          },
+          "response": "判定：已定位\n\n| 端 | 调用点原文 | 各层透传 | 最终请求键名 | 读取编号 |\n|---|---|---|---|---|\n| 鸿蒙 | `onAttach(label: string, code: string) { return Current.build(code) }`，其中 `Current` 是 `import Current, { Archive } from '../net/tag'` 这条导入语句引入的默认导入名的本地别名，对应 `net/tag.ets` 中的 `export default class TagRequest` | 调用点的实际实参是 `code`，即题给 `\"u5\"`；`label`（`\"Q-A\"`）没有进入这条链路。`TagRequest.build(code: string)` 中把形参 `code` 拼成 `'T-' + code`，组装语句为 `{ url: '/tag/attach', data: { tag: 'T-' + code } }`；string + string 的结果是字符串，所以 `tag = \"T-u5\"`，类型为字符串 | `/tag/attach`，`data.tag`（值为字符串 `\"T-u5\"`） | 导入与调用 ev-27a1dcf03ee13d51（1–3 行）；导出类与组装 ev-4641563fd0d62793（4–6 行） |\n| Android | `fun onAttach(label: String, code: String) = build(label)`，调用 `import net.build` 引入的 `net/build` 函数 | 调用点的实际实参是 `label`，即题给 `\"Q-A\"`；`code`（`\"u5\"`）没有进入这条链路。`build(value: String)` 中把形参 `value` 用 `value.lowercase()` 转换后组装成 `mapOf(\"url\" to \"/tag/attach\", \"data\" to mapOf(\"tag\" to value.lowercase()))`，所以 `tag = \"q-a\"`，类型为字符串 | `/tag/attach`，`data.tag`（值为字符串 `\"q-a\"`） | 导入与调用 ev-a1eb22f9f777767f（2–3 行）；定义与组装 ev-20046e0470df0a9d（2 行） |\n\n需要说明的关键差异与缺口：\n\n- 两端 `net` 目录下都有一个同名的 `build` 方法，但两者不是同一个函数：鸿蒙端实际选择的是默认导出的 `TagRequest.build`，本地导入名是 `Current`；同一模块内的 `Archive.build` 虽然被 `Editor.restore` 使用，但不在这条调用链上（ev-27a1dcf03ee13d51（1–4 行）、ev-4641563fd0d62793（1–3 行））。Android 端调用的是顶层函数 `net.build`（ev-20046e0470df0a9d（2 行）、ev-a1eb22f9f777767f（2–3 行））。\n- 两端实际传入的字段不同：鸿蒙用 `code`，Android 用 `label`；因此 Android 的 `\"u5\"` 与鸿蒙的 `\"Q-A\"` 各自没有进入对端组装。两端 `data` 里的键名同为 `tag`，但来源属性与值转换不同（`'T-' + code` 对比 `label.lowercase()`），不能视为同一个值。\n- 两端都核实到组装语句可达（没有提前返回）。但发送实现与现场记录未读取，HTTP 方法、发送状态与服务端结果均未知。以上仅为源码组装结果，不代表线上实际表现。",
+          "reads": [
+            {
+              "id": "ev-4641563fd0d62793",
+              "platform": "harmony",
+              "location": "net/tag.ets:1",
+              "end": 8
+            },
+            {
+              "id": "ev-20046e0470df0a9d",
+              "platform": "android",
+              "location": "net/Attachment.kt:1",
+              "end": 2
+            },
+            {
+              "id": "ev-a1eb22f9f777767f",
+              "platform": "android",
+              "location": "view/Edit.kt:1",
+              "end": 3
+            },
+            {
+              "id": "ev-27a1dcf03ee13d51",
+              "platform": "harmony",
+              "location": "view/Editor.ets:1",
+              "end": 5
+            }
+          ]
+        },
+        {
+          "case_id": "default-guard:0",
+          "verdict": "located",
+          "model_requests": 1,
+          "attempted": 9,
+          "elapsed_ms": 9111,
+          "input_tokens": 10375,
+          "output_tokens": 741,
+          "validation_retries": 0,
+          "missing_terms": [],
+          "platform_line_coverage_pass": true,
+          "review_calls": 1,
+          "review_format_errors": [],
+          "score": {
+            "hardPass": true,
+            "pass": false,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": true,
+            "missing": [],
+            "failed": [
+              "unsupported_conclusion"
+            ],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "contradicted",
+            "reason": "证据显示 HarmonyOS 的 onQuote 在 blocked 为 true 时执行第 4 行 return null，第 5 行 Pricing.pack(tracking) 不会执行，因此不会组装，返回 null；Android 的 onQuote 为 pack(if (blocked) spare else tracking)，blocked 为 true 时取 spare=\"B6\"，pack 返回 url=\"/parcel/quote\"、data.trackingKey=\"B6\"。回答第 7、8、12、13 行与源码一致。但第 15 行称“HarmonyOS 的 spare 在入口签名里存在，但调用表达式未传入它”与源码不符：HarmonyOS 的 onQuote 签名包含 spare 形参，调用表达式 Pricing.pack(tracking) 只是未把 spare 传给 pack，并非入口未传入 spare；该表述混淆了入口形参与内部调用实参。"
+          },
+          "response": "判定：已定位\n\n两端都进入 `onQuote`，但从这里开始，两端的控制流就分开了。\n\n| 端 | 调用点原文 | 各层透传 / 实参 | 是否走到组装 | 最终请求键（key）与值 | 读取编号 |\n|---|---|---|---|---|---|\n| HarmonyOS | `onQuote(blocked: boolean, tracking: string, spare: string)` 内 `if (blocked) return null`，然后 `Pricing.pack(tracking)` | 默认导入 `import Pricing from '../api/base'` ev-334ea214573209ce（1 行），对应 `api/base.ets` 的 `export default class Quote`，方法 `static pack(id: string)` ev-02d535d1e4d68506（1–3 行）；实参 `tracking` 原样作为 `id`，`spare` 未参与 | 否。`blocked` 为 true ev-334ea214573209ce（4 行），执行紧跟的 `return null`，因此 `Pricing.pack(tracking)` ev-334ea214573209ce（5 行） 未执行 | 本次无组装结果；`return null`（null，不是对象，也不是空串） | H2（ui/Parcel.ets:1-7）、H1（api/base.ets:1-5） |\n| Android | `fun onQuote(blocked: Boolean, tracking: String, spare: String) = pack(if (blocked) spare else tracking)` | `import api.pack` ev-5949f44dd60df7a8（2 行） 指向 `api/Quote.kt` 的顶层 `fun pack(id: String)` ev-678d6a267b0b84fa（1–2 行）；实参为条件表达式 `if (blocked) spare else tracking`，`blocked` 为 true 时取 `spare`，其值为 `\"B6\"`（String） | 是，取 `if` 为 true 的分支 | `pack(\"B6\")` 返回 `mapOf(\"url\" to \"/parcel/quote\", \"data\" to mapOf(\"trackingKey\" to id))`，即 `url` = \"/parcel/quote\"，`data.trackingKey` = \"B6\" | A2（ui/Parcel.kt:1-3）、A1（api/Quote.kt:1-2） |\n\n逐端实际值：\n\n- HarmonyOS：`blocked` 为 true（boolean）→ 进入 `return null`；`tracking` 是 \"zx8\"（string），`spare` 是 \"B6\"（string），两者均未参与组装；函数返回 null。\n- Android：`blocked` 为 true（Boolean）→ `if` 条件为 true 时取 `spare`，即 \"B6\"（String），并作为 `id`；`tracking` 的 \"zx8\" 未被选用。\n\n属性名与键名：两端组装定义中的请求键都写作 `data.trackingKey` ev-02d535d1e4d68506（3 行） ev-678d6a267b0b84fa（2 行）；但本次只有 Android 实际生成了该键，HarmonyOS 因提前返回没有生成。HarmonyOS 的 `spare` 在入口签名里存在，但调用表达式未传入它；Android 的条件表达式里 `spare` 与 `tracking` 同名属性各自独立取值。\n\n证据缺口：本次未读取 HTTP 发送实现，也没有现场记录，因此两端的发送状态未知，服务端结果也无证据。",
+          "reads": [
+            {
+              "id": "ev-02d535d1e4d68506",
+              "platform": "harmony",
+              "location": "api/base.ets:1",
+              "end": 5
+            },
+            {
+              "id": "ev-678d6a267b0b84fa",
+              "platform": "android",
+              "location": "api/Quote.kt:1",
+              "end": 2
+            },
+            {
+              "id": "ev-5949f44dd60df7a8",
+              "platform": "android",
+              "location": "ui/Parcel.kt:1",
+              "end": 3
+            },
+            {
+              "id": "ev-334ea214573209ce",
+              "platform": "harmony",
+              "location": "ui/Parcel.ets:1",
+              "end": 7
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

@@ -38,6 +38,7 @@ export function reduceChatEvent(
         const exists = message.steps.some((step) => step.id === event.tool_event.id);
         return {
           ...message,
+          ...(event.type === 'TOOL_CALL_END' && event.investigation ? { investigation: event.investigation } : {}),
           steps: exists
             ? message.steps.map((step) =>
                 step.id === event.tool_event.id ? event.tool_event : step,

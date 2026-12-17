@@ -25,7 +25,7 @@ class SearchPage(BaseModel):
     - truncated 为 true 表示达到结果数上限,可能还有未交付命中;
       把 next_cursor 原样带回(保持同一 query/file_glob)续查下一页。
     - scan_limit_reached 为 true 表示检索范围被 max_search_files 截断,
-      不得据局部无命中声称全仓不存在,应缩小 file_glob 再查。
+      即使本页没有命中也可用 next_cursor 继续，不得推断全仓不存在。
     - next_cursor 绑定 query/file_glob/工作区快照,不能跨条件复用。
     """
 
@@ -34,11 +34,17 @@ class SearchPage(BaseModel):
     matches: list[SearchMatch] = Field(default_factory=list)
     truncated: bool = False
     scanned_files: int = 0
+    unreadable_files: int = 0
     scan_limit_reached: bool = False
     next_cursor: str | None = None
 
 
-class FileContent(BaseModel):
+class ReadRange(BaseModel, extra="forbid"):
+    start_line: int = Field(ge=1, strict=True)
+    end_line: int = Field(ge=1, strict=True)
+
+
+class FilePage(BaseModel):
     """一次有界读取的交付页。
 
     - start_line/end_line 是实际完整交付的行区间;requested_end_line 是请求的截止行。
@@ -63,6 +69,11 @@ class FileContent(BaseModel):
     skipped_lines: list[int] = Field(default_factory=list)
 
 
+class FileContent(FilePage):
+    # Keep ordinary responses unchanged. Each disjoint span is its own page.
+    additional_pages: list[FilePage] = Field(default_factory=list, exclude_if=lambda v: not v)
+
+
 class LogLine(BaseModel):
     line: int
     excerpt: str
@@ -76,6 +87,7 @@ class ReferencedFile(BaseModel):
 class HilogSummary(BaseModel):
     line_count: int
     error_lines: list[LogLine] = Field(default_factory=list)
+    request_lines: list[LogLine] = Field(default_factory=list)
     referenced_files: list[ReferencedFile] = Field(default_factory=list)
 
 

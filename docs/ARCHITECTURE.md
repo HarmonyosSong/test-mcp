@@ -19,14 +19,14 @@ runDiagnosisRound（单 loop，唯一诊断路径）
         |
         +-- DiagnosisAgent.stream（maxSteps=96，模型自主规划排查路径）
         |     +-- 内置 load_skill（SkillRegistry 按可用工具过滤技能目录）
-        |     +-- RoundGuard 横切护栏：串行 dispatch / 调用与失败硬上限 /
+        |     +-- RoundGuard 横切护栏：只读工具有界并发、状态修改独占 / 调用与失败硬上限 /
         |     |   同签名失败禁重试 / 结果缓存 / 连续无进展只注入提醒 / 软时限关工具
         |     +-- ObservationRegistry（append-only 观测元数据，ev-ID 内容哈希）
         |     `-- FinalAnswerValidator（非空 / 无协议泄露 / ev-ID 存在性 / 判定锚点）
         |
         +-- 能力会话：Knowledge MCP / 可选 LogCenter Catalog + SLS / 可选 code_index 目录
         +-- 懒代理源码工具组（LazySourceHolder：read/search/list/parse_hilog 等 8 个代理，
-        |     未绑定返回提示；双槽位 incident/compare，prepare_source 轮内热绑定快照）
+        |     未绑定返回提示；主槽及按平台划分的对照槽，prepare_source 轮内热绑定快照）
         +-- prepare_source：按用户描述与已确认日志事实绑定 version-registry 只读快照；
         |     传与事故端不同的 platform 则绑定对照端快照（跨端实现对比，事故 scope 不变）
         `-- consult_compass（可选）：委派 Compass 服务端研发 Agent，预算 4 次/轮，完成态结论登记为正式观测
@@ -43,17 +43,19 @@ Knowledge/Repository/code_index MCP，不再拥有产品 Agent 或 HTTP 服务�
 1. `POST /api/conversations/:id/messages` 先经过全局并发闸门和会话互斥，再持久化用户消息与
    streaming 占位。同会话并发返回 409，全局容量不足返回 429。
 2. 轮首最佳努力绑定源码：用户显式带版本时省一轮工具往返；歧义/缺口转为 limitations 文本。
-3. `createRoundCapabilitySession()` 按轮创建知识、可选日志目录与 code_index 工具，统一传播
+3. `createRoundCapabilitySession()` 按轮并行创建知识、可选日志目录与 code_index 工具，统一传播
    AbortSignal，结束时逆序清理。学员身份经 Runtime 私有内存上下文传给日志工具，不进入模型 schema。
 4. 模型自主决定排查路径：知识检索（线索）→ 日志观察 / 粘贴 hilog 解析 → 需要源码时调用
    `prepare_source` 绑定快照（返回缺口说明时先查日志或追问）→ 读码取证 → 本地证据不足且指向
    服务端时 `consult_compass` 协查。技能正文（skills/）承载业务流程指引，模型按需 load_skill。
 5. 软时限（默认 900s）到期后 RoundGuard 关闭全部工具并提示收尾；180s 收尾窗后硬 abort 兜底。
-6. 最终回答经 FinalAnswerValidator 校验后放出：文本缓冲、打回重试 ≤2 次、仍不合格放行并记
-   verdict=null。verdict 从「判定：已定位|可能定位|证据不足|工具异常」锚点解析，写入
-   diagnosis_outcome 日志与知音楼标签。
+6. 终稿最多打回两次。校验仍未通过时，用户只看到证据不足提示，调查记录标记为
+   `validation=degraded`、`verdict=null`。评测和统计读取持久化判定，旧消息兼容正文判定。
 7. 工具终态和观测快照先持久化再发送 SSE；completed/failed 终态在流结束前保存。
    启动恢复修复遗留 streaming；历史 waiting_confirmation 一律按中断修复（审批流已退役）。
+
+8. 后台协查单独限流。发起时冻结调查范围，主轮完成即释放诊断名额。
+   工具、展示、评测使用的字段见[调查工作台说明](investigation-workbench.md)。
 
 ## 3. 证据与数据边界
 
@@ -61,6 +63,7 @@ Knowledge/Repository/code_index MCP，不再拥有产品 Agent 或 HTTP 服务�
 | --- | --- | --- |
 | 同一快照的源码读取/搜索 | `ObservationRegistry`，`kind=source`，携带 `source_context={repository_id, resolved_commit, path}` | 可以，但仍需模型说明因果 |
 | 对照端快照的源码读取/搜索（`target=compare`） | 同上注册表，`source_context` 携带对照端仓库与 commit，与事故端观测共存 | 可以（对比差异需标注两端平台与版本） |
+| 日志服务检索 | 有记录的服务或主题分组生成 `kind=log` 观测 | 可以。部分失败时仅支持已实际查到的内容 |
 | 可追溯到用户输入的 hilog 解析 | `ObservationRegistry`，`kind=log` | 可以 |
 | 用户消息 | `ev-user-*` 用户引用 | 只能证明报告现象，不能单独证明技术根因 |
 | Knowledge MCP / Skill / Catalog | 导航与判据线索 | 不可以 |
@@ -68,7 +71,7 @@ Knowledge/Repository/code_index MCP，不再拥有产品 Agent 或 HTTP 服务�
 | 代码索引图节点/边 | Repository/code_index MCP 内部导航结果 | 不可以，必须回读同一快照源码 |
 
 注册表 append-only、无淘汰、无正文存储（500 条元数据软上限）。最终回答引用的 ev-ID 由
-校验器做存在性校验；摘录真实性交给模型自律与评测。
+校验器检查存在性。源码还要求仓库和 commit 匹配。正向判定须至少引用一个有效观测。摘录和因果关系仍需复核。
 
 ## 4. 动态版本快照与并发
 
@@ -85,10 +88,10 @@ Knowledge/Repository/code_index MCP，不再拥有产品 Agent 或 HTTP 服务�
 - 源码证据的 `source_context` 由 Runtime 从会话绑定的仓库、commit 和挂载路径注入，稳定证据 ID
   也包含该身份；换版本必须重新绑定，旧源码证据不能改标到新 commit。
 - 跨端对比：`prepare_source` 传与事故端不同的 `platform` 绑定对照端快照（同版本优先，未登记按
-  对照平台规则回落并标注），写入会话 `compare_source` 独立字段；懒代理双槽位（incident/compare），
+  对照平台规则回落并标注），写入会话 `compare_sources` 字段。`compare` 仅指向最近绑定的对照平台，
   源码工具以 `target` 参数路由。对照端观测按对照端仓库身份归因，与事故端观测共存于同一注册表。
 - 单进程内不同会话可并行，各自拥有独立能力会话、护栏实例、注册表和远端任务。
-- 多进程 lease/CAS 尚未实现，当前部署仍只支持一个 Runtime 进程。
+- 会话写入使用 CAS 合并。准入、后台任务配额和回执处理仅支持单进程。
 
 ## 5. 持久化与安全
 

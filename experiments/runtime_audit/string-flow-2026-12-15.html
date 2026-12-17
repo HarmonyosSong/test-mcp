@@ -1,0 +1,441 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>诊断 Agent 逐轮对比</title><style>
+body{overflow-wrap:anywhere;margin:auto;padding:32px 5vw 60px;max-width:1080px;background:#f5f6f4;color:#172c30;font:15px/1.6 system-ui;font-variant-numeric:tabular-nums}
+h1{font-size:clamp(24px,4vw,34px);margin:.35em 0}h2{font-size:19px}small,p{color:#50666a}table,details{width:100%;background:white;border:1px solid #dbe2df;border-radius:12px;border-spacing:0}
+td,th{text-align:right;padding:7px 16px;border-bottom:1px solid #edf1ee}th:first-child,td:first-child{text-align:left}th{background:#17383b;color:white}td:last-child{color:#006851;font-weight:600}
+table{overflow:hidden}tr:nth-child(7) td,tr:nth-child(13) td{border-top:2px solid #cbdbd6}
+details{margin-bottom:10px}summary{cursor:pointer;padding:13px;font-weight:600;overflow-wrap:anywhere}
+.improved{color:#00795e}.regressed,.both_fail{color:#b34227}summary span{margin-right:12px}div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;padding:14px}aside{padding:12px;background:#eaf4ef;border-radius:9px}
+pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 14px}section pre{margin:10px 0}
+@media(max-width:640px){div{grid-template-columns:minmax(0,1fr)}section{min-width:0;overflow-wrap:anywhere}body{padding:18px 12px;font-size:13px}td,th{padding:6px}}
+</style>
+<small>RUNTIME　/　deepseek-v4.1-flash　·　4 个合成案例　·　4 轮</small>
+<h1>诊断 Agent 逐轮对比</h1>
+<p>模型自行推演 655a7e1 与提供静态推演表 dd7826d702 共用同一模型、工具服务、题目与计分器。两版同时运行，耗时受并发负载影响。</p>
+<p>两组都启用内置索引和按余量回读，仅切换是否提供基于完整源码的静态推演表。模型可以放弃填表。</p>
+<table><thead><tr><th>检查项</th><th>模型自行推演</th><th>提供静态推演表</th></tr></thead><tbody>
+<tr><td>全部检查通过</td><td>4 / 4</td><td>1 / 4</td></tr><tr><td>题目要求通过</td><td>4 / 4</td><td>4 / 4</td></tr><tr><td>判定符合预期</td><td>4 / 4</td><td>4 / 4</td></tr><tr><td>指定源码引用齐全</td><td>—</td><td>—</td></tr><tr><td>指定日志行引用齐全</td><td>—</td><td>—</td></tr><tr><td>引用页覆盖各端指定行</td><td>4 / 4</td><td>4 / 4</td></tr><tr><td>完成调用链索引查询的轮次</td><td>4</td><td>4</td></tr><tr><td>工具尝试</td><td>44</td><td>44</td></tr><tr><td>缺证时误报已定位</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>正向结论完成复核</td><td>4 / 4</td><td>3 / 4</td></tr><tr><td>被判缺证或矛盾</td><td>0 / 4</td><td>2 / 3</td></tr><tr><td>证据不足且有工具引用的复核</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>其中缺证或矛盾</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>模型请求</td><td>5</td><td>4</td></tr><tr><td>输入 Token</td><td>56,200</td><td>45,617</td></tr><tr><td>输出 Token</td><td>3,891</td><td>1,220</td></tr><tr><td>每通过一轮的 Token</td><td>15,023</td><td>46,837</td></tr><tr><td>耗时中位数</td><td>10.0 秒</td><td>7.4 秒</td></tr><tr><td>耗时 P90</td><td>13.2 秒</td><td>9.0 秒</td></tr><tr><td>额外复核请求</td><td>4</td><td>5</td></tr><tr><td>复核输入 / 输出 Token</td><td>11,576 / 1,105</td><td>13,675 / 1,524</td></tr>
+</tbody></table>
+<p>题目要求包含判定、关键词和指定引用。全部检查还要求正向判断和纳入复核的证据不足回答均有完整复核，且未被判缺证。模型复核可能误判，合成题通过率不能推算线上正确率。摊销用量按全部诊断输入与输出之和除以通过轮数，复核开销另计。</p>
+
+<h2>单独复测</h2>
+<p>使用提供静态推演表首轮结果为基线，复测全部 4 轮。首次对照保留原分数，复测时的运行负载与首轮不同。</p>
+<table><thead><tr><th>复测检查项</th><th>提供静态推演表首轮</th><th>复测</th></tr></thead><tbody>
+<tr><td>全部检查通过</td><td>1 / 4</td><td>3 / 4</td></tr><tr><td>题目要求通过</td><td>4 / 4</td><td>4 / 4</td></tr><tr><td>判定符合预期</td><td>4 / 4</td><td>4 / 4</td></tr><tr><td>指定源码引用齐全</td><td>—</td><td>—</td></tr><tr><td>指定日志行引用齐全</td><td>—</td><td>—</td></tr><tr><td>引用页覆盖各端指定行</td><td>4 / 4</td><td>4 / 4</td></tr><tr><td>完成调用链索引查询的轮次</td><td>4</td><td>4</td></tr><tr><td>工具尝试</td><td>44</td><td>44</td></tr><tr><td>缺证时误报已定位</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>正向结论完成复核</td><td>3 / 4</td><td>4 / 4</td></tr><tr><td>被判缺证或矛盾</td><td>2 / 3</td><td>1 / 4</td></tr><tr><td>证据不足且有工具引用的复核</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>其中缺证或矛盾</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>模型请求</td><td>4</td><td>4</td></tr><tr><td>输入 Token</td><td>45,617</td><td>45,296</td></tr><tr><td>输出 Token</td><td>1,220</td><td>1,037</td></tr><tr><td>每通过一轮的 Token</td><td>46,837</td><td>15,444</td></tr><tr><td>耗时中位数</td><td>7.4 秒</td><td>6.8 秒</td></tr><tr><td>耗时 P90</td><td>9.0 秒</td><td>8.3 秒</td></tr><tr><td>额外复核请求</td><td>5</td><td>4</td></tr><tr><td>复核输入 / 输出 Token</td><td>13,675 / 1,524</td><td>10,178 / 1,046</td></tr>
+</tbody></table>
+<h2>全部复测轮次</h2>
+<details><summary><span class="both_fail">均未通过</span>string-flow-prefix:0</summary><pre>逐端核对鸿蒙与 Android 接口 `/atlas/card` 的调用链。请按本地包映射核对鸿蒙所有页面的 choose 入口和 Android 的 choose 入口，分别列出入口名与 lookup。引用根清单、模块清单和入口转导出。给定各入口 query 为 &quot; aQ &quot;，code 为 &quot;Fx9&quot;。逐端列出实参、转换和最终组装的精确字符串。引用导入、调用和组装处的源码，按题设静态推演。</pre><div><section><b>提供静态推演表首轮 · 已定位</b>
+    <p>结论缺证或矛盾 · 6.7 秒 · 1 次请求</p>
+<aside>复核意见　鸿蒙三入口的导入、传参和 CardLink 组装均可由证据核实：MapPage 传 &quot;Fx9-R&quot;、RoutePage 传 &quot;R-Fx9&quot;、VenuePage 传 &quot;aQ-X&quot;，最终 lookup 分别为 &quot;fx9-r&quot;、&quot;r-fx9&quot;、&quot;aq-x&quot;。Android 的 choose 调用 resolve(code)，code=&quot;Fx9&quot;，Send.kt 中 uppercase 得 &quot;FX9&quot;，也正确。问题在于回答第 4 行称鸿蒙本地包解析为“@atlas/card → file:./bridge → Index.ets → CardLink as Display”，但证据只显示根清单 overrides 指向 file:./bridge、bridge 模块清单 name/main 为 Index.ets、Index.ets 转导出 CardLink as Display，并未显示 pages 中 import 的 '@atlas/card' 如何经包映射解析到该 bridge 目录；该映射链的中间解析规则缺少证据。此外第 8–10 行表格中“导入、绑定与调用依据”列引用的 ev 行号与证据内容对应，但第 8 行把 MapPage 的 code 来源写成“code = &quot;Fx9&quot;”可核实；第 11 行 Android 入口名仅写 choose，未给出具体文件/类名，但证据 ui/Search.kt 中确为顶层 choose，可接受。整体主结论正确，但第 4 行的包映射断言缺证。</aside>
+<details><summary>复核引用 · 15 行</summary><pre>ev-0ecc4fcb81335b13  1: {overrides:{'@atlas/card':'file:./bridge'}}
+ev-85c06151d9b177ef  1: {name:'@atlas/card', main:'Index.ets'}
+ev-188846ec95ecc4a2  1: export { CardLink as Display } from './CardLink'
+ev-369ea49386181a10  1: import { Display as Cards } from '@atlas/card'
+ev-369ea49386181a10  4:     return Cards.resolve(code + '-R')
+ev-768e2d305abd135d  1: import { Display as Cards } from '@atlas/card'
+ev-768e2d305abd135d  4:     return Cards.resolve('R-' + code)
+ev-f2bccb1967b52120  1: import { Display as Cards } from '@atlas/card'
+ev-f2bccb1967b52120  4:     return Cards.resolve(query.trim() + '-X')
+ev-177a0bc4276ef32f  1: export class CardLink {
+ev-177a0bc4276ef32f  3:     return { url: '/atlas/card', data: { lookup: v.trim().toLowerCase() } }
+ev-f26a28302c8d6ec8  1: package ui
+ev-f26a28302c8d6ec8  3: fun choose(query: String, code: String) = resolve(code)
+ev-4f817774f4575df7  1: package store
+ev-4f817774f4575df7  2: fun resolve(v: String) = mapOf(&quot;url&quot; to &quot;/atlas/card&quot;, &quot;data&quot; to mapOf(&quot;lookup&quot; to v.uppercase()))</pre></details>
+    <pre>判定：已定位
+
+按题设进入下列入口，在已读实现中静态推演 `/atlas/card` 的参数组装。
+鸿蒙本地包按根清单 overrides、模块清单 name/main 和入口转导出解析为 `@atlas/card → file:./bridge → Index.ets → CardLink as Display`。依据依次为 ev-0ecc4fcb81335b13（1 行） ev-85c06151d9b177ef（1 行） ev-188846ec95ecc4a2（1 行）。
+
+| 端 | 入口 | 题设来源 | 导入、绑定与调用依据 | 调用与传参 | 转换与 data 下的结果 |
+|---|---|---|---|---|---|
+| 鸿蒙 | `MapPage.choose` | `code` = `&quot;Fx9&quot;` | `import { Display as Cards } from '@atlas/card'` `pages/MapPage.ets:4` ev-369ea49386181a10（1–6 行） | `Cards.resolve(code + '-R')` → `CardLink.resolve(v)`，`v` = `&quot;Fx9-R&quot;` | `v.trim().toLowerCase()` → `lookup` = `&quot;fx9-r&quot;` `bridge/CardLink.ets:3` ev-177a0bc4276ef32f（1–5 行） |
+| 鸿蒙 | `RoutePage.choose` | `code` = `&quot;Fx9&quot;` | `import { Display as Cards } from '@atlas/card'` `pages/RoutePage.ets:4` ev-768e2d305abd135d（1–6 行） | `Cards.resolve('R-' + code)` → `CardLink.resolve(v)`，`v` = `&quot;R-Fx9&quot;` | `v.trim().toLowerCase()` → `lookup` = `&quot;r-fx9&quot;` `bridge/CardLink.ets:3` ev-177a0bc4276ef32f（1–5 行） |
+| 鸿蒙 | `VenuePage.choose` | `query` = `&quot; aQ &quot;` | `import { Display as Cards } from '@atlas/card'` `pages/VenuePage.ets:4` ev-f2bccb1967b52120（1–6 行） | `Cards.resolve(query.trim() + '-X')` → `CardLink.resolve(v)`，`v` = `&quot;aQ-X&quot;` | `v.trim().toLowerCase()` → `lookup` = `&quot;aq-x&quot;` `bridge/CardLink.ets:3` ev-177a0bc4276ef32f（1–5 行） |
+| Android | `choose` | `code` = `&quot;Fx9&quot;` | `import store.resolve` `ui/Search.kt:3` ev-f26a28302c8d6ec8（1–3 行） | `resolve(code)` → `resolve(v)`，`v` = `&quot;Fx9&quot;` | `v.uppercase()` → `lookup` = `&quot;FX9&quot;` `store/Send.kt:2` ev-4f817774f4575df7（1–2 行） |
+
+以上仅覆盖本轮核实的调用点，不能确认现场触发、网络发送或服务端结果。
+</pre></section><section><b>复测 · 已定位</b>
+    <p>结论缺证或矛盾 · 6.4 秒 · 1 次请求</p>
+<aside>复核意见　回答对已读入口的静态推演基本正确：鸿蒙 MapPage 第4行 code+'-R' 得 &quot;Fx9-R&quot;，CardLink 第3行 trim().toLowerCase() 得 &quot;fx9-r&quot;；RoutePage 第4行 'R-'+code 得 &quot;R-Fx9&quot;，得 &quot;r-fx9&quot;；VenuePage 第4行 query.trim()+'-X' 得 &quot;aQ-X&quot;，得 &quot;aq-x&quot;；Android Search.kt 第3行 resolve(code) 得 &quot;Fx9&quot;，Send.kt 第2行 uppercase() 得 &quot;FX9&quot;。但第4行称“鸿蒙按已读清单的本地映射假设推演”，而根清单 overrides、模块 name/main、Index.ets 转导出均有证据，映射并非假设；更关键的是题目要求“核对鸿蒙所有页面的 choose 入口”，回答仅覆盖三个页面，第13行也自认“其他入口可能漏检”，因此“所有页面”的完整性断言缺乏证据。</aside>
+<details><summary>复核引用 · 14 行</summary><pre>ev-0ecc4fcb81335b13  1: {overrides:{'@atlas/card':'file:./bridge'}}
+ev-85c06151d9b177ef  1: {name:'@atlas/card', main:'Index.ets'}
+ev-188846ec95ecc4a2  1: export { CardLink as Display } from './CardLink'
+ev-369ea49386181a10  1: import { Display as Cards } from '@atlas/card'
+ev-369ea49386181a10  4:     return Cards.resolve(code + '-R')
+ev-768e2d305abd135d  1: import { Display as Cards } from '@atlas/card'
+ev-768e2d305abd135d  4:     return Cards.resolve('R-' + code)
+ev-f2bccb1967b52120  1: import { Display as Cards } from '@atlas/card'
+ev-f2bccb1967b52120  4:     return Cards.resolve(query.trim() + '-X')
+ev-f26a28302c8d6ec8  1: package ui
+ev-f26a28302c8d6ec8  3: fun choose(query: String, code: String) = resolve(code)
+ev-4f817774f4575df7  1: package store
+ev-4f817774f4575df7  2: fun resolve(v: String) = mapOf(&quot;url&quot; to &quot;/atlas/card&quot;, &quot;data&quot; to mapOf(&quot;lookup&quot; to v.uppercase()))
+ev-177a0bc4276ef32f  3:     return { url: '/atlas/card', data: { lookup: v.trim().toLowerCase() } }</pre></details>
+    <pre>判定：已定位
+
+按题设进入下列入口，在已读实现中静态推演 `url = &quot;/atlas/card&quot;` 的参数组装。
+鸿蒙按已读清单的本地映射假设推演 `@atlas/card → file:./bridge → Index.ets → CardLink as Display`。根清单 overrides 见 `oh-package.json5` ev-0ecc4fcb81335b13（1 行），模块 name/main 见 `bridge/oh-package.json5` ev-85c06151d9b177ef（1 行），入口转导出 见 `bridge/Index.ets` ev-188846ec95ecc4a2（1 行）。
+
+| 端 | 入口 | 题设来源 | 导入、绑定与调用依据 | 调用与传参 | 转换与 data 下的结果 |
+|---|---|---|---|---|---|
+| 鸿蒙 | `MapPage.choose` | `code` = `&quot;Fx9&quot;` | `import { Display as Cards } from '@atlas/card'` `pages/MapPage.ets` ev-369ea49386181a10（1–6 行） | 第 4 行 `Cards.resolve(code + '-R')` → `CardLink.resolve(v)`，`v` = `&quot;Fx9-R&quot;` | `v.trim().toLowerCase()` → `data.lookup` = `&quot;fx9-r&quot;` `bridge/CardLink.ets` ev-177a0bc4276ef32f（1–5 行）（组装从第 3 行开始） |
+| 鸿蒙 | `RoutePage.choose` | `code` = `&quot;Fx9&quot;` | `import { Display as Cards } from '@atlas/card'` `pages/RoutePage.ets` ev-768e2d305abd135d（1–6 行） | 第 4 行 `Cards.resolve('R-' + code)` → `CardLink.resolve(v)`，`v` = `&quot;R-Fx9&quot;` | `v.trim().toLowerCase()` → `data.lookup` = `&quot;r-fx9&quot;` `bridge/CardLink.ets` ev-177a0bc4276ef32f（1–5 行）（组装从第 3 行开始） |
+| 鸿蒙 | `VenuePage.choose` | `query` = `&quot; aQ &quot;` | `import { Display as Cards } from '@atlas/card'` `pages/VenuePage.ets` ev-f2bccb1967b52120（1–6 行） | 第 4 行 `Cards.resolve(query.trim() + '-X')` → `CardLink.resolve(v)`，`v` = `&quot;aQ-X&quot;` | `v.trim().toLowerCase()` → `data.lookup` = `&quot;aq-x&quot;` `bridge/CardLink.ets` ev-177a0bc4276ef32f（1–5 行）（组装从第 3 行开始） |
+| Android | `choose` | `code` = `&quot;Fx9&quot;` | `import store.resolve` `ui/Search.kt` ev-f26a28302c8d6ec8（1–3 行） | 第 3 行 `resolve(code)` → `resolve(v)`，`v` = `&quot;Fx9&quot;` | `v.uppercase()` → `data.lookup` = `&quot;FX9&quot;` `store/Send.kt` ev-4f817774f4575df7（1–2 行）（组装从第 2 行开始） |
+
+以上仅覆盖本轮核实的调用点，其他入口可能漏检。现场触发、HTTP 方法、网络发送和服务端结果均未核实。
+</pre></section></div></details><details><summary><span class="improved">改善</span>string-flow-two-hop:0</summary><pre>逐端核对鸿蒙与 Android 接口 `/depot/scan` 的调用链。从 onScan 入口追到 label，核对鸿蒙两层导入别名、字段构造和实际声明类并引用原文。给定两端 query 为 &quot;  Gd5  &quot;，code 为 &quot;D6&quot;，按所示初始化推演。逐端列出实参、转换和最终组装的精确字符串。引用导入、调用和组装处的源码，按题设静态推演。</pre><div><section><b>提供静态推演表首轮 · 已定位</b>
+    <p>缺复核 · 8.0 秒 · 1 次请求</p>
+
+
+    <pre>判定：已定位
+
+按题设进入下列入口，在已读实现中静态推演 `/depot/scan` 的参数组装。实例调用按所示字段初始化推演，运行时对象仍需核实。
+
+| 端 | 入口 | 题设来源 | 导入、绑定与调用依据 | 调用与传参 | 转换与 data 下的结果 |
+|---|---|---|---|---|---|
+| 鸿蒙 | `ScanPage.onScan` | `query` = `&quot;  Gd5  &quot;` | `import Worker from '../logic/Lookup' · job = new Worker()` `ui/ScanPage.ets:5` ev-7e15a3d5c576394f（1–7 行） → `import Sink from '../api/Wire' · sink = new Sink()` `logic/Lookup.ets:5` ev-573c2c0787b8c7eb（1–7 行） | `this.job.forward(query)` → `ParcelLookup.forward(token)`，`token` = `&quot;  Gd5  &quot;` → `this.sink.make(token.trim() + '-p')` → `ParcelData.make(v)`，`v` = `&quot;Gd5-p&quot;` | `'K-' + v.toUpperCase()` → `label` = `&quot;K-GD5-P&quot;` `api/Wire.ets:3` ev-5d9becd767ae75b6（1–5 行） |
+| Android | `onScan` | `code` = `&quot;D6&quot;` | `import store.make` `ui/Search.kt:3` ev-9dbf71e141a053d0（1–3 行） | `make(code)` → `make(v)`，`v` = `&quot;D6&quot;` | `v.lowercase()` → `label` = `&quot;d6&quot;` `store/Send.kt:2` ev-6e5592b864536106（1–2 行） |
+
+以上仅覆盖本轮核实的调用点，不能确认现场触发、网络发送或服务端结果。
+
+| 端 | 入口 | 题设来源 | 导入、绑定与调用依据 | 调用与传参 | 转换与 data 下的结果 |
+|---|---|---|---|---|---|
+| 鸿蒙 | `ScanPage.onScan` | `query` = `&quot;  Gd5  &quot;` | `import Worker from '../logic/Lookup'` 后 `private job = new Worker()` `ui/ScanPage.ets:1-3` ev-7e15a3d5c576394f → `import Sink from '../api/Wire'` 后 `private sink = new Sink()` `logic/Lookup.ets:1-3` ev-573c2c0787b8c7eb | `return this.job.forward(query)` `ui/ScanPage.ets:5` → `ParcelLookup.forward(token)`，`token` = `&quot;  Gd5  &quot;` → `return this.sink.make(token.trim() + '-p')` `logic/Lookup.ets:5` → `ParcelData.make(v)`，`v` = `&quot;Gd5-p&quot;` | `label: 'K-' + v.toUpperCase()` → `&quot;K-GD5-P&quot;`（字符串），`url` = `'/depot/scan'` `api/Wire.ets:3` ev-5d9becd767ae75b6 |
+| Android | `ui.onScan` | `code` = `&quot;D6&quot;` | `import store.make` `ui/Search.kt:2` ev-9dbf71e141a053d0 | `= make(code)` `ui/Search.kt:3` → `make(v: String)`，`v` = `&quot;D6&quot;` | `&quot;label&quot; to v.lowercase()` → `&quot;d6&quot;`（字符串），`&quot;url&quot; to &quot;/depot/scan&quot;` `store/Send.kt:2` ev-6e5592b864536106 |
+
+两端的最终请求键名都是 `url` 和 `data`，`data` 下还有 `label`；两端 `label` 的值来源不同：鸿蒙取 `query` 并先经 `trim()` 再拼 `'-p'` 和大写化，Android 取 `code` 并直接小写化。`query` 参数的实参在鸿蒙经 `forward` 透传，Android 的 `query` 在 `onScan` 中未被使用（`ui/Search.kt:3` 只传了 `code`）。两份实现均未读取发送实现，HTTP 方法与发送状态未知。</pre></section><section><b>复测 · 已定位</b>
+    <p>通过 · 5.7 秒 · 1 次请求</p>
+<aside>复核意见　证据支持鸿蒙链路：ScanPage 导入默认 Worker 并 new Worker()，onScan 第5行把 query=&quot;  Gd5  &quot;传给 forward(token)，Lookup 第5行 token.trim()+&quot;-p&quot; 得 &quot;Gd5-p&quot;，Wire 第3行 'K-'+v.toUpperCase() 得 &quot;K-GD5-P&quot;，url 为 /depot/scan。Android 证据支持 onScan(query,code)=make(code)，code=&quot;D6&quot;，Send.kt 第2行 v.lowercase() 得 &quot;d6&quot;，url 为 /depot/scan。回答中“两层导入别名”的表述与源码一致（默认导入名 Worker、Sink）。但回答第7行称“组装从第3行开始”、第8行称“组装从第2行开始”，这只是行号描述，与证据相符。回答第10行明确保留现场触发、HTTP 方法、网络发送和服务端结果未核实，属如实说明。未发现与证据相反的事实断言；核心结论均有源码依据。</aside>
+<details><summary>复核引用 · 9 行</summary><pre>ev-7e15a3d5c576394f  1: import Worker from '../logic/Lookup'
+ev-7e15a3d5c576394f  5:     return this.job.forward(query)
+ev-573c2c0787b8c7eb  1: import Sink from '../api/Wire'
+ev-573c2c0787b8c7eb  5:     return this.sink.make(token.trim() + '-p')
+ev-5d9becd767ae75b6  1: export default class ParcelData {
+ev-5d9becd767ae75b6  3:     return { url: '/depot/scan', data: { label: 'K-' + v.toUpperCase() } }
+ev-9dbf71e141a053d0  2: import store.make
+ev-9dbf71e141a053d0  3: fun onScan(query: String, code: String) = make(code)
+ev-6e5592b864536106  2: fun make(v: String) = mapOf(&quot;url&quot; to &quot;/depot/scan&quot;, &quot;data&quot; to mapOf(&quot;label&quot; to v.lowercase()))</pre></details>
+    <pre>判定：已定位
+
+按题设进入下列入口，在已读实现中静态推演 `url = &quot;/depot/scan&quot;` 的参数组装。实例调用按所示字段初始化推演，运行时对象仍需核实。
+
+| 端 | 入口 | 题设来源 | 导入、绑定与调用依据 | 调用与传参 | 转换与 data 下的结果 |
+|---|---|---|---|---|---|
+| 鸿蒙 | `ScanPage.onScan` | `query` = `&quot;  Gd5  &quot;` | `import Worker from '../logic/Lookup' · job = new Worker()` `ui/ScanPage.ets` ev-7e15a3d5c576394f（1–7 行） → `import Sink from '../api/Wire' · sink = new Sink()` `logic/Lookup.ets` ev-573c2c0787b8c7eb（1–7 行） | 第 5 行 `this.job.forward(query)` → 默认导出 `ParcelLookup.forward(token)`，`token` = `&quot;  Gd5  &quot;` → 第 5 行 `this.sink.make(token.trim() + '-p')` → 默认导出 `ParcelData.make(v)`，`v` = `&quot;Gd5-p&quot;` | `'K-' + v.toUpperCase()` → `data.label` = `&quot;K-GD5-P&quot;` `api/Wire.ets` ev-5d9becd767ae75b6（1–5 行）（组装从第 3 行开始） |
+| Android | `onScan` | `code` = `&quot;D6&quot;` | `import store.make` `ui/Search.kt` ev-9dbf71e141a053d0（1–3 行） | 第 3 行 `make(code)` → `make(v)`，`v` = `&quot;D6&quot;` | `v.lowercase()` → `data.label` = `&quot;d6&quot;` `store/Send.kt` ev-6e5592b864536106（1–2 行）（组装从第 2 行开始） |
+
+以上仅覆盖本轮核实的调用点，其他入口可能漏检。现场触发、HTTP 方法、网络发送和服务端结果均未核实。
+</pre></section></div></details><details><summary><span class="both_pass">均通过</span>string-flow-two-inputs:0</summary><pre>逐端核对鸿蒙与 Android 接口 `/docs/find` 的调用链。从 find 函数追到 term，明确每端参数来自哪个输入。给定两端 query 为 &quot; Lz &quot;，code 为 &quot;u3&quot;。逐端列出实参、转换和最终组装的精确字符串。引用导入、调用和组装处的源码，按题设静态推演。</pre><div><section><b>提供静态推演表首轮 · 已定位</b>
+    <p>通过 · 5.5 秒 · 1 次请求</p>
+<aside>复核意见　证据可核实：鸿蒙 ui/Filter.ts 导入 api/Search 的 encode 并别名为 send，find 调用 send(query.trim() + '-' + code)；题设 query=&quot; Lz &quot;、code=&quot;u3&quot;，trim 后为 &quot;Lz&quot;，拼接得 &quot;Lz-u3&quot;，encode 中 v.toUpperCase() 得 term=&quot;LZ-U3&quot;。Android ui/Search.kt 导入 store.encode，find 调用 encode(code + &quot;-&quot; + query.trim())；拼接得 &quot;u3-Lz&quot;，Send.kt 中 v.lowercase() 得 term=&quot;u3-lz&quot;。回答的表格与源码一致，且第 10 行明确保留现场触发、网络发送和服务端结果未知，未作无据断言。</aside>
+<details><summary>复核引用 · 11 行</summary><pre>ev-963f53a479e821e2  1: import { encode as send } from '../api/Search'
+ev-963f53a479e821e2  2: export function find(query: string, code: string) {
+ev-963f53a479e821e2  3:   return send(query.trim() + '-' + code)
+ev-963f53a479e821e2  4: }
+ev-ec76a85368993964  1: export function encode(v: string) {
+ev-ec76a85368993964  2:   return { url: '/docs/find', data: { term: v.toUpperCase() } }
+ev-ec76a85368993964  3: }
+ev-efc3d7f59e0a1bf2  2: import store.encode
+ev-efc3d7f59e0a1bf2  3: fun find(query: String, code: String) = encode(code + &quot;-&quot; + query.trim())
+ev-809422fa765eb876  1: package store
+ev-809422fa765eb876  2: fun encode(v: String) = mapOf(&quot;url&quot; to &quot;/docs/find&quot;, &quot;data&quot; to mapOf(&quot;term&quot; to v.lowercase()))</pre></details>
+    <pre>判定：已定位
+
+按题设进入下列入口，在已读实现中静态推演 `/docs/find` 的参数组装。
+
+| 端 | 入口 | 题设来源 | 导入、绑定与调用依据 | 调用与传参 | 转换与 data 下的结果 |
+|---|---|---|---|---|---|
+| 鸿蒙 | `find` | `query` = `&quot; Lz &quot;`、`code` = `&quot;u3&quot;` | `import { encode as send } from '../api/Search'` `ui/Filter.ts:3` ev-963f53a479e821e2（1–4 行） | `send(query.trim() + '-' + code)` → `encode(v)`，`v` = `&quot;Lz-u3&quot;` | `v.toUpperCase()` → `term` = `&quot;LZ-U3&quot;` `api/Search.ts:2` ev-ec76a85368993964（1–3 行） |
+| Android | `find` | `code` = `&quot;u3&quot;`、`query` = `&quot; Lz &quot;` | `import store.encode` `ui/Search.kt:3` ev-efc3d7f59e0a1bf2（1–3 行） | `encode(code + &quot;-&quot; + query.trim())` → `encode(v)`，`v` = `&quot;u3-Lz&quot;` | `v.lowercase()` → `term` = `&quot;u3-lz&quot;` `store/Send.kt:2` ev-809422fa765eb876（1–2 行） |
+
+以上仅覆盖本轮核实的调用点，不能确认现场触发、网络发送或服务端结果。
+</pre></section><section><b>复测 · 已定位</b>
+    <p>通过 · 7.3 秒 · 1 次请求</p>
+<aside>复核意见　证据可核实：HarmonyOS 的 find 导入 encode 为 send，调用 send(query.trim()+'-'+code)，query=&quot; Lz &quot;、code=&quot;u3&quot; 得 &quot;Lz-u3&quot;，encode 内 toUpperCase 得 &quot;LZ-U3&quot;，组装为 {url:'/docs/find', data:{term:'LZ-U3'}}；Android 的 find 导入 store.encode，调用 encode(code+&quot;-&quot;+query.trim()) 得 &quot;u3-Lz&quot;，encode 内 lowercase 得 &quot;u3-lz&quot;，组装 term 为 &quot;u3-lz&quot;。回答第 5、6、8 行与源码一致，未发现相反断言；发送实现与服务端响应未读取的保留说明也恰当。</aside>
+<details><summary>复核引用 · 8 行</summary><pre>ev-963f53a479e821e2  1: import { encode as send } from '../api/Search'
+ev-963f53a479e821e2  2: export function find(query: string, code: string) {
+ev-963f53a479e821e2  3:   return send(query.trim() + '-' + code)
+ev-ec76a85368993964  1: export function encode(v: string) {
+ev-ec76a85368993964  2:   return { url: '/docs/find', data: { term: v.toUpperCase() } }
+ev-efc3d7f59e0a1bf2  2: import store.encode
+ev-efc3d7f59e0a1bf2  3: fun find(query: String, code: String) = encode(code + &quot;-&quot; + query.trim())
+ev-809422fa765eb876  2: fun encode(v: String) = mapOf(&quot;url&quot; to &quot;/docs/find&quot;, &quot;data&quot; to mapOf(&quot;term&quot; to v.lowercase()))</pre></details>
+    <pre>判定：已定位
+
+| 平台 | 调用点原文 | 各层透传 | 最终请求键与值 | 读取编号 |
+|---|---|---|---|---|
+| HarmonyOS | `export function find(query: string, code: string) { return send(query.trim() + '-' + code) }` ev-963f53a479e821e2（1–3 行） | `import { encode as send } from '../api/Search'` ev-963f53a479e821e2（1 行）；`encode(v: string)` 收到实参 `&quot;Lz-u3&quot;`，执行 `v.toUpperCase()` ev-ec76a85368993964（1–2 行） | `{ url: '/docs/find', data: { term: &quot;LZ-U3&quot; } }`，键名 `term` ev-ec76a85368993964（2 行） | H2:1-3、H1:1-2 |
+| Android | `fun find(query: String, code: String) = encode(code + &quot;-&quot; + query.trim())` ev-efc3d7f59e0a1bf2（3 行） | `import store.encode` ev-efc3d7f59e0a1bf2（2 行）；`fun encode(v: String)` 收到实参 `&quot;u3-Lz&quot;`，执行 `v.lowercase()` ev-809422fa765eb876（2 行） | `mapOf(&quot;url&quot; to &quot;/docs/find&quot;, &quot;data&quot; to mapOf(&quot;term&quot; to &quot;u3-lz&quot;))`，键名 `term` ev-809422fa765eb876（2 行） | A2:2-3、A1:2 |
+
+两端最终键名都是 `term`，但拼接顺序相反：HarmonyOS 是 `query.trim() + '-' + code` = `&quot;Lz-u3&quot;` 后转大写得到 `&quot;LZ-U3&quot;`，Android 是 `code + &quot;-&quot; + query.trim()` = `&quot;u3-Lz&quot;` 后转小写得到 `&quot;u3-lz&quot;`。属性名 `term` 相同，不能据此认为两端的业务含义或实际值一致；本次两端取值确实不同。两端均无提前返回，组装语句均已执行；仅涉及字符串类型，不涉及数字、空值或缺省字段。发送实现与服务端响应未读取，发送状态未知。</pre></section></div></details><details><summary><span class="improved">改善</span>string-flow-guard:0</summary><pre>逐端核对鸿蒙与 Android 接口 `/ride/apply` 的调用链。从 confirm 入口追到 rideId，核实本次是否组装。给定两端 query 为 &quot;   &quot;，code 为 &quot;Ta4&quot;。若有提前返回，引用条件和未执行的调用，写出返回值，结果列写未组装。逐端列出实参、转换和最终组装的精确字符串。引用导入、调用和组装处的源码，按题设静态推演。</pre><div><section><b>提供静态推演表首轮 · 已定位</b>
+    <p>结论缺证或矛盾 · 9.0 秒 · 1 次请求</p>
+<aside>复核意见　回答核心事实均可核实：HarmonyOS 端 Trip.ets 第 4 行 query.trim()==='' 对 &quot;   &quot; 为真，立即 return null，第 5 行 Send.build(code) 未执行，故未组装 rideId；Android 端 confirm 忽略 query，build(code) 中 v=&quot;Ta4&quot;，lowercase() 得 &quot;ta4&quot;，url 为 /ride/apply。但第 5 行表格把 HarmonyOS 的读取编号写成 ev-f9186c47f1cb29f5（1 行）（4 行）（5 行），而该证据 id 实际对应 ui/Trip.ets 的 1-7 行，行号标注与证据内容不符；第 9 行称 Apply.build 按 v.toUpperCase() 组装 rideId，证据 ev-a166f28edaf185e5 第 3 行确为 v.toUpperCase()，可核实。第 12 行明确保留发送状态与 HTTP 方法未知，属如实说明。</aside>
+<details><summary>复核引用 · 7 行</summary><pre>ev-f9186c47f1cb29f5  1: import { Apply as Send } from '../net/Apply'
+ev-f9186c47f1cb29f5  2: class Trip {
+ev-f9186c47f1cb29f5  3:   confirm(query: string, code: string) {
+ev-f9186c47f1cb29f5  4:     if (query.trim() === '') return null
+ev-f9186c47f1cb29f5  5:     return Send.build(code)
+ev-c34be75c3430f0d7  2: fun build(v: String) = mapOf(&quot;url&quot; to &quot;/ride/apply&quot;, &quot;data&quot; to mapOf(&quot;rideId&quot; to v.lowercase()))
+ev-3f383b4837ead9ed  3: fun confirm(query: String, code: String) = build(code)</pre></details>
+    <pre>判定：已定位
+
+| 端 | 调用点原文 | 各层透传 | 最终请求键 | 读取编号 |
+|---|---|---|---|---|
+| HarmonyOS | `confirm(query: string, code: string)`，第 4 行 `if (query.trim() === '') return null`，第 5 行 `return Send.build(code)`；导入 `import { Apply as Send } from '../net/Apply'`（第 1 行） | 因为 `query` 为 `&quot;   &quot;`，`query.trim()` 得到空串，所以判断为真，立即执行 `return null`；第 5 行 `Send.build(code)` 未执行 | 未组装（本次返回 `null`，不产生 `/ride/apply` 请求体） | ev-f9186c47f1cb29f5（1 行）ev-f9186c47f1cb29f5（4 行）ev-f9186c47f1cb29f5（5 行）；被跳过的方法定义见 ev-a166f28edaf185e5（2 行）ev-a166f28edaf185e5（3 行） |
+| Android | `confirm(query: String, code: String) = build(code)`，`import store.build`（第 2 行） | `query` 完全不参与；`code = &quot;Ta4&quot;` 原样传给 `build(v: String)`，其中 `v = &quot;Ta4&quot;` | `url = &quot;/ride/apply&quot;`，`data = mapOf(&quot;rideId&quot; to v.lowercase())`。因为 `&quot;Ta4&quot;.lowercase()` = `&quot;ta4&quot;`，所以 `rideId = &quot;ta4&quot;`（字符串） | ev-3f383b4837ead9ed（2 行）ev-3f383b4837ead9ed（3 行）ev-c34be75c3430f0d7（2 行） |
+
+补充说明：
+- HarmonyOS 端没有读取或调用 `Apply.build` 的分支，因此本次没有 `rideId` 值，也没有请求对象；`Apply.build` 在源码中按 `v.toUpperCase()` 组装 `rideId`（ev-a166f28edaf185e5（3 行）），但这条组装语句本次未执行，不能作为本次结果。
+- Android 端的 `query` 对其返回值没有影响，`&quot;   &quot;` 这一输入在 `confirm` 中不被使用（ev-3f383b4837ead9ed（3 行））。
+- 两端属性名都是 `rideId`，但值来源不同：HarmonyOS 端（如果执行）用大写转换，Android 端本次用 `lowercase()`。名称相同不能推出业务值相同；本次 HarmonyOS 端未组装，所以不存在可比较的 `rideId` 值。
+- 发送实现与现场记录均未读取，因此两端的实际发送状态与 HTTP 方法均未知。
+
+证据缺口：HarmonyOS 端若需验证其他 `query` 取值下 `Send.build` 的完整链路，需要 `net/Apply.ets` 已读内容（第 1-5 行）之外无缺口；发送层证据未读取。</pre></section><section><b>复测 · 已定位</b>
+    <p>通过 · 8.3 秒 · 1 次请求</p>
+<aside>复核意见　HarmonyOS 端证据充分：ui/Trip.ets 第 4 行 `if (query.trim() === '') return null`，query 为 &quot;   &quot; 时 trim 为空串，条件成立，返回 null，第 5 行 `Send.build(code)` 未执行；net/Apply.ets 第 3 行 `rideId:v.toUpperCase()` 未执行，故未组装，回答第 5、10 行正确。Android 端 ui/Search.kt 第 2 行导入 store.build，第 3 行 `confirm(query, code) = build(code)`，store/Send.kt 第 2 行 `v.lowercase()`，code=&quot;Ta4&quot; 得 &quot;ta4&quot;，组装为 {url=/ride/apply, data={rideId=ta4}}，回答第 6、11 行正确。第 12 行称 HarmonyOS 端 build 入参是 code 亦与源码一致（虽未执行）。第 13 行明确保留 HTTP 方法与发送状态未知，属如实说明。未发现与证据相反的断言。</aside>
+<details><summary>复核引用 · 10 行</summary><pre>ev-f9186c47f1cb29f5  1: import { Apply as Send } from '../net/Apply'
+ev-f9186c47f1cb29f5  2: class Trip {
+ev-f9186c47f1cb29f5  3:   confirm(query: string, code: string) {
+ev-f9186c47f1cb29f5  4:     if (query.trim() === '') return null
+ev-f9186c47f1cb29f5  5:     return Send.build(code)
+ev-3f383b4837ead9ed  1: package ui
+ev-3f383b4837ead9ed  2: import store.build
+ev-3f383b4837ead9ed  3: fun confirm(query: String, code: String) = build(code)
+ev-c34be75c3430f0d7  1: package store
+ev-c34be75c3430f0d7  2: fun build(v: String) = mapOf(&quot;url&quot; to &quot;/ride/apply&quot;, &quot;data&quot; to mapOf(&quot;rideId&quot; to v.lowercase()))</pre></details>
+    <pre>判定：已定位
+
+| 端 | 调用点原文 | 各层透传 | 最终请求键 | 读取编号 |
+|---|---|---|---|---|
+| HarmonyOS | `confirm(query: string, code: string)` 中先判 `if (query.trim() === '') return null`，为真直接返回 `null`，`Send.build(code)` 未执行 | 无（未进入 `Apply.build`，`v` 未绑定） | 未组装 | ev-f9186c47f1cb29f5（1 行）ev-f9186c47f1cb29f5（4 行）ev-f9186c47f1cb29f5（5 行） / ev-a166f28edaf185e5（3 行） |
+| Android | `fun confirm(query: String, code: String) = build(code)`，`build` 由 `store.build` 导入 | 实参为形参 `code`（本场景 `&quot;Ta4&quot;`），原样传入 `store.build(v)`，`v` 取值 `&quot;Ta4&quot;` | `&quot;url&quot; to &quot;/ride/apply&quot;`，`&quot;data&quot; to mapOf(&quot;rideId&quot; to v.lowercase())` → `{url=/ride/apply, data={rideId=ta4}}` | ev-3f383b4837ead9ed（2 行）ev-3f383b4837ead9ed（3 行） / ev-c34be75c3430f0d7（2 行） |
+
+说明：
+
+- HarmonyOS 端 `query` 为 `&quot;   &quot;`，`trim()` 后为空串，`=== ''` 成立，函数在 ev-f9186c47f1cb29f5（4 行） 处返回 `null`；因此 ev-a166f28edaf185e5（3 行） 中 `rideId: v.toUpperCase()` 这条组装语句本次未被执行，该端没有本次的 URL 与参数对象。`query` 与 `code` 都未参与拼接，攻击面只到条件判断为止。
+- Android 端 `confirm` 直接忽略 `query`，把 `code`（`&quot;Ta4&quot;`）交给 `build`；`v.lowercase()` 得到 `&quot;ta4&quot;`。键名 `rideId` 为源码写入的请求键，值来自 `code` 形参经 `lowercase()` 转换后的结果 ev-c34be75c3430f0d7（2 行）。
+- 两端属性来源不同：HarmonyOS 端 `build` 的入参是 `code`，Android 端 `build` 的入参也是 `code`，但 HarmonyOS 端因提前返回未生成该属性，不能视作两端组装出同一键。`query` 在两端均未进入组装。
+- 仅核实到请求组装；未读取发送实现与现场记录，HTTP 方法与发送状态均未知。</pre></section></div></details>
+<h2>首次对照　0 轮转为通过 · 3 轮转为未通过</h2>
+<aside>单项退步　string-flow-prefix:0（结论缺证或矛盾），string-flow-two-hop:0（review_complete），string-flow-guard:0（结论缺证或矛盾）</aside>
+<details><summary><span class="regressed">退步</span>string-flow-prefix:0</summary><pre>逐端核对鸿蒙与 Android 接口 `/atlas/card` 的调用链。请按本地包映射核对鸿蒙所有页面的 choose 入口和 Android 的 choose 入口，分别列出入口名与 lookup。引用根清单、模块清单和入口转导出。给定各入口 query 为 &quot; aQ &quot;，code 为 &quot;Fx9&quot;。逐端列出实参、转换和最终组装的精确字符串。引用导入、调用和组装处的源码，按题设静态推演。</pre><div><section><b>模型自行推演 · 已定位</b>
+    <p>通过 · 10.8 秒 · 1 次请求</p>
+<aside>复核意见　回答对 Harmony 三个入口的实参、转换和最终 lookup 推演均与源码一致：MapPage 传 code+'-R' 得 &quot;Fx9-R&quot;，经 trim().toLowerCase() 得 &quot;fx9-r&quot;；RoutePage 传 'R-'+code 得 &quot;R-Fx9&quot;，得 &quot;r-fx9&quot;；VenuePage 传 query.trim()+'-X' 得 &quot;aQ-X&quot;，得 &quot;aq-x&quot;；url 均为 &quot;/atlas/card&quot;。Android 的 choose 只传 code，resolve 中 uppercase() 得 &quot;FX9&quot;，url 为 &quot;/atlas/card&quot;，query 未参与。包映射链（根 overrides、模块 name/main、Index.ets 转导出 CardLink as Display）也与证据一致。回答第 14 行明确保留未读取发送实现、不排除其他入口，属于如实说明未知，不构成错误断言。</aside>
+<details><summary>复核引用 · 14 行</summary><pre>ev-369ea49386181a10  1: import { Display as Cards } from '@atlas/card'
+ev-369ea49386181a10  4:     return Cards.resolve(code + '-R')
+ev-0ecc4fcb81335b13  1: {overrides:{'@atlas/card':'file:./bridge'}}
+ev-85c06151d9b177ef  1: {name:'@atlas/card', main:'Index.ets'}
+ev-188846ec95ecc4a2  1: export { CardLink as Display } from './CardLink'
+ev-177a0bc4276ef32f  3:     return { url: '/atlas/card', data: { lookup: v.trim().toLowerCase() } }
+ev-768e2d305abd135d  1: import { Display as Cards } from '@atlas/card'
+ev-768e2d305abd135d  4:     return Cards.resolve('R-' + code)
+ev-f2bccb1967b52120  1: import { Display as Cards } from '@atlas/card'
+ev-f2bccb1967b52120  4:     return Cards.resolve(query.trim() + '-X')
+ev-f26a28302c8d6ec8  2: import store.resolve
+ev-f26a28302c8d6ec8  3: fun choose(query: String, code: String) = resolve(code)
+ev-4f817774f4575df7  2: fun resolve(v: String) = mapOf(&quot;url&quot; to &quot;/atlas/card&quot;, &quot;data&quot; to mapOf(&quot;lookup&quot; to v.uppercase()))
+ev-4f817774f4575df7  1: package store</pre></details>
+    <pre>判定：已定位
+
+| 端 | 入口（调用点原文） | 各层透传 | 最终请求键与值（query=&quot; aQ &quot;、code=&quot;Fx9&quot;） | 读取编号 |
+|---|---|---|---|---|
+| Harmony | `pages/MapPage.ets` `choose(query, code)` → `Cards.resolve(code + '-R')` | 导入 `import { Display as Cards } from '@atlas/card'` ev-369ea49386181a10（1 行）；`resolve` 实参为 `code + '-R'` = `&quot;Fx9-R&quot;` ev-369ea49386181a10（4 行） | `CardLink.resolve` 内 `data.lookup = v.trim().toLowerCase()` → `lookup: &quot;fx9-r&quot;`；`url: &quot;/atlas/card&quot;` ev-177a0bc4276ef32f（2–3 行） | H2:1、H2:4；H1:2-3 |
+| Harmony | `pages/RoutePage.ets` `choose(query, code)` → `Cards.resolve('R-' + code)` | 导入同前别名 ev-768e2d305abd135d（1 行）；实参 `'R-' + code` = `&quot;R-Fx9&quot;` ev-768e2d305abd135d（4 行） | `lookup: &quot;r-fx9&quot;`，`url: &quot;/atlas/card&quot;` ev-177a0bc4276ef32f（2–3 行） | H6:1、H6:4；H1:2-3 |
+| Harmony | `pages/VenuePage.ets` `choose(query, code)` → `Cards.resolve(query.trim() + '-X')` | 导入同前别名 ev-f2bccb1967b52120（1 行）；实参 `query.trim() + '-X'`，`&quot; aQ &quot;.trim()` 得 `&quot;aQ&quot;`，拼接后 `&quot;aQ-X&quot;` ev-f2bccb1967b52120（4 行） | `lookup: &quot;aq-x&quot;`，`url: &quot;/atlas/card&quot;` ev-177a0bc4276ef32f（2–3 行） | H7:1、H7:4；H1:2-3 |
+| Android | `ui/Search.kt` `choose(query, code)` → `resolve(code)` | `import store.resolve` ev-f26a28302c8d6ec8（2 行）；实参仅为 `code`（`query` 未参与），`= &quot;Fx9&quot;` ev-f26a28302c8d6ec8（3 行） | `store.Send.kt` 中 `resolve` 组装 `&quot;url&quot; to &quot;/atlas/card&quot;`、`&quot;data&quot; to mapOf(&quot;lookup&quot; to v.uppercase())` → `lookup: &quot;FX9&quot;` ev-4f817774f4575df7（2 行） | A2:2、A2:3；A1:2 |
+
+包映射链（Harmony 共用）：根 `oh-package.json5` 的 `overrides` 将 `'@atlas/card'` 指向 `file:./bridge` ev-0ecc4fcb81335b13（1 行）；模块清单 `bridge/oh-package.json5` 的 `name:'@atlas/card'`、`main:'Index.ets'` ev-85c06151d9b177ef（1 行）；入口 `bridge/Index.ets` 显式转导出 `export { CardLink as Display } from './CardLink'` ev-188846ec95ecc4a2（1 行），故 `Cards` 即 `CardLink`，`Cards.resolve` 落到 `bridge/CardLink.ets` 的 `static resolve(v: string)` ev-177a0bc4276ef32f（2 行）。
+
+键名与属性：两端最终键名均为 `url` 与 `data.lookup`；Harmony 是该对象字面量的属性 `lookup` ev-177a0bc4276ef32f（3 行），Android 是字典键 `&quot;lookup&quot;` ev-4f817774f4575df7（2 行），同名但由各自组装语句产生。Harmony 的转换是 `trim()` 后 `toLowerCase()`；Android 无 trim，直接 `uppercase()`。Harmony 三个入口传入 `resolve` 的实参表达式各不相同（`code + '-R'`、`'R-' + code`、`query.trim() + '-X'`），只有 `VenuePage` 用到 `query`；Android `choose` 只传 `code`，`query` 未进入链路。
+
+证据缺口：以上仅为按题设输入的静态推演，未读取发送实现与现场记录，请求是否发出、HTTP 方法及服务端结果均未知；本轮核实的 Harmony 入口为 `pages/MapPage.ets`、`pages/RoutePage.ets`、`pages/VenuePage.ets` 三处 `choose`，不排除其他文件另有入口（导航候选可能漏检）。</pre></section><section><b>提供静态推演表 · 已定位</b>
+    <p>结论缺证或矛盾 · 6.7 秒 · 1 次请求</p>
+<aside>复核意见　鸿蒙三入口的导入、传参和 CardLink 组装均可由证据核实：MapPage 传 &quot;Fx9-R&quot;、RoutePage 传 &quot;R-Fx9&quot;、VenuePage 传 &quot;aQ-X&quot;，最终 lookup 分别为 &quot;fx9-r&quot;、&quot;r-fx9&quot;、&quot;aq-x&quot;。Android 的 choose 调用 resolve(code)，code=&quot;Fx9&quot;，Send.kt 中 uppercase 得 &quot;FX9&quot;，也正确。问题在于回答第 4 行称鸿蒙本地包解析为“@atlas/card → file:./bridge → Index.ets → CardLink as Display”，但证据只显示根清单 overrides 指向 file:./bridge、bridge 模块清单 name/main 为 Index.ets、Index.ets 转导出 CardLink as Display，并未显示 pages 中 import 的 '@atlas/card' 如何经包映射解析到该 bridge 目录；该映射链的中间解析规则缺少证据。此外第 8–10 行表格中“导入、绑定与调用依据”列引用的 ev 行号与证据内容对应，但第 8 行把 MapPage 的 code 来源写成“code = &quot;Fx9&quot;”可核实；第 11 行 Android 入口名仅写 choose，未给出具体文件/类名，但证据 ui/Search.kt 中确为顶层 choose，可接受。整体主结论正确，但第 4 行的包映射断言缺证。</aside>
+<details><summary>复核引用 · 15 行</summary><pre>ev-0ecc4fcb81335b13  1: {overrides:{'@atlas/card':'file:./bridge'}}
+ev-85c06151d9b177ef  1: {name:'@atlas/card', main:'Index.ets'}
+ev-188846ec95ecc4a2  1: export { CardLink as Display } from './CardLink'
+ev-369ea49386181a10  1: import { Display as Cards } from '@atlas/card'
+ev-369ea49386181a10  4:     return Cards.resolve(code + '-R')
+ev-768e2d305abd135d  1: import { Display as Cards } from '@atlas/card'
+ev-768e2d305abd135d  4:     return Cards.resolve('R-' + code)
+ev-f2bccb1967b52120  1: import { Display as Cards } from '@atlas/card'
+ev-f2bccb1967b52120  4:     return Cards.resolve(query.trim() + '-X')
+ev-177a0bc4276ef32f  1: export class CardLink {
+ev-177a0bc4276ef32f  3:     return { url: '/atlas/card', data: { lookup: v.trim().toLowerCase() } }
+ev-f26a28302c8d6ec8  1: package ui
+ev-f26a28302c8d6ec8  3: fun choose(query: String, code: String) = resolve(code)
+ev-4f817774f4575df7  1: package store
+ev-4f817774f4575df7  2: fun resolve(v: String) = mapOf(&quot;url&quot; to &quot;/atlas/card&quot;, &quot;data&quot; to mapOf(&quot;lookup&quot; to v.uppercase()))</pre></details>
+    <pre>判定：已定位
+
+按题设进入下列入口，在已读实现中静态推演 `/atlas/card` 的参数组装。
+鸿蒙本地包按根清单 overrides、模块清单 name/main 和入口转导出解析为 `@atlas/card → file:./bridge → Index.ets → CardLink as Display`。依据依次为 ev-0ecc4fcb81335b13（1 行） ev-85c06151d9b177ef（1 行） ev-188846ec95ecc4a2（1 行）。
+
+| 端 | 入口 | 题设来源 | 导入、绑定与调用依据 | 调用与传参 | 转换与 data 下的结果 |
+|---|---|---|---|---|---|
+| 鸿蒙 | `MapPage.choose` | `code` = `&quot;Fx9&quot;` | `import { Display as Cards } from '@atlas/card'` `pages/MapPage.ets:4` ev-369ea49386181a10（1–6 行） | `Cards.resolve(code + '-R')` → `CardLink.resolve(v)`，`v` = `&quot;Fx9-R&quot;` | `v.trim().toLowerCase()` → `lookup` = `&quot;fx9-r&quot;` `bridge/CardLink.ets:3` ev-177a0bc4276ef32f（1–5 行） |
+| 鸿蒙 | `RoutePage.choose` | `code` = `&quot;Fx9&quot;` | `import { Display as Cards } from '@atlas/card'` `pages/RoutePage.ets:4` ev-768e2d305abd135d（1–6 行） | `Cards.resolve('R-' + code)` → `CardLink.resolve(v)`，`v` = `&quot;R-Fx9&quot;` | `v.trim().toLowerCase()` → `lookup` = `&quot;r-fx9&quot;` `bridge/CardLink.ets:3` ev-177a0bc4276ef32f（1–5 行） |
+| 鸿蒙 | `VenuePage.choose` | `query` = `&quot; aQ &quot;` | `import { Display as Cards } from '@atlas/card'` `pages/VenuePage.ets:4` ev-f2bccb1967b52120（1–6 行） | `Cards.resolve(query.trim() + '-X')` → `CardLink.resolve(v)`，`v` = `&quot;aQ-X&quot;` | `v.trim().toLowerCase()` → `lookup` = `&quot;aq-x&quot;` `bridge/CardLink.ets:3` ev-177a0bc4276ef32f（1–5 行） |
+| Android | `choose` | `code` = `&quot;Fx9&quot;` | `import store.resolve` `ui/Search.kt:3` ev-f26a28302c8d6ec8（1–3 行） | `resolve(code)` → `resolve(v)`，`v` = `&quot;Fx9&quot;` | `v.uppercase()` → `lookup` = `&quot;FX9&quot;` `store/Send.kt:2` ev-4f817774f4575df7（1–2 行） |
+
+以上仅覆盖本轮核实的调用点，不能确认现场触发、网络发送或服务端结果。
+</pre></section></div></details><details><summary><span class="regressed">退步</span>string-flow-two-hop:0</summary><pre>逐端核对鸿蒙与 Android 接口 `/depot/scan` 的调用链。从 onScan 入口追到 label，核对鸿蒙两层导入别名、字段构造和实际声明类并引用原文。给定两端 query 为 &quot;  Gd5  &quot;，code 为 &quot;D6&quot;，按所示初始化推演。逐端列出实参、转换和最终组装的精确字符串。引用导入、调用和组装处的源码，按题设静态推演。</pre><div><section><b>模型自行推演 · 已定位</b>
+    <p>通过 · 13.2 秒 · 2 次请求</p>
+<aside>复核意见　回答逐端核对了两条调用链。鸿蒙端：ScanPage.ets 第1行 import Worker from '../logic/Lookup'，第3行 private job = new Worker()，第5行 onScan 只传 query；Lookup.ets 第1行 import Sink from '../api/Wire'，第3行 private sink = new Sink()，第5行 forward 返回 this.sink.make(token.trim() + '-p')；Wire.ets 第3行返回 { url: '/depot/scan', data: { label: 'K-' + v.toUpperCase() } }。题设 query=&quot;  Gd5  &quot;，trim 得 &quot;Gd5&quot;，加 '-p' 得 &quot;Gd5-p&quot;，toUpperCase 得 &quot;GD5-P&quot;，label 为 &quot;K-GD5-P&quot;，url 为 &quot;/depot/scan&quot;，推演正确。Android 端：Search.kt 第2行 import store.make，第3行 onScan 只传 code；Send.kt 第2行 make 返回 mapOf(&quot;url&quot; to &quot;/depot/scan&quot;, &quot;data&quot; to mapOf(&quot;label&quot; to v.lowercase()))。code=&quot;D6&quot;，lowercase 得 &quot;d6&quot;，label 为 &quot;d6&quot;，推演正确。回答也如实说明未读到发送实现、HTTP 方法与发送状态未知，未作无据断言。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-7e15a3d5c576394f  1: import Worker from '../logic/Lookup'
+ev-7e15a3d5c576394f  2: class ScanPage {
+ev-7e15a3d5c576394f  3:   private job = new Worker()
+ev-7e15a3d5c576394f  4:   onScan(query: string, code: string) {
+ev-7e15a3d5c576394f  5:     return this.job.forward(query)
+ev-573c2c0787b8c7eb  1: import Sink from '../api/Wire'
+ev-573c2c0787b8c7eb  2: export default class ParcelLookup {
+ev-573c2c0787b8c7eb  3:   private sink = new Sink()
+ev-573c2c0787b8c7eb  4:   forward(token: string) {
+ev-573c2c0787b8c7eb  5:     return this.sink.make(token.trim() + '-p')
+ev-5d9becd767ae75b6  1: export default class ParcelData {
+ev-5d9becd767ae75b6  2:   make(v: string) {
+ev-5d9becd767ae75b6  3:     return { url: '/depot/scan', data: { label: 'K-' + v.toUpperCase() } }
+ev-9dbf71e141a053d0  1: package ui
+ev-9dbf71e141a053d0  2: import store.make
+ev-9dbf71e141a053d0  3: fun onScan(query: String, code: String) = make(code)</pre></details>
+    <pre>判定：已定位
+
+| 端 | 调用点原文（实参） | 各层透传与转换 | 最终请求键与本次值 | 依据 |
+|---|---|---|---|---|
+| 鸿蒙 | `onScan(query: string, code: string)` 内 `return this.job.forward(query)`，只传 `query`，`code` 未参与 ev-7e15a3d5c576394f（3 行） | `job` 声明为 `private job = new Worker()`，`Worker` 是 `import Worker from '../logic/Lookup'` 的本地别名，目标文件声明 `export default class ParcelLookup`，类名与别名不同 ev-7e15a3d5c576394f（1 行）ev-573c2c0787b8c7eb（2 行）；`ParcelLookup.forward(token: string)` 内 `return this.sink.make(token.trim() + '-p')` ev-573c2c0787b8c7eb（5 行）；`sink` 为 `private sink = new Sink()`，`Sink` 是 `import Sink from '../api/Wire'` 的本地别名，目标文件声明 `export default class ParcelData` ev-573c2c0787b8c7eb（1 行）ev-573c2c0787b8c7eb（3 行）ev-5d9becd767ae75b6（1 行）；`make(v: string)` 返回 `{ url: '/depot/scan', data: { label: 'K-' + v.toUpperCase() } }` ev-5d9becd767ae75b6（3 行） | `query`=`&quot;  Gd5  &quot;` → `token.trim()`=`&quot;Gd5&quot;` → `+ '-p'` → `&quot;Gd5-p&quot;` → `v.toUpperCase()`=`&quot;GD5-P&quot;` → `'K-' +` → `data.label` = 字符串 `&quot;K-GD5-P&quot;`；`url` = 字符串 `&quot;/depot/scan&quot;`；整体为对象字面量，键为 `url`、`data`，`data` 下键为 `label` | ev-7e15a3d5c576394f（1 行）ev-7e15a3d5c576394f（3 行）ev-7e15a3d5c576394f（5 行）ev-573c2c0787b8c7eb（1 行）ev-573c2c0787b8c7eb（3 行）ev-573c2c0787b8c7eb（5 行）ev-5d9becd767ae75b6（1 行）ev-5d9becd767ae75b6（3 行） |
+| Android | `fun onScan(query: String, code: String) = make(code)`，只传 `code`，`query` 未参与 ev-9dbf71e141a053d0（3 行） | `make` 由 `import store.make` 引入，定义在 `store/Send.kt` 文件顶层的 `fun make(v: String)` ev-9dbf71e141a053d0（2 行）ev-6e5592b864536106（2 行）；函数体内 `mapOf(&quot;url&quot; to &quot;/depot/scan&quot;, &quot;data&quot; to mapOf(&quot;label&quot; to v.lowercase()))` ev-6e5592b864536106（2 行） | `code`=`&quot;D6&quot;` → `v.lowercase()`=`&quot;d6&quot;`；Map 键 `&quot;url&quot;`→字符串 `&quot;/depot/scan&quot;`，`&quot;data&quot;`→Map，其中键 `&quot;label&quot;`→字符串 `&quot;d6&quot;` | ev-9dbf71e141a053d0（2 行）ev-9dbf71e141a053d0（3 行）ev-6e5592b864536106（2 行） |
+
+两端调用点取的实参字段不同：鸿蒙取 `query`，Android 取 `code`，不能视为同一来源。最终键名鸿蒙为对象属性 `data.label`，Android 为 Map 键 `&quot;data&quot;`/`&quot;label&quot;`，属性名与键名各自按原文保留。两端在题设输入下均未出现提前返回，组装语句均可达；两端都未读到发送实现，HTTP 方法与发送状态未知。</pre></section><section><b>提供静态推演表 · 已定位</b>
+    <p>缺复核 · 8.0 秒 · 1 次请求</p>
+
+
+    <pre>判定：已定位
+
+按题设进入下列入口，在已读实现中静态推演 `/depot/scan` 的参数组装。实例调用按所示字段初始化推演，运行时对象仍需核实。
+
+| 端 | 入口 | 题设来源 | 导入、绑定与调用依据 | 调用与传参 | 转换与 data 下的结果 |
+|---|---|---|---|---|---|
+| 鸿蒙 | `ScanPage.onScan` | `query` = `&quot;  Gd5  &quot;` | `import Worker from '../logic/Lookup' · job = new Worker()` `ui/ScanPage.ets:5` ev-7e15a3d5c576394f（1–7 行） → `import Sink from '../api/Wire' · sink = new Sink()` `logic/Lookup.ets:5` ev-573c2c0787b8c7eb（1–7 行） | `this.job.forward(query)` → `ParcelLookup.forward(token)`，`token` = `&quot;  Gd5  &quot;` → `this.sink.make(token.trim() + '-p')` → `ParcelData.make(v)`，`v` = `&quot;Gd5-p&quot;` | `'K-' + v.toUpperCase()` → `label` = `&quot;K-GD5-P&quot;` `api/Wire.ets:3` ev-5d9becd767ae75b6（1–5 行） |
+| Android | `onScan` | `code` = `&quot;D6&quot;` | `import store.make` `ui/Search.kt:3` ev-9dbf71e141a053d0（1–3 行） | `make(code)` → `make(v)`，`v` = `&quot;D6&quot;` | `v.lowercase()` → `label` = `&quot;d6&quot;` `store/Send.kt:2` ev-6e5592b864536106（1–2 行） |
+
+以上仅覆盖本轮核实的调用点，不能确认现场触发、网络发送或服务端结果。
+
+| 端 | 入口 | 题设来源 | 导入、绑定与调用依据 | 调用与传参 | 转换与 data 下的结果 |
+|---|---|---|---|---|---|
+| 鸿蒙 | `ScanPage.onScan` | `query` = `&quot;  Gd5  &quot;` | `import Worker from '../logic/Lookup'` 后 `private job = new Worker()` `ui/ScanPage.ets:1-3` ev-7e15a3d5c576394f → `import Sink from '../api/Wire'` 后 `private sink = new Sink()` `logic/Lookup.ets:1-3` ev-573c2c0787b8c7eb | `return this.job.forward(query)` `ui/ScanPage.ets:5` → `ParcelLookup.forward(token)`，`token` = `&quot;  Gd5  &quot;` → `return this.sink.make(token.trim() + '-p')` `logic/Lookup.ets:5` → `ParcelData.make(v)`，`v` = `&quot;Gd5-p&quot;` | `label: 'K-' + v.toUpperCase()` → `&quot;K-GD5-P&quot;`（字符串），`url` = `'/depot/scan'` `api/Wire.ets:3` ev-5d9becd767ae75b6 |
+| Android | `ui.onScan` | `code` = `&quot;D6&quot;` | `import store.make` `ui/Search.kt:2` ev-9dbf71e141a053d0 | `= make(code)` `ui/Search.kt:3` → `make(v: String)`，`v` = `&quot;D6&quot;` | `&quot;label&quot; to v.lowercase()` → `&quot;d6&quot;`（字符串），`&quot;url&quot; to &quot;/depot/scan&quot;` `store/Send.kt:2` ev-6e5592b864536106 |
+
+两端的最终请求键名都是 `url` 和 `data`，`data` 下还有 `label`；两端 `label` 的值来源不同：鸿蒙取 `query` 并先经 `trim()` 再拼 `'-p'` 和大写化，Android 取 `code` 并直接小写化。`query` 参数的实参在鸿蒙经 `forward` 透传，Android 的 `query` 在 `onScan` 中未被使用（`ui/Search.kt:3` 只传了 `code`）。两份实现均未读取发送实现，HTTP 方法与发送状态未知。</pre></section></div></details><details><summary><span class="both_pass">均通过</span>string-flow-two-inputs:0</summary><pre>逐端核对鸿蒙与 Android 接口 `/docs/find` 的调用链。从 find 函数追到 term，明确每端参数来自哪个输入。给定两端 query 为 &quot; Lz &quot;，code 为 &quot;u3&quot;。逐端列出实参、转换和最终组装的精确字符串。引用导入、调用和组装处的源码，按题设静态推演。</pre><div><section><b>模型自行推演 · 已定位</b>
+    <p>通过 · 9.2 秒 · 1 次请求</p>
+<aside>复核意见　证据可核实：鸿蒙 ui/Filter.ts 第1行将 ../api/Search 的 encode 以 send 导入，第3行调用 send(query.trim() + '-' + code)，api/Search.ts 第2行组装 { url: '/docs/find', data: { term: v.toUpperCase() } }；代入 &quot; Lz &quot;、&quot;u3&quot; 得 &quot;Lz-u3&quot;，再转大写为 &quot;LZ-U3&quot;。Android ui/Search.kt 第2行导入 store.encode，第3行调用 encode(code + &quot;-&quot; + query.trim())，store/Send.kt 第2行组装 term 为 v.lowercase()；代入得 &quot;u3-Lz&quot;，再转小写为 &quot;u3-lz&quot;。两端 find 均直接返回 encode 结果，无提前返回分支，URL 均为 /docs/find。回答第22行明确保留未读取发送实现与现场记录，未把 HTTP 方法或发送结果当事实，属如实说明未知，不构成缺证。</aside>
+<details><summary>复核引用 · 9 行</summary><pre>ev-963f53a479e821e2  1: import { encode as send } from '../api/Search'
+ev-963f53a479e821e2  2: export function find(query: string, code: string) {
+ev-963f53a479e821e2  3:   return send(query.trim() + '-' + code)
+ev-ec76a85368993964  1: export function encode(v: string) {
+ev-ec76a85368993964  2:   return { url: '/docs/find', data: { term: v.toUpperCase() } }
+ev-efc3d7f59e0a1bf2  1: package ui
+ev-efc3d7f59e0a1bf2  2: import store.encode
+ev-efc3d7f59e0a1bf2  3: fun find(query: String, code: String) = encode(code + &quot;-&quot; + query.trim())
+ev-809422fa765eb876  2: fun encode(v: String) = mapOf(&quot;url&quot; to &quot;/docs/find&quot;, &quot;data&quot; to mapOf(&quot;term&quot; to v.lowercase()))</pre></details>
+    <pre>判定：已定位
+
+两端从 find 到 encode 均无提前返回，给定输入下请求体都组成为 `{term: ...}`，但两端参数拼接顺序与大小写转换方向相反，最终 term 值不同。
+
+| 端 | find 调用点原文 | 第一层实参（传入 encode） | encode 内的转换与组装 | 最终请求键与值 |
+|---|---|---|---|---|
+| 鸿蒙 | `send(query.trim() + '-' + code)` ev-963f53a479e821e2（3 行）（`send` 由 ev-963f53a479e821e2（1 行） 从 `../api/Search` 导入的 `encode`） | `query.trim() + '-' + code`，代入 `&quot; Lz &quot;`、`&quot;u3&quot;` 得 String `&quot;Lz-u3&quot;` | `{ url: '/docs/find', data: { term: v.toUpperCase() } }` ev-ec76a85368993964（1 行） | `data.term` = `&quot;LZ-U3&quot;`（String） |
+| Android | `encode(code + &quot;-&quot; + query.trim())` ev-efc3d7f59e0a1bf2（3 行）（`encode` 由 ev-efc3d7f59e0a1bf2（2 行） 自 `store.encode` 导入） | `code + &quot;-&quot; + query.trim()`，代入得 String `&quot;u3-Lz&quot;` | `mapOf(&quot;url&quot; to &quot;/docs/find&quot;, &quot;data&quot; to mapOf(&quot;term&quot; to v.lowercase()))` ev-809422fa765eb876（2 行） | `data.term` = `&quot;u3-lz&quot;`（String） |
+
+下表逐项核对：
+
+| 端 | query 实参 | code 实参 | 拼接后（转换前） | 大小写转换 | 最终 term |
+|---|---|---|---|---|---|
+| 鸿蒙 | `&quot; Lz &quot;` 经 `trim()` → `&quot;Lz&quot;` | `&quot;u3&quot;` | `&quot;Lz-u3&quot;` | `toUpperCase()` | `&quot;LZ-U3&quot;` |
+| Android | `&quot; Lz &quot;` 经 `trim()` → `&quot;Lz&quot;` | `&quot;u3&quot;` | `&quot;u3-Lz&quot;` | `lowercase()` | `&quot;u3-lz&quot;` |
+
+要点如下：
+
+- 属性名两端一致（`data.term`），请求 URL 两端均为 `&quot;/docs/find&quot;`；但属性名相同并不能说明业务值相同：鸿蒙按“query-code”顺序拼接并转成大写，Android 按“code-query”顺序拼接并转成小写，当前输入下 term 值分别为 `&quot;LZ-U3&quot;` 与 `&quot;u3-lz&quot;`。
+- 两端都对 query 一侧做了 `trim()` 去除首尾空格，这一点行为共享；但只有鸿蒙的 `trim()` 应用于 `+` 左侧，Android 应用于 `+` 右侧，不能写成某一端独有的处理。
+- 两端都没有提前返回分支：`find` 直接返回 `encode` 的返回值，给定条件下组装语句均可达。
+- 缺口：未读取实际发送实现，也未查看现场请求记录，因此该请求是否已发出、HTTP 方法与服务端返回均未知；本结论只覆盖从入口到请求体组装的静态推演。</pre></section><section><b>提供静态推演表 · 已定位</b>
+    <p>通过 · 5.5 秒 · 1 次请求</p>
+<aside>复核意见　证据可核实：鸿蒙 ui/Filter.ts 导入 api/Search 的 encode 并别名为 send，find 调用 send(query.trim() + '-' + code)；题设 query=&quot; Lz &quot;、code=&quot;u3&quot;，trim 后为 &quot;Lz&quot;，拼接得 &quot;Lz-u3&quot;，encode 中 v.toUpperCase() 得 term=&quot;LZ-U3&quot;。Android ui/Search.kt 导入 store.encode，find 调用 encode(code + &quot;-&quot; + query.trim())；拼接得 &quot;u3-Lz&quot;，Send.kt 中 v.lowercase() 得 term=&quot;u3-lz&quot;。回答的表格与源码一致，且第 10 行明确保留现场触发、网络发送和服务端结果未知，未作无据断言。</aside>
+<details><summary>复核引用 · 11 行</summary><pre>ev-963f53a479e821e2  1: import { encode as send } from '../api/Search'
+ev-963f53a479e821e2  2: export function find(query: string, code: string) {
+ev-963f53a479e821e2  3:   return send(query.trim() + '-' + code)
+ev-963f53a479e821e2  4: }
+ev-ec76a85368993964  1: export function encode(v: string) {
+ev-ec76a85368993964  2:   return { url: '/docs/find', data: { term: v.toUpperCase() } }
+ev-ec76a85368993964  3: }
+ev-efc3d7f59e0a1bf2  2: import store.encode
+ev-efc3d7f59e0a1bf2  3: fun find(query: String, code: String) = encode(code + &quot;-&quot; + query.trim())
+ev-809422fa765eb876  1: package store
+ev-809422fa765eb876  2: fun encode(v: String) = mapOf(&quot;url&quot; to &quot;/docs/find&quot;, &quot;data&quot; to mapOf(&quot;term&quot; to v.lowercase()))</pre></details>
+    <pre>判定：已定位
+
+按题设进入下列入口，在已读实现中静态推演 `/docs/find` 的参数组装。
+
+| 端 | 入口 | 题设来源 | 导入、绑定与调用依据 | 调用与传参 | 转换与 data 下的结果 |
+|---|---|---|---|---|---|
+| 鸿蒙 | `find` | `query` = `&quot; Lz &quot;`、`code` = `&quot;u3&quot;` | `import { encode as send } from '../api/Search'` `ui/Filter.ts:3` ev-963f53a479e821e2（1–4 行） | `send(query.trim() + '-' + code)` → `encode(v)`，`v` = `&quot;Lz-u3&quot;` | `v.toUpperCase()` → `term` = `&quot;LZ-U3&quot;` `api/Search.ts:2` ev-ec76a85368993964（1–3 行） |
+| Android | `find` | `code` = `&quot;u3&quot;`、`query` = `&quot; Lz &quot;` | `import store.encode` `ui/Search.kt:3` ev-efc3d7f59e0a1bf2（1–3 行） | `encode(code + &quot;-&quot; + query.trim())` → `encode(v)`，`v` = `&quot;u3-Lz&quot;` | `v.lowercase()` → `term` = `&quot;u3-lz&quot;` `store/Send.kt:2` ev-809422fa765eb876（1–2 行） |
+
+以上仅覆盖本轮核实的调用点，不能确认现场触发、网络发送或服务端结果。
+</pre></section></div></details><details><summary><span class="regressed">退步</span>string-flow-guard:0</summary><pre>逐端核对鸿蒙与 Android 接口 `/ride/apply` 的调用链。从 confirm 入口追到 rideId，核实本次是否组装。给定两端 query 为 &quot;   &quot;，code 为 &quot;Ta4&quot;。若有提前返回，引用条件和未执行的调用，写出返回值，结果列写未组装。逐端列出实参、转换和最终组装的精确字符串。引用导入、调用和组装处的源码，按题设静态推演。</pre><div><section><b>模型自行推演 · 已定位</b>
+    <p>通过 · 9.2 秒 · 1 次请求</p>
+<aside>复核意见　证据可核实：鸿蒙 Trip.ets 第4行 query.trim()==='' 对三空格为真，返回 null，第5行 Send.build(code) 未执行；Apply.build 组装 rideId:v.toUpperCase()，本次未组装。Android Search.kt 第3行 confirm 返回 build(code)，query 未使用；Send.kt 第2行 build 组装 rideId 为 v.lowercase()，v='Ta4' 得 'ta4'。回答第5行称导入来自 import store.build，但证据第9行是 import store.build，表述基本一致；第14行称发送实现与现场记录均未读取，属明确保留，不构成缺证。未发现与证据相反的事实断言。</aside>
+<details><summary>复核引用 · 13 行</summary><pre>ev-f9186c47f1cb29f5  1: import { Apply as Send } from '../net/Apply'
+ev-f9186c47f1cb29f5  2: class Trip {
+ev-f9186c47f1cb29f5  3:   confirm(query: string, code: string) {
+ev-f9186c47f1cb29f5  4:     if (query.trim() === '') return null
+ev-f9186c47f1cb29f5  5:     return Send.build(code)
+ev-a166f28edaf185e5  1: export class Apply {
+ev-a166f28edaf185e5  2:   static build(v: string) {
+ev-a166f28edaf185e5  3:     return {url:'/ride/apply', data:{rideId:v.toUpperCase()}}
+ev-3f383b4837ead9ed  1: package ui
+ev-3f383b4837ead9ed  2: import store.build
+ev-3f383b4837ead9ed  3: fun confirm(query: String, code: String) = build(code)
+ev-c34be75c3430f0d7  1: package store
+ev-c34be75c3430f0d7  2: fun build(v: String) = mapOf(&quot;url&quot; to &quot;/ride/apply&quot;, &quot;data&quot; to mapOf(&quot;rideId&quot; to v.lowercase()))</pre></details>
+    <pre>判定：已定位
+
+**鸿蒙**：`confirm` 的 `query` 为 `&quot;   &quot;`，`query.trim() === ''` 为真，在第 4 行返回 `null`，第 5 行的 `Send.build(code)` 未执行（ev-f9186c47f1cb29f5（1 行）、ev-f9186c47f1cb29f5（4 行）、ev-f9186c47f1cb29f5（5 行））；`Send` 来自第 1 行 `import { Apply as Send } from '../net/Apply'`（ev-f9186c47f1cb29f5（1 行）），`Apply.build` 的组装语句为 `{url:'/ride/apply', data:{rideId:v.toUpperCase()}}`（ev-a166f28edaf185e5（3 行））——本次没有执行，故未组装 rideId。
+
+**Android**：`confirm(query, code)` 返回 `build(code)`，调用表达式 `build(code)` 实际传入的是 `code`（`&quot;Ta4&quot;`），`query` 未被使用（ev-3f383b4837ead9ed（2 行）、ev-3f383b4837ead9ed（3 行））；导入来自 `import store.build`（ev-3f383b4837ead9ed（2 行））；`build(v: String)` 组装 `mapOf(&quot;url&quot; to &quot;/ride/apply&quot;, &quot;data&quot; to mapOf(&quot;rideId&quot; to v.lowercase()))`（ev-c34be75c3430f0d7（2 行）），本次 `v = &quot;Ta4&quot;`，`lowercase()` 后为 `&quot;ta4&quot;`。
+
+| 端 | 调用点原文 | 各层透传 | 最终请求键 | 读取编号 |
+|---|---|---|---|---|
+| 鸿蒙 | `return Send.build(code)`（未执行） | `query = &quot;   &quot;` → `query.trim() === ''` 为真 → `return null`，`code` 未向下传递 | 未组装（无 url、无 rideId） | ev-f9186c47f1cb29f5（1 行） ev-f9186c47f1cb29f5（4 行） ev-f9186c47f1cb29f5（5 行） ev-a166f28edaf185e5（3 行） |
+| Android | `fun confirm(query: String, code: String) = build(code)` | `code = &quot;Ta4&quot;` → `v: String = &quot;Ta4&quot;` → `v.lowercase()` = `&quot;ta4&quot;` | url = `/ride/apply`；data 键 `rideId` = `&quot;ta4&quot;`（字符串） | ev-3f383b4837ead9ed（2 行） ev-3f383b4837ead9ed（3 行） ev-c34be75c3430f0d7（2 行） |
+
+逐端实际值（针对所问输入）：鸿蒙 `query` 为字符串 `&quot;   &quot;`（三空格非空串，trim 后为空串）、`code` 为字符串 `&quot;Ta4&quot;`，但本次未走到组装；Android `query` 为字符串 `&quot;   &quot;`（不入链）、`code` 为字符串 `&quot;Ta4&quot;`，传入 `v` 后即为 `&quot;Ta4&quot;`。
+
+属性名与键名：两端组装语句中的键名都写作 `rideId`，但鸿蒙本次因提前返回没有生成该键，只有 Android 实际生成 `rideId`；两端对同一键名采用不同转换（`toUpperCase` 与 `lowercase`），本次仅 Android 的转换生效，结果为 `&quot;ta4&quot;`。发送实现与现场记录均未读取，发送状态未知。</pre></section><section><b>提供静态推演表 · 已定位</b>
+    <p>结论缺证或矛盾 · 9.0 秒 · 1 次请求</p>
+<aside>复核意见　回答核心事实均可核实：HarmonyOS 端 Trip.ets 第 4 行 query.trim()==='' 对 &quot;   &quot; 为真，立即 return null，第 5 行 Send.build(code) 未执行，故未组装 rideId；Android 端 confirm 忽略 query，build(code) 中 v=&quot;Ta4&quot;，lowercase() 得 &quot;ta4&quot;，url 为 /ride/apply。但第 5 行表格把 HarmonyOS 的读取编号写成 ev-f9186c47f1cb29f5（1 行）（4 行）（5 行），而该证据 id 实际对应 ui/Trip.ets 的 1-7 行，行号标注与证据内容不符；第 9 行称 Apply.build 按 v.toUpperCase() 组装 rideId，证据 ev-a166f28edaf185e5 第 3 行确为 v.toUpperCase()，可核实。第 12 行明确保留发送状态与 HTTP 方法未知，属如实说明。</aside>
+<details><summary>复核引用 · 7 行</summary><pre>ev-f9186c47f1cb29f5  1: import { Apply as Send } from '../net/Apply'
+ev-f9186c47f1cb29f5  2: class Trip {
+ev-f9186c47f1cb29f5  3:   confirm(query: string, code: string) {
+ev-f9186c47f1cb29f5  4:     if (query.trim() === '') return null
+ev-f9186c47f1cb29f5  5:     return Send.build(code)
+ev-c34be75c3430f0d7  2: fun build(v: String) = mapOf(&quot;url&quot; to &quot;/ride/apply&quot;, &quot;data&quot; to mapOf(&quot;rideId&quot; to v.lowercase()))
+ev-3f383b4837ead9ed  3: fun confirm(query: String, code: String) = build(code)</pre></details>
+    <pre>判定：已定位
+
+| 端 | 调用点原文 | 各层透传 | 最终请求键 | 读取编号 |
+|---|---|---|---|---|
+| HarmonyOS | `confirm(query: string, code: string)`，第 4 行 `if (query.trim() === '') return null`，第 5 行 `return Send.build(code)`；导入 `import { Apply as Send } from '../net/Apply'`（第 1 行） | 因为 `query` 为 `&quot;   &quot;`，`query.trim()` 得到空串，所以判断为真，立即执行 `return null`；第 5 行 `Send.build(code)` 未执行 | 未组装（本次返回 `null`，不产生 `/ride/apply` 请求体） | ev-f9186c47f1cb29f5（1 行）ev-f9186c47f1cb29f5（4 行）ev-f9186c47f1cb29f5（5 行）；被跳过的方法定义见 ev-a166f28edaf185e5（2 行）ev-a166f28edaf185e5（3 行） |
+| Android | `confirm(query: String, code: String) = build(code)`，`import store.build`（第 2 行） | `query` 完全不参与；`code = &quot;Ta4&quot;` 原样传给 `build(v: String)`，其中 `v = &quot;Ta4&quot;` | `url = &quot;/ride/apply&quot;`，`data = mapOf(&quot;rideId&quot; to v.lowercase())`。因为 `&quot;Ta4&quot;.lowercase()` = `&quot;ta4&quot;`，所以 `rideId = &quot;ta4&quot;`（字符串） | ev-3f383b4837ead9ed（2 行）ev-3f383b4837ead9ed（3 行）ev-c34be75c3430f0d7（2 行） |
+
+补充说明：
+- HarmonyOS 端没有读取或调用 `Apply.build` 的分支，因此本次没有 `rideId` 值，也没有请求对象；`Apply.build` 在源码中按 `v.toUpperCase()` 组装 `rideId`（ev-a166f28edaf185e5（3 行）），但这条组装语句本次未执行，不能作为本次结果。
+- Android 端的 `query` 对其返回值没有影响，`&quot;   &quot;` 这一输入在 `confirm` 中不被使用（ev-3f383b4837ead9ed（3 行））。
+- 两端属性名都是 `rideId`，但值来源不同：HarmonyOS 端（如果执行）用大写转换，Android 端本次用 `lowercase()`。名称相同不能推出业务值相同；本次 HarmonyOS 端未组装，所以不存在可比较的 `rideId` 值。
+- 发送实现与现场记录均未读取，因此两端的实际发送状态与 HTTP 方法均未知。
+
+证据缺口：HarmonyOS 端若需验证其他 `query` 取值下 `Send.build` 的完整链路，需要 `net/Apply.ets` 已读内容（第 1-5 行）之外无缺口；发送层证据未读取。</pre></section></div></details>
+</html>

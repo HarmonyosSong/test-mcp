@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 from collections.abc import Iterator
+from itertools import islice
 from pathlib import Path
 
 from .schemas import (
@@ -15,8 +16,10 @@ from .schemas import (
     MAX_SEARCH_LIMIT,
     BusinessContextDocument,
     FileContent,
+    FilePage,
     HilogSummary,
     LogLine,
+    ReadRange,
     ReferencedFile,
     SearchMatch,
     SearchPage,
@@ -110,6 +113,8 @@ class ProjectInspector:
             raise InspectionBoundaryError("workspace must be a directory")
         self.root = resolved
         self.max_file_bytes = max_file_bytes
+        if max_search_files < 1:
+            raise ValueError("max_search_files must be positive")
         self.max_search_files = max_search_files
 
     def list_project_files(self, pattern: str = "**/*", limit: int = 100) -> list[str]:
@@ -145,32 +150,35 @@ class ProjectInspector:
     ) -> SearchPage:
         """有界搜索页:遍历顺序确定,达到结果/文件数上限如实披露。
 
-        cursor 续查只在同一 query/file_glob/工作区快照下合法;游标只在被截断的
-        候选集内翻页,scan_limit_reached 时需缩小 file_glob 而不是续查。
+        每页最多读取 max_search_files 个文件。游标同时记录文件窗口与窗口内
+        已交付的命中数，未命中也可续查。只适用于相同条件和不可变快照。
         """
         if not query.strip():
             raise ValueError("query cannot be empty")
         safe_limit = max(1, min(limit, MAX_SEARCH_LIMIT))
         file_glob = self._normalize_file_glob(file_glob)
-        skip = self._decode_cursor(cursor, query=query, file_glob=file_glob) if cursor else 0
+        offset, skip = (
+            self._decode_cursor(cursor, query=query, file_glob=file_glob) if cursor else (0, 0)
+        )
         needle = query.casefold()
-        # 候选集先定界再排序:顺序确定,续查页才不会漏行或重复
-        candidates: list[Path] = []
-        scan_limit_reached = False
-        for path in self._iter_project_files(file_glob):
-            if len(candidates) >= self.max_search_files:
-                scan_limit_reached = True
-                break
-            candidates.append(path)
+        # Preserve the original first window and its sort order. Only enumerate
+        # paths before the window, never read their contents again.
+        paths = self._iter_project_files(file_glob)
+        candidates = list(islice(paths, offset, offset + self.max_search_files + 1))
+        scan_limit_reached = len(candidates) > self.max_search_files
+        if scan_limit_reached:
+            candidates.pop()
         candidates.sort(key=lambda item: str(item.relative_to(self.root)))
         matches: list[SearchMatch] = []
         seen = 0
         scanned_files = 0
+        unreadable_files = 0
         truncated = False
         for path in candidates:
             try:
                 lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
             except OSError:
+                unreadable_files += 1
                 continue
             scanned_files += 1
             for number, line in enumerate(lines, start=1):
@@ -183,7 +191,7 @@ class ProjectInspector:
                     SearchMatch(
                         path=str(path.relative_to(self.root)),
                         line=number,
-                        excerpt=line.strip()[:500],
+                        excerpt=self._search_excerpt(line, needle),
                     )
                 )
                 if len(matches) >= safe_limit:
@@ -191,20 +199,54 @@ class ProjectInspector:
                     break
             if truncated:
                 break
-        next_cursor = (
-            self._encode_cursor(query=query, file_glob=file_glob, skip=skip + len(matches))
-            if truncated
-            else None
-        )
+        next_cursor = None
+        if truncated or scan_limit_reached:
+            next_cursor = self._encode_cursor(
+                query=query,
+                file_glob=file_glob,
+                offset=offset if truncated else offset + len(candidates),
+                skip=skip + len(matches) if truncated else 0,
+            )
         return SearchPage(
             query=query,
             file_glob=file_glob,
             matches=matches,
             truncated=truncated,
             scanned_files=scanned_files,
+            unreadable_files=unreadable_files,
             scan_limit_reached=scan_limit_reached,
             next_cursor=next_cursor,
         )
+
+    @staticmethod
+    def _search_excerpt(line: str, needle: str, max_chars: int = 500) -> str:
+        """Return a verbatim bounded slice around the first case-insensitive hit.
+
+        Case folding can expand characters, so folded offsets cannot directly
+        index the original line. Preserve source characters and line numbers.
+        Long literals may exceed the display budget and require a file read.
+        """
+        text = line.strip()
+        if len(text) <= max_chars:
+            return text
+        position = text.casefold().find(needle)
+        if position < 0:
+            return text[:max_chars]
+        folded_offset = 0
+        start = 0
+        end = len(text)
+        for index, char in enumerate(text):
+            next_offset = folded_offset + len(char.casefold())
+            if folded_offset <= position < next_offset:
+                start = index
+            if next_offset >= position + len(needle):
+                end = index + 1
+                break
+            folded_offset = next_offset
+        # Reserve surrounding context only when the complete literal fits.
+        context = max(0, (max_chars - (end - start)) // 2)
+        offset = min(max(0, start - context), len(text) - max_chars)
+        return text[offset : offset + max_chars]
 
     def read_project_file(
         self,
@@ -212,6 +254,7 @@ class ProjectInspector:
         start_line: int = 1,
         end_line: int = 200,
         max_chars: int = DEFAULT_READ_CHARS,
+        additional_ranges: list[ReadRange] | None = None,
     ) -> FileContent:
         """按行范围 + 字符预算读取单个文件,返回有界分页(字段语义见 FileContent)。
 
@@ -232,6 +275,34 @@ class ProjectInspector:
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
         total = len(lines)
         relative = str(path.relative_to(self.root))
+        if additional_ranges:
+            # One immutable read and one shared budget. Reject partial batches
+            # so an omitted range cannot be mistaken for delivered evidence.
+            if len(additional_ranges) > 5:
+                raise ValueError("at most five additional ranges")
+            pages = []
+            previous = used_lines = used_chars = 0
+            for span in [ReadRange(start_line=start_line, end_line=end_line), *additional_ranges]:
+                first, last = span.start_line, span.end_line
+                if first <= previous or first > last or first > total:
+                    raise ValueError("ranges must be ordered, disjoint and start within the file")
+                previous = last
+                used_lines += last - first + 1
+                if used_lines > MAX_READ_LINES:
+                    raise ValueError("combined ranges exceed the line limit")
+                stop = min(last, total)
+                content = "\n".join(f"{i}: {lines[i - 1]}" for i in range(first, stop + 1))
+                used_chars += len(content.encode("utf-16-le")) // 2 + 1
+                if used_chars > budget:
+                    raise ValueError("combined ranges exceed max_chars, request shorter ranges")
+                pages.append(
+                    FilePage(
+                        path=relative, start_line=first, end_line=stop, requested_end_line=last,
+                        total_lines=total, content=content, truncated=False,
+                        has_more_in_file=stop < total,
+                    )
+                )
+            return FileContent(**pages[0].model_dump(), additional_pages=pages[1:])
         if total == 0:
             # 空文件:明确的空页(total_lines=0),不假装交付了内容
             return FileContent(
@@ -343,10 +414,20 @@ class ProjectInspector:
         )
         path_pattern = re.compile(r"([\w./-]+\.(?:ets|ts|js|json5|cpp|cc|c|h))(?::(\d+))?")
         errors: list[LogLine] = []
+        requests: list[LogLine] = []
+        request_pattern = re.compile(r"""(?<![\w-])(?:request|trace)[_-]?id["']?\s*[:=：]""", re.I)
+        status_pattern = re.compile(r"\b(?:INFO|WARN|WARNING|I|W)\b")
         files: list[ReferencedFile] = []
         for number, line in enumerate(lines, start=1):
-            if error_pattern.search(line) and len(errors) < limit:
-                errors.append(LogLine(line=number, excerpt=line.strip()[:600]))
+            if error_pattern.search(line):
+                if len(errors) < limit:
+                    errors.append(LogLine(line=number, excerpt=line.strip()[:600]))
+            elif (
+                len(requests) < limit
+                and status_pattern.search(line)
+                and request_pattern.search(line)
+            ):
+                requests.append(LogLine(line=number, excerpt=line.strip()[:600]))
             for match in path_pattern.finditer(line):
                 item = ReferencedFile(
                     path=match.group(1),
@@ -357,6 +438,7 @@ class ProjectInspector:
         return HilogSummary(
             line_count=len(lines),
             error_lines=errors,
+            request_lines=requests[:max(0, limit - len(errors))],
             referenced_files=files[:limit],
         )
 
@@ -374,9 +456,11 @@ class ProjectInspector:
         # 用哈希避免把本机绝对路径泄漏进对话。
         return hashlib.sha256(str(self.root).encode()).hexdigest()[:12]
 
-    def _encode_cursor(self, *, query: str, file_glob: str, skip: int) -> str:
+    def _encode_cursor(self, *, query: str, file_glob: str, offset: int, skip: int) -> str:
         payload = {
-            "v": 1,
+            "v": 2,
+            "offset": offset,
+            "window": self.max_search_files,
             "query": query,
             "file_glob": file_glob,
             "skip": skip,
@@ -384,7 +468,9 @@ class ProjectInspector:
         }
         return base64.urlsafe_b64encode(json.dumps(payload, ensure_ascii=False).encode()).decode()
 
-    def _decode_cursor(self, cursor: str, *, query: str, file_glob: str) -> int:
+    def _decode_cursor(
+        self, cursor: str, *, query: str, file_glob: str
+    ) -> tuple[int, int]:
         try:
             payload = json.loads(base64.urlsafe_b64decode(cursor.encode()).decode())
         except ValueError as exc:
@@ -392,7 +478,7 @@ class ProjectInspector:
         skip = payload.get("skip") if isinstance(payload, dict) else None
         if (
             not isinstance(payload, dict)
-            or payload.get("v") != 1
+            or payload.get("v") not in (1, 2)
             or not isinstance(skip, int)
             or isinstance(skip, bool)
             or skip < 0
@@ -404,7 +490,21 @@ class ProjectInspector:
             raise ValueError(
                 "续查游标绑定了不同的 query/file_glob,不能跨条件复用;请保持原条件或重新搜索"
             )
-        return skip
+        if payload["v"] == 1:
+            return 0, skip
+        offset = payload.get("offset")
+        if (
+            type(offset) is not int
+            or not 0 <= offset <= 2**53
+            or offset % self.max_search_files
+            or payload.get("window") != self.max_search_files
+        ):
+            raise ValueError("续查游标文件窗口无效;请去掉 cursor 重新搜索")
+        return offset, skip
+
+    def allows_text_name(self, path: Path) -> bool:
+        """Check the name only. Callers must also enforce containment and size."""
+        return path.suffix.lower() in self.TEXT_EXTENSIONS or path.name in self.TEXT_FILENAMES
 
     def _is_text_candidate(self, path: Path) -> bool:
         try:
@@ -414,10 +514,7 @@ class ProjectInspector:
         if any(part in self.EXCLUDED_DIRS for part in relative.parts):
             return False
         try:
-            allowed_type = (
-                path.suffix.lower() in self.TEXT_EXTENSIONS or path.name in self.TEXT_FILENAMES
-            )
-            return allowed_type and path.stat().st_size <= self.max_file_bytes
+            return self.allows_text_name(path) and path.stat().st_size <= self.max_file_bytes
         except OSError:
             return False
 

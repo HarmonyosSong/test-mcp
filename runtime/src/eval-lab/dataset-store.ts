@@ -4,7 +4,9 @@ import { join } from 'node:path';
 
 import { parse as parseYamlDoc, stringify as stringifyYaml } from 'yaml';
 
-import { EvalCaseSchema, parseEvalDataset, type EvalCase } from './dataset.js';
+import { turnCaseId } from './badcases.js';
+import { currentReviewedCause, REVIEWED_FILE } from './reviewed-drafts.js';
+import { caseStatus, EvalCaseSchema, parseAllCases, parseEvalDataset, type EvalCase } from './dataset.js';
 
 /**
  * eval-lab 题库文件读写（spec：写回 YAML，单一事实源保持 git 可追溯）：
@@ -96,12 +98,16 @@ function orderCase(evalCase: EvalCase): Record<string, unknown> {
   return {
     id: evalCase.id,
     question: evalCase.question,
+    ...(evalCase.draft_trace ? { draft_trace: evalCase.draft_trace } : {}),
+    ...(caseStatus(evalCase) === 'draft' && evalCase.draft_source ? { draft_source: evalCase.draft_source } : {}),
     ...(evalCase.expected_scope ? { expected_scope: evalCase.expected_scope } : {}),
     gold: {
       ...(evalCase.gold.verdict ? { verdict: evalCase.gold.verdict } : {}),
       root_cause: evalCase.gold.root_cause,
       key_facts: evalCase.gold.key_facts,
       ...(evalCase.gold.trace && evalCase.gold.trace.length > 0 ? { trace: evalCase.gold.trace } : {}),
+      ...(evalCase.gold.evidence_conflicts && evalCase.gold.evidence_conflicts.length > 0
+        ? { evidence_conflicts: evalCase.gold.evidence_conflicts } : {}),
     },
     ...(evalCase.evidence_valid_until ? { evidence_valid_until: evalCase.evidence_valid_until } : {}),
   };
@@ -123,7 +129,7 @@ export async function listDatasets(dir: string): Promise<DatasetFileSummary[]> {
  * 读题目（GET 单读）：同一份文件字节既产 body（parse）又产 hash（ETag），消除双读竞态。
  * 读失败 → NotFound（现行为）；损坏 YAML 的 parse 错误原样抛出（现行为）。
  */
-export async function readCases(dir: string, file: string): Promise<{ cases: EvalCase[]; skipped: Array<{ id: string; reason: string }>; hash: string }> {
+async function readDatasetBytes(dir: string, file: string): Promise<Buffer> {
   assertDatasetFileName(file);
   let bytes: Buffer;
   try {
@@ -131,7 +137,19 @@ export async function readCases(dir: string, file: string): Promise<{ cases: Eva
   } catch {
     throw new EvalLabNotFoundError(`题库文件不存在：${file}`);
   }
+  return bytes;
+}
+
+export async function readCases(dir: string, file: string) {
+  const bytes = await readDatasetBytes(dir, file);
   return { ...parseEvalDataset(bytes.toString('utf8')), hash: hashBytes(bytes) };
+}
+
+export async function readCase(dir: string, file: string, id: string) {
+  const bytes = await readDatasetBytes(dir, file);
+  const item = parseAllCases(bytes.toString('utf8')).find(candidate => candidate.id === id);
+  if (!item) throw new EvalLabNotFoundError(`题目不存在：${id}`);
+  return { case: item, status: caseStatus(item), hash: hashBytes(bytes) };
 }
 
 /**
@@ -172,11 +190,44 @@ async function assertIdUniqueAcrossFiles(dir: string, targetFile: string, id: st
   }
 }
 
+// De-duplicate against all states (including drafts and expired cases) inside
+// the same write queue as manual edits. Never replace an earlier import.
+export function appendReviewedDrafts(dir: string, drafts: EvalCase[]) {
+  return enqueue(async () => {
+    if (!drafts.length) return 0;
+    await mkdir(dir, { recursive: true });
+    const seen = new Set<string>();
+    const existing: EvalCase[] = [];
+    for (const file of (await readdir(dir)).filter(name => /\.ya?ml$/.test(name))) {
+      const cases = parseAllCases(await readFile(join(dir, file), 'utf8'));
+      if (file === REVIEWED_FILE) existing.push(...cases);
+      for (const item of cases) {
+        seen.add(item.id);
+        const source = item.draft_source;
+        if (source?.message_id) seen.add(turnCaseId(source.conversation_id, source.message_id));
+      }
+    }
+    const added = drafts.filter(item => {
+      if (seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    });
+    if (!added.length) return 0;
+    const serialized = stringifyYaml([...existing, ...added].map(orderCase));
+    parseEvalDataset(serialized);
+    const tmp = join(dir, datasetTmpFileName());
+    await writeFile(tmp, serialized, { mode: 0o600 });
+    await rename(tmp, join(dir, REVIEWED_FILE));
+    return added.length;
+  });
+}
+
 /**
  * 建/改题目（originalId 存在 = 按原 id 定位的 PUT；否则 = POST 新建，id 已存在 409）。
  * expectedHash 提供时在队内做 CAS：与当前文件字节不一致 → 409（缺省 = 现行为）。
  */
-export async function upsertCase(dir: string, file: string, evalCase: EvalCase, originalId?: string, expectedHash?: string): Promise<void> {
+export async function upsertCase(dir: string, file: string, evalCase: EvalCase, originalId?: string, expectedHash?: string,
+  review?: { archiveDir?: string; manual: boolean }): Promise<EvalCase> {
   return enqueue(async () => {
     assertDatasetFileName(file);
     const path = join(dir, file);
@@ -192,7 +243,22 @@ export async function upsertCase(dir: string, file: string, evalCase: EvalCase, 
       if (index < 0) throw new EvalLabNotFoundError(`题目不存在：${originalId}`);
       const duplicate = next.findIndex((item, i) => item.id === evalCase.id && i !== index);
       if (duplicate >= 0) throw new EvalLabConflictError(`题目 id 已存在：${evalCase.id}`);
-      next[index] = orderCase(evalCase);
+      const previous = next[index]!;
+      const updated = orderCase(evalCase);
+      const prior = EvalCaseSchema.parse(previous);
+      if (prior.draft_source?.review_digest) {
+        if (evalCase.id !== originalId) throw new EvalLabBadRequestError('请保留复核草稿的原题号，避免重复导入');
+        if (caseStatus(evalCase) === 'draft') updated.draft_source = prior.draft_source;
+        else if (!review?.manual && !await currentReviewedCause(review?.archiveDir, prior)) {
+          throw new EvalLabConflictError('原案例复核已变更或不可用，请重新打开并人工核对根因');
+        }
+      }
+      if (caseStatus(evalCase) === 'draft') {
+        for (const key of ['draft_source', 'draft_trace']) {
+          if (previous[key] && !updated[key]) updated[key] = previous[key];
+        }
+      }
+      next[index] = updated;
     } else {
       if (next.some((item) => item.id === evalCase.id)) {
         throw new EvalLabConflictError(`题目 id 已存在：${evalCase.id}`);
@@ -206,8 +272,9 @@ export async function upsertCase(dir: string, file: string, evalCase: EvalCase, 
     parseEvalDataset(serialized);
     await mkdir(dir, { recursive: true });
     const tmp = join(dir, datasetTmpFileName());
-    await writeFile(tmp, serialized);
+    await writeFile(tmp, serialized, { mode: 0o600 });
     await rename(tmp, path);
+    return EvalCaseSchema.parse(next.find(item => item.id === evalCase.id));
   });
 }
 
@@ -226,7 +293,7 @@ export async function deleteCase(dir: string, file: string, id: string, expected
     next.splice(index, 1);
     const serialized = stringifyYaml(next);
     const tmp = join(dir, datasetTmpFileName());
-    await writeFile(tmp, serialized);
+    await writeFile(tmp, serialized, { mode: 0o600 });
     await rename(tmp, path);
   });
 }

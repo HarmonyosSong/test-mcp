@@ -21,13 +21,13 @@ export interface DigestPushDeps {
   ) => Promise<{ stdout: string; stderr: string; code: number }>;
 }
 
-/** 归档统计按使用人聚合：姓名（显示名兜底工号）+ 三档评价 + 没有结论（未归档）计数。 */
+/** 按使用人汇总排查轮反馈，避免把同会话多轮反馈混为一条。 */
 export interface DigestFeedbackRank {
   name: string;
   correct: number;
   vague: number;
   failed: number;
-  /** 没有结论：该使用人的会话无人归档评价。 */
+  /** 未反馈的排查轮数。 */
   unconcluded: number;
   total: number;
   /** 正确/已评价（模糊计为未达标；未评价不进分母），无已评价时为 null。 */
@@ -80,7 +80,7 @@ export function buildDigestPageUrl(
   return `${base}${path}?date=${encodeURIComponent(dateYmd)}`;
 }
 
-/** 按使用人聚合（谁提了问题、其会话收到的归档评价分布）；name 兜底工号，再兜底「匿名」。 */
+/** 按使用人聚合排查轮评价；name 兜底工号，再兜底「匿名」。 */
 export function rankFeedbackByUser(items: UsageStatsItem[]): DigestFeedbackRank[] {
   const buckets = new Map<string, DigestFeedbackRank>();
   for (const item of items) {
@@ -118,7 +118,7 @@ function escapeCell(value: string): string {
 }
 
 function formatAccuracy(accuracy: number | null): string {
-  // 没有结论不参与正确率：无已评价会话时显示 —。
+  // 未反馈不参与正确率：无已评价轮次时显示 —。
   if (accuracy == null) return '—';
   return `${(accuracy * 100).toFixed(1)}%`;
 }
@@ -128,7 +128,7 @@ function feedbackRowCells(row: { name: string; correct: number; vague: number; f
 }
 
 const FEEDBACK_TABLE_HEADER = [
-  '| 姓名 | 分析正确 | 分析模糊 | 分析失败 | 没有结论 | 合计 | 正确率 |',
+  '| 姓名 | 分析正确 | 分析模糊 | 分析失败 | 未反馈 | 合计 | 正确率 |',
   '| --- | ---: | ---: | ---: | ---: | ---: | ---: |',
 ];
 
@@ -141,7 +141,7 @@ export function buildDigestMarkdown(
   const title = buildDigestTitle(stats.date);
   const heading = `**${title}**`;
   const evaluatedTotal = ranks.reduce((sum, row) => sum + row.correct + row.vague + row.failed, 0);
-  const overview = `当日使用 ${stats.summary.unique_users} 人、${stats.summary.conversations} 个会话；归档反馈 ${evaluatedTotal} 条。`;
+  const overview = `当日使用 ${stats.summary.unique_users} 人、${stats.summary.conversations} 个会话、${stats.summary.user_messages} 个排查轮；归档反馈 ${evaluatedTotal} 轮。`;
   const lines: string[] = [heading, '', overview];
   if (ranks.length === 0) {
     lines.push('当日暂无使用记录。');

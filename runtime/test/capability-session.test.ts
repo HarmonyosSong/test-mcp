@@ -6,6 +6,7 @@ import { MCPClient } from '@mastra/mcp';
 import { createCapabilitySession, createRoundCapabilitySession } from '../src/capabilities/session.js';
 import {
   CapabilityMcp,
+  discoverLocalTools,
   LOG_ROUND_LABEL_HEADER,
   LOG_ROUND_START_HEADER,
   MCP_TOOL_DISCOVERY_TIMEOUT_MS,
@@ -22,19 +23,29 @@ test('code index 默认关闭但显式传递空 command，配置后总超时覆�
   assert.equal(disabled.codeIndexCacheDir, resolve(disabled.projectRoot, '.data/codebase-memory'));
   assert.equal(disabledEnvironment.HARMONY_AGENT_CODE_INDEX_COMMAND, '');
   assert.equal(disabledEnvironment.HARMONY_AGENT_CODE_INDEX_MODE, 'fast');
+  assert.equal(disabledEnvironment.HARMONY_AGENT_CODE_INDEX_TRANSPORT, 'stdio');
   assert.equal(disabledEnvironment.HARMONY_AGENT_CODE_INDEX_CACHE, disabled.codeIndexCacheDir);
   assert.equal(disabledEnvironment.HARMONY_AGENT_MCP_WORKSPACE, '/tmp/runtime-snapshot');
   assert.equal(repositoryMcpTimeoutMs(disabled), 30_000);
   assert.equal(repositoryMcpTimeoutMs({ ...disabled, codeIndexCommand: 'cbm' }), 190_000);
   assert.equal(loadRuntimeConfig({ HARMONY_AGENT_CODE_INDEX_COMMAND: '  ' }).codeIndexCommand, '');
 
+  const builtin = loadRuntimeConfig({ HARMONY_AGENT_CODE_INDEX_MODE: 'builtin', HARMONY_AGENT_CODE_INDEX_COMMAND: 'ignored' });
+  const env = repositoryServerEnvironment(builtin, '/tmp/runtime-snapshot');
+  assert.equal(env.HARMONY_AGENT_CODE_INDEX_COMMAND, '');
+  assert.equal(env.HARMONY_AGENT_CODE_INDEX_MODE, 'builtin');
+  assert.equal(repositoryMcpTimeoutMs(builtin),100_000);
+
   const enabled = loadRuntimeConfig({
     HARMONY_AGENT_CODE_INDEX_COMMAND: 'cbm',
+    HARMONY_AGENT_CODE_INDEX_TRANSPORT: 'cli',
     HARMONY_AGENT_CODE_INDEX_TIMEOUT_SECONDS: '12',
     HARMONY_AGENT_CODE_INDEX_CACHE: '.data/custom-code-index',
   });
   const enabledEnvironment = repositoryServerEnvironment(enabled, '/tmp/runtime-snapshot');
   assert.equal(enabledEnvironment.HARMONY_AGENT_CODE_INDEX_COMMAND, 'cbm');
+  assert.equal(enabledEnvironment.HARMONY_AGENT_CODE_INDEX_TRANSPORT, 'cli');
+  assert.throws(() => loadRuntimeConfig({ HARMONY_AGENT_CODE_INDEX_TRANSPORT: 'other' }));
   assert.equal(enabledEnvironment.HARMONY_AGENT_CODE_INDEX_TIMEOUT_SECONDS, '12');
   assert.equal(enabledEnvironment.HARMONY_AGENT_CODE_INDEX_CACHE, resolve(enabled.projectRoot, '.data/custom-code-index'));
   assert.equal(repositoryMcpTimeoutMs(enabled), 34_000);
@@ -58,7 +69,7 @@ test('repository session wires both MCP timeouts and explicit environment while 
     assert.equal(configured.defaultTimeout, 190_000);
     assert.equal(configured.serverConfigs.repository.timeout, 190_000);
     assert.deepEqual(configured.serverConfigs.repository.env, repositoryServerEnvironment(config, '/tmp/runtime-snapshot'));
-    assert.deepEqual(options, { perServerTimeoutMs: 15_000 });
+    assert.equal(options, undefined);
     return { toolsets, errors: {}, errorDetails: {} };
   });
   const session = await new CapabilityMcp(config).createRepositorySession('configuration-test', '/tmp/runtime-snapshot');
@@ -362,4 +373,106 @@ test('cancellation in the final unavailable factory cannot return an active sess
     conversationId: 'conv-1', messageId: 'msg-1', runId: 'run-1', workspacePath: null,
     abortSignal: controller.signal,
   }), { name: 'AbortError' });
+});
+
+test('并行发现不阻塞独立客户端，必需项失败时也清理晚到的连接', async () => {
+  const events: string[] = [];
+  let finish!: () => void;
+  const pending = new Promise<void>(resolve => { finish = resolve; });
+  const session = createCapabilitySession([
+    { id:'first', async create() {
+      events.push('first');
+      await pending;
+      return {toolsets:{}, close:async () => { events.push('closed'); }};
+    } },
+    { id:'second', async create() { events.push('second'); throw new Error('required failed'); } },
+  ], { conversationId:'c',messageId:'m',runId:'r',workspacePath:null }, true);
+  assert.deepEqual(events,['first','second']);
+  finish();
+  await assert.rejects(session, /required failed/);
+  assert.deepEqual(events,['first','second','closed']);
+});
+
+test('本地发现超时后，晚到的成功或失败都再次关闭该轮客户端',async () => {
+  for (const success of [true,false]) {
+    let finish!: () => void;
+    const pending = new Promise<void>(resolve => { finish = resolve; });
+    let closes = 0;
+    const client = {
+      async listToolsetsWithErrors() {
+        await pending;
+        if (!success) throw new Error('late failure');
+        return {toolsets:{},errors:{},errorDetails:{}};
+      },
+      async disconnect() { closes++; },
+    } as unknown as MCPClient;
+    await assert.rejects(discoverLocalTools(client,5),/Discovery timed out after 5ms/);
+    await client.disconnect();
+    assert.equal(closes,1);
+    finish();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(closes,2);
+  }
+});
+
+test('本地发现按时返回时维持可用连接，正常失败不安排二次关闭',async () => {
+  let closes = 0;
+  const client = {
+    async listToolsetsWithErrors() { return {toolsets:{},errors:{},errorDetails:{}}; },
+    async disconnect() { closes++; },
+  } as unknown as MCPClient;
+  await discoverLocalTools(client,5);
+  await new Promise(resolve => setTimeout(resolve,10));
+  assert.equal(closes,0);
+  client.listToolsetsWithErrors = async () => {throw new Error('early failure');};
+  await assert.rejects(discoverLocalTools(client,5),/early failure/);
+  await new Promise(resolve => setTimeout(resolve,10));
+  assert.equal(closes,0);
+});
+
+test('真实 stdio 连接在发现超时后完成握手也会退出', async () => {
+  const {mkdtemp, readFile, rm} = await import('node:fs/promises');
+  const {tmpdir} = await import('node:os');
+  const {noopLogger} = await import('@mastra/core/logger');
+  const dir = await mkdtemp(resolve(tmpdir(),'mcp-delayed-'));
+  const marker = resolve(dir,'events');
+  // Delay server creation until after the caller has disconnected. A child
+  // still attached after the deadline writes "expired" and exits on its own.
+  const script = `
+    const mark = text => require('node:fs').appendFileSync(process.argv[1], text+'\\n');
+    const fail = setTimeout(() => {mark('expired'); process.exit(1);}, 5000);
+    require('node:readline').createInterface({input:process.stdin}).on('line', raw => {
+      const {id,method,params} = JSON.parse(raw);
+      if (id === undefined) return;
+      mark(method);
+      const result = method === 'initialize'
+        ? {protocolVersion:params.protocolVersion,capabilities:{tools:{}},serverInfo:{name:'fixture',version:'1'}}
+        : {tools:[]};
+      console.log(JSON.stringify({jsonrpc:'2.0',id,result}));
+    });
+    process.stdin.on('end', () => {clearTimeout(fail);mark('closed');});
+  `;
+  const client = new MCPClient({id:'late-fixture-'+Date.now(),registerProcessHooks:false,
+    servers:{fixture:{command:process.execPath,args:['-e',script,marker],stderr:'pipe'}}});
+  client.__setLogger(noopLogger);
+  let finish!: () => void;
+  const delay = new Promise<void>(resolve => {finish = resolve;});
+  const list = client.listToolsetsWithErrors.bind(client);
+  client.listToolsetsWithErrors = async () => {await delay;return list();};
+  try {
+    await assert.rejects(discoverLocalTools(client,10),/Discovery timed out/);
+    await client.disconnect();
+    finish();
+    const deadline = Date.now()+10000;
+    let events = '';
+    do {
+      await new Promise(resolve => setTimeout(resolve,40));
+      events = await readFile(marker,'utf8').catch(()=>'');
+    } while (!/closed|expired/.test(events) && Date.now()<deadline);
+    assert.match(events,/initialize[\s\S]*tools\/list[\s\S]*closed/);
+    assert.doesNotMatch(events,/expired/);
+  } finally {
+    await client.disconnect();
+    await rm(dir,{recursive:true,force:true});
+  }
 });

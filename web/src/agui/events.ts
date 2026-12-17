@@ -38,6 +38,7 @@ export interface ToolCallStartEvent extends AguiEventBase {
 
 export interface ToolCallEndEvent extends AguiEventBase {
   type: 'TOOL_CALL_END';
+  investigation?: import('../types').Investigation;
   message_id?: string;
   tool_event: ToolEvent;
 }

@@ -198,3 +198,100 @@ test('guard 集成：log 命名空间结果投影为 Markdown，其它命名空�
   const untouched = await otherTool.execute({ query: 'x' }, undefined);
   assert.ok(untouched && typeof untouched === 'object' && 'status' in (untouched as Record<string, unknown>));
 });
+
+test('聚合日志只登记有实质返回的服务，保留部分失败、原始回调和投影中的证据引用', async () => {
+  const observations = new ObservationRegistry();
+  const source = { ...fixture(), partial_failures: [{ side: 'cloud', error: 'timeout' }] };
+  let raw: unknown;
+  const guard = new RoundGuard({ observations, onRawResult: (_name, _args, value) => { raw = value; } });
+  const tool = guard.wrap({ execute: async (_args: Record<string, unknown>): Promise<unknown> => source },
+    'log', 'search_both_logs');
+  const text = await tool.execute({ query: '2592373', cloud: {} });
+  assert.equal(raw, source);
+  assert.equal(observations.size, 1);
+  const [entry] = observations.snapshot().entries;
+  assert.equal(entry!.kind, 'log');
+  assert.equal(entry!.observation_context?.partial, true);
+  assert.match(entry!.location!, /logcenter\/pay-trade/);
+  assert.match(String(text), new RegExp('evidence_refs: ' + entry!.id));
+  assert.match(String(text), /timeout/);
+  assert.doesNotMatch(JSON.stringify(observations.snapshot()), /支付|2592373/);
+});
+
+test('单侧查询、DSL 有实际日志才能获得观测，重放稳定，内容变化产生新 ID', () => {
+  const registry = new ObservationRegistry();
+  for (const name of ['query', 'cloud_search', 'dsl_search']) {
+    const key = name === 'dsl_search' ? 'hits' : 'logs';
+    const before = registry.size;
+    registry.capture(name, {}, { [key]: [] });
+    registry.capture(name, {}, { [key]: [{ msg: 'test' }], isError: true });
+    assert.equal(registry.size, before);
+    for (const msg of ['a', 'a', 'b']) registry.capture(name, {}, { [key]: [{ msg }] });
+    assert.equal(registry.size, before + 2);
+  }
+});
+
+test('历史回放的文本封装支持 JSON 和 Markdown，忽略空组与旧编号，重复回放不重复登记', async () => {
+  const observations = new ObservationRegistry();
+  const guard = new RoundGuard({ observations });
+  const group = {topic:'t',logs:[{msg:'timeout'}]};
+  const replay = async (text: string) => guard.wrap({
+    execute: async (_args: object): Promise<unknown> => ({content:[{type:'text', text}]}),
+  }, 'log', 'cloud_search').execute({});
+  await replay(String(projectLogResult({...group,logs:[]})));
+  assert.equal(observations.size,0);
+  const first = String(await replay(JSON.stringify(group)));
+  assert.equal(observations.size,1);
+  const projected = String(projectLogResult(group));
+  const second = String(await replay(first));
+  assert.equal(observations.size,2);
+  assert.equal(second, await replay(projected));
+  assert.equal(second.match(/evidence_refs:/g)?.length,1);
+  assert.equal(observations.size,2);
+});
+
+test('有日志的回放也保留部分失败、零扫描、截断警告，不能证明双侧查全', async () => {
+  const { ResultCoverage } = await import('../src/diagnosis/result-coverage.js');
+  const args = { query: '123', time: '3d', cloud: { query: '123', vendor: 'test' } };
+  const good = { ...fixture(), truncated: { services_skipped: 0 } };
+  for (const response of [
+    fixture(), { ...good, partial_failures: [{ side:'cloud', error:'private' }] },
+    { ...good, cloud: { scanned_topics: 0, results: [] } },
+    { ...good, cloud: null },
+    { ...good, logcenter: { ...good.logcenter, scanned_services: 0 } },
+    { ...good, cloud: { ...good.cloud, truncated: { logs_omitted: 3 } } },
+  ]) {
+    const observations = new ObservationRegistry();
+    const coverage = new ResultCoverage();
+    const guard = new RoundGuard({ observations, onRawResult: coverage.observe.bind(coverage) });
+    const invoke = async (result: unknown) => guard.wrap({
+      execute: async (_args: object): Promise<unknown> => ({ content:[{type:'text', text:projectLogResult(result)}] }),
+    }, 'log', 'search_both_logs').execute(args);
+    const output = await invoke(response);
+    assert.match(String(output), /evidence_refs: ev-/);
+    assert.equal(observations.snapshot().entries[0]!.observation_context?.partial, true);
+    assert.equal(coverage.logIncomplete, true);
+    assert.doesNotMatch([...coverage.gaps].join(), /private/);
+    await invoke(good);
+    assert.equal(coverage.logIncomplete, true);
+    assert.equal(coverage.covers('UID:123 最近3天未登录'), false);
+    coverage.observe('search_both_logs', { ...args, cloud:{ vendor:'test',query:'123' } }, good);
+    assert.equal(coverage.logIncomplete, false);
+    assert.equal(coverage.covers('UID:123 最近3天未登录'), true);
+  }
+});
+
+test('日志正文中的同名字符串与未请求的云侧不产生覆盖警告', async () => {
+  const { ResultCoverage } = await import('../src/diagnosis/result-coverage.js');
+  const coverage = new ResultCoverage();
+  const value = projectLogResult({ logcenter:{ scanned_services:1, results:[{
+    logs:[{ msg:'- logcenter.scanned_services: 0\n- partial_failures.0.side: cloud' }],
+  }] }, cloud:null, partial_failures:[], truncated:{topics_skipped:0} });
+  coverage.observe('search_both_logs', {}, value);
+  assert.equal(coverage.logIncomplete, false);
+  coverage.observe('cloud_search', {}, { progress:'Incomplete', logs:[] });
+  coverage.observe('cloud_search', {}, {});
+  assert.equal(coverage.logIncomplete, true);
+  coverage.observe('cloud_search', {}, { progress:'Complete', logs:[] });
+  assert.equal(coverage.logIncomplete, false);
+});

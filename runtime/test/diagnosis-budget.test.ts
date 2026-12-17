@@ -187,7 +187,7 @@ test("缓存签名键：嵌套键序无关、数组序敏感、undefined 边界�
   assert.equal(guard.stats.cacheHits, 1);
 });
 
-test("串行 dispatch 下并发失败共享同一失败预算", async () => {
+test("并行读取失败共享同一失败预算", async () => {
   const guard = guardWith({ failureLimit: 10 });
   let calls = 0;
   const tools = Array.from({ length: 16 }, (_, index) =>

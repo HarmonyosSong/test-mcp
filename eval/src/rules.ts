@@ -16,6 +16,7 @@ export type RuleGateInput = {
   actualBoundPlatforms?: string[];
   /** 报告引用了但证据快照中不存在的 ev- 编号（harness 确定性提取；引用造假属诊断失败，不归范围桶）。 */
   missingEvidenceCitations?: string[];
+  missingPlatformCitations?: string[];
 };
 
 export type RuleGate = {
@@ -37,6 +38,9 @@ export function evaluateRuleGate(input: RuleGateInput): RuleGate {
   }
   if (input.missingEvidenceCitations && input.missingEvidenceCitations.length > 0) {
     failures.push(`引用了不存在的证据编号：${input.missingEvidenceCitations.join('、')}`);
+  }
+  if (input.missingPlatformCitations?.length && input.run.verdict !== '工具异常') {
+    failures.push('已有源码观测但正文缺少对应平台引用：' + input.missingPlatformCitations.join('、'));
   }
   // 范围归因（用户拍板：连范围推断一起测，推断错与诊断错分开统计）。
   let scopeMismatch = false;

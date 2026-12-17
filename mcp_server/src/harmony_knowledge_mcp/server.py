@@ -13,7 +13,8 @@ from .concepts import CONCEPTS
 from .loader import KnowledgeBase
 from .preview_selection import select_previews
 from .query_log import QueryLogger, logged_tool, resolve_query_log_path, summarize_hits
-from .retrieval_rules import external_subject_hint, rules_digest as v2_rules_digest
+from .retrieval_rules import external_subject_hint
+from .retrieval_rules import rules_digest as v2_rules_digest
 from .retrieval_v2 import (
     RETRIEVAL_VERSION_V1,
     RETRIEVAL_VERSION_V2,
@@ -26,7 +27,7 @@ from .retrieval_v2 import (
     build_snapshot_id,
     resolve_mode,
 )
-from .retriever import CONTAINMENT_SCORE, search
+from .retriever import CONTAINMENT_SCORE, LEGACY_RANKING_VERSION, search
 from .schemas import (
     End,
     KnowledgeDocument,
@@ -102,7 +103,11 @@ def create_knowledge_server(
     else:
         rules_digest = hashlib.sha256(
             json.dumps(
-                {"concepts": CONCEPTS, "context_rules": v2_rules_digest()},
+                {
+                    "concepts": CONCEPTS,
+                    "context_rules": v2_rules_digest(),
+                    "ranking": LEGACY_RANKING_VERSION,
+                },
                 sort_keys=True,
                 ensure_ascii=False,
             ).encode()

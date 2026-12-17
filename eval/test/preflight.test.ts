@@ -69,14 +69,36 @@ const productionEnv = {
   OPENAI_API_KEY: 'test-key',
 };
 
-/** 全部外部依赖通过的 io：fetch 探针一律 200，readdir 结果可覆写。 */
+/** 全部外部依赖通过的 io：judge 探针返回可用文本，readdir 结果可覆写。 */
 const passingIo = (overrides: {
   exists?: (path: string) => Promise<boolean>;
   readdir?: (path: string) => Promise<string[]>;
 } = {}) => ({
-  fetcher: async () => new Response(null, { status: 200 }),
+  fetcher: async () => Response.json({ choices: [{ message: { content: 'ok' } }] }, { status: 200 }),
   exists: overrides.exists ?? (async () => true),
   readdir: overrides.readdir ?? (async () => ['some-repo']),
+});
+
+test('judge 探针拒绝 HTTP 200 但无文本内容的响应', async () => {
+  const checks = defaultPreflightChecks(productionEnv, '/repo', {
+    ...passingIo(),
+    fetcher: async () => Response.json({ choices: [{ message: { content: '' } }] }, { status: 200 }),
+  });
+  await assert.rejects(() => runPreflight(checks), /judge 端点未返回非空文本/);
+});
+
+test('judge 探针请求有足够 completion budget 并验证返回文本', async () => {
+  const captured: { requestBody?: Record<string, unknown> } = {};
+  const checks = defaultPreflightChecks(productionEnv, '/repo', {
+    ...passingIo(),
+    fetcher: async (_url, init) => {
+      captured.requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return Response.json({ choices: [{ message: { content: 'ok' } }] }, { status: 200 });
+    },
+  });
+  const judgeCheck = checks.find(check => check.name.startsWith('judge 端点'))!;
+  assert.equal(await judgeCheck.run(), null);
+  assert.equal(captured.requestBody?.max_tokens, 256);
 });
 
 test('生产开关非 1（未设置/0/true）：检查集与现状完全一致，不读目录内容', async () => {

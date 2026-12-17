@@ -21,8 +21,9 @@ def register_code_search_tools(server: FastMCP, inspector: ProjectInspector) -> 
     ) -> SearchPage:
         """Search snapshot text files for a literal, case-insensitive string.
 
-        Returns a bounded page. When truncated is true, pass next_cursor back with the
-        same query/file_glob to continue; scan_limit_reached means the scan did not
-        cover every file, so narrow file_glob instead of claiming no repository hit.
+        Pass next_cursor with the same query and file_glob to continue, even on an
+        empty page. A scan limit or unreadable files leave the search incomplete.
+        Excerpts are verbatim slices of at most 500 characters around the first
+        match on each line. Read the file to inspect the complete statement.
         """
         return inspector.search_project_text(query, file_glob, limit, cursor=cursor)

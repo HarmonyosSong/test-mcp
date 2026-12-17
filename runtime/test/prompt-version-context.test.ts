@@ -187,3 +187,32 @@ test('回归：「学而思 HD 黑屏」仍解析为 pad', () => {
   });
   assert.equal(scope?.formFactor, 'pad');
 });
+
+test('系统版本、报障版本和用户所附设备日志分开解析，构建号仅沿用对应的日志值', () => {
+  const scope = { platform:null, product_line:null, form_factor:null, version:'4.8.0', build:'987' };
+  const text = '设备 OpenHarmony-6.0.0.101 / App 4.9.0（报障写 4.8.0 build 987，日志实际\n4.9.0）';
+  const found = resolvePromptSourceContext(text,scope);
+  assert.equal(found?.platform,'harmony');
+  assert.equal(found?.version,'4.9.0');
+  assert.equal(found?.build,null);
+  const reverse = '设备日志摘要记录实际运行版本 2.3.1 build 42，工单填写 App 版本 2.4.0 build 99。';
+  assert.equal(resolvePromptSourceContext(reverse,scope)?.version,'2.3.1');
+  assert.equal(resolvePromptSourceContext(reverse,scope)?.build,'42');
+  assert.equal(resolvePromptSourceContext('鸿蒙 系统版本 6.0.0.101，App 4.9.0',scope)?.version,'4.9.0');
+  assert.equal(resolvePromptSourceContext('HarmonyOS 4.9.0',scope)?.version,'4.9.0');
+  assert.equal(resolvePromptSourceContext('继续',{...scope,promptHistory:[text]})?.version,'4.9.0');
+  assert.equal(resolvePromptSourceContext('更正为 4.7.0',{...scope,promptHistory:['之前对比 4.8.0 和 4.9.0']})?.version,'4.7.0');
+});
+
+test('来源不明、跨设备、猜测、升级和多个现场版本的冲突不得自动选边', () => {
+  const scope = { platform:null,product_line:null,form_factor:null,version:null,build:null };
+  for (const text of [
+    '报障版本 4.8.0，可能是设备日志实际 4.9.0',
+    '报障写 4.8.0，另一台设备日志显示 4.9.0',
+    '报障写 4.8.0，日志实际 4.9.0 吗？',
+    '报障写 4.8.0，日志实际 4.9.0，日志实际 4.8.0',
+    '报障写 4.8.0，日志实际 4.9.0，升级后出现问题',
+    '报障写 4.8.0，日志实际 4.9.0，以工单为准',
+    '鸿蒙 4.8.0，设备 4.9.0',
+  ]) assert.throws(()=>resolvePromptSourceContext(text,scope),PromptVersionContextError,text);
+});

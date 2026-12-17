@@ -1,14 +1,20 @@
+import { createHash } from 'node:crypto';
+import { FailureReasonSchema } from '../domain/schemas.js';
 /**
  * badcase 导入（2026-12-04 拍板）：归档反馈为「失败/模糊」的会话 → 评测题草稿。
  * 数据走 listConversationData 的原始 data（不走 schema parse，容忍旧记录缺字段）。
  */
 
 export type BadcaseItem = {
+  failure_reason?: typeof FailureReasonSchema._output;
+  has_reviewed_cause?: boolean;
   conversation_id: string;
+  message_id?: string;
   title: string;
-  /** 首条用户消息（截 500 字符），即题目草稿的 question。 */
+  /** 归档回答的原始提问（无消息标识时取首问）（截 500 字符），即题目草稿的 question。 */
   question: string;
-  /** 同会话多条反馈取最新一条的判定。 */
+  /** 逐轮清单使用稳定题号，补写反馈不改变身份。 */
+  suggested_case_id?: string;
   verdict: 'failed' | 'vague';
   feedback_at: string;
   feedback_by: string | null;
@@ -16,53 +22,118 @@ export type BadcaseItem = {
 };
 
 /**
- * 首条用户消息提取：知音楼渠道的拼装文本（群聊上下文包装）优先取【当前提问】之后的真实提问。
- * maxChars 缺省＝不截断（详情喂评测导入，静默截短会改变回归题语义）；列表展示路径传 500。
+ * 归档回答的原始提问（无消息标识时取首问）提取：知音楼渠道的拼装文本（群聊上下文包装）优先取【当前提问】之后的真实提问。
+ * 详情保留全文，列表另行截断。
  */
-function firstUserQuestion(messages: unknown[], maxChars?: number): string {
+export function firstUserQuestion(messages: unknown[]): string {
   for (const message of messages) {
     const item = message as { role?: unknown; content?: unknown };
-    if (item.role !== 'user' || typeof item.content !== 'string') continue;
+    if (!item || item.role !== 'user' || typeof item.content !== 'string') continue;
     const marker = item.content.indexOf('【当前提问】');
     const text = (marker >= 0 ? item.content.slice(marker + '【当前提问】'.length) : item.content).trim();
-    return maxChars === undefined ? text : text.slice(0, maxChars);
+    return text;
   }
   return '';
 }
 
-/** 从全量会话原始数据提取 badcase 清单（feedback_at 倒序）。 */
-export function extractBadcases(conversations: unknown[]): BadcaseItem[] {
+// Feedback and reviewed archives can describe the same answer. Keep the existing ID namespace.
+export function turnCaseId(conversationId: string, messageId: string): string {
+  const digest = createHash('sha256').update(JSON.stringify([conversationId, messageId])).digest('hex');
+  return `badcase-turn-${digest.slice(0, 24)}`;
+}
+
+type Message = {
+  id?: string;
+  role?: string;
+  investigation?: { question_id?: string };
+  tool_usage?: { parent_message_id?: string };
+  analysis_feedback?: { failure_reason?: unknown; actual_cause?: unknown; verdict?: unknown; at?: unknown; by_name?: unknown };
+};
+
+type Conversation = { id: string; title?: unknown; updated_at?: unknown };
+type FeedbackRef = { index: number; at: string; verdict: BadcaseItem['verdict'] };
+
+function selectBadcases(raw: unknown, byTurn: boolean) {
+  if (!raw || typeof raw !== 'object' || ('eval_bug_id' in raw && raw.eval_bug_id)) return [];
+  const conversation = raw as Conversation & { messages?: unknown };
+  if (typeof conversation.id !== 'string' || !Array.isArray(conversation.messages)) return [];
+  const messages = conversation.messages.filter((m): m is Message => !!m && typeof m === 'object');
+  const refs: FeedbackRef[] = [];
+  for (const [index, message] of messages.entries()) {
+    const feedback = message.analysis_feedback;
+    if (message.role !== 'assistant' || !feedback || typeof feedback.at !== 'string'
+      || (feedback.verdict !== 'failed' && feedback.verdict !== 'vague')) continue;
+    refs.push({ index, at: feedback.at, verdict: feedback.verdict });
+  }
+  refs.sort((a, b) => b.at.localeCompare(a.at) || b.index - a.index);
+  const seen = new Set<string>();
+  const results = [];
+  for (const ref of byTurn ? refs : refs.slice(0, 1)) {
+    const selected = resolveFeedback(conversation, messages, ref);
+    if (!selected) continue;
+    const id = selected.item.message_id;
+    // Without an answer ID only the default detail endpoint can reproduce this item.
+    if (!id && ref !== refs[0]) continue;
+    if (id && byTurn) {
+      // A consultation and its parent share a single review and log capture scope.
+      if (seen.has(id)) continue;
+      seen.add(id);
+      selected.item.suggested_case_id = turnCaseId(conversation.id, id);
+    }
+    results.push(selected);
+  }
+  return results;
+}
+
+function resolveFeedback(conversation: Conversation, messages: Message[], latest: FeedbackRef) {
+  const reviewed = messages[latest.index]!;
+  const feedback = reviewed.analysis_feedback!;
+  const parent = reviewed.tool_usage?.parent_message_id;
+  const answerIndex = parent
+    ? messages.findIndex((m, i) => i < latest.index && m.role === 'assistant' && m.id === parent)
+    : latest.index;
+  if (answerIndex < 0) return null;
+  const answer = messages[answerIndex]!;
+  const previous = messages.slice(0, answerIndex);
+  const questionId = answer.investigation?.question_id;
+  const messageId = typeof answer.id === 'string' && answer.id ? answer.id : undefined;
+  const question = questionId
+    ? previous.find(m => m.role === 'user' && m.id === questionId)
+    : messageId ? previous.reverse().find(m => m.role === 'user') : undefined;
+  // A missing explicit link cannot be repaired by borrowing a different turn.
+  if (questionId && !question) return null;
+  const text = firstUserQuestion(question ? [question] : previous);
+  const cause = typeof feedback.actual_cause === 'string' ? feedback.actual_cause.trim() : '';
+  const reason = FailureReasonSchema.safeParse(feedback.failure_reason).data;
+  const item: BadcaseItem = {
+    conversation_id: conversation.id,
+    ...(reason ? { failure_reason: reason } : {}),
+    ...(cause ? { has_reviewed_cause: true } : {}),
+    ...(messageId ? { message_id: messageId } : {}),
+    title: typeof conversation.title === 'string' ? conversation.title : '',
+    question: text.slice(0, 500),
+    verdict: latest.verdict,
+    feedback_at: latest.at,
+    feedback_by: typeof feedback.by_name === 'string' ? feedback.by_name : null,
+    updated_at: typeof conversation.updated_at === 'string' ? conversation.updated_at : '',
+  };
+  return { item, text, cause, traceMessages: question || messageId ? [answer] : messages.slice(0, answerIndex + 1) };
+}
+
+export function extractBadcases(conversations: unknown[], byTurn = false): BadcaseItem[] {
   const items: BadcaseItem[] = [];
   for (const raw of conversations) {
-    const conversation = raw as { id?: unknown; title?: unknown; updated_at?: unknown; messages?: unknown };
-    if (typeof conversation.id !== 'string' || !Array.isArray(conversation.messages)) continue;
-    let latest: { verdict: 'failed' | 'vague'; at: string; by: string | null } | null = null;
-    for (const message of conversation.messages) {
-      const item = message as { analysis_feedback?: unknown };
-      const feedback = item.analysis_feedback as { verdict?: unknown; at?: unknown; by_name?: unknown } | null | undefined;
-      if (!feedback || (feedback.verdict !== 'failed' && feedback.verdict !== 'vague') || typeof feedback.at !== 'string') continue;
-      if (!latest || feedback.at > latest.at) {
-        latest = { verdict: feedback.verdict, at: feedback.at, by: typeof feedback.by_name === 'string' ? feedback.by_name : null };
-      }
-    }
-    if (!latest) continue;
-    items.push({
-      conversation_id: conversation.id,
-      title: typeof conversation.title === 'string' ? conversation.title : '',
-      question: firstUserQuestion(conversation.messages, 500),
-      verdict: latest.verdict,
-      feedback_at: latest.at,
-      feedback_by: latest.by,
-      updated_at: typeof conversation.updated_at === 'string' ? conversation.updated_at : '',
-    });
+    for (const { item } of selectBadcases(raw, byTurn)) items.push(item);
   }
   return items.sort((a, b) => b.feedback_at.localeCompare(a.feedback_at));
 }
 
 /** badcase 详情（badcase_fetch 用）：题干 + 判定 + 完整排查链路，本地一次取回即可导入成评测题。 */
 export type BadcaseDetail = {
+  actual_cause?: string;
   conversation_id: string;
-  /** 首条用户消息全文（不截断，与列表的 500 字符展示口径区分）。 */
+  message_id?: string;
+  /** 归档回答的原始提问（无消息标识时取首问）全文（不截断，与列表的 500 字符展示口径区分）。 */
   question: string;
   verdict: 'failed' | 'vague';
   feedback_at: string;
@@ -95,13 +166,13 @@ function formatTraceStep(step: { tool?: unknown; arguments_summary?: unknown }):
 /** 终稿口径：已完成的 assistant 消息，排除服务端协查结果（协查是远端结论，不是本端排查链路）。 */
 function isFinalAssistant(message: unknown): boolean {
   const item = message as { role?: unknown; status?: unknown; content?: unknown };
-  return item.role === 'assistant'
+  return !!item && item.role === 'assistant'
     && item.status === 'completed'
     && !(typeof item.content === 'string' && item.content.startsWith('【服务端协查结果】'));
 }
 
 /** 各轮终稿的 completed steps 按序提取；终稿 >1 轮时每轮前插【第 N 轮】分隔行（口径对齐 web extractTraceFromAiEntries）。 */
-function traceOfMessages(messages: unknown[]): string[] {
+export function traceOfMessages(messages: unknown[]): string[] {
   const finals = messages.filter(isFinalAssistant);
   const lines: string[] = [];
   finals.forEach((message, roundIndex) => {
@@ -110,30 +181,26 @@ function traceOfMessages(messages: unknown[]): string[] {
     if (!Array.isArray(steps)) return;
     for (const raw of steps) {
       const step = raw as { status?: unknown; tool?: unknown; arguments_summary?: unknown };
-      if (step.status !== 'completed') continue;
+      if (step?.status !== 'completed') continue;
       lines.push(formatTraceStep(step));
     }
   });
   return lines;
 }
 
-/**
- * 按会话 id 取 badcase 详情；会话不存在或无「失败/模糊」反馈 → null。
- * verdict/feedback_at 复用 extractBadcases（同会话取最新反馈）；question 共用【当前提问】提取逻辑
- * 但**不做 500 字符截断**——那是列表展示口径，详情喂评测导入，静默截短会改变回归题语义。
- */
-export function badcaseDetailOf(conversations: unknown[], conversationId: string): BadcaseDetail | null {
-  const item = extractBadcases(conversations).find((badcase) => badcase.conversation_id === conversationId);
-  if (!item) return null;
-  const raw = conversations.find((candidate) =>
-    typeof candidate === 'object' && candidate !== null && (candidate as { id?: unknown }).id === conversationId);
-  const rawMessages = (raw as { messages?: unknown } | undefined)?.messages;
-  const messages: unknown[] = Array.isArray(rawMessages) ? rawMessages : [];
+export function badcaseDetailOf(conversations: unknown[], conversationId: string, messageId?: string): BadcaseDetail | null {
+  const conversation = conversations.find(raw => (raw as { id?: unknown })?.id === conversationId);
+  const selected = selectBadcases(conversation, messageId !== undefined)
+    .find(({ item }) => messageId === undefined || item.message_id === messageId);
+  if (!selected) return null;
+  const { item, text, cause, traceMessages } = selected;
   return {
     conversation_id: item.conversation_id,
-    question: firstUserQuestion(messages),
+    ...(cause ? { actual_cause: cause } : {}),
+    ...(item.message_id ? { message_id: item.message_id } : {}),
+    question: text,
     verdict: item.verdict,
     feedback_at: item.feedback_at,
-    trace: traceOfMessages(messages),
+    trace: traceOfMessages(traceMessages),
   };
 }

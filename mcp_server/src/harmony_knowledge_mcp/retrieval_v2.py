@@ -141,8 +141,8 @@ from .retrieval_rules import (  # noqa: E402
     analyze_entry_text,
     analyze_query,
     contexts_in,
-    extract_facets,
     external_subject_hint,
+    extract_facets,
     registered_symbols_in,
 )
 from .retriever import version_matches  # noqa: E402

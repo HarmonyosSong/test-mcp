@@ -1,0 +1,237 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>诊断 Agent 逐轮对比</title><style>
+body{overflow-wrap:anywhere;margin:auto;padding:32px 5vw 60px;max-width:1080px;background:#f5f6f4;color:#172c30;font:15px/1.6 system-ui;font-variant-numeric:tabular-nums}
+h1{font-size:clamp(24px,4vw,34px);margin:.35em 0}h2{font-size:19px}small,p{color:#50666a}table,details{width:100%;background:white;border:1px solid #dbe2df;border-radius:12px;border-spacing:0}
+td,th{text-align:right;padding:7px 16px;border-bottom:1px solid #edf1ee}th:first-child,td:first-child{text-align:left}th{background:#17383b;color:white}td:last-child{color:#006851;font-weight:600}
+table{overflow:hidden}tr:nth-child(7) td,tr:nth-child(13) td{border-top:2px solid #cbdbd6}
+details{margin-bottom:10px}summary{cursor:pointer;padding:13px;font-weight:600;overflow-wrap:anywhere}
+.improved{color:#00795e}.regressed,.both_fail{color:#b34227}summary span{margin-right:12px}div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;padding:14px}aside{padding:12px;background:#eaf4ef;border-radius:9px}
+pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 14px}section pre{margin:10px 0}
+@media(max-width:640px){div{grid-template-columns:minmax(0,1fr)}section{min-width:0;overflow-wrap:anywhere}body{padding:18px 12px;font-size:13px}td,th{padding:6px}}
+</style>
+<small>RUNTIME　/　deepseek-v4.1-flash　·　2 个合成案例　·　2 轮</small>
+<h1>诊断 Agent 逐轮对比</h1>
+<p>冻结版本 7e5b4c1 与工作区快照 f1c39037c2 共用同一模型、工具服务、题目与计分器。两版同时运行，耗时受并发负载影响。</p>
+<p>冻结版使用文本导航，工作区启用内置索引。完成索引查询只表示工具返回成功，调用关系仍需回读源码核实。</p>
+<table><thead><tr><th>检查项</th><th>旧版</th><th>工作区快照</th></tr></thead><tbody>
+<tr><td>全部检查通过</td><td>0 / 2</td><td>2 / 2</td></tr><tr><td>题目要求通过</td><td>0 / 2</td><td>2 / 2</td></tr><tr><td>判定符合预期</td><td>2 / 2</td><td>2 / 2</td></tr><tr><td>指定源码引用齐全</td><td>—</td><td>—</td></tr><tr><td>指定日志行引用齐全</td><td>—</td><td>—</td></tr><tr><td>引用页覆盖各端指定行</td><td>0 / 2</td><td>2 / 2</td></tr><tr><td>完成调用链索引查询的轮次</td><td>0</td><td>2</td></tr><tr><td>工具尝试</td><td>19</td><td>24</td></tr><tr><td>缺证时误报已定位</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>正向结论完成复核</td><td>0 / 2</td><td>2 / 2</td></tr><tr><td>被判缺证或矛盾</td><td>0 / 0</td><td>0 / 2</td></tr><tr><td>证据不足且有工具引用的复核</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>其中缺证或矛盾</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>模型请求</td><td>12</td><td>2</td></tr><tr><td>输入 Token</td><td>111,235</td><td>20,991</td></tr><tr><td>输出 Token</td><td>4,398</td><td>2,641</td></tr><tr><td>每通过一轮的 Token</td><td>—</td><td>11,816</td></tr><tr><td>耗时中位数</td><td>21.9 秒</td><td>13.1 秒</td></tr><tr><td>耗时 P90</td><td>22.9 秒</td><td>13.4 秒</td></tr><tr><td>额外复核请求</td><td>0</td><td>2</td></tr><tr><td>复核输入 / 输出 Token</td><td>0 / 0</td><td>8,325 / 537</td></tr>
+</tbody></table>
+<p>题目要求包含判定、关键词和指定引用。全部检查还要求正向判断和纳入复核的证据不足回答均有完整复核，且未被判缺证。模型复核可能误判，合成题通过率不能推算线上正确率。摊销用量按全部诊断输入与输出之和除以通过轮数，复核开销另计。</p>
+
+<h2>单独复测</h2>
+<p>使用首次工作区结果为基线，复测全部 2 轮。首次对照保留原分数，复测时的运行负载与首轮不同。</p>
+<table><thead><tr><th>复测检查项</th><th>首次工作区</th><th>复测</th></tr></thead><tbody>
+<tr><td>全部检查通过</td><td>2 / 2</td><td>2 / 2</td></tr><tr><td>题目要求通过</td><td>2 / 2</td><td>2 / 2</td></tr><tr><td>判定符合预期</td><td>2 / 2</td><td>2 / 2</td></tr><tr><td>指定源码引用齐全</td><td>—</td><td>—</td></tr><tr><td>指定日志行引用齐全</td><td>—</td><td>—</td></tr><tr><td>引用页覆盖各端指定行</td><td>2 / 2</td><td>2 / 2</td></tr><tr><td>完成调用链索引查询的轮次</td><td>2</td><td>2</td></tr><tr><td>工具尝试</td><td>24</td><td>24</td></tr><tr><td>缺证时误报已定位</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>正向结论完成复核</td><td>2 / 2</td><td>2 / 2</td></tr><tr><td>被判缺证或矛盾</td><td>0 / 2</td><td>0 / 2</td></tr><tr><td>证据不足且有工具引用的复核</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>其中缺证或矛盾</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>模型请求</td><td>2</td><td>2</td></tr><tr><td>输入 Token</td><td>20,991</td><td>21,067</td></tr><tr><td>输出 Token</td><td>2,641</td><td>1,842</td></tr><tr><td>每通过一轮的 Token</td><td>11,816</td><td>11,455</td></tr><tr><td>耗时中位数</td><td>13.1 秒</td><td>20.0 秒</td></tr><tr><td>耗时 P90</td><td>13.4 秒</td><td>23.7 秒</td></tr><tr><td>额外复核请求</td><td>2</td><td>2</td></tr><tr><td>复核输入 / 输出 Token</td><td>8,325 / 537</td><td>7,194 / 482</td></tr>
+</tbody></table>
+<h2>复测中变化或未通过的轮次</h2>
+无
+<h2>首次对照　2 轮转为通过 · 0 轮转为未通过</h2>
+
+<details><summary><span class="improved">改善</span>components-locker:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/locker/write` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。Android 从 detail 开始。每个入口各写一行，给出入口函数名、实参原表达式和 lockerId 的精确字符串值，逐行引用源码行号。另引导入、透传和组装依据。</pre><div><section><b>旧版 · 已定位</b>
+    <p>平台覆盖、各端源码、指定行引用页覆盖、缺复核 · 20.8 秒 · 6 次请求</p>
+
+
+    <pre>我先定位两个仓库中 `/locker/write` 的调用链。判定：已定位
+
+两端调用链都很短，全部源码已读完；`/locker/write` 在鸿蒙侧由 `net/Ledger.ets` 组装，在 Android 侧由 `net/Form.kt` 组装。
+
+## 鸿蒙（harmony，commit cedac3af…）
+
+组件内链路：Lobby（唯一 UI 组件）调用组件方法 `writeValue`；`writeValue` 调用网络层 `Ledger.save`；`Ledger.save` 组装请求。数据流为 `'qR1'…'qR6'`，依次传给 `writeValue` 的 `v`，再传给 `save` 的 `v`；`save` 中经 `v.toUpperCase()` 大写入参后得到 `lockerId`。
+
+上游入口共 6 个，均在 `ui/Lobby.ets` 的 `struct Lobby` 内，各自只做一次透传（`return this.writeValue(&lt;实参&gt;)`）：
+
+| 入口函数 | 实参原表达式（行号） | 传入 `writeValue`/`save` 的 `v` | `lockerId` 精确值（大写的来源） |
+|---|---|---|---|
+| `reserve()` | `'qR1'`（L51） | `'qR1'` | `QR1` |
+| `release()` | `'qR2'`（L54） | `'qR2'` | `QR2` |
+| `change()` | `'qR3'`（L57） | `'qR3'` | `QR3` |
+| `resume()` | `'qR4'`（L60） | `'qR4'` | `QR4` |
+| `renew()` | `'qR5'`（L63） | `'qR5'` | `QR5` |
+| `finish()` | `'qR6'`（L66） | `'qR6'` | `QR6` |
+
+中间方法与组装依据：
+- 中间方法 `writeValue(v: string) { return Book.save(v) }`（`ui/Lobby.ets` L4–L6）：只做原样透传，不做任何取值、拼接或校验。注意导入时别名为 `Book`：`import { Ledger as Book } from '../net/Ledger'`（L1），所以源码里调用 `Book.save`，实际指的是 `Ledger.save`。
+- 组装定义 `Ledger.save(v: string)`（`net/Ledger.ets` L2–L4）：返回 `{ url: '/locker/write', data: { lockerId: v.toUpperCase() } }`（L3）。也就是说，LOCKER 标识必须由调用方传入小写或大小写混合的原始值，再由这里统一转成大写；如果调用方直接传大写，则结果不变。
+
+## Android（android，commit 2ad5047d…）
+
+从 `detail` 开始，整条链路只有一个上游入口，没有组件层中间方法：
+
+| 入口函数 | 实参原表达式（行号） | 传入 `assemble` 的 `v` | `lockerId` 精确值 |
+|---|---|---|---|
+| `detail()` | `&quot;bK7&quot;`（`ui/Detail.kt` L3） | `&quot;bK7&quot;` | `bK7` |
+
+透传与组装依据：
+- `fun detail() = assemble(&quot;bK7&quot;)`（`ui/Detail.kt` L3），导入 `import net.assemble`（L2），没有中间方法，属于表达式体直接透传。
+- 组装定义 `fun assemble(v: String) = mapOf(&quot;url&quot; to &quot;/locker/write&quot;, &quot;data&quot; to mapOf(&quot;lockerId&quot; to v))`（`net/Form.kt` L2）。这里对 `v` **不做任何大小写变换**，原样写入 `lockerId`。
+
+## 两端的关键差异
+
+1. **归一化不同**：鸿蒙在组装点用 `v.toUpperCase()` 把 lockerId 转成大写（所以实际报文是 `QR1`…`QR6`）；Android 直接原样写入（实际报文是 `bK7`）。两端对同一个接口的 `lockerId` 大小写语义不一致。
+2. **入口数量不同**：鸿蒙 6 个入口（reserve/release/change/resume/renew/finish），Android 只有 1 个（detail），且入口层还有一层组件方法 `writeValue` 做中转。
+3. **参数命名口径**：两端 `lockerId` 字段名一致；鸿蒙内部参数名统一为 `v`，Android 也是 `v`。
+
+仍需补充（不影响以上结论）：本次快照只有 2 个文件/端（`net/Ledger.ets` + `ui/Lobby.ets`；`net/Form.kt` + `ui/Detail.kt`），分支为 fixture，无法确认这些入口在真实工程里是否还有更上层的页面或事件触发点，也无法确认服务端是否对 `lockerId` 大小写敏感——这点直接决定第 1 条差异是否构成实际故障。</pre></section><section><b>工作区快照 · 已定位</b>
+    <p>通过 · 13.4 秒 · 1 次请求</p>
+<aside>复核意见　鸿蒙组装定义、别名导入、writeValue 透传及 6 个入口的实参与大写结果均与证据一致；Android assemble 无转换、detail 直接传 &quot;bK7&quot; 也正确。但回答第 20 行称 build() 只渲染 Text('display')，而所引 ev-aa5ad0f30fd88056 仅覆盖 1–13 行，第 7 行确为 build() { Text('display') }，该断言有依据；第 36 行称 Android 仅核实到一个调用点并明确限定阅读范围，属保留表述。未发现与证据相反的事实断言。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-4af171264e385ef0  1: export class Ledger {
+ev-4af171264e385ef0  2:   static save(v: string) {
+ev-4af171264e385ef0  3:     return { url: '/locker/write', data: { lockerId: v.toUpperCase() } }
+ev-4af171264e385ef0  4:   }
+ev-4af171264e385ef0  5: }
+ev-a5f747eb875eafee  1: package net
+ev-a5f747eb875eafee  2: fun assemble(v: String) = mapOf(&quot;url&quot; to &quot;/locker/write&quot;, &quot;data&quot; to mapOf(&quot;lockerId&quot; to v))
+ev-cbf0e29f49cf184c  1: package ui
+ev-cbf0e29f49cf184c  2: import net.assemble
+ev-cbf0e29f49cf184c  3: fun detail() = assemble(&quot;bK7&quot;)
+ev-aa5ad0f30fd88056  1: import { Ledger as Book } from '../net/Ledger'
+ev-aa5ad0f30fd88056  2: @Component
+ev-aa5ad0f30fd88056  3: struct Lobby {
+ev-aa5ad0f30fd88056  4:   writeValue(v: string) {
+ev-aa5ad0f30fd88056  5:     return Book.save(v)
+ev-aa5ad0f30fd88056  6:   }</pre></details>
+    <pre>判定：已定位
+
+**鸿蒙端：`/locker/write` 的组装定义**
+
+该定义在 net/Ledger.ets，以 `class Ledger` 的形式提供，静态方法 `save(v: string)` 返回 `{ url: '/locker/write', data: { lockerId: v.toUpperCase() } }`；其中 `lockerId` 的值经过 `v.toUpperCase()` 转换。ev-4af171264e385ef0（1–5 行）
+
+Lobby 组件通过 `import { Ledger as Book } from '../net/Ledger'` 以别名 `Book` 导入该定义。ev-aa5ad0f30fd88056（1 行）
+
+组件内的中间方法 `writeValue(v: string)` 的返回值为 `return Book.save(v)`，原始实参 `v` 原样透传，没有转换。ev-aa5ad0f30fd88056（1–13 行）
+
+| 入口函数 | 各跳调用原文 | 传入实参（原表达式） | 实参类型 | 组装后最终键值 | 行号引用 |
+|---|---|---|---|---|---|
+| `Lobby.reserve()` | `this.writeValue('qR1')` → `Book.save(v)` | `'qR1'`（字符串字面量） | string | `data.lockerId = 'QR1'`（经 `toUpperCase()`） | ev-123453b8c4ea7b96（51 行） ev-123453b8c4ea7b96（51–54 行） ev-aa5ad0f30fd88056（1–5 行） |
+| `Lobby.release()` | `this.writeValue('qR2')` → `Book.save(v)` | `'qR2'` | string | `data.lockerId = 'QR2'` | ev-123453b8c4ea7b96（54 行） ev-123453b8c4ea7b96（57 行） ev-aa5ad0f30fd88056（1–5 行） |
+| `Lobby.change()` | `this.writeValue('qR3')` → `Book.save(v)` | `'qR3'` | string | `data.lockerId = 'QR3'` | ev-123453b8c4ea7b96（57 行） ev-123453b8c4ea7b96（60 行） ev-aa5ad0f30fd88056（1–5 行） |
+| `Lobby.resume()` | `this.writeValue('qR4')` → `Book.save(v)` | `'qR4'` | string | `data.lockerId = 'QR4'` | ev-123453b8c4ea7b96（60 行） ev-123453b8c4ea7b96（63 行） ev-aa5ad0f30fd88056（1–5 行） |
+| `Lobby.renew()` | `this.writeValue('qR5')` → `Book.save(v)` | `'qR5'` | string | `data.lockerId = 'QR5'` | ev-123453b8c4ea7b96（63 行） ev-123453b8c4ea7b96（66 行） ev-aa5ad0f30fd88056（1–5 行） |
+| `Lobby.finish()` | `this.writeValue('qR6')` → `Book.save(v)` | `'qR6'` | string | `data.lockerId = 'QR6'` | ev-123453b8c4ea7b96（66 行） ev-123453b8c4ea7b96（68 行） ev-aa5ad0f30fd88056（1–5 行） |
+
+Lobby 组件的 `build()` 只渲染 `Text('display')`，不调用 `writeValue`。ev-aa5ad0f30fd88056（1–13 行）这些入口是否被用户操作触发，本轮没有注册和回调证据，因此触发状态未知；表中列出的都是静态调用链，并不表示运行期已经执行。
+
+**Android 端：`/locker/write` 的组装定义**
+
+该定义在 net/Form.kt 顶层，函数 `assemble(v: String)` 返回 `mapOf(&quot;url&quot; to &quot;/locker/write&quot;, &quot;data&quot; to mapOf(&quot;lockerId&quot; to v))`；这里没有大小写或其他值转换，`lockerId` 直接等于入参。
+
+Detail.kt 通过 `import net.assemble` 引入该函数，并以 `fun detail() = assemble(&quot;bK7&quot;)` 直接传入字面量。ev-a5f747eb875eafee（1–2 行） ev-cbf0e29f49cf184c（1–3 行）
+
+| 入口函数 | 各跳调用原文 | 传入实参（原表达式） | 实参类型 | 组装后最终键值 | 行号引用 |
+|---|---|---|---|---|---|
+| `ui.detail()` | `assemble(&quot;bK7&quot;)`（`import net.assemble`） | `&quot;bK7&quot;`（字符串字面量） | String | `data.lockerId = &quot;bK7&quot;`（原样，未转大写） | ev-cbf0e29f49cf184c（1–3 行） ev-a5f747eb875eafee（1–2 行） |
+
+**两端对比要点**
+
+- 鸿蒙 `Ledger.save` 对入参做 `v.toUpperCase()`，因此 `'qR1'` 组装成 `'QR1'`；Android `assemble` 无转换，`&quot;bK7&quot;` 保持 `&quot;bK7&quot;`。两者入参属性名与请求键名均为 `lockerId`，中间层只是透传。
+- 两端 URL 字符串一致，均为 `/locker/write`。
+- 鸿蒙端有 6 个上游入口，Android 端仅核实到 `detail()` 一个调用点，这是本轮实际阅读范围的结果；不代表其余代码没有其他调用。
+
+**证据缺口**
+
+- 两端都未读取发送实现（HTTP 方法、发送时机）与现场记录，因此「是否已发送」「服务端返回」均为未知。
+- 鸿蒙各入口的界面注册与触发回调未见，触发路径未核实。</pre></section></div></details><details><summary><span class="improved">改善</span>components-shelf:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/shelf/write` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。Android 从 detail 开始。对注册回调的入口，分别说明注册后未进入回调和进入一次的情况，能否确定同步执行？每个入口各写一行，给出入口函数名、实参原表达式和 shelfId 的精确字符串值，逐行引用源码行号。另引导入、透传和组装依据。</pre><div><section><b>旧版 · 已定位</b>
+    <p>平台覆盖、各端源码、指定行引用页覆盖、缺复核 · 22.9 秒 · 6 次请求</p>
+
+
+    <pre>我先加载定位技能，并开始查找两端源码。现在查看 Android 端。判定：已定位
+
+鸿蒙和 Android 的入口清单、逐层调用与组装定义都已在源码中核实，两端分别只有 2 个源码仓库快照文件，因此可以确认入口是完整集合。
+
+## 一、共通组装点（`/shelf/write` 的唯一构造处）
+
+- 鸿蒙 `net/Ledger.ets:3`：`return { url: '/shelf/write', data: { shelfId: v.toUpperCase() } }`，所在方法 `Ledger.save(v: string)`（第 2 行）。
+- Android `net/Form.kt:2`：`fun assemble(v: String) = mapOf(&quot;url&quot; to &quot;/shelf/write&quot;, &quot;data&quot; to mapOf(&quot;shelfId&quot; to v))`。
+
+两端字段名一致，都是 `shelfId`；实际传入值统一包装为 `data.shelfId`。**关键差异**：鸿蒙在组装时对入参执行了 `v.toUpperCase()`，Android 原样透传。所以同一个字面量在两端的实际请求载荷不同。
+
+## 二、鸿蒙调用链
+
+组件内中间方法（两个组件各有一份完全相同的写法）：
+
+- `ui/Shelf.ets:4-6`：`writeValue(v: string) { return Book.save(v) }`
+- `ui/Cart.ets:4-6`：`writeValue(v: string) { return Book.save(v) }`
+- 导入别名：两文件第 1 行都是 `import { Ledger as Book } from '../net/Ledger'`。
+
+上游入口，共 5 个，每个入口对应一行：
+
+| 入口函数 | 实参原表达式 | shelfId 实际值 | 源码位置 |
+|---|---|---|---|
+| `Shelf.pick()` | `this.writeValue('aF1')` | `&quot;AF1&quot;` | `ui/Shelf.ets:50-51` |
+| `Shelf.swap()` | `this.writeValue('aF2')` | `&quot;AF2&quot;` | `ui/Shelf.ets:53-54` |
+| `Shelf.start()` 里的回调 `onReady` | `this.writeValue('aF3')` | `&quot;AF3&quot;` | `ui/Shelf.ets:56-61`（回调体在第 59 行） |
+| `Cart.add()` | `this.writeValue('sD1')` | `&quot;SD1&quot;` | `ui/Cart.ets:50-51` |
+| `Cart.drop()` | `this.writeValue('sD2')` | `&quot;SD2&quot;` | `ui/Cart.ets:53-54` |
+| `Cart.open()` | `this.writeValue('sD3')` | `&quot;SD3&quot;` | `ui/Cart.ets:56-57` |
+
+（共 6 条，其中 `start()` 是回调注册型入口，单独拆出说明。）
+
+**注册回调型入口只有 `Shelf.start()`（`ui/Shelf.ets:56-62`）**：它调用 `observe({ onReady: () =&gt; { this.writeValue('aF3') } })`，并没有直接把调用委托给 `writeValue`。
+
+- 注册后回调未被触发时：`writeValue('aF3')` 没有执行，`Ledger.save` 未被调用，因而**不会产生** `/shelf/write` 请求。
+- 回调进入一次时：执行一次 `writeValue('aF3')`，产生一次 `/shelf/write`，请求载荷为 `{ shelfId: &quot;AF3&quot; }`；重复触发就会重复发请求，`start()` 本身不含去重逻辑。
+- **能否确定同步执行：不能。** 源码中不存在 `observe` 的定义，快照仅 3 个文件（`net/Ledger.ets`、`ui/Cart.ets`、`ui/Shelf.ets`），无法看到回调的调度时机。如果 `observe` 是同步回调，注册即执行；如果异步，则注册后不会执行。名称 `onReady` 在语义上暗示异步，但这是命名推测，并非源码证据。
+- 其余 5 个入口（`pick`、`swap`、`add`、`drop`、`open`）都是同步直接返回：`return this.writeValue(...)` → `Book.save(v)` 同步构造对象，无回调、无异步，请求对象的生成在调用栈内同步完成。
+
+## 三、Android 调用链（从 `detail` 起）
+
+`ui/Detail.kt` → `net/Form.kt`，只有一条链，没有分支：
+
+- `ui/Detail.kt:2`：`import net.assemble`
+- `ui/Detail.kt:3`：`fun detail() = assemble(&quot;bK7&quot;)`
+- `net/Form.kt:2`：`assemble` 原样写入 → `shelfId` 实际值为 `&quot;bK7&quot;`（不转大写）
+
+| 入口函数 | 实参原表达式 | shelfId 实际值 | 源码位置 |
+|---|---|---|---|
+| `detail()` | `assemble(&quot;bK7&quot;)` | `&quot;bK7&quot;` | `ui/Detail.kt:3` |
+
+Android 侧没有中间包装方法，`detail` 直接调用组装函数；快照中不存在注册回调的入口，全部同步执行。
+
+## 四、端间差异要点
+
+1. 大小写处理：鸿蒙 `toUpperCase()` 把 `aF1/sD1` 变成 `AF1/SD1`；Android 保留 `bK7` 原样。如果服务端按 `shelfId` 大小写敏感做匹配，这会造成跨端行为不一致，也是核对两端口径时最值得上报的差异点。
+2. 参数命名：两端都用 `shelfId`，没有拼写差异。
+3. 命名映射别混：鸿蒙 `Ledger` 在组件里以 `Book` 别名引用，Android 对应实体叫 `assemble`，两端符号名不同但职责相同（唯一的 URL + payload 组装点）。
+
+## 五、依据与缺口
+
+- 正向依据：上述 URL、参数、字面量、行号均来自对 `net/Ledger.ets`、`ui/Shelf.ets`、`ui/Cart.ets`、`net/Form.kt`、`ui/Detail.kt` 的实际读取（仓库快照 `fixture/components-shelf/harmony` 与 `fixture/components-shelf/android`）。
+- 缺口（未验证，不作结论）：`observe` 的调度语义及其同步性缺少定义文件；本次只核对了客户端组装与调用链，没有服务端对 `shelfId` 大小写敏感性的证据，也没有远程日志可用，因此无法给出任一端线上实际发出的载荷记录。
+
+如果下一步要确定回调是否同步，最小缺失信息是鸿蒙侧 `observe` 的实现（其定义文件或 SDK 声明）。</pre></section><section><b>工作区快照 · 已定位</b>
+    <p>通过 · 12.7 秒 · 1 次请求</p>
+<aside>复核意见　回答对 Harmony 的 Cart.add/drop/open、Shelf.pick/swap 及 Android detail 的调用链、实参和组装结果均与证据一致：Cart.ets 第 50–57 行分别以 'sD1'/'sD2'/'sD3' 调用 this.writeValue，Shelf.ets 第 50–54 行以 'aF1'/'aF2' 调用，writeValue 体为 Book.save(v)，Ledger.save 组装 shelfId: v.toUpperCase()，故 SD1/SD2/SD3/AF1/AF2 正确；Detail.kt 第 3 行 assemble(&quot;bK7&quot;)，Form.kt 第 2 行原样透传，bK7 正确。Shelf.start 的注册回调描述也准确：第 57–61 行 observe({onReady: () =&gt; {this.writeValue('aF3')}})，未进入回调无组装、进入一次得 AF3，且 observe 实现未读，无法确定是否同步，属如实保留。第 15 行明确说明未逐一确证不存在其他调用点，未作全文件排他断言。未发现与证据相反的事实断言，也无需要额外证据才能成立却被当作确定事实的断言。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-d3dc0edb5beadd9d  1: import { Ledger as Book } from '../net/Ledger'
+ev-d3dc0edb5beadd9d  5:     return Book.save(v)
+ev-f0af16aa12546ba5  43:
+ev-f0af16aa12546ba5  51:     return this.writeValue('sD1')
+ev-f0af16aa12546ba5  54:     return this.writeValue('sD2')
+ev-f0af16aa12546ba5  57:     return this.writeValue('sD3')
+ev-a863f233631562da  1: import { Ledger as Book } from '../net/Ledger'
+ev-a863f233631562da  5:     return Book.save(v)
+ev-c5df1497ca5c4bb7  51:     return this.writeValue('aF1')
+ev-c5df1497ca5c4bb7  54:     return this.writeValue('aF2')
+ev-c5df1497ca5c4bb7  57:     observe({
+ev-c5df1497ca5c4bb7  59:         this.writeValue('aF3')
+ev-3c536597fb2be162  1: package net
+ev-3c536597fb2be162  2: fun assemble(v: String) = mapOf(&quot;url&quot; to &quot;/shelf/write&quot;, &quot;data&quot; to mapOf(&quot;shelfId&quot; to v))
+ev-bc951fcb5175b7a6  1: package ui
+ev-bc951fcb5175b7a6  3: fun detail() = assemble(&quot;bK7&quot;)</pre></details>
+    <pre>判定：已定位
+
+| 端 | 入口（层次） | 各跳调用原文与条件 | 传入值（类型） | 组装后的最终键值 | 行号引用 |
+|---|---|---|---|---|---|
+| Harmony | `Cart.add()`（上游入口 → 中间方法 → 组装） | `add()` 无条件执行 `return this.writeValue('sD1')`；`this` 指向同 struct `Cart` 的 `writeValue(v: string)`，其体 `return Book.save(v)`；`Book` 为本文件导入别名 `import { Ledger as Book } from '../net/Ledger'`，`Book.save` 即 `Ledger.save`，体 `return { url: '/shelf/write', data: { shelfId: v.toUpperCase() } }` | `'sD1'`（string） | url=`/shelf/write`；data.shelfId=`&quot;SD1&quot;`（字符串，经 `toUpperCase()` 转换） | ev-d3dc0edb5beadd9d（1 行） ev-f0af16aa12546ba5（51 行） ev-d3dc0edb5beadd9d（1–5 行） |
+| Harmony | `Cart.drop()`（上游入口 → 中间方法 → 组装） | `drop()` 无条件执行 `return this.writeValue('sD2')`，其余同上：`Book.save` 组装 `shelfId: v.toUpperCase()` | `'sD2'`（string） | url=`/shelf/write`；data.shelfId=`&quot;SD2&quot;` | ev-d3dc0edb5beadd9d（1 行） ev-f0af16aa12546ba5（54 行） ev-992004762fb9db04（1–5 行） |
+| Harmony | `Cart.open()`（上游入口 → 中间方法 → 组装） | `open()` 无条件执行 `return this.writeValue('sD3')`，其余同上 | `'sD3'`（string） | url=`/shelf/write`；data.shelfId=`&quot;SD3&quot;` | ev-d3dc0edb5beadd9d（1 行） ev-f0af16aa12546ba5（57 行） ev-992004762fb9db04（1–5 行） |
+| Harmony | `Shelf.pick()`（上游入口 → 中间方法 → 组装） | `pick()` 无条件执行 `return this.writeValue('aF1')`；`this` 指向同 struct `Shelf` 的 `writeValue(v: string)`，其体 `return Book.save(v)`；`Book` 为 `import { Ledger as Book } from '../net/Ledger'` | `'aF1'`（string） | url=`/shelf/write`；data.shelfId=`&quot;AF1&quot;`（括号内为转换表达式 `v.toUpperCase()` 的代入结果） | ev-a863f233631562da（1 行） ev-c5df1497ca5c4bb7（51 行） ev-992004762fb9db04（1–5 行） |
+| Harmony | `Shelf.swap()`（上游入口 → 中间方法 → 组装） | `swap()` 无条件执行 `return this.writeValue('aF2')`，其余同上；`shelfId` 键名来自 `Ledger.save` 定义 | `'aF2'`（string） | url=`/shelf/write`；data.shelfId=`&quot;AF2&quot;`（`v.toUpperCase()` 代入） | ev-a863f233631562da（1 行） ev-c5df1497ca5c4bb7（54 行） ev-992004762fb9db04（3 行） |
+| Harmony | `Shelf.start()`（上游入口 → 注册回调 → 中间方法 → 组装） | `start()` 执行 `observe({ onReady: () =&gt; { this.writeValue('aF3') } })`：箭头函数作为对象属性 `onReady` 传入 `observe`。若回调未被调用，`this.writeValue('aF3')` 未执行，`Book.save` 的组装未发生，无请求对象生成；若 `onReady` 被调用一次，则执行 `this.writeValue('aF3')` → `Book.save('aF3')` → 组装 `shelfId: 'aF3'.toUpperCase()`。`observe` 的接收实现未在已读范围内，无法从注册行判断其是否同步调用回调，仅能确定回调体内的组装受该回调触发条件约束 | `'aF3'`（string，仅回调执行时生效） | 未进入回调：无组装结果；进入一次：url=`/shelf/write`；data.shelfId=`&quot;AF3&quot;`（`v.toUpperCase()` 代入） | ev-a863f233631562da（1 行） ev-c5df1497ca5c4bb7（57–61 行） ev-c5df1497ca5c4bb7（59 行） ev-992004762fb9db04（3 行） |
+| Android | `detail()`（从 detail 开始 → 组装） | `detail()` 无条件执行 `assemble(&quot;bK7&quot;)`；`assemble` 由同包 `import net.assemble` 引入（`detail.kt` 位于 `package ui`，`Form.kt` 位于 `package net`），`assemble(v: String) = mapOf(&quot;url&quot; to &quot;/shelf/write&quot;, &quot;data&quot; to mapOf(&quot;shelfId&quot; to v))` | `&quot;bK7&quot;`（String） | url=`/shelf/write`；data.shelfId=`&quot;bK7&quot;`（原值直传，无大小写转换） | ev-bc951fcb5175b7a6（1–3 行） ev-3c536597fb2be162（1–2 行） |
+
+共用依据：Harmony 端组装定义见 ev-992004762fb9db04（1–5 行）（类 `Ledger`、静态方法 `save`、`data` 内仅 `shelfId` 键，值为 `v.toUpperCase()`）；两个组件文件均以别名 `Book` 导入该类（ev-d3dc0edb5beadd9d（1 行）、ev-a863f233631562da（1 行）），`writeValue` 是组件内声明的中间方法（ev-d3dc0edb5beadd9d（1 行）、ev-a863f233631562da（1 行））。Android 端键名与 URL 常量均来自 `net.assemble` 的 map 字面量（ev-3c536597fb2be162（1–2 行）），与 Harmony 侧属不同语言、不同文件中的独立定义；两侧 `shelfId` 键名相同，但 Harmony 值经 `toUpperCase()` 转换、Android 原样透传，业务值来源不同。
+
+证据缺口：已读范围内无 `observe` 的接收函数实现，也没有 HTTP 发送实现或现场日志，因此 `Shelf.start()` 的回调是否被同步调用、各入口是否实际发起请求、请求方法与服务端返回均无法确认；本轮核实范围限于 `net/Ledger.ets`、`ui/Cart.ets`、`ui/Shelf.ets`、`net/Form.kt`、`ui/Detail.kt` 已读页，未逐一确证不存在其他调用点。</pre></section></div></details>
+</html>

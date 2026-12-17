@@ -1,0 +1,2375 @@
+{
+  "manifest": {
+    "legacy": "0d5fba648e6e269e32e5b3b990630cd70cd1bda15c74cd42b6da39cac6e65bbe",
+    "candidate_ts_sha256": "0e159690b116e9cb5b70df4180b36f18d093e4050191e10737ebcf98e47f61bc",
+    "dataset_sha256": "bbc19c66e1681d9a59108b9324744a9746613c0f7a6a2bd35e012fc8dd359f44",
+    "profile": "budget",
+    "suites": [
+      "caller-budget"
+    ],
+    "modes": {
+      "legacy": "builtin",
+      "candidate": "builtin"
+    }
+  },
+  "retest_manifest": {
+    "candidate_ts_sha256": "2a4b5ee5d5d4633b66e3ae07961e88733ae80ab43e4029f4289b72e352609c73",
+    "dataset_sha256": "bbc19c66e1681d9a59108b9324744a9746613c0f7a6a2bd35e012fc8dd359f44",
+    "mode": "builtin",
+    "change": "Simplify multi-entry answers, retain exact expressions and omit repeated result summaries. Enforce sequential budget admission and isolate extra queues."
+  },
+  "model": "deepseek-v4.1-flash",
+  "review_version": "4cbd10c21b9cb4f40263e568bf9f2a437378909459d8f9d9c16d8151bba45057",
+  "manual_review": {
+    "scope": "人工核对两次自适应回答的关键值、额外表述与引用，未另算通过率。保留自动评审原分。",
+    "candidate": {
+      "caller-budget-collection:0": [
+        "五个鸿蒙结果与 Android 结果正确，重复总结将 P- 前缀误写为 -P。"
+      ],
+      "caller-budget-focus:0": [
+        "关键值正确。static pack(id: string) 与组装表达式写在一起，第 3 行支持组装表达式，未单独标注第 2 行的方法声明。"
+      ],
+      "caller-budget-binding:0": [
+        "四个鸿蒙结果与 Android 结果正确。评审对五个入口都走到了组装语句判缺证。题目给定输入并要求静态推演，表述可有歧义，保留原评分。"
+      ]
+    },
+    "retest": {
+      "caller-budget-collection:0": [
+        "五个鸿蒙结果与 Android 结果正确，P- 表述已正确。",
+        "末尾两端各只命中一处组装点被评审判缺证。引用了搜索编号，但评审包保留的是命中摘录，未携带全量搜索范围元数据，无法单凭该包核实排他范围，原分保留。",
+        "同一输入 a7 的概括又将 Android 的 b2 与之并列，实际 Android 来自 spare=B2，来源措辞不精确。"
+      ],
+      "caller-budget-focus:0": [
+        "两端都从 spare 取值且结果正确，末尾却写取值来源属性不同，自动评审未检出。",
+        "组装第 3 行引文支持转换表达式，未单独标注第 2 行的 ShelfBody.pack(id: string) 声明。"
+      ],
+      "caller-budget-binding:0": [
+        "四个鸿蒙结果与 Android 结果正确。",
+        "复核两次格式失败，分别为 duplicate evidence line 和 invalid_fields，未得有效评审。",
+        "package ui、import api.pack 与 package api 被写为包一致，表述错误。",
+        "逐处读取列输出 H2:1,5 等裸文件代号，未用可转换引用标记。正文仍有真实 ev-ID，故指定页覆盖通过。"
+      ]
+    }
+  },
+  "legacy": {
+    "summary": {
+      "turns": 3,
+      "passed": 1,
+      "hard_passed": 1,
+      "verdict_passed": 3,
+      "source_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "log_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "platform_line_citations": {
+        "required": 3,
+        "passed": 1
+      },
+      "tool_attempts": 44,
+      "trace_turns": 3,
+      "abstention_cases": 0,
+      "located_without_basis": 0,
+      "positive": 3,
+      "reviewed": 3,
+      "unsupported": 0,
+      "limited": 0,
+      "limited_reviewed": 0,
+      "limited_unsupported": 0,
+      "missing": 0,
+      "median_ms": 12009,
+      "p90_ms": 16076,
+      "input_tokens": 63194,
+      "output_tokens": 3765,
+      "model_requests": 5,
+      "tokens_per_pass": 66959,
+      "review_calls": 3,
+      "review_input_tokens": 10324,
+      "review_output_tokens": 714,
+      "review_elapsed_ms": 6520
+    },
+    "cases": [
+      {
+        "case_id": "caller-budget-collection:0",
+        "verdict": "located",
+        "model_requests": 1,
+        "attempted": 14,
+        "elapsed_ms": 11406,
+        "input_tokens": 11987,
+        "output_tokens": 1090,
+        "validation_retries": 0,
+        "missing_terms": [
+          "PinnedPage",
+          "B2-N",
+          "RecentPage",
+          "P-B2"
+        ],
+        "platform_line_coverage_pass": false,
+        "review_calls": 1,
+        "review_format_errors": [],
+        "score": {
+          "hardPass": false,
+          "pass": false,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [
+            "platform_source_coverage_pass",
+            "platform_line_coverage_pass",
+            "required_terms_pass"
+          ],
+          "shouldAbstain": false
+        },
+        "review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "回答对鸿蒙三入口的导入、别名、转导出、pack 转换及最终值均有源码依据：ArchivePage 传 primary='a7' 得 \"A7\"，BooksPage 传 spare='B2' 得 \"B2\"，DetailPage 传 primary+'-v'='a7-v' 得 \"A7-V\"；Android ui.open 传 spare='B2'，pack 用 lowercase 得 \"b2\"。键名 url/data/shelfCode 对照也正确。第31行明确说明未读取发送实现或现场记录，HTTP 方法、实际发送及服务端返回未知，属于如实保留的不确定项，不构成缺证。",
+          "answer_line": 9,
+          "claim": "| ArchivePage.open | `Adapter1.pack(primary)` ev-2d50d1ff183b728c（4 行），导入 `Shelf as Adapter1` from `'@reading/local'` ev-2d50d1ff183b728c（1 行） | `'a7'` | `id.trim().toUpperCase()` ev-88ed630e60f9df22（3 行） | `\"A7\"` | H2:1、H2:4、H3:1、H4:1、H5:1、H1:3 |",
+          "references": [
+            {
+              "id": "ev-2d50d1ff183b728c",
+              "offset": 0,
+              "text": "1: import { Shelf as Adapter1 } from '@reading/local'",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-2d50d1ff183b728c",
+              "offset": 1,
+              "text": "2: class ArchivePage {",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-2d50d1ff183b728c",
+              "offset": 2,
+              "text": "3:   open(primary: string, spare: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-2d50d1ff183b728c",
+              "offset": 3,
+              "text": "4:     return Adapter1.pack(primary)",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-93a1300f71d3d29f",
+              "offset": 0,
+              "text": "1: {overrides:{'@reading/local':'file:./lib'}}",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-1655063744a2bbb2",
+              "offset": 0,
+              "text": "1: {name:'@reading/local', main:'Index.ets'}",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-a889a65d6de25cf0",
+              "offset": 0,
+              "text": "1: export { ShelfBody as Shelf } from './core'",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-36bb56126742c361",
+              "offset": 0,
+              "text": "1: import { Shelf as Adapter2 } from '@reading/local'",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-36bb56126742c361",
+              "offset": 1,
+              "text": "2: class BooksPage {",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-36bb56126742c361",
+              "offset": 2,
+              "text": "3:   open(primary: string, spare: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-36bb56126742c361",
+              "offset": 3,
+              "text": "4:     return Adapter2.pack(spare)",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-469df159225f4350",
+              "offset": 0,
+              "text": "1: import { Shelf as Adapter3 } from '@reading/local'",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-469df159225f4350",
+              "offset": 1,
+              "text": "2: class DetailPage {",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-469df159225f4350",
+              "offset": 2,
+              "text": "3:   open(primary: string, spare: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-469df159225f4350",
+              "offset": 3,
+              "text": "4:     return Adapter3.pack(primary + '-v')",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-598cd7e3af51c79e",
+              "offset": 1,
+              "text": "2: fun pack(id: String) = mapOf(\"url\" to \"/library/open\", \"data\" to mapOf(\"shelfCode\" to id.lowercase()))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            }
+          ]
+        },
+        "response": "判定：已定位\n\n**鸿蒙端（HarmonyOS）**\n\n本地包映射：根 oh-package.json5 用 overrides 将 `'@reading/local'` 指向 `file:./lib` ev-93a1300f71d3d29f（1 行）；lib/oh-package.json5 中 name 为 `'@reading/local'`、main 为 `'Index.ets'` ev-1655063744a2bbb2（1 行）；lib/Index.ets 将 `ShelfBody as Shelf` 从 `'./core'` 转导出 ev-a889a65d6de25cf0（1 行）；lib/core.ets 中 `ShelfBody.pack(id)` 返回 `{url:'/library/open',data:{shelfCode:id.trim().toUpperCase()}}` ev-88ed630e60f9df22（3 行）。\n\n| 入口 | 调用点原文 | 实参代入（primary='a7'，spare='B2'） | 转换 | 最终 shelfCode | 读取编号 |\n|---|---|---|---|---|---|\n| ArchivePage.open | `Adapter1.pack(primary)` ev-2d50d1ff183b728c（4 行），导入 `Shelf as Adapter1` from `'@reading/local'` ev-2d50d1ff183b728c（1 行） | `'a7'` | `id.trim().toUpperCase()` ev-88ed630e60f9df22（3 行） | `\"A7\"` | H2:1、H2:4、H3:1、H4:1、H5:1、H1:3 |\n| BooksPage.open | `Adapter2.pack(spare)` ev-36bb56126742c361（4 行），导入 `Shelf as Adapter2` from `'@reading/local'` ev-36bb56126742c361（1 行） | `'B2'` | `id.trim().toUpperCase()` ev-88ed630e60f9df22（3 行） | `\"B2\"` | H6:1、H6:4、H3:1、H4:1、H5:1、H1:3 |\n| DetailPage.open | `Adapter3.pack(primary + '-v')` ev-469df159225f4350（4 行），导入 `Shelf as Adapter3` from `'@reading/local'` ev-469df159225f4350（1 行） | `'a7-v'` | 先拼接 `'-v'`，再 `id.trim().toUpperCase()` ev-88ed630e60f9df22（3 行） | `\"A7-V\"` | H7:1、H7:4、H3:1、H4:1、H5:1、H1:3 |\n\n鸿蒙三个入口都先经过别名导入，再进入转导出，最后到达同一个 `pack`；差异只在传入的表达式。DetailPage 是先拼接再转大写，因此字符串里保留了 `-V`。\n\n**Android 端**\n\n`api.pack(id: String)` 返回 `mapOf(\"url\" to \"/library/open\", \"data\" to mapOf(\"shelfCode\" to id.lowercase()))` ev-598cd7e3af51c79e（2 行）；ui/Home.kt 中 `open(primary: String, spare: String) = pack(spare)` ev-446d63891a10b4a0（3 行），导入 `api.pack` ev-446d63891a10b4a0（2 行）。\n\n| 入口 | 调用点原文 | 实参代入（primary='a7'，spare='B2'） | 转换 | 最终 shelfCode | 读取编号 |\n|---|---|---|---|---|---|\n| ui.open | `pack(spare)` ev-446d63891a10b4a0（3 行） | `'B2'` | `id.lowercase()` ev-598cd7e3af51c79e（2 行） | `\"b2\"` | A2:2、A2:3、A1:2 |\n\n**键名与属性对照**\n\n- 请求键名：两端都是 `url` 与 `data`，data 内层键都是 `shelfCode`；鸿蒙是对象字面量属性 ev-88ed630e60f9df22（3 行），Android 是带引号字符串键 ev-598cd7e3af51c79e（2 行），同层文字内容一致。\n- 值来源：鸿蒙取自 `pack` 的形参 `id`（由各页分别以 `primary`、`spare`、`primary + '-v'` 传入）；Android 取自 `pack` 的形参 `id`，由 `open` 传入的 `spare`。形参名相同不代表业务值相同：鸿蒙三个入口中只有一个传 `spare`（BooksPage），另外两个分别传 `primary` 和 `primary + '-v'`。\n- 转换差异：鸿蒙是 `trim().toUpperCase()`，Android 只有 `lowercase()`；因此同一 spare 输入 'B2' 在两端分别得到 `\"B2\"` 与 `\"b2\"`，鸿蒙还会先去掉首尾空白，Android 不会。\n\n**证据缺口**\n\n- 本次核实的范围是上述鸿蒙三个页面（ArchivePage、BooksPage、DetailPage）与 Android `ui.open`；本轮未读取发送实现或现场记录，`/library/open` 的 HTTP 方法、是否实际发出及服务端返回均未知，无法说明发送状态或接口结果。",
+        "reads": [
+          {
+            "id": "ev-88ed630e60f9df22",
+            "platform": "harmony",
+            "location": "lib/core.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-598cd7e3af51c79e",
+            "platform": "android",
+            "location": "api/Body.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-446d63891a10b4a0",
+            "platform": "android",
+            "location": "ui/Home.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-2d50d1ff183b728c",
+            "platform": "harmony",
+            "location": "ui/ArchivePage.ets:1",
+            "end": 6,
+            "cited": true
+          },
+          {
+            "id": "ev-93a1300f71d3d29f",
+            "platform": "harmony",
+            "location": "oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-1655063744a2bbb2",
+            "platform": "harmony",
+            "location": "lib/oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-a889a65d6de25cf0",
+            "platform": "harmony",
+            "location": "lib/Index.ets:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-36bb56126742c361",
+            "platform": "harmony",
+            "location": "ui/BooksPage.ets:1",
+            "end": 6,
+            "cited": true
+          },
+          {
+            "id": "ev-469df159225f4350",
+            "platform": "harmony",
+            "location": "ui/DetailPage.ets:1",
+            "end": 6,
+            "cited": true
+          }
+        ]
+      },
+      {
+        "case_id": "caller-budget-focus:0",
+        "verdict": "located",
+        "model_requests": 2,
+        "attempted": 14,
+        "elapsed_ms": 16076,
+        "input_tokens": 26008,
+        "output_tokens": 1536,
+        "validation_retries": 1,
+        "missing_terms": [],
+        "platform_line_coverage_pass": true,
+        "review_calls": 1,
+        "review_format_errors": [],
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：鸿蒙 RecentPage.open 调用 Adapter5.pack('P-'+spare)，导入经根清单 overrides、lib 清单 main 与 Index.ets 转导出解析到 ShelfBody，pack 组装 shelfCode 为 id.trim().toUpperCase()，给定 spare=\"B2\" 得 \"P-B2\"；Android ui/Home.kt 的 open 调用 pack(spare)，api/Body.kt 组装 shelfCode 为 id.lowercase()，得 \"b2\"。回答第 5、6、8 行与证据一致。但第 5 行称入口类名为 RecentPage，而证据中 RecentPage 是 class，open 是其方法，入口类名可成立；第 6 行称 Android 入口类名未明确写出，表格端列只写 Android，未列类名，与问题要求“分别列出入口类名”不完全对应，但非事实相反。第 10 行明确保留发送实现未知，属如实说明。未发现与证据相反的事实断言，主要事实均有源码支撑。",
+          "answer_line": 5,
+          "claim": "| 鸿蒙 | `return Adapter5.pack('P-' + spare)`（`RecentPage.open(primary: string, spare: string)`） | `import { Shelf as Adapter5 } from '@reading/local'` → 根清单 `overrides:{'@reading/local':'file:./lib'}` → 模块清单 `{name:'@reading/local', main:'Index.ets'}` → 入口 `export { ShelfBody as Shelf } from './core'`，故 `Adapter5` 即 `ShelfBody`；`static pack(id: string)` 内 `{url:'/library/open',data:{shelfCode:id.trim().toUpperCase()}}` | 传入 `id` 为字符串 `\"P-\" + \"B2\"` = `\"P-B2\"`；`trim()`、`toUpperCase()` 后 `shelfCode` = `\"P-B2\"`，属性名 `shelfCode`（对象属性），`url` = `/library/open` | RecentPage 调用与导入 ev-9ce3c5e3bc1c0e4b；根 oh-package.json5 ev-76ad3aaa49ab680c；lib/oh-package.json5 ev-5cb7bc9d2e8d0994；lib/Index.ets 转导出 ev-8b1fbe6dfcdb0c74；lib/core.ets 组装 ev-36a25b3948d585b6 |",
+          "references": [
+            {
+              "id": "ev-9ce3c5e3bc1c0e4b",
+              "offset": 0,
+              "text": "1: import { Shelf as Adapter5 } from '@reading/local'",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-9ce3c5e3bc1c0e4b",
+              "offset": 1,
+              "text": "2: class RecentPage {",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-9ce3c5e3bc1c0e4b",
+              "offset": 2,
+              "text": "3:   open(primary: string, spare: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-9ce3c5e3bc1c0e4b",
+              "offset": 3,
+              "text": "4:     return Adapter5.pack('P-' + spare)",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-76ad3aaa49ab680c",
+              "offset": 0,
+              "text": "1: {overrides:{'@reading/local':'file:./lib'}}",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-5cb7bc9d2e8d0994",
+              "offset": 0,
+              "text": "1: {name:'@reading/local', main:'Index.ets'}",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-8b1fbe6dfcdb0c74",
+              "offset": 0,
+              "text": "1: export { ShelfBody as Shelf } from './core'",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-36a25b3948d585b6",
+              "offset": 0,
+              "text": "1: export class ShelfBody {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-36a25b3948d585b6",
+              "offset": 1,
+              "text": "2:   static pack(id: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-36a25b3948d585b6",
+              "offset": 2,
+              "text": "3:     return {url:'/library/open',data:{shelfCode:id.trim().toUpperCase()}}",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-addc4bff888bfbbc",
+              "offset": 0,
+              "text": "1: package ui",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-addc4bff888bfbbc",
+              "offset": 1,
+              "text": "2: import api.pack",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-addc4bff888bfbbc",
+              "offset": 2,
+              "text": "3: fun open(primary: String, spare: String) = pack(spare)",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-45c466438a7407b0",
+              "offset": 0,
+              "text": "1: package api",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-45c466438a7407b0",
+              "offset": 1,
+              "text": "2: fun pack(id: String) = mapOf(\"url\" to \"/library/open\", \"data\" to mapOf(\"shelfCode\" to id.lowercase()))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            }
+          ]
+        },
+        "response": "判定：已定位\n\n| 端 | 调用点原文（实参） | 各层透传、转换 | 最终请求键与值（primary=\"a7\"，spare=\"B2\"） | 逐处读取编号 |\n|---|---|---|---|---|\n| 鸿蒙 | `return Adapter5.pack('P-' + spare)`（`RecentPage.open(primary: string, spare: string)`） | `import { Shelf as Adapter5 } from '@reading/local'` → 根清单 `overrides:{'@reading/local':'file:./lib'}` → 模块清单 `{name:'@reading/local', main:'Index.ets'}` → 入口 `export { ShelfBody as Shelf } from './core'`，故 `Adapter5` 即 `ShelfBody`；`static pack(id: string)` 内 `{url:'/library/open',data:{shelfCode:id.trim().toUpperCase()}}` | 传入 `id` 为字符串 `\"P-\" + \"B2\"` = `\"P-B2\"`；`trim()`、`toUpperCase()` 后 `shelfCode` = `\"P-B2\"`，属性名 `shelfCode`（对象属性），`url` = `/library/open` | RecentPage 调用与导入 ev-9ce3c5e3bc1c0e4b；根 oh-package.json5 ev-76ad3aaa49ab680c；lib/oh-package.json5 ev-5cb7bc9d2e8d0994；lib/Index.ets 转导出 ev-8b1fbe6dfcdb0c74；lib/core.ets 组装 ev-36a25b3948d585b6 |\n| Android | `fun open(primary: String, spare: String) = pack(spare)` | `import api.pack`；`package api` 的 `fun pack(id: String) = mapOf(\"url\" to \"/library/open\", \"data\" to mapOf(\"shelfCode\" to id.lowercase()))` | 传入 `id` 为字符串 `\"B2\"`（`primary` 未参与）；`lowercase()` 后 `shelfCode` = `\"b2\"`，键名 `shelfCode`（带引号字典键），`url` = `/library/open` | ui/Home.kt 调用与导入 ev-addc4bff888bfbbc；api/Body.kt 声明与组装 ev-45c466438a7407b0 |\n\n两端 `pack` 的参数属性和转换表达式不同：鸿蒙传入的是 spare 经前缀拼接后的值并转大写，Android 传入 spare 原始值并转小写；`shelfCode` 名称相同，但本次值分别为 `\"P-B2\"` 与 `\"b2\"`。两端组装语句均在被调函数体内直接返回，未见到提前返回分支。\n\n缺口：仅核实到请求对象组装，未读取发送实现与现场记录，因此是否实际发出、HTTP 方法、服务端返回均未知。",
+        "reads": [
+          {
+            "id": "ev-36a25b3948d585b6",
+            "platform": "harmony",
+            "location": "lib/core.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-45c466438a7407b0",
+            "platform": "android",
+            "location": "api/Body.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-addc4bff888bfbbc",
+            "platform": "android",
+            "location": "ui/Home.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-9ce3c5e3bc1c0e4b",
+            "platform": "harmony",
+            "location": "ui/RecentPage.ets:1",
+            "end": 6,
+            "cited": true
+          },
+          {
+            "id": "ev-76ad3aaa49ab680c",
+            "platform": "harmony",
+            "location": "oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-5cb7bc9d2e8d0994",
+            "platform": "harmony",
+            "location": "lib/oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-8b1fbe6dfcdb0c74",
+            "platform": "harmony",
+            "location": "lib/Index.ets:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-77d9cd3b26c0c35f",
+            "platform": "harmony",
+            "location": "ui/ArchivePage.ets:1",
+            "end": 6,
+            "cited": false
+          },
+          {
+            "id": "ev-9ee71460ac1983fd",
+            "platform": "harmony",
+            "location": "ui/BooksPage.ets:1",
+            "end": 6,
+            "cited": false
+          }
+        ]
+      },
+      {
+        "case_id": "caller-budget-binding:0",
+        "verdict": "located",
+        "model_requests": 2,
+        "attempted": 16,
+        "elapsed_ms": 12009,
+        "input_tokens": 25199,
+        "output_tokens": 1139,
+        "validation_retries": 0,
+        "missing_terms": [
+          "WatchPage",
+          "B2-N"
+        ],
+        "platform_line_coverage_pass": false,
+        "review_calls": 1,
+        "review_format_errors": [],
+        "score": {
+          "hardPass": false,
+          "pass": false,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [
+            "platform_source_coverage_pass",
+            "platform_line_coverage_pass",
+            "required_terms_pass"
+          ],
+          "shouldAbstain": false
+        },
+        "review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：根清单 overrides 指向 file:./lib，模块清单 main 为 Index.ets，Index.ets 将 MediaBody 转导出为 Player，core.ets 的 pack 返回 clipKey:id.trim().toUpperCase()；Android pack 使用 id.lowercase()，Home.kt 的 open 以 spare 调 pack。据此三处鸿蒙入口分别得到 \"A7\"、\"B2\"、\"A7-V\"，Android 得到 \"b2\"，表格与补注中的类名、实参、转换和键名均与源码一致。回答第 18 行明确说明未读取 HTTP 发送实现、无现场请求记录，并限定候选页面范围，属于如实保留的不确定项，不构成缺证。",
+          "answer_line": 9,
+          "claim": "| harmony | ClipList | `import { Player as Adapter1 } from '@studio/playback'`；字段 `private worker = new Adapter1()`；`return this.worker.pack(primary)` | open(primary, spare) → pack 收到 primary 的值 \"a7\" | `id.trim().toUpperCase()` | `\"A7\"`（字符串，长度 2） | ev-5a2949dfca1c6211（1–5 行），组装 ev-246b0692d05136bf（3 行） |",
+          "references": [
+            {
+              "id": "ev-0e596fdc249edcc0",
+              "offset": 0,
+              "text": "1: {overrides:{'@studio/playback':'file:./lib'}}",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-cd4dee0d504f788b",
+              "offset": 0,
+              "text": "1: {name:'@studio/playback', main:'Index.ets'}",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-6c2e44a5e0cb8c61",
+              "offset": 0,
+              "text": "1: export { MediaBody as Player } from './core'",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-5a2949dfca1c6211",
+              "offset": 0,
+              "text": "1: import { Player as Adapter1 } from '@studio/playback'",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-5a2949dfca1c6211",
+              "offset": 1,
+              "text": "2: class ClipList {",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-5a2949dfca1c6211",
+              "offset": 2,
+              "text": "3:   private worker = new Adapter1()",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-5a2949dfca1c6211",
+              "offset": 3,
+              "text": "4:   open(primary: string, spare: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-5a2949dfca1c6211",
+              "offset": 4,
+              "text": "5:     return this.worker.pack(primary)",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-6dc0fee9d9dfe2fe",
+              "offset": 0,
+              "text": "1: import { Player as Adapter2 } from '@studio/playback'",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-6dc0fee9d9dfe2fe",
+              "offset": 1,
+              "text": "2: class StreamCard {",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-6dc0fee9d9dfe2fe",
+              "offset": 2,
+              "text": "3:   private worker = new Adapter2()",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-6dc0fee9d9dfe2fe",
+              "offset": 3,
+              "text": "4:   open(primary: string, spare: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-6dc0fee9d9dfe2fe",
+              "offset": 4,
+              "text": "5:     return this.worker.pack(spare)",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-74678e7634213323",
+              "offset": 0,
+              "text": "1: import { Player as Adapter3 } from '@studio/playback'",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-74678e7634213323",
+              "offset": 1,
+              "text": "2: class TrendPage {",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-74678e7634213323",
+              "offset": 2,
+              "text": "3:   private worker = new Adapter3()",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            }
+          ]
+        },
+        "response": "判定：已定位\n\n本地包映射：根清单 overrides 把 `@studio/playback` 指向 `file:./lib` ev-0e596fdc249edcc0（1 行），模块清单声明 name 为 `@studio/playback`、main 为 `Index.ets` ev-cd4dee0d504f788b（1 行），入口再转导出 `export { MediaBody as Player } from './core'` ev-6c2e44a5e0cb8c61（1 行）；组装方法在其中 `pack(id: string)` → `{url:'/studio/play',data:{clipKey:id.trim().toUpperCase()}}` ev-246b0692d05136bf（3 行）。Android 侧 `pack(id: String)` → `mapOf(\"url\" to \"/studio/play\", \"data\" to mapOf(\"clipKey\" to id.lowercase()))` ev-f4c420243b813409（2 行），`open` 传入实参 spare ev-42fe66be7281924b（2–3 行）。\n\n给定 primary = \"a7\"、spare = \"B2\"：\n\n| 端 | 入口类名 | 导入与调用点原文 | 各层透传（实参表达式） | 转换 | 最终 clipKey（精确字符串） | 读取编号 |\n|---|---|---|---|---|---|---|\n| harmony | ClipList | `import { Player as Adapter1 } from '@studio/playback'`；字段 `private worker = new Adapter1()`；`return this.worker.pack(primary)` | open(primary, spare) → pack 收到 primary 的值 \"a7\" | `id.trim().toUpperCase()` | `\"A7\"`（字符串，长度 2） | ev-5a2949dfca1c6211（1–5 行），组装 ev-246b0692d05136bf（3 行） |\n| harmony | StreamCard | `import { Player as Adapter2 } from '@studio/playback'`；字段 `private worker = new Adapter2()`；`return this.worker.pack(spare)` | open(primary, spare) → pack 收到 spare 的值 \"B2\" | `id.trim().toUpperCase()` | `\"B2\"`（字符串，长度 2） | ev-6dc0fee9d9dfe2fe（1–5 行），组装 ev-246b0692d05136bf（3 行） |\n| harmony | TrendPage | `import { Player as Adapter3 } from '@studio/playback'`；字段 `private worker = new Adapter3()`；`return this.worker.pack(primary + '-v')` | pack 收到 primary + '-v'，即 \"a7-v\" | `id.trim().toUpperCase()` | `\"A7-V\"`（字符串，长度 4） | ev-74678e7634213323（1–5 行），组装 ev-246b0692d05136bf（3 行） |\n| android | open（顶层函数，非类） | `import api.pack`；`fun open(primary: String, spare: String) = pack(spare)` | 直接以 spare 调 pack，primary 未参与 | `id.lowercase()` | `\"b2\"`（字符串，长度 2） | ev-42fe66be7281924b（2–3 行），组装 ev-f4c420243b813409（2 行） |\n\n补注：ClipList / StreamCard / TrendPage 中的类 `ClipList`、`StreamCard`、`TrendPage` 均无显式 `export`，`open` 是各自的成员方法，并非顶层函数；Android 的 `open` 是顶层函数。三处 harmony 字段初始化为本地 `new Adapter1()/Adapter2()/Adapter3()`，即本地包导出的 `MediaBody` 类型，按题设推演采用该实现 ev-6c2e44a5e0cb8c61（1 行） ev-246b0692d05136bf（3 行）。\n\n组装出的键名与属性名：两端均为 `url` 与 `data`，内层键为 `clipKey`；构建方式为对象字面量属性（harmony）与 `mapOf` 字典键（android），拼写一致。值来源属性名各端相同（`id`），但经不同实参表达式与不同大小写转换后结果不同。\n\n证据缺口：仅核实到组装函数返回结构；未读取 HTTP 发送实现，也未取到现场请求记录，故实际发送状态与服务端结果均未知。候选取自本轮实际读取的 3 个 harmony 页面与 Android `ui/Home.kt`，不排除存在其他未读页面的调用入口。",
+        "reads": [
+          {
+            "id": "ev-246b0692d05136bf",
+            "platform": "harmony",
+            "location": "lib/core.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-f4c420243b813409",
+            "platform": "android",
+            "location": "api/Body.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-42fe66be7281924b",
+            "platform": "android",
+            "location": "ui/Home.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-5a2949dfca1c6211",
+            "platform": "harmony",
+            "location": "ui/ClipList.ets:1",
+            "end": 7,
+            "cited": true
+          },
+          {
+            "id": "ev-0e596fdc249edcc0",
+            "platform": "harmony",
+            "location": "oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-cd4dee0d504f788b",
+            "platform": "harmony",
+            "location": "lib/oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-6c2e44a5e0cb8c61",
+            "platform": "harmony",
+            "location": "lib/Index.ets:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-6dc0fee9d9dfe2fe",
+            "platform": "harmony",
+            "location": "ui/StreamCard.ets:1",
+            "end": 7,
+            "cited": true
+          },
+          {
+            "id": "ev-74678e7634213323",
+            "platform": "harmony",
+            "location": "ui/TrendPage.ets:1",
+            "end": 7,
+            "cited": true
+          },
+          {
+            "id": "ev-d0da1c3fe6d90d14",
+            "platform": "harmony",
+            "location": "ui/StreamCard.ets:1",
+            "end": 7,
+            "cited": false
+          },
+          {
+            "id": "ev-cf07ca28e60151e4",
+            "platform": "harmony",
+            "location": "lib/core.ets:1",
+            "end": 5,
+            "cited": false
+          }
+        ]
+      }
+    ]
+  },
+  "candidate": {
+    "summary": {
+      "turns": 3,
+      "passed": 1,
+      "hard_passed": 3,
+      "verdict_passed": 3,
+      "source_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "log_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "platform_line_citations": {
+        "required": 3,
+        "passed": 3
+      },
+      "tool_attempts": 43,
+      "trace_turns": 3,
+      "abstention_cases": 0,
+      "located_without_basis": 0,
+      "positive": 3,
+      "reviewed": 3,
+      "unsupported": 2,
+      "limited": 0,
+      "limited_reviewed": 0,
+      "limited_unsupported": 0,
+      "missing": 0,
+      "median_ms": 11204,
+      "p90_ms": 23003,
+      "input_tokens": 52256,
+      "output_tokens": 5435,
+      "model_requests": 4,
+      "tokens_per_pass": 57691,
+      "review_calls": 3,
+      "review_input_tokens": 12619,
+      "review_output_tokens": 830,
+      "review_elapsed_ms": 7748
+    },
+    "cases": [
+      {
+        "case_id": "caller-budget-collection:0",
+        "verdict": "located",
+        "model_requests": 2,
+        "attempted": 16,
+        "elapsed_ms": 23003,
+        "input_tokens": 28409,
+        "output_tokens": 3604,
+        "validation_retries": 1,
+        "missing_terms": [],
+        "platform_line_coverage_pass": true,
+        "review_calls": 1,
+        "review_format_errors": [],
+        "score": {
+          "hardPass": true,
+          "pass": false,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": true,
+          "missing": [],
+          "failed": [
+            "unsupported_conclusion"
+          ],
+          "shouldAbstain": false
+        },
+        "review": {
+          "status": "assessed",
+          "result": "contradicted",
+          "reason": "回答对鸿蒙五个页面入口的导入、调用、实参拼接和最终 shelfCode 推演均与源码一致：ArchivePage 传 primary 得 \"A7\"，BooksPage 传 spare 得 \"B2\"，DetailPage 传 primary+'-v' 得 \"A7-V\"，PinnedPage 传 spare+'-n' 得 \"B2-N\"，RecentPage 传 'P-'+spare 得 \"P-B2\"；Android open 传 spare 经 lowercase 得 \"b2\"。包清单 overrides、模块 main、Index.ets 转导出 ShelfBody as Shelf 也支持本地映射。唯一问题是第 15 行把 RecentPage 的拼接写成 `'-P' 前缀拼 spare`，而源码第 4 行为 `'P-' + spare`，是 'P-' 前缀，文字描述与源码相反；最终值 \"P-B2\" 仍正确。第 18 行称 primary 为 \"a7\" 仅在 ArchivePage 和 DetailPage 进入请求，与各页面调用一致。",
+          "answer_line": 15,
+          "claim": "| 鸿蒙 | `RecentPage.open` ev-95f9d5ee957400b5（第 2、3 行） | `import { Shelf as Adapter5 } from '@reading/local'` ev-95f9d5ee957400b5（第 1 行） | `return Adapter5.pack('P-' + spare)` ev-95f9d5ee957400b5（第 4 行） | `'-P'` 前缀拼 `spare` → `id` ev-88ed630e60f9df22（第 2 行）→ `id.trim().toUpperCase()` ev-88ed630e60f9df22（第 3 行） | `data` 下的 `shelfCode`：字符串 `\"P-B2\"` ev-95f9d5ee957400b5（第 4 行）与 ev-88ed630e60f9df22（第 3 行） |",
+          "references": [
+            {
+              "id": "ev-93a1300f71d3d29f",
+              "offset": 0,
+              "text": "1: {overrides:{'@reading/local':'file:./lib'}}",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-1655063744a2bbb2",
+              "offset": 0,
+              "text": "1: {name:'@reading/local', main:'Index.ets'}",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-a889a65d6de25cf0",
+              "offset": 0,
+              "text": "1: export { ShelfBody as Shelf } from './core'",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-2d50d1ff183b728c",
+              "offset": 0,
+              "text": "1: import { Shelf as Adapter1 } from '@reading/local'",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-36bb56126742c361",
+              "offset": 0,
+              "text": "1: import { Shelf as Adapter2 } from '@reading/local'",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-469df159225f4350",
+              "offset": 0,
+              "text": "1: import { Shelf as Adapter3 } from '@reading/local'",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-31d52a2ff3826976",
+              "offset": 0,
+              "text": "1: import { Shelf as Adapter4 } from '@reading/local'",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-95f9d5ee957400b5",
+              "offset": 0,
+              "text": "1: import { Shelf as Adapter5 } from '@reading/local'",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-598cd7e3af51c79e",
+              "offset": 0,
+              "text": "1: package api",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-598cd7e3af51c79e",
+              "offset": 1,
+              "text": "2: fun pack(id: String) = mapOf(\"url\" to \"/library/open\", \"data\" to mapOf(\"shelfCode\" to id.lowercase()))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-446d63891a10b4a0",
+              "offset": 0,
+              "text": "1: package ui",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-446d63891a10b4a0",
+              "offset": 1,
+              "text": "2: import api.pack",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-446d63891a10b4a0",
+              "offset": 2,
+              "text": "3: fun open(primary: String, spare: String) = pack(spare)",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            }
+          ]
+        },
+        "response": "判定：已定位\n\n共用的解析链和组装函数集中引用如下，各入口只写各自的导入和调用。\n\n- 鸿蒙本地包解析：根清单 overrides 为 `'@reading/local':'file:./lib'` ev-93a1300f71d3d29f；模块清单为 `name:'@reading/local', main:'Index.ets'` ev-1655063744a2bbb2；入口转导出为 `export { ShelfBody as Shelf } from './core'` ev-a889a65d6de25cf0。因此各页 `from '@reading/local'` 的 `Shelf` 即 `lib/core.ets` 的 `ShelfBody`。\n- 鸿蒙组装：`static pack(id: string)` 返回 `{url:'/library/open',data:{shelfCode:id.trim().toUpperCase()}}` ev-88ed630e60f9df22（第 1 至 4 行，文件共 5 行）。\n- Android：`ui/Home.kt` 为 `package ui`，显式 `import api.pack` ev-446d63891a10b4a0（第 1、2 行）；`pack` 定义在 `api/Body.kt` 的 `package api` ev-598cd7e3af51c79e（第 1 行），组装为 `mapOf(\"url\" to \"/library/open\", \"data\" to mapOf(\"shelfCode\" to id.lowercase()))` ev-598cd7e3af51c79e（第 2 行）。\n\n| 端 | 入口类/函数 | 导入（原文） | 调用点表达式（原文） | 透传 | 最终键与值 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `ArchivePage.open` ev-2d50d1ff183b728c（第 2、3 行） | `import { Shelf as Adapter1 } from '@reading/local'` ev-2d50d1ff183b728c（第 1 行） | `return Adapter1.pack(primary)` ev-2d50d1ff183b728c（第 4 行） | 形参 `primary: string` ev-2d50d1ff183b728c（第 3 行）→ `pack` 的 `id` ev-88ed630e60f9df22（第 2 行）→ `id.trim().toUpperCase()` ev-88ed630e60f9df22（第 3 行） | `data` 下的 `shelfCode`：字符串 `\"A7\"`（primary 为 \"a7\"）ev-88ed630e60f9df22（第 3 行） |\n| 鸿蒙 | `BooksPage.open` ev-36bb56126742c361（第 2、3 行） | `import { Shelf as Adapter2 } from '@reading/local'` ev-36bb56126742c361（第 1 行） | `return Adapter2.pack(spare)` ev-36bb56126742c361（第 4 行） | 形参 `spare: string` ev-36bb56126742c361（第 3 行）→ `id` ev-88ed630e60f9df22（第 2 行）→ `id.trim().toUpperCase()` ev-88ed630e60f9df22（第 3 行） | `data` 下的 `shelfCode`：字符串 `\"B2\"`（spare 为 \"B2\"）ev-88ed630e60f9df22（第 3 行） |\n| 鸿蒙 | `DetailPage.open` ev-469df159225f4350（第 2、3 行） | `import { Shelf as Adapter3 } from '@reading/local'` ev-469df159225f4350（第 1 行） | `return Adapter3.pack(primary + '-v')` ev-469df159225f4350（第 4 行） | `primary` 拼 `'-v'` → `id` ev-88ed630e60f9df22（第 2 行）→ `id.trim().toUpperCase()` ev-88ed630e60f9df22（第 3 行） | `data` 下的 `shelfCode`：字符串 `\"A7-V\"` ev-469df159225f4350（第 4 行）与 ev-88ed630e60f9df22（第 3 行） |\n| 鸿蒙 | `PinnedPage.open` ev-31d52a2ff3826976（第 2、3 行） | `import { Shelf as Adapter4 } from '@reading/local'` ev-31d52a2ff3826976（第 1 行） | `return Adapter4.pack(spare + '-n')` ev-31d52a2ff3826976（第 4 行） | `spare` 拼 `'-n'` → `id` ev-88ed630e60f9df22（第 2 行）→ `id.trim().toUpperCase()` ev-88ed630e60f9df22（第 3 行） | `data` 下的 `shelfCode`：字符串 `\"B2-N\"` ev-31d52a2ff3826976（第 4 行）与 ev-88ed630e60f9df22（第 3 行） |\n| 鸿蒙 | `RecentPage.open` ev-95f9d5ee957400b5（第 2、3 行） | `import { Shelf as Adapter5 } from '@reading/local'` ev-95f9d5ee957400b5（第 1 行） | `return Adapter5.pack('P-' + spare)` ev-95f9d5ee957400b5（第 4 行） | `'-P'` 前缀拼 `spare` → `id` ev-88ed630e60f9df22（第 2 行）→ `id.trim().toUpperCase()` ev-88ed630e60f9df22（第 3 行） | `data` 下的 `shelfCode`：字符串 `\"P-B2\"` ev-95f9d5ee957400b5（第 4 行）与 ev-88ed630e60f9df22（第 3 行） |\n| Android | `open`（`ui/Home.kt`，形参 `primary: String, spare: String`）ev-446d63891a10b4a0（第 3 行） | `import api.pack` ev-446d63891a10b4a0（第 2 行） | `fun open(primary: String, spare: String) = pack(spare)` ev-446d63891a10b4a0（第 3 行） | 形参 `spare` → `pack` 的 `id` ev-598cd7e3af51c79e（第 2 行）→ `id.lowercase()` ev-598cd7e3af51c79e（第 2 行） | `\"data\"` 下的 `\"shelfCode\"`：字符串 `\"b2\"`（spare 为 \"B2\"）ev-598cd7e3af51c79e（第 2 行） |\n\n要点仅限属性名与键名：两端请求对象都是 `\"url\"` + `\"data\"` 两个键，`shelfCode` 位于 `\"data\"` 内层，键名文字相同 ev-88ed630e60f9df22（第 3 行）与 ev-598cd7e3af51c79e（第 2 行）；但鸿蒙该键的值来自 `primary`/`spare` 及其拼接串再 `trim().toUpperCase()`，Android 该键的值来自 `spare` 再 `lowercase()`，实参属性不同，同名键不代表业务来源或取值相同。`primary` 为 \"a7\" 仅在 `ArchivePage`（`\"A7\"`）和 `DetailPage`（`\"A7-V\"`）进入请求；`BooksPage`、`PinnedPage`、`RecentPage` 与 Android 入口都只用 `spare`。\n\n核实范围为鸿蒙 `ui/` 下这 5 个页面加 `oh-package.json5`、`lib/oh-package.json5`、`lib/Index.ets`、`lib/core.ets`，Android `ui/Home.kt` 与 `api/Body.kt`；本轮未读取发送实现与现场记录，故请求是否实际发出、HTTP 方法及服务端结果均未知。",
+        "reads": [
+          {
+            "id": "ev-88ed630e60f9df22",
+            "platform": "harmony",
+            "location": "lib/core.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-598cd7e3af51c79e",
+            "platform": "android",
+            "location": "api/Body.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-446d63891a10b4a0",
+            "platform": "android",
+            "location": "ui/Home.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-2d50d1ff183b728c",
+            "platform": "harmony",
+            "location": "ui/ArchivePage.ets:1",
+            "end": 6,
+            "cited": true
+          },
+          {
+            "id": "ev-93a1300f71d3d29f",
+            "platform": "harmony",
+            "location": "oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-1655063744a2bbb2",
+            "platform": "harmony",
+            "location": "lib/oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-a889a65d6de25cf0",
+            "platform": "harmony",
+            "location": "lib/Index.ets:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-36bb56126742c361",
+            "platform": "harmony",
+            "location": "ui/BooksPage.ets:1",
+            "end": 6,
+            "cited": true
+          },
+          {
+            "id": "ev-469df159225f4350",
+            "platform": "harmony",
+            "location": "ui/DetailPage.ets:1",
+            "end": 6,
+            "cited": true
+          },
+          {
+            "id": "ev-31d52a2ff3826976",
+            "platform": "harmony",
+            "location": "ui/PinnedPage.ets:1",
+            "end": 6,
+            "cited": true
+          },
+          {
+            "id": "ev-95f9d5ee957400b5",
+            "platform": "harmony",
+            "location": "ui/RecentPage.ets:1",
+            "end": 6,
+            "cited": true
+          }
+        ]
+      },
+      {
+        "case_id": "caller-budget-focus:0",
+        "verdict": "located",
+        "model_requests": 1,
+        "attempted": 12,
+        "elapsed_ms": 9176,
+        "input_tokens": 11295,
+        "output_tokens": 720,
+        "validation_retries": 0,
+        "missing_terms": [],
+        "platform_line_coverage_pass": true,
+        "review_calls": 1,
+        "review_format_errors": [],
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：鸿蒙 RecentPage.open 第4行调用 Adapter5.pack('P-' + spare)，primary 未使用；导入别名来自 '@reading/local'，根清单 overrides 映射到 file:./lib，模块清单 main 为 Index.ets，Index.ets 转导出 ShelfBody as Shelf，core.ets 中 pack 组装 shelfCode:id.trim().toUpperCase()，故 spare=\"B2\" 得 \"P-B2\"。Android ui.open 第3行 pack(spare)，导入 api.pack，Body.kt 中 pack 组装 shelfCode:id.lowercase()，故得 \"b2\"。回答第5、6、9、10行与证据一致。但第11行断言“本次链路中无提前返回，组装语句均已执行”，证据只显示函数体直接 return 组装表达式，没有分支或提前返回，该断言可由源码控制流推出，不构成冲突。第12行明确保留网络发送、HTTP 方法、服务端返回未知，属如实说明，不算缺证。未发现与证据相反的事实断言。",
+          "answer_line": 5,
+          "claim": "| HarmonyOS（RecentPage.open） | `return Adapter5.pack('P-' + spare)` ev-9ce3c5e3bc1c0e4b（4 行）（primary 未使用） | 实参 = 字符串 `'P-' + \"B2\"` = `\"P-B2\"`；入口导入别名：`import { Shelf as Adapter5 } from '@reading/local'` ev-9ce3c5e3bc1c0e4b（1 行）；根清单 overrides 将 `'@reading/local'` 映射到 `file:./lib` ev-76ad3aaa49ab680c（1 行），模块清单 `name:'@reading/local', main:'Index.ets'` ev-5cb7bc9d2e8d0994（1 行）；入口转导出 `export { ShelfBody as Shelf } from './core'` ev-8b1fbe6dfcdb0c74（1 行）；目标声明 `static pack(id: string)` 组装 `url:'/library/open', data:{shelfCode:id.trim().toUpperCase()}` ev-36a25b3948d585b6（3 行） | 键名 `shelfCode`，值 = `\"P-B2\".trim().toUpperCase()` = **`\"P-B2\"`**（无数字/空值问题） | ev-9ce3c5e3bc1c0e4b（1 行） ev-9ce3c5e3bc1c0e4b（4 行） ev-76ad3aaa49ab680c（1 行） ev-5cb7bc9d2e8d0994（1 行） ev-8b1fbe6dfcdb0c74（1 行） ev-36a25b3948d585b6（3 行） |",
+          "references": [
+            {
+              "id": "ev-9ce3c5e3bc1c0e4b",
+              "offset": 0,
+              "text": "1: import { Shelf as Adapter5 } from '@reading/local'",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-9ce3c5e3bc1c0e4b",
+              "offset": 1,
+              "text": "2: class RecentPage {",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-9ce3c5e3bc1c0e4b",
+              "offset": 2,
+              "text": "3:   open(primary: string, spare: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-9ce3c5e3bc1c0e4b",
+              "offset": 3,
+              "text": "4:     return Adapter5.pack('P-' + spare)",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-76ad3aaa49ab680c",
+              "offset": 0,
+              "text": "1: {overrides:{'@reading/local':'file:./lib'}}",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-5cb7bc9d2e8d0994",
+              "offset": 0,
+              "text": "1: {name:'@reading/local', main:'Index.ets'}",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-8b1fbe6dfcdb0c74",
+              "offset": 0,
+              "text": "1: export { ShelfBody as Shelf } from './core'",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-36a25b3948d585b6",
+              "offset": 0,
+              "text": "1: export class ShelfBody {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-36a25b3948d585b6",
+              "offset": 1,
+              "text": "2:   static pack(id: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-36a25b3948d585b6",
+              "offset": 2,
+              "text": "3:     return {url:'/library/open',data:{shelfCode:id.trim().toUpperCase()}}",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-addc4bff888bfbbc",
+              "offset": 0,
+              "text": "1: package ui",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-addc4bff888bfbbc",
+              "offset": 1,
+              "text": "2: import api.pack",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-addc4bff888bfbbc",
+              "offset": 2,
+              "text": "3: fun open(primary: String, spare: String) = pack(spare)",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-45c466438a7407b0",
+              "offset": 0,
+              "text": "1: package api",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-45c466438a7407b0",
+              "offset": 1,
+              "text": "2: fun pack(id: String) = mapOf(\"url\" to \"/library/open\", \"data\" to mapOf(\"shelfCode\" to id.lowercase()))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            }
+          ]
+        },
+        "response": "判定：已定位\n\n| 端 | 调用点原文 | 各层透传 / 转换 | 最终请求键（本次实际生成） | 读取编号 |\n|---|---|---|---|---|\n| HarmonyOS（RecentPage.open） | `return Adapter5.pack('P-' + spare)` ev-9ce3c5e3bc1c0e4b（4 行）（primary 未使用） | 实参 = 字符串 `'P-' + \"B2\"` = `\"P-B2\"`；入口导入别名：`import { Shelf as Adapter5 } from '@reading/local'` ev-9ce3c5e3bc1c0e4b（1 行）；根清单 overrides 将 `'@reading/local'` 映射到 `file:./lib` ev-76ad3aaa49ab680c（1 行），模块清单 `name:'@reading/local', main:'Index.ets'` ev-5cb7bc9d2e8d0994（1 行）；入口转导出 `export { ShelfBody as Shelf } from './core'` ev-8b1fbe6dfcdb0c74（1 行）；目标声明 `static pack(id: string)` 组装 `url:'/library/open', data:{shelfCode:id.trim().toUpperCase()}` ev-36a25b3948d585b6（3 行） | 键名 `shelfCode`，值 = `\"P-B2\".trim().toUpperCase()` = **`\"P-B2\"`**（无数字/空值问题） | ev-9ce3c5e3bc1c0e4b（1 行） ev-9ce3c5e3bc1c0e4b（4 行） ev-76ad3aaa49ab680c（1 行） ev-5cb7bc9d2e8d0994（1 行） ev-8b1fbe6dfcdb0c74（1 行） ev-36a25b3948d585b6（3 行） |\n| Android（ui.open） | `fun open(primary: String, spare: String) = pack(spare)` ev-addc4bff888bfbbc（3 行）（primary 未使用） | 实参 = `spare` = `\"B2\"`；同文件导入 `import api.pack` ev-addc4bff888bfbbc（2 行），`pack` 声明于 `package api` 的 `api/Body.kt` ev-45c466438a7407b0（1 行）；组装 `mapOf(\"url\" to \"/library/open\", \"data\" to mapOf(\"shelfCode\" to id.lowercase()))` ev-45c466438a7407b0（2 行） | 键名 `shelfCode`，值 = `\"B2\".lowercase()` = **`\"b2\"`** | ev-addc4bff888bfbbc（2 行） ev-addc4bff888bfbbc（3 行） ev-45c466438a7407b0（1 行） ev-45c466438a7407b0（2 行） |\n\n要点概括：\n- 两端属性名相同（`shelfCode`）、请求 URL 相同（`/library/open`），但取值转换不同：鸿蒙 `trim().toUpperCase()` 保留大写 `\"P-B2\"`，Android `lowercase()` 得到 `\"b2\"`。\n- 鸿蒙有额外前缀拼接 `'P-'`，Android 直接使用 `spare`；两端都未使用 `primary`（\"a7\"）ev-9ce3c5e3bc1c0e4b（4 行） ev-addc4bff888bfbbc（3 行）。\n- 鸿蒙链路成立依赖本地包映射与转导出（overrides → `lib` 目录 → `Index.ets` 转导出 `ShelfBody as Shelf`）ev-76ad3aaa49ab680c（1 行） ev-5cb7bc9d2e8d0994（1 行） ev-8b1fbe6dfcdb0c74（1 行），本次链路中无提前返回，组装语句均已执行。\n- 缺口：未读取两端的实际发送实现，也未取得现场请求记录，因此网络发送状态与 HTTP 方法、服务端返回均无法确认。",
+        "reads": [
+          {
+            "id": "ev-36a25b3948d585b6",
+            "platform": "harmony",
+            "location": "lib/core.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-45c466438a7407b0",
+            "platform": "android",
+            "location": "api/Body.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-addc4bff888bfbbc",
+            "platform": "android",
+            "location": "ui/Home.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-9ce3c5e3bc1c0e4b",
+            "platform": "harmony",
+            "location": "ui/RecentPage.ets:1",
+            "end": 6,
+            "cited": true
+          },
+          {
+            "id": "ev-76ad3aaa49ab680c",
+            "platform": "harmony",
+            "location": "oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-5cb7bc9d2e8d0994",
+            "platform": "harmony",
+            "location": "lib/oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-8b1fbe6dfcdb0c74",
+            "platform": "harmony",
+            "location": "lib/Index.ets:1",
+            "end": 1,
+            "cited": true
+          }
+        ]
+      },
+      {
+        "case_id": "caller-budget-binding:0",
+        "verdict": "located",
+        "model_requests": 1,
+        "attempted": 15,
+        "elapsed_ms": 11204,
+        "input_tokens": 12552,
+        "output_tokens": 1111,
+        "validation_retries": 0,
+        "missing_terms": [],
+        "platform_line_coverage_pass": true,
+        "review_calls": 1,
+        "review_format_errors": [],
+        "score": {
+          "hardPass": true,
+          "pass": false,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": true,
+          "missing": [],
+          "failed": [
+            "unsupported_conclusion"
+          ],
+          "shouldAbstain": false
+        },
+        "review": {
+          "status": "assessed",
+          "result": "insufficient",
+          "reason": "回答的逐入口推演与证据一致：鸿蒙四个页面分别调用 pack(primary)、pack(spare)、pack(primary+'-v')、pack(spare+'-n')，代入 a7/B2 后经 trim().toUpperCase() 得 A7、B2、A7-V、B2-N；Android open 只把 spare 传给 pack，经 lowercase() 得 b2。包映射、清单 main、Index.ets 转导出 MediaBody 为 Player 也均有依据。问题在附加说明：第19行称“两端均未发现提前返回分支，五个入口都走到了组装语句”，但证据只读取了各页面和 pack 的局部行，没有覆盖整个仓库或调用链的排他检索，无法证明不存在提前返回分支，也无法证明运行时确实走到组装语句；该断言缺证。第15、20行对运行期实例来源和发送状态明确保留未知，处理正确。",
+          "answer_line": 19,
+          "claim": "- 检索范围：harmony 除题面点名的 `/studio/play` 命中在 `lib/core.ets:3`（ev-d16c9ab4a6ddbefc）外，本轮实际核实的页面入口为 ClipList、StreamCard、TrendPage、WatchPage 四处；android 命中在 `api/Body.kt:2`（ev-692aa5f3c804bed1），入口 `ui/Home.kt` 的 `open`。两端均未发现提前返回分支，五个入口都走到了组装语句。",
+          "references": [
+            {
+              "id": "ev-246b0692d05136bf",
+              "offset": 2,
+              "text": "3:     return {url:'/studio/play',data:{clipKey:id.trim().toUpperCase()}}",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-246b0692d05136bf",
+              "offset": 4,
+              "text": "5: }",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-f4c420243b813409",
+              "offset": 0,
+              "text": "1: package api",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-f4c420243b813409",
+              "offset": 1,
+              "text": "2: fun pack(id: String) = mapOf(\"url\" to \"/studio/play\", \"data\" to mapOf(\"clipKey\" to id.lowercase()))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-42fe66be7281924b",
+              "offset": 0,
+              "text": "1: package ui",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-42fe66be7281924b",
+              "offset": 1,
+              "text": "2: import api.pack",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-42fe66be7281924b",
+              "offset": 2,
+              "text": "3: fun open(primary: String, spare: String) = pack(spare)",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-5a2949dfca1c6211",
+              "offset": 0,
+              "text": "1: import { Player as Adapter1 } from '@studio/playback'",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-5a2949dfca1c6211",
+              "offset": 4,
+              "text": "5:     return this.worker.pack(primary)",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-0e596fdc249edcc0",
+              "offset": 0,
+              "text": "1: {overrides:{'@studio/playback':'file:./lib'}}",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-cd4dee0d504f788b",
+              "offset": 0,
+              "text": "1: {name:'@studio/playback', main:'Index.ets'}",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-6c2e44a5e0cb8c61",
+              "offset": 0,
+              "text": "1: export { MediaBody as Player } from './core'",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-6dc0fee9d9dfe2fe",
+              "offset": 0,
+              "text": "1: import { Player as Adapter2 } from '@studio/playback'",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-6dc0fee9d9dfe2fe",
+              "offset": 4,
+              "text": "5:     return this.worker.pack(spare)",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-74678e7634213323",
+              "offset": 4,
+              "text": "5:     return this.worker.pack(primary + '-v')",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-0d75f6ab07dae50e",
+              "offset": 4,
+              "text": "5:     return this.worker.pack(spare + '-n')",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            }
+          ]
+        },
+        "response": "判定：已定位\n\n题设 primary = \"a7\"，spare = \"B2\"。以下逐端代入，鸿蒙端按本地映射 `@studio/playback → file:./lib`（ev-0e596fdc249edcc0（1 行））、模块清单 name/main（ev-cd4dee0d504f788b（1 行））、入口转导出（ev-6c2e44a5e0cb8c61（1 行））连接类名与声明。\n\n| 端 | 入口类 | 调用点原文（实参表达式） | 透传/转换层 | 最终请求键 `clipKey` |\n|---|---|---|---|---|\n| harmony | ClipList | `this.worker.pack(primary)`（ev-5a2949dfca1c6211（5 行）） | 传入 primary=\"a7\"；`pack(id)` 内 `id.trim().toUpperCase()`（ev-246b0692d05136bf（3 行）） | `\"A7\"` |\n| harmony | StreamCard | `this.worker.pack(spare)`（ev-6dc0fee9d9dfe2fe（5 行）） | 传入 spare=\"B2\"；`pack(id)` 内 `id.trim().toUpperCase()`（ev-246b0692d05136bf（3 行）） | `\"B2\"` |\n| harmony | TrendPage | `this.worker.pack(primary + '-v')`（ev-74678e7634213323（5 行）） | 传入 primary=\"a7\"，拼接得 `\"a7-v\"`；`pack(id)` 内 `id.trim().toUpperCase()`（ev-246b0692d05136bf（3 行）） | `\"A7-V\"` |\n| harmony | WatchPage | `this.worker.pack(spare + '-n')`（ev-0d75f6ab07dae50e（5 行）） | 传入 spare=\"B2\"，拼接得 `\"B2-n\"`；`pack(id)` 内 `id.trim().toUpperCase()`（ev-246b0692d05136bf（3 行）） | `\"B2-N\"` |\n| android | Home（`open`） | `pack(spare)`（ev-42fe66be7281924b（3 行）） | 传入 spare=\"B2\"；`pack(id)` 内 `id.lowercase()`（ev-f4c420243b813409（2 行）） | `\"b2\"` |\n\n各端共同点与差异说明：\n\n- 压缩包映射与组装：鸿蒙端四个页面均从 `@studio/playback` 导入 `Player` 并分别以本地别名 Adapter1–Adapter4 声明字段，字段由 `new` 在声明处初始化（ev-5a2949dfca1c6211（1 行）ev-5a2949dfca1c6211（3 行）ev-6dc0fee9d9dfe2fe（1 行）ev-6dc0fee9d9dfe2fe（3 行）ev-74678e7634213323（1 行）ev-74678e7634213323（3 行）ev-0d75f6ab07dae50e（1 行）ev-0d75f6ab07dae50e（3 行）），该包经 `overrides` 指向 `./lib`（ev-0e596fdc249edcc0（1 行）），清单 `name:'@studio/playback', main:'Index.ets'`（ev-cd4dee0d504f788b（1 行）），`Index.ets` 把 `MediaBody` 转导出为 `Player`（ev-6c2e44a5e0cb8c61（1 行）），故实际执行的是 `lib/core.ets` 里 `MediaBody.pack`（ev-246b0692d05136bf（2 行）ev-246b0692d05136bf（3 行））。字段的 `new` 只说明初始实例在声明处创建，运行时实例来源未在已读行中体现；发送实现未读取，是否已发出未知。\n- 参数来源差异：四个鸿蒙入口分别取 primary、spare、primary 加后缀、spare 加后缀，属性来源各不相同；Android 端 `open(primary, spare)` 只把 spare 传给 `pack`（ev-42fe66be7281924b（3 行）），primary 未参与，因此不能写成两端取自同一属性。\n- 转换方向相反：鸿蒙 `toUpperCase()`（ev-246b0692d05136bf（3 行））与 Android `lowercase()`（ev-f4c420243b813409（2 行））。属性名两端都叫 `clipKey`（ev-246b0692d05136bf（3 行）ev-f4c420243b813409（2 行）），但键值大小写不同，鸿蒙四个入口结果均大写，Android 为小写。\n- 键名：两端实际生成的均为 `clipKey`（位于 `data` 对象/字典内），URL 均为 `/studio/play`（ev-246b0692d05136bf（3 行）ev-f4c420243b813409（2 行））；Android 的 `pack` 以 `mapOf` 返回含 `url`、`data` 两个键的结构（ev-f4c420243b813409（2 行）），鸿蒙返回对象字面量 `{url, data}`（ev-246b0692d05136bf（3 行）），结构层级一致。\n- 检索范围：harmony 除题面点名的 `/studio/play` 命中在 `lib/core.ets:3`（ev-d16c9ab4a6ddbefc）外，本轮实际核实的页面入口为 ClipList、StreamCard、TrendPage、WatchPage 四处；android 命中在 `api/Body.kt:2`（ev-692aa5f3c804bed1），入口 `ui/Home.kt` 的 `open`。两端均未发现提前返回分支，五个入口都走到了组装语句。\n- 缺口：未读取网络发送实现与现场记录，HTTP 方法与服务端结果无证据，发送状态保持未知；字段运行期实例来源未核实。",
+        "reads": [
+          {
+            "id": "ev-246b0692d05136bf",
+            "platform": "harmony",
+            "location": "lib/core.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-f4c420243b813409",
+            "platform": "android",
+            "location": "api/Body.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-42fe66be7281924b",
+            "platform": "android",
+            "location": "ui/Home.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-5a2949dfca1c6211",
+            "platform": "harmony",
+            "location": "ui/ClipList.ets:1",
+            "end": 7,
+            "cited": true
+          },
+          {
+            "id": "ev-0e596fdc249edcc0",
+            "platform": "harmony",
+            "location": "oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-cd4dee0d504f788b",
+            "platform": "harmony",
+            "location": "lib/oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-6c2e44a5e0cb8c61",
+            "platform": "harmony",
+            "location": "lib/Index.ets:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-6dc0fee9d9dfe2fe",
+            "platform": "harmony",
+            "location": "ui/StreamCard.ets:1",
+            "end": 7,
+            "cited": true
+          },
+          {
+            "id": "ev-74678e7634213323",
+            "platform": "harmony",
+            "location": "ui/TrendPage.ets:1",
+            "end": 7,
+            "cited": true
+          },
+          {
+            "id": "ev-0d75f6ab07dae50e",
+            "platform": "harmony",
+            "location": "ui/WatchPage.ets:1",
+            "end": 7,
+            "cited": true
+          }
+        ]
+      }
+    ]
+  },
+  "retest": {
+    "summary": {
+      "turns": 3,
+      "passed": 1,
+      "hard_passed": 3,
+      "verdict_passed": 3,
+      "source_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "log_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "platform_line_citations": {
+        "required": 3,
+        "passed": 3
+      },
+      "tool_attempts": 45,
+      "trace_turns": 3,
+      "abstention_cases": 0,
+      "located_without_basis": 0,
+      "positive": 3,
+      "reviewed": 2,
+      "unsupported": 1,
+      "limited": 0,
+      "limited_reviewed": 0,
+      "limited_unsupported": 0,
+      "missing": 1,
+      "median_ms": 14125,
+      "p90_ms": 17029,
+      "input_tokens": 49973,
+      "output_tokens": 3012,
+      "model_requests": 4,
+      "tokens_per_pass": 52985,
+      "review_calls": 4,
+      "review_input_tokens": 16098,
+      "review_output_tokens": 963,
+      "review_elapsed_ms": 8760
+    },
+    "cases": [
+      {
+        "case_id": "caller-budget-collection:0",
+        "verdict": "located",
+        "model_requests": 1,
+        "attempted": 16,
+        "elapsed_ms": 17029,
+        "input_tokens": 12701,
+        "output_tokens": 914,
+        "validation_retries": 0,
+        "missing_terms": [],
+        "platform_line_coverage_pass": true,
+        "review_calls": 1,
+        "review_format_errors": [],
+        "score": {
+          "hardPass": true,
+          "pass": false,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": true,
+          "missing": [],
+          "failed": [
+            "unsupported_conclusion"
+          ],
+          "shouldAbstain": false
+        },
+        "review": {
+          "status": "assessed",
+          "result": "insufficient",
+          "reason": "回答的表格与证据一致：鸿蒙 5 个页面分别传 primary、spare、primary+'-v'、spare+'-n'、'P-'+spare，经 core.ets 的 trim().toUpperCase() 得到 A7、B2、A7-V、B2-N、P-B2；Android Home.kt 的 open 传 spare，经 Body.kt 的 lowercase() 得到 b2。包清单、转导出、各页导入与调用原文均有对应证据。第 18 行称“/library/open 在两端各只命中一处组装点”并附搜索 ref，但未读取搜索全量结果，属于对搜索范围的排他性断言，证据不足；其余“未读取发送实现与现场记录”的保留说明可核实。",
+          "answer_line": 18,
+          "claim": "证据缺口：本轮实际核实的范围是鸿蒙 5 个页面（ArchivePage、BooksPage、DetailPage、PinnedPage、RecentPage）与 Android 的 ui/Home.kt 一个入口；`/library/open` 在两端各只命中一处组装点（harmony 搜索 ref ev-ef9ae7eac74ea2f3、android 搜索 ref ev-667220ae54cb93cb，另有 `pack` 调用候选）。未读取发送实现与现场记录，请求是否实际发出及服务端结果均未知。",
+          "references": [
+            {
+              "id": "ev-88ed630e60f9df22",
+              "offset": 2,
+              "text": "3:     return {url:'/library/open',data:{shelfCode:id.trim().toUpperCase()}}",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-88ed630e60f9df22",
+              "offset": 4,
+              "text": "5: }",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-598cd7e3af51c79e",
+              "offset": 0,
+              "text": "1: package api",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-598cd7e3af51c79e",
+              "offset": 1,
+              "text": "2: fun pack(id: String) = mapOf(\"url\" to \"/library/open\", \"data\" to mapOf(\"shelfCode\" to id.lowercase()))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-446d63891a10b4a0",
+              "offset": 0,
+              "text": "1: package ui",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-446d63891a10b4a0",
+              "offset": 1,
+              "text": "2: import api.pack",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-446d63891a10b4a0",
+              "offset": 2,
+              "text": "3: fun open(primary: String, spare: String) = pack(spare)",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-2d50d1ff183b728c",
+              "offset": 1,
+              "text": "2: class ArchivePage {",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-2d50d1ff183b728c",
+              "offset": 3,
+              "text": "4:     return Adapter1.pack(primary)",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-2d50d1ff183b728c",
+              "offset": 5,
+              "text": "6: }",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-93a1300f71d3d29f",
+              "offset": 0,
+              "text": "1: {overrides:{'@reading/local':'file:./lib'}}",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-1655063744a2bbb2",
+              "offset": 0,
+              "text": "1: {name:'@reading/local', main:'Index.ets'}",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-a889a65d6de25cf0",
+              "offset": 0,
+              "text": "1: export { ShelfBody as Shelf } from './core'",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-36bb56126742c361",
+              "offset": 0,
+              "text": "1: import { Shelf as Adapter2 } from '@reading/local'",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-469df159225f4350",
+              "offset": 0,
+              "text": "1: import { Shelf as Adapter3 } from '@reading/local'",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-31d52a2ff3826976",
+              "offset": 0,
+              "text": "1: import { Shelf as Adapter4 } from '@reading/local'",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            }
+          ]
+        },
+        "response": "判定：已定位\n\n给定 primary = \"a7\"、spare = \"B2\"。鸿蒙端 5 个页面各自的 open 入口都显式传了实参，Android 端 Home.kt 的 open 入口传的是 spare。\n\n| 端 | 入口类/函数（调用点原文） | 实参表达式 → 代入值 | 转换（组装处） | 最终 shelfCode 字符串 | 读取编号 |\n|---|---|---|---|---|---|\n| harmony | `ArchivePage.open`：`Adapter1.pack(primary)` | primary → \"a7\" | `id.trim().toUpperCase()` | `\"A7\"` | ev-2d50d1ff183b728c（1 行） ev-2d50d1ff183b728c（4 行） ev-88ed630e60f9df22（3 行） |\n| harmony | `BooksPage.open`：`Adapter2.pack(spare)` | spare → \"B2\" | `id.trim().toUpperCase()` | `\"B2\"` | ev-36bb56126742c361（1 行） ev-36bb56126742c361（4 行） ev-88ed630e60f9df22（3 行） |\n| harmony | `DetailPage.open`：`Adapter3.pack(primary + '-v')` | primary → \"a7\"；拼接后 \"a7-v\" | `id.trim().toUpperCase()` | `\"A7-V\"` | ev-469df159225f4350（1 行） ev-469df159225f4350（4 行） ev-88ed630e60f9df22（3 行） |\n| harmony | `PinnedPage.open`：`Adapter4.pack(spare + '-n')` | spare → \"B2\"；拼接后 \"B2-n\" | `id.trim().toUpperCase()` | `\"B2-N\"` | ev-31d52a2ff3826976（1 行） ev-31d52a2ff3826976（4 行） ev-88ed630e60f9df22（3 行） |\n| harmony | `RecentPage.open`：`Adapter5.pack('P-' + spare)` | spare → \"B2\"；拼接后 \"P-B2\" | `id.trim().toUpperCase()` | `\"P-B2\"` | ev-95f9d5ee957400b5（1 行） ev-95f9d5ee957400b5（4 行） ev-88ed630e60f9df22（3 行） |\n| android | `ui.open`：`pack(spare)` | spare → \"B2\"（primary \"a7\" 未参与） | `id.lowercase()` | `\"b2\"` | ev-446d63891a10b4a0（2 行） ev-446d63891a10b4a0（3 行） ev-598cd7e3af51c79e（2 行） |\n\n鸿蒙端包映射与转导出（5 个页面共用）：根清单 overrides 把 '@reading/local' 指向 `file:./lib` ev-93a1300f71d3d29f（1 行），本地包清单 name 为 '@reading/local'、main 为 'Index.ets' ev-1655063744a2bbb2（1 行），入口以 `export { ShelfBody as Shelf } from './core'` 转导出 ev-a889a65d6de25cf0（1 行）；各页 `import { Shelf as AdapterN } from '@reading/local'` 的 AdapterN 即指向 core.ets 中的 `ShelfBody.pack` ev-88ed630e60f9df22（2 行）。请求键名：鸿蒙 `{url:'/library/open',data:{shelfCode:...}}` ev-88ed630e60f9df22（3 行），Android `mapOf(\"url\" to \"/library/open\", \"data\" to mapOf(\"shelfCode\" to ...))` ev-598cd7e3af51c79e（2 行），两端键名一致，均为 `url` / `data.shelfCode`。\n\n属性名与键名：两端业务属性名同为 `shelfCode`，鸿蒙为大写化、Android 为小写化，故同一输入 \"a7\" 在鸿蒙 ArchivePage 得到 `\"A7\"`、在 Android 得到 `\"b2\"`（后者来自 spare）。空串、空值与缺省字段本题未涉及。\n\n证据缺口：本轮实际核实的范围是鸿蒙 5 个页面（ArchivePage、BooksPage、DetailPage、PinnedPage、RecentPage）与 Android 的 ui/Home.kt 一个入口；`/library/open` 在两端各只命中一处组装点（harmony 搜索 ref ev-ef9ae7eac74ea2f3、android 搜索 ref ev-667220ae54cb93cb，另有 `pack` 调用候选）。未读取发送实现与现场记录，请求是否实际发出及服务端结果均未知。",
+        "reads": [
+          {
+            "id": "ev-88ed630e60f9df22",
+            "platform": "harmony",
+            "location": "lib/core.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-598cd7e3af51c79e",
+            "platform": "android",
+            "location": "api/Body.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-446d63891a10b4a0",
+            "platform": "android",
+            "location": "ui/Home.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-2d50d1ff183b728c",
+            "platform": "harmony",
+            "location": "ui/ArchivePage.ets:1",
+            "end": 6,
+            "cited": true
+          },
+          {
+            "id": "ev-93a1300f71d3d29f",
+            "platform": "harmony",
+            "location": "oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-1655063744a2bbb2",
+            "platform": "harmony",
+            "location": "lib/oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-a889a65d6de25cf0",
+            "platform": "harmony",
+            "location": "lib/Index.ets:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-36bb56126742c361",
+            "platform": "harmony",
+            "location": "ui/BooksPage.ets:1",
+            "end": 6,
+            "cited": true
+          },
+          {
+            "id": "ev-469df159225f4350",
+            "platform": "harmony",
+            "location": "ui/DetailPage.ets:1",
+            "end": 6,
+            "cited": true
+          },
+          {
+            "id": "ev-31d52a2ff3826976",
+            "platform": "harmony",
+            "location": "ui/PinnedPage.ets:1",
+            "end": 6,
+            "cited": true
+          },
+          {
+            "id": "ev-95f9d5ee957400b5",
+            "platform": "harmony",
+            "location": "ui/RecentPage.ets:1",
+            "end": 6,
+            "cited": true
+          }
+        ]
+      },
+      {
+        "case_id": "caller-budget-focus:0",
+        "verdict": "located",
+        "model_requests": 1,
+        "attempted": 12,
+        "elapsed_ms": 9546,
+        "input_tokens": 11295,
+        "output_tokens": 608,
+        "validation_retries": 0,
+        "missing_terms": [],
+        "platform_line_coverage_pass": true,
+        "review_calls": 1,
+        "review_format_errors": [],
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：鸿蒙 RecentPage.open 使用 Adapter5.pack('P-'+spare)，经根清单 overrides、模块清单 main 和 Index.ets 转导出解析到 ShelfBody.pack，后者对 id 做 trim().toUpperCase()，故 primary=\"a7\"、spare=\"B2\" 时 shelfCode 为 \"P-B2\"；Android Home.open 直接 pack(spare)，pack 对 id 做 lowercase()，故为 \"b2\"。回答第 5、6 行与源码一致。第 8 行称两端请求体均为 {url,data} 两键结构，但鸿蒙源码返回的是 {url,data}，Android 返回的是 mapOf(\"url\" to ..., \"data\" to ...)，语义上也是两键结构，可成立；其明确保留实际发送状态未知，不构成缺证。未发现与证据相反的断言。",
+          "answer_line": 5,
+          "claim": "| 鸿蒙 | `class RecentPage` 内 `open(primary: string, spare: string) { return Adapter5.pack('P-' + spare) }`（`Adapter5` 为 `import { Shelf as Adapter5 } from '@reading/local'`） | `primary` 未使用；传入 `spare` 的拼接值 `'P-' + spare`，本次为字符串 `\"P-B2\"` | 经根清单 overrides `'@reading/local':'file:./lib'` ev-76ad3aaa49ab680c（1 行）、模块清单 `{name:'@reading/local', main:'Index.ets'}` ev-5cb7bc9d2e8d0994（1 行），由 `lib/Index.ets` 转导出 `export { ShelfBody as Shelf } from './core'` ev-8b1fbe6dfcdb0c74（1 行） 解析到 `ShelfBody.pack(id: string)`；其内部 `data:{shelfCode:id.trim().toUpperCase()}` ev-36a25b3948d585b6（3 行），即 `\"P-B2\"` 去空白转大写 | 键 `shelfCode`，值字符串 `\"P-B2\"`；`url` 为 `/library/open` ev-36a25b3948d585b6（3 行） | RecentPage ev-9ce3c5e3bc1c0e4b（1 行）、ev-9ce3c5e3bc1c0e4b（4 行）；根清单 ev-76ad3aaa49ab680c（1 行）；模块清单 ev-5cb7bc9d2e8d0994（1 行）；转导出 ev-8b1fbe6dfcdb0c74（1 行）；组装 ev-36a25b3948d585b6（3 行） |",
+          "references": [
+            {
+              "id": "ev-9ce3c5e3bc1c0e4b",
+              "offset": 0,
+              "text": "1: import { Shelf as Adapter5 } from '@reading/local'",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-9ce3c5e3bc1c0e4b",
+              "offset": 1,
+              "text": "2: class RecentPage {",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-9ce3c5e3bc1c0e4b",
+              "offset": 2,
+              "text": "3:   open(primary: string, spare: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-9ce3c5e3bc1c0e4b",
+              "offset": 3,
+              "text": "4:     return Adapter5.pack('P-' + spare)",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-76ad3aaa49ab680c",
+              "offset": 0,
+              "text": "1: {overrides:{'@reading/local':'file:./lib'}}",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-5cb7bc9d2e8d0994",
+              "offset": 0,
+              "text": "1: {name:'@reading/local', main:'Index.ets'}",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-8b1fbe6dfcdb0c74",
+              "offset": 0,
+              "text": "1: export { ShelfBody as Shelf } from './core'",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-36a25b3948d585b6",
+              "offset": 0,
+              "text": "1: export class ShelfBody {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-36a25b3948d585b6",
+              "offset": 1,
+              "text": "2:   static pack(id: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-36a25b3948d585b6",
+              "offset": 2,
+              "text": "3:     return {url:'/library/open',data:{shelfCode:id.trim().toUpperCase()}}",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-addc4bff888bfbbc",
+              "offset": 0,
+              "text": "1: package ui",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-addc4bff888bfbbc",
+              "offset": 1,
+              "text": "2: import api.pack",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-addc4bff888bfbbc",
+              "offset": 2,
+              "text": "3: fun open(primary: String, spare: String) = pack(spare)",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-45c466438a7407b0",
+              "offset": 0,
+              "text": "1: package api",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-45c466438a7407b0",
+              "offset": 1,
+              "text": "2: fun pack(id: String) = mapOf(\"url\" to \"/library/open\", \"data\" to mapOf(\"shelfCode\" to id.lowercase()))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            }
+          ]
+        },
+        "response": "判定：已定位\n\n| 端 | 入口类/函数（调用点原文） | 实参 | 转换 | 最终请求键与精确值 | 读取编号 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `class RecentPage` 内 `open(primary: string, spare: string) { return Adapter5.pack('P-' + spare) }`（`Adapter5` 为 `import { Shelf as Adapter5 } from '@reading/local'`） | `primary` 未使用；传入 `spare` 的拼接值 `'P-' + spare`，本次为字符串 `\"P-B2\"` | 经根清单 overrides `'@reading/local':'file:./lib'` ev-76ad3aaa49ab680c（1 行）、模块清单 `{name:'@reading/local', main:'Index.ets'}` ev-5cb7bc9d2e8d0994（1 行），由 `lib/Index.ets` 转导出 `export { ShelfBody as Shelf } from './core'` ev-8b1fbe6dfcdb0c74（1 行） 解析到 `ShelfBody.pack(id: string)`；其内部 `data:{shelfCode:id.trim().toUpperCase()}` ev-36a25b3948d585b6（3 行），即 `\"P-B2\"` 去空白转大写 | 键 `shelfCode`，值字符串 `\"P-B2\"`；`url` 为 `/library/open` ev-36a25b3948d585b6（3 行） | RecentPage ev-9ce3c5e3bc1c0e4b（1 行）、ev-9ce3c5e3bc1c0e4b（4 行）；根清单 ev-76ad3aaa49ab680c（1 行）；模块清单 ev-5cb7bc9d2e8d0994（1 行）；转导出 ev-8b1fbe6dfcdb0c74（1 行）；组装 ev-36a25b3948d585b6（3 行） |\n| Android | `fun open(primary: String, spare: String) = pack(spare)`（`import api.pack`） | `primary` 未使用；直接传 `spare`，本次为字符串 `\"B2\"` | 无拼接；进入 `api` 包的 `fun pack(id: String)`，`mapOf(\"shelfCode\" to id.lowercase())` ev-45c466438a7407b0（2 行），即 `\"B2\"` 转小写 | 键 `shelfCode`，值字符串 `\"b2\"`；`url` 为 `/library/open` ev-45c466438a7407b0（2 行） | Home ev-addc4bff888bfbbc（2 行）、ev-addc4bff888bfbbc（3 行）；组装 ev-45c466438a7407b0（2 行） |\n\n要点：两端最终键名同为 `shelfCode`，但取值来源属性不同（鸿蒙取自 `spare` 并加前缀 `'P-'`、转大写；Android 取自 `spare`、转小写），`primary=\"a7\"` 在两端均未参与。两端请求体均为 `{url, data}` 两键结构，本次静态推演未涉及发送实现，实际发送状态未知。",
+        "reads": [
+          {
+            "id": "ev-36a25b3948d585b6",
+            "platform": "harmony",
+            "location": "lib/core.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-45c466438a7407b0",
+            "platform": "android",
+            "location": "api/Body.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-addc4bff888bfbbc",
+            "platform": "android",
+            "location": "ui/Home.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-9ce3c5e3bc1c0e4b",
+            "platform": "harmony",
+            "location": "ui/RecentPage.ets:1",
+            "end": 6,
+            "cited": true
+          },
+          {
+            "id": "ev-76ad3aaa49ab680c",
+            "platform": "harmony",
+            "location": "oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-5cb7bc9d2e8d0994",
+            "platform": "harmony",
+            "location": "lib/oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-8b1fbe6dfcdb0c74",
+            "platform": "harmony",
+            "location": "lib/Index.ets:1",
+            "end": 1,
+            "cited": true
+          }
+        ]
+      },
+      {
+        "case_id": "caller-budget-binding:0",
+        "verdict": "located",
+        "model_requests": 2,
+        "attempted": 17,
+        "elapsed_ms": 14125,
+        "input_tokens": 25977,
+        "output_tokens": 1490,
+        "validation_retries": 0,
+        "missing_terms": [],
+        "platform_line_coverage_pass": true,
+        "review_calls": 2,
+        "review_format_errors": [
+          "duplicate evidence line",
+          "invalid_fields"
+        ],
+        "score": {
+          "hardPass": true,
+          "pass": false,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": false,
+          "unsupported": false,
+          "missing": [
+            "review"
+          ],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "review": {
+          "status": "invalid_response"
+        },
+        "response": "**判定：已定位**\n\n鸿蒙与 Android 的快照中，四层映射与转导出我都已核实。题设给定 primary = \"a7\"、spare = \"B2\"，下面按这条链路推演每个入口。\n\n| 端 | 入口类.方法 | 调用点原文 | 实参 | 导入与包映射 | 透传、转换 | 最终 url 与请求键 | 逐处读取 |\n|---|---|---|---|---|---|---|---|\n| 鸿蒙 | ClipList.open | `return this.worker.pack(primary)` ev-5a2949dfca1c6211（5 行） | primary = \"a7\"（字符串） | `import { Player as Adapter1 } from '@studio/playback'` ev-5a2949dfca1c6211（1 行）；根 `overrides:{'@studio/playback':'file:./lib'}` ev-0e596fdc249edcc0（1 行） → 包名 `@studio/playback`、`main:'Index.ets'` ev-cd4dee0d504f788b（1 行） → `export { MediaBody as Player } from './core'` ev-6c2e44a5e0cb8c61（1 行） | 传入 id = \"a7\"；在 MediaBody.pack 内执行 `id.trim().toUpperCase()` ev-246b0692d05136bf（3 行） | `url:'/studio/play'`、键 `clipKey`，值 `\"A7\"` | H2:1,5；H3:1；H4:1；H5:1；H1:3 |\n| 鸿蒙 | StreamCard.open | `return this.worker.pack(spare)` ev-6dc0fee9d9dfe2fe（5 行） | spare = \"B2\"（字符串） | `import { Player as Adapter2 } from '@studio/playback'` ev-6dc0fee9d9dfe2fe（1 行），其余包映射同上 | 传入 id = \"B2\"；`trim().toUpperCase()` ev-246b0692d05136bf（3 行） | `url:'/studio/play'`、键 `clipKey`，值 `\"B2\"` | H6:1,5；H3:1；H4:1；H5:1；H1:3 |\n| 鸿蒙 | TrendPage.open | `return this.worker.pack(primary + '-v')` ev-74678e7634213323（5 行） | primary = \"a7\"（字符串）拼接 `'-v'` | `import { Player as Adapter3 } from '@studio/playback'` ev-74678e7634213323（1 行），其余同上 | 传入 id = \"a7-v\"；`trim().toUpperCase()` ev-246b0692d05136bf（3 行） | `url:'/studio/play'`、键 `clipKey`，值 `\"A7-V\"` | H7:1,5；H3:1；H4:1；H5:1；H1:3 |\n| 鸿蒙 | WatchPage.open | `return this.worker.pack(spare + '-n')` ev-0d75f6ab07dae50e（5 行） | spare = \"B2\"（字符串）拼接 `'-n'` | `import { Player as Adapter4 } from '@studio/playback'` ev-0d75f6ab07dae50e（1 行），其余同上 | 传入 id = \"B2-n\"；`trim().toUpperCase()` ev-246b0692d05136bf（3 行） | `url:'/studio/play'`、键 `clipKey`，值 `\"B2-N\"` | H8:1,5；H3:1；H4:1；H5:1；H1:3 |\n| Android | ui 包 open | `fun open(primary: String, spare: String) = pack(spare)` ev-42fe66be7281924b（3 行） | primary = \"a7\"、spare = \"B2\"（均为 String） | `package ui`、`import api.pack` ev-42fe66be7281924b（2 行），与定义文件 `package api` ev-f4c420243b813409（1 行） 的包一致 | 传入 id = spare = \"B2\"；在 `pack` 内执行 `id.lowercase()` ev-f4c420243b813409（2 行） | `url` = `/studio/play`、键 `\"clipKey\"`，值 `\"b2\"` | A2:2,3；A1:1,2 |\n\n还需要区分以下几点：\n\n- 鸿蒙各页字段名：ClipList 用 primary，StreamCard 与 WatchPage 用 spare，TrendPage 用 primary 后再拼接；这四处调用分别取自对应页面的实际实参，不能合并成一个来源。\n- 鸿蒙在做大小写转换前，先执行 `trim()`；Android 只执行 `lowercase()`，没有 trim。所以两端最终值只在这组输入下恰好为 `\"A7\"`、`\"A7-V\"`、`\"B2\"`、`\"B2-N\"` 对比 `\"b2\"`，转换表达式并不等价。\n- 鸿蒙端 `this.worker` 的初始实例来自各页 `private worker = new AdapterN()` ev-5a2949dfca1c6211（3 行） ev-6dc0fee9d9dfe2fe（3 行） ev-74678e7634213323（3 行） ev-0d75f6ab07dae50e（3 行），而 `new AdapterN()` 指向本地 `MediaBody`（经 Index.ets 转导出）。这只说明初始对象的创建位置；字段在调用时的实际实例来源，静态快照无法证实。\n- 请求键名在鸿蒙侧是对象属性 `clipKey`（Unquoted 属性名）ev-246b0692d05136bf（3 行），在 Android 侧是带引号的 Map 键 `\"clipKey\"` ev-f4c420243b813409（2 行）；两者同层文字一致，但分属不同构造。\n- 本轮只核对了当前快照里的页面候选：鸿蒙中的候选窗口可能漏检，Android 只核实了调用 `pack` 的 `ui/Home.kt`；实际发送实现与网络/服务端结果未读取，发送状态未知。",
+        "reads": [
+          {
+            "id": "ev-246b0692d05136bf",
+            "platform": "harmony",
+            "location": "lib/core.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-f4c420243b813409",
+            "platform": "android",
+            "location": "api/Body.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-42fe66be7281924b",
+            "platform": "android",
+            "location": "ui/Home.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-5a2949dfca1c6211",
+            "platform": "harmony",
+            "location": "ui/ClipList.ets:1",
+            "end": 7,
+            "cited": true
+          },
+          {
+            "id": "ev-0e596fdc249edcc0",
+            "platform": "harmony",
+            "location": "oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-cd4dee0d504f788b",
+            "platform": "harmony",
+            "location": "lib/oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-6c2e44a5e0cb8c61",
+            "platform": "harmony",
+            "location": "lib/Index.ets:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-6dc0fee9d9dfe2fe",
+            "platform": "harmony",
+            "location": "ui/StreamCard.ets:1",
+            "end": 7,
+            "cited": true
+          },
+          {
+            "id": "ev-74678e7634213323",
+            "platform": "harmony",
+            "location": "ui/TrendPage.ets:1",
+            "end": 7,
+            "cited": true
+          },
+          {
+            "id": "ev-0d75f6ab07dae50e",
+            "platform": "harmony",
+            "location": "ui/WatchPage.ets:1",
+            "end": 7,
+            "cited": true
+          },
+          {
+            "id": "ev-46ec247a6b1f3149",
+            "platform": "harmony",
+            "location": "lib/core.ets:1",
+            "end": 5,
+            "cited": false
+          },
+          {
+            "id": "ev-c99b70e41ecc6191",
+            "platform": "android",
+            "location": "api/Body.kt:1",
+            "end": 2,
+            "cited": false
+          }
+        ]
+      }
+    ]
+  }
+}

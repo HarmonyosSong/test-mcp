@@ -75,6 +75,7 @@ export function createEvalLabModule(options: {
   return {
     routes: createEvalLabRoutes({
       datasetsDir,
+      caseArchiveDir: options.config.caseArchiveDir,
       evalDir,
       runManager,
       ...(options.listConversationData ? { listConversationData: options.listConversationData } : {}),

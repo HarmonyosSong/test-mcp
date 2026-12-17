@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { ObservationRegistry, type ObservationEntry } from '../src/diagnosis/observations.js';
+import { RoundGuard } from '../src/diagnosis/round-guard.js';
 
-import { bindingHistoryOf, evidencedPlatformsOf, mentionedPlatforms, platformRepositoryIndexOf, sourceActivityPlatformsOf } from '../src/diagnosis/source-binding.js';
+import { bindingHistoryOf, evidencedPlatformsOf, mentionedPlatforms, sourceRouteOf, summarizeToolArguments } from '../src/diagnosis/source-binding.js';
 
 /** 平台词提取与绑定史（终稿校验与 eval 规则门共用口径）。 */
 
@@ -23,6 +25,27 @@ test('bindingHistoryOf：bound/bound_compare 记成功，unresolved 只记尝试
   const history = bindingHistoryOf(steps);
   assert.deepEqual([...history.attempted].sort(), ['android', 'harmony', 'ios']);
   assert.deepEqual([...history.bound].sort(), ['android', 'ios']);
+});
+
+test('prepare_source 长 hint 摘要优先保留平台，绑定史兼容可解析与截断 JSON', () => {
+  const summary = summarizeToolArguments('prepare_source', {
+    hint: 'x'.repeat(2_000), platform: 'ios', version: '5.2', form_factor: 'phone',
+  });
+  assert.match(summary, /"platform":"ios"/);
+  assert.match(summary, /"version":"5.2"/);
+  const history = bindingHistoryOf([{
+    tool: 'prepare_source', arguments_summary: summary,
+    result_summary: '{"status":"bound_compare","platform":"ios"}',
+  }]);
+  assert.deepEqual([...history.roundBound], ['ios']);
+});
+
+test('bindingHistoryOf 兼容旧事件的单引号和字段顺序', () => {
+  const history = bindingHistoryOf([{
+    tool: 'prepare_source', arguments_summary: "{'hint':'legacy','platform':'android'}",
+    result_summary: "{'platform':'android','status':'bound'}",
+  }]);
+  assert.deepEqual([...history.roundBound], ['android']);
 });
 
 test('bindingHistoryOf：文本解析路径（args 无 platform）由会话主绑定兜底', () => {
@@ -61,6 +84,16 @@ test('mentionedPlatforms：词表扩充——三个端/三平台/全平台/各�
     assert.deepEqual([...mentionedPlatforms(q)].sort(), all, `q=${q}`);
   }
   assert.deepEqual([...mentionedPlatforms('鴻蒙和蘋果的差異')].sort(), ['harmony', 'ios']);
+});
+
+test('逐端比较中各端可以回指点名的两端，开放列举和全端要求仍展开', () => {
+  for (const text of ['逐端核实鸿蒙和 Android 的调用链。各端如何组装？','鸿蒙和安卓两端，各平台条件呢？']) {
+    assert.deepEqual([...mentionedPlatforms(text)].sort(), ['android','harmony']);
+  }
+  for (const text of ['逐端核实鸿蒙、安卓等各端','各端都要看，逐端核实鸿蒙和安卓',
+    '逐端核实鸿蒙和安卓，各端都要对比，覆盖全平台','逐端核实鸿蒙，各端是否一致？']) {
+    assert.deepEqual([...mentionedPlatforms(text)].sort(), ['android','harmony','ios']);
+  }
 });
 
 test('mentionedPlatforms：「两端/双端」与显式词混用仍不展开', () => {
@@ -116,55 +149,182 @@ test('inheritPlatformScope：无历史平台词时原样返回', () => {
   assert.equal(inheritPlatformScope('三端逻辑', []), '三端逻辑');
 });
 
-test('platformRepositoryIndexOf：主绑与对照端仓库归属索引（含组件仓）', () => {
-  const index = platformRepositoryIndexOf({
-    platform: 'harmony',
-    repository_id: 'repo-main',
-    source_repositories: [{ repository_id: 'repo-main' }, { repository_id: 'repo-comp-a' }],
-    compare_sources: {
-      ios: { repository_id: 'repo-ios', source_repositories: [{ repository_id: 'repo-ios-sub' }] },
-      android: { repository_id: 'repo-android', source_repositories: [] },
-    },
-  });
-  assert.equal(index.main.platform, 'harmony');
-  assert.ok(index.main.repositoryIds.has('repo-comp-a'));
-  assert.ok(index.compare.ios?.has('repo-ios-sub'));
-  assert.ok(index.compare.android?.has('repo-android'));
-});
+function mount(repository_id: string, resolved_commit: string, mount_path = '') {
+  return { repository_id, resolved_commit, mount_path };
+}
 
-test('evidencedPlatformsOf：只计读取/搜索观测按 repository_id 归属；日志/协查/无归属不计', () => {
-  const index = platformRepositoryIndexOf({
+function fixture() {
+  return {
     platform: 'harmony',
-    repository_id: 'repo-main',
-    source_repositories: [],
+    source_repositories: [mount('shell', 'v1'), mount('component', 'c1', 'pkg')],
+    h5_sources: [mount('web', 'w1', 'h5')],
     compare_sources: {
-      ios: { repository_id: 'repo-ios', source_repositories: [] },
-      android: { repository_id: 'repo-android', source_repositories: [] },
+      android: { platform: 'android', bound_at: '2026-01-01', source_repositories: [mount('android', 'a1')] },
+      ios: { platform: 'ios', bound_at: '2026-01-02', source_repositories: [mount('ios', 'i1')] },
     },
-  });
+  };
+}
+
+test('取证归属同时核对仓库和提交，保留组件观测，排除其他版本、无归属和非源码观测', () => {
+  const scope = fixture();
   const entries = [
-    { source: 'mcp:read_project_file', source_context: { repository_id: 'repo-main' } },
-    { source: 'mcp:search_project_text', source_context: { repository_id: 'repo-ios' } },
-    { source: 'mcp:parse_hilog', source_context: { repository_id: 'repo-android' } },
+    { source: 'mcp:read_project_file', source_context: mount('component', 'c1') },
+    { source: 'mcp:search_project_text', source_context: mount('ios', 'i1') },
+    { source: 'mcp:parse_hilog', source_context: mount('android', 'a1') },
+    { source: 'mcp:read_project_file', source_context: mount('android', 'a0') },
+    { source: 'mcp:read_project_file', source_context: { repository_id: 'android' } },
     { source: 'compass:consult_compass' },
     { source: 'mcp:read_project_file' },
   ];
-  assert.deepEqual([...evidencedPlatformsOf(entries, index)].sort(), ['harmony', 'ios']);
+  assert.deepEqual([...evidencedPlatformsOf(entries, scope)].sort(), ['harmony', 'ios']);
 });
 
-test('sourceActivityPlatformsOf：completed 读取/搜索按 target 归属；compare 归本轮真绑对照端；failed/list 不计', () => {
-  const roundBound = new Set(['harmony', 'ios', 'android'] as const);
-  const steps = [
-    { tool: 'read_project_file', status: 'completed', arguments_summary: '{"target":"harmony"}' },
-    { tool: 'search_project_text', status: 'completed', arguments_summary: '{"target":"ios"}' },
-    { tool: 'search_project_text', status: 'completed', arguments_summary: '{"target":"compare"}' },
-    { tool: 'list_project_files', status: 'completed', arguments_summary: '{"target":"android"}' },
-  ];
-  assert.deepEqual([...sourceActivityPlatformsOf(steps, 'harmony', roundBound)].sort(), ['android', 'harmony', 'ios']);
-  const failedOnly = [{ tool: 'read_project_file', status: 'failed', arguments_summary: '{"target":"android"}' }];
-  assert.deepEqual([...sourceActivityPlatformsOf(failedOnly, 'harmony', roundBound)], []);
-  const incident = [{ tool: 'read_project_file', status: 'completed', arguments_summary: '{"target":"incident"}' }];
-  assert.deepEqual([...sourceActivityPlatformsOf(incident, 'harmony', roundBound)], ['harmony']);
-  const omitted = [{ tool: 'search_project_text', status: 'completed', arguments_summary: '{}' }];
-  assert.deepEqual([...sourceActivityPlatformsOf(omitted, 'harmony', roundBound)], ['harmony']);
+test('同轮首绑、换绑和新增挂载后，源码缓存和证据使用调用时的同一快照', async () => {
+  const scope = fixture();
+  scope.source_repositories = [];
+  scope.h5_sources = [];
+  const registry = new ObservationRegistry({ resolveSource: target => sourceRouteOf(scope, target) });
+  const guard = new RoundGuard({ observations: registry });
+  let calls = 0;
+  const tool = guard.wrap({
+    execute: async ({ relative_path }: { relative_path: string }): Promise<unknown> => {
+      calls++;
+      if (!scope.source_repositories.length) return { status: 'unbound' };
+      return { path: relative_path, start_line: 1, content: 'line ' + calls };
+    },
+  }, 'repository', 'read_project_file');
+  const read = (relative_path: string) =>
+    tool.execute({ relative_path }) as Promise<{ evidence_refs: ObservationEntry[]; result: { content: string } }>;
+  await read('file');
+  await read('file');
+  assert.equal(calls, 2);
+  assert.equal(registry.size, 0);
+  scope.source_repositories = [mount('shell', 'v1')];
+  const first = await read('file');
+  assert.equal(first.evidence_refs[0]?.source_context?.resolved_commit, 'v1');
+  assert.deepEqual(await read('file'), first);
+  scope.source_repositories = [mount('shell', 'v2')];
+  assert.equal(evidencedPlatformsOf(registry.entries.values(), scope).size, 0);
+  const second = await read('file');
+  assert.notEqual(first.result.content, second.result.content);
+  assert.equal(second.evidence_refs[0]?.source_context?.resolved_commit, 'v2');
+  assert.equal((await read('another')).evidence_refs[0]?.source_context?.resolved_commit, 'v2');
+  assert.equal((await read('h5/page')).evidence_refs[0]?.source_context?.repository_id, 'shell');
+  scope.h5_sources = [mount('web', 'w1', 'h5')];
+  const web = await read('h5/page');
+  assert.deepEqual(web.evidence_refs[0]?.source_context, { repository_id: 'web', resolved_commit: 'w1', path: 'page' });
+  assert.equal(evidencedPlatformsOf(web.evidence_refs, scope).size, 0);
+  assert.equal(guard.stats.cacheHits, 1);
+});
+
+test('compare 只归属当次路由平台，未绑定及零文件扫描均不算取证，换绑后旧空搜索失效', async () => {
+  const scope = fixture();
+  const router = {
+    bound: () => true,
+    resolveSlot: (target: unknown) => target === 'compare' ? { slot: 'android' as const }
+      : { slot: target === 'android' || target === 'ios' ? target as 'android' | 'ios' : 'incident' as const },
+  };
+  const registry = new ObservationRegistry({ resolveSource: target => sourceRouteOf(scope, target, router) });
+  const guard = new RoundGuard({ observations: registry });
+  const platforms = () => [...evidencedPlatformsOf(registry.entries.values(), scope, guard.emptySearches, router)];
+  const tool = guard.wrap({
+    execute: async ({ query }: { query: string; target: string }) =>
+      query === 'unbound' ? { status: 'unbound' } : { matches: [], scanned_files: query === 'empty' ? 0 : 3 },
+  }, 'repository', 'search_project_text');
+  await tool.execute({ target: 'compare', query: 'unbound' });
+  await tool.execute({ target: 'compare', query: 'empty' });
+  assert.deepEqual(platforms(), []);
+  await tool.execute({ target: 'compare', query: 'missing' });
+  assert.deepEqual(platforms(), ['android']);
+  scope.compare_sources.android.source_repositories = [mount('android', 'a2')];
+  assert.deepEqual(platforms(), []);
+  await tool.execute({ target: 'compare', query: 'missing' });
+  assert.deepEqual(platforms(), ['android']);
+  assert.equal(guard.stats.cacheHits, 0);
+  registry.capture('read_project_file', { target: 'compare' }, { path: 'a', content: 'abc' });
+  assert.equal(registry.snapshot().entries[0]?.source_context?.repository_id, 'android');
+});
+
+test('排队中的读取不能被换绑超越，换绑两侧同参请求分别登记证据', async () => {
+  const scope = fixture();
+  scope.source_repositories = [mount('shell', 'v1')];
+  const registry = new ObservationRegistry({ resolveSource: target => sourceRouteOf(scope, target) });
+  const guard = new RoundGuard({ observations: registry });
+  const read = guard.wrap({
+    execute: async ({ path }: { path: string }): Promise<unknown> => {
+      await new Promise(resolve => setImmediate(resolve));
+      return { path, content: 'same content' };
+    },
+  }, 'repository', 'read_project_file');
+  const bind = guard.wrap({ execute: async (_args: {}) => {
+    scope.source_repositories = [mount('shell', 'v2')];
+    return { status: 'bound' };
+  } }, 'agent', 'prepare_source');
+  const request = (path: string) => read.execute({ path }) as Promise<{ evidence_refs: ObservationEntry[] }>;
+  const before = Array.from({ length: 6 }, (_, index) => request(String(index)));
+  const change = bind.execute({});
+  const after = request('5');
+  const entries = (await Promise.all([...before, after])).map(result => result.evidence_refs[0]!);
+  await change;
+  assert.deepEqual(entries.map(e => e.source_context?.resolved_commit), [...Array(6).fill('v1'), 'v2']);
+  assert.equal(registry.size, 7);
+  assert.equal(guard.stats.coalescedReads, 0);
+});
+
+test('同一仓库和提交跨端共用时，只给实际读过源码的平台记引用，旧记录不猜归属', async () => {
+  const { platformReferences } = await import('../src/diagnosis/source-binding.js');
+  const { isRelevantObservation } = await import('../src/diagnosis/investigation.js');
+  const scope = fixture();
+  scope.compare_sources.ios.source_repositories = [mount('shell', 'v1')];
+  const registry = new ObservationRegistry({ resolveSource: target => sourceRouteOf(scope, target) });
+  const read = (target: string) => (registry.capture('read_project_file', { target },
+    { path: 'Shared.ts', content: 'same content' }) as { evidence_refs: ObservationEntry[] }).evidence_refs[0]!;
+  const first = read('harmony');
+  assert.deepEqual([...platformReferences([first], scope).keys()], ['harmony']);
+  assert.deepEqual([...evidencedPlatformsOf([first], scope)], ['harmony']);
+  assert.equal(isRelevantObservation(first, { ...scope, source_repositories:[] }), false);
+  assert.equal(platformReferences([{ ...first, observation_context: undefined }], scope).size, 0);
+  const second = read('ios');
+  assert.equal(first.id, second.id);
+  const restored = ObservationRegistry.restore(registry.snapshot());
+  assert.deepEqual([...platformReferences(restored.entries.values(), scope).keys()].sort(), ['harmony', 'ios']);
+  scope.compare_sources.ios.source_repositories = [mount('shell','v2')];
+  assert.deepEqual([...platformReferences(restored.entries.values(), scope).keys()], ['harmony']);
+});
+
+test('空页须在同一端同一快照和条件下连续查完，缺页、读取失败或曾命中均不计空搜索', async () => {
+  const scope = fixture();
+  const registry = new ObservationRegistry({resolveSource: target => sourceRouteOf(scope, target)});
+  const guard = new RoundGuard({observations:registry});
+  const tool = guard.wrap({
+    execute: async ({query,cursor}: {query:string;target:string;file_glob?:string;cursor?:string;limit?:number}) => {
+      const last = {matches:[],truncated:false,scan_limit_reached:false,scanned_files:3};
+      if (cursor === 'end') return last;
+      if (query === 'unknown') return {matches:[]};
+      if (query === 'old') return {...last,scan_limit_reached:true};
+      const partial = {...last,scan_limit_reached:true,next_cursor:cursor ? 'end' : 'mid'};
+      if (query === 'error') return {...partial,unreadable_files:1};
+      if (query === 'hit') return {...partial,matches:[{path:'a.ts',line:1,excerpt:'hit'}]};
+      if (query === 'truncated') return {...partial,truncated:true};
+      return partial;
+    },
+  }, 'repository','search_project_text');
+  const args = {target:'android',query:'needle'};
+  for (const query of ['unknown','error','old','hit','truncated']) {
+    for (const cursor of [undefined,'mid','end']) await tool.execute({...args,query,cursor});
+  }
+  await tool.execute(args);
+  await tool.execute({...args,cursor:'end'});
+  await tool.execute({...args,cursor:'mid'});
+  const end = {...args,cursor:'end',file_glob:'**/*'};
+  await tool.execute({...end,target:'ios'});
+  await tool.execute({...end,query:'other'});
+  await tool.execute({...end,file_glob:'*.ts'});
+  scope.compare_sources.android.source_repositories = [mount('android','a2')];
+  await tool.execute(end);
+  assert.equal(guard.emptySearches.size,0);
+  await tool.execute(args);
+  await tool.execute({...args,cursor:'mid'});
+  await tool.execute({...end,limit:4});
+  assert.equal(guard.emptySearches.size,1);
 });

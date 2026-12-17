@@ -1,6 +1,6 @@
 import { apiPath } from '../auth/paths';
 import { authenticatedFetch } from '../auth/session-fetch';
-import type { UsageRangeKey, UsageStatsResult } from './types';
+import type { UsagePeriod, UsageStatsResult } from './types';
 
 async function request<T>(pathWithQuery: string, signal?: AbortSignal): Promise<T> {
   // pathWithQuery: "/usage/stats?range=7d" — keep query outside apiPath join carefully
@@ -26,10 +26,10 @@ async function request<T>(pathWithQuery: string, signal?: AbortSignal): Promise<
   return (await response.json()) as T;
 }
 
-/** Backend: GET /xesapp-agent/api/usage/stats?range=today|yesterday|3d|7d|30d */
 export function fetchUsageStats(
-  range: UsageRangeKey,
+  range: UsagePeriod,
   signal?: AbortSignal,
 ): Promise<UsageStatsResult> {
-  return request<UsageStatsResult>(`/usage/stats?range=${encodeURIComponent(range)}`, signal);
+  const query: Record<string, string> = range.startsWith('date=') ? { date: range.slice(5) } : { range };
+  return request<UsageStatsResult>(`/usage/stats?${new URLSearchParams(query)}`, signal);
 }

@@ -1,3 +1,7 @@
+import { ObservationRegistry, type ObservationEntry } from './observations.js';
+import { sourceRouteOf } from './source-binding.js';
+import { RoundGuard } from './round-guard.js';
+import { groundSourceAnalysis } from './followup-evidence.js';
 import { Agent } from '@mastra/core/agent';
 import type { Mastra } from '@mastra/core/mastra';
 
@@ -24,6 +28,8 @@ import { getOpikRequestId } from '../observability/opik-request-context.js';
  */
 
 export interface FollowupAnalysis {
+  sources?: ObservationEntry[];
+  skipped?: string;
   text: string;
   inputTokens: number | null;
   outputTokens: number | null;
@@ -52,7 +58,7 @@ const INSTRUCTIONS = `你是客户端源码分析助手。输入是用户的问�
 
 输出纪律：
 - 只输出分析正文（中文，≤400 字），不要标题、不要「判定：」前缀、不要重复协查结论原文；
-- 关键结论引用「文件路径:行号」；
+- 逐项标注 read_project_file 已实际交付的完整相对路径和行号，格式如 app/Pay.ts:7-8。搜索命中需再读取文件。不要自行输出 ev-ID，系统会自动附上。不要把源码分支当成现场已触发的证明。
 - 分析必须锚定协查结论指出的具体事实，且不得与已有观测矛盾（例如日志已证明请求到达服务端并拿到应答时，不得提出"请求可能没发到服务端"类理论）；
 - 源码里找不到解释时如实说明「现有源码无法解释该现象」，不要编造。`;
 
@@ -83,9 +89,12 @@ export async function analyzeFollowupWithSource(input: {
   runRound?: (prompt: string) => Promise<FollowupAnalysis | null>;
   /** 跳过/失败原因回调：观测面板据此把"无声的 null"变成可见的跳过事件。 */
   onSkip?: (reason: string) => void;
+  /** 面向复核者的缺口不保留异常原文、请求参数或模型输出。 */
+  onGap?: (gap: string) => void;
+  onUsage?: (usage: Pick<FollowupAnalysis, 'inputTokens' | 'outputTokens'>) => void;
 }): Promise<FollowupAnalysis | null> {
   const { conversation, outcome } = input;
-  if (outcome.state !== 'completed' || !outcome.text.trim()) {
+  if (outcome.state !== 'completed' || !outcome.text.trim() || outcome.truncated) {
     input.onSkip?.('协查未完成或无结论文本');
     return null;
   }
@@ -95,6 +104,7 @@ export async function analyzeFollowupWithSource(input: {
       conversationId: conversation.id,
     });
     input.onSkip?.('会话未绑定源码快照');
+    input.onGap?.('未绑定源码快照，客户端实现尚未核实。');
     return null;
   }
 
@@ -116,18 +126,20 @@ export async function analyzeFollowupWithSource(input: {
 
   try {
     const result = await runRound(prompt);
-    if (!result) {
-      console.warn('[followup-analysis] 分析轮无产出（超时/空输出），按纯转发处理');
-      input.onSkip?.('分析轮无产出（超时或空输出）');
+    if (result) input.onUsage?.({ inputTokens: result.inputTokens, outputTokens: result.outputTokens });
+    if (result?.skipped) {
+      input.onSkip?.(result.skipped);
+      input.onGap?.(result.skipped);
       return null;
     }
-    const cleaned = stripVerdictLines(result.text);
-    if (!cleaned || cleaned.startsWith(SKIP_SENTINEL)) {
-      console.warn('[followup-analysis] 模型判定为纯服务端原因，跳过客户端侧分析', {
-        conversationId: conversation.id,
-        preview: cleaned.slice(0, 120),
-      });
-      input.onSkip?.('模型判定纯服务端原因');
+    const cleaned = stripVerdictLines(result?.text ?? '');
+    if (!result || !cleaned) {
+      input.onSkip?.('分析轮无产出（超时或空输出）');
+      input.onGap?.('客户端补充分析未返回正文，请核实客户端实现。');
+      return null;
+    }
+    if (cleaned.startsWith(SKIP_SENTINEL)) {
+      input.onSkip?.('模型判定无需客户端补充分析');
       return null;
     }
     console.warn('[followup-analysis] 客户端侧分析完成', {
@@ -135,6 +147,7 @@ export async function analyzeFollowupWithSource(input: {
       chars: cleaned.length,
     });
     return {
+      ...(result.sources ? { sources: result.sources } : {}),
       text: cleaned.length > MAX_ANALYSIS_CHARS ? `${cleaned.slice(0, MAX_ANALYSIS_CHARS)}…` : cleaned,
       inputTokens: result.inputTokens,
       outputTokens: result.outputTokens,
@@ -146,6 +159,7 @@ export async function analyzeFollowupWithSource(input: {
       error: error instanceof Error ? error.message : String(error),
     });
     input.onSkip?.(`分析轮异常：${error instanceof Error ? error.message : String(error)}`);
+    input.onGap?.('客户端补充分析执行失败，请核实客户端实现。');
     return null;
   }
 }
@@ -183,8 +197,15 @@ async function runSourceAnalysisRound(input: {
       // 与主诊断同一个 Mastra：trace 经 ConversationSpanFileExporter 落盘，调试面板可见。
       ...(input.mastra ? { mastra: input.mastra } : {}),
     });
+    const observations = new ObservationRegistry({
+      resolveSource: target => sourceRouteOf(input.conversation, target, holder),
+    });
+    const guard = new RoundGuard({ observations, callLimit: 8 });
+    const tools = createLazySourceToolset(holder).repository!;
+    const repository = Object.fromEntries(Object.entries(tools).map(([name, tool]) =>
+      [name, guard.wrap(tool as typeof tool & { execute?: (...args: any[]) => any }, 'repository', name)]));
     const output = await agent.stream(input.prompt, {
-      toolsets: createLazySourceToolset(holder),
+      toolsets: { repository },
       abortSignal: AbortSignal.timeout(TIMEOUT_MS),
       maxSteps: MAX_STEPS,
       tracingOptions: {
@@ -199,12 +220,16 @@ async function runSourceAnalysisRound(input: {
     });
     const usagePromise = output.usage.catch(() => null);
     let text = '';
+    let streamFailed = false;
     const thinkingSteps: string[] = [];
     try {
       for await (const chunk of output.fullStream) {
         accumulateThinking(thinkingSteps, chunk);
+        if (chunk.type === 'step-start') text = '';
         if (chunk.type === 'text-delta') text += chunk.payload.text;
       }
+    } catch {
+      streamFailed = true;
     } finally {
       // 思考侧通道与 trace 封盘按会话 FIFO 对齐：本轮 span 已起步就记录一次
       // （哪怕全空），否则后续轮的思考会被本轮 trace 错位抢走。仅在挂了
@@ -212,12 +237,15 @@ async function runSourceAnalysisRound(input: {
       if (input.mastra) recordRoundThinking(input.conversation.id, thinkingSteps);
     }
     const usage = await usagePromise;
-    if (!text.trim()) return null;
-    return {
-      text,
-      inputTokens: usage?.inputTokens ?? null,
-      outputTokens: usage?.outputTokens ?? null,
-    };
+    const tokens = { inputTokens: usage?.inputTokens ?? null, outputTokens: usage?.outputTokens ?? null };
+    if (streamFailed) return { ...tokens, text: '', skipped: '源码分析模型轮未能完成，已保留原回执。' };
+    const body = stripVerdictLines(text);
+    if (!body || body.startsWith(SKIP_SENTINEL)) return { ...tokens, text: body };
+    const verified = groundSourceAnalysis(body, observations.entries.values());
+    if (!verified || verified.text.length > MAX_ANALYSIS_CHARS) {
+      return { ...tokens, text: '', skipped: '客户端补充分析缺少可核对的源码位置或超出长度限制，已保留原回执。' };
+    }
+    return { ...verified, ...tokens };
   } finally {
     await holder.close().catch(() => undefined);
   }
@@ -290,7 +318,7 @@ export function synthesisInstructionsFor(preliminary: string): string {
 }
 
 /** 初步判定：优先取发起协查那一轮的 assistant 正文（message_id 锚定）；
- *  锚点缺失时回退会话里最后一条非协查回执的 assistant。
+ *  仅未指定锚点的旧调用方可回退到最后一条非协查回执的 assistant。
  *  锚定是必须的：协查在途期间用户可能已开始并完成了新一轮，取「最后一条」
  *  会把新问题/新判定与本协查的结论拼接成张冠李戴的综合稿推送进群。 */
 function preliminaryAnswer(conversation: ConversationRecord, anchorMessageId?: string): string {
@@ -300,7 +328,7 @@ function preliminaryAnswer(conversation: ConversationRecord, anchorMessageId?: s
         && message.role === 'assistant'
         && !message.content.startsWith('【服务端协查结果】'),
     );
-    if (anchored) return anchored.content;
+    return anchored?.content ?? '';
   }
   const assistant = [...conversation.messages].reverse().find(
     (message) => message.role === 'assistant' && !message.content.startsWith('【服务端协查结果】'),
@@ -325,14 +353,19 @@ export async function synthesizeYachFollowupReply(input: {
   runRound?: (prompt: string) => Promise<FollowupAnalysis | null>;
   /** 跳过/失败原因回调：观测面板据此把回退拼装文案的原因变成可见事件。 */
   onSkip?: (reason: string) => void;
+  onUsage?: (usage: Pick<FollowupAnalysis, 'inputTokens' | 'outputTokens'>) => void;
 }): Promise<FollowupAnalysis | null> {
   const { conversation, outcome } = input;
-  if (outcome.state !== 'completed' || !outcome.text.trim()) {
+  if (outcome.state !== 'completed' || !outcome.text.trim() || outcome.truncated) {
     input.onSkip?.('协查未完成或无结论文本');
     return null;
   }
 
   const preliminary = preliminaryAnswer(conversation, input.preliminaryMessageId);
+  if (input.preliminaryMessageId && !preliminary) {
+    input.onSkip?.('发起协查的原回答缺失');
+    return null;
+  }
   const prompt = [
     `用户问题原文：${input.question?.trim() || lastUserText(conversation)}`,
     '',
@@ -368,31 +401,36 @@ export async function synthesizeYachFollowupReply(input: {
     });
     const usagePromise = output.usage.catch(() => null);
     let text = '';
+    let streamFailed = false;
     const thinkingSteps: string[] = [];
     try {
       for await (const chunk of output.fullStream) {
         accumulateThinking(thinkingSteps, chunk);
+        if (chunk.type === 'step-start') text = '';
         if (chunk.type === 'text-delta') text += chunk.payload.text;
       }
+    } catch {
+      streamFailed = true;
     } finally {
       // 与分析轮同理：span 已起步就记录一次思考，保持 FIFO 对齐。
       if (input.mastra) recordRoundThinking(input.conversation.id, thinkingSteps);
     }
     const usage = await usagePromise;
-    if (!text.trim()) return null;
-    return { text, inputTokens: usage?.inputTokens ?? null, outputTokens: usage?.outputTokens ?? null };
+    return { text: streamFailed ? '' : text, inputTokens: usage?.inputTokens ?? null, outputTokens: usage?.outputTokens ?? null };
   });
 
   try {
     const result = await runRound(prompt);
+    if (result) input.onUsage?.({ inputTokens: result.inputTokens, outputTokens: result.outputTokens });
     const cleaned = result?.text.trim() ?? '';
     // 综合稿必须带判定锚点，否则不是合法模板 v2，回退为系统拼装文案。
-    if (!cleaned || !/^\s*判定\s*[:：]/.test(cleaned)) {
-      console.warn('[followup-analysis] 综合答复缺判定锚点或无产出，回退拼装文案', {
+    const verdicts = cleaned.match(/判定\s*[:：]/g);
+    if (verdicts?.length !== 1 || !/^判定\s*[:：]\s*(已定位|可能定位|证据不足|工具异常)[ \t]*\r?\n\s*\S/.test(cleaned)
+        || cleaned.length > SYNTHESIS_MAX_CHARS || /\bev-[\w-]+/.test(cleaned)) {
+      console.warn('[followup-analysis] 综合答复格式校验失败，回退拼装文案', {
         conversationId: conversation.id,
-        preview: cleaned.slice(0, 120),
       });
-      input.onSkip?.('综合轮无产出或缺判定锚点');
+      input.onSkip?.('综合轮无产出或格式校验失败');
       return null;
     }
     console.warn('[followup-analysis] 知音楼综合答复完成', {
@@ -400,7 +438,7 @@ export async function synthesizeYachFollowupReply(input: {
       chars: cleaned.length,
     });
     return {
-      text: cleaned.length > SYNTHESIS_MAX_CHARS ? `${cleaned.slice(0, SYNTHESIS_MAX_CHARS)}…` : cleaned,
+      text: cleaned,
       inputTokens: result?.inputTokens ?? null,
       outputTokens: result?.outputTokens ?? null,
     };

@@ -15,6 +15,7 @@ from test_knowledge_base import DEMO_PHRASE, write_sample_entries
 from harmony_knowledge_mcp import retrieval_rules as rules
 from harmony_knowledge_mcp.loader import KnowledgeBase
 from harmony_knowledge_mcp.retrieval_v2 import RetrievalConfigError, RetrievalEngine
+from harmony_knowledge_mcp.retriever import search
 from harmony_knowledge_mcp.schemas import Authority, End, KnowledgeEntry, KnowledgeKind, SearchScope
 from harmony_knowledge_mcp.server import create_knowledge_server
 
@@ -58,6 +59,43 @@ def test_separators_and_identifier_parts_do_not_create_matches(query):
         ]
     )
     assert engine.lookup(query).hits == []
+
+
+def symptom(name: str, *terms: str) -> KnowledgeEntry:
+    return fact(name, *terms).model_copy(update={"kind": KnowledgeKind.SYMPTOM})
+
+
+def test_legacy_complete_alias_breaks_capped_fragment_tie_without_changing_scores():
+    generic = symptom("a-generic", "发货提醒点了没反应")
+    named = symptom("z-named", "社团活动点了没反应怎么办", "社团活动")
+    for entries in ([generic, named], [named, generic]):
+        hits = search(entries, "社团活动点了没反应", scope=SearchScope.ALL)
+        assert [(hit.name, hit.score) for hit in hits] == [("z-named", 3.0), ("a-generic", 3.0)]
+        assert hits[0].matched_on == "社团活动"
+    mismatched = named.model_copy(update={"applies_to": [End.IOS]})
+    hits = search(
+        [generic, mismatched], "社团活动点了没反应", scope=SearchScope.ALL, end=End.HARMONY
+    )
+    assert [(hit.name, hit.score) for hit in hits] == [("a-generic", 3.0), ("z-named", 1.2)]
+
+
+def test_short_alias_does_not_win_legacy_tie():
+    entries = [symptom("a-entry", "发货提醒点了没反应"), symptom("z-short", "活动")]
+    hits = search(entries, "社团活动点了没反应", scope=SearchScope.ALL)
+    assert [hit.name for hit in hits] == ["a-entry", "z-short"]
+
+
+def test_complete_specific_phrase_precedes_domain_tie_preference():
+    generic = symptom("a-generic", "发货提醒点了没反应").model_copy(
+        update={"domains": ["preferred"]}
+    )
+    exact = symptom("z-exact", "社团活动点了没反应").model_copy(update={"domains": ["other"]})
+    hits = search(
+        [generic, exact], "社团活动点了没反应", scope=SearchScope.ALL, domains=["preferred"]
+    )
+    assert hits[0].name == "z-exact"
+    assert hits[0].score == hits[1].score == 3.0
+    assert hits[0].domain_match is False
 
 
 def test_field_separator_never_joins_two_terms():

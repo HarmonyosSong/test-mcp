@@ -55,3 +55,34 @@ test('finalizeEvalScore skips compare when reason missing', () => {
   assert.equal(scored.score, null);
   assert.match(scored.summary, /未比对/);
 });
+
+test('标准判定与原因分段时只比较直接原因，忽略代码块、现象和补充信息', () => {
+  const reason = '客户端缓存未刷新导致列表过期';
+  const other = '网关限流导致请求失败';
+  const report = [
+    '判定：已定位', '', '**【给支持老师】请同步客户端**', '', '**【问题原因】**',
+    '- 现象：' + other, '', '- **直接原因：**' + reason,
+    '```text', '直接原因：' + other, '```', '- 影响范围：全端', '**【补充信息】**', other,
+  ].join('\r\n');
+  assert.equal(scoreAgainstReason(report, reason).result, 'found');
+  assert.equal(scoreAgainstReason(report, other).result, 'wrong');
+  assert.ok(!extractVerdictText(report).includes(other));
+  assert.equal(scoreAgainstReason('判定：已定位\n\n' + reason, reason).result, 'found');
+});
+
+test('明确否定与尚未确认的原因均不能靠字面重合得分', () => {
+  const reason = '客户端缓存未刷新';
+  for (const claim of ['已排除' + reason, '并非' + reason, reason + '已排除', '不能排除' + reason]) {
+    assert.notEqual(scoreAgainstReason('判定：已定位\n\n直接原因：' + claim, reason).result, 'found');
+  }
+  const actual = '网关限流导致请求失败';
+  const text = '判定：已定位\n\n直接原因：不是' + reason + '，而是' + actual;
+  assert.equal(scoreAgainstReason(text, actual).result, 'found');
+  assert.equal(scoreAgainstReason(text, reason).result, 'wrong');
+  assert.equal(scoreAgainstReason('判定：证据不足\n\n直接原因：' + actual, actual).result, 'not_found');
+});
+
+test('旧式独立判定标题仍能取正文，极短内容不因刚好相等得分', () => {
+  assert.equal(extractVerdictText('背景\n判定\n原始结论'), '原始结论');
+  assert.equal(scoreAgainstReason('判定：已定位\n\n直接原因：无', '无').result, 'not_found');
+});

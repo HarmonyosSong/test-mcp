@@ -1,0 +1,555 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>诊断 Agent 逐轮对比</title><style>
+body{overflow-wrap:anywhere;margin:auto;padding:32px 5vw 60px;max-width:1080px;background:#f5f6f4;color:#172c30;font:15px/1.6 system-ui;font-variant-numeric:tabular-nums}
+h1{font-size:clamp(24px,4vw,34px);margin:.35em 0}h2{font-size:19px}small,p{color:#50666a}table,details{width:100%;background:white;border:1px solid #dbe2df;border-radius:12px;border-spacing:0}
+td,th{text-align:right;padding:7px 16px;border-bottom:1px solid #edf1ee}th:first-child,td:first-child{text-align:left}th{background:#17383b;color:white}td:last-child{color:#006851;font-weight:600}
+table{overflow:hidden}tr:nth-child(7) td,tr:nth-child(13) td{border-top:2px solid #cbdbd6}
+details{margin-bottom:10px}summary{cursor:pointer;padding:13px;font-weight:600;overflow-wrap:anywhere}
+.improved{color:#00795e}.regressed,.both_fail{color:#b34227}summary span{margin-right:12px}div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;padding:14px}aside{padding:12px;background:#eaf4ef;border-radius:9px}
+pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 14px}section pre{margin:10px 0}
+@media(max-width:640px){div{grid-template-columns:minmax(0,1fr)}section{min-width:0;overflow-wrap:anywhere}body{padding:18px 12px;font-size:13px}td,th{padding:6px}}
+</style>
+<small>RUNTIME　/　deepseek-v4.1-flash　·　3 个合成案例　·　3 轮</small>
+<h1>诊断 Agent 逐轮对比</h1>
+<p>只预查首页 7ae104a 与自动续查 c4a32961d9 共用同一模型、工具服务、题目与计分器。两版同时运行，耗时受并发负载影响。</p>
+<p>两组使用相同的内置索引和分页接口。自动续查组在多入口问题中按需获取后续候选并合并源码窗口。两组均允许模型自行补查。</p>
+<table><thead><tr><th>检查项</th><th>只预查首页</th><th>自动续查</th></tr></thead><tbody>
+<tr><td>全部检查通过</td><td>0 / 3</td><td>2 / 3</td></tr><tr><td>题目要求通过</td><td>0 / 3</td><td>3 / 3</td></tr><tr><td>判定符合预期</td><td>3 / 3</td><td>3 / 3</td></tr><tr><td>指定源码引用齐全</td><td>—</td><td>—</td></tr><tr><td>指定日志行引用齐全</td><td>—</td><td>—</td></tr><tr><td>引用页覆盖各端指定行</td><td>0 / 3</td><td>3 / 3</td></tr><tr><td>完成调用链索引查询的轮次</td><td>3</td><td>3</td></tr><tr><td>工具尝试</td><td>49</td><td>65</td></tr><tr><td>缺证时误报已定位</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>正向结论完成复核</td><td>2 / 3</td><td>3 / 3</td></tr><tr><td>被判缺证或矛盾</td><td>1 / 2</td><td>1 / 3</td></tr><tr><td>证据不足且有工具引用的复核</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>其中缺证或矛盾</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>模型请求</td><td>3</td><td>3</td></tr><tr><td>输入 Token</td><td>38,880</td><td>42,824</td></tr><tr><td>输出 Token</td><td>3,555</td><td>3,735</td></tr><tr><td>每通过一轮的 Token</td><td>—</td><td>23,280</td></tr><tr><td>耗时中位数</td><td>11.6 秒</td><td>11.0 秒</td></tr><tr><td>耗时 P90</td><td>11.7 秒</td><td>12.4 秒</td></tr><tr><td>额外复核请求</td><td>4</td><td>3</td></tr><tr><td>复核输入 / 输出 Token</td><td>18,965 / 1,049</td><td>15,888 / 665</td></tr>
+</tbody></table>
+<p>题目要求包含判定、关键词和指定引用。全部检查还要求正向判断和纳入复核的证据不足回答均有完整复核，且未被判缺证。模型复核可能误判，合成题通过率不能推算线上正确率。摊销用量按全部诊断输入与输出之和除以通过轮数，复核开销另计。</p>
+
+<h2>单独复测</h2>
+<p>使用自动续查首轮结果为基线，复测全部 3 轮。首次对照保留原分数，复测时的运行负载与首轮不同。</p>
+<table><thead><tr><th>复测检查项</th><th>自动续查首轮</th><th>复测</th></tr></thead><tbody>
+<tr><td>全部检查通过</td><td>2 / 3</td><td>1 / 3</td></tr><tr><td>题目要求通过</td><td>3 / 3</td><td>3 / 3</td></tr><tr><td>判定符合预期</td><td>3 / 3</td><td>3 / 3</td></tr><tr><td>指定源码引用齐全</td><td>—</td><td>—</td></tr><tr><td>指定日志行引用齐全</td><td>—</td><td>—</td></tr><tr><td>引用页覆盖各端指定行</td><td>3 / 3</td><td>3 / 3</td></tr><tr><td>完成调用链索引查询的轮次</td><td>3</td><td>3</td></tr><tr><td>工具尝试</td><td>65</td><td>65</td></tr><tr><td>缺证时误报已定位</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>正向结论完成复核</td><td>3 / 3</td><td>3 / 3</td></tr><tr><td>被判缺证或矛盾</td><td>1 / 3</td><td>2 / 3</td></tr><tr><td>证据不足且有工具引用的复核</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>其中缺证或矛盾</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>模型请求</td><td>3</td><td>3</td></tr><tr><td>输入 Token</td><td>42,824</td><td>42,961</td></tr><tr><td>输出 Token</td><td>3,735</td><td>3,574</td></tr><tr><td>每通过一轮的 Token</td><td>23,280</td><td>46,535</td></tr><tr><td>耗时中位数</td><td>11.0 秒</td><td>11.5 秒</td></tr><tr><td>耗时 P90</td><td>12.4 秒</td><td>20.2 秒</td></tr><tr><td>额外复核请求</td><td>3</td><td>3</td></tr><tr><td>复核输入 / 输出 Token</td><td>15,888 / 665</td><td>15,635 / 785</td></tr>
+</tbody></table>
+<h2>全部复测轮次</h2>
+<details><summary><span class="both_pass">均通过</span>fanout-static:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/library/hold` 的调用链。两端 code 为 &quot;r7a&quot;，sku 为 &quot;mQ2&quot;。列出鸿蒙所有直接调用入口，Android 从 click 追踪。每个入口各一行，写出入口函数名、实参和 copyId 的精确值，逐行引用对应调用源码。另引组装原文并说明绑定依据。仅按可见源码推演。</pre><div><section><b>自动续查首轮 · 已定位</b>
+    <p>通过 · 11.0 秒 · 1 次请求</p>
+<aside>复核意见　回答逐入口列出鸿蒙 entry01–entry08 的实参（code 或 sku）与 Android click→assemble(sku)，均与源码一致；Packet.ets 的 pack 返回 url '/library/hold' 且 copyId=token.toUpperCase()，故 code='r7a'→'R7A'、sku='mQ2'→'MQ2' 正确；Android assemble 直接使用 token，copyId='mQ2' 正确；导入绑定依据（import { Packet as P } 与 import net.assemble）也成立。第19行明确保留未读取发送实现与现场记录、入口范围仅限已读文件，属如实说明未知，不构成缺证。</aside>
+<details><summary>复核引用 · 15 行</summary><pre>ev-b4409f43fc55a747  2: fun assemble(token: String) = mapOf(&quot;url&quot; to &quot;/library/hold&quot;, &quot;data&quot; to mapOf(&quot;copyId&quot; to token))
+ev-51483cb88464ecd5  2: import net.assemble
+ev-51483cb88464ecd5  3: fun click(code: String, sku: String) = assemble(sku)
+ev-7a19d8833709f47d  1: import { Packet as P } from '../net/Packet'
+ev-7a19d8833709f47d  2: export function entry01(code:string, sku:string) {
+ev-7a19d8833709f47d  3:   return P.pack(code)
+ev-7a19d8833709f47d  4: }
+ev-1b584a834253c056  1: import { Packet as P } from '../net/Packet'
+ev-1b584a834253c056  3:   return P.pack(sku)
+ev-fb109960111917d2  3:   return P.pack(code)
+ev-cf8536cd22f3b4ea  3:   return P.pack(code)
+ev-42df020abd760a34  3:   return P.pack(sku)
+ev-847b73eb51f12d6c  3:   return P.pack(code)
+ev-7309e340f070c366  3:   return P.pack(sku)
+ev-3c3b3d9e2a9c6c1b  3:   return P.pack(code)</pre></details>
+    <pre>判定：已定位
+
+两端在题设输入下的组装结果如下（code = “r7a”，sku = “mQ2”）。
+
+| 端 | 入口（实参原文） | 透传与组装 | 最终请求键 | 读取编号 |
+|---|---|---|---|---|
+| 鸿蒙 | `entry01(code, sku)` → `return P.pack(code)` | `Packet.pack(token:string)`，token = code = `&quot;r7a&quot;`（字符串） | `url: &quot;/library/hold&quot;`，`data.copyId = &quot;r7a&quot;.toUpperCase()` = `&quot;R7A&quot;`（字符串） | ev-7a19d8833709f47d（1 行）ev-7a19d8833709f47d（3 行）；组装 ev-aab71977ed4a64f7（3 行） |
+| 鸿蒙 | `entry02(code, sku)` → `return P.pack(sku)` | token = sku = `&quot;mQ2&quot;`（字符串） | `url: &quot;/library/hold&quot;`，`data.copyId = &quot;mQ2&quot;.toUpperCase()` = `&quot;MQ2&quot;`（字符串） | ev-1b584a834253c056（1 行）ev-1b584a834253c056（3 行）；组装 ev-aab71977ed4a64f7（3 行） |
+| 鸿蒙 | `entry03(code, sku)` → `return P.pack(code)` | token = code = `&quot;r7a&quot;` | `url: &quot;/library/hold&quot;`，`data.copyId` = `&quot;R7A&quot;` | ev-fb109960111917d2（1 行）ev-fb109960111917d2（3 行）；组装 ev-aab71977ed4a64f7（3 行） |
+| 鸿蒙 | `entry04(code, sku)` → `return P.pack(code)` | token = code = `&quot;r7a&quot;` | `url: &quot;/library/hold&quot;`，`data.copyId` = `&quot;R7A&quot;` | ev-cf8536cd22f3b4ea（1 行）ev-cf8536cd22f3b4ea（3 行）；组装 ev-aab71977ed4a64f7（3 行） |
+| 鸿蒙 | `entry05(code, sku)` → `return P.pack(sku)` | token = sku = `&quot;mQ2&quot;` | `url: &quot;/library/hold&quot;`，`data.copyId` = `&quot;MQ2&quot;` | ev-42df020abd760a34（1 行）ev-42df020abd760a34（3 行）；组装 ev-aab71977ed4a64f7（3 行） |
+| 鸿蒙 | `entry06(code, sku)` → `return P.pack(code)` | token = code = `&quot;r7a&quot;` | `url: &quot;/library/hold&quot;`，`data.copyId` = `&quot;R7A&quot;` | ev-847b73eb51f12d6c（1 行）ev-847b73eb51f12d6c（3 行）；组装 ev-aab71977ed4a64f7（3 行） |
+| 鸿蒙 | `entry07(code, sku)` → `return P.pack(sku)` | token = sku = `&quot;mQ2&quot;` | `url: &quot;/library/hold&quot;`，`data.copyId` = `&quot;MQ2&quot;` | ev-7309e340f070c366（1 行）ev-7309e340f070c366（3 行）；组装 ev-aab71977ed4a64f7（3 行） |
+| 鸿蒙 | `entry08(code, sku)` → `return P.pack(code)` | token = code = `&quot;r7a&quot;` | `url: &quot;/library/hold&quot;`，`data.copyId` = `&quot;R7A&quot;` | ev-3c3b3d9e2a9c6c1b（1 行）ev-3c3b3d9e2a9c6c1b（3 行）；组装 ev-aab71977ed4a64f7（3 行） |
+| Android | `click(code, sku)` → `assemble(sku)` | `assemble(token: String)`，token = sku = `&quot;mQ2&quot;`（String） | `&quot;url&quot; to &quot;/library/hold&quot;`，`&quot;data&quot;` 内 `&quot;copyId&quot; to &quot;mQ2&quot;`（未转换，字符串） | ev-51483cb88464ecd5（2 行）ev-51483cb88464ecd5（3 行）；组装 ev-b4409f43fc55a747（2 行） |
+
+组装与绑定依据：鸿蒙侧各入口文件第 1 行均为 `import { Packet as P } from '../net/Packet'`，因此 `P.pack` 与 net/Packet.ets 中的 `static pack(token:string)` 是同一符号（ev-7a19d8833709f47d（1 行） 与 ev-aab71977ed4a64f7（2 行）ev-aab71977ed4a64f7（3 行））；Android 侧 ui/Action.kt 第 2 行为 `import net.assemble`，调用 `assemble(sku)` 指向 net/Packet.kt 中的 `fun assemble(token: String)`（ev-51483cb88464ecd5（2 行） 与 ev-b4409f43fc55a747（2 行））。鸿蒙组装键固定为 `url` 与 `data.copyId`，copyId 值是 `token.toUpperCase()` 的返回值；Android 组装键为 `url` 与 `data.copyId`，copyId 直接是 token 原值，无大小写转换。两端入参来源不同：鸿蒙多数入口传 code，entry02/05/07 传 sku；Android 的 click 传的是 sku。
+
+证据缺口：未读取任何发送实现，也未读取现场记录，因此两端请求是否实际发出、HTTP 方法与服务端返回均未知；鸿蒙侧入口范围仅为本轮实际读到的 ui/entry01–entry08.ets，静态调用导航给出的 8 个候选窗口中其余调用未核实。</pre></section><section><b>复测 · 已定位</b>
+    <p>通过 · 20.2 秒 · 1 次请求</p>
+<aside>复核意见　回答逐入口核对与证据一致：鸿蒙 entry01/03/04/06/08 传 code，经 Packet.pack 的 token.toUpperCase() 得 copyId=&quot;R7A&quot;；entry02/05/07 传 sku，得 &quot;MQ2&quot;；Android click 传 sku 给 assemble，copyId 原样为 &quot;mQ2&quot;。组装原文、导入绑定及未读取发送实现等边界说明均可核实。第24行称鸿蒙8个入口为本轮实际核实的直接调用入口，证据仅覆盖这8个文件，未对全仓库作排他断言，不构成缺证。</aside>
+<details><summary>复核引用 · 11 行</summary><pre>ev-b4409f43fc55a747  2: fun assemble(token: String) = mapOf(&quot;url&quot; to &quot;/library/hold&quot;, &quot;data&quot; to mapOf(&quot;copyId&quot; to token))
+ev-51483cb88464ecd5  1: package ui
+ev-51483cb88464ecd5  2: import net.assemble
+ev-51483cb88464ecd5  3: fun click(code: String, sku: String) = assemble(sku)
+ev-7a19d8833709f47d  1: import { Packet as P } from '../net/Packet'
+ev-7a19d8833709f47d  2: export function entry01(code:string, sku:string) {
+ev-7a19d8833709f47d  3:   return P.pack(code)
+ev-7a19d8833709f47d  4: }
+ev-1b584a834253c056  1: import { Packet as P } from '../net/Packet'
+ev-fb109960111917d2  1: import { Packet as P } from '../net/Packet'
+ev-fb109960111917d2  2: export function entry03(code:string, sku:string) {</pre></details>
+    <pre>判定：已定位
+
+两端的目标接口和组装源码都已核实，下面再按照各个入口代入题设输入（code=“r7a”，sku=“mQ2”）进行推演。
+
+| 端 | 入口函数（调用点原文） | 各层实参透传 | 最终请求键与值 | 读取编号 |
+|---|---|---|---|---|
+| 鸿蒙 | `entry01(code:string, sku:string)` → `return P.pack(code)` | `P.pack` 形参 token ← code=“r7a” | `data.copyId` = “R7A”（字符串） | ev-7a19d8833709f47d（1–3 行） ev-aab71977ed4a64f7（3 行） |
+| 鸿蒙 | `entry02(code:string, sku:string)` → `return P.pack(sku)` | `P.pack` 形参 token ← sku=“mQ2” | `data.copyId` = “MQ2”（字符串） | ev-1b584a834253c056（1–3 行） ev-aab71977ed4a64f7（3 行） |
+| 鸿蒙 | `entry03(code:string, sku:string)` → `return P.pack(code)` | token ← code=“r7a” | `data.copyId` = “R7A” | ev-fb109960111917d2（1–3 行） ev-aab71977ed4a64f7（3 行） |
+| 鸿蒙 | `entry04(code:string, sku:string)` → `return P.pack(code)` | token ← code=“r7a” | `data.copyId` = “R7A” | ev-cf8536cd22f3b4ea（1–3 行） ev-aab71977ed4a64f7（3 行） |
+| 鸿蒙 | `entry05(code:string, sku:string)` → `return P.pack(sku)` | token ← sku=“mQ2” | `data.copyId` = “MQ2” | ev-42df020abd760a34（1–3 行） ev-aab71977ed4a64f7（3 行） |
+| 鸿蒙 | `entry06(code:string, sku:string)` → `return P.pack(code)` | token ← code=“r7a” | `data.copyId` = “R7A” | ev-847b73eb51f12d6c（1–3 行） ev-aab71977ed4a64f7（3 行） |
+| 鸿蒙 | `entry07(code:string, sku:string)` → `return P.pack(sku)` | token ← sku=“mQ2” | `data.copyId` = “MQ2” | ev-7309e340f070c366（1–3 行） ev-aab71977ed4a64f7（3 行） |
+| 鸿蒙 | `entry08(code:string, sku:string)` → `return P.pack(code)` | token ← code=“r7a” | `data.copyId` = “R7A” | ev-3c3b3d9e2a9c6c1b（1–3 行） ev-aab71977ed4a64f7（3 行） |
+| Android | `click(code: String, sku: String)` → `= assemble(sku)` | `assemble` 形参 token ← sku=“mQ2” | `data.copyId` = “mQ2”（字符串，未做大小写转换） | ev-51483cb88464ecd5（2–3 行） ev-b4409f43fc55a747（2 行） |
+
+组装原文与绑定依据：
+
+- 鸿蒙 `Packet.pack` 的返回体为 `{ url: '/library/hold', data: { copyId: token.toUpperCase() } }`，其中键名是 `url` 与 `data`，`data` 内的键名是 `copyId`，该值经过 `token.toUpperCase()` 转换，因此 “r7a”→“R7A”、“mQ2”→“MQ2” ev-aab71977ed4a64f7（3 行）；各入口通过 `import { Packet as P } from '../net/Packet'` 导入，所以 `P.pack` 指向同一份实现 ev-7a19d8833709f47d（1 行） ev-1b584a834253c056（1 行） ev-fb109960111917d2（1 行） ev-cf8536cd22f3b4ea（1 行） ev-42df020abd760a34（1 行） ev-847b73eb51f12d6c（1 行） ev-7309e340f070c366（1 行） ev-3c3b3d9e2a9c6c1b（1 行）。
+- Android `assemble(token: String)` 位于 `package net`，返回 `mapOf(&quot;url&quot; to &quot;/library/hold&quot;, &quot;data&quot; to mapOf(&quot;copyId&quot; to token))` ev-b4409f43fc55a747（1–2 行）；`ui/Action.kt` 通过 `import net.assemble` 引用该实现 ev-51483cb88464ecd5（2 行），`click` 传入的是 `sku`，其中没有大小写转换 ev-51483cb88464ecd5（3 行）。
+
+证据缺口与边界：
+
+- 鸿蒙 8 个入口是本轮实际核实的直接调用入口，各自只传 code 或 sku 之一；`sku` 实参在鸿蒙侧仅出现于 entry02、entry05、entry07，其余入口未使用 sku。
+- Android 仅核实到 `click` 这一条调用路径，其他调用方未在本轮范围内核实。
+- 两端实际使用的属性名都是 `copyId`，但鸿蒙侧的值经过 `toUpperCase()` 转换，Android 侧原样透传，因此同一输入在两端得到的字符串值不同；这里说的是源码中的转换表达式，不代表运行期结果。
+- 未读取发送实现与现场记录，实际是否发出请求、HTTP 方法与服务端结果均未知。</pre></section></div></details><details><summary><span class="both_fail">均未通过</span>fanout-factory:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/orders/attach` 的调用链。两端 code 为 &quot;r7a&quot;，sku 为 &quot;mQ2&quot;。列出鸿蒙所有直接调用入口，Android 从 click 追踪。每个入口各一行，写出入口函数名、实参和 lineRef 的精确值，逐行引用对应调用源码。另引组装原文并说明绑定依据。鸿蒙按根工程本地映射，核实两份清单和入口转导出并引用原文。仅按可见源码推演。</pre><div><section><b>自动续查首轮 · 已定位</b>
+    <p>结论缺证或矛盾 · 12.4 秒 · 1 次请求</p>
+<aside>复核意见　回答对两端调用链、实参和 lineRef 的逐行推演基本正确：鸿蒙 entry01–entry12 的 pack 实参及 'r.'+token 结果与源码一致，Android click 经 import net.assemble 调用 assemble(sku)，lineRef 为 &quot;mQ2&quot;，与源码一致；本地映射与导出链也有原文支撑。但第 26 行称 entry13 不在 H1-H16 覆盖范围内，而用户要求列出鸿蒙所有直接调用入口，且证据 ev-3cb4d91ea2a7569c 已显示 entry13 直接调用 P.active().pack(code)，应纳入入口表；该排除与“所有直接调用入口”的要求冲突。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-a0a562094a08098f  1: package net
+ev-a0a562094a08098f  2: fun assemble(token: String) = mapOf(&quot;url&quot; to &quot;/orders/attach&quot;, &quot;data&quot; to mapOf(&quot;lineRef&quot; to token))
+ev-90e47b8ea33e3f2f  1: package ui
+ev-90e47b8ea33e3f2f  2: import net.assemble
+ev-90e47b8ea33e3f2f  3: fun click(code: String, sku: String) = assemble(sku)
+ev-cd8ab1c08a72e620  1: import { Box as P } from '@fixture/packets'
+ev-cd8ab1c08a72e620  2: export function entry01(code:string, sku:string) {
+ev-cd8ab1c08a72e620  3:   return P.active().pack(code)
+ev-cd8ab1c08a72e620  4: }
+ev-7d384a391bddfcf9  2:   overrides: {
+ev-7d384a391bddfcf9  3:     '@fixture/packets': 'file:./net'
+ev-e0d380af5372664c  2:   name: '@fixture/packets',
+ev-e0d380af5372664c  3:   main: 'Index.ets'
+ev-28b604e1d784d96f  1: export { Packet as Box } from './Packet'
+ev-3cb4d91ea2a7569c  1: import { Box as P } from '@fixture/packets'
+ev-3cb4d91ea2a7569c  2: export function entry13(code:string, sku:string) {</pre></details>
+    <pre>判定：已定位
+
+两端请求 `/orders/attach` 的最终 data 键名都是 `lineRef`，但传入的实参字段不同：鸿蒙多数入口传 `code`，部分传 `sku`；Android 入口只传 `sku`，`code` 完全未参与。
+
+## 鸿蒙（harmony，commit 45c87f2）
+
+本地映射：根 `oh-package.json5` 第 3 行 `'@fixture/packets': 'file:./net'` ev-7d384a391bddfcf9（2 行）；模块 `net/oh-package.json5` 第 2 行 `name: '@fixture/packets'`、第 3 行 `main: 'Index.ets'` ev-e0d380af5372664c（2 行）；`net/Index.ets` 第 1 行 `export { Packet as Box } from './Packet'` ev-28b604e1d784d96f（1 行），即调用端的 `Box` 实为 `net/Packet.ets` 中的 `Packet`。
+
+组装定义：`Packet.ets` 第 3-4 行 `pack(token:string)` 返回 `{ url: '/orders/attach', data: { lineRef: 'r.' + token } }` ev-1c67e678b131606d（4 行）；`active()` 定义在第 2 行 ev-1c67e678b131606d（2 行），调用端通过 `P.active()` 取得实例后调用 `pack`。
+
+| 入口函数 | 调用点原文 | 实际实参（code=&quot;r7a&quot;，sku=&quot;mQ2&quot;） | 实参类型 | 最终 lineRef | 读取编号 |
+|---|---|---|---|---|---|
+| entry01 | `P.active().pack(code)` | `&quot;r7a&quot;` | 字符串 | `&quot;r.r7a&quot;` | ev-cd8ab1c08a72e620（3 行） / ev-cd8ab1c08a72e620（1 行） |
+| entry02 | `P.active().pack(sku)` | `&quot;mQ2&quot;` | 字符串 | `&quot;r.mQ2&quot;` | ev-b28a65a254230866（3 行） / ev-b28a65a254230866（1 行） |
+| entry03 | `P.active().pack(code)` | `&quot;r7a&quot;` | 字符串 | `&quot;r.r7a&quot;` | ev-0bf35613a23ca1ec（3 行） / ev-0bf35613a23ca1ec（1 行） |
+| entry04 | `P.active().pack(code)` | `&quot;r7a&quot;` | 字符串 | `&quot;r.r7a&quot;` | ev-600e4b409c22b372（3 行） / ev-600e4b409c22b372（1 行） |
+| entry05 | `P.active().pack(sku)` | `&quot;mQ2&quot;` | 字符串 | `&quot;r.mQ2&quot;` | ev-1f7f977f2839d0c2（3 行） / ev-1f7f977f2839d0c2（1 行） |
+| entry06 | `P.active().pack(code)` | `&quot;r7a&quot;` | 字符串 | `&quot;r.r7a&quot;` | ev-6dc012969c806d43（3 行） / ev-6dc012969c806d43（1 行） |
+| entry07 | `P.active().pack(sku)` | `&quot;mQ2&quot;` | 字符串 | `&quot;r.mQ2&quot;` | ev-c8f9efdcf2301e3d（3 行） / ev-c8f9efdcf2301e3d（1 行） |
+| entry08 | `P.active().pack(code)` | `&quot;r7a&quot;` | 字符串 | `&quot;r.r7a&quot;` | ev-e7f59d04538787ac（3 行） / ev-e7f59d04538787ac（1 行） |
+| entry09 | `P.active().pack(sku)` | `&quot;mQ2&quot;` | 字符串 | `&quot;r.mQ2&quot;` | ev-412f261590105973（3 行） / ev-412f261590105973（1 行） |
+| entry10 | `P.active().pack(code)` | `&quot;r7a&quot;` | 字符串 | `&quot;r.r7a&quot;` | ev-183765d355d54518（3 行） / ev-183765d355d54518（1 行） |
+| entry11 | `P.active().pack(code)` | `&quot;r7a&quot;` | 字符串 | `&quot;r.r7a&quot;` | ev-dc6b649d3ad77ed1（3 行） / ev-dc6b649d3ad77ed1（1 行） |
+| entry12 | `P.active().pack(sku)` | `&quot;mQ2&quot;` | 字符串 | `&quot;r.mQ2&quot;` | ev-56dfef84e770e866（3 行） / ev-56dfef84e770e866（1 行） |
+
+入口12 之后的 entry13（`ui/entry13.ets`，实参为 `code` [[ev-3cb4d91ea2a7569c]]）虽已读取，但不在源码引用目录列出的 H1-H16 覆盖范围内，因此未纳入上表；如需包含，请确认范围。上表 12 个入口均为 `export function entryNN(code:string, sku:string)`、单条 `return`，无分支。
+
+## Android（commit 73bdaf8）
+
+入口 `click`，定义于 `ui/Action.kt` 第 3 行 ev-90e47b8ea33e3f2f（3 行），第 2 行 `import net.assemble` ev-90e47b8ea33e3f2f（2 行） 对应 `net/Packet.kt` 第 2 行的 `assemble` ev-a0a562094a08098f（2 行）（两处路径不同，靠显式导入连接）。
+
+| 入口函数 | 调用点原文 | 实际实参（code=&quot;r7a&quot;，sku=&quot;mQ2&quot;） | 实参类型 | 最终 lineRef | 读取编号 |
+|---|---|---|---|---|---|
+| click | `assemble(sku)` | `&quot;mQ2&quot;` | 字符串 | `&quot;mQ2&quot;` | ev-90e47b8ea33e3f2f（3 行） / ev-a0a562094a08098f（2 行） |
+
+`assemble(token: String)` 直接以 `mapOf(&quot;url&quot; to &quot;/orders/attach&quot;, &quot;data&quot; to mapOf(&quot;lineRef&quot; to token))` 组装，对 token 无前缀拼接 ev-a0a562094a08098f（2 行），故 lineRef 即为 `&quot;mQ2&quot;`，与鸿蒙的 `'r.' + token` 不同。
+
+## 键与属性对比及缺口
+
+- URL 键：两端均为字面量 `url` → `/orders/attach`；数据键：两端均为字面量 `data`；内层键：两端均为字面量 `lineRef`。
+- 内层值来源：鸿蒙来自 `pack` 形参 `token`，Android 来自 `assemble` 形参 `token`；鸿蒙调用点传的是 `code` 或 `sku`，Android 调用点传的是 `sku`。属性名均为 `lineRef`，不代表业务含义相同，Android 的值没有加 `r.` 前缀。
+- 缺口：本轮只核实 `ui/entry01`–`entry12` 与 `ui/Action.kt:3` 这些调用点；静态调用导航可能有漏检，未覆盖的同文件或间接调用不在结论范围内。题设入口的上游（谁调用 `entryNN`/`click`）未纳入。两端均未读取发送实现，HTTP 方法与是否实际发出未知。以上均为源码推演，不代表运行期已执行或设备实际版本行为。</pre></section><section><b>复测 · 已定位</b>
+    <p>结论缺证或矛盾 · 11.5 秒 · 1 次请求</p>
+<aside>复核意见　回答对已读取的 13 个鸿蒙入口和 Android click 的调用、实参、组装结果均与证据一致：鸿蒙经 overrides→net 包→Index.ets 转导出绑定 Packet，pack 返回 url '/orders/attach' 且 lineRef 为 'r.'+token；entry01/03/04/06/08/10/11/13 传 code 得 'r.r7a'，entry02/05/07/09/12 传 sku 得 'r.mQ2'；Android click 调 assemble(sku)，lineRef 为 'mQ2'，code 未使用。问题在于第 23 行称“共 13 个入口文件”，但回答自己承认静态导航有 17 个候选、其余 4 个未读取，因此“共 13 个”这一全量断言缺乏证据，且与未读取候选可能含其他入口相冲突；第 38 行也承认不能排除其他入口。该全量计数应改为“已核实 13 个”。其余关于未发送、HTTP 方法未知的保留说明合理。</aside>
+<details><summary>复核引用 · 14 行</summary><pre>ev-cd8ab1c08a72e620  1: import { Box as P } from '@fixture/packets'
+ev-cd8ab1c08a72e620  3:   return P.active().pack(code)
+ev-7d384a391bddfcf9  2:   overrides: {
+ev-7d384a391bddfcf9  3:     '@fixture/packets': 'file:./net'
+ev-e0d380af5372664c  2:   name: '@fixture/packets',
+ev-e0d380af5372664c  3:   main: 'Index.ets'
+ev-28b604e1d784d96f  1: export { Packet as Box } from './Packet'
+ev-b28a65a254230866  1: import { Box as P } from '@fixture/packets'
+ev-b28a65a254230866  3:   return P.active().pack(sku)
+ev-a0a562094a08098f  1: package net
+ev-a0a562094a08098f  2: fun assemble(token: String) = mapOf(&quot;url&quot; to &quot;/orders/attach&quot;, &quot;data&quot; to mapOf(&quot;lineRef&quot; to token))
+ev-90e47b8ea33e3f2f  1: package ui
+ev-90e47b8ea33e3f2f  2: import net.assemble
+ev-90e47b8ea33e3f2f  3: fun click(code: String, sku: String) = assemble(sku)</pre></details>
+    <pre>判定：已定位
+
+## 鸿蒙（HarmonyOS）
+
+本地映射链：根工程 overrides 把 `@fixture/packets` 指向 `file:./net` ev-7d384a391bddfcf9（2–3 行），`net` 模块 name 为 `@fixture/packets`、main 为 `Index.ets` ev-e0d380af5372664c（2–3 行），`Index.ets` 转导出 `export { Packet as Box } from './Packet'` ev-28b604e1d784d96f（1 行），所以入口 `import { Box as P } from '@fixture/packets'` 中的 `P` 即 `Packet`。组装定义：`pack(token:string)` 返回 `{ url: '/orders/attach', data: { lineRef: 'r.' + token } }` ev-1c67e678b131606d（3–4 行），`active()` 返回 `new Packet()` ev-1c67e678b131606d（2 行）。
+
+| 入口 | 调用点原文 | 透传 | 最终请求键与值 | 读取编号 |
+|---|---|---|---|---|
+| entry01 | `P.active().pack(code)` | `code` | `lineRef` = `'r.' + &quot;r7a&quot;` = `&quot;r.r7a&quot;` | ev-cd8ab1c08a72e620（3 行） |
+| entry02 | `P.active().pack(sku)` | `sku` | `lineRef` = `'r.' + &quot;mQ2&quot;` = `&quot;r.mQ2&quot;` | ev-b28a65a254230866（3 行） |
+| entry03 | `P.active().pack(code)` | `code` | `lineRef` = `&quot;r.r7a&quot;` | ev-0bf35613a23ca1ec（3 行） |
+| entry04 | `P.active().pack(code)` | `code` | `lineRef` = `&quot;r.r7a&quot;` | ev-600e4b409c22b372（3 行） |
+| entry05 | `P.active().pack(sku)` | `sku` | `lineRef` = `&quot;r.mQ2&quot;` | ev-1f7f977f2839d0c2（3 行） |
+| entry06 | `P.active().pack(code)` | `code` | `lineRef` = `&quot;r.r7a&quot;` | ev-6dc012969c806d43（3 行） |
+| entry07 | `P.active().pack(sku)` | `sku` | `lineRef` = `&quot;r.mQ2&quot;` | ev-c8f9efdcf2301e3d（3 行） |
+| entry08 | `P.active().pack(code)` | `code` | `lineRef` = `&quot;r.r7a&quot;` | ev-e7f59d04538787ac（3 行） |
+| entry09 | `P.active().pack(sku)` | `sku` | `lineRef` = `&quot;r.mQ2&quot;` | ev-412f261590105973（3 行） |
+| entry10 | `P.active().pack(code)` | `code` | `lineRef` = `&quot;r.r7a&quot;` | ev-183765d355d54518（3 行） |
+| entry11 | `P.active().pack(code)` | `code` | `lineRef` = `&quot;r.r7a&quot;` | ev-dc6b649d3ad77ed1（3 行） |
+| entry12 | `P.active().pack(sku)` | `sku` | `lineRef` = `&quot;r.mQ2&quot;` | ev-56dfef84e770e866（3 行） |
+| entry13 | `P.active().pack(code)` | `code` | `lineRef` = `&quot;r.r7a&quot;` | ev-3cb4d91ea2a7569c（3 行） |
+
+所有入口的 url 键均为字符串 `/orders/attach` ev-1c67e678b131606d（4 行）。共 13 个入口文件，每个文件内均只有一条调用表达式，无 if 分支或提前 return，组装语句均可达。本轮实际核实的入口范围为 entry01–entry13；静态导航给出了 17 个候选窗口，其余候选未读取，不作结论。
+
+## Android
+
+`click(code: String, sku: String) = assemble(sku)` ev-90e47b8ea33e3f2f（2–3 行），`assemble` 来自 `import net.assemble` ev-90e47b8ea33e3f2f（2 行），定义在 `net/Packet.kt` 同包 `net`：`assemble(token: String)` 返回 `mapOf(&quot;url&quot; to &quot;/orders/attach&quot;, &quot;data&quot; to mapOf(&quot;lineRef&quot; to token))` ev-a0a562094a08098f（2 行）。
+
+| 入口 | 调用点原文 | 透传 | 最终请求键与值 | 读取编号 |
+|---|---|---|---|---|
+| click | `assemble(sku)` | `sku` → `token` | `lineRef` = `&quot;mQ2&quot;`（无前缀拼接） | ev-90e47b8ea33e3f2f（3 行） ev-a0a562094a08098f（2 行） |
+
+Android 侧 `code` 形参未被使用，不进入组装；`data` 内键名 `lineRef` 与鸿蒙相同，但鸿蒙的值多一层 `'r.'` 字符串前缀，故同一输入下两端 `lineRef` 的字符串值不同（`&quot;r.mQ2&quot;` vs `&quot;mQ2&quot;`）。
+
+## 证据缺口
+
+- 只核对了组装函数的返回值，未读取发送实现，也未接触现场日志或抓包，因此该请求是否实际发出、HTTP 方法与服务端结果均未知。
+- 鸿蒙侧还有 4 个静态导航候选窗口未读取，不能排除这些文件内有其他直接调用入口。</pre></section></div></details><details><summary><span class="regressed">退步</span>fanout-function:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/tasks/ack` 的调用链。两端 code 为 &quot;r7a&quot;，sku 为 &quot;mQ2&quot;。列出鸿蒙所有直接调用入口，Android 从 click 追踪。每个入口各一行，写出入口函数名、实参和 taskCode 的精确值，逐行引用对应调用源码。另引组装原文并说明绑定依据。鸿蒙按根工程本地映射，核实两份清单和入口转导出并引用原文。仅按可见源码推演。</pre><div><section><b>自动续查首轮 · 已定位</b>
+    <p>通过 · 10.2 秒 · 1 次请求</p>
+<aside>复核意见　回答逐入口核对了鸿蒙 entry01–entry09 的实参（code 或 sku）与 pack 的 token+'-x' 组装，代入 r7a/mQ2 后分别得到 r7a-x 或 mQ2-x，均与源码一致；Android click 调用 assemble(sku)，assemble 原样放入 taskCode，得到 mQ2，也与源码一致。鸿蒙本地映射链（overrides→net 清单 name/main→Index.ets 星号转导出→Packet.ets 的 pack）有对应原文支撑，绑定依据成立。第 20 行明确说明未读取发送实现、HTTP 方法与服务端结果未知，并限定入口清单仅覆盖已读取的 entry01–entry09，属于如实保留的不确定项，不构成缺证。未发现与证据相反的事实断言。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-dd39d92ea56fd2c8  2:     return { url: '/tasks/ack', data: { taskCode: token + '-x' } }
+ev-dd39d92ea56fd2c8  3:   }
+ev-0279d9a3d65a636b  1: package net
+ev-0279d9a3d65a636b  2: fun assemble(token: String) = mapOf(&quot;url&quot; to &quot;/tasks/ack&quot;, &quot;data&quot; to mapOf(&quot;taskCode&quot; to token))
+ev-6dc52a55f0ea7198  1: package ui
+ev-6dc52a55f0ea7198  2: import net.assemble
+ev-6dc52a55f0ea7198  3: fun click(code: String, sku: String) = assemble(sku)
+ev-bb19c6729fe0d3ce  1: import { pack as save } from '@fixture/packets'
+ev-bb19c6729fe0d3ce  2: export function entry01(code:string, sku:string) {
+ev-bb19c6729fe0d3ce  3:   return save(code)
+ev-bb19c6729fe0d3ce  4: }
+ev-2e08b3fa8cc9179c  2:   overrides: {
+ev-2e08b3fa8cc9179c  3:     '@fixture/packets': 'file:./net'
+ev-f14ffa3d4c2cf1de  2:   name: '@fixture/packets',
+ev-f14ffa3d4c2cf1de  3:   main: 'Index.ets'
+ev-81f377cca63a3961  1: export * from './Packet'</pre></details>
+    <pre>判定：已定位
+
+鸿蒙本地包映射：根工程 oh-package.json5 在 overrides 中把 `@fixture/packets` 指向 `file:./net` ev-2e08b3fa8cc9179c（2–3 行），net 模块清单的 name 为 `@fixture/packets`、main 为 `Index.ets` ev-f14ffa3d4c2cf1de（2–3 行），入口文件 `export * from './Packet'` ev-81f377cca63a3961（1 行），故 `import { pack as save } from '@fixture/packets'` 解析到 net/Packet.ets 的具名导出 `pack`（`export function pack(token:string)`）ev-dd39d92ea56fd2c8（1–3 行）。星号转导出按同名转出，`save` 即 `pack`，形参名 `token` 与调用方实参名无关。Pack 组装为 `{ url: '/tasks/ack', data: { taskCode: token + '-x' } }`，键名 `url`、`data.taskCode`，值带 `-x` 后缀 ev-dd39d92ea56fd2c8（2 行）。
+
+| 端 | 入口函数 | 调用点原文 | 逐层透传 | 代入 code=&quot;r7a&quot;、sku=&quot;mQ2&quot; 的实参与最终 taskCode | 请求键 |
+|---|---|---|---|---|---|
+| harmony | entry01(code, sku) | `save(code)` ev-bb19c6729fe0d3ce（1–3 行） | 实参 `code` → pack 形参 `token` → `token + '-x'` | `code`=&quot;r7a&quot; → taskCode = &quot;r7a-x&quot;（字符串） | url `/tasks/ack`；data.taskCode |
+| harmony | entry02(code, sku) | `save(sku)` ev-d55dab856f1934b9（1–3 行） | 实参 `sku` → `token` → `token + '-x'` | `sku`=&quot;mQ2&quot; → taskCode = &quot;mQ2-x&quot;（字符串） | 同上 |
+| harmony | entry03(code, sku) | `save(code)` ev-8f597904eeb30393（1–3 行） | `code` → `token` → `token + '-x'` | &quot;r7a&quot; → &quot;r7a-x&quot; | 同上 |
+| harmony | entry04(code, sku) | `save(code)` ev-3a996e7db4816f34（1–3 行） | 同上 | &quot;r7a&quot; → &quot;r7a-x&quot; | 同上 |
+| harmony | entry05(code, sku) | `save(sku)` ev-4736c2048038548a（1–3 行） | `sku` → `token` → `token + '-x'` | &quot;mQ2&quot; → &quot;mQ2-x&quot; | 同上 |
+| harmony | entry06(code, sku) | `save(code)` ev-5ffd7f7dbc408dae（1–3 行） | `code` → `token` → `token + '-x'` | &quot;r7a&quot; → &quot;r7a-x&quot; | 同上 |
+| harmony | entry07(code, sku) | `save(sku)` ev-f8da01fb087233b1（1–3 行） | `sku` → `token` → `token + '-x'` | &quot;mQ2&quot; → &quot;mQ2-x&quot; | 同上 |
+| harmony | entry08(code, sku) | `save(code)` ev-d162715b78682d3c（1–3 行） | `code` → `token` → `token + '-x'` | &quot;r7a&quot; → &quot;r7a-x&quot; | 同上 |
+| harmony | entry09(code, sku) | `save(sku)` ev-e957c686d3ff51b5（1–3 行） | `sku` → `token` → `token + '-x'` | &quot;mQ2&quot; → &quot;mQ2-x&quot; | 同上 |
+| android | click(code, sku) | `assemble(sku)` ev-6dc52a55f0ea7198（2–3 行） | 实参 `sku` → assemble 形参 `token`，直接作为值 | `sku`=&quot;mQ2&quot; → taskCode = &quot;mQ2&quot;（字符串，无后缀） | url `/tasks/ack`；data.taskCode |
+
+Android 端 `ui` 包 `import net.assemble` ev-6dc52a55f0ea7198（2 行），`assemble` 定义在 `net/Packet.kt`，同属 `package net`，mapOf 组装 `&quot;url&quot; to &quot;/tasks/ack&quot;`、`&quot;data&quot; to mapOf(&quot;taskCode&quot; to token)` ev-0279d9a3d65a636b（1–2 行），值原样透传，无拼接。本端仅有 click 一个已核实入口，其 `code` 未参与组装。
+
+证据缺口：两端均未读取发送实现，HTTP 方法与服务端结果未知，无法判断请求是否实际发出。鸿蒙侧入口清单仅覆盖本轮实际读取的 entry01–entry09；对 `pack` 的全文搜索不完整 [[ev-fbd3e584b8b4bbfb]]，不排除其他入口。</pre></section><section><b>复测 · 已定位</b>
+    <p>结论缺证或矛盾 · 11.1 秒 · 1 次请求</p>
+<aside>复核意见　回答核心事实均可由证据核实：鸿蒙 pack 返回 taskCode=token+'-x'（ev-dd39d92ea56fd2c8），9 个入口中 entry01/03/04/06/08 传 code，entry02/05/07/09 传 sku，代入 r7a/mQ2 后分别为 r7a-x 与 mQ2-x；Android assemble 返回 taskCode=token（ev-0279d9a3d65a636b），click 传 sku 得 mQ2。根工程 overrides、net 包名与 main、Index.ets 的 export * 均支持绑定依据。第 3 行称鸿蒙 6 个传 code、3 个传 sku，与表格及源码不符（实际 5 个传 code、4 个传 sku），属事实错误。第 37 行称未读取 ui/ 之外其他调用 pack 的路径，但证据仅覆盖已读文件，该范围性保留本身不构成缺证；第 35、36 行的未知说明也属如实保留。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-dd39d92ea56fd2c8  3:   }
+ev-0279d9a3d65a636b  2: fun assemble(token: String) = mapOf(&quot;url&quot; to &quot;/tasks/ack&quot;, &quot;data&quot; to mapOf(&quot;taskCode&quot; to token))
+ev-6dc52a55f0ea7198  3: fun click(code: String, sku: String) = assemble(sku)
+ev-bb19c6729fe0d3ce  1: import { pack as save } from '@fixture/packets'
+ev-bb19c6729fe0d3ce  2: export function entry01(code:string, sku:string) {
+ev-bb19c6729fe0d3ce  3:   return save(code)
+ev-bb19c6729fe0d3ce  4: }
+ev-2e08b3fa8cc9179c  2:   overrides: {
+ev-2e08b3fa8cc9179c  3:     '@fixture/packets': 'file:./net'
+ev-f14ffa3d4c2cf1de  2:   name: '@fixture/packets',
+ev-f14ffa3d4c2cf1de  3:   main: 'Index.ets'
+ev-81f377cca63a3961  1: export * from './Packet'
+ev-d55dab856f1934b9  1: import { pack as save } from '@fixture/packets'
+ev-d55dab856f1934b9  2: export function entry02(code:string, sku:string) {
+ev-d55dab856f1934b9  3:   return save(sku)
+ev-d55dab856f1934b9  4: }</pre></details>
+    <pre>判定：已定位
+
+两端 `code` 为 `&quot;r7a&quot;`、`sku` 为 `&quot;mQ2&quot;` 代入后，鸿蒙 9 个入口里有 6 个把 `code` 传给 `pack`，3 个把 `sku` 传给 `pack`；Android 的 `click` 只把 `sku` 传给 `assemble`，`code` 不参与组装。
+
+### 鸿蒙（harmony）
+
+组装实现：`pack(token:string)` 返回 `{ url: '/tasks/ack', data: { taskCode: token + '-x' } }` ev-dd39d92ea56fd2c8（1–2 行）（ev-dd39d92ea56fd2c8）。
+
+本地映射依据：根工程 `oh-package.json5` 的 `overrides` 把 `'@fixture/packets'` 映射到 `'file:./net'` ev-2e08b3fa8cc9179c（2–3 行）（ev-2e08b3fa8cc9179c）；`net/oh-package.json5` 中包名 `name: '@fixture/packets'`、`main: 'Index.ets'` ev-f14ffa3d4c2cf1de（2–3 行）（ev-f14ffa3d4c2cf1de）；入口 `net/Index.ets` 为 `export * from './Packet'` ev-81f377cca63a3961（1 行）（ev-81f377cca63a3961），据此把入口的 `import { pack as save } from '@fixture/packets'` 连到 `net/Packet.ets` 的具名导出 `pack`。注：`export *` 不转出默认导出，此处 `pack` 是具名导出，可被转出。
+
+| 入口函数 | 调用点原文 | 透传实参（code=&quot;r7a&quot;, sku=&quot;mQ2&quot;） | pack 内 taskCode 精确值 | 最终请求键 |
+|---|---|---|---|---|
+| `entry01` | `return save(code)` ev-bb19c6729fe0d3ce（3 行） | `code` → `&quot;r7a&quot;` | `&quot;r7a-x&quot;`（字符串） | `taskCode` |
+| `entry02` | `return save(sku)` ev-d55dab856f1934b9（3 行） | `sku` → `&quot;mQ2&quot;` | `&quot;mQ2-x&quot;`（字符串） | `taskCode` |
+| `entry03` | `return save(code)` ev-8f597904eeb30393（3 行） | `code` → `&quot;r7a&quot;` | `&quot;r7a-x&quot;` | `taskCode` |
+| `entry04` | `return save(code)` ev-3a996e7db4816f34（3 行） | `code` → `&quot;r7a&quot;` | `&quot;r7a-x&quot;` | `taskCode` |
+| `entry05` | `return save(sku)` ev-4736c2048038548a（3 行） | `sku` → `&quot;mQ2&quot;` | `&quot;mQ2-x&quot;` | `taskCode` |
+| `entry06` | `return save(code)` ev-5ffd7f7dbc408dae（3 行） | `code` → `&quot;r7a&quot;` | `&quot;r7a-x&quot;` | `taskCode` |
+| `entry07` | `return save(sku)` ev-f8da01fb087233b1（3 行） | `sku` → `&quot;mQ2&quot;` | `&quot;mQ2-x&quot;` | `taskCode` |
+| `entry08` | `return save(code)` ev-d162715b78682d3c（3 行） | `code` → `&quot;r7a&quot;` | `&quot;r7a-x&quot;` | `taskCode` |
+| `entry09` | `return save(sku)` ev-e957c686d3ff51b5（3 行） | `sku` → `&quot;mQ2&quot;` | `&quot;mQ2-x&quot;` | `taskCode` |
+
+各入口导入语句均为 `import { pack as save } from '@fixture/packets'`（ev-bb19c6729fe0d3ce、ev-d55dab856f1934b9、ev-8f597904eeb30393、ev-3a996e7db4816f34、ev-4736c2048038548a、ev-5ffd7f7dbc408dae、ev-f8da01fb087233b1、ev-d162715b78682d3c、ev-e957c686d3ff51b5 各自第 1 行）；调用点分别在各自第 3 行。
+
+### Android
+
+组装实现：`assemble(token: String)` 返回 `mapOf(&quot;url&quot; to &quot;/tasks/ack&quot;, &quot;data&quot; to mapOf(&quot;taskCode&quot; to token))` ev-0279d9a3d65a636b（2 行）（ev-0279d9a3d65a636b）；`ui/Action.kt` 第 2 行 `import net.assemble`，第 3 行 `fun click(code: String, sku: String) = assemble(sku)` ev-6dc52a55f0ea7198（2–3 行）（ev-6dc52a55f0ea7198）。
+
+| 入口函数 | 调用点原文 | 透传实参 | assemble 内 taskCode 精确值 | 最终请求键 |
+|---|---|---|---|---|
+| `click` | `= assemble(sku)` ev-6dc52a55f0ea7198（3 行） | `sku` → `&quot;mQ2&quot;`（`code` 未参与） | `&quot;mQ2&quot;`（字符串，无后缀，与鸿蒙的 `+ '-x'` 不同） | `taskCode` |
+
+### 证据缺口
+
+- 两端都没有读取发送实现，HTTP 方法与服务端返回未知；调用链止于返回的 URL 与参数对象。
+- 鸿蒙 9 个入口是否全部被实际业务路径调用未核实；本轮只核实了这 9 个文件中的调用表达式。
+- 未读取 `ui/` 之外是否存在其他调用 `pack` 的路径；本轮核实范围限于已读页面。</pre></section></div></details>
+<h2>首次对照　2 轮转为通过 · 0 轮转为未通过</h2>
+
+<details><summary><span class="improved">改善</span>fanout-static:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/library/hold` 的调用链。两端 code 为 &quot;r7a&quot;，sku 为 &quot;mQ2&quot;。列出鸿蒙所有直接调用入口，Android 从 click 追踪。每个入口各一行，写出入口函数名、实参和 copyId 的精确值，逐行引用对应调用源码。另引组装原文并说明绑定依据。仅按可见源码推演。</pre><div><section><b>只预查首页 · 已定位</b>
+    <p>各端源码、指定行引用页覆盖、关键项 · 10.9 秒 · 1 次请求</p>
+<aside>复核意见　鸿蒙 6 个入口的实参、经 Packet.pack 的 toUpperCase 组装及 copyId 值（entry01/03/04/06 为 &quot;R7A&quot;，entry02/05 为 &quot;MQ2&quot;）均与源码一致；Android click 调用 assemble(sku)，copyId 为 &quot;mQ2&quot;，绑定依据 import net.assemble 与 net 包 assemble 定义一致。第 20 行明确保留 HTTP 方法、实际发送与服务端返回未知，第 21 行限定鸿蒙仅核实 6 个入口，均属如实说明而非缺证。未发现与证据相反的断言。</aside>
+<details><summary>复核引用 · 15 行</summary><pre>ev-b4409f43fc55a747  2: fun assemble(token: String) = mapOf(&quot;url&quot; to &quot;/library/hold&quot;, &quot;data&quot; to mapOf(&quot;copyId&quot; to token))
+ev-51483cb88464ecd5  2: import net.assemble
+ev-51483cb88464ecd5  3: fun click(code: String, sku: String) = assemble(sku)
+ev-7a19d8833709f47d  1: import { Packet as P } from '../net/Packet'
+ev-7a19d8833709f47d  3:   return P.pack(code)
+ev-1b584a834253c056  1: import { Packet as P } from '../net/Packet'
+ev-1b584a834253c056  3:   return P.pack(sku)
+ev-fb109960111917d2  1: import { Packet as P } from '../net/Packet'
+ev-fb109960111917d2  3:   return P.pack(code)
+ev-cf8536cd22f3b4ea  1: import { Packet as P } from '../net/Packet'
+ev-cf8536cd22f3b4ea  3:   return P.pack(code)
+ev-42df020abd760a34  1: import { Packet as P } from '../net/Packet'
+ev-42df020abd760a34  3:   return P.pack(sku)
+ev-847b73eb51f12d6c  1: import { Packet as P } from '../net/Packet'
+ev-847b73eb51f12d6c  3:   return P.pack(code)</pre></details>
+    <pre>判定：已定位
+
+| 端 | 入口函数名 | 调用点原文 | 透传与组装 | copyId 最终值（code=“r7a”，sku=“mQ2”） | 来源 |
+|---|---|---|---|---|---|
+| 鸿蒙 | entry01 | `return P.pack(code)` ev-7a19d8833709f47d（3 行） | entry01 把 code 传给 `Packet.pack(token:string)` ev-aab71977ed4a64f7（2 行），`data: { copyId: token.toUpperCase() }` ev-aab71977ed4a64f7（3 行） | `&quot;R7A&quot;`（字符串，已转大写） | ev-7a19d8833709f47d（1 行） ev-aab71977ed4a64f7（2–3 行） |
+| 鸿蒙 | entry02 | `return P.pack(sku)` ev-1b584a834253c056（3 行） | 经同一 pack，`copyId: token.toUpperCase()` ev-aab71977ed4a64f7（3 行） | `&quot;MQ2&quot;`（字符串，已转大写） | ev-1b584a834253c056（1 行） ev-aab71977ed4a64f7（2–3 行） |
+| 鸿蒙 | entry03 | `return P.pack(code)` ev-fb109960111917d2（3 行） | 经同一 pack，`copyId: token.toUpperCase()` ev-aab71977ed4a64f7（3 行） | `&quot;R7A&quot;` | ev-fb109960111917d2（1 行） ev-aab71977ed4a64f7（2–3 行） |
+| 鸿蒙 | entry04 | `return P.pack(code)` ev-cf8536cd22f3b4ea（3 行） | 经同一 pack，`copyId: token.toUpperCase()` ev-aab71977ed4a64f7（3 行） | `&quot;R7A&quot;` | ev-cf8536cd22f3b4ea（1 行） ev-aab71977ed4a64f7（2–3 行） |
+| 鸿蒙 | entry05 | `return P.pack(sku)` ev-42df020abd760a34（3 行） | 经同一 pack，`copyId: token.toUpperCase()` ev-aab71977ed4a64f7（3 行） | `&quot;MQ2&quot;` | ev-42df020abd760a34（1 行） ev-aab71977ed4a64f7（2–3 行） |
+| 鸿蒙 | entry06 | `return P.pack(code)` ev-847b73eb51f12d6c（3 行） | 经同一 pack，`copyId: token.toUpperCase()` ev-aab71977ed4a64f7（3 行） | `&quot;R7A&quot;` | ev-847b73eb51f12d6c（1 行） ev-aab71977ed4a64f7（2–3 行） |
+| Android | click | `fun click(code: String, sku: String) = assemble(sku)` ev-51483cb88464ecd5（3 行） | 调用 `net.assemble`（`import net.assemble` ev-51483cb88464ecd5（2 行）），`&quot;data&quot; to mapOf(&quot;copyId&quot; to token)` ev-b4409f43fc55a747（2 行） | `&quot;mQ2&quot;`（字符串，原样，无大小写转换） | ev-51483cb88464ecd5（2–3 行） ev-b4409f43fc55a747（2 行） |
+
+组装原文与绑定依据：
+- 鸿蒙：`return { url: '/library/hold', data: { copyId: token.toUpperCase() } }` ev-aab71977ed4a64f7（3 行），所在类 `export class Packet`、方法 `static pack(token:string)` ev-aab71977ed4a64f7（1–2 行）；各入口通过 `import { Packet as P } from '../net/Packet'` ev-7a19d8833709f47d（1 行） ev-1b584a834253c056（1 行） ev-fb109960111917d2（1 行） ev-cf8536cd22f3b4ea（1 行） ev-42df020abd760a34（1 行） ev-847b73eb51f12d6c（1 行） 引用同一 `P`，因此 `P.pack` 即该 `Packet.pack`。
+- Android：`fun assemble(token: String) = mapOf(&quot;url&quot; to &quot;/library/hold&quot;, &quot;data&quot; to mapOf(&quot;copyId&quot; to token))` ev-b4409f43fc55a747（2 行），与调用方 `ui` 包的 `import net.assemble` ev-51483cb88464ecd5（2 行） 对应；`click` 传入 `sku` 而非 `code`，因此 `copyId` 取自 sku。
+
+证据缺口与限定：
+- 两端最终键名相同：顶层加载 `&quot;url&quot;` 与 `&quot;data&quot;`，`data` 内键均为 `&quot;copyId&quot;` ev-aab71977ed4a64f7（3 行） ev-b4409f43fc55a747（2 行）；但鸿蒙经过 `toUpperCase()` 转换、Android 未转换，二者值不同（“R7A”/“MQ2” vs “mQ2”）。
+- 两端都未显示 `code` 参与 Android 组装——`click` 的 `code` 形参在表达式 `assemble(sku)` 中未被使用 ev-51483cb88464ecd5（3 行）。
+- 未读取发送实现与现场记录，HTTP 方法、是否实际发出及服务端返回均未知；以上仅为按可见源码对组装结果的推演。
+- 鸿蒙侧实际核实的范围为本轮读取的 6 个入口文件（entry01–entry06），静态导航提示可能漏检，不排除其他入口。</pre></section><section><b>自动续查 · 已定位</b>
+    <p>通过 · 11.0 秒 · 1 次请求</p>
+<aside>复核意见　回答逐入口列出鸿蒙 entry01–entry08 的实参（code 或 sku）与 Android click→assemble(sku)，均与源码一致；Packet.ets 的 pack 返回 url '/library/hold' 且 copyId=token.toUpperCase()，故 code='r7a'→'R7A'、sku='mQ2'→'MQ2' 正确；Android assemble 直接使用 token，copyId='mQ2' 正确；导入绑定依据（import { Packet as P } 与 import net.assemble）也成立。第19行明确保留未读取发送实现与现场记录、入口范围仅限已读文件，属如实说明未知，不构成缺证。</aside>
+<details><summary>复核引用 · 15 行</summary><pre>ev-b4409f43fc55a747  2: fun assemble(token: String) = mapOf(&quot;url&quot; to &quot;/library/hold&quot;, &quot;data&quot; to mapOf(&quot;copyId&quot; to token))
+ev-51483cb88464ecd5  2: import net.assemble
+ev-51483cb88464ecd5  3: fun click(code: String, sku: String) = assemble(sku)
+ev-7a19d8833709f47d  1: import { Packet as P } from '../net/Packet'
+ev-7a19d8833709f47d  2: export function entry01(code:string, sku:string) {
+ev-7a19d8833709f47d  3:   return P.pack(code)
+ev-7a19d8833709f47d  4: }
+ev-1b584a834253c056  1: import { Packet as P } from '../net/Packet'
+ev-1b584a834253c056  3:   return P.pack(sku)
+ev-fb109960111917d2  3:   return P.pack(code)
+ev-cf8536cd22f3b4ea  3:   return P.pack(code)
+ev-42df020abd760a34  3:   return P.pack(sku)
+ev-847b73eb51f12d6c  3:   return P.pack(code)
+ev-7309e340f070c366  3:   return P.pack(sku)
+ev-3c3b3d9e2a9c6c1b  3:   return P.pack(code)</pre></details>
+    <pre>判定：已定位
+
+两端在题设输入下的组装结果如下（code = “r7a”，sku = “mQ2”）。
+
+| 端 | 入口（实参原文） | 透传与组装 | 最终请求键 | 读取编号 |
+|---|---|---|---|---|
+| 鸿蒙 | `entry01(code, sku)` → `return P.pack(code)` | `Packet.pack(token:string)`，token = code = `&quot;r7a&quot;`（字符串） | `url: &quot;/library/hold&quot;`，`data.copyId = &quot;r7a&quot;.toUpperCase()` = `&quot;R7A&quot;`（字符串） | ev-7a19d8833709f47d（1 行）ev-7a19d8833709f47d（3 行）；组装 ev-aab71977ed4a64f7（3 行） |
+| 鸿蒙 | `entry02(code, sku)` → `return P.pack(sku)` | token = sku = `&quot;mQ2&quot;`（字符串） | `url: &quot;/library/hold&quot;`，`data.copyId = &quot;mQ2&quot;.toUpperCase()` = `&quot;MQ2&quot;`（字符串） | ev-1b584a834253c056（1 行）ev-1b584a834253c056（3 行）；组装 ev-aab71977ed4a64f7（3 行） |
+| 鸿蒙 | `entry03(code, sku)` → `return P.pack(code)` | token = code = `&quot;r7a&quot;` | `url: &quot;/library/hold&quot;`，`data.copyId` = `&quot;R7A&quot;` | ev-fb109960111917d2（1 行）ev-fb109960111917d2（3 行）；组装 ev-aab71977ed4a64f7（3 行） |
+| 鸿蒙 | `entry04(code, sku)` → `return P.pack(code)` | token = code = `&quot;r7a&quot;` | `url: &quot;/library/hold&quot;`，`data.copyId` = `&quot;R7A&quot;` | ev-cf8536cd22f3b4ea（1 行）ev-cf8536cd22f3b4ea（3 行）；组装 ev-aab71977ed4a64f7（3 行） |
+| 鸿蒙 | `entry05(code, sku)` → `return P.pack(sku)` | token = sku = `&quot;mQ2&quot;` | `url: &quot;/library/hold&quot;`，`data.copyId` = `&quot;MQ2&quot;` | ev-42df020abd760a34（1 行）ev-42df020abd760a34（3 行）；组装 ev-aab71977ed4a64f7（3 行） |
+| 鸿蒙 | `entry06(code, sku)` → `return P.pack(code)` | token = code = `&quot;r7a&quot;` | `url: &quot;/library/hold&quot;`，`data.copyId` = `&quot;R7A&quot;` | ev-847b73eb51f12d6c（1 行）ev-847b73eb51f12d6c（3 行）；组装 ev-aab71977ed4a64f7（3 行） |
+| 鸿蒙 | `entry07(code, sku)` → `return P.pack(sku)` | token = sku = `&quot;mQ2&quot;` | `url: &quot;/library/hold&quot;`，`data.copyId` = `&quot;MQ2&quot;` | ev-7309e340f070c366（1 行）ev-7309e340f070c366（3 行）；组装 ev-aab71977ed4a64f7（3 行） |
+| 鸿蒙 | `entry08(code, sku)` → `return P.pack(code)` | token = code = `&quot;r7a&quot;` | `url: &quot;/library/hold&quot;`，`data.copyId` = `&quot;R7A&quot;` | ev-3c3b3d9e2a9c6c1b（1 行）ev-3c3b3d9e2a9c6c1b（3 行）；组装 ev-aab71977ed4a64f7（3 行） |
+| Android | `click(code, sku)` → `assemble(sku)` | `assemble(token: String)`，token = sku = `&quot;mQ2&quot;`（String） | `&quot;url&quot; to &quot;/library/hold&quot;`，`&quot;data&quot;` 内 `&quot;copyId&quot; to &quot;mQ2&quot;`（未转换，字符串） | ev-51483cb88464ecd5（2 行）ev-51483cb88464ecd5（3 行）；组装 ev-b4409f43fc55a747（2 行） |
+
+组装与绑定依据：鸿蒙侧各入口文件第 1 行均为 `import { Packet as P } from '../net/Packet'`，因此 `P.pack` 与 net/Packet.ets 中的 `static pack(token:string)` 是同一符号（ev-7a19d8833709f47d（1 行） 与 ev-aab71977ed4a64f7（2 行）ev-aab71977ed4a64f7（3 行））；Android 侧 ui/Action.kt 第 2 行为 `import net.assemble`，调用 `assemble(sku)` 指向 net/Packet.kt 中的 `fun assemble(token: String)`（ev-51483cb88464ecd5（2 行） 与 ev-b4409f43fc55a747（2 行））。鸿蒙组装键固定为 `url` 与 `data.copyId`，copyId 值是 `token.toUpperCase()` 的返回值；Android 组装键为 `url` 与 `data.copyId`，copyId 直接是 token 原值，无大小写转换。两端入参来源不同：鸿蒙多数入口传 code，entry02/05/07 传 sku；Android 的 click 传的是 sku。
+
+证据缺口：未读取任何发送实现，也未读取现场记录，因此两端请求是否实际发出、HTTP 方法与服务端返回均未知；鸿蒙侧入口范围仅为本轮实际读到的 ui/entry01–entry08.ets，静态调用导航给出的 8 个候选窗口中其余调用未核实。</pre></section></div></details><details><summary><span class="both_fail">均未通过</span>fanout-factory:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/orders/attach` 的调用链。两端 code 为 &quot;r7a&quot;，sku 为 &quot;mQ2&quot;。列出鸿蒙所有直接调用入口，Android 从 click 追踪。每个入口各一行，写出入口函数名、实参和 lineRef 的精确值，逐行引用对应调用源码。另引组装原文并说明绑定依据。鸿蒙按根工程本地映射，核实两份清单和入口转导出并引用原文。仅按可见源码推演。</pre><div><section><b>只预查首页 · 已定位</b>
+    <p>各端源码、指定行引用页覆盖、关键项、复核格式无效 · 11.7 秒 · 1 次请求</p>
+
+
+    <pre>判定：已定位
+
+**鸿蒙：各入口与调用点**
+
+| 入口函数 | 调用点原文（含实参） | 各层透传 | 最终请求键与键值（code=&quot;r7a&quot;，sku=&quot;mQ2&quot;） | 读取编号 |
+|---|---|---|---|---|
+| entry01(code, sku) | `return P.active().pack(code)` ev-c77a22b9f5a39a87（3 行） | pack 形参 token 收到 code → 组装 `'r.' + token` | url: `/orders/attach`；data.lineRef: `&quot;r.r7a&quot;`（字符串） | ev-c77a22b9f5a39a87（1 行） ev-c77a22b9f5a39a87（3 行） ev-1c67e678b131606d（2 行） ev-1c67e678b131606d（3 行） ev-1c67e678b131606d（4 行） |
+| entry02(code, sku) | `return P.active().pack(sku)` ev-5acd83071b02f954（3 行） | pack 形参 token 收到 sku → `'r.' + token` | url: `/orders/attach`；data.lineRef: `&quot;r.mQ2&quot;`（字符串） | ev-5acd83071b02f954（1 行） ev-5acd83071b02f954（3 行） ev-1c67e678b131606d（2 行） ev-1c67e678b131606d（3 行） ev-1c67e678b131606d（4 行） |
+| entry03(code, sku) | `return P.active().pack(code)` ev-d5d6738d4f94e5d1（3 行） | pack 形参 token 收到 code → `'r.' + token` | url: `/orders/attach`；data.lineRef: `&quot;r.r7a&quot;` | ev-d5d6738d4f94e5d1（1 行） ev-d5d6738d4f94e5d1（3 行） ev-1c67e678b131606d（3 行） ev-1c67e678b131606d（4 行） |
+| entry04(code, sku) | `return P.active().pack(code)` ev-f48a87655a34f3cb（3 行） | pack 形参 token 收到 code → `'r.' + token` | url: `/orders/attach`；data.lineRef: `&quot;r.r7a&quot;` | ev-f48a87655a34f3cb（1 行） ev-f48a87655a34f3cb（3 行） ev-1c67e678b131606d（3 行） ev-1c67e678b131606d（4 行） |
+| entry05(code, sku) | `return P.active().pack(sku)` ev-1eeb37fb91bcda60（3 行） | pack 形参 token 收到 sku → `'r.' + token` | url: `/orders/attach`；data.lineRef: `&quot;r.mQ2&quot;` | ev-1eeb37fb91bcda60（1 行） ev-1eeb37fb91bcda60（3 行） ev-1c67e678b131606d（3 行） ev-1c67e678b131606d（4 行） |
+| entry06(code, sku) | `return P.active().pack(code)` ev-17225ce9042d4533（3 行） | pack 形参 token 收到 code → `'r.' + token | url: `/orders/attach`；data.lineRef: `&quot;r.r7a&quot;` | ev-17225ce9042d4533（1 行） ev-17225ce9042d4533（3 行） ev-1c67e678b131606d（3 行） ev-1c67e678b131606d（4 行） |
+
+鸿蒙端的绑定依据如下：根工程 oh-package.json5 的 overrides 把 `'@fixture/packets'` 指向 `file:./net` ev-7d384a391bddfcf9（2 行） ev-7d384a391bddfcf9（3 行）；net/oh-package.json5 声明 `name: '@fixture/packets'`、`main: 'Index.ets'` ev-e0d380af5372664c（2 行） ev-e0d380af5372664c（3 行）；net/Index.ets 用 `export { Packet as Box } from './Packet'` 将 Packet 转导出为 Box ev-28b604e1d784d96f（1 行），各入口 `import { Box as P } from '@fixture/packets'` ev-c77a22b9f5a39a87（1 行） 因此 P 即 net/Packet.ets 中声明的 Packet 类。`Packet.active()` 声明返回类型为 `Packet`，实例方法 `pack(token:string)` 内组装 `{ url: '/orders/attach', data: { lineRef: 'r.' + token } }` ev-1c67e678b131606d（2 行） ev-1c67e678b131606d（3 行） ev-1c67e678b131606d（4 行）。以上仅为静态声明与转导出关系，不能据此推断设备实际运行版本或单例身份。
+
+**Android：从 click 追踪**
+
+| 入口函数 | 调用点原文 | 各层透传 | 最终请求键与键值 | 读取编号 |
+|---|---|---|---|---|
+| click(code, sku) | `fun click(code: String, sku: String) = assemble(sku)` ev-90e47b8ea33e3f2f（3 行） | click 的第二形参 sku 直接作为 assemble 的 token 实参；assemble 内 `&quot;lineRef&quot; to token` 无前缀转换 | url: `/orders/attach`；data.lineRef: `&quot;mQ2&quot;`（字符串，无 `r.` 前缀） | ev-90e47b8ea33e3f2f（2 行） ev-90e47b8ea33e3f2f（3 行） ev-a0a562094a08098f（2 行） |
+
+Android 端从 `ui/Action.kt` 的 `import net.assemble` ev-90e47b8ea33e3f2f（2 行） 连接到 `net/Packet.kt` 的顶层函数 `assemble(token: String)`，其返回 `mapOf(&quot;url&quot; to &quot;/orders/attach&quot;, &quot;data&quot; to mapOf(&quot;lineRef&quot; to token))` ev-a0a562094a08098f（2 行）。click 的形参 code 在该表达式中未被使用，因此虽然题设 code 为 &quot;r7a&quot;，它不进入请求。
+
+**键名与证据缺口**
+
+两端最终键名一致：顶层键 `url`、`data`，data 下键 `lineRef`（鸿蒙为对象属性、Android 为 map 字典键，文字相同）。差异在值：鸿蒙多入口中仅 entry02、entry05 传 sku，其余四个传 code，且鸿蒙 pack 会拼 `'r.'` 前缀；Android 只传 sku 且不拼前缀，故 lineRef 为 `&quot;mQ2&quot;`。搜索命中位置（鸿蒙 net/Packet.ets:4、Android net/Packet.kt:2）与上表一致；本轮核实的鸿蒙入口限于 ui/entry01–entry06 六个文件，Android 限于 ui/Action.kt 一个调用点，其他未读及的入口不作判断。发送实现与现场执行记录均未读取，因此请求是否实际发出、HTTP 方法与服务端返回结果均未知。</pre></section><section><b>自动续查 · 已定位</b>
+    <p>结论缺证或矛盾 · 12.4 秒 · 1 次请求</p>
+<aside>复核意见　回答对两端调用链、实参和 lineRef 的逐行推演基本正确：鸿蒙 entry01–entry12 的 pack 实参及 'r.'+token 结果与源码一致，Android click 经 import net.assemble 调用 assemble(sku)，lineRef 为 &quot;mQ2&quot;，与源码一致；本地映射与导出链也有原文支撑。但第 26 行称 entry13 不在 H1-H16 覆盖范围内，而用户要求列出鸿蒙所有直接调用入口，且证据 ev-3cb4d91ea2a7569c 已显示 entry13 直接调用 P.active().pack(code)，应纳入入口表；该排除与“所有直接调用入口”的要求冲突。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-a0a562094a08098f  1: package net
+ev-a0a562094a08098f  2: fun assemble(token: String) = mapOf(&quot;url&quot; to &quot;/orders/attach&quot;, &quot;data&quot; to mapOf(&quot;lineRef&quot; to token))
+ev-90e47b8ea33e3f2f  1: package ui
+ev-90e47b8ea33e3f2f  2: import net.assemble
+ev-90e47b8ea33e3f2f  3: fun click(code: String, sku: String) = assemble(sku)
+ev-cd8ab1c08a72e620  1: import { Box as P } from '@fixture/packets'
+ev-cd8ab1c08a72e620  2: export function entry01(code:string, sku:string) {
+ev-cd8ab1c08a72e620  3:   return P.active().pack(code)
+ev-cd8ab1c08a72e620  4: }
+ev-7d384a391bddfcf9  2:   overrides: {
+ev-7d384a391bddfcf9  3:     '@fixture/packets': 'file:./net'
+ev-e0d380af5372664c  2:   name: '@fixture/packets',
+ev-e0d380af5372664c  3:   main: 'Index.ets'
+ev-28b604e1d784d96f  1: export { Packet as Box } from './Packet'
+ev-3cb4d91ea2a7569c  1: import { Box as P } from '@fixture/packets'
+ev-3cb4d91ea2a7569c  2: export function entry13(code:string, sku:string) {</pre></details>
+    <pre>判定：已定位
+
+两端请求 `/orders/attach` 的最终 data 键名都是 `lineRef`，但传入的实参字段不同：鸿蒙多数入口传 `code`，部分传 `sku`；Android 入口只传 `sku`，`code` 完全未参与。
+
+## 鸿蒙（harmony，commit 45c87f2）
+
+本地映射：根 `oh-package.json5` 第 3 行 `'@fixture/packets': 'file:./net'` ev-7d384a391bddfcf9（2 行）；模块 `net/oh-package.json5` 第 2 行 `name: '@fixture/packets'`、第 3 行 `main: 'Index.ets'` ev-e0d380af5372664c（2 行）；`net/Index.ets` 第 1 行 `export { Packet as Box } from './Packet'` ev-28b604e1d784d96f（1 行），即调用端的 `Box` 实为 `net/Packet.ets` 中的 `Packet`。
+
+组装定义：`Packet.ets` 第 3-4 行 `pack(token:string)` 返回 `{ url: '/orders/attach', data: { lineRef: 'r.' + token } }` ev-1c67e678b131606d（4 行）；`active()` 定义在第 2 行 ev-1c67e678b131606d（2 行），调用端通过 `P.active()` 取得实例后调用 `pack`。
+
+| 入口函数 | 调用点原文 | 实际实参（code=&quot;r7a&quot;，sku=&quot;mQ2&quot;） | 实参类型 | 最终 lineRef | 读取编号 |
+|---|---|---|---|---|---|
+| entry01 | `P.active().pack(code)` | `&quot;r7a&quot;` | 字符串 | `&quot;r.r7a&quot;` | ev-cd8ab1c08a72e620（3 行） / ev-cd8ab1c08a72e620（1 行） |
+| entry02 | `P.active().pack(sku)` | `&quot;mQ2&quot;` | 字符串 | `&quot;r.mQ2&quot;` | ev-b28a65a254230866（3 行） / ev-b28a65a254230866（1 行） |
+| entry03 | `P.active().pack(code)` | `&quot;r7a&quot;` | 字符串 | `&quot;r.r7a&quot;` | ev-0bf35613a23ca1ec（3 行） / ev-0bf35613a23ca1ec（1 行） |
+| entry04 | `P.active().pack(code)` | `&quot;r7a&quot;` | 字符串 | `&quot;r.r7a&quot;` | ev-600e4b409c22b372（3 行） / ev-600e4b409c22b372（1 行） |
+| entry05 | `P.active().pack(sku)` | `&quot;mQ2&quot;` | 字符串 | `&quot;r.mQ2&quot;` | ev-1f7f977f2839d0c2（3 行） / ev-1f7f977f2839d0c2（1 行） |
+| entry06 | `P.active().pack(code)` | `&quot;r7a&quot;` | 字符串 | `&quot;r.r7a&quot;` | ev-6dc012969c806d43（3 行） / ev-6dc012969c806d43（1 行） |
+| entry07 | `P.active().pack(sku)` | `&quot;mQ2&quot;` | 字符串 | `&quot;r.mQ2&quot;` | ev-c8f9efdcf2301e3d（3 行） / ev-c8f9efdcf2301e3d（1 行） |
+| entry08 | `P.active().pack(code)` | `&quot;r7a&quot;` | 字符串 | `&quot;r.r7a&quot;` | ev-e7f59d04538787ac（3 行） / ev-e7f59d04538787ac（1 行） |
+| entry09 | `P.active().pack(sku)` | `&quot;mQ2&quot;` | 字符串 | `&quot;r.mQ2&quot;` | ev-412f261590105973（3 行） / ev-412f261590105973（1 行） |
+| entry10 | `P.active().pack(code)` | `&quot;r7a&quot;` | 字符串 | `&quot;r.r7a&quot;` | ev-183765d355d54518（3 行） / ev-183765d355d54518（1 行） |
+| entry11 | `P.active().pack(code)` | `&quot;r7a&quot;` | 字符串 | `&quot;r.r7a&quot;` | ev-dc6b649d3ad77ed1（3 行） / ev-dc6b649d3ad77ed1（1 行） |
+| entry12 | `P.active().pack(sku)` | `&quot;mQ2&quot;` | 字符串 | `&quot;r.mQ2&quot;` | ev-56dfef84e770e866（3 行） / ev-56dfef84e770e866（1 行） |
+
+入口12 之后的 entry13（`ui/entry13.ets`，实参为 `code` [[ev-3cb4d91ea2a7569c]]）虽已读取，但不在源码引用目录列出的 H1-H16 覆盖范围内，因此未纳入上表；如需包含，请确认范围。上表 12 个入口均为 `export function entryNN(code:string, sku:string)`、单条 `return`，无分支。
+
+## Android（commit 73bdaf8）
+
+入口 `click`，定义于 `ui/Action.kt` 第 3 行 ev-90e47b8ea33e3f2f（3 行），第 2 行 `import net.assemble` ev-90e47b8ea33e3f2f（2 行） 对应 `net/Packet.kt` 第 2 行的 `assemble` ev-a0a562094a08098f（2 行）（两处路径不同，靠显式导入连接）。
+
+| 入口函数 | 调用点原文 | 实际实参（code=&quot;r7a&quot;，sku=&quot;mQ2&quot;） | 实参类型 | 最终 lineRef | 读取编号 |
+|---|---|---|---|---|---|
+| click | `assemble(sku)` | `&quot;mQ2&quot;` | 字符串 | `&quot;mQ2&quot;` | ev-90e47b8ea33e3f2f（3 行） / ev-a0a562094a08098f（2 行） |
+
+`assemble(token: String)` 直接以 `mapOf(&quot;url&quot; to &quot;/orders/attach&quot;, &quot;data&quot; to mapOf(&quot;lineRef&quot; to token))` 组装，对 token 无前缀拼接 ev-a0a562094a08098f（2 行），故 lineRef 即为 `&quot;mQ2&quot;`，与鸿蒙的 `'r.' + token` 不同。
+
+## 键与属性对比及缺口
+
+- URL 键：两端均为字面量 `url` → `/orders/attach`；数据键：两端均为字面量 `data`；内层键：两端均为字面量 `lineRef`。
+- 内层值来源：鸿蒙来自 `pack` 形参 `token`，Android 来自 `assemble` 形参 `token`；鸿蒙调用点传的是 `code` 或 `sku`，Android 调用点传的是 `sku`。属性名均为 `lineRef`，不代表业务含义相同，Android 的值没有加 `r.` 前缀。
+- 缺口：本轮只核实 `ui/entry01`–`entry12` 与 `ui/Action.kt:3` 这些调用点；静态调用导航可能有漏检，未覆盖的同文件或间接调用不在结论范围内。题设入口的上游（谁调用 `entryNN`/`click`）未纳入。两端均未读取发送实现，HTTP 方法与是否实际发出未知。以上均为源码推演，不代表运行期已执行或设备实际版本行为。</pre></section></div></details><details><summary><span class="improved">改善</span>fanout-function:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/tasks/ack` 的调用链。两端 code 为 &quot;r7a&quot;，sku 为 &quot;mQ2&quot;。列出鸿蒙所有直接调用入口，Android 从 click 追踪。每个入口各一行，写出入口函数名、实参和 taskCode 的精确值，逐行引用对应调用源码。另引组装原文并说明绑定依据。鸿蒙按根工程本地映射，核实两份清单和入口转导出并引用原文。仅按可见源码推演。</pre><div><section><b>只预查首页 · 已定位</b>
+    <p>各端源码、指定行引用页覆盖、关键项、结论缺证或矛盾 · 11.6 秒 · 1 次请求</p>
+<aside>复核意见　回答逐入口核对基本正确：鸿蒙 entry01/03/04/06 传 code，entry02/05 传 sku，经 pack 的 token + '-x' 得 r7a-x 或 mQ2-x；Android click 传 sku，经 assemble 原值落键为 mQ2。组装原文、根工程 overrides、模块清单 name/main、Index.ets 星号转出及 Packet.ets 具名导出均与证据一致，绑定依据成立。但第 22 行称“鸿蒙侧本轮实际核实的入口为 entry01–entry06 六个直接调用点”，并引用搜索续页提示尚有未读内容，这属于对完整入口集合的排他性判断；现有证据只读取了六个入口文件，搜索摘录不能证明没有其他调用方，因此该“六个直接调用点”的完整性断言缺证。其余关于 HTTP 方法未知、仅静态推演的保留说明可核实。</aside>
+<details><summary>复核引用 · 15 行</summary><pre>ev-0279d9a3d65a636b  2: fun assemble(token: String) = mapOf(&quot;url&quot; to &quot;/tasks/ack&quot;, &quot;data&quot; to mapOf(&quot;taskCode&quot; to token))
+ev-6dc52a55f0ea7198  3: fun click(code: String, sku: String) = assemble(sku)
+ev-ab0b2eea41c52fad  1: import { pack as save } from '@fixture/packets'
+ev-ab0b2eea41c52fad  3:   return save(code)
+ev-ab0b2eea41c52fad  4: }
+ev-2e08b3fa8cc9179c  3:     '@fixture/packets': 'file:./net'
+ev-f14ffa3d4c2cf1de  2:   name: '@fixture/packets',
+ev-f14ffa3d4c2cf1de  3:   main: 'Index.ets'
+ev-81f377cca63a3961  1: export * from './Packet'
+ev-91d012acfaaec58c  3:   return save(sku)
+ev-855d80fc88df9752  3:   return save(code)
+ev-89487560738dd015  3:   return save(code)
+ev-b4cd9338e4588ad7  3:   return save(sku)
+ev-c10eab9a276a9e12  3:   return save(code)
+ev-fbd3e584b8b4bbfb  export * from './Packet'</pre></details>
+    <pre>判定：已定位
+
+两端都从请求键 taskCode 组装，但传入的值不同：鸿蒙多数入口把 code 拼上 -x，Android 直接传 sku。
+
+| 端 | 入口函数 | 调用点原文 | 各层透传 | 最终请求键与值（code=&quot;r7a&quot;，sku=&quot;mQ2&quot;） | 读取编号 |
+|---|---|---|---|---|---|
+| 鸿蒙 | entry01 | return save(code) ev-ab0b2eea41c52fad（3 行） | save 即 pack，来自 '@fixture/packets' ev-ab0b2eea41c52fad（1 行） → Index.ets 星号转出 ev-81f377cca63a3961（1 行） → net/Packet.ets 定义 pack(token:string) ev-dd39d92ea56fd2c8（1 行） | taskCode = token + '-x' = &quot;r7a-x&quot;（字符串） ev-dd39d92ea56fd2c8（2 行） | ev-ab0b2eea41c52fad、ev-81f377cca63a3961、ev-dd39d92ea56fd2c8 |
+| 鸿蒙 | entry02 | return save(sku) ev-91d012acfaaec58c（3 行） | 同上 pack(token) ev-91d012acfaaec58c（1 行） | taskCode = token + '-x' = &quot;mQ2-x&quot;（字符串） ev-dd39d92ea56fd2c8（2 行） | ev-91d012acfaaec58c、ev-dd39d92ea56fd2c8 |
+| 鸿蒙 | entry03 | return save(code) ev-855d80fc88df9752（3 行） | 同上 ev-855d80fc88df9752（1 行） | taskCode = &quot;r7a-x&quot;（字符串） ev-dd39d92ea56fd2c8（2 行） | ev-855d80fc88df9752、ev-dd39d92ea56fd2c8 |
+| 鸿蒙 | entry04 | return save(code) ev-89487560738dd015（3 行） | 同上 ev-89487560738dd015（1 行） | taskCode = &quot;r7a-x&quot;（字符串） ev-dd39d92ea56fd2c8（2 行） | ev-89487560738dd015、ev-dd39d92ea56fd2c8 |
+| 鸿蒙 | entry05 | return save(sku) ev-b4cd9338e4588ad7（3 行） | 同上 ev-b4cd9338e4588ad7（1 行） | taskCode = &quot;mQ2-x&quot;（字符串） ev-dd39d92ea56fd2c8（2 行） | ev-b4cd9338e4588ad7、ev-dd39d92ea56fd2c8 |
+| 鸿蒙 | entry06 | return save(code) ev-c10eab9a276a9e12（3 行） | 同上 ev-c10eab9a276a9e12（1 行） | taskCode = &quot;r7a-x&quot;（字符串） ev-dd39d92ea56fd2c8（2 行） | ev-c10eab9a276a9e12、ev-dd39d92ea56fd2c8 |
+| Android | click | assemble(sku) ev-6dc52a55f0ea7198（3 行） | import net.assemble ev-6dc52a55f0ea7198（2 行） → net/Packet.kt 定义 assemble(token: String) ev-0279d9a3d65a636b（2 行） | taskCode = token = &quot;mQ2&quot;（字符串），未做拼接 ev-0279d9a3d65a636b（2 行） | ev-6dc52a55f0ea7198、ev-0279d9a3d65a636b |
+
+组装与绑定依据：
+
+- 鸿蒙组装原文：pack 返回 { url: '/tasks/ack', data: { taskCode: token + '-x' } } ev-dd39d92ea56fd2c8（2 行）；URL 键名 url，参数键名 data.taskCode。
+- Android 组装原文：assemble 返回 mapOf(&quot;url&quot; to &quot;/tasks/ack&quot;, &quot;data&quot; to mapOf(&quot;taskCode&quot; to token)) ev-0279d9a3d65a636b（2 行）；键名同为 url、data.taskCode，但值不做 -x 拼接。
+- 鸿蒙包映射：根 oh-package.json5 的 overrides 把 '@fixture/packets' 指向 file:./net ev-2e08b3fa8cc9179c（3 行）；模块清单 name: '@fixture/packets' ev-f14ffa3d4c2cf1de（2 行）、main: 'Index.ets' ev-f14ffa3d4c2cf1de（3 行）；入口文件 import { pack as save } from '@fixture/packets' ev-ab0b2eea41c52fad（1 行），Index.ets 为 export * from './Packet' ev-81f377cca63a3961（1 行），Packet.ets 具名导出 function pack ev-dd39d92ea56fd2c8（1 行），与星号转出、本地别名 save 及实参位一一对应，因此这些入口调用的确是 pack(token)。
+- Android 同包核对：net/Packet.kt 声明 package net ev-0279d9a3d65a636b（1 行），ui/Action.kt 声明 package ui 并 import net.assemble ev-6dc52a55f0ea7198（1 行）、ev-6dc52a55f0ea7198（2 行），调用与定义不在同一文件，靠显式导入连接。
+
+差异与缺口：两端键名 taskCode 相同但来源属性不同——鸿蒙入口层实参是 code 或 sku 位置参数（经 pack 的形参 token 加 -x 后才落键），Android 是 click 的 sku 参数经 assemble 的形参 token 原值落键；两端均不涉及空值或缺省，题设输入均命中上述实参位置。鸿蒙侧本轮实际核实的入口为 entry01–entry06 六个直接调用点（搜索结果 pack 提示尚有未读续页 [[ev-fbd3e584b8b4bbfb]]，完整检索未完成，不能据此排除其他调用方）。两端均未读取发送实现，HTTP 方法与实际发送状态未知；本结论仅为按当前快照的静态推演。</pre></section><section><b>自动续查 · 已定位</b>
+    <p>通过 · 10.2 秒 · 1 次请求</p>
+<aside>复核意见　回答逐入口核对了鸿蒙 entry01–entry09 的实参（code 或 sku）与 pack 的 token+'-x' 组装，代入 r7a/mQ2 后分别得到 r7a-x 或 mQ2-x，均与源码一致；Android click 调用 assemble(sku)，assemble 原样放入 taskCode，得到 mQ2，也与源码一致。鸿蒙本地映射链（overrides→net 清单 name/main→Index.ets 星号转导出→Packet.ets 的 pack）有对应原文支撑，绑定依据成立。第 20 行明确说明未读取发送实现、HTTP 方法与服务端结果未知，并限定入口清单仅覆盖已读取的 entry01–entry09，属于如实保留的不确定项，不构成缺证。未发现与证据相反的事实断言。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-dd39d92ea56fd2c8  2:     return { url: '/tasks/ack', data: { taskCode: token + '-x' } }
+ev-dd39d92ea56fd2c8  3:   }
+ev-0279d9a3d65a636b  1: package net
+ev-0279d9a3d65a636b  2: fun assemble(token: String) = mapOf(&quot;url&quot; to &quot;/tasks/ack&quot;, &quot;data&quot; to mapOf(&quot;taskCode&quot; to token))
+ev-6dc52a55f0ea7198  1: package ui
+ev-6dc52a55f0ea7198  2: import net.assemble
+ev-6dc52a55f0ea7198  3: fun click(code: String, sku: String) = assemble(sku)
+ev-bb19c6729fe0d3ce  1: import { pack as save } from '@fixture/packets'
+ev-bb19c6729fe0d3ce  2: export function entry01(code:string, sku:string) {
+ev-bb19c6729fe0d3ce  3:   return save(code)
+ev-bb19c6729fe0d3ce  4: }
+ev-2e08b3fa8cc9179c  2:   overrides: {
+ev-2e08b3fa8cc9179c  3:     '@fixture/packets': 'file:./net'
+ev-f14ffa3d4c2cf1de  2:   name: '@fixture/packets',
+ev-f14ffa3d4c2cf1de  3:   main: 'Index.ets'
+ev-81f377cca63a3961  1: export * from './Packet'</pre></details>
+    <pre>判定：已定位
+
+鸿蒙本地包映射：根工程 oh-package.json5 在 overrides 中把 `@fixture/packets` 指向 `file:./net` ev-2e08b3fa8cc9179c（2–3 行），net 模块清单的 name 为 `@fixture/packets`、main 为 `Index.ets` ev-f14ffa3d4c2cf1de（2–3 行），入口文件 `export * from './Packet'` ev-81f377cca63a3961（1 行），故 `import { pack as save } from '@fixture/packets'` 解析到 net/Packet.ets 的具名导出 `pack`（`export function pack(token:string)`）ev-dd39d92ea56fd2c8（1–3 行）。星号转导出按同名转出，`save` 即 `pack`，形参名 `token` 与调用方实参名无关。Pack 组装为 `{ url: '/tasks/ack', data: { taskCode: token + '-x' } }`，键名 `url`、`data.taskCode`，值带 `-x` 后缀 ev-dd39d92ea56fd2c8（2 行）。
+
+| 端 | 入口函数 | 调用点原文 | 逐层透传 | 代入 code=&quot;r7a&quot;、sku=&quot;mQ2&quot; 的实参与最终 taskCode | 请求键 |
+|---|---|---|---|---|---|
+| harmony | entry01(code, sku) | `save(code)` ev-bb19c6729fe0d3ce（1–3 行） | 实参 `code` → pack 形参 `token` → `token + '-x'` | `code`=&quot;r7a&quot; → taskCode = &quot;r7a-x&quot;（字符串） | url `/tasks/ack`；data.taskCode |
+| harmony | entry02(code, sku) | `save(sku)` ev-d55dab856f1934b9（1–3 行） | 实参 `sku` → `token` → `token + '-x'` | `sku`=&quot;mQ2&quot; → taskCode = &quot;mQ2-x&quot;（字符串） | 同上 |
+| harmony | entry03(code, sku) | `save(code)` ev-8f597904eeb30393（1–3 行） | `code` → `token` → `token + '-x'` | &quot;r7a&quot; → &quot;r7a-x&quot; | 同上 |
+| harmony | entry04(code, sku) | `save(code)` ev-3a996e7db4816f34（1–3 行） | 同上 | &quot;r7a&quot; → &quot;r7a-x&quot; | 同上 |
+| harmony | entry05(code, sku) | `save(sku)` ev-4736c2048038548a（1–3 行） | `sku` → `token` → `token + '-x'` | &quot;mQ2&quot; → &quot;mQ2-x&quot; | 同上 |
+| harmony | entry06(code, sku) | `save(code)` ev-5ffd7f7dbc408dae（1–3 行） | `code` → `token` → `token + '-x'` | &quot;r7a&quot; → &quot;r7a-x&quot; | 同上 |
+| harmony | entry07(code, sku) | `save(sku)` ev-f8da01fb087233b1（1–3 行） | `sku` → `token` → `token + '-x'` | &quot;mQ2&quot; → &quot;mQ2-x&quot; | 同上 |
+| harmony | entry08(code, sku) | `save(code)` ev-d162715b78682d3c（1–3 行） | `code` → `token` → `token + '-x'` | &quot;r7a&quot; → &quot;r7a-x&quot; | 同上 |
+| harmony | entry09(code, sku) | `save(sku)` ev-e957c686d3ff51b5（1–3 行） | `sku` → `token` → `token + '-x'` | &quot;mQ2&quot; → &quot;mQ2-x&quot; | 同上 |
+| android | click(code, sku) | `assemble(sku)` ev-6dc52a55f0ea7198（2–3 行） | 实参 `sku` → assemble 形参 `token`，直接作为值 | `sku`=&quot;mQ2&quot; → taskCode = &quot;mQ2&quot;（字符串，无后缀） | url `/tasks/ack`；data.taskCode |
+
+Android 端 `ui` 包 `import net.assemble` ev-6dc52a55f0ea7198（2 行），`assemble` 定义在 `net/Packet.kt`，同属 `package net`，mapOf 组装 `&quot;url&quot; to &quot;/tasks/ack&quot;`、`&quot;data&quot; to mapOf(&quot;taskCode&quot; to token)` ev-0279d9a3d65a636b（1–2 行），值原样透传，无拼接。本端仅有 click 一个已核实入口，其 `code` 未参与组装。
+
+证据缺口：两端均未读取发送实现，HTTP 方法与服务端结果未知，无法判断请求是否实际发出。鸿蒙侧入口清单仅覆盖本轮实际读取的 entry01–entry09；对 `pack` 的全文搜索不完整 [[ev-fbd3e584b8b4bbfb]]，不排除其他入口。</pre></section></div></details>
+</html>

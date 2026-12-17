@@ -62,6 +62,7 @@ def _setup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     # Intentionally inside the workspace: the cache must not index itself.
     monkeypatch.setenv("HARMONY_AGENT_CODE_INDEX_CACHE", str(workspace / "cache"))
     monkeypatch.setenv("HARMONY_AGENT_CODE_INDEX_MODE", "fast")
+    monkeypatch.setenv("HARMONY_AGENT_CODE_INDEX_TRANSPORT", "cli")
     monkeypatch.setenv("DEEPSEEK_API_KEY", "test-only-private-key")
     return workspace, calls, control
 
@@ -248,3 +249,226 @@ def test_source_inspector_supports_three_client_platforms(tmp_path: Path) -> Non
     assert set(inspector.list_project_files()) == set(paths)
     for relative in paths:
         assert inspector.read_project_file(relative).content
+
+
+@pytest.mark.asyncio
+async def test_trace_locations_require_exact_qualified_names_and_allowed_files(tmp_path: Path):
+    (tmp_path / 'Caller.ets').write_text('function caller() {}')
+    backend = CodeIndexBackend(ProjectInspector(tmp_path))
+    backend.project_name = 'snap'
+    queried = []
+
+    async def search(tool, arguments):
+        queried.append((tool, arguments))
+        return {'cols': ['qn', 'file', 'lines'], 'rows': [
+            ['snap.other', 'Caller.ets', '1-1'],
+            [arguments['query'], 'Caller.ets', '1-1'],
+        ]}
+
+    backend._run_tool = search
+    trace = {'callers': {'cols': ['name', 'hop', 'strategy', 'confidence'], 'groups': [
+        {'qn_prefix': 'snap.ui', 'rows': [['caller', 1, 'heuristic', 0.75]]},
+        {'qn_prefix': 'another', 'rows': [['caller', 1, 'heuristic', 0.75]]},
+    ]}}
+    result = await backend._locate_callers(trace)
+    assert len(queried) == 1
+    assert result['locations'] == [{
+        'qualified_name': 'snap.ui.caller', 'path': 'Caller.ets',
+        'start_line': 1, 'end_line': 1, 'name': 'caller', 'hop': 1,
+        'strategy': 'heuristic', 'confidence': 0.75,
+    }]
+    assert result['location_lookups'] == 1
+    assert result['locations_unresolved'] is False
+
+
+@pytest.mark.asyncio
+async def test_trace_locations_fail_explicitly_and_bound_engine_work(tmp_path: Path):
+    backend = CodeIndexBackend(ProjectInspector(tmp_path))
+    backend.project_name = 'snap'
+    trace = {'callers': {'cols': ['name', 'hop'], 'groups': [
+        {'qn_prefix': 'snap.ui', 'rows': [[f'caller{i}', 1] for i in range(12)]},
+    ]}}
+    calls = []
+
+    async def failure(tool, arguments):
+        calls.append(arguments)
+        raise CodeIndexUnavailable('missing')
+
+    backend._run_tool = failure
+    result = await backend._locate_callers(trace)
+    assert len(calls) == 6
+    assert result['locations'] == []
+    assert result['locations_unresolved'] is True
+    assert result['locations_limited'] is True
+    assert result['callers'] == trace['callers']
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('path,lines', [('../escape.ets', '1-1'), ('Caller.ets', '4-2'),
+                                       ('Caller.ets', '0-1'), ('Caller.ets', 'bad')])
+async def test_invalid_graph_locations_never_become_read_hints(tmp_path: Path, path, lines):
+    (tmp_path / 'Caller.ets').write_text('function caller() {}')
+    backend = CodeIndexBackend(ProjectInspector(tmp_path))
+    backend.project_name = 'snap'
+
+    async def search(tool, arguments):
+        return {'cols': ['qn', 'file', 'lines'],
+                'rows': [[arguments['query'], path, lines]]}
+
+    backend._run_tool = search
+    result = await backend._locate_callers({'callers': {'cols': ['name'], 'groups': [
+        {'qn_prefix': 'snap', 'rows': [['caller']]},
+    ]}})
+    assert result['locations'] == []
+    assert result['locations_unresolved'] is True
+
+
+@pytest.mark.asyncio
+async def test_import_supplement_requires_exact_outline_preserves_native_and_rejects_stale(
+    tmp_path, monkeypatch,
+):
+    workspace, _, _ = _setup(tmp_path, monkeypatch)
+    (workspace / 'Queue.ts').write_text('export function enqueue(key: string) { return key; }')
+    (workspace / 'Call.ts').write_text("import {enqueue as sendJob} from './Queue';\n"
+                                     'export function confirm() { return sendJob("x"); }')
+    backend = CodeIndexBackend(ProjectInspector(workspace))
+    mutate = False
+
+    async def run_tool(tool, args):
+        if tool == 'index_repository':
+            return {'status': 'indexed'}
+        if tool == 'get_file_outline':
+            return {'file_path': args['file_path'], 'cols': ['name', 'label', 'lines', 'qn'],
+                    'rows': [['enqueue', 'Function', '1-1',
+                              backend.project_name + '.Queue.enqueue']]}
+        assert tool == 'trace_path'
+        if mutate:
+            (workspace / 'Call.ts').write_text('export function changed() {}')
+        return {'callers_total': 0, 'callers': {'groups': []}}
+
+    monkeypatch.setattr(backend, '_run_tool', run_tool)
+    try:
+        first = await backend.trace('enqueue')
+        assert 'import_navigation' not in first['navigation']
+        await backend.file_outline('Queue.ts')
+        exact = backend.project_name + '.Queue.enqueue'
+        simple = await backend.trace('enqueue')
+        assert 'import_navigation' not in simple['navigation']
+        outbound = await backend.trace(exact, direction='outbound')
+        assert 'import_navigation' not in outbound['navigation']
+        result = await backend.trace(exact, depth=2)
+        native = result['navigation']
+        assert native['callers_total'] == 0 and native['locations'] == []
+        supplement = native['import_navigation']
+        assert supplement['target'] == exact
+        assert [r['path'] for r in supplement['locations']] == ['Call.ts']
+        assert 'not observed evidence' in result['evidence_boundary']
+        # A qualified name seen in multiple outlines has no unambiguous origin.
+        await backend.file_outline('Call.ts')
+        ambiguous = await backend.trace(exact)
+        assert 'import_navigation' not in ambiguous['navigation']
+        backend._outline_files.pop('Call.ts')
+        mutate = True
+        with pytest.raises(CodeIndexUnavailable, match='code_index_stale'):
+            await backend.trace(exact)
+    finally:
+        await backend.aclose()
+
+
+@pytest.mark.asyncio
+async def test_supplement_timeout_preserves_resolved_native_locations(tmp_path, monkeypatch):
+    workspace, _, _ = _setup(tmp_path, monkeypatch)
+    backend = CodeIndexBackend(ProjectInspector(workspace))
+    location = {"path": "Caller.ts", "start_line": 2, "end_line": 4}
+
+    async def native(result):
+        return {**result, "locations": [location]}
+
+    async def timeout(*args):
+        raise TimeoutError
+
+    monkeypatch.setattr(backend, "_locate_callers", native)
+    monkeypatch.setattr(backend, "_import_navigation", timeout)
+    try:
+        result = (await backend.trace("enqueue"))["navigation"]
+        assert result["locations"] == [location]
+        assert result["import_navigation_error"] == "code_index_import_timeout"
+        monkeypatch.setattr(backend, "_locate_callers", timeout)
+        result = (await backend.trace("enqueue"))["navigation"]
+        assert result["locations"] == []
+        assert result["location_error"] == "code_index_location_timeout"
+    finally:
+        await backend.aclose()
+
+
+@pytest.mark.asyncio
+async def test_large_outline_keeps_callables_and_exact_method_scope(tmp_path, monkeypatch):
+    pytest.importorskip("tree_sitter_arkts")
+    workspace, _, _ = _setup(tmp_path, monkeypatch)
+    (workspace / "Entry.ets").write_text(
+        "@Component\nstruct Entry {\n  save() {}\n"
+        "  build() { Button('Go').onClick(() => this.save()) }\n}"
+    )
+    backend = CodeIndexBackend(ProjectInspector(workspace))
+    duplicate = False
+
+    async def run_tool(tool, args):
+        if tool == "index_repository":
+            return {"status": "indexed"}
+        if tool == "get_file_outline":
+            method = ["save", "Method", "3-3", backend.project_name + ".Entry.Entry.save"]
+            fields = [["x", "Field", "1-1", "a" * 900] for _ in range(20)]
+            return {"file_path": "Entry.ets", "cols": ["name", "label", "lines", "qn"],
+                    "rows": fields + [method] * (2 if duplicate else 1)}
+        assert tool == "trace_path"
+        return {"callers_total": 0, "callers": {"groups": []}}
+
+    monkeypatch.setattr(backend, "_run_tool", run_tool)
+    try:
+        nav = (await backend.file_outline("Entry.ets"))["navigation"]
+        assert nav["projection"] == "callables_only" and nav["omitted_on_page"] == 20
+        exact = nav["rows"][0][-1]
+        result = (await backend.trace(exact))["navigation"]
+        assert result["callers_total"] == 0 and result["locations"] == []
+        assert result["method_navigation"]["locations"][0]["call_line"] == 4
+        assert "method_navigation" not in (await backend.trace("save"))["navigation"]
+        assert "method_navigation" not in (
+            await backend.trace(exact, direction="outbound")
+        )["navigation"]
+        duplicate = True
+        await backend.file_outline("Entry.ets")
+        assert "method_navigation" not in (await backend.trace(exact))["navigation"]
+    finally:
+        await backend.aclose()
+
+
+async def test_external_static_supplement_matches_exact_outline_only(tmp_path, monkeypatch):
+    workspace, _, _ = _setup(tmp_path, monkeypatch)
+    (workspace / "Api.ts").write_text("export class Api { static post() {} }")
+    (workspace / "Caller.ts").write_text("import {Api} from './Api'; function run(){ Api.post() }")
+    backend = CodeIndexBackend(ProjectInspector(workspace))
+    lines = "1-1"
+
+    async def run_tool(tool, args):
+        if tool == "index_repository":
+            return {"status": "indexed"}
+        if tool == "get_file_outline":
+            return {
+                "file_path": "Api.ts", "cols": ["name", "label", "lines", "qn"],
+                "rows": [["post", "Method", lines, backend.project_name + ".mod.Api.post"]],
+            }
+        assert tool == "trace_path"
+        return {"callers_total": 0, "callers": {"groups": []}}
+
+    monkeypatch.setattr(backend, "_run_tool", run_tool)
+    try:
+        qn = (await backend.file_outline("Api.ts"))["navigation"]["rows"][0][-1]
+        result = (await backend.trace(qn))["navigation"]
+        assert result["callers_total"] == 0 and result["locations"] == []
+        (site,) = result["import_navigation"]["locations"]
+        assert site["binding"] == "static_method" and site["path"] == "Caller.ts"
+        lines = "1-2"
+        await backend.file_outline("Api.ts")
+        assert "import_navigation" not in (await backend.trace(qn))["navigation"]
+    finally:
+        await backend.aclose()

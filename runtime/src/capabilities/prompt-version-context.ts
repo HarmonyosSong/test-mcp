@@ -1,3 +1,4 @@
+import { appVersions } from './version-evidence.js';
 import type {
   ClientPlatform,
   ClientFormFactor,
@@ -20,7 +21,6 @@ export class PromptVersionContextError extends Error {
   }
 }
 
-const VERSION_PATTERN = /(?<!\d)v?(\d+\.\d+\.\d+(?:\.\d+)?)(?!\d)/gi;
 const BUILD_PATTERN = /(?:build|构建(?:号)?)[\s:=：-]*([A-Za-z0-9][A-Za-z0-9._-]*)/i;
 const TAG_BUILD_PATTERN = /v?\d+\.\d+\.\d+-(\d+)(?:-|\b)/i;
 
@@ -95,11 +95,14 @@ function detectFormFactor(content: string): ClientFormFactor | null {
 }
 
 function detectVersion(content: string): string | null {
-  const versions = [...content.matchAll(VERSION_PATTERN)].map((match) => match[1]!).filter(Boolean);
-  return uniqueOrThrow(versions, '版本号') ?? null;
+  const { versions, conflict } = appVersions(content);
+  return conflict?.observed ?? uniqueOrThrow(versions, '版本号') ?? null;
 }
 
 function detectBuild(content: string, version: string | null): string | null {
+  // A build elsewhere in a conflicting report may belong to the other version.
+  const { conflict, observedBuild } = appVersions(content);
+  if (conflict) return observedBuild;
   const explicit = content.match(BUILD_PATTERN)?.[1];
   if (explicit) return explicit;
   if (!version) return null;
@@ -132,7 +135,7 @@ export function resolvePromptSourceContext(
   const historyFormFactor = currentPlatform && historyPlatform && currentPlatform !== historyPlatform
     ? null
     : firstDetected(previousMessages, detectFormFactor);
-  const historyVersion = currentPlatform && historyPlatform && currentPlatform !== historyPlatform
+  const historyVersion = currentVersion || (currentPlatform && historyPlatform && currentPlatform !== historyPlatform)
     ? null
     : firstDetected(previousMessages, detectVersion);
   const platform = currentPlatform ?? historyPlatform ?? conversation.platform;
@@ -141,8 +144,9 @@ export function resolvePromptSourceContext(
   const productLine = currentProductLine ?? historyProductLine ?? conversation.product_line ?? 'xueersi';
   const formFactor = currentFormFactor ?? historyFormFactor ?? conversation.form_factor;
   const version = currentVersion ?? historyVersion ?? conversation.version;
+  const changed = version && conversation.version && version !== conversation.version;
   const build = detectBuild(content, version)
-    ?? (currentPlatform && historyPlatform && currentPlatform !== historyPlatform ? null : conversation.build);
+    ?? (changed || (currentPlatform && historyPlatform && currentPlatform !== historyPlatform) ? null : conversation.build);
 
   // 一致性检查只对「已成功绑定」的会话执行：已绑定的 scope 是已确认事实，新消息
   // 提到不同值是真矛盾（追问澄清）；绑定失败的残留只是上次未成的猜测，用户改口/

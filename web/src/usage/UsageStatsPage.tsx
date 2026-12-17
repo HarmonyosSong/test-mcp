@@ -1,11 +1,12 @@
 import { BarChart3, LoaderCircle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { fetchUsageStats } from './api';
-import { navigateToUsage, readUsageRangeParam } from './route';
-import type { UsageRangeKey, UsageStatsItem, UsageStatsResult } from './types';
+import { navigateToUsage, readUsagePeriod } from './route';
+import { QualityReview, type ReviewActions } from './QualityReview';
+import type { UsagePeriod, UsageRangeKey, UsageStatsItem, UsageStatsResult } from './types';
 import './styles.css';
 
-/** 归档统计按使用人聚合：姓名（显示名兜底工号）+ 三档评价 + 没有结论（未归档）计数。 */
+/** 排查轮统计按使用人聚合，并单独显示未反馈轮数。 */
 interface FeedbackRank {
   name: string;
   correct: number;
@@ -70,12 +71,18 @@ const RANGE_OPTIONS: Array<{ key: UsageRangeKey; label: string }> = [
   { key: '30d', label: '近 30 天' },
 ];
 
-function rangeLabel(key: UsageRangeKey): string {
+function rangeLabel(key: UsagePeriod): string {
+  if (key.startsWith('date=')) return '日报';
   return RANGE_OPTIONS.find((item) => item.key === key)?.label ?? key;
 }
 
-export function UsageStatsPage() {
-  const [range, setRange] = useState<UsageRangeKey>(() => readUsageRangeParam());
+export function UsageStatsPage(actions: ReviewActions) {
+  const [range, setRange] = useState<UsagePeriod>(() => readUsagePeriod());
+  useEffect(() => {
+    const sync = () => setRange(readUsagePeriod());
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
+  }, []);
   const [stats, setStats] = useState<UsageStatsResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -107,7 +114,6 @@ export function UsageStatsPage() {
 
   const onRangeChange = (key: UsageRangeKey) => {
     if (key === range) return;
-    setRange(key);
     navigateToUsage(key);
   };
 
@@ -142,6 +148,7 @@ export function UsageStatsPage() {
             key={option.key}
             type="button"
             className={option.key === range ? 'selected' : ''}
+            aria-pressed={option.key === range}
             onClick={() => onRangeChange(option.key)}
           >
             {option.label}
@@ -151,7 +158,7 @@ export function UsageStatsPage() {
 
       <p className="usage-note">
         当前维度：{rangeLabel(range)}
-        {stats ? (
+        {stats && !loading ? (
           <>
             {' '}
             · 统计区间：{stats.from}
@@ -177,6 +184,10 @@ export function UsageStatsPage() {
             <div className="usage-card feedback-stats-card">
               <span className="usage-card-value feedback-stats-value">{summary.conversations}</span>
               <span className="usage-card-label feedback-stats-label">会话数</span>
+            </div>
+            <div className="usage-card feedback-stats-card">
+              <span className="usage-card-value feedback-stats-value">{summary.user_messages}</span>
+              <span className="usage-card-label feedback-stats-label">排查轮数</span>
             </div>
             <div className="usage-card feedback-stats-card">
               <span className="usage-card-value feedback-stats-value">{summary.with_verdict}</span>
@@ -206,6 +217,9 @@ export function UsageStatsPage() {
             </div>
           </div>
 
+          <p className="usage-note">反馈覆盖率 {formatAccuracy(summary.user_messages ? evaluatedTotal / summary.user_messages : null)}
+            （{evaluatedTotal} / {summary.user_messages} 轮） · 已评价正确率 {formatAccuracy(totalAccuracy)}</p>
+          {summary.quality && <QualityReview quality={summary.quality} items={stats?.items ?? []} {...actions} />}
           {feedbackRanks.length > 0 ? (
             <div className="usage-table-wrap">
               <h2 className="usage-section-title">归档统计（按使用人）</h2>
@@ -216,7 +230,7 @@ export function UsageStatsPage() {
                     <th>分析正确</th>
                     <th>分析模糊</th>
                     <th>分析失败</th>
-                    <th>没有结论</th>
+                    <th>未反馈</th>
                     <th>合计</th>
                     <th>正确率</th>
                   </tr>

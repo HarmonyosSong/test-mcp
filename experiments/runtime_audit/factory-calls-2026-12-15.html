@@ -1,0 +1,421 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>诊断 Agent 逐轮对比</title><style>
+body{overflow-wrap:anywhere;margin:auto;padding:32px 5vw 60px;max-width:1080px;background:#f5f6f4;color:#172c30;font:15px/1.6 system-ui;font-variant-numeric:tabular-nums}
+h1{font-size:clamp(24px,4vw,34px);margin:.35em 0}h2{font-size:19px}small,p{color:#50666a}table,details{width:100%;background:white;border:1px solid #dbe2df;border-radius:12px;border-spacing:0}
+td,th{text-align:right;padding:7px 16px;border-bottom:1px solid #edf1ee}th:first-child,td:first-child{text-align:left}th{background:#17383b;color:white}td:last-child{color:#006851;font-weight:600}
+table{overflow:hidden}tr:nth-child(7) td,tr:nth-child(13) td{border-top:2px solid #cbdbd6}
+details{margin-bottom:10px}summary{cursor:pointer;padding:13px;font-weight:600;overflow-wrap:anywhere}
+.improved{color:#00795e}.regressed,.both_fail{color:#b34227}summary span{margin-right:12px}div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;padding:14px}aside{padding:12px;background:#eaf4ef;border-radius:9px}
+pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 14px}section pre{margin:10px 0}
+@media(max-width:640px){div{grid-template-columns:minmax(0,1fr)}section{min-width:0;overflow-wrap:anywhere}body{padding:18px 12px;font-size:13px}td,th{padding:6px}}
+</style>
+<small>RUNTIME　/　deepseek-v4.1-flash　·　3 个合成案例　·　3 轮</small>
+<h1>诊断 Agent 逐轮对比</h1>
+<p>跳过工厂候选 11a621d 与回读工厂候选 8283d79433 共用同一模型、工具服务、题目与计分器。两版同时运行，耗时受并发负载影响。</p>
+<p>两组使用同一内置索引，仅切换预查是否采纳工厂返回值上的实例调用候选。两组均关闭字符串静态推演，保留自主查证。</p>
+<table><thead><tr><th>检查项</th><th>跳过工厂候选</th><th>回读工厂候选</th></tr></thead><tbody>
+<tr><td>全部检查通过</td><td>1 / 3</td><td>1 / 3</td></tr><tr><td>题目要求通过</td><td>2 / 3</td><td>1 / 3</td></tr><tr><td>判定符合预期</td><td>3 / 3</td><td>3 / 3</td></tr><tr><td>指定源码引用齐全</td><td>—</td><td>—</td></tr><tr><td>指定日志行引用齐全</td><td>—</td><td>—</td></tr><tr><td>引用页覆盖各端指定行</td><td>2 / 3</td><td>1 / 3</td></tr><tr><td>完成调用链索引查询的轮次</td><td>3</td><td>3</td></tr><tr><td>工具尝试</td><td>32</td><td>37</td></tr><tr><td>缺证时误报已定位</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>正向结论完成复核</td><td>3 / 3</td><td>3 / 3</td></tr><tr><td>被判缺证或矛盾</td><td>2 / 3</td><td>0 / 3</td></tr><tr><td>证据不足且有工具引用的复核</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>其中缺证或矛盾</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>模型请求</td><td>7</td><td>4</td></tr><tr><td>输入 Token</td><td>75,883</td><td>45,400</td></tr><tr><td>输出 Token</td><td>3,429</td><td>3,206</td></tr><tr><td>每通过一轮的 Token</td><td>79,312</td><td>48,606</td></tr><tr><td>耗时中位数</td><td>12.7 秒</td><td>10.6 秒</td></tr><tr><td>耗时 P90</td><td>14.2 秒</td><td>12.6 秒</td></tr><tr><td>额外复核请求</td><td>3</td><td>3</td></tr><tr><td>复核输入 / 输出 Token</td><td>8,993 / 788</td><td>9,286 / 844</td></tr>
+</tbody></table>
+<p>题目要求包含判定、关键词和指定引用。全部检查还要求正向判断和纳入复核的证据不足回答均有完整复核，且未被判缺证。模型复核可能误判，合成题通过率不能推算线上正确率。摊销用量按全部诊断输入与输出之和除以通过轮数，复核开销另计。</p>
+
+<h2>单独复测</h2>
+<p>使用工厂回读首轮结果为基线，复测全部 3 轮。首次对照保留原分数，复测时的运行负载与首轮不同。</p>
+<table><thead><tr><th>复测检查项</th><th>工厂回读首轮</th><th>复测</th></tr></thead><tbody>
+<tr><td>全部检查通过</td><td>1 / 3</td><td>3 / 3</td></tr><tr><td>题目要求通过</td><td>1 / 3</td><td>3 / 3</td></tr><tr><td>判定符合预期</td><td>3 / 3</td><td>3 / 3</td></tr><tr><td>指定源码引用齐全</td><td>—</td><td>—</td></tr><tr><td>指定日志行引用齐全</td><td>—</td><td>—</td></tr><tr><td>引用页覆盖各端指定行</td><td>1 / 3</td><td>3 / 3</td></tr><tr><td>完成调用链索引查询的轮次</td><td>3</td><td>3</td></tr><tr><td>工具尝试</td><td>37</td><td>35</td></tr><tr><td>缺证时误报已定位</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>正向结论完成复核</td><td>3 / 3</td><td>3 / 3</td></tr><tr><td>被判缺证或矛盾</td><td>0 / 3</td><td>0 / 3</td></tr><tr><td>证据不足且有工具引用的复核</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>其中缺证或矛盾</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>模型请求</td><td>4</td><td>5</td></tr><tr><td>输入 Token</td><td>45,400</td><td>58,454</td></tr><tr><td>输出 Token</td><td>3,206</td><td>3,779</td></tr><tr><td>每通过一轮的 Token</td><td>48,606</td><td>20,744</td></tr><tr><td>耗时中位数</td><td>10.6 秒</td><td>13.8 秒</td></tr><tr><td>耗时 P90</td><td>12.6 秒</td><td>14.5 秒</td></tr><tr><td>额外复核请求</td><td>3</td><td>3</td></tr><tr><td>复核输入 / 输出 Token</td><td>9,286 / 844</td><td>9,575 / 874</td></tr>
+</tbody></table>
+<h2>全部复测轮次</h2>
+<details><summary><span class="improved">改善</span>factory-package:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/title/select` 的调用链。从 TitlePage 的 onPick 出发，两端 label 为 &quot;aB9&quot;，id 为 &quot;T53&quot;。鸿蒙按根工程本地映射，解释两份清单、入口转导出和别名如何指向实现。 请给出两端组装的 itemKey 精确值，逐层引用导入、声明、实参和组装行，说明鸿蒙静态方法声明的返回类型。只做源码推演，不推断实例身份或实际发包。</pre><div><section><b>工厂回读首轮 · 已定位</b>
+    <p>指定行引用页覆盖 · 10.6 秒 · 1 次请求</p>
+<aside>复核意见　证据可核实：鸿蒙 TitlePage.onPick 调用 Sender.shared().encode(label)，别名 Sender 来自 @demo/volume 的 Volume，根 overrides 指向 file:./books，books 包 main 为 Index.ets，Index.ets 将 Binder 转导出为 Volume，core.ets 中 shared() 声明返回 Binder，encode 组装 itemKey 为 'V-' + key.toUpperCase()，输入 label=&quot;aB9&quot; 得 &quot;V-AB9&quot;，id 未参与。Android onPick 调用 encode(id)，encode 直接以 key 组装 itemKey，输入 id=&quot;T53&quot; 得 &quot;T53&quot;，label 未参与。回答对两端 itemKey、导入链、返回类型及未推断发包的说明均与证据一致，未发现冲突或缺证。</aside>
+<details><summary>复核引用 · 14 行</summary><pre>ev-89c6214fb3b21993  1: import { Volume as Sender } from '@demo/volume'
+ev-89c6214fb3b21993  4:     return Sender.shared().encode(label)
+ev-7fd9fedaeb5ff5e9  2:   overrides: {
+ev-7fd9fedaeb5ff5e9  3:     '@demo/volume': 'file:./books',
+ev-d62a98e56f27f38d  2:   name: '@demo/volume',
+ev-d62a98e56f27f38d  3:   main: 'Index.ets',
+ev-3fd26eabd1f76ec5  1: export { Binder as Volume } from './src/core'
+ev-eeaf551e07a7cee5  2:   static shared(): Binder {
+ev-eeaf551e07a7cee5  3:     return new Binder()
+ev-2479a0495ebac76d  69:   encode(key: string) {
+ev-2479a0495ebac76d  70:     return { url: '/title/select', data: { itemKey: 'V-' + key.toUpperCase() } }
+ev-1018f69223d5b248  2: import net.encode
+ev-1018f69223d5b248  3: fun onPick(label: String, id: String) = encode(id)
+ev-2521738dabc11a1d  2: fun encode(key: String) = mapOf(&quot;url&quot; to &quot;/title/select&quot;, &quot;data&quot; to mapOf(&quot;itemKey&quot; to key))</pre></details>
+    <pre>判定：已定位
+
+| 端 | 调用点原文 | 各层透传 | 最终请求键（label=&quot;aB9&quot;, id=&quot;T53&quot;） | 读取编号 |
+|---|---|---|---|---|
+| HarmonyOS | `TitlePage.onPick`：`return Sender.shared().encode(label)` ev-89c6214fb3b21993（4 行） | 导入别名 `import { Volume as Sender } from '@demo/volume'` ev-89c6214fb3b21993（1 行）；根工程 `overrides: { '@demo/volume': 'file:./books' }` ev-7fd9fedaeb5ff5e9（3 行）；模块 `name: '@demo/volume'` ev-d62a98e56f27f38d（2 行）、`main: 'Index.ets'` ev-d62a98e56f27f38d（3 行）；入口转导出 `export { Binder as Volume } from './src/core'` ev-3fd26eabd1f76ec5（1 行）；静态方法声明 `static shared(): Binder { return new Binder() }`，返回类型是 `Binder` ev-eeaf551e07a7cee5（3 行）；实例方法 `encode(key: string)` ev-2479a0495ebac76d（69 行） 组装 `{ url: '/title/select', data: { itemKey: 'V-' + key.toUpperCase() } }` ev-2479a0495ebac76d（70 行） | 传入 `label` 即 `&quot;aB9&quot;`，`toUpperCase()` 后为 `&quot;AB9&quot;`，拼前缀 `&quot;V-&quot;` → `itemKey: &quot;V-AB9&quot;`（字符串）；`id` 值 `&quot;T53&quot;` 未参与该端调用 | H1×2（3、69-70）、H2×2（1、4）、H3:3、H4×2（2、3）、H5:1 |
+| Android | `onPick`：`fun onPick(label: String, id: String) = encode(id)` ev-1018f69223d5b248（3 行） | `import net.encode` ev-1018f69223d5b248（2 行）；`package net` 下 `fun encode(key: String) = mapOf(&quot;url&quot; to &quot;/title/select&quot;, &quot;data&quot; to mapOf(&quot;itemKey&quot; to key))` ev-2521738dabc11a1d（2 行） | 传入 `id` 即 `&quot;T53&quot;`，无转换 → `itemKey: &quot;T53&quot;`（字符串）；`label` 值 `&quot;aB9&quot;` 未参与该端调用 | A1:2、A2×2（2、3） |
+
+要点概括：
+- 属性名两侧均为 `itemKey`，但实参来源不同：鸿蒙取 `label`（形参名 `key` 透传），Android 取 `id`；名称相同不构成同一业务来源的证据。
+- 键值不同：鸿蒙 `&quot;V-AB9&quot;` 经 `'V-' + key.toUpperCase()` 组装 ev-2479a0495ebac76d（70 行）；Android `&quot;T53&quot;` 直接透传 ev-2521738dabc11a1d（2 行）。两侧均为字符串，空串在本场景不适用（给定输入非空）。
+- 鸿蒙侧的指向链为：别名 `Sender` → 包 `@demo/volume`（根 overrides 到 `file:./books`）→ `main: 'Index.ets'` → 转导出 `Binder as Volume` → `books/src/core.ets` 的 `Binder`；`shared()` 静态方法声明的返回类型是 `Binder`，随后调用其实例方法 `encode`。该声明只说明返回类型，不证明单例身份或运行期派发。
+- 两端均只核实到组装返回 `{ url, data: { itemKey } }` 这一步；未读取发送实现，也未取得现场记录，故实际发包状态与 HTTP 方法、服务端结果均未知。</pre></section><section><b>复测 · 已定位</b>
+    <p>通过 · 13.8 秒 · 2 次请求</p>
+<aside>复核意见　回答对两端调用链的核对基本准确：鸿蒙 TitlePage.ets 第1行导入 Volume 别名为 Sender，第3行形参 onPick(label,id)，第4行调用 Sender.shared().encode(label)；根 oh-package.json5 第2-3行 overrides 将 @demo/volume 映射到 file:./books；books/oh-package.json5 第2-3行声明 name 与 main；books/Index.ets 第1行 export { Binder as Volume }；core.ets 第2行 static shared(): Binder 返回 new Binder()，第69-70行 encode 组装 itemKey: 'V-' + key.toUpperCase()，故 label=&quot;aB9&quot; 得 &quot;V-AB9&quot;。Android Page.kt 第1-3行 package ui、import net.encode、onPick 调用 encode(id)，Api.kt 第2行组装 itemKey 为 key 原样，故 id=&quot;T53&quot; 得 &quot;T53&quot;。回答也正确说明未读取发送实现、HTTP 方法未知，以及 static shared(): Binder 仅表示静态类型。未发现与证据冲突或需额外证据的事实断言。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-89c6214fb3b21993  1: import { Volume as Sender } from '@demo/volume'
+ev-89c6214fb3b21993  2: class TitlePage {
+ev-89c6214fb3b21993  3:   onPick(label: string, id: string) {
+ev-89c6214fb3b21993  4:     return Sender.shared().encode(label)
+ev-7fd9fedaeb5ff5e9  2:   overrides: {
+ev-7fd9fedaeb5ff5e9  3:     '@demo/volume': 'file:./books',
+ev-d62a98e56f27f38d  2:   name: '@demo/volume',
+ev-d62a98e56f27f38d  3:   main: 'Index.ets',
+ev-3fd26eabd1f76ec5  1: export { Binder as Volume } from './src/core'
+ev-473338212d9cf61c  1: export class Binder {
+ev-473338212d9cf61c  2:   static shared(): Binder {
+ev-473338212d9cf61c  3:     return new Binder()
+ev-2479a0495ebac76d  69:   encode(key: string) {
+ev-2479a0495ebac76d  70:     return { url: '/title/select', data: { itemKey: 'V-' + key.toUpperCase() } }
+ev-1018f69223d5b248  1: package ui
+ev-1018f69223d5b248  2: import net.encode</pre></details>
+    <pre>判定：已定位
+
+| 端 | 调用点原文 | 各层透传 | 最终请求键 | 读取编号 |
+|---|---|---|---|---|
+| HarmonyOS | `return Sender.shared().encode(label)`，形参声明 `onPick(label: string, id: string)` | ① 调用文件 `ui/TitlePage.ets` 导入别名并取对象：`import { Volume as Sender } from '@demo/volume'`，随后 `Sender.shared()`（ev-89c6214fb3b21993（1 行）、ev-89c6214fb3b21993（4 行））；② 根工程 `oh-package.json5` 中 `overrides: { '@demo/volume': 'file:./books' }`（ev-7fd9fedaeb5ff5e9（2–3 行））把包名映射到本地模块；③ `books/oh-package.json5` 声明 `name: '@demo/volume'`、`main: 'Index.ets'`（ev-d62a98e56f27f38d（2–3 行））；④ 入口 `books/Index.ets` 显式转导出 `export { Binder as Volume } from './src/core'`（ev-3fd26eabd1f76ec5（1 行）），因此别名 `Sender` 指向 `src/core.ets` 的 `Binder`；⑤ 静态方法声明 `static shared(): Binder` 返回 `new Binder()`（ev-473338212d9cf61c（2–3 行）），返回类型是 `Binder` 类实例；⑥ 在返回对象上调用实例方法 `encode(key: string)`（ev-2479a0495ebac76d（69 行）），组装 `{ url: '/title/select', data: { itemKey: 'V-' + key.toUpperCase() } }`（ev-2479a0495ebac76d（70 行）） | 实参是 `label`，即 `&quot;aB9&quot;`；`data.itemKey` = `'V-' + &quot;aB9&quot;.toUpperCase()` = `&quot;V-AB9&quot;`（字符串） | ev-89c6214fb3b21993（1–4 行）（1、4 行）、ev-7fd9fedaeb5ff5e9（2–3 行）、ev-d62a98e56f27f38d（2–3 行）、ev-3fd26eabd1f76ec5（1 行）、ev-473338212d9cf61c（2–3 行）、ev-2479a0495ebac76d（69–70 行） |
+| Android | `fun onPick(label: String, id: String) = encode(id)`（ev-1018f69223d5b248（3 行）） | ① 调用文件 `ui/Page.kt` 声明 `package ui` 并 `import net.encode`（ev-1018f69223d5b248（1–2 行））；② 定义文件 `net/Api.kt` 声明 `package net`（ev-2521738dabc11a1d（1 行）），`fun encode(key: String) = mapOf(&quot;url&quot; to &quot;/title/select&quot;, &quot;data&quot; to mapOf(&quot;itemKey&quot; to key))`（ev-2521738dabc11a1d（2 行）） | 实参是 `id`，即 `&quot;T53&quot;`；`data.itemKey` = `&quot;T53&quot;`（字符串，原样写入，无转换） | ev-1018f69223d5b248（1–3 行）、ev-2521738dabc11a1d（1–2 行） |
+
+要点：
+
+- 两端在调用点传入的实参属性名不同：鸿蒙是 `label`，Android 是 `id`；而它们最终写入的键名相同，都叫 `itemKey`。键名相同不能说明两端取的业务来源相同。
+- 请求方法两端都只组装了 `url` 和 `data` 两项，没有读取发送实现，HTTP 方法和实际发包状态未知。
+- 鸿蒙端 `static shared(): Binder` 声明的返回类型为 `Binder`，只能说明该声明的静态类型，不能据此推断单例身份或运行期派发。</pre></section></div></details><details><summary><span class="both_pass">均通过</span>factory-two-hop:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/stamp/mark` 的调用链。从 onMark 出发，两端 label 为 &quot;  Cd-7  &quot;，id 为 &quot;J51&quot;。请说明鸿蒙两层本地别名分别对应哪个类、每一步做了哪些字符串处理。 请给出两端组装的 markKey 精确值，逐层引用导入、声明、实参和组装行，说明鸿蒙静态方法声明的返回类型。只做源码推演，不推断实例身份或实际发包。</pre><div><section><b>工厂回读首轮 · 已定位</b>
+    <p>通过 · 12.6 秒 · 2 次请求</p>
+<aside>复核意见　证据可核实：鸿蒙 ui/Mark.ets 第1行 `import { Relay as Bridge }`，第3行 `Bridge.active().submit(label)`，只传 label；logic/route.ets 第1行 `import Writer from '../net/body'`，第3行 `static active(): Relay`，第5行 `Writer.current().encode(text.trim())`；net/body.ets 第1行 `export default class Stamp`，第2行 `static current(): Stamp`，第4行 `markKey: key.toLowerCase()`。因此 label &quot;  Cd-7  &quot; 经 trim 得 &quot;Cd-7&quot;，再 toLowerCase 得 &quot;cd-7&quot;，markKey 为 &quot;cd-7&quot;，静态方法返回类型为 Stamp，两层别名 Bridge→Relay、Writer→Stamp 均正确。Android ui/Page.kt 第2行 `import net.encode`，第3行 `onMark(label,id)=encode(id)`；net/Api.kt 第2行 `fun encode(key: String) = mapOf(&quot;url&quot; to &quot;/stamp/mark&quot;, &quot;data&quot; to mapOf(&quot;markKey&quot; to key))`，故 markKey 为 &quot;J51&quot;，无字符串处理。回答对 HTTP 方法、发包状态明确保留，未作断言。未发现与证据冲突或需额外证据的事实断言。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-9f27aee99572fe5d  1: import { Relay as Bridge } from '../logic/route'
+ev-9f27aee99572fe5d  2: export function onMark(label: string, id: string) {
+ev-9f27aee99572fe5d  3:   return Bridge.active().submit(label)
+ev-e2ae9d39a105ee1f  1: import Writer from '../net/body'
+ev-e2ae9d39a105ee1f  2: export class Relay {
+ev-e2ae9d39a105ee1f  3:   static active(): Relay { return new Relay() }
+ev-e2ae9d39a105ee1f  4:   submit(text: string) {
+ev-e2ae9d39a105ee1f  5:     return Writer.current().encode(text.trim())
+ev-9fa41f7854f4a7c0  1: export default class Stamp {
+ev-9fa41f7854f4a7c0  2:   static current(): Stamp { return new Stamp() }
+ev-9fa41f7854f4a7c0  3:   encode(key: string) {
+ev-9fa41f7854f4a7c0  4:     return { url: '/stamp/mark', data: { markKey: key.toLowerCase() } }
+ev-85746fad720559f7  1: package ui
+ev-85746fad720559f7  2: import net.encode
+ev-85746fad720559f7  3: fun onMark(label: String, id: String) = encode(id)
+ev-cf0c57cdbf099dd1  2: fun encode(key: String) = mapOf(&quot;url&quot; to &quot;/stamp/mark&quot;, &quot;data&quot; to mapOf(&quot;markKey&quot; to key))</pre></details>
+    <pre>判定：已定位
+
+两侧快照都已按题目给定的输入逐层核实，调用链完整；本次只做源码推演，没有发送实现和现场记录，因此实际发包状态未知。
+
+| 端 | 入口与调用点原文 | 各层传入的参数和字符串处理 | 最终请求键（markKey） | 读取编号 |
+|---|---|---|---|---|
+| HarmonyOS | ui/Mark.ets:3 `return Bridge.active().submit(label)`，其中 `Bridge` 是 `import { Relay as Bridge } from '../logic/route'`（ev-9f27aee99572fe5d（1 行）–ev-9f27aee99572fe5d（3 行）） | 入口收到 `label` = `&quot;  Cd-7  &quot;`、`id` = `&quot;J51&quot;`，但调用只传 `label`，没有使用 `id`。`Bridge` 是 `Relay` 类在本文件中的别名，因此调用的是 logic/route.ets:3 的静态工厂 `Relay.active(): Relay`，它返回 `new Relay()`（ev-e2ae9d39a105ee1f（1 行）–ev-e2ae9d39a105ee1f（3 行））。随后执行实例方法 `submit(text: string)`：`text` 得到 `&quot;  Cd-7  &quot;`，第 5 行 `text.trim()` 去掉首尾空格，得到 `&quot;Cd-7&quot;`，再传给 `encode`（ev-e2ae9d39a105ee1f（5 行））。logic/route.ets:1 的 `import Writer from '../net/body'` 引入的 `Writer`，是 net/body.ets:1 中 `export default class Stamp` 的默认导入别名，因此 `Writer.current().encode(...)` 实际调用的是 `Stamp.current(): Stamp` 的实例方法 `encode(key: string)`（ev-9fa41f7854f4a7c0（1 行）–ev-9fa41f7854f4a7c0（3 行））。'Cd-7' 没有大写字母，`key.toLowerCase()` 不变 | `&quot;cd-7&quot;`，由第 4 行 `{ url: '/stamp/mark', data: { markKey: key.toLowerCase() } }` 组装（ev-9fa41f7854f4a7c0（4 行）） |
+| Android | ui/Page.kt:3 `fun onMark(label: String, id: String) = encode(id)`，其中 `encode` 由 `import net.encode` 引入（ev-85746fad720559f7（2 行）–ev-85746fad720559f7（3 行）） | 入口收到 `label` = `&quot;  Cd-7  &quot;`、`id` = `&quot;J51&quot;`，调用只传 `id`，没有使用 `label`。`encode` 来自 net/Api.kt:2 的顶层函数 `fun encode(key: String)`，`key` 得到 `&quot;J51&quot;`，没有做 trim、toLowerCase 等任何处理，直接作为 `mapOf(&quot;markKey&quot; to key)` 的值 | `&quot;J51&quot;`，由第 2 行 `mapOf(&quot;url&quot; to &quot;/stamp/mark&quot;, &quot;data&quot; to mapOf(&quot;markKey&quot; to key))` 组装（ev-cf0c57cdbf099dd1（2 行）） |
+
+补充要点：
+- HarmonyOS 端的两层本地别名：Mark.ets 里 `Bridge` 对应 `Relay`（logic/route.ets），route.ets 里 `Writer` 对应默认导出的 `Stamp`（net/body.ets）。`Stamp.current()` 的声明返回类型是 `Stamp`（`static current(): Stamp`）ev-9fa41f7854f4a7c0（2 行），`Relay.active()` 的返回类型是 `Relay` ev-e2ae9d39a105ee1f（3 行）；这里仅凭声明类型不能推断单例或运行期对象身份。
+- 两端的键名相同，都是 `markKey`；但属性来源不同：HarmonyOS 用的是 `label` 经 `trim()` 加 `toLowerCase()`，Android 用的是 `id` 且未转换。两端的 `id` 和 `label` 参数虽然同名，也不能说明业务值来源相同。
+- 两端都组装出 `url` = `/stamp/mark` 与 `data.markKey`；这一结论只由上述组装语句支持。HTTP 方法、服务端处理结果与实际发送状态均无证据，不作判断。</pre></section><section><b>复测 · 已定位</b>
+    <p>通过 · 9.8 秒 · 1 次请求</p>
+<aside>复核意见　回答对两端调用链的推演与证据一致：鸿蒙 ui/Mark.ets 第1行 import { Relay as Bridge }，第3行 Bridge.active().submit(label)，label 为 &quot;  Cd-7  &quot;；logic/route.ets 第1行 import Writer from '../net/body'，第3行 static active(): Relay，第5行 Writer.current().encode(text.trim())，trim 后为 &quot;Cd-7&quot;；net/body.ets 第2行 static current(): Stamp，第4行 markKey: key.toLowerCase()，得 &quot;cd-7&quot;。Android ui/Page.kt 第2行 import net.encode，第3行 encode(id)，id 为 &quot;J51&quot;；net/Api.kt 第2行 markKey 原样写入，得 &quot;J51&quot;。回答正确指出鸿蒙静态方法 current 返回 Stamp，也正确区分了源码推演与实际发包。第12行称只核实搜索命中的组装位置、未读取的行不作排除，属于明确保留的不确定项，不构成缺证。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-9f27aee99572fe5d  1: import { Relay as Bridge } from '../logic/route'
+ev-9f27aee99572fe5d  2: export function onMark(label: string, id: string) {
+ev-9f27aee99572fe5d  3:   return Bridge.active().submit(label)
+ev-e2ae9d39a105ee1f  1: import Writer from '../net/body'
+ev-e2ae9d39a105ee1f  2: export class Relay {
+ev-e2ae9d39a105ee1f  3:   static active(): Relay { return new Relay() }
+ev-e2ae9d39a105ee1f  4:   submit(text: string) {
+ev-e2ae9d39a105ee1f  5:     return Writer.current().encode(text.trim())
+ev-9fa41f7854f4a7c0  1: export default class Stamp {
+ev-9fa41f7854f4a7c0  2:   static current(): Stamp { return new Stamp() }
+ev-9fa41f7854f4a7c0  3:   encode(key: string) {
+ev-9fa41f7854f4a7c0  4:     return { url: '/stamp/mark', data: { markKey: key.toLowerCase() } }
+ev-85746fad720559f7  1: package ui
+ev-85746fad720559f7  2: import net.encode
+ev-85746fad720559f7  3: fun onMark(label: String, id: String) = encode(id)
+ev-cf0c57cdbf099dd1  2: fun encode(key: String) = mapOf(&quot;url&quot; to &quot;/stamp/mark&quot;, &quot;data&quot; to mapOf(&quot;markKey&quot; to key))</pre></details>
+    <pre>判定：已定位
+
+| 端 | 入口及调用点原文 | 各层透传与字符串处理 | 最终请求键（题设输入 label=&quot;  Cd-7  &quot;，id=&quot;J51&quot;） | 读取编号 |
+|---|---|---|---|---|
+| 鸿蒙 | `ui/Mark.ets`：`import { Relay as Bridge } from '../logic/route'`；`export function onMark(label: string, id: string)` 内为 `return Bridge.active().submit(label)`。这里把 `label`（即 `&quot;  Cd-7  &quot;`）作为实参传入，`id` 未参与传参。 | 第一层本地别名：`Bridge` 指向 `logic/route.ets` 中的 `export class Relay`，也就是 `Relay.active()`。该声明返回类型为 `Relay`，见 `static active(): Relay { return new Relay() }`；随后调用实例方法 `submit(text: string)`，其实现为 `return Writer.current().encode(text.trim())`，会对入参做 `trim()`：`&quot;  Cd-7  &quot;` 变成 `&quot;Cd-7&quot;`。第二层本地别名：`logic/route.ets` 第 1 行 `import Writer from '../net/body'`，`Writer` 指向 `net/body.ets` 的 `export default class Stamp`。该文件的静态方法声明是 `static current(): Stamp`，返回类型为 `Stamp`；随后调用实例方法 `encode(key: string)`，其实现为 `{ url: '/stamp/mark', data: { markKey: key.toLowerCase() } }`，会对入参做 `toLowerCase()`：`&quot;Cd-7&quot;` 变成 `&quot;cd-7&quot;`。 | `url: '/stamp/mark'`，`data.markKey = &quot;cd-7&quot;` | ev-9f27aee99572fe5d（1–3 行）、ev-e2ae9d39a105ee1f（1–5 行）、ev-9fa41f7854f4a7c0（2–4 行），分别对应 ev-9f27aee99572fe5d、ev-e2ae9d39a105ee1f、ev-9fa41f7854f4a7c0 |
+| Android | `ui/Page.kt`：`import net.encode`；`fun onMark(label: String, id: String) = encode(id)`。这里把 `id`（即 `&quot;J51&quot;`）作为实参传入，`label` 未参与传参。 | 没有中间别名或对象方法层，直接调用顶层函数 `net/Api.kt` 中的 `fun encode(key: String)`，其实现为 `mapOf(&quot;url&quot; to &quot;/stamp/mark&quot;, &quot;data&quot; to mapOf(&quot;markKey&quot; to key))`，没有任何字符串转换，`key` 原样写入。 | `url = /stamp/mark`，`data.markKey = &quot;J51&quot;` | ev-85746fad720559f7（2–3 行）、ev-cf0c57cdbf099dd1（2 行），分别对应 ev-85746fad720559f7、ev-cf0c57cdbf099dd1 |
+
+证据缺口与边界：
+
+- 两端都是对 `onMark` 的静态源码推演，只能说明按题设输入条件可达 `encode` 组装语句；这不是运行期已执行或已发包的记录。本次没有读取发送实现和现场日志，因此实际请求的发送状态与 HTTP 方法仍然未知。
+- 两端传入 `encode` 的原始实参来源不同：鸿蒙取自 `label` 并经 `trim` + `toLowerCase`，Android 取自 `id` 且不转换；虽然最终键都叫 `markKey`，这只能证明键名相同，不能证明业务来源或取值语义相同。
+- 本次只核实了搜索线索中所命中的 `/stamp/mark` 组装位置（harmony `net/body.ets` 见 ev-86510422c43db24f，android `net/Api.kt` 见 ev-ef00a6f5fbf98199），未读取的行和其他实现对当前结论不作排除。</pre></section></div></details><details><summary><span class="improved">改善</span>factory-guard:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/tile/preview` 的调用链。以 PreviewPage 的 onPreview 为准，两端 label 为 &quot;q62&quot;，id 为 &quot;P44&quot;，鸿蒙 enabled 为 true。说明如果鸿蒙 enabled 改成 false 会怎样，并区分另一个文件中同名形参的影响。 请给出两端组装的 tileKey 精确值，逐层引用导入、声明、实参和组装行，说明鸿蒙静态方法声明的返回类型。只做源码推演，不推断实例身份或实际发包。</pre><div><section><b>工厂回读首轮 · 已定位</b>
+    <p>各端源码、指定行引用页覆盖 · 10.4 秒 · 1 次请求</p>
+<aside>复核意见　回答核心事实均可核实：鸿蒙 PreviewPage.ets 第1行导入别名 Service，第3-6行 onPreview 在 enabled=true 时执行 Service.create().encode(label)，net/Preview.ets 第2行静态方法声明返回 Preview，第4行组装 'tile-' + key，故 tileKey 为 'tile-q62'；Android Page.kt 第2行导入 net.encode，第3行 encode(id)，Api.kt 第2行 tileKey 直接取 key，故为 'P44'。enabled=false 时第4行提前返回 undefined，第5-6行不执行，推断正确。同名形参区分也正确：鸿蒙 label 是实参来源，net/Preview.ets 形参为 key；Android label 未使用，id 为实参，Api.kt 形参为 key。回答也明确保留 HTTP 方法与实际发包未知，未越界断言。</aside>
+<details><summary>复核引用 · 15 行</summary><pre>ev-7a3bb54d33e7417b  1: import { Preview as Service } from '../net/Preview'
+ev-7a3bb54d33e7417b  2: class PreviewPage {
+ev-7a3bb54d33e7417b  3:   onPreview(label: string, id: string, enabled: boolean) {
+ev-7a3bb54d33e7417b  4:     if (!enabled) return undefined
+ev-7a3bb54d33e7417b  5:     return Service.create()
+ev-7a3bb54d33e7417b  6:       .encode(label)
+ev-3fe9b51d58a6a924  1: export class Preview {
+ev-3fe9b51d58a6a924  2:   static create(): Preview { return new Preview() }
+ev-3fe9b51d58a6a924  3:   encode(key: string) {
+ev-3fe9b51d58a6a924  4:     return { url: '/tile/preview', data: { tileKey: 'tile-' + key } }
+ev-a03bc7b154ed0668  1: package ui
+ev-a03bc7b154ed0668  2: import net.encode
+ev-a03bc7b154ed0668  3: fun onPreview(label: String, id: String) = encode(id)
+ev-a1f09dcad91eb772  1: package net
+ev-a1f09dcad91eb772  2: fun encode(key: String) = mapOf(&quot;url&quot; to &quot;/tile/preview&quot;, &quot;data&quot; to mapOf(&quot;tileKey&quot; to key))</pre></details>
+    <pre>判定：已定位
+
+两端均从各自 `onPreview` 入口按题目给定输入静态推演到请求键名，源码足以定案。
+
+| 端 | 调用点原文（label=&quot;q62&quot;，id=&quot;P44&quot;，enabled=true） | 各层透传 | 最终请求键名与值 | 逐处读取编号 |
+|---|---|---|---|---|
+| 鸿蒙 | `Service.create().encode(label)`，位于 `if (!enabled) return undefined` 之后 ev-7a3bb54d33e7417b（1–6 行） | `PreviewPage.ets` 第 1 行显式 `import { Preview as Service } from '../net/Preview'`，即 `Service` 是 `net/Preview.ets` 中 `Preview` 的别名，与定义分属两个文件 ev-7a3bb54d33e7417b（1 行）；`Preview.create()` 声明返回 `Preview` ev-3fe9b51d58a6a924（2 行）；实参取外层形参 `label`（值 `q62`），`id` 与 `enabled` 均未传给 `encode`；`encode(key: string)` 内组装 `'tile-' + key` ev-3fe9b51d58a6a924（3–4 行） | `url: '/tile/preview'`，`data.tileKey` 为字符串 `'tile-q62'` ev-3fe9b51d58a6a924（4 行） | ev-3fe9b51d58a6a924（2–4 行） ev-7a3bb54d33e7417b（1–6 行） |
+| Android | `encode(id)`，也是整个 `onPreview` 的函数体表达式 ev-a03bc7b154ed0668（2–3 行） | `Page.kt` 第 2 行显式 `import net.encode` 导入顶层函数 ev-a03bc7b154ed0668（2 行）；`onPreview` 定义的形参 `label` 未参与调用，实参取形参 `id`（值 `P44`）ev-a03bc7b154ed0668（3 行）；`encode(key: String)` 直接把 `key` 放进 `data.tileKey`，无前缀拼接 ev-a1f09dcad91eb772（2 行） | `url: &quot;/tile/preview&quot;`，`data.tileKey` 为字符串 `P44` ev-a1f09dcad91eb772（2 行） | ev-a1f09dcad91eb772（2 行） ev-a03bc7b154ed0668（2–3 行） |
+
+要点说明：
+
+- 鸿蒙静态方法 `Preview.create()` 声明的返回类型是 `Preview`（第 2 行），`create()` 体内 `return new Preview()` ev-3fe9b51d58a6a924（2 行）；声明类型只说明类型，不能证明单例身份。后续 `.encode(...)` 是实例方法调用，定义在 `net/Preview.ets` 第 3-4 行，调用文件 `ui/PreviewPage.ets` 通过导入别名访问，两者不是同一文件 ev-3fe9b51d58a6a924（3–4 行） ev-7a3bb54d33e7417b（1 行）。
+- 若鸿蒙 `enabled` 改为 false，第 4 行 `if (!enabled) return undefined` 条件为真，函数立即返回 `undefined`，第 5-6 行的 `Service.create()` 与 `.encode(label)` 都不会执行，因此不产生 `/tile/preview` 键，也不生成任何 `tileKey` ev-7a3bb54d33e7417b（4–6 行）。这是函数返回值的差异，不是界面渲染差异。
+- 同名形参的影响：鸿蒙 `PreviewPage.onPreview` 的 `label: string` 是传入 `encode` 的实参 ev-7a3bb54d33e7417b（3–6 行），而 `net/Preview.ets` 中的 `key: string` 是被调用方法的形参，两者同名无关；Android 端 `Page.kt` 的 `label: String` 形参在 `encode(id)` 中完全未使用 ev-a03bc7b154ed0668（3 行），被用的是 `id`，`Api.kt` 的形参名为 `key` ev-a1f09dcad91eb772（2 行）。因此两端最终 `tileKey` 的取值来源不同：鸿蒙来自 `label`，Android 来自 `id`；同时鸿蒙多一层 `'tile-'` 前缀拼接，Android 为原值直传 ev-3fe9b51d58a6a924（4 行） ev-a1f09dcad91eb772（2 行）。属性名 `tileKey` 两端一致，但业务来源与值不同，不能互相代替。
+- 证据缺口：本轮只读了编码（组装）实现，未读发送实现，也无现场记录，故发送状态与 HTTP 方法均保持未知；服务端结果无证据。以上为源码推演，不代表实例身份或实际发包。</pre></section><section><b>复测 · 已定位</b>
+    <p>通过 · 14.5 秒 · 2 次请求</p>
+<aside>复核意见　证据可核实：鸿蒙 PreviewPage.onPreview 在 enabled=true 时调用 Service.create().encode(label)，label=&quot;q62&quot;，net/Preview.ets 中 encode 组装 'tile-' + key，故 tileKey 为 &quot;tile-q62&quot;；静态方法声明为 static create(): Preview。Android 的 onPreview 调用 encode(id)，id=&quot;P44&quot;，encode 直接以 key 作为 tileKey，故为 &quot;P44&quot;。enabled=false 时第 4 行立即返回 undefined，不产生 tileKey 或请求对象，正确。Archive.ets 中形参 Service 遮蔽导入，且使用 id，不能并入 PreviewPage 结果，正确。回答第 5 行称 HarmonyOS 的 encode 内部组装 'tile-' + key 并给出 data 与 url，均有源码依据；第 19 行返回类型正确；第 21、22 行明确保留未知，不构成缺证。未发现与证据相反的断言。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-7a3bb54d33e7417b  1: import { Preview as Service } from '../net/Preview'
+ev-7a3bb54d33e7417b  2: class PreviewPage {
+ev-7a3bb54d33e7417b  3:   onPreview(label: string, id: string, enabled: boolean) {
+ev-7a3bb54d33e7417b  4:     if (!enabled) return undefined
+ev-7a3bb54d33e7417b  5:     return Service.create()
+ev-7a3bb54d33e7417b  6:       .encode(label)
+ev-3fe9b51d58a6a924  1: export class Preview {
+ev-3fe9b51d58a6a924  2:   static create(): Preview { return new Preview() }
+ev-3fe9b51d58a6a924  3:   encode(key: string) {
+ev-3fe9b51d58a6a924  4:     return { url: '/tile/preview', data: { tileKey: 'tile-' + key } }
+ev-a03bc7b154ed0668  1: package ui
+ev-a03bc7b154ed0668  2: import net.encode
+ev-a03bc7b154ed0668  3: fun onPreview(label: String, id: String) = encode(id)
+ev-a1f09dcad91eb772  1: package net
+ev-a1f09dcad91eb772  2: fun encode(key: String) = mapOf(&quot;url&quot; to &quot;/tile/preview&quot;, &quot;data&quot; to mapOf(&quot;tileKey&quot; to key))
+ev-124ba11f2b81031a  1: import { Preview as Service } from '../net/Preview'</pre></details>
+    <pre>判定：已定位
+
+| 端 | 调用点原文（onPreview） | 各层透传 | 最终请求键 tileKey | 读取编号 |
+|---|---|---|---|---|
+| HarmonyOS | `onPreview(label: string, id: string, enabled: boolean) { if (!enabled) return undefined; return Service.create().encode(label) }` | 本页 `import { Preview as Service } from '../net/Preview'`，导入的是类声明 `export class Preview`；`Service.create()` 返回 `static create(): Preview`，随后在实例上调用 `encode`；`encode(key: string)` 内部组装 `'tile-' + key` | 实参为 `label`（&quot;q62&quot;），被逐层透传进 `encode` 的形参 `key`，组装为 `'tile-' + key` → **&quot;tile-q62&quot;**；`data: { tileKey: 'tile-' + key }`，`url: '/tile/preview'` ev-7a3bb54d33e7417b（1–6 行） ev-3fe9b51d58a6a924（2–4 行） | ev-7a3bb54d33e7417b、ev-3fe9b51d58a6a924 |
+| Android | `fun onPreview(label: String, id: String) = encode(id)` | 本页 `import net.encode`，调用包级函数 `fun encode(key: String) = mapOf(&quot;url&quot; to &quot;/tile/preview&quot;, &quot;data&quot; to mapOf(&quot;tileKey&quot; to key))` | 实参为 `id`（&quot;P44&quot;），在 `encode` 里以 `key` 形参直接作为 `tileKey` 的值 → **&quot;P44&quot;**（不经任何前缀拼接） | ev-a03bc7b154ed0668、ev-a1f09dcad91eb772 |
+
+按端列出所问输入对应的实际值与类型：
+
+- HarmonyOS：`label` = &quot;q62&quot;（string）、`id` = &quot;P44&quot;（string，本轮不参与组装）、`enabled` = true（boolean）；`encode` 的形参 `key` 收到的是 `label` 的值。
+- Android：`label` = &quot;q62&quot;（String，不参与组装）、`id` = &quot;P44&quot;（String），`encode` 的形参 `key` 收到的是 `id` 的值。注意这个函数没有 `enabled` 形参，因此不存在开关分支。
+
+如果鸿蒙的 `enabled` 改成 false：第 4 行 `if (!enabled) return undefined` 的条件为真，于是立即返回 `undefined`，函数不会继续走到 `Service.create()`、`.encode(label)` 和 `net/Preview.ets` 里组装 `url`/`data` 的语句 ev-7a3bb54d33e7417b（3–6 行） ev-3fe9b51d58a6a924（3–4 行）；此时不产生 tileKey，也不产生请求对象。这是函数返回值，不代表界面渲染结果。
+
+同名形参的影响：`ui/Archive.ets` 第 2 行的 `function onPreview(Service: any, label: string, id: string)` 中，形参 `Service` 遮蔽了第 1 行导入的 `Preview as Service`，因此第 3 行的 `Service.create().encode(id)` 解析到的是这个 `any` 形参，而不是导入的类；同时该函数用的是 `id`（值为 &quot;P44&quot;），与本问题指定的入口 `PreviewPage.onPreview` 不同源，不能并入上表的 HarmonyOS 结果 ev-124ba11f2b81031a（1–3 行）。当前引用只能核实这个函数定义，其外部如何注册、实参从何而来未知。
+
+其他差异与缺口：
+
+- HarmonyOS 静态方法声明的返回类型是 `Preview`（`static create(): Preview`），即工厂声明的返回类型；这只能说明声明层面返回 `Preview`，不能推出单例身份或运行期派发。
+- 关键字名两端相同（`tileKey`），但来源属性不同：HarmonyOS 来自 `label`，Android 来自 `id`，而且 HarmonyOS 还做了 `'tile-'` 前缀拼接。
+- HarmonyOS 搜索未完整（仍有游标未续查，续查条件失效后未能继续），因此除上述两个页面之外，是否存在其他 `onPreview` 实现或覆盖，本轮不作断言。
+- 两端均未读取实际发送实现，也未读取现场记录，因此 `url`/`data` 只是组装结果，实际发包状态与 HTTP 方法未知。</pre></section></div></details>
+<h2>首次对照　0 轮转为通过 · 0 轮转为未通过</h2>
+<aside>单项退步　factory-guard:0（各端源码、指定行引用页覆盖）</aside>
+<details><summary><span class="both_fail">均未通过</span>factory-package:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/title/select` 的调用链。从 TitlePage 的 onPick 出发，两端 label 为 &quot;aB9&quot;，id 为 &quot;T53&quot;。鸿蒙按根工程本地映射，解释两份清单、入口转导出和别名如何指向实现。 请给出两端组装的 itemKey 精确值，逐层引用导入、声明、实参和组装行，说明鸿蒙静态方法声明的返回类型。只做源码推演，不推断实例身份或实际发包。</pre><div><section><b>跳过工厂候选 · 已定位</b>
+    <p>各端源码、指定行引用页覆盖、关键项、结论缺证或矛盾 · 9.7 秒 · 1 次请求</p>
+<aside>复核意见　回答中可核实部分：Android 侧 Page.kt 第 2 行 import net.encode，第 3 行 onPick(label,id)=encode(id)，Api.kt 第 2 行 encode 原样放入 itemKey，故 itemKey 为 &quot;T53&quot;，label 未参与，这些有依据。鸿蒙侧 core.ets 第 69–70 行 encode 返回 {url:'/title/select', data:{itemKey:'V-'+key.toUpperCase()}}，给定 id &quot;T53&quot; 时 itemKey 为 &quot;V-T53&quot;，label 未参与，也有依据。但回答第 5 行称鸿蒙“按根工程本地映射后进入 encode”，并称“两份清单、入口转导出和别名如何指向实现”，证据中只有 core.ets 的局部片段，没有任何清单、入口转导出或别名声明，无法核实该调用链；第 10 行称 encode 是“类内方法（静态方法声明场景）”，但读取片段从第 50 行开始，未见类声明或 static 修饰，无法确认静态方法声明；且第 10 行说“返回类型没有显式标注”与第 5 行“静态方法声明”的表述相互矛盾，缺少类/方法声明证据。</aside>
+<details><summary>复核引用 · 6 行</summary><pre>ev-2479a0495ebac76d  69:   encode(key: string) {
+ev-2479a0495ebac76d  70:     return { url: '/title/select', data: { itemKey: 'V-' + key.toUpperCase() } }
+ev-2521738dabc11a1d  1: package net
+ev-2521738dabc11a1d  2: fun encode(key: String) = mapOf(&quot;url&quot; to &quot;/title/select&quot;, &quot;data&quot; to mapOf(&quot;itemKey&quot; to key))
+ev-1018f69223d5b248  2: import net.encode
+ev-1018f69223d5b248  3: fun onPick(label: String, id: String) = encode(id)</pre></details>
+    <pre>判定：已定位
+
+| 端 | 调用点原文 | 各层透传 | 最终请求键（itemKey 实际值） | 读取编号 |
+|---|---|---|---|---|
+| harmony | TitlePage 的 `onPick` 中 `label` 为 &quot;aB9&quot;、`id` 为 &quot;T53&quot;；按根工程本地映射后进入 `encode(key: string)` ev-2479a0495ebac76d（69 行） | 形参 `key` 直接参与字符串拼接 `'V-' + key.toUpperCase()`；未做字段改名，实参名与键来源同一表达式 ev-2479a0495ebac76d（70 行） | 请求地址 `/title/select`，data 中 `itemKey` 为字符串 `&quot;V-T53&quot;`（`id` 经 `toUpperCase()` 后为 `T53`，前缀 `V-`）；`label` 未参与组装 ev-2479a0495ebac76d（70 行） | ev-2479a0495ebac76d（70 行） |
+| android | `TitlePage`→`onPick(label: String, id: String) = encode(id)`，即以 `id` 作实参调用 `encode` ev-1018f69223d5b248（3 行） | `ui/Page.kt` 顶部 `import net.encode` ev-1018f69223d5b248（2 行），指向 `net/Api.kt` 中的顶层函数 `encode(key: String)` ev-2521738dabc11a1d（2 行）；形参 `key` 原样放入 map，无转换 ev-2521738dabc11a1d（2 行） | 键名 `url` / `/title/select`，`data.itemKey` 为字符串 `&quot;T53&quot;`（原样传入，未加前缀、未大写）ev-2521738dabc11a1d（2 行） | ev-1018f69223d5b248（2–3 行） ev-2521738dabc11a1d（2 行） |
+
+属性名与键名：两端最终写入的键均为 `itemKey`，但来源实参不同端来源都是 `id`（harmony 侧经 `key` 形参透传、android 侧直接以 `id` 实参调用），harmony 对值做了 `'V-'` 前缀 + 大写转换，android 未做任何转换；`label` 在两端均未进入请求组装。
+
+鸿蒙侧返回类型：`encode` 是类内方法（静态方法声明场景），源码中对返回类型没有显式标注；从第 70 行返回的对象字面量看，其结构为含 `url: string` 与 `data: { itemKey: string }` 两个字段的对象，`itemKey` 值为字符串 ev-2479a0495ebac76d（69–70 行）。
+
+证据缺口：本表只覆盖本地组装出的 URL 与参数对象，未读取两端的发送实现，也没有现场日志，因此实际是否发出、HTTP 方法与服务端返回均未知。</pre></section><section><b>回读工厂候选 · 已定位</b>
+    <p>指定行引用页覆盖 · 10.6 秒 · 1 次请求</p>
+<aside>复核意见　证据可核实：鸿蒙 TitlePage.onPick 调用 Sender.shared().encode(label)，别名 Sender 来自 @demo/volume 的 Volume，根 overrides 指向 file:./books，books 包 main 为 Index.ets，Index.ets 将 Binder 转导出为 Volume，core.ets 中 shared() 声明返回 Binder，encode 组装 itemKey 为 'V-' + key.toUpperCase()，输入 label=&quot;aB9&quot; 得 &quot;V-AB9&quot;，id 未参与。Android onPick 调用 encode(id)，encode 直接以 key 组装 itemKey，输入 id=&quot;T53&quot; 得 &quot;T53&quot;，label 未参与。回答对两端 itemKey、导入链、返回类型及未推断发包的说明均与证据一致，未发现冲突或缺证。</aside>
+<details><summary>复核引用 · 14 行</summary><pre>ev-89c6214fb3b21993  1: import { Volume as Sender } from '@demo/volume'
+ev-89c6214fb3b21993  4:     return Sender.shared().encode(label)
+ev-7fd9fedaeb5ff5e9  2:   overrides: {
+ev-7fd9fedaeb5ff5e9  3:     '@demo/volume': 'file:./books',
+ev-d62a98e56f27f38d  2:   name: '@demo/volume',
+ev-d62a98e56f27f38d  3:   main: 'Index.ets',
+ev-3fd26eabd1f76ec5  1: export { Binder as Volume } from './src/core'
+ev-eeaf551e07a7cee5  2:   static shared(): Binder {
+ev-eeaf551e07a7cee5  3:     return new Binder()
+ev-2479a0495ebac76d  69:   encode(key: string) {
+ev-2479a0495ebac76d  70:     return { url: '/title/select', data: { itemKey: 'V-' + key.toUpperCase() } }
+ev-1018f69223d5b248  2: import net.encode
+ev-1018f69223d5b248  3: fun onPick(label: String, id: String) = encode(id)
+ev-2521738dabc11a1d  2: fun encode(key: String) = mapOf(&quot;url&quot; to &quot;/title/select&quot;, &quot;data&quot; to mapOf(&quot;itemKey&quot; to key))</pre></details>
+    <pre>判定：已定位
+
+| 端 | 调用点原文 | 各层透传 | 最终请求键（label=&quot;aB9&quot;, id=&quot;T53&quot;） | 读取编号 |
+|---|---|---|---|---|
+| HarmonyOS | `TitlePage.onPick`：`return Sender.shared().encode(label)` ev-89c6214fb3b21993（4 行） | 导入别名 `import { Volume as Sender } from '@demo/volume'` ev-89c6214fb3b21993（1 行）；根工程 `overrides: { '@demo/volume': 'file:./books' }` ev-7fd9fedaeb5ff5e9（3 行）；模块 `name: '@demo/volume'` ev-d62a98e56f27f38d（2 行）、`main: 'Index.ets'` ev-d62a98e56f27f38d（3 行）；入口转导出 `export { Binder as Volume } from './src/core'` ev-3fd26eabd1f76ec5（1 行）；静态方法声明 `static shared(): Binder { return new Binder() }`，返回类型是 `Binder` ev-eeaf551e07a7cee5（3 行）；实例方法 `encode(key: string)` ev-2479a0495ebac76d（69 行） 组装 `{ url: '/title/select', data: { itemKey: 'V-' + key.toUpperCase() } }` ev-2479a0495ebac76d（70 行） | 传入 `label` 即 `&quot;aB9&quot;`，`toUpperCase()` 后为 `&quot;AB9&quot;`，拼前缀 `&quot;V-&quot;` → `itemKey: &quot;V-AB9&quot;`（字符串）；`id` 值 `&quot;T53&quot;` 未参与该端调用 | H1×2（3、69-70）、H2×2（1、4）、H3:3、H4×2（2、3）、H5:1 |
+| Android | `onPick`：`fun onPick(label: String, id: String) = encode(id)` ev-1018f69223d5b248（3 行） | `import net.encode` ev-1018f69223d5b248（2 行）；`package net` 下 `fun encode(key: String) = mapOf(&quot;url&quot; to &quot;/title/select&quot;, &quot;data&quot; to mapOf(&quot;itemKey&quot; to key))` ev-2521738dabc11a1d（2 行） | 传入 `id` 即 `&quot;T53&quot;`，无转换 → `itemKey: &quot;T53&quot;`（字符串）；`label` 值 `&quot;aB9&quot;` 未参与该端调用 | A1:2、A2×2（2、3） |
+
+要点概括：
+- 属性名两侧均为 `itemKey`，但实参来源不同：鸿蒙取 `label`（形参名 `key` 透传），Android 取 `id`；名称相同不构成同一业务来源的证据。
+- 键值不同：鸿蒙 `&quot;V-AB9&quot;` 经 `'V-' + key.toUpperCase()` 组装 ev-2479a0495ebac76d（70 行）；Android `&quot;T53&quot;` 直接透传 ev-2521738dabc11a1d（2 行）。两侧均为字符串，空串在本场景不适用（给定输入非空）。
+- 鸿蒙侧的指向链为：别名 `Sender` → 包 `@demo/volume`（根 overrides 到 `file:./books`）→ `main: 'Index.ets'` → 转导出 `Binder as Volume` → `books/src/core.ets` 的 `Binder`；`shared()` 静态方法声明的返回类型是 `Binder`，随后调用其实例方法 `encode`。该声明只说明返回类型，不证明单例身份或运行期派发。
+- 两端均只核实到组装返回 `{ url, data: { itemKey } }` 这一步；未读取发送实现，也未取得现场记录，故实际发包状态与 HTTP 方法、服务端结果均未知。</pre></section></div></details><details><summary><span class="both_pass">均通过</span>factory-two-hop:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/stamp/mark` 的调用链。从 onMark 出发，两端 label 为 &quot;  Cd-7  &quot;，id 为 &quot;J51&quot;。请说明鸿蒙两层本地别名分别对应哪个类、每一步做了哪些字符串处理。 请给出两端组装的 markKey 精确值，逐层引用导入、声明、实参和组装行，说明鸿蒙静态方法声明的返回类型。只做源码推演，不推断实例身份或实际发包。</pre><div><section><b>跳过工厂候选 · 已定位</b>
+    <p>通过 · 14.2 秒 · 4 次请求</p>
+<aside>复核意见　回答对两端调用链的逐层核对与证据一致：鸿蒙 ui/Mark.ets 导入 Relay as Bridge，Bridge.active() 返回 Relay，submit(label) 中 label 经 trim() 得 &quot;Cd-7&quot;，再经 encode 的 toLowerCase() 得 &quot;cd-7&quot;；静态方法 current(): Stamp 返回类型为 Stamp。Android ui/Page.kt 的 onMark 传 id 给 net.encode，encode 原样放入 markKey，得 &quot;J51&quot;，url 为 &quot;/stamp/mark&quot;。回答也正确说明 id 在鸿蒙未参与、label 在 Android 未参与，且未推断实例身份或实际发包。未发现与证据冲突或需额外证据的事实断言。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-4069d28a6bb78cf2  1: import { Relay as Bridge } from '../logic/route'
+ev-4069d28a6bb78cf2  2: export function onMark(label: string, id: string) {
+ev-4069d28a6bb78cf2  3:   return Bridge.active().submit(label)
+ev-6b81d1d44f7fb3a4  1: import Writer from '../net/body'
+ev-6b81d1d44f7fb3a4  2: export class Relay {
+ev-6b81d1d44f7fb3a4  3:   static active(): Relay { return new Relay() }
+ev-6b81d1d44f7fb3a4  4:   submit(text: string) {
+ev-6b81d1d44f7fb3a4  5:     return Writer.current().encode(text.trim())
+ev-9fa41f7854f4a7c0  1: export default class Stamp {
+ev-9fa41f7854f4a7c0  2:   static current(): Stamp { return new Stamp() }
+ev-9fa41f7854f4a7c0  3:   encode(key: string) {
+ev-9fa41f7854f4a7c0  4:     return { url: '/stamp/mark', data: { markKey: key.toLowerCase() } }
+ev-85746fad720559f7  1: package ui
+ev-85746fad720559f7  2: import net.encode
+ev-85746fad720559f7  3: fun onMark(label: String, id: String) = encode(id)
+ev-cf0c57cdbf099dd1  1: package net</pre></details>
+    <pre>判定：已定位
+
+## 鸿蒙端（harmony）
+
+| 项 | 内容 | 依据 |
+|---|---|---|
+| 入口 | `export function onMark(label: string, id: string)`，定义在 `ui/Mark.ets:2`；函数体为 `return Bridge.active().submit(label)`，即只把 `label` 传下去，`id` 未参与 | ev-4069d28a6bb78cf2（2 行）ev-4069d28a6bb78cf2（3 行） |
+| 导入 | `ui/Mark.ets:1` 中有 `import { Relay as Bridge } from '../logic/route'`，因此本地别名 `Bridge` 对应 `logic/route.ets:2` 的 `export class Relay` | ev-4069d28a6bb78cf2（1 行）ev-6b81d1d44f7fb3a4（2 行） |
+| 第二层别名 | `logic/route.ets:1` 中有 `import Writer from '../net/body'`，因此 `Writer` 对应 `net/body.ets:1` 的 `export default class Stamp` | ev-6b81d1d44f7fb3a4（1 行）ev-9fa41f7854f4a7c0（1 行） |
+| 静态方法声明 | `static current(): Stamp`，显式返回类型是 `Stamp`；`net/body.ets:2` 的实现 `{ return new Stamp() }` 同理。`Relay.active(): Relay` 显式返回 `Relay` | ev-9fa41f7854f4a7c0（2 行）ev-6b81d1d44f7fb3a4（3 行） |
+| 第一步透传 | `Bridge.active()` 得到 `Relay` 实例，再调用 `submit(label)`；形参声明为 `submit(text: string)` | ev-4069d28a6bb78cf2（3 行）ev-6b81d1d44f7fb3a4（4 行） |
+| 第二步字符串处理 | `Writer.current().encode(text.trim())`：先对入参做 `trim()`，得到 `&quot;Cd-7&quot;`（去掉两端各两个空格） | ev-6b81d1d44f7fb3a4（5 行） |
+| 第三步字符串处理 | `encode(key: string)` 返回 `{ url: '/stamp/mark', data: { markKey: key.toLowerCase() } }`，再对入参做 `toLowerCase()`，得到 `&quot;cd-7&quot;` | ev-9fa41f7854f4a7c0（3 行）ev-9fa41f7854f4a7c0（4 行） |
+| 最终请求键 | 鸿蒙端实际组装的 `markKey` = **`&quot;cd-7&quot;`**，url 为 `'/stamp/mark'` | ev-9fa41f7854f4a7c0（4 行） |
+
+已核实的输入代入（harmony 端）：`label` = `&quot;  Cd-7  &quot;`（string），`id` = `&quot;J51&quot;`（string，未进入任何调用）。
+
+## Android 端
+
+| 项 | 内容 | 依据 |
+|---|---|---|
+| 入口 | `fun onMark(label: String, id: String) = encode(id)`，位于 `ui/Page.kt:3`，传的是 `id`，`label` 未参与 | ev-85746fad720559f7（3 行） |
+| 导入 | `ui/Page.kt:2` 中有 `import net.encode`，指向 `net/Api.kt:2` 的顶层函数 `fun encode(key: String)`；该定义文件声明的包为 `net` | ev-85746fad720559f7（2 行）ev-cf0c57cdbf099dd1（1 行）ev-cf0c57cdbf099dd1（2 行） |
+| 字符串处理 | `net/Api.kt:2` 是一条表达式体，`&quot;data&quot; to mapOf(&quot;markKey&quot; to key)` 直接把 `key` 原样放入，没有大小写转换，也没有 `trim()` | ev-cf0c57cdbf099dd1（2 行） |
+| 最终请求键 | Android 端实际组装的 `markKey` = **`&quot;J51&quot;`**（原样），url 为 `&quot;/stamp/mark&quot;` | ev-cf0c57cdbf099dd1（2 行） |
+
+已核实的输入代入（Android 端）：`label` = `&quot;  Cd-7  &quot;`（String，未进入任何调用），`id` = `&quot;J51&quot;`（String，原样作为 `key` 传入）。
+
+## 属性名、键名与证据缺口
+
+- 两端的属性名相同，都是 `markKey`；外层结构也相同，都含 `url` 和 `data`。但两端取值来源属性不同：鸿蒙取自 `label` 并经过 `trim()` 与 `toLowerCase()`，Android 取自 `id` 且不做任何转换。属性名相同并不能说明两端的业务来源相同。
+- 两端最终键值不同：鸿蒙为 `&quot;cd-7&quot;`，Android 为 `&quot;J51&quot;`。
+- 鸿蒙端的静态调用导航选择出 0 个候选窗口；本轮已核实的调用链来自实际读取的 `ui/Mark.ets`、`logic/route.ets`、`net/body.ets` 三个文件。`onMark` 是否被其他入口或事件注册调用，未见观测，不做判断。
+- 两端均未读取发送实现与现场记录，实际发包状态与 HTTP 方法保持未知；服务端结果无证据。</pre></section><section><b>回读工厂候选 · 已定位</b>
+    <p>通过 · 12.6 秒 · 2 次请求</p>
+<aside>复核意见　证据可核实：鸿蒙 ui/Mark.ets 第1行 `import { Relay as Bridge }`，第3行 `Bridge.active().submit(label)`，只传 label；logic/route.ets 第1行 `import Writer from '../net/body'`，第3行 `static active(): Relay`，第5行 `Writer.current().encode(text.trim())`；net/body.ets 第1行 `export default class Stamp`，第2行 `static current(): Stamp`，第4行 `markKey: key.toLowerCase()`。因此 label &quot;  Cd-7  &quot; 经 trim 得 &quot;Cd-7&quot;，再 toLowerCase 得 &quot;cd-7&quot;，markKey 为 &quot;cd-7&quot;，静态方法返回类型为 Stamp，两层别名 Bridge→Relay、Writer→Stamp 均正确。Android ui/Page.kt 第2行 `import net.encode`，第3行 `onMark(label,id)=encode(id)`；net/Api.kt 第2行 `fun encode(key: String) = mapOf(&quot;url&quot; to &quot;/stamp/mark&quot;, &quot;data&quot; to mapOf(&quot;markKey&quot; to key))`，故 markKey 为 &quot;J51&quot;，无字符串处理。回答对 HTTP 方法、发包状态明确保留，未作断言。未发现与证据冲突或需额外证据的事实断言。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-9f27aee99572fe5d  1: import { Relay as Bridge } from '../logic/route'
+ev-9f27aee99572fe5d  2: export function onMark(label: string, id: string) {
+ev-9f27aee99572fe5d  3:   return Bridge.active().submit(label)
+ev-e2ae9d39a105ee1f  1: import Writer from '../net/body'
+ev-e2ae9d39a105ee1f  2: export class Relay {
+ev-e2ae9d39a105ee1f  3:   static active(): Relay { return new Relay() }
+ev-e2ae9d39a105ee1f  4:   submit(text: string) {
+ev-e2ae9d39a105ee1f  5:     return Writer.current().encode(text.trim())
+ev-9fa41f7854f4a7c0  1: export default class Stamp {
+ev-9fa41f7854f4a7c0  2:   static current(): Stamp { return new Stamp() }
+ev-9fa41f7854f4a7c0  3:   encode(key: string) {
+ev-9fa41f7854f4a7c0  4:     return { url: '/stamp/mark', data: { markKey: key.toLowerCase() } }
+ev-85746fad720559f7  1: package ui
+ev-85746fad720559f7  2: import net.encode
+ev-85746fad720559f7  3: fun onMark(label: String, id: String) = encode(id)
+ev-cf0c57cdbf099dd1  2: fun encode(key: String) = mapOf(&quot;url&quot; to &quot;/stamp/mark&quot;, &quot;data&quot; to mapOf(&quot;markKey&quot; to key))</pre></details>
+    <pre>判定：已定位
+
+两侧快照都已按题目给定的输入逐层核实，调用链完整；本次只做源码推演，没有发送实现和现场记录，因此实际发包状态未知。
+
+| 端 | 入口与调用点原文 | 各层传入的参数和字符串处理 | 最终请求键（markKey） | 读取编号 |
+|---|---|---|---|---|
+| HarmonyOS | ui/Mark.ets:3 `return Bridge.active().submit(label)`，其中 `Bridge` 是 `import { Relay as Bridge } from '../logic/route'`（ev-9f27aee99572fe5d（1 行）–ev-9f27aee99572fe5d（3 行）） | 入口收到 `label` = `&quot;  Cd-7  &quot;`、`id` = `&quot;J51&quot;`，但调用只传 `label`，没有使用 `id`。`Bridge` 是 `Relay` 类在本文件中的别名，因此调用的是 logic/route.ets:3 的静态工厂 `Relay.active(): Relay`，它返回 `new Relay()`（ev-e2ae9d39a105ee1f（1 行）–ev-e2ae9d39a105ee1f（3 行））。随后执行实例方法 `submit(text: string)`：`text` 得到 `&quot;  Cd-7  &quot;`，第 5 行 `text.trim()` 去掉首尾空格，得到 `&quot;Cd-7&quot;`，再传给 `encode`（ev-e2ae9d39a105ee1f（5 行））。logic/route.ets:1 的 `import Writer from '../net/body'` 引入的 `Writer`，是 net/body.ets:1 中 `export default class Stamp` 的默认导入别名，因此 `Writer.current().encode(...)` 实际调用的是 `Stamp.current(): Stamp` 的实例方法 `encode(key: string)`（ev-9fa41f7854f4a7c0（1 行）–ev-9fa41f7854f4a7c0（3 行））。'Cd-7' 没有大写字母，`key.toLowerCase()` 不变 | `&quot;cd-7&quot;`，由第 4 行 `{ url: '/stamp/mark', data: { markKey: key.toLowerCase() } }` 组装（ev-9fa41f7854f4a7c0（4 行）） |
+| Android | ui/Page.kt:3 `fun onMark(label: String, id: String) = encode(id)`，其中 `encode` 由 `import net.encode` 引入（ev-85746fad720559f7（2 行）–ev-85746fad720559f7（3 行）） | 入口收到 `label` = `&quot;  Cd-7  &quot;`、`id` = `&quot;J51&quot;`，调用只传 `id`，没有使用 `label`。`encode` 来自 net/Api.kt:2 的顶层函数 `fun encode(key: String)`，`key` 得到 `&quot;J51&quot;`，没有做 trim、toLowerCase 等任何处理，直接作为 `mapOf(&quot;markKey&quot; to key)` 的值 | `&quot;J51&quot;`，由第 2 行 `mapOf(&quot;url&quot; to &quot;/stamp/mark&quot;, &quot;data&quot; to mapOf(&quot;markKey&quot; to key))` 组装（ev-cf0c57cdbf099dd1（2 行）） |
+
+补充要点：
+- HarmonyOS 端的两层本地别名：Mark.ets 里 `Bridge` 对应 `Relay`（logic/route.ets），route.ets 里 `Writer` 对应默认导出的 `Stamp`（net/body.ets）。`Stamp.current()` 的声明返回类型是 `Stamp`（`static current(): Stamp`）ev-9fa41f7854f4a7c0（2 行），`Relay.active()` 的返回类型是 `Relay` ev-e2ae9d39a105ee1f（3 行）；这里仅凭声明类型不能推断单例或运行期对象身份。
+- 两端的键名相同，都是 `markKey`；但属性来源不同：HarmonyOS 用的是 `label` 经 `trim()` 加 `toLowerCase()`，Android 用的是 `id` 且未转换。两端的 `id` 和 `label` 参数虽然同名，也不能说明业务值来源相同。
+- 两端都组装出 `url` = `/stamp/mark` 与 `data.markKey`；这一结论只由上述组装语句支持。HTTP 方法、服务端处理结果与实际发送状态均无证据，不作判断。</pre></section></div></details><details><summary><span class="both_fail">均未通过</span>factory-guard:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/tile/preview` 的调用链。以 PreviewPage 的 onPreview 为准，两端 label 为 &quot;q62&quot;，id 为 &quot;P44&quot;，鸿蒙 enabled 为 true。说明如果鸿蒙 enabled 改成 false 会怎样，并区分另一个文件中同名形参的影响。 请给出两端组装的 tileKey 精确值，逐层引用导入、声明、实参和组装行，说明鸿蒙静态方法声明的返回类型。只做源码推演，不推断实例身份或实际发包。</pre><div><section><b>跳过工厂候选 · 已定位</b>
+    <p>结论缺证或矛盾 · 12.7 秒 · 2 次请求</p>
+<aside>复核意见　证据可核实：鸿蒙 PreviewPage.onPreview 在 enabled=true 时跳过第4行提前返回，执行 Service.create().encode(label)，导入别名 Service 指向 Preview 类，静态 create 声明返回 Preview，encode 组装 tileKey 为 'tile-'+key，故 tileKey='tile-q62'；Android onPreview 调用 encode(id)，顶层 encode 将 key 原样放入 tileKey，故为 'P44'。enabled=false 时第4行条件为真，返回 undefined，不执行第5-6行，推演正确。Archive.ets 中同名形参 Service 为 any 并遮蔽导入，内部传 id，区分正确。回答第10行称 Android 函数“将入参加前缀后原样放入 map”与源码不符：源码仅将 key 原样放入，未加前缀；但同表最终值 'P44' 正确，属表述错误。</aside>
+<details><summary>复核引用 · 14 行</summary><pre>ev-a1f09dcad91eb772  1: package net
+ev-a1f09dcad91eb772  2: fun encode(key: String) = mapOf(&quot;url&quot; to &quot;/tile/preview&quot;, &quot;data&quot; to mapOf(&quot;tileKey&quot; to key))
+ev-a03bc7b154ed0668  1: package ui
+ev-a03bc7b154ed0668  2: import net.encode
+ev-a03bc7b154ed0668  3: fun onPreview(label: String, id: String) = encode(id)
+ev-ccf03600652c8ee2  1: import { Preview as Service } from '../net/Preview'
+ev-ccf03600652c8ee2  2: class PreviewPage {
+ev-ccf03600652c8ee2  3:   onPreview(label: string, id: string, enabled: boolean) {
+ev-ccf03600652c8ee2  4:     if (!enabled) return undefined
+ev-ccf03600652c8ee2  5:     return Service.create()
+ev-ccf03600652c8ee2  6:       .encode(label)
+ev-c9901e325ff20b15  1: import { Preview as Service } from '../net/Preview'
+ev-c9901e325ff20b15  2: export function onPreview(Service: any, label: string, id: string) {
+ev-c9901e325ff20b15  3:   return Service.create().encode(id)</pre></details>
+    <pre>判定：已定位
+
+以下两端都已逐层核实；这里的“结果”只指请求对象和键的组装结果，不涉及发送状态。
+
+表中 label 为 “q62”，id 为 “P44”，HarmonyOS 端 enabled 为 true。
+
+| 端 | 调用点原文 | 各层透传与组装 | 最终请求键 | 逐处读取编号 |
+|---|---|---|---|---|
+| HarmonyOS（PreviewPage.onPreview） | onPreview(label: “q62”, id: “P44”, enabled: true) 在 ev-ccf03600652c8ee2（3 行） 处判断 `if (!enabled) return undefined`；enabled 为 true 时不执行该 return，继续执行 ev-ccf03600652c8ee2（5 行） 的 `Service.create().encode(label)` | 导入：`import { Preview as Service } from '../net/Preview'`，即类 `Preview` 被重命名为 `Service` ev-ccf03600652c8ee2（1 行）；静态方法 `static create(): Preview` 返回 `Preview` 实例 ev-3fe9b51d58a6a924（2 行）；`encode(key: string)` 是实例方法 ev-3fe9b51d58a6a924（3 行）；实参传的是形参 label，值为 “q62”，**id 形参在本调用中未被使用** ev-ccf03600652c8ee2（6 行）；组装 `{ url: '/tile/preview', data: { tileKey: 'tile-' + key } }` ev-3fe9b51d58a6a924（4 行） | url = “/tile/preview”，data.tileKey = “tile-q62” | ev-ccf03600652c8ee2（1 行）、ev-ccf03600652c8ee2（3 行）、ev-ccf03600652c8ee2（5 行）、ev-ccf03600652c8ee2（6 行）、ev-3fe9b51d58a6a924（2 行）、ev-3fe9b51d58a6a924（3 行）、ev-3fe9b51d58a6a924（4 行） |
+| Android（ui.Page.onPreview） | onPreview(label: “q62”, id: “P44”) 在 ev-a03bc7b154ed0668（3 行） 处直接调用 `encode(id)`；没有 enabled 形参，也没有任何提前返回 | 导入：`import net.encode`，导入的是顶层函数，不是类 ev-a03bc7b154ed0668（2 行）；函数定义 `fun encode(key: String)` 将入参加前缀后原样放入 map：`mapOf(&quot;url&quot; to &quot;/tile/preview&quot;, &quot;data&quot; to mapOf(&quot;tileKey&quot; to key))` ev-a1f09dcad91eb772（2 行）；实参传的是形参 id，值为 “P44”，**label 形参在本调用中未被使用** ev-a03bc7b154ed0668（3 行） | url = “/tile/preview”，data.tileKey = “P44” | ev-a03bc7b154ed0668（2 行）、ev-a03bc7b154ed0668（3 行）、ev-a1f09dcad91eb772（2 行） |
+
+补充几点针对所问场景的说明：
+
+- 鸿蒙端 `create()` 的声明返回类型是 `Preview`（静态方法，见 ev-3fe9b51d58a6a924（2 行）），因此 `.encode(...)` 调用的是 `Preview` 的实例方法 ev-3fe9b51d58a6a924（3 行）。
+- 若把鸿蒙端 enabled 改成 false，ev-ccf03600652c8ee2（4 行） 的 `if (!enabled) return undefined` 条件为真，将执行紧随的 `return undefined`；ev-ccf03600652c8ee2（5 行）–ev-ccf03600652c8ee2（6 行） 的 `Service.create()` 与 `.encode(label)` 不会执行，也就不会生成 `/tile/preview` 请求对象。此处返回 undefined 是函数返回值，与界面渲染无关。Android 端没有对应开关，不受此改动影响。
+- 另一个文件 ui/Archive.ets 中的同名形参：`export function onPreview(Service: any, label: string, id: string)` ev-c9901e325ff20b15（2 行），内部 `Service.create().encode(id)` ev-c9901e325ff20b15（3 行），传入的是 **id** 而不是 label，且 `Service` 是这里声明的 `any` 形参（遮蔽了同文件第 1 行的导入别名 ev-c9901e325ff20b15（1 行））。这个 onPreview 是另一个独立函数，签名和传参都与 PreviewPage.onPreview 不同，不能把它的传参行为套到本场景的 PreviewPage.onPreview 上。
+- 名称相同的键不代表取值来源相同：鸿蒙端 tileKey 的值来自 `'tile-' + key`，也就是 label 的拼接结果 ev-3fe9b51d58a6a924（4 行）；Android 端来自 id 原值 ev-a1f09dcad91eb772（2 行） ev-a03bc7b154ed0668（3 行）。两端组装出的 tileKey 精确值不同（“tile-q62” 与 “P44”）。
+
+证据缺口：本轮未读取两端发送实现，也未查现场日志，因此请求是否真正发出、HTTP 方法以及服务端返回均未知。</pre></section><section><b>回读工厂候选 · 已定位</b>
+    <p>各端源码、指定行引用页覆盖 · 10.4 秒 · 1 次请求</p>
+<aside>复核意见　回答核心事实均可核实：鸿蒙 PreviewPage.ets 第1行导入别名 Service，第3-6行 onPreview 在 enabled=true 时执行 Service.create().encode(label)，net/Preview.ets 第2行静态方法声明返回 Preview，第4行组装 'tile-' + key，故 tileKey 为 'tile-q62'；Android Page.kt 第2行导入 net.encode，第3行 encode(id)，Api.kt 第2行 tileKey 直接取 key，故为 'P44'。enabled=false 时第4行提前返回 undefined，第5-6行不执行，推断正确。同名形参区分也正确：鸿蒙 label 是实参来源，net/Preview.ets 形参为 key；Android label 未使用，id 为实参，Api.kt 形参为 key。回答也明确保留 HTTP 方法与实际发包未知，未越界断言。</aside>
+<details><summary>复核引用 · 15 行</summary><pre>ev-7a3bb54d33e7417b  1: import { Preview as Service } from '../net/Preview'
+ev-7a3bb54d33e7417b  2: class PreviewPage {
+ev-7a3bb54d33e7417b  3:   onPreview(label: string, id: string, enabled: boolean) {
+ev-7a3bb54d33e7417b  4:     if (!enabled) return undefined
+ev-7a3bb54d33e7417b  5:     return Service.create()
+ev-7a3bb54d33e7417b  6:       .encode(label)
+ev-3fe9b51d58a6a924  1: export class Preview {
+ev-3fe9b51d58a6a924  2:   static create(): Preview { return new Preview() }
+ev-3fe9b51d58a6a924  3:   encode(key: string) {
+ev-3fe9b51d58a6a924  4:     return { url: '/tile/preview', data: { tileKey: 'tile-' + key } }
+ev-a03bc7b154ed0668  1: package ui
+ev-a03bc7b154ed0668  2: import net.encode
+ev-a03bc7b154ed0668  3: fun onPreview(label: String, id: String) = encode(id)
+ev-a1f09dcad91eb772  1: package net
+ev-a1f09dcad91eb772  2: fun encode(key: String) = mapOf(&quot;url&quot; to &quot;/tile/preview&quot;, &quot;data&quot; to mapOf(&quot;tileKey&quot; to key))</pre></details>
+    <pre>判定：已定位
+
+两端均从各自 `onPreview` 入口按题目给定输入静态推演到请求键名，源码足以定案。
+
+| 端 | 调用点原文（label=&quot;q62&quot;，id=&quot;P44&quot;，enabled=true） | 各层透传 | 最终请求键名与值 | 逐处读取编号 |
+|---|---|---|---|---|
+| 鸿蒙 | `Service.create().encode(label)`，位于 `if (!enabled) return undefined` 之后 ev-7a3bb54d33e7417b（1–6 行） | `PreviewPage.ets` 第 1 行显式 `import { Preview as Service } from '../net/Preview'`，即 `Service` 是 `net/Preview.ets` 中 `Preview` 的别名，与定义分属两个文件 ev-7a3bb54d33e7417b（1 行）；`Preview.create()` 声明返回 `Preview` ev-3fe9b51d58a6a924（2 行）；实参取外层形参 `label`（值 `q62`），`id` 与 `enabled` 均未传给 `encode`；`encode(key: string)` 内组装 `'tile-' + key` ev-3fe9b51d58a6a924（3–4 行） | `url: '/tile/preview'`，`data.tileKey` 为字符串 `'tile-q62'` ev-3fe9b51d58a6a924（4 行） | ev-3fe9b51d58a6a924（2–4 行） ev-7a3bb54d33e7417b（1–6 行） |
+| Android | `encode(id)`，也是整个 `onPreview` 的函数体表达式 ev-a03bc7b154ed0668（2–3 行） | `Page.kt` 第 2 行显式 `import net.encode` 导入顶层函数 ev-a03bc7b154ed0668（2 行）；`onPreview` 定义的形参 `label` 未参与调用，实参取形参 `id`（值 `P44`）ev-a03bc7b154ed0668（3 行）；`encode(key: String)` 直接把 `key` 放进 `data.tileKey`，无前缀拼接 ev-a1f09dcad91eb772（2 行） | `url: &quot;/tile/preview&quot;`，`data.tileKey` 为字符串 `P44` ev-a1f09dcad91eb772（2 行） | ev-a1f09dcad91eb772（2 行） ev-a03bc7b154ed0668（2–3 行） |
+
+要点说明：
+
+- 鸿蒙静态方法 `Preview.create()` 声明的返回类型是 `Preview`（第 2 行），`create()` 体内 `return new Preview()` ev-3fe9b51d58a6a924（2 行）；声明类型只说明类型，不能证明单例身份。后续 `.encode(...)` 是实例方法调用，定义在 `net/Preview.ets` 第 3-4 行，调用文件 `ui/PreviewPage.ets` 通过导入别名访问，两者不是同一文件 ev-3fe9b51d58a6a924（3–4 行） ev-7a3bb54d33e7417b（1 行）。
+- 若鸿蒙 `enabled` 改为 false，第 4 行 `if (!enabled) return undefined` 条件为真，函数立即返回 `undefined`，第 5-6 行的 `Service.create()` 与 `.encode(label)` 都不会执行，因此不产生 `/tile/preview` 键，也不生成任何 `tileKey` ev-7a3bb54d33e7417b（4–6 行）。这是函数返回值的差异，不是界面渲染差异。
+- 同名形参的影响：鸿蒙 `PreviewPage.onPreview` 的 `label: string` 是传入 `encode` 的实参 ev-7a3bb54d33e7417b（3–6 行），而 `net/Preview.ets` 中的 `key: string` 是被调用方法的形参，两者同名无关；Android 端 `Page.kt` 的 `label: String` 形参在 `encode(id)` 中完全未使用 ev-a03bc7b154ed0668（3 行），被用的是 `id`，`Api.kt` 的形参名为 `key` ev-a1f09dcad91eb772（2 行）。因此两端最终 `tileKey` 的取值来源不同：鸿蒙来自 `label`，Android 来自 `id`；同时鸿蒙多一层 `'tile-'` 前缀拼接，Android 为原值直传 ev-3fe9b51d58a6a924（4 行） ev-a1f09dcad91eb772（2 行）。属性名 `tileKey` 两端一致，但业务来源与值不同，不能互相代替。
+- 证据缺口：本轮只读了编码（组装）实现，未读发送实现，也无现场记录，故发送状态与 HTTP 方法均保持未知；服务端结果无证据。以上为源码推演，不代表实例身份或实际发包。</pre></section></div></details>
+</html>

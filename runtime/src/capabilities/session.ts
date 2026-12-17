@@ -37,6 +37,7 @@ export interface CapabilitySession {
 export async function createCapabilitySession(
   registrations: readonly CapabilityRegistration[],
   input: CapabilityContext,
+  parallel = false,
 ): Promise<CapabilitySession> {
   const controller = new AbortController();
   const context = Object.freeze({
@@ -62,13 +63,29 @@ export async function createCapabilitySession(
   };
 
   try {
-    for (const registration of registrations) {
+    // 轮首的 MCP、日志和目录客户端互不依赖，允许并发发现。先收集所有已创建的
+    // 客户端再校验，避免某个注册失败或被取消时漏关晚到的客户端。
+    const open = async (registration: CapabilityRegistration) => {
       context.abortSignal.throwIfAborted();
+      return registration.create(context);
+    };
+    for (const registration of registrations) {
       if (ids.has(registration.id)) throw new Error(`duplicate capability: ${registration.id}`);
       ids.add(registration.id);
+    }
+    const results = parallel ? await Promise.allSettled(registrations.map(open)) : undefined;
+    if (results) {
+      for (const result of results) {
+        if (result.status === 'fulfilled' && result.value) mounted.push(result.value);
+      }
+    }
+    for (const [index, registration] of registrations.entries()) {
+      context.abortSignal.throwIfAborted();
       let capability: MountedCapability | null;
       try {
-        capability = await registration.create(context);
+        const result = results?.[index];
+        if (result?.status === 'rejected') throw result.reason;
+        capability = result ? result.value : await open(registration);
       } catch (error) {
         context.abortSignal.throwIfAborted();
         if (!registration.optional) throw error;
@@ -80,7 +97,7 @@ export async function createCapabilitySession(
         unavailable.push(registration.id);
         continue;
       }
-      mounted.push(capability);
+      if (!results) mounted.push(capability);
       context.abortSignal.throwIfAborted();
       for (const [namespace, tools] of Object.entries(capability.toolsets)) {
         if (Object.hasOwn(toolsets, namespace)) throw new Error(`duplicate capability namespace: ${namespace}`);
@@ -150,5 +167,5 @@ export function createRoundCapabilitySession(provider: CapabilityMcp, context: C
       return session ? { toolsets: { simulation_login: session.tools } } : null;
     },
   });
-  return createCapabilitySession(registrations, context);
+  return createCapabilitySession(registrations, context, true);
 }

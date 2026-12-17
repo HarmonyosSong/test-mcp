@@ -31,6 +31,13 @@ test('合法 YAML 解析为 cases', () => {
   assert.deepEqual(result.cases[0]!.expected_scope, { platform: 'android', version: '7.90.0' });
 });
 
+test('gold.evidence_conflicts 接受明确的成对观察并拒绝重复 id', () => {
+  const conflict = `- id: conflict-case\n  question: 版本冲突\n  gold:\n    root_cause: 版本信息需复核\n    key_facts: []\n    evidence_conflicts:\n      - id: release-log\n        description: 发布记录和运行日志版本不一致\n        observation_a: 发布记录为 7.90.1\n        observation_b: 日志记录为 7.90.0\n`;
+  const parsed = parseEvalDataset(conflict);
+  assert.equal(parsed.cases[0]!.gold.evidence_conflicts?.[0]?.id, 'release-log');
+  assert.throws(() => parseEvalDataset(conflict.replace('      - id: release-log', '      - id: release-log\n        description: duplicate\n        observation_a: a\n        observation_b: b\n      - id: release-log')), /id 必须唯一/);
+});
+
 test('id 重复抛错', () => {
   const raw = VALID_CASE + VALID_CASE;
   assert.throws(() => parseEvalDataset(raw, new Date('2026-12-04')), /重复/);

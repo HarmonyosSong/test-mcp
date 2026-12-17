@@ -1,3 +1,5 @@
+import { activeTopic } from '../diagnosis/active-topic.js';
+import { CompassBudget, type FollowupCapacity } from '../orchestration/compass-budget.js';
 import { z } from 'zod';
 
 import { createTool } from '@mastra/core/tools';
@@ -5,6 +7,7 @@ import { createTool } from '@mastra/core/tools';
 import type { ConversationRecord, ChatMessage, RemoteConclusion } from '../domain/schemas.js';
 import { extractCurrentQuestion } from '../channels/yach/history.js';
 import type { CapabilityContext } from './session.js';
+import { pickBindingSnapshot, type BindingSnapshot } from './source-binding.js';
 import {
   approveExternalConsultation,
   createExternalConsultation,
@@ -35,7 +38,7 @@ function clipCodepoints(text: string, max: number): string {
   return chars.length <= max ? text : `${chars.slice(0, max).join('')}…（截断）`;
 }
 
-/** 固定摘要构造：全部用户消息原文（逐条与总量限长）+ 模型给出的协查问题。
+/** 固定摘要构造：当前问题的用户消息原文（逐条与总量限长）+ 模型给出的协查问题。
  *  知音楼群聊消息先剥离「群聊近期上下文」段，只带当前提问——
  *  群里无关问题外发只会干扰 Compass 判断。 */
 export function buildConsultationBrief(
@@ -43,18 +46,21 @@ export function buildConsultationBrief(
   question: string,
   fallbackContent: string,
 ): string {
-  const userMessages = conversation.messages
-    .filter((message) => message.role === 'user' && message.content.trim())
-    .map((message) => clipCodepoints(extractCurrentQuestion(message.content.trim()), OUTBOUND_USER_MESSAGE_MAX));
+  const userMessages = activeTopic(conversation.messages).userTexts
+    .filter(text => text.trim())
+    .map(text => clipCodepoints(extractCurrentQuestion(text.trim()), OUTBOUND_USER_MESSAGE_MAX));
   const userLines: string[] = [];
   let userTotal = 0;
-  for (const [index, text] of userMessages.entries()) {
-    if (userTotal + text.length > OUTBOUND_USER_TOTAL_MAX) {
-      userLines.push(`…（其余 ${userMessages.length - index} 条用户消息超出外发长度上限，未包含）`);
+  // Keep the most recent correction, then restore chronological order.
+  for (let index = userMessages.length - 1; index >= 0; index--) {
+    const text = userMessages[index]!;
+    const line = userMessages.length > 1 ? `[${index + 1}] ${text}` : text;
+    if (userTotal + line.length > OUTBOUND_USER_TOTAL_MAX) {
+      userLines.unshift(`…（较早的 ${index + 1} 条用户消息超出外发长度上限，未包含）`);
       break;
     }
-    userLines.push(userMessages.length > 1 ? `[${index + 1}] ${text}` : text);
-    userTotal += text.length;
+    userLines.unshift(line);
+    userTotal += line.length + 1;
   }
   return [
     `用户问题原文：\n${userLines.join('\n') || clipCodepoints(extractCurrentQuestion(fallbackContent), OUTBOUND_USER_MESSAGE_MAX)}`,
@@ -101,13 +107,13 @@ export function createConsultCompassTool(options: {
   /** 本轮用户消息原文，用户消息缺失时的兜底。 */
   content: string;
   maxCalls?: number;
+  budget?: CompassBudget;
 }): ReturnType<typeof createTool> {
   const {
     conversation, messageId, runId, registry, capabilityContext,
     saveConversation, content,
   } = options;
-  const maxCalls = options.maxCalls ?? 4;
-  let usedCalls = 0;
+  const budget = options.budget ?? new CompassBudget(options.maxCalls ?? 4);
 
   return createTool({
     id: 'consult_compass',
@@ -121,13 +127,13 @@ export function createConsultCompassTool(options: {
     }),
     execute: async (args) => {
       capabilityContext.abortSignal?.throwIfAborted();
-      if (usedCalls >= maxCalls) {
+      if (!budget.take()) {
         return {
           status: 'budget_exhausted',
-          limitation: `本轮外部协查已达到 ${maxCalls} 次上限。请基于已有远端结论与本地证据收尾，或在下一轮再发起协查。`,
+          limitation: `本轮外部协查已达到 ${budget.limit} 次上限。请基于已有远端结论与本地证据收尾，或在下一轮再发起协查。`,
         };
       }
-      usedCalls += 1;
+
 
       const brief = buildConsultationBrief(conversation, args.question, content);
       let consultation = approveExternalConsultation(
@@ -233,6 +239,9 @@ export type CompassFollowupOutcome = {
 };
 
 export type CompassFollowupHandle = {
+  release?: () => void;
+  binding: BindingSnapshot;
+  modelOverride: ConversationRecord['model_override'];
   consultationId: string;
   question: string;
   startedAt: string;
@@ -248,7 +257,8 @@ export function composeFollowupMessage(outcome: CompassFollowupOutcome, analysis
   if (outcome.state === 'completed') {
     const parts = [
       '【服务端协查结果】',
-      outcome.text,
+      ...(outcome.truncated ? ['回执已截断，仅供参考，请核实完整结果。'] : []),
+      outcome.text.trim() ? outcome.text : '未收到有效的服务端结论。',
     ];
     if (analysis?.trim()) {
       parts.push('', '【客户端侧补充分析】', analysis.trim());
@@ -277,6 +287,8 @@ export function createRequestCompassFollowupTool(options: {
   saveConversation: (conversation: ConversationRecord) => Promise<void>;
   content: string;
   followupState: CompassFollowupState;
+  capacity?: FollowupCapacity;
+  budget?: CompassBudget;
 }): ReturnType<typeof createTool> {
   const {
     conversation, messageId, runId, registry, capabilityContext,
@@ -313,79 +325,99 @@ export function createRequestCompassFollowupTool(options: {
         };
       }
 
-      const brief = buildConsultationBrief(conversation, args.question, content);
-      // 对账凭据区：逐条原样（仅做长度钳制），服务端按它核对，不做任何汇总改写。
-      const evidenceLines = args.key_evidence
-        .slice(0, EVIDENCE_MAX_ITEMS)
-        .map((line, index) => `${index + 1}. ${clipCodepoints(line.trim(), EVIDENCE_LINE_MAX)}`);
-      const outboundText = `${brief}\n\n对账凭据（客户端原始观测，逐条可核对）：\n${evidenceLines.join('\n')}`;
-      let consultation = approveExternalConsultation(
-        createExternalConsultation({
-          conversationId: conversation.id,
-          messageId,
-          runId,
-          reason: `模型发起后台协查：${clipCodepoints(args.question, 120)}`,
-          outboundText,
-          redact: (text) => text,
-        }),
-        { conversationId: conversation.id, runId },
-      );
-
-      let slot;
-      try {
-        slot = await registry.resolve('compass', capabilityContext);
-      } catch (error) {
-        return {
-          status: 'unavailable',
-          limitation: `外部协查 Agent 不可用：${error instanceof Error ? error.message : String(error)}。请基于本地证据回答并说明该缺口。`,
-        };
+      const release = options.capacity?.tryAcquire();
+      if (release === null) {
+        return { status: 'busy', limitation: '后台协查已满，本次未发出。请说明缺口，不要承诺回执或重复提交。' };
       }
+      try {
+        if (options.budget && !options.budget.take()) {
+          return { status: 'budget_exhausted', limitation: '本轮协查预算已用完，未发出后台协查。' };
+        }
+        const brief = buildConsultationBrief(conversation, args.question, content);
+        // 对账凭据区：逐条原样（仅做长度钳制），服务端按它核对，不做任何汇总改写。
+        const evidenceLines = args.key_evidence
+          .slice(0, EVIDENCE_MAX_ITEMS)
+          .map((line, index) => `${index + 1}. ${clipCodepoints(line.trim(), EVIDENCE_LINE_MAX)}`);
+        const outboundText = `${brief}\n\n对账凭据（客户端原始观测，逐条可核对）：\n${evidenceLines.join('\n')}`;
+        let consultation = approveExternalConsultation(
+          createExternalConsultation({
+            conversationId: conversation.id,
+            messageId,
+            runId,
+            reason: `模型发起后台协查：${clipCodepoints(args.question, 120)}`,
+            outboundText,
+            redact: (text) => text,
+          }),
+          { conversationId: conversation.id, runId },
+        );
 
-      consultation = markExternalConsultationSent(consultation);
-      upsertConsultation(conversation, consultation);
-      // 发送检查点落库之前不得产生任何远端 HTTP。
-      await saveConversation(conversation);
-
-      const startedAt = Date.now();
-      const consultationId = consultation.id;
-      // 后台等待：不带轮次 abortSignal，轮次结束/客户端断连不影响协查收尾。
-      const detachedContext: CapabilityContext = { ...capabilityContext, abortSignal: undefined };
-      const promise = (async (): Promise<CompassFollowupOutcome> => {
+        let slot;
         try {
-          const result = await registry.invoke(slot, {
-            text: consultation.outbound_text,
-            contextId: consultation.context_id ?? undefined,
-          }, detachedContext);
-          const data = parseCompassResult(result.data);
-          return {
-            state: data.state === 'TASK_STATE_COMPLETED' ? 'completed' : 'failed',
-            text: data.text,
-            taskId: data.taskId,
-            contextId: data.contextId,
-            truncated: result.truncated,
-            limitations: result.limitations,
-            durationMs: Number(result.audit?.durationMs ?? Date.now() - startedAt),
-            ...(data.state === 'TASK_STATE_COMPLETED' ? {} : { error: `远端状态 ${data.state ?? '未知'}` }),
-          };
+          slot = await registry.resolve('compass', capabilityContext);
         } catch (error) {
           return {
-            state: 'failed',
-            text: '',
-            taskId: null,
-            contextId: null,
-            truncated: false,
-            durationMs: Date.now() - startedAt,
-            error: error instanceof Error ? error.message : String(error),
+            status: 'unavailable',
+            limitation: `外部协查 Agent 不可用：${error instanceof Error ? error.message : String(error)}。请基于本地证据回答并说明该缺口。`,
           };
         }
-      })();
 
-      followupState.handle = {
-        consultationId,
-        question: args.question,
-        startedAt: new Date().toISOString(),
-        promise,
-      };
+        consultation = markExternalConsultationSent(consultation);
+        upsertConsultation(conversation, consultation);
+        // 发送检查点落库之前不得产生任何远端 HTTP。
+        try {
+          await saveConversation(conversation);
+        } catch (error) {
+          // 检查点失败时没有发出请求，后续主轮保存也不能带回幽灵 sent 记录。
+          conversation.consultations = conversation.consultations.filter(item => item.id !== consultation.id);
+          throw error;
+        }
+
+        const startedAt = Date.now();
+        const consultationId = consultation.id;
+        // 后台等待：不带轮次 abortSignal，轮次结束/客户端断连不影响协查收尾。
+        const detachedContext: CapabilityContext = { ...capabilityContext, abortSignal: undefined };
+        const promise = (async (): Promise<CompassFollowupOutcome> => {
+          try {
+            const result = await registry.invoke(slot, {
+              text: consultation.outbound_text,
+              contextId: consultation.context_id ?? undefined,
+            }, detachedContext);
+            const data = parseCompassResult(result.data);
+            return {
+              state: data.state === 'TASK_STATE_COMPLETED' ? 'completed' : 'failed',
+              text: data.text,
+              taskId: data.taskId,
+              contextId: data.contextId,
+              truncated: result.truncated,
+              limitations: result.limitations,
+              durationMs: Number(result.audit?.durationMs ?? Date.now() - startedAt),
+              ...(data.state === 'TASK_STATE_COMPLETED' ? {} : { error: `远端状态 ${data.state ?? '未知'}` }),
+            };
+          } catch (error) {
+            return {
+              state: 'failed',
+              text: '',
+              taskId: null,
+              contextId: null,
+              truncated: false,
+              durationMs: Date.now() - startedAt,
+              error: error instanceof Error ? error.message : String(error),
+            };
+          }
+        })();
+
+        followupState.handle = {
+          release,
+          binding: pickBindingSnapshot(conversation),
+          modelOverride: conversation.model_override,
+          consultationId,
+          question: args.question,
+          startedAt: new Date().toISOString(),
+          promise,
+        };
+      } finally {
+        if (!followupState.handle) release?.();
+      }
       return {
         status: 'started',
         note: '服务端协查已在后台发起。请立即用初步判定收尾本轮：最终答复首行照常给判定锚点，正文标注「初步判定」并在【补充信息】写明「服务端协查进行中，结果稍后本会话内同步」。不要再调用 consult_compass 同步等待同一问题。',

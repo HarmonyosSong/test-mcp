@@ -1,0 +1,244 @@
+{
+  "engine": "builtin",
+  "grammar": {
+    "tree-sitter-kotlin": "1.1.0",
+    "tree-sitter": "0.26.1"
+  },
+  "fixture_sha256": "d2d675c156694800f51fec68543acf0b9cfb35778013f50b63d867d8e0fb048a",
+  "fixture": {
+    "Api.kt": "package service\nfun send(value: String) {}\nprivate fun secret() {}\nfun overloaded(value: String) {}\nfun overloaded(value: Int) {}\n",
+    "Alias.kt": "package client\nimport service.send as dispatch\nfun submit() { dispatch(\"ok\") }\n",
+    "Top.kt": "package screen\nimport client.submit as launch\nfun top() { launch() }\n",
+    "Local.kt": "package client\nimport service.send as dispatch\nfun shadow() { val dispatch = { value: String -> value }; dispatch(\"local\") }\n",
+    "Field.kt": "package client\nimport service.send as dispatch\nclass Field {\n val dispatch = { value: String -> value }\n fun shadowField() { dispatch(\"field\") }\n}\n",
+    "Private.kt": "package service\nfun leak() { secret() }\n",
+    "Overload.kt": "package client\nimport service.overloaded\nfun ambiguous() { overloaded(\"value\") }\n",
+    "Worker.kt": "package client\nclass Worker {\n fun work() {}\n fun run() { this.work() }\n}\n"
+  },
+  "scan_budget": {
+    "max_files": 64,
+    "max_bytes": 1000000,
+    "max_file_bytes": 128000
+  },
+  "tool_requests": 29,
+  "read_requests": 15,
+  "read_characters": 552,
+  "source_unchanged": true,
+  "passed_count": 6,
+  "failed_count": 0,
+  "cases": [
+    {
+      "name": "explicit_alias_and_two_hops",
+      "expected": [
+        [
+          "Alias.kt",
+          "submit",
+          1
+        ],
+        [
+          "Top.kt",
+          "top",
+          2
+        ]
+      ],
+      "observed": [
+        [
+          "Alias.kt",
+          "submit",
+          1
+        ],
+        [
+          "Top.kt",
+          "top",
+          2
+        ]
+      ],
+      "declaration_read": true,
+      "scan": {
+        "parsed_files": 8,
+        "parsed_bytes": 745,
+        "parse_errors": 0,
+        "limited": false,
+        "ets_grammar": "arkts",
+        "kotlin_grammar": "tree-sitter-kotlin"
+      },
+      "passed": true
+    },
+    {
+      "name": "same_class_this",
+      "expected": [
+        [
+          "Worker.kt",
+          "run",
+          1
+        ]
+      ],
+      "observed": [
+        [
+          "Worker.kt",
+          "run",
+          1
+        ]
+      ],
+      "declaration_read": true,
+      "scan": {
+        "parsed_files": 8,
+        "parsed_bytes": 745,
+        "parse_errors": 0,
+        "limited": false,
+        "ets_grammar": "arkts",
+        "kotlin_grammar": "tree-sitter-kotlin"
+      },
+      "passed": true
+    },
+    {
+      "name": "private_cross_file",
+      "expected": [],
+      "observed": [],
+      "declaration_read": true,
+      "scan": {
+        "parsed_files": 8,
+        "parsed_bytes": 745,
+        "parse_errors": 0,
+        "limited": false,
+        "ets_grammar": "arkts",
+        "kotlin_grammar": "tree-sitter-kotlin"
+      },
+      "passed": true
+    },
+    {
+      "name": "local_shadow",
+      "expected": [],
+      "observed": [],
+      "scan": {
+        "parsed_files": 8,
+        "parsed_bytes": 745,
+        "parse_errors": 0,
+        "limited": false,
+        "ets_grammar": "arkts",
+        "kotlin_grammar": "tree-sitter-kotlin"
+      },
+      "passed": true
+    },
+    {
+      "name": "field_shadow",
+      "expected": [],
+      "observed": [],
+      "scan": {
+        "parsed_files": 8,
+        "parsed_bytes": 745,
+        "parse_errors": 0,
+        "limited": false,
+        "ets_grammar": "arkts",
+        "kotlin_grammar": "tree-sitter-kotlin"
+      },
+      "passed": true
+    },
+    {
+      "name": "overload",
+      "expected": [],
+      "observed": [],
+      "scan": {
+        "parsed_files": 8,
+        "parsed_bytes": 745,
+        "parse_errors": 0,
+        "limited": false,
+        "ets_grammar": "arkts",
+        "kotlin_grammar": "tree-sitter-kotlin"
+      },
+      "passed": true
+    }
+  ],
+  "reads": [
+    {
+      "path": "Api.kt",
+      "start_line": 2,
+      "end_line": 2,
+      "content": "2: fun send(value: String) {}"
+    },
+    {
+      "path": "Alias.kt",
+      "start_line": 3,
+      "end_line": 3,
+      "content": "3: fun submit() { dispatch(\"ok\") }"
+    },
+    {
+      "path": "Alias.kt",
+      "start_line": 3,
+      "end_line": 3,
+      "content": "3: fun submit() { dispatch(\"ok\") }"
+    },
+    {
+      "path": "Top.kt",
+      "start_line": 3,
+      "end_line": 3,
+      "content": "3: fun top() { launch() }"
+    },
+    {
+      "path": "Top.kt",
+      "start_line": 3,
+      "end_line": 3,
+      "content": "3: fun top() { launch() }"
+    },
+    {
+      "path": "Worker.kt",
+      "start_line": 3,
+      "end_line": 3,
+      "content": "3:  fun work() {}"
+    },
+    {
+      "path": "Worker.kt",
+      "start_line": 4,
+      "end_line": 4,
+      "content": "4:  fun run() { this.work() }"
+    },
+    {
+      "path": "Worker.kt",
+      "start_line": 4,
+      "end_line": 4,
+      "content": "4:  fun run() { this.work() }"
+    },
+    {
+      "path": "Api.kt",
+      "start_line": 3,
+      "end_line": 3,
+      "content": "3: private fun secret() {}"
+    },
+    {
+      "path": "Private.kt",
+      "start_line": 2,
+      "end_line": 2,
+      "content": "2: fun leak() { secret() }"
+    },
+    {
+      "path": "Api.kt",
+      "start_line": 4,
+      "end_line": 5,
+      "content": "4: fun overloaded(value: String) {}\n5: fun overloaded(value: Int) {}"
+    },
+    {
+      "path": "Field.kt",
+      "start_line": 4,
+      "end_line": 4,
+      "content": "4:  val dispatch = { value: String -> value }"
+    },
+    {
+      "path": "Local.kt",
+      "start_line": 3,
+      "end_line": 3,
+      "content": "3: fun shadow() { val dispatch = { value: String -> value }; dispatch(\"local\") }"
+    },
+    {
+      "path": "Field.kt",
+      "start_line": 5,
+      "end_line": 5,
+      "content": "5:  fun shadowField() { dispatch(\"field\") }"
+    },
+    {
+      "path": "Overload.kt",
+      "start_line": 3,
+      "end_line": 3,
+      "content": "3: fun ambiguous() { overloaded(\"value\") }"
+    }
+  ]
+}

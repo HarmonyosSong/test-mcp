@@ -42,7 +42,7 @@ const defaultExists = async (path: string): Promise<boolean> => {
 };
 
 /**
- * 默认检查集：镜像目录、log-mcp、judge 端点（1-token 探针）、知识 MCP 目录。
+ * 默认检查集：镜像目录、log-mcp、judge 端点（要求返回非空文本）、知识 MCP 目录。
  * EVAL_PRODUCTION_PREFLIGHT=1 时追加生产能力检查（镜像非空、jadx 在位），缺项报「生产能力缺项」。
  */
 export function defaultPreflightChecks(
@@ -86,21 +86,35 @@ export function defaultPreflightChecks(
       name: 'judge 端点（qwen4-max）',
       run: async () => {
         if (!judgeBaseUrl || !judgeApiKey) return 'OPENAI_BASE_URL/OPENAI_API_KEY 未配置';
+        let response: Response;
         try {
-          const response = await fetcher(`${judgeBaseUrl}/chat/completions`, {
+          response = await fetcher(`${judgeBaseUrl}/chat/completions`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${judgeApiKey}` },
             body: JSON.stringify({
               model: 'qwen4-max',
               messages: [{ role: 'user', content: '回复 ok' }],
-              max_tokens: 8,
+              // 推理模型会先消耗 completion budget；8 token 探针可 HTTP 200 但没有可用文本。
+              max_tokens: 256,
             }),
             signal: AbortSignal.timeout(30_000),
           });
-          return response.ok ? null : `judge 端点异常：HTTP ${response.status}`;
         } catch {
           return 'judge 端点不可达';
         }
+        if (!response.ok) return `judge 端点异常：HTTP ${response.status}`;
+        let payload: {
+          choices?: Array<{ message?: { content?: unknown } }>;
+        };
+        try {
+          payload = await response.json();
+        } catch {
+          return 'judge 端点未返回 JSON';
+        }
+        const content = payload.choices?.[0]?.message?.content;
+        return typeof content === 'string' && content.trim()
+          ? null
+          : 'judge 端点未返回非空文本';
       },
     },
   ];

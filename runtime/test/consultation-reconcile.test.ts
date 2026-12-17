@@ -243,6 +243,16 @@ test('知音楼启动补通知：近 24h expired 的 yach_im 会话按 mapping �
   // 真重启模拟（终审 Important 2 回归）：全新实例内存去重集合为空，旧实现会重扫重发；
   // 去重必须持久化在记录上（restart_notified_at）。先给首个实例的标记落库留窗口。
   await new Promise((resolve) => setTimeout(resolve, 300));
+  // 同一会话后续又有遗留协查到期，只补发新的一批，不能被首次通知去重吞掉。
+  const afterBoot = await store.getConversation(recent.id);
+  afterBoot.consultations.push(makeConsultation({
+    id: 'consult-expired-later', conversation_id: recent.id, status: 'expired',
+  }));
+  await store.saveConversation(afterBoot);
+  await channel.notifyExpiredConsultations(recent.id);
+  await channel.notifyExpiredConsultations(recent.id);
+  assert.equal(cli.sent.filter((m) => m.text === RESTART_EXPIRED_NOTICE).length, 2);
+  assert.ok((await store.getConversation(recent.id)).consultations.every((item) => item.restart_notified_at));
   const cli2 = new FakeYachCli();
   const channel2 = new YachChannel({
     config,
@@ -261,4 +271,50 @@ test('知音楼启动补通知：近 24h expired 的 yach_im 会话按 mapping �
     0,
     '真重启后不得重复补发：去重须持久化在记录上',
   );
+});
+
+test('快速重启：仅对账启动时的遗留任务，按截止时间收尾，关闭时取消复查', async (t) => {
+  await withStore(async (store) => {
+    const now = Date.now();
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now });
+    const conversation = await store.createConversation();
+    const item = (id: string, start: number) => makeConsultation({
+      id, conversation_id: conversation.id, updated_at: new Date(start).toISOString(),
+    });
+    conversation.consultations.push(
+      item('old', now - 1000),
+      item('already-finished', now - 1000),
+      item('later', now),
+    );
+    await store.saveConversation(conversation);
+    let notify!: (id: string) => void;
+    const notified = new Promise<string>((resolve) => { notify = resolve; });
+    const events: string[][] = [];
+    const reconciliation = await reconcileInterruptedConsultations({
+      store,
+      timeoutMs: 60_000,
+      recordEvent: (_, __, event) => { events.push(event.data?.consultation_ids as string[]); },
+      onDeferredExpiry: notify,
+    });
+    try {
+      assert.equal(reconciliation.expired, 0);
+      conversation.consultations[1]!.status = 'completed';
+      conversation.consultations.push(item('new', now - 1000));
+      await store.saveConversation(conversation);
+      t.mock.timers.tick(58_999);
+      assert.deepEqual(events, []);
+      t.mock.timers.tick(1);
+      assert.equal(await notified, conversation.id);
+      assert.deepEqual(events, [['old']]);
+      const saved = await store.getConversation(conversation.id);
+      assert.deepEqual(saved.consultations.map((entry) => entry.status), ['expired', 'completed', 'sent', 'sent']);
+      assert.equal(saved.messages.filter((entry) => entry.content === RESTART_EXPIRED_NOTICE).length, 1);
+      reconciliation.close();
+      t.mock.timers.tick(60_000);
+      assert.equal((await store.getConversation(conversation.id)).consultations[2]?.status, 'sent');
+    } finally {
+      reconciliation.close();
+      t.mock.timers.reset();
+    }
+  });
 });

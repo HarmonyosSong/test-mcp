@@ -1,0 +1,453 @@
+"""Conservative same-file Java callable indexing and direct-call resolution."""
+
+from __future__ import annotations
+
+import hashlib
+import re
+from collections import Counter
+
+import tree_sitter_java
+from tree_sitter import Language, Node, Parser
+
+JAVA_LANGUAGE = Language(tree_sitter_java.language())
+_OWNER_DECLARATIONS = {
+    "class_declaration",
+    "interface_declaration",
+    "enum_declaration",
+    "record_declaration",
+}
+
+
+def java_parser() -> Parser:
+    return Parser(JAVA_LANGUAGE)
+
+
+def java_definitions(root: Node, path: str, project: str):
+    """Return unique direct and anonymous-class callables as symbol-node pairs."""
+    if root.has_error:
+        return []
+    module = hashlib.sha256(path.encode()).hexdigest()[:32]
+    declarations = [node for node in root.named_children if node.type in _OWNER_DECLARATIONS]
+    owner_counts = Counter(_name(node) for node in declarations)
+    found = []
+    for declaration in declarations:
+        owner = _name(declaration)
+        body = declaration.child_by_field_name("body")
+        if not owner or not body or owner_counts[owner] != 1:
+            continue
+        methods = _direct_methods(body)
+        counts = Counter(_name(node) for node in methods)
+        for node in methods:
+            name = _name(node)
+            if not name or counts[name] != 1:
+                continue
+            qn = ".".join([project, module, owner, name])
+            found.append(
+                (
+                    {
+                        "path": path,
+                        "name": name,
+                        "owner": owner,
+                        "start": node.start_point.row + 1,
+                        "end": node.end_point.row + 1,
+                        "qn": qn,
+                    },
+                    node,
+                )
+            )
+        if declaration.type != "class_declaration":
+            continue
+        anonymous_classes = _direct_anonymous_classes(declaration)
+        for ordinal, anonymous_body in enumerate(anonymous_classes, 1):
+            anonymous_owner = f"{owner}$Anonymous{ordinal}"
+            anonymous_methods = [
+                node
+                for node in anonymous_body.named_children
+                if node.type in {"method_declaration", "constructor_declaration"}
+            ]
+            anonymous_counts = Counter(_name(node) for node in anonymous_methods)
+            for node in anonymous_methods:
+                name = _name(node)
+                if not name or anonymous_counts[name] != 1:
+                    continue
+                qn = ".".join([project, module, anonymous_owner, name])
+                found.append(
+                    (
+                        {
+                            "path": path,
+                            "name": name,
+                            "owner": anonymous_owner,
+                            "start": node.start_point.row + 1,
+                            "end": node.end_point.row + 1,
+                            "qn": qn,
+                        },
+                        node,
+                    )
+                )
+    return found
+
+
+def java_calls(root: Node, definitions):
+    """Find conservative same-owner calls and anonymous-to-enclosing candidates."""
+    if root.has_error:
+        return []
+    by_id = {node.id: symbol for symbol, node in definitions}
+    members = {}
+    for symbol, node in definitions:
+        members.setdefault((symbol["owner"], symbol["name"]), []).append((symbol, node))
+    declarations = {
+        name: node
+        for node in root.named_children
+        if node.type in _OWNER_DECLARATIONS and (name := _name(node))
+    }
+    anonymous_owners = {
+        symbol["owner"] for symbol, _ in definitions if "$Anonymous" in symbol["owner"]
+    }
+    ambiguous_methods = _ambiguous_method_names(root)
+    inherited_methods = _anonymous_supertype_methods(root)
+    supertype_resolution = _anonymous_supertype_resolution(root)
+    edges = []
+    for invocation in _walk(root):
+        if invocation.type != "method_invocation":
+            continue
+        caller_node = invocation.parent
+        uncertain_scope = False
+        while caller_node and caller_node.type not in {
+            "method_declaration",
+            "constructor_declaration",
+        }:
+            if caller_node.type in {"lambda_expression", "lambda_body"}:
+                uncertain_scope = True
+            caller_node = caller_node.parent
+        caller = by_id.get(caller_node.id) if caller_node else None
+        if not caller or uncertain_scope:
+            continue
+        owner = caller["owner"]
+        anonymous_caller = owner in anonymous_owners
+        declaration = declarations.get(owner)
+        if not anonymous_caller and (not declaration or _has_supertypes(declaration)):
+            continue
+        name_node = invocation.child_by_field_name("name")
+        if not name_node:
+            continue
+        name = name_node.text.decode()
+        object_node = invocation.child_by_field_name("object")
+        if object_node and object_node.type != "this":
+            continue
+        candidates = members.get((owner, name), [])
+        details = {"binding": "java_this" if object_node else "java_unqualified"}
+        if anonymous_caller:
+            if len(candidates) > 1 or name in ambiguous_methods.get(owner, set()):
+                continue
+            if candidates:
+                target, target_node = candidates[0]
+                if _argument_count(invocation) != _parameter_count(target_node):
+                    continue
+                details["binding"] = (
+                    "java_anonymous_this" if object_node else "java_anonymous_unqualified"
+                )
+            else:
+                if object_node:
+                    continue
+                outer_owner = owner.split("$Anonymous", 1)[0]
+                outer_candidates = members.get((outer_owner, name), [])
+                if (
+                    len(outer_candidates) != 1
+                    or name in ambiguous_methods.get(outer_owner, set())
+                    or name in inherited_methods.get(owner, set())
+                ):
+                    continue
+                target, target_node = outer_candidates[0]
+                if _argument_count(invocation) != _parameter_count(target_node):
+                    continue
+                outer_class = declarations.get(outer_owner)
+                if not outer_class:
+                    continue
+                if _anonymous_in_static_context(caller_node) and not _modifier(
+                    target_node, "static"
+                ):
+                    continue
+                details = {
+                    "binding": "java_anonymous_enclosing",
+                    "resolution": "lexical_candidate",
+                }
+                if supertype_resolution.get(owner) == "unknown":
+                    details["supertype_resolution"] = "unknown"
+                if _is_virtual_target(target_node, outer_class):
+                    details["dispatch"] = "virtual_candidate"
+        else:
+            if len(candidates) != 1 or candidates[0][0] == caller:
+                continue
+            target, target_node = candidates[0]
+            if _argument_count(invocation) != _parameter_count(target_node):
+                continue
+            # Preserve the compile-time target as a candidate when runtime
+            # dispatch may select a subclass override.
+            if _is_virtual_target(target_node, declaration):
+                details["resolution"] = "lexical_candidate"
+                details["dispatch"] = "virtual_candidate"
+            if _modifier(caller_node, "static") and (
+                object_node or not _modifier(target_node, "static")
+            ):
+                continue
+        details["call_byte_column"] = invocation.start_point.column + 1
+        edges.append(
+            (
+                caller,
+                target,
+                invocation.start_point.row + 1,
+                details,
+            )
+        )
+    return edges
+
+
+def _direct_anonymous_classes(declaration: Node):
+    """Find anonymous class bodies lexically enclosed by one top-level class."""
+    found = []
+
+    def visit(node: Node):
+        for child in node.named_children:
+            if child.type == "lambda_expression":
+                continue
+            if child.type in {
+                "class_declaration",
+                "interface_declaration",
+                "enum_declaration",
+                "record_declaration",
+                "annotation_type_declaration",
+            }:
+                continue
+            if child.type == "class_body" and child.parent.type == "object_creation_expression":
+                found.append(child)
+                continue
+            visit(child)
+
+    body = declaration.child_by_field_name("body")
+    if body:
+        visit(body)
+    return found
+
+
+def _argument_count(invocation: Node) -> int:
+    arguments = invocation.child_by_field_name("arguments")
+    return len(arguments.named_children) if arguments else 0
+
+
+def _parameter_count(method: Node) -> int:
+    parameters = method.child_by_field_name("parameters")
+    return len(parameters.named_children) if parameters else 0
+
+
+def _anonymous_in_static_context(caller_node: Node) -> bool:
+    creation = caller_node
+    while creation and creation.type != "object_creation_expression":
+        creation = creation.parent
+    current = creation.parent if creation else None
+    while current and current.type not in {"class_declaration", "interface_declaration"}:
+        if current.type in {"method_declaration", "constructor_declaration"}:
+            return _modifier(current, "static")
+        if current.type == "field_declaration":
+            return _modifier(current, "static")
+        if current.type == "static_initializer":
+            return True
+        current = current.parent
+    return False
+
+
+def _ambiguous_method_names(root: Node):
+    ambiguous = {}
+    for declaration in root.named_children:
+        if declaration.type not in _OWNER_DECLARATIONS:
+            continue
+        owner = _name(declaration)
+        if not owner:
+            continue
+        body = declaration.child_by_field_name("body")
+        if body:
+            counts = Counter(_name(node) for node in _direct_methods(body))
+            ambiguous[owner] = {name for name, count in counts.items() if count > 1}
+        if declaration.type != "class_declaration":
+            continue
+        for ordinal, anonymous_body in enumerate(_direct_anonymous_classes(declaration), 1):
+            counts = Counter(
+                _name(node)
+                for node in anonymous_body.named_children
+                if node.type in {"method_declaration", "constructor_declaration"}
+            )
+            anon_owner = f"{owner}$Anonymous{ordinal}"
+            ambiguous[anon_owner] = {name for name, count in counts.items() if count > 1}
+    return ambiguous
+
+
+def _anonymous_supertype_methods(root: Node):
+    declarations = {
+        _name(node): node
+        for node in root.named_children
+        if node.type in {"class_declaration", "interface_declaration"} and _name(node)
+    }
+    methods = {}
+    for declaration in root.named_children:
+        if declaration.type != "class_declaration":
+            continue
+        owner = _name(declaration)
+        for ordinal, anonymous_body in enumerate(_direct_anonymous_classes(declaration), 1):
+            creation = anonymous_body.parent
+            created_type = creation.child_by_field_name("type")
+            type_name = _type_name(created_type) if created_type else ""
+            found = set()
+            pending = [type_name]
+            visited = set()
+            while pending:
+                current_name = pending.pop()
+                if current_name in visited:
+                    continue
+                visited.add(current_name)
+                supertype = declarations.get(current_name)
+                if not supertype:
+                    continue
+                body = supertype.child_by_field_name("body")
+                if body:
+                    found.update(
+                        _name(member)
+                        for member in body.named_children
+                        if member.type in {"method_declaration", "constructor_declaration"}
+                    )
+                parent_nodes = [
+                    supertype.child_by_field_name(field_name)
+                    for field_name in ("superclass", "interfaces")
+                ]
+                parent_nodes.extend(
+                    child
+                    for child in supertype.named_children
+                    if child.type == "extends_interfaces"
+                )
+                for parents in parent_nodes:
+                    if parents:
+                        pending.extend(
+                            name for name in _type_names(parents) if name not in visited
+                        )
+            methods[f"{owner}$Anonymous{ordinal}"] = found
+    return methods
+
+
+def _anonymous_supertype_resolution(root: Node):
+    """Report whether each anonymous class's visible supertype chain is complete."""
+    declarations = {
+        _name(node): node
+        for node in root.named_children
+        if node.type in {"class_declaration", "interface_declaration"} and _name(node)
+    }
+    statuses = {}
+    for declaration in root.named_children:
+        if declaration.type != "class_declaration":
+            continue
+        owner = _name(declaration)
+        for ordinal, anonymous_body in enumerate(_direct_anonymous_classes(declaration), 1):
+            creation = anonymous_body.parent
+            created_type = creation.child_by_field_name("type")
+            type_name = _type_name(created_type) if created_type else ""
+            pending = [type_name] if type_name else []
+            visited = set()
+            unknown = not bool(type_name)
+            while pending:
+                current_name = pending.pop()
+                if current_name in visited:
+                    continue
+                visited.add(current_name)
+                supertype = declarations.get(current_name)
+                if not supertype:
+                    unknown = True
+                    continue
+                parents = [
+                    supertype.child_by_field_name(field_name)
+                    for field_name in ("superclass", "interfaces")
+                ]
+                parents.extend(
+                    child
+                    for child in supertype.named_children
+                    if child.type == "extends_interfaces"
+                )
+                for parent in parents:
+                    if parent:
+                        pending.extend(
+                            name for name in _type_names(parent) if name not in visited
+                        )
+            statuses[f"{owner}$Anonymous{ordinal}"] = (
+                "unknown" if unknown else "known"
+            )
+    return statuses
+
+
+def _type_names(node: Node):
+    return [
+        _type_name(child)
+        for child in _walk(node)
+        if child.type in {"type_identifier", "scoped_type_identifier"}
+    ]
+
+
+def _type_name(node: Node) -> str:
+    if node.type == "scoped_type_identifier":
+        return node.text.decode().split(".")[-1]
+    if node.type in {"type_identifier", "generic_type"}:
+        identifiers = [
+            child for child in _walk(node) if child.type == "type_identifier"
+        ]
+        return identifiers[0].text.decode() if identifiers else ""
+    return ""
+
+
+def _name(node: Node) -> str:
+    name = node.child_by_field_name("name")
+    return name.text.decode() if name else ""
+
+
+def _direct_methods(body: Node):
+    methods = []
+    for child in body.named_children:
+        if child.type in {"method_declaration", "constructor_declaration"}:
+            methods.append(child)
+        elif child.type == "enum_body_declarations":
+            methods.extend(
+                member
+                for member in child.named_children
+                if member.type in {"method_declaration", "constructor_declaration"}
+            )
+    return methods
+
+
+def _has_supertypes(declaration: Node) -> bool:
+    return any(
+        declaration.child_by_field_name(field_name)
+        for field_name in ("superclass", "interfaces")
+    ) or any(
+        child.type == "extends_interfaces" for child in declaration.named_children
+    )
+
+
+def _walk(root: Node):
+    stack = [root]
+    while stack:
+        node = stack.pop()
+        yield node
+        stack.extend(reversed(node.named_children))
+
+
+def _modifier(node: Node, modifier: str) -> bool:
+    modifiers = next((child for child in node.named_children if child.type == "modifiers"), None)
+    return bool(modifiers and re.search(rb"\b" + modifier.encode() + rb"\b", modifiers.text))
+
+
+def _is_virtual_target(method: Node, owner: Node) -> bool:
+    owner_is_final = owner.type == "record_declaration" or _modifier(owner, "final")
+    if owner.type == "enum_declaration":
+        body = owner.child_by_field_name("body")
+        owner_is_final = bool(body) and not any(
+            constant.child_by_field_name("body") is not None
+            for constant in body.named_children
+            if constant.type == "enum_constant"
+        )
+    return not owner_is_final and not any(
+        _modifier(method, modifier) for modifier in ("private", "static", "final")
+    )

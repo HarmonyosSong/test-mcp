@@ -6,6 +6,7 @@ import type {
   ChatConversation,
   ChatConversationSummary,
   ChatMessage,
+  CaseReview,
   CreateConversationInput,
   HealthResponse,
   MetaResponse,
@@ -127,10 +128,23 @@ export const api = {
     conversationId: string,
     messageId: string,
     verdict: 'correct' | 'vague' | 'failed',
+    details?: Pick<NonNullable<ChatMessage['analysis_feedback']>,
+      'actual_cause' | 'resolution' | 'resolution_state' | 'failure_reason'>,
   ) =>
     request<{ ok: true; feedback: ChatMessage['analysis_feedback'] }>(
       `/conversations/${conversationId}/messages/${messageId}/feedback`,
-      { method: 'POST', body: JSON.stringify({ verdict }) },
+      { method: 'POST', body: JSON.stringify({ verdict, ...details }) },
+    ),
+  caseReview: (conversationId: string, messageId: string) =>
+    request<{ revision: string; eligible_ids: string[]; review: CaseReview | null;
+      legacy?: Array<{ id: string; kind: string; source: string; location: string; commit: string }> }>(
+      `/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/case-review`,
+      { cache: 'no-store' },
+    ),
+  saveCaseReview: (conversationId: string, messageId: string, review: CaseReview & { revision: string }) =>
+    request<{ ok: true }>(
+      `/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/case-review`,
+      { method: 'PUT', body: JSON.stringify(review) },
     ),
   getAiTrace: (id: string, traceId: string) =>
     request<AiTraceOrEventDetail>(`/conversations/${id}/ai-traces/${traceId}`),

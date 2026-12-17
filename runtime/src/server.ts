@@ -14,11 +14,14 @@ const { app, mastra, store, capabilities, yachChannel, usageModule, evalLabModul
 // 重启后在途协查对账：sent 超阈值失联转 expired + 会话内补说明。
 // 必须早于 yachChannel.start() 完成（其启动补通知扫 expired 发群），故 await 而非 GC 式
 // fire-and-forget；失败不阻断启动（下一轮启动重试）。
+let stopReconciliation: (() => void) | undefined;
 try {
   const reconcile = await reconcileInterruptedConsultations({
     store,
     timeoutMs: config.consultationReconcileTimeoutMinutes * 60_000,
+    onDeferredExpiry: (id) => yachChannel?.notifyExpiredConsultations(id),
   });
+  stopReconciliation = reconcile.close;
   if (reconcile.expired > 0) {
     console.log(`[consultation-reconcile] 失联协查转 expired：${reconcile.expired} 条`);
   }
@@ -87,6 +90,7 @@ const server = serve({ fetch: app.fetch, hostname: config.host, port: config.por
 
 let shutdownPromise: Promise<void> | undefined;
 const shutdown = () => {
+  stopReconciliation?.();
   shutdownPromise ??= drainHttpServer(server, async () => {
     const results = await Promise.allSettled([
       Promise.resolve().then(() => usageModule.close()),

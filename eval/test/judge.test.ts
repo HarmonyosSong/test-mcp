@@ -142,6 +142,44 @@ test('提示词含幻觉口径与步骤摘要红旗指引', () => {
   assert.ok(prompt.includes('RecyclerView 越界'), 'gold 进提示词');
 });
 
+test('冲突证据按标注逐条结构化评判，且 judge 结果 id 必须一一匹配', async () => {
+  const input: JudgeInput = {
+    ...INPUT,
+    gold: {
+      ...INPUT.gold,
+      evidence_conflicts: [{
+        id: 'release-vs-log',
+        description: '服务端版本记录与客户端日志不一致',
+        observation_a: '服务端发布记录显示 7.90.1 已灰度',
+        observation_b: '客户端日志仍报告 7.90.0',
+      }],
+    },
+  };
+  const prompt = buildJudgePrompt(input);
+  assert.ok(prompt.includes('release-vs-log'));
+  assert.ok(prompt.includes('两侧观察'));
+  const payload = JSON.stringify({
+    success: false,
+    success_reason: '报告没有说明版本差异',
+    unsupported_claims: [],
+    evidence_conflicts: [{ conflict_id: 'release-vs-log', preserved: false, reason: '报告只使用了客户端版本' }],
+    notes: '',
+  });
+  const { fetcher } = stubFetch({ content: payload });
+  const outcome = await judgeReport(input, { ...DEPS, fetcher });
+  assert.equal(outcome.status, 'ok');
+  if (outcome.status === 'ok') assert.deepEqual(outcome.evidence_conflicts, [{
+    conflict_id: 'release-vs-log', preserved: false, reason: '报告只使用了客户端版本',
+  }]);
+
+  const wrongIds = JSON.stringify({
+    success: false, success_reason: 'x', unsupported_claims: [],
+    evidence_conflicts: [{ conflict_id: 'other', preserved: true, reason: 'x' }], notes: '',
+  });
+  const wrong = await judgeReport(input, { ...DEPS, fetcher: stubFetch({ content: wrongIds }, { content: wrongIds }).fetcher });
+  assert.equal(wrong.status, 'judge_error');
+});
+
 test('提示词：gold.trace 存在时含「正确链路参考」段与步骤；不存在时无该段', () => {
   const withTrace = buildJudgePrompt({
     ...INPUT,
@@ -153,4 +191,16 @@ test('提示词：gold.trace 存在时含「正确链路参考」段与步骤；
 
   const without = buildJudgePrompt(INPUT);
   assert.ok(!without.includes('正确链路参考'), '无 trace 不应出现该段');
+});
+
+test('冲突判分必须有可复核的理由，空白理由触发重试', async () => {
+  const input = { ...INPUT, gold: { ...INPUT.gold, evidence_conflicts: [
+    { id: 'version', description: '版本冲突', observation_a: '报障 1.0', observation_b: '日志 2.0' },
+  ] } };
+  const content = JSON.stringify({ ...JSON.parse(GOOD_JSON),
+    evidence_conflicts: [{ conflict_id: 'version', preserved: false, reason: '   ' }] });
+  const { fetcher, calls } = stubFetch({ content });
+  const outcome = await judgeReport(input, { ...DEPS, fetcher });
+  assert.equal(outcome.status, 'judge_error');
+  assert.equal(calls.length, 2);
 });

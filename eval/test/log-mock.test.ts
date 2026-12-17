@@ -72,6 +72,10 @@ test('命中 full 条目返回原文，匹配与 args 键序无关', async () =>
     const hit2 = await client.callTool({ name: 'count', arguments: { time: '15m', serviceId: 1116 } });
     assert.equal(textOf(hit2), '{"total":42}');
     assert.deepEqual(mock.stats(), { hits: 2, misses: 0 });
+    assert.deepEqual(mock.diagnostics(), {
+      hit_kinds: { log_records: 0, aggregate: 1, metadata: 1, empty: 0, incomplete: 0, unknown: 0 },
+      miss_kinds: { truncated_entry: 0, unrecorded_query: 0, unrecorded_tool: 0 },
+    });
   });
 });
 
@@ -100,6 +104,7 @@ test('truncated 条目不参与回放：精确 args 也按 miss 返回空形状'
     assert.deepEqual(parsed.logs, []);
     assert.equal(parsed.service_id, 1116);
     assert.deepEqual(mock.stats(), { hits: 0, misses: 1 });
+    assert.deepEqual(mock.diagnostics().miss_kinds, { truncated_entry: 1, unrecorded_query: 0, unrecorded_tool: 0 });
   });
 });
 
@@ -344,5 +349,35 @@ test('同规范化键：都 truncated → 不参与回放，miss 空形状（守
     const res = await client.callTool({ name: 'cloud_search', arguments: SPARSE_ARGS });
     assert.equal(JSON.parse(textOf(res)).total, 0);
     assert.deepEqual(mock.stats(), { hits: 0, misses: 1 });
+  });
+});
+
+test('回放诊断按调用计数且不输出参数，真实空结果与未录制分开', async () => {
+  const fixture = makeFixture();
+  fixture.entries.push({ tool: 'cloud_search', args: { query: 'private' }, result_text: '{"logs":[]}', fidelity:'full' });
+  await withMock(fixture, async (client, mock) => {
+    for (const query of ['private', 'private', 'other']) await client.callTool({name:'cloud_search',arguments:{query}});
+    await client.callTool({name:'list_services', arguments:{}});
+    assert.deepEqual(mock.diagnostics(), {
+      hit_kinds:{log_records:0,aggregate:0,metadata:0,empty:2,incomplete:0,unknown:0},
+      miss_kinds:{unrecorded_query:1,unrecorded_tool:1,truncated_entry:0},
+    });
+    mock.diagnostics().hit_kinds.empty = 0;
+    assert.equal(mock.diagnostics().hit_kinds.empty, 2);
+  });
+});
+
+test('录制失败保留错误状态，不能误报命中日志', async () => {
+  const { captureLogFixtures } = await import('../../runtime/src/eval-lab/log-fixtures.js');
+  const fixture = makeFixture();
+  const input = { name:'query',input_preview:'{}',success:false,output_preview:'{"logs":[{"msg":"test"}]}' };
+  const { entries } = captureLogFixtures({traceTools:[input],offloadEntries:[],logToolNames:['query']});
+  assert.equal(entries[0]?.is_error,true);
+  await withMock({...fixture,entries}, async (client,mock) => {
+    const result = await client.callTool({ name:'query',arguments:{} });
+    assert.equal(result.isError,true);
+    assert.equal(textOf(result),input.output_preview);
+    assert.equal(mock.diagnostics().hit_kinds.incomplete,1);
+    assert.equal(mock.diagnostics().hit_kinds.log_records,0);
   });
 });

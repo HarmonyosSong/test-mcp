@@ -477,3 +477,33 @@ test('readSlice 分页与越界、缺文件语义', async () => {
     assert.equal(missing.error, true);
   });
 });
+
+test('同条消息内按调用顺序保留最新结果，发现类和证据类不会重排', async () => {
+  await withStore(async dir => {
+    const evictor = new ToolResultEvictor({ ...BASE, offloadDir: dir, budgetTokens: 100 });
+    const older = toolResultMessage('a', 'query', 'a'.repeat(5000));
+    const newest = toolResultMessage('b', 'lookup_issue', 'b'.repeat(5000));
+    older.content.parts.push(...newest.content.parts);
+    await evictor.processInputStep(argsOf([userMessage('排查'), older]));
+    assert.match(String(resultOf(older)), /ev-file/);
+    assert.equal(resultOf(newest), 'b'.repeat(5000));
+    assert.equal(older.content.parts.length, 2);
+  });
+});
+
+test('切换问题后仅允许取回当前问题所属的外置结果', async () => {
+  await withStore(async dir => {
+    const scoped = new EvidenceOffloadStore(dir, new Set(['active']));
+    for (const message_id of ['old', 'active', undefined]) {
+      const file = message_id ?? 'legacy';
+      await scoped.put(file, { message_id, tool:'query', args_summary:'args', result_chars:3,
+        result_text:'abc', stored_at:new Date().toISOString() });
+      const slice = await scoped.readSlice(file, 0, 3);
+      if (message_id === 'active') assert.equal(slice.content, 'abc');
+      else {
+        assert.equal(slice.error, true);
+        assert.equal(slice.content, undefined);
+      }
+    }
+  });
+});

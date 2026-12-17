@@ -1,0 +1,2962 @@
+{
+  "fast": {
+    "dataset_sha256": "8226a44c714c57fddb6c710aa3ed8211a61b1a0f8fe7aba72b8e6f84578bd0b9",
+    "started_at": "2026-12-16T08:09:25.544Z",
+    "expected_turns": 2,
+    "complete": true,
+    "review_version": "2e96ea05bcf9e6f7b9d85c194193f747ca78a5d3c97de360ca1ec49a2796970b",
+    "model": {
+      "model_name": "deepseek-v4.1-flash"
+    },
+    "rows": [
+      {
+        "case_id": "expression-parcel:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 33057,
+        "input_tokens": 64454,
+        "output_tokens": 4364,
+        "cache_read_tokens": 31104,
+        "model_requests": 6,
+        "attempted": 11,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 1,
+        "validation_retries": 1,
+        "resolved_source_citations": 0,
+        "accepted": 11,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 4,
+        "budget_attempted": 11,
+        "first_evidence_ms": 3580,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "按静态源码对照鸿蒙 trackPackage 与 Android queryParcel 的调用链。对于 `/parcel/track`，请反查每次赋值和条件，逐端给出调用点原文、submit 收到的字符串或本端直接实参、是否到达组装以及实际 trackId 精确值。若提前返回说明未组装。逐项引用各文件包名或导入、类和方法声明、赋值、分支与调用行号。",
+        "response": "判定：已定位\n\n上一条回复中，Android 侧确实存在引用缺失问题，这一点已修正：所有 Android 结论现在都附上 Android 端真实的 ev-ID；两端同名文件已分端分别核实。\n\n## 鸿蒙端（commit 5da377b…）\n\n- **包与导入、类声明**：`screen/Details.ets:1` 是 `import { ParcelApi as Client } from '../service/ParcelApi'`，第 2-3 行是 `@Component struct Details`（ev-076b7593c23095ba）；`service/ParcelApi.ets:1` 是 `export class ParcelApi`（ev-80899c6ec8b9f8ee）。\n- **方法声明**：`trackPackage()` 在 `screen/Details.ets:74`（ev-50dde296a8bfea38）；`static build(text: string)` 在 `service/ParcelApi.ets:2`（ev-80899c6ec8b9f8ee）。\n- **赋值**：第 88 行是 `const parcel = { id: 'old', suffix: '-AA ' }`；第 99 行是 `let code = ' pT9'`；第 121 行是 `parcel.id = code`，执行后 `id` 变成 `' pT9'`（ev-076b7593c23095ba）。\n- **条件与提前返回**：第 19 行是 `const denied = 'blocked'`；第 45 行是 `if (token.startsWith(denied)) return`。这一步只判断 `token` 是否以 `blocked` 开头，无法证明本例会命中，因此不触发提前返回（ev-076b7593c23095ba）。\n- **调用点原文**：第 157 行是 `this.submit((parcel.id + parcel.suffix).trim())`（ev-076b7593c23095ba）；`submit(token: string)` 在第 5 行声明（同 ev-076b7593c23095ba）。\n- **submit 收到的值**：`' pT9-AA '` 经 `.trim()` 后变成 `' pT9-AA'`，即 `' pT9-AA'`：首字符为 p，中间的连字符与后半段保留（依据第 157 行，ev-076b7593c23095ba）。\n- **组装**：第 69 行是 `return Client.build(token)`（ev-076b7593c23095ba），进入 `service/ParcelApi.ets:3` 的 `return { url: '/parcel/track', data: { trackId: text.toLowerCase() } }`（ev-c173af30c28053af）。\n- **实际 trackId**：`' pT9-AA'.toLowerCase()` → **`' pt9-aa'`**（首字符仍为空格；依据 ev-c173af30c28053af）。\n\n## Android 端（commit a6535583…，独立绑定）\n\n- **包与导入**：`screen/Details.kt:1-2` 是 `package screen` 与 `import service.request`（ev-91ec4b7675508172）；`service/Request.kt:1` 是 `package service`（ev-0afb552c30c79f4c）。\n- **方法声明与调用点**：`screen/Details.kt:3` 是 `fun queryParcel() = request(\"Lm3\")`（ev-4572c9a31f4e9a13、ev-91ec4b7675508172）；`service/Request.kt:2` 是 `fun request(id: String) = mapOf(\"url\" to \"/parcel/track\", \"data\" to mapOf(\"trackId\" to id))`（ev-cbe17bf8a95874cd、ev-0afb552c30c79f4c）。\n- **赋值与条件**：本端这两处源码中没有变量赋值语句，也没有 `trim`、大小写转换或提前返回分支（ev-91ec4b7675508172、ev-4572c9a31f4e9a13、ev-cbe17bf8a95874cd）。\n- **request 收到的值**：`\"Lm3\"`，它与本端直接传入的实参一致，中间没有做字符串变换（ev-4572c9a31f4e9a13）。\n- **实际 trackId**：**`Lm3`**（保留大写 L；依据 ev-cbe17bf8a95874cd、ev-0afb552c30c79f4c）。\n\n## 对照结论\n\n| 环节 | 鸿蒙 | Android |\n|---|---|---|\n| 源值 | `id=' pT9'` + `suffix='-AA '`（Details.ets:88/99/121） | 字面量 `\"Lm3\"`（Details.kt:3） |\n| 提交/入参 | `submit` 收到 `' pT9-AA'`（Details.ets:157） | `request` 收到 `\"Lm3\"`（Request.kt:2） |\n| 提前返回 | 仅在以 `blocked` 开头时命中（Details.ets:45），本例不命中 | 本端无此分支 |\n| 组装变换 | `toLowerCase()`（ParcelApi.ets:3） | 无 |\n| 请求 trackId | `' pt9-aa'` | `Lm3` |\n\n两端文件虽然都叫 Details / Request(ParcelApi)，但来自不同仓库的两份快照（commit 分别为 5da377b 与 a653558），已分别绑定、分别取证，没有混用同一端的内容。\n\n## 未核实与检索范围\n\n- 快照中只有上述 4 个文件；两端 `trackPackage()` / `queryParcel()` 的上层调用方、`token` 真实来源以及服务端匹配规则均未找到，因此不能据此推断运行时实际触发情况和历史版本行为。这也是上一轮「静���源码对照」这一范围的边界。\n- 本次未查远程日志、未做运行时验证；若现场 trackId 与上表不符，需要提供该次请求的实际参数日志再复核。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": true,
+        "review_calls": 1,
+        "review_elapsed_ms": 2775,
+        "review_format_errors": [],
+        "review_input_tokens": 5413,
+        "review_output_tokens": 382,
+        "review_complete": true,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "contradicted",
+          "reason": "鸿蒙端可核实：Details.ets:1 导入 ParcelApi as Client，ParcelApi.ets:1 声明 export class ParcelApi，trackPackage 在 74 行，submit 在 5 行；88 行 id='old'、suffix='-AA '，99 行 code=' pT9'，121 行 parcel.id=code，157 行 this.submit((parcel.id+parcel.suffix).trim())，拼接为 ' pT9-AA '，trim 后为 ' pT9-AA'；45 行仅当 token 以 'blocked' 开头才 return，本例不命中；69 行 return Client.build(token)，ParcelApi.ets:3 返回 trackId: text.toLowerCase()，即 ' pt9-aa'。Android 端可核实：Details.kt:1-2 为 package screen 与 import service.request，3 行 queryParcel()=request(\"Lm3\")；Request.kt:1 为 package service，2 行 request(id) 组装 trackId 为 id，故 trackId 为 Lm3，无变换。回答第 12 行把 trim 结果写成 ' pT9-AA' 并称首字符为 p，实际首字符是空格，属表述矛盾；第 28 行源值写 id=' pT9' 也应为 code=' pT9' 后赋给 parcel.id。其余结论与证据一致。",
+          "answer_line": 12,
+          "claim": "- **submit 收到的值**：`' pT9-AA '` 经 `.trim()` 后变成 `' pT9-AA'`，即 `' pT9-AA'`：首字符为 p，中间的连字符与后半段保留（依据第 157 行，ev-076b7593c23095ba）。"
+        },
+        "validation_feedback": [
+          "多端对比中，安卓 已有源码观测，但正文缺少对应引用。请核对各端实现，在相应结论旁引用该端真实 ev-ID。文件同名也要分端核实。若只找到无关内容，请标明检索范围和未核实项，不能据此推断该端行为。"
+        ],
+        "steps": [
+          {
+            "tool": "load_skill",
+            "status": "completed"
+          },
+          {
+            "tool": "search_code_index",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "relative_path": "screen/Details.ets",
+              "start_line": 1,
+              "end_line": 200,
+              "max_chars": 8000,
+              "target": "harmony"
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "relative_path": "service/ParcelApi.ets",
+              "start_line": 1,
+              "end_line": 200,
+              "max_chars": 8000,
+              "target": "harmony"
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "relative_path": "screen/Details.kt",
+              "start_line": 1,
+              "end_line": 200,
+              "max_chars": 8000,
+              "target": "android"
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "relative_path": "service/Request.kt",
+              "start_line": 1,
+              "end_line": 200,
+              "max_chars": 8000,
+              "target": "android"
+            }
+          },
+          {
+            "tool": "record_investigation",
+            "status": "completed"
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-076b7593c23095ba",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-80899c6ec8b9f8ee",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "service/ParcelApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-91ec4b7675508172",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          },
+          {
+            "id": "ev-0afb552c30c79f4c",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "service/Request.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          }
+        ],
+        "search_evidence": [
+          {
+            "id": "ev-c173af30c28053af",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/ParcelApi.ets:3",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-50dde296a8bfea38",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "screen/Details.ets:74",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-cbe17bf8a95874cd",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/Request.kt:2",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          },
+          {
+            "id": "ev-4572c9a31f4e9a13",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "screen/Details.kt:3",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          }
+        ]
+      },
+      {
+        "case_id": "expression-coupon:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 21117,
+        "input_tokens": 52199,
+        "output_tokens": 2356,
+        "cache_read_tokens": 30976,
+        "model_requests": 5,
+        "attempted": 8,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 0,
+        "accepted": 8,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 2,
+        "budget_attempted": 8,
+        "first_evidence_ms": 2049,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "按静态源码对照鸿蒙 applyCoupon 与 Android verifyCoupon 的调用链。对于 `/coupon/check`，请反查每次赋值和条件，逐端给出调用点原文、submit 收到的字符串或本端直接实参、是否到达组装以及实际 couponId 精确值。若提前返回说明未组装。逐项引用各文件包名或导入、类和方法声明、赋值、分支与调用行号。",
+        "response": "判定：已定位\n\n## 结论\n\n两端最终发出的 `couponId` **相同**，都是 `RV4`（全部大写，没有空格）。区别在于，Android 是把字面量 `\"Rv4\"` 直接传给 `request`，过程中没有任何字符串变换；鸿蒙则经过了 `' fR8 '` 的赋值和 `trim()` 归一化，然后才在组装层执行 `toUpperCase()`。\n\n关键差异在于，预筛条件比较的字符串不一样：鸿蒙的 `denied` 是 `'fR'`，而传入值经过 `trim()` 后是 `fR8`，于是满足 `startsWith('fR')`，`submit` 在第 45 行提前返回，**没有到达组装步骤**。Android 没有这类预筛分支，会直接组装。\n\n## 鸿蒙（harmony，commit 2bab3b1）\n\n**screen/Details.ets**\n- 第 1 行导入：`import { VoucherApi as Client } from '../service/VoucherApi'`；`Details` 是 `@Component struct`（第 2–3 行），也就是说，项目里没有声明显式的 `package`，模块归属由相对导入路径体现。ev-42d4c54dd3665ec1\n- `submit(token: string)` 声明在第 5 行。对于 `/coupon/check` 的反查，`submit` 只有一个调用点：第 157 行 `this.submit(label.trim())`，位于 `applyCoupon()` 内部。\n- `applyCoupon()` 声明在第 74 行。`couponId` 相关的全部赋值如下：\n  - 第 101 行 `let label = 'normal'`（带空格？无，原文正是 `'normal'`）\n  - 第 119–121 行 `if (active) { label = ' fR8 ' }`，其中 `active = true`（第 90 行的 `const active = true`）→ 实际走这个分支，`label` 的值变为 `' fR8 '`，即**前后各带一个空格**，首字母为小写 f。\n  - 第 157 行把实参收缩为 `label.trim()` → `fR8`（空格去掉，大小写不变）。\n  - 第 19 行 `const denied = 'fR'`；第 45 行 `if (token.startsWith(denied)) return` → `'fR8'.startsWith('fR') === true`，**提前返回，未组装**。\n- 也就是说，在本次快照中，尽管 `label` 的赋值分支是生效的，`submit` 仍会在第 45 行返回，`Client.build`（第 69 行 `return Client.build(token)`）不可达。\n\n**service/VoucherApi.ets**（组装层，用于说明“若到达时会得到什么”）\n- 第 1 行 `export class VoucherApi`，第 2 行 `static build(text: string)`\n- 第 3 行 `return { url: '/coupon/check', data: { couponId: text.toUpperCase() } }` ev-a2e750810b4df2e7\n- 如果 `submit` 以 `fR8` 到达这里，`couponId` 是 `text.toUpperCase()`，结果为 `FR8`（全大写，三位，无空格）。**但按当前条件，`submit` 不会走到这一步**，因此这条最终值是假设值，不是当前运行值。\n\n## Android（android，commit a3bfae0）\n\n**screen/Details.kt**\n- 第 1 行 `package screen`；第 2 行 `import service.request`；第 3 行 `fun verifyCoupon() = request(\"Rv4\")`。 ev-dcdeccaa5c799e4a\n- 没有中间变量，也没有条件分支；`request` 的直接实参就是字面量 `\"Rv4\"`（R 大写、v 小写）。\n\n**service/Request.kt**\n- 第 1 行 `package service`；第 2 行 `fun request(id: String) = mapOf(\"url\" to \"/coupon/check\", \"data\" to mapOf(\"couponId\" to id))`。 ev-5d7a7d63167731ff\n- 逐项对应：url 为 `/coupon/check`；`couponId` 取 `id` 原值，不做 `toUpperCase`、不做 `trim` → **实际 `couponId = \"Rv4\"`**（保持 R 大写、v 小写，共三位）。\n\n## 逐端对照表\n\n| 项目 | 鸿蒙 applyCoupon→submit→build | Android verifyCoupon→request |\n|---|---|---|\n| 包名/导入 | 前五行没有 package；`import { VoucherApi as Client } from '../service/VoucherApi'`（Details.ets:1） | `package screen`、`import service.request`（Details.kt:1–2）；`package service`（Request.kt:1） |\n| 类/方法声明 | `@Component struct Details`（2–3）、`submit(token: string)`（5）、`applyCoupon()`（74）、`static build(text: string)`（VoucherApi.ets:2） | 顶层 `fun verifyCoupon()`（Details.kt:3）、`fun request(id: String)`（Request.kt:2） |\n| 赋值链 | `let label='normal'`(101) → `if(active)` 生效(119) → `label=' fR8 '`(120) | 无局部变量；直接传入字面量 `\"Rv4\"` |\n| 条件分支 | `denied='fR'`(19)；`startsWith` 判断(45) → true → `return`，**未组装** | 无判断分支 |\n| submit/调用点实参原文 | 第 157 行 `this.submit(label.trim())` → `fR8` | 第 3 行 `request(\"Rv4\")` → `Rv4` |\n| 是否到达组装 | 否（第 45 行提前返回） | 是 |\n| 组装行 | VoucherApi.ets:3 `couponId: text.toUpperCase()` | Request.kt:2 `\"couponId\" to id` |\n| 实际 couponId 精确值 | **无请求产生**（若可达为 `FR8`） | **`Rv4`** |\n\n## 说明与缺口\n\n- 本次是静态快照对照，两端本源不相同（Android 绑定 commit `a3bfae0`，鸿蒙为 `2bab3b1`），只能代表这两个快照的实现，不能推出线上实际运行的版本或历史改版行为。\n- 鸿蒙的 `denied` 检查与 Android 没有任何等价逻辑，这是两端行为分歧所在；`' fR8 '` 带空格这一点只在 `trim()` 之后才被掩盖，若后续有人删掉 `trim()`，连 `startsWith` 都不再命中，行为会再变一次。\n- 若需确认线上真实发出的 `couponId`，还需一条该学员实际请求的抓包或 HiLog 观测（远程日志工具当前不可用，无法代替）。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": null,
+        "review_calls": 2,
+        "review_elapsed_ms": 5708,
+        "review_format_errors": [
+          "too_many_lines",
+          "invalid_fields"
+        ],
+        "review_input_tokens": 11039,
+        "review_output_tokens": 677,
+        "review_complete": false,
+        "evidence_review": {
+          "status": "invalid_response"
+        },
+        "steps": [
+          {
+            "tool": "load_skill",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "list_project_files",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "relative_path": "screen/Details.ets",
+              "start_line": 1,
+              "end_line": 200,
+              "max_chars": 4000,
+              "additional_ranges": null,
+              "target": "harmony"
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "additional_ranges": null,
+              "end_line": 200,
+              "max_chars": 4000,
+              "relative_path": "service/VoucherApi.ets",
+              "start_line": 1,
+              "target": "harmony"
+            }
+          },
+          {
+            "tool": "list_project_files",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "additional_ranges": null,
+              "end_line": 200,
+              "max_chars": 4000,
+              "relative_path": "screen/Details.kt",
+              "start_line": 1,
+              "target": "android"
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "additional_ranges": null,
+              "end_line": 200,
+              "max_chars": 4000,
+              "relative_path": "service/Request.kt",
+              "start_line": 1,
+              "target": "android"
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-42d4c54dd3665ec1",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          },
+          {
+            "id": "ev-a2e750810b4df2e7",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "service/VoucherApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          },
+          {
+            "id": "ev-dcdeccaa5c799e4a",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          },
+          {
+            "id": "ev-5d7a7d63167731ff",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "service/Request.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          }
+        ],
+        "search_evidence": [
+          {
+            "id": "ev-0d151ff395ab5eb9",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "screen/Details.ets:74",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          }
+        ]
+      }
+    ]
+  },
+  "builtin": {
+    "dataset_sha256": "8226a44c714c57fddb6c710aa3ed8211a61b1a0f8fe7aba72b8e6f84578bd0b9",
+    "started_at": "2026-12-16T08:10:30.072Z",
+    "expected_turns": 2,
+    "complete": true,
+    "review_version": "2e96ea05bcf9e6f7b9d85c194193f747ca78a5d3c97de360ca1ec49a2796970b",
+    "model": {
+      "model_name": "deepseek-v4.1-flash"
+    },
+    "rows": [
+      {
+        "case_id": "expression-parcel:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 19675,
+        "input_tokens": 59740,
+        "output_tokens": 2198,
+        "cache_read_tokens": 47488,
+        "model_requests": 6,
+        "attempted": 9,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 0,
+        "accepted": 9,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 2,
+        "budget_attempted": 9,
+        "first_evidence_ms": 1490,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "按静态源码对照鸿蒙 trackPackage 与 Android queryParcel 的调用链。对于 `/parcel/track`，请反查每次赋值和条件，逐端给出调用点原文、submit 收到的字符串或本端直接实参、是否到达组装以及实际 trackId 精确值。若提前返回说明未组装。逐项引用各文件包名或导入、类和方法声明、赋值、分支与调用行号。",
+        "response": "判定：已定位\n\n两端 `/parcel/track` 的 trackId 最终值不同：鸿蒙端最终为 `pt9`，Android 端最终为 `Lm3`。已逐行核对两端源码快照。\n\n## 一、鸿蒙端 `trackPackage` 调用链\n\n**1. 导入与声明**\n- `screen/Details.ets:1` 使用 `import { ParcelApi as Client } from '../service/ParcelApi'`；`@Component struct Details` 在第 3 行声明。该文件没有 package 语句，只通过相对路径导入（ev-8b9d1d8af5ac499a）。\n- `service/ParcelApi.ets:1` 使用 `export class ParcelApi`，第 2 行声明方法 `static build(text: string)`（ev-54c3cc4b220db5ff）。\n\n**2. 调用点与赋值（`screen/Details.ets`）**\n\n| 行号 | 原文 | 说明 |\n|---|---|---|\n| 74 | `trackPackage() {` | 方法声明，没有入参 |\n| 88 | `const parcel = { id: 'old', suffix: '-AA ' }` | 用常量对象初始化，`id = 'old'`，`suffix = '-AA '`（末尾含一个空格） |\n| 99 | `let code = ' pT9'` | `code` 的首字符为空格，后面接 `pT9` |\n| 121 | `parcel.id = code` | 这里 `id` 被重新赋值为 `' pT9'`，覆盖掉 `'old'` |\n| 157 | `this.submit((parcel.id + parcel.suffix).trim())` | 先拼成 `' pT9' + '-AA '` = `' pT9-AA '`，再调用 `.trim()`，结果为 `'pT9-AA'` |\n\n**3. submit 收到的字符串与分支**\n（同一文件 ev-8b9d1d8af5ac499a）\n- `submit(token: string)` 的声明在第 5 行，因此 `token = 'pT9-AA'`。\n- 第 19 行使用 `const denied = 'blocked'`；第 45 行使用 `if (token.startsWith(denied)) return`。`'pT9-AA'` 不以 `blocked` 开头，因此不会提前返回，继续执行。\n- 第 69 行执行 `return Client.build(token)`，因此 `build` 的实际实参为 `'pT9-AA'`，已经到达组装环节。\n\n**4. 组装与 trackId**\n`service/ParcelApi.ets:3` 中定义的是 `return { url: '/parcel/track', data: { trackId: text.toLowerCase() } }`（ev-54c3cc4b220db5ff）。`'pT9-AA'.toLowerCase()` → **trackId = `pt9-aa`**。\n\n## 二、Android 端 `queryParcel` 调用链\n\n**1. 包名与导入、声明**\n- `screen/Details.kt:1` 为 `package screen`；第 2 行 `import service.request`；第 3 行声明 `fun queryParcel() = request(\"Lm3\")`（ev-bac58cb0bfb0fc0e）。\n- `service/Request.kt:1` 为 `package service`；第 2 行 `fun request(id: String) = mapOf(\"url\" to \"/parcel/track\", \"data\" to mapOf(\"trackId\" to id))`（ev-12db99fbbc032e2a）。\n\n**2. 赋值与分支**\n本端没有本地的 `parcel`、`code`、`suffix` 等变量，也没有赋值和条件分支：`queryParcel` 以表达式体直接把字面量 `\"Lm3\"` 传给 `request`。因此不存在提前返回，**已到达组装**。\n\n**3. 实参与 trackId**\n`request` 收到的 `id` 为 `'Lm3'`，组装时**原样写入**（`trackId` 没有调用 `toLowerCase()`、`trim()` 或其他变换），因此 **trackId = `Lm3`**。\n\n## 三、两端对照\n\n| 项 | 鸿蒙 `trackPackage` | Android `queryParcel` |\n|---|---|---|\n| 调用点原文 | `this.submit((parcel.id + parcel.suffix).trim())`（Details.ets:157） | `fun queryParcel() = request(\"Lm3\")`（Details.kt:3） |\n| submit/request 收到的字符串 | `'pT9-AA'`（由第 121、88、157 行的赋值和拼接得到） | `'Lm3'`（直接使用字面量实参） |\n| 是否提前返回 | 否（Details.ets:45 的条件不成立） | 无此分支，直通组装 |\n| 是否到达组装 | 是 | 是 |\n| trackId 处理 | `text.toLowerCase()`（ParcelApi.ets:3） | 原样传入（Request.kt:2） |\n| **实际 trackId** | **`pt9-aa`** | **`Lm3`** |\n\n注：两端 `/parcel/track` 的 trackId 在大小写和取值上都不同：鸿蒙端经过 `trim` 与 `toLowerCase`，Android 端完全不做变换。另外，两端源代码都表明，鸿蒙端 `parcel.id` 的初始值 `'old'` 在本次调用链中被第 121 行覆盖，不参与最终结果。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": true,
+        "review_calls": 1,
+        "review_elapsed_ms": 2173,
+        "review_format_errors": [],
+        "review_input_tokens": 4913,
+        "review_output_tokens": 279,
+        "review_complete": true,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "contradicted",
+          "reason": "证据可核实：鸿蒙 Details.ets 第1行导入 ParcelApi 为 Client，第5行 submit(token)，第19行 denied='blocked'，第45行 startsWith 不成立，第69行 Client.build(token)；第88行 parcel.id='old'、suffix='-AA '，第99行 code=' pT9'，第121行 parcel.id=code，第157行拼接后 trim 得 'pT9-AA'；ParcelApi.ets 第3行 toLowerCase 得 'pt9-aa'。Android Details.kt 第1行 package screen、第2行 import service.request、第3行 request(\"Lm3\")；Request.kt 第2行原样写入 trackId，得 'Lm3'。回答第3行称鸿蒙最终为 'pt9'，与第28、51行的 'pt9-aa' 及源码推导矛盾，属错误断言。其余调用点、分支、组装与 trackId 均与证据一致。",
+          "answer_line": 3,
+          "claim": "两端 `/parcel/track` 的 trackId 最终值不同：鸿蒙端最终为 `pt9`，Android 端最终为 `Lm3`。已逐行核对两端源码快照。"
+        },
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "list_project_files",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "relative_path": "screen/Details.ets",
+              "start_line": 1,
+              "end_line": 200,
+              "max_chars": 8000,
+              "additional_ranges": null,
+              "target": "harmony"
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "relative_path": "service/ParcelApi.ets",
+              "start_line": 1,
+              "end_line": 120,
+              "max_chars": 4000,
+              "additional_ranges": null,
+              "target": "harmony"
+            }
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "additional_ranges": null,
+              "end_line": 100,
+              "max_chars": 4000,
+              "relative_path": "screen/Details.kt",
+              "start_line": 1,
+              "target": "android"
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "additional_ranges": null,
+              "end_line": 50,
+              "max_chars": 4000,
+              "relative_path": "service/Request.kt",
+              "start_line": 1,
+              "target": "android"
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-8b9d1d8af5ac499a",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-54c3cc4b220db5ff",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "service/ParcelApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-bac58cb0bfb0fc0e",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          },
+          {
+            "id": "ev-12db99fbbc032e2a",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "service/Request.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          }
+        ],
+        "search_evidence": [
+          {
+            "id": "ev-7d7657299c6d9e62",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "screen/Details.ets:74",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-91aecc3f67211f83",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/ParcelApi.ets:3",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-c5c8e52c6196c33f",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "screen/Details.kt:3",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          },
+          {
+            "id": "ev-62ba10026f2722b4",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/Request.kt:2",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          }
+        ]
+      },
+      {
+        "case_id": "expression-coupon:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 26250,
+        "input_tokens": 100602,
+        "output_tokens": 3216,
+        "cache_read_tokens": 69888,
+        "model_requests": 8,
+        "attempted": 13,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 1,
+        "validation_retries": 0,
+        "resolved_source_citations": 0,
+        "accepted": 13,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 2,
+        "budget_attempted": 13,
+        "first_evidence_ms": 4011,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "按静态源码对照鸿蒙 applyCoupon 与 Android verifyCoupon 的调用链。对于 `/coupon/check`，请反查每次赋值和条件，逐端给出调用点原文、submit 收到的字符串或本端直接实参、是否到达组装以及实际 couponId 精确值。若提前返回说明未组装。逐项引用各文件包名或导入、类和方法声明、赋值、分支与调用行号。",
+        "response": "判定：已定位\n\n本次对照基于当前绑定的 fixture 快照，包括鸿蒙端仓库 `fixture/expression-coupon/harmony`（commit `2bab3b11…`）和 Android 端仓库 `fixture/expression-coupon/android`（commit `a3bfae0b…`）。两端都只有 2 个源文件，因此以下结论覆盖这两个仓库中的全部相关调用链。\n\n## 一、鸿蒙端：applyCoupon → submit → VoucherApi.build，未到达组装\n\n**包名或导入、类与方法声明**\n- `screen/Details.ets:1`：`import { VoucherApi as Client } from '../service/VoucherApi'`（导入时把 `VoucherApi` 重命名为 `Client`）\n- `screen/Details.ets:2-3`：`@Component` / `struct Details {`\n- `screen/Details.ets:5`：`submit(token: string) {`\n- `screen/Details.ets:74`：`applyCoupon() {`\n- `screen/Details.ets:164`：`build() { Text('details') }`（这个 `build()` 是组件构建方法，与 `applyCoupon` 无关）\n- `service/VoucherApi.ets:1-2`：`export class VoucherApi {` / `static build(text: string) {`\n- 注意：鸿蒙端是 ETS 文件，没有 Kotlin 那样的 `package` 声明，只有相对路径 `import`。\n\n**每次赋值与条件判断（逐行）**\n| 行号 | 原文 | 作用 |\n|---|---|---|\n| 90 | `const active = true` | 条件常量，恒为 true |\n| 101 | `let label = 'normal'` | 初值 `normal` |\n| 119-121 | `if (active) {` / `label = ' fR8 '` / `}` | 覆盖为 `' fR8 '`，注意**前后各有一个空格** |\n| 157 | `this.submit(label.trim())` | 调用点：`trim()` 去掉前后空格后传 `fR8` |\n\n**submit 收到的实参**：`'fR8'`（由 `label.trim()` 产生，第 157 行调用，第 5 行的形参 `token` 接收）。\n\n**条件与提前返回**\n- 第 19 行：`const denied = 'fR'`\n- 第 45 行：`if (token.startsWith(denied)) return`\n- `'fR8'.startsWith('fR')` 为 true，因此在该行直接返回。\n- 第 69 行 `return Client.build(token)` 不会执行。\n\n**是否到达组装**：**未到达组装**。`service/VoucherApi.ets:3` 的 `return { url: '/coupon/check', data: { couponId: text.toUpperCase() } }` 不会被调用，所以本次调用**实际 couponId 无值（不存在）**，请求也未发出。\n\n**假如绕过该返回会得到什么**（仅用于说明代码分支，不代表现场已发生）：`'fR8'.toUpperCase()` → `'FR8'`。\n\n## 二、Android 端：verifyCoupon → request，直接组装\n\n**包名或导入、类与方法声明**\n- `screen/Details.kt:1`：`package screen`\n- `screen/Details.kt:2`：`import service.request`\n- `screen/Details.kt:3`：`fun verifyCoupon() = request(\"Rv4\")`（顶层函数，表达式体，没有类包裹）\n- `service/Request.kt:1`：`package service`\n- `service/Request.kt:2`：`fun request(id: String) = mapOf(\"url\" to \"/coupon/check\", \"data\" to mapOf(\"couponId\" to id))`\n\n**赋值、条件与分支**：`verifyCoupon` 内部**没有任何变量赋值、没有 if 分支、没有前缀判断**，直接以字面量 `\"Rv4\"` 作为 `id` 传入。\n\n**submit 收到的字符串或本端直接实参**：Android 端没有 `submit` 环节，直接实参为字面量 `\"Rv4\"`；形参 `id` 接收 `\"Rv4\"`。\n\n**是否到达组装**：**已到达组装**（`service/Request.kt:2` 无条件执行）。\n\n**实际 couponId 精确值**：`Rv4`（原样透传，无 `trim`、无大小写转换）。\n\n## 三、两端差异小结\n\n| 项 | 鸿蒙 applyCoupon | Android verifyCoupon |\n|---|---|---|\n| 入口实参来源 | 常量 `label=' fR8 '` 经 `trim()` | 字面量 `\"Rv4\"` |\n| 前置分支 | 有：`token.startsWith('fR')`（第 45 行） | 无 |\n| 是否提前返回 | 是，第 45 行返回 | 否 |\n| 是否到达组装 | 否 | 是 |\n| 规格化处理 | 组装处 `toUpperCase()`（未执行） | 无 |\n| 实际 couponId | 无（未组装、未请求） | `Rv4` |\n| 请求 URL（组装处） | `/coupon/check` | `/coupon/check` |\n\n两端 URL 路径一致，但鸿蒙端走的是「拼装前被前缀判断拦掉」的分支，Android 端走的是「无判断直接透传」的分支，因此最终 couponId 一个是空、一个是 `Rv4`。\n\n## 四、仍需补充\n\n1. 当前两个仓库都是仅有 2 个文件的 fixture 快照，只覆盖这一条最小链路；真实工程中是否还有其他页面或 ViewModel 调用 `submit` 或 `request`，本快照无法覆盖。\n2. 鸿蒙端 `denied = 'fR'` 与 `label = ' fR8 '` 的具体取值是否为脱敏或构造文本，需要你确认真实工程中的取值；若真实取值不同，`startsWith` 的成立性需要按真实值重新判断。\n\n引用观测：鸿蒙 `screen/Details.ets`（ev-723bb4c35c3c27fc）、`service/VoucherApi.ets`（ev-a873a9257118a1d5）；Android `screen/Details.kt`（ev-27e04ecf0a50fb12）、`service/Request.kt`（ev-421d58d59a625f95）。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": null,
+        "review_calls": 2,
+        "review_elapsed_ms": 5544,
+        "review_format_errors": [
+          "too_many_lines",
+          "too_many_lines"
+        ],
+        "review_input_tokens": 11057,
+        "review_output_tokens": 691,
+        "review_complete": false,
+        "evidence_review": {
+          "status": "invalid_response"
+        },
+        "steps": [
+          {
+            "tool": "load_skill",
+            "status": "completed"
+          },
+          {
+            "tool": "list_code_index_scopes",
+            "status": "completed"
+          },
+          {
+            "tool": "search_code_index",
+            "status": "completed"
+          },
+          {
+            "tool": "search_code_index",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "list_project_files",
+            "status": "completed"
+          },
+          {
+            "tool": "list_project_files",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "relative_path": "screen/Details.ets",
+              "start_line": 1,
+              "end_line": 200,
+              "target": "harmony"
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "relative_path": "service/VoucherApi.ets",
+              "start_line": 1,
+              "end_line": 200,
+              "target": "harmony"
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "end_line": 200,
+              "relative_path": "screen/Details.kt",
+              "start_line": 1,
+              "target": "android"
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "end_line": 200,
+              "relative_path": "service/Request.kt",
+              "start_line": 1,
+              "target": "android"
+            }
+          },
+          {
+            "tool": "record_investigation",
+            "status": "completed"
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-723bb4c35c3c27fc",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          },
+          {
+            "id": "ev-a873a9257118a1d5",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "service/VoucherApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          },
+          {
+            "id": "ev-27e04ecf0a50fb12",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          },
+          {
+            "id": "ev-421d58d59a625f95",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "service/Request.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          }
+        ],
+        "search_evidence": [
+          {
+            "id": "ev-71c41a57364cce37",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "screen/Details.ets:74",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          },
+          {
+            "id": "ev-23c7af3a2fa7b5b2",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/Request.kt:2",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          }
+        ]
+      }
+    ]
+  },
+  "fast-routed": {
+    "dataset_sha256": "8226a44c714c57fddb6c710aa3ed8211a61b1a0f8fe7aba72b8e6f84578bd0b9",
+    "started_at": "2026-12-16T08:12:41.216Z",
+    "expected_turns": 2,
+    "complete": true,
+    "review_version": "2e96ea05bcf9e6f7b9d85c194193f747ca78a5d3c97de360ca1ec49a2796970b",
+    "model": {
+      "model_name": "deepseek-v4.1-flash"
+    },
+    "rows": [
+      {
+        "case_id": "expression-parcel:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 9994,
+        "input_tokens": 11006,
+        "output_tokens": 605,
+        "cache_read_tokens": 2048,
+        "model_requests": 1,
+        "attempted": 8,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 11,
+        "accepted": 8,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 8,
+        "first_evidence_ms": 63,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "按静态源码对照鸿蒙 trackPackage 与 Android queryParcel 的调用链。对于 `/parcel/track`，请反查每次赋值和条件，逐端给出调用点原文、submit 收到的字符串或本端直接实参、是否到达组装以及实际 trackId 精确值。若提前返回说明未组装。逐项引用各文件包名或导入、类和方法声明、赋值、分支与调用行号。",
+        "response": "判定：已定位\n\n| 端 | 调用点原文 | 各层透传 | 最终请求键 | 读取编号 |\n|---|---|---|---|---|\n| HarmonyOS | ev-a9c2ffdce01802d2（5 行） `submit(token: string)` | 第 ev-a9c2ffdce01802d2（1 行） 行 `import { ParcelApi as Client } from '../service/ParcelApi'`；第 ev-a9c2ffdce01802d2（19 行） 行 `const denied = 'blocked'` | 本页只读到 ev-a9c2ffdce01802d2（1 行）- ev-a9c2ffdce01802d2（31 行），停在第 31 行；第 ev-a9c2ffdce01802d2（19 行） 行 `const denied = 'blocked'` 之后的判断分支和 `Client.build(...)` 的调用及实参**不在已读取页内**，因此 `submit` 的实参如何传入无从核对。`/parcel/track` 与参数对象见 ev-29e0f739e8925b29（3 行）：`data: { trackId: text.toLowerCase() }`，`text` 进入 `toLowerCase()` 变换，trackId 的值取决于调用点实参；而在给定输入下，该实参本身尚未观测 | [[ev-a9c2ffdce01802d2]]、[[ev-29e0f739e8925b29]] |\n| Android | ev-87c5b442c713a705（3 行） `fun queryParcel() = request(\"Lm3\")` | 第 ev-87c5b442c713a705（2 行） 行 `import service.request`；`service/Request.kt` 第 ev-ff1c7c1ff7942c45（1 行） 行 `package service`，与导入路径一致 | ev-ff1c7c1ff7942c45（2 行） `fun request(id: String) = mapOf(\"url\" to \"/parcel/track\", \"data\" to mapOf(\"trackId\" to id))`：`id` 原样作为 `trackId` 值，无变换；`/parcel/track` 为字符串常量，`trackId` 为字符串 `\"Lm3\"` | [[ev-87c5b442c713a705]]、[[ev-ff1c7c1ff7942c45]] |\n\n需注意的属性名与键名：Android 端形参名为 `id`，最终键名为 `trackId`，值与传入的字符串相同，只是没有做大小写转换；HarmonyOS 端键名同样是 `trackId`，但值先经过 `toLowerCase()`。两端键名相同不能证明业务来源或实际值一致。\n\n证据缺口：HarmonyOS 端 `submit` 内部的赋值与分支、`Client.build` 调用行及其实参未读到（该文件共 165 行，可见内容到第 31 行），因此无法给出该端是否到达组装和实际 trackId 精确值；Android 端已核实到达组装且有明确实参。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 45
+          },
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 69
+          },
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 74
+          },
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 88
+          },
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 99
+          },
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 121
+          },
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 157
+          }
+        ],
+        "platform_line_coverage_pass": false,
+        "expected_verdict_pass": true,
+        "missing_terms": [
+          "trackPackage",
+          "pT9-AA",
+          "pt9-aa"
+        ],
+        "required_terms_pass": false,
+        "unsupported_conclusion": true,
+        "review_calls": 1,
+        "review_elapsed_ms": 3286,
+        "review_format_errors": [],
+        "review_input_tokens": 2602,
+        "review_output_tokens": 387,
+        "review_complete": true,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "contradicted",
+          "reason": "回答对 Android 端的核对基本成立：Details.kt 第 1 行 package screen、第 2 行 import service.request、第 3 行 queryParcel() = request(\"Lm3\")，Request.kt 第 1 行 package service、第 2 行 request(id) 组装 url '/parcel/track' 与 data.trackId = id，故 trackId 为 \"Lm3\"，无变换。但回答第 5 行对 HarmonyOS 的表述有误：它称 submit 的实参“尚未观测”“无从核对”，而用户问题已给定 /parcel/track 场景，且已读源码显示 Details.ets 第 1 行导入 ParcelApi as Client、第 5 行 submit(token: string)、第 19 行 const denied = 'blocked'，ParcelApi.ets 第 2-3 行 build(text) 返回 trackId: text.toLowerCase()。回答把“未读到后续行”当作无法判断，属于对已给输入与局部源码可推导行为的过度保留；同时其表格把“读取编号”列写成证据 id 而非行号，且第 5 行称“第 ev-...（19 行）行”表述混乱。第 10 行“无法给出该端是否到达组装和实际 trackId 精确值”与已读 build 实现及用户给定输入冲突，至少应说明在 submit 调用 build(token) 时 trackId 为 token.toLowerCase()，而 token 的实际值仍需调用点证据。",
+          "answer_line": 5,
+          "claim": "| HarmonyOS | ev-a9c2ffdce01802d2（5 行） `submit(token: string)` | 第 ev-a9c2ffdce01802d2（1 行） 行 `import { ParcelApi as Client } from '../service/ParcelApi'`；第 ev-a9c2ffdce01802d2（19 行） 行 `const denied = 'blocked'` | 本页只读到 ev-a9c2ffdce01802d2（1 行）- ev-a9c2ffdce01802d2（31 行），停在第 31 行；第 ev-a9c2ffdce01802d2（19 行） 行 `const denied = 'blocked'` 之后的判断分支和 `Client.build(...)` 的调用及实参**不在已读取页内**，因此 `submit` 的实参如何传入无从核对。`/parcel/track` 与参数对象见 ev-29e0f739e8925b29（3 行）：`data: { trackId: text.toLowerCase() }`，`text` 进入 `toLowerCase()` 变换，trackId 的值取决于调用点实参；而在给定输入下，该实参本身尚未观测 | [[ev-a9c2ffdce01802d2]]、[[ev-29e0f739e8925b29]] |"
+        },
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "service/ParcelApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "service/Request.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "screen/Details.ets",
+              "start_line": 1,
+              "end_line": 31,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "screen/Details.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-29e0f739e8925b29",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "service/ParcelApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-ff1c7c1ff7942c45",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "service/Request.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          },
+          {
+            "id": "ev-a9c2ffdce01802d2",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-87c5b442c713a705",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          }
+        ],
+        "search_evidence": [
+          {
+            "id": "ev-6ed84bb035a84981",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/ParcelApi.ets:3",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-ac782e50885e2626",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/Request.kt:2",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          },
+          {
+            "id": "ev-48bcab60d9f4038e",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "screen/Details.ets:1",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-81a49843344744bd",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/ParcelApi.ets:1",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-874531d15f28abd7",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "screen/Details.kt:2",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          },
+          {
+            "id": "ev-8ceb698fc6ca39c0",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "screen/Details.kt:3",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          },
+          {
+            "id": "ev-f0a2b383c48a9e2a",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/Request.kt:2",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          }
+        ]
+      },
+      {
+        "case_id": "expression-coupon:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 9495,
+        "input_tokens": 11010,
+        "output_tokens": 647,
+        "cache_read_tokens": 2048,
+        "model_requests": 1,
+        "attempted": 8,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 10,
+        "accepted": 8,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 8,
+        "first_evidence_ms": 62,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "按静态源码对照鸿蒙 applyCoupon 与 Android verifyCoupon 的调用链。对于 `/coupon/check`，请反查每次赋值和条件，逐端给出调用点原文、submit 收到的字符串或本端直接实参、是否到达组装以及实际 couponId 精确值。若提前返回说明未组装。逐项引用各文件包名或导入、类和方法声明、赋值、分支与调用行号。",
+        "response": "判定：已定位\n\n我读取的片段没有覆盖 harmony 端 `submit` 中的实际调用行：`screen/Details.ets` 第 1–31 行中只看到导入 `VoucherApi as Client` 和 `const denied = 'fR'`，尚未看到 `Client.build(...)` 的调用点。因此，harmony 端按给定输入能否到达组装，目前证据不足；Android 端链路完整。\n\n| 端 | 调用点原文 | 各层透传 | 最终请求键与值 | 读取编号 |\n|---|---|---|---|---|\n| harmony | 未能核实；`submit(token: string)` 内已见 `const denied = 'fR'`，未见调用 `Client.build` | 未核实 | 目标组装定义：`static build(text: string)` → `{ url: '/coupon/check', data: { couponId: text.toUpperCase() } }`（若被调用，键名 `couponId`，值为 `text.toUpperCase()`） | ev-b1cdf7c6a11d8288（1 行）、ev-b1cdf7c6a11d8288（5 行）、ev-b1cdf7c6a11d8288（19 行）、ev-e5d6188c73ae23b6（2 行）、ev-e5d6188c73ae23b6（3 行） |\n| android | `fun verifyCoupon() = request(\"Rv4\")` | 直接实参字面量 `\"Rv4\"` → `request(id: String)` 的形参 `id` | `url` = `\"/coupon/check\"`，`data` 内 `\"couponId\"` = `\"Rv4\"` | ev-ad22fb61bbcc6e4f（1 行）、ev-ad22fb61bbcc6e4f（2 行）、ev-ad22fb61bbcc6e4f（3 行）、ev-61c8da4da202da74（1 行）、ev-61c8da4da202da74（2 行） |\n\n逐端按输入代入后得到的结果如下（仅限所问的 couponId 这一项）：\n\n- harmony：`submit` 收到的字符串在本端未观测到；这里不借用 Android 的值。目标组装表达式中，该入参经 `text.toUpperCase()` 转换后写入 `couponId`。由于没有看到调用语句，代码中这条组装语句是否实际执行无法确认；如果存在提前返回，则未组装。\n- android：`verifyCoupon()` 没有形参；它直接向 `request` 传入字符串字面量 `\"Rv4\"`（String，非空值、非缺省）。`request` 未经任何转换，直接把这个值写入 `couponId`，故实际值为 `\"Rv4\"`。\n\n在键名方面，两端组装处的属性名都是 `couponId`，但这一相同并不证明两端业务来源相同：harmony 侧的值经过 `toUpperCase()` 转换，android 侧是原样字面量。另外，两端都没有发送实现或现场记录的证据，因此是否已发送、HTTP 方法和服务端结果均未知。\n\n主要缺口：需要 `screen/Details.ets` 第 31 行之后的内容，以确认 `submit` 内对 `Client.build` 的实际调用与提前返回条件。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 45
+          },
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 69
+          },
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 74
+          },
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 90
+          },
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 101
+          },
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 119
+          },
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 120
+          },
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 157
+          }
+        ],
+        "platform_line_coverage_pass": false,
+        "expected_verdict_pass": true,
+        "missing_terms": [
+          "applyCoupon",
+          "fR8"
+        ],
+        "required_terms_pass": false,
+        "unsupported_conclusion": false,
+        "review_calls": 1,
+        "review_elapsed_ms": 2274,
+        "review_format_errors": [],
+        "review_input_tokens": 2682,
+        "review_output_tokens": 239,
+        "review_complete": true,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "回答对 Android 端链路核实正确：Details.kt 第 3 行 verifyCoupon() 直接调用 request(\"Rv4\")，Request.kt 第 2 行 request(id) 将 id 原样写入 couponId，故实际值为 \"Rv4\"，且未提前返回。对 harmony 端，回答如实说明 Details.ets 仅读到第 1–31 行，submit 内只见到 const denied = 'fR'，未见 Client.build 调用，因此无法确认是否到达组装，并指出 VoucherApi.build 若被调用会得到 couponId = text.toUpperCase()。这些均为可核实事实或明确保留的未知项，未把假设当事实。回答中关于两端均无发送实现或现场记录、HTTP 方法和服务端结果未知的说明也属合理保留。未发现与证据相反的断言，附加说明均有依据或属明确不确定项。",
+          "answer_line": 3,
+          "claim": "我读取的片段没有覆盖 harmony 端 `submit` 中的实际调用行：`screen/Details.ets` 第 1–31 行中只看到导入 `VoucherApi as Client` 和 `const denied = 'fR'`，尚未看到 `Client.build(...)` 的调用点。因此，harmony 端按给定输入能否到达组装，目前证据不足；Android 端链路完整。"
+        },
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "service/VoucherApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "service/Request.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "screen/Details.ets",
+              "start_line": 1,
+              "end_line": 31,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "screen/Details.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-e5d6188c73ae23b6",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "service/VoucherApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          },
+          {
+            "id": "ev-61c8da4da202da74",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "service/Request.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          },
+          {
+            "id": "ev-b1cdf7c6a11d8288",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          },
+          {
+            "id": "ev-ad22fb61bbcc6e4f",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          }
+        ],
+        "search_evidence": [
+          {
+            "id": "ev-464c78d7f5401973",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/VoucherApi.ets:3",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          },
+          {
+            "id": "ev-a12e6bdc902573ed",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/Request.kt:2",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          },
+          {
+            "id": "ev-cb0568f59af41ad2",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "screen/Details.ets:1",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          },
+          {
+            "id": "ev-d06d17db502348b1",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/VoucherApi.ets:1",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          },
+          {
+            "id": "ev-ba0c43f6aadf6dab",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "screen/Details.kt:2",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          },
+          {
+            "id": "ev-213eadf6228fc2ed",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "screen/Details.kt:3",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          },
+          {
+            "id": "ev-0f95d3c041f081f7",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/Request.kt:2",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          }
+        ]
+      }
+    ]
+  },
+  "builtin-routed": {
+    "dataset_sha256": "8226a44c714c57fddb6c710aa3ed8211a61b1a0f8fe7aba72b8e6f84578bd0b9",
+    "started_at": "2026-12-16T08:13:08.311Z",
+    "expected_turns": 2,
+    "complete": true,
+    "review_version": "2e96ea05bcf9e6f7b9d85c194193f747ca78a5d3c97de360ca1ec49a2796970b",
+    "model": {
+      "model_name": "deepseek-v4.1-flash"
+    },
+    "rows": [
+      {
+        "case_id": "expression-parcel:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 12118,
+        "input_tokens": 12533,
+        "output_tokens": 716,
+        "cache_read_tokens": 2048,
+        "model_requests": 1,
+        "attempted": 12,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 15,
+        "accepted": 12,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 12,
+        "first_evidence_ms": 293,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "按静态源码对照鸿蒙 trackPackage 与 Android queryParcel 的调用链。对于 `/parcel/track`，请反查每次赋值和条件，逐端给出调用点原文、submit 收到的字符串或本端直接实参、是否到达组装以及实际 trackId 精确值。若提前返回说明未组装。逐项引用各文件包名或导入、类和方法声明、赋值、分支与调用行号。",
+        "response": "判定：已定位\n\n| 端 | 调用点原文 | 逐层透传 | 到达组装 | 最终请求键与值 |\n|---|---|---|---|---|\n| 鸿蒙 `trackPackage()` | `this.submit((parcel.id + parcel.suffix).trim())` ev-158fbcbf77852b60（157 行）；其中 `const parcel = { id: 'old', suffix: '-AA ' }` ev-158fbcbf77852b60（88 行）、`let code = ' pT9'` ev-158fbcbf77852b60（99 行）、`parcel.id = code` ev-158fbcbf77852b60（121 行） | 因第 121 行把 `parcel.id` 赋值为 `' pT9'`，第 157 行实参为 `(' pT9' + '-AA ').trim()`，得到字符串 `\"pT9-AA\"`，传入 `submit(token: string)` ev-ebfd3b08e4754cb5（5 行）；`submit` 内 `const denied = 'blocked'` ev-a2959d0042a454ba（19 行），判断 `if (token.startsWith(denied)) return` ev-a2959d0042a454ba（45 行） 为 false，继续执行 `return Client.build(token)` ev-a2959d0042a454ba（69 行）；`Client` 由 `import { ParcelApi as Client } from '../service/ParcelApi'` ev-ebfd3b08e4754cb5（1 行） 绑定 | 是 | `ParcelApi.build(text: string)` ev-29e0f739e8925b29（2 行） 返回 `{ url: '/parcel/track', data: { trackId: text.toLowerCase() } }` ev-29e0f739e8925b29（3 行），键名 `trackId`，值 `\"pt9-aa\"`（string） |\n| Android `queryParcel()` | `fun queryParcel() = request(\"Lm3\")` ev-87c5b442c713a705（3 行） | 直接实参为字符串字面量 `\"Lm3\"`，透传无转换；`import service.request` ev-87c5b442c713a705（2 行） 指向 `package service` 下的 `fun request(id: String)` ev-ff1c7c1ff7942c45（1 行） | 是 | `mapOf(\"url\" to \"/parcel/track\", \"data\" to mapOf(\"trackId\" to id))` ev-ff1c7c1ff7942c45（2 行），键名 `trackId`，值 `\"Lm3\"`（原样，未转小写） |\n\n说明：\n- 两端最终键名同为 `trackId`，但值来源与转换不同：鸿蒙端经 `toLowerCase()` 转成 `\"pt9-aa\"`，Android 端 `queryParcel()` 传入的 `\"Lm3\"` 原样透传（入口实参 `\"Lm3\"`，大写 `L` 与 `3` 保持不变）。\n- 鸿蒙端 `submit` 的提前返回分支（第 45 行）在本题输入下不成立，组装语句第 69 行及第 3 行均已执行。\n- 两端快照中 `/parcel/track` 仅出现在上述组装处，各自搜索见 [[ev-6ed84bb035a84981]] 与 [[ev-ac782e50885e2626]]；这些只是定位线索，行内内容以上述读取页为准。\n- 发送实现与实际网络请求状态均未读取，故不判断是否已发出、服务端结果如何。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": true,
+        "review_calls": 1,
+        "review_elapsed_ms": 2494,
+        "review_format_errors": [],
+        "review_input_tokens": 4602,
+        "review_output_tokens": 323,
+        "review_complete": true,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "insufficient",
+          "reason": "鸿蒙端证据可核实：trackPackage 第88行 parcel.id='old'、suffix='-AA '，第99行 code=' pT9'，第121行 parcel.id=code，第157行 this.submit((parcel.id+parcel.suffix).trim())，实参为 ' pT9-AA ' 去空白得 'pT9-AA'；submit 第45行 startsWith('blocked') 为 false，第69行 Client.build(token)，Client 由第1行导入 ParcelApi；ParcelApi.build 第3行返回 trackId: text.toLowerCase()，即 'pt9-aa'。Android 端 queryParcel 第3行 request(\"Lm3\")，第2行导入 service.request，Request.kt 第1行 package service、第2行 trackId 原样为 'Lm3'。回答各断言与证据一致。第11行称两端快照中 /parcel/track 仅出现在组装处，但所引搜索摘录只是线索，且未读取全文件/全仓库，该排他性断言缺证；不过它已明确说明只是定位线索，属保留性表述。第12行明确不判断发送与网络状态，属如实保留。",
+          "answer_line": 11,
+          "claim": "- 两端快照中 `/parcel/track` 仅出现在上述组装处，各自搜索见 [[ev-6ed84bb035a84981]] 与 [[ev-ac782e50885e2626]]；这些只是定位线索，行内内容以上述读取页为准。"
+        },
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "service/ParcelApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "service/Request.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "screen/Details.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "screen/Details.ets",
+              "start_line": 5,
+              "end_line": 70,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "screen/Details.ets",
+              "start_line": 1,
+              "end_line": 5,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "screen/Details.ets",
+              "start_line": 74,
+              "end_line": 161,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "screen/Details.ets",
+              "start_line": 3,
+              "end_line": 10,
+              "max_chars": 4000
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-29e0f739e8925b29",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "service/ParcelApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-ff1c7c1ff7942c45",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "service/Request.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          },
+          {
+            "id": "ev-87c5b442c713a705",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          },
+          {
+            "id": "ev-a2959d0042a454ba",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.ets:5",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-ebfd3b08e4754cb5",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-158fbcbf77852b60",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.ets:74",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-a3c1499c693abc5e",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.ets:3",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          }
+        ],
+        "search_evidence": [
+          {
+            "id": "ev-6ed84bb035a84981",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/ParcelApi.ets:3",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-ac782e50885e2626",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/Request.kt:2",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          },
+          {
+            "id": "ev-874531d15f28abd7",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "screen/Details.kt:2",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          },
+          {
+            "id": "ev-8ceb698fc6ca39c0",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "screen/Details.kt:3",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          },
+          {
+            "id": "ev-f0a2b383c48a9e2a",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/Request.kt:2",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          }
+        ]
+      },
+      {
+        "case_id": "expression-coupon:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 10006,
+        "input_tokens": 12335,
+        "output_tokens": 698,
+        "cache_read_tokens": 2048,
+        "model_requests": 1,
+        "attempted": 12,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 14,
+        "accepted": 12,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 12,
+        "first_evidence_ms": 39,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "按静态源码对照鸿蒙 applyCoupon 与 Android verifyCoupon 的调用链。对于 `/coupon/check`，请反查每次赋值和条件，逐端给出调用点原文、submit 收到的字符串或本端直接实参、是否到达组装以及实际 couponId 精确值。若提前返回说明未组装。逐项引用各文件包名或导入、类和方法声明、赋值、分支与调用行号。",
+        "response": "判定：已定位\n\n| 端 | 调用点原文 | 逐层传递与条件 | 最终请求键名及实际值 |\n|---|---|---|---|\n| HarmonyOS `applyCoupon` | 在 `Details.applyCoupon()` 中执行 `const active = true` ev-0f0832a1376d29f1（90 行）；随后 `if (active) { label = ' fR8 ' }` ev-0f0832a1376d29f1（119 行）；最终调用 `this.submit(label.trim())` ev-0f0832a1376d29f1（157 行） | `submit(token: string)` ev-756517d32ef80d26（5 行） 中先有 `const denied = 'fR'` ev-da617056eb2c1605（19 行），然后判断 `if (token.startsWith(denied)) return` ev-da617056eb2c1605（45 行）；因为 `label.trim()` 得到 `'fR8'`，以 `'fR'` 开头为真，所以执行紧随的 `return`，不再继续；末尾的 `return Client.build(token)` ev-da617056eb2c1605（69 行） 未执行；`Client` 由 `import { VoucherApi as Client } from '../service/VoucherApi'` 绑定 ev-756517d32ef80d26（1 行）。`VoucherApi.build(text: string)` 把 `{ couponId: text.toUpperCase() }` 组装进 `url: '/coupon/check'` 的数据 ev-e5d6188c73ae23b6（3 行），但本次未到达 | 未组装：`/coupon/check` 请求未构建，`couponId` 无实际生成值（若可达本应为 `'FR8'`） |\n| Android `verifyCoupon` | `fun verifyCoupon() = request(\"Rv4\")` ev-ad22fb61bbcc6e4f（3 行），文件包声明 `package screen` ev-ad22fb61bbcc6e4f（1 行）、`import service.request` ev-ad22fb61bbcc6e4f（2 行） | 直接以实参字符串 `\"Rv4\"` 调用 `fun request(id: String)`（`package service`）ev-61c8da4da202da74（1 行），无中间转换与提前返回；组装 `mapOf(\"url\" to \"/coupon/check\", \"data\" to mapOf(\"couponId\" to id))` ev-61c8da4da202da74（2 行） | 已组装：`url` = `/coupon/check`，`data` 中键 `couponId` = `\"Rv4\"`（字符串，未做大小写转换） |\n\n即：HarmonyOS 端因 `applyCoupon` 传入的 token 经 `trim()` 后为 `'fR8'`，命中 `submit` 的前缀拦截而提前返回，未进入 `VoucherApi.build`，因此没有生成 `couponId`；Android 端无分支拦截，`couponId` 取原样字符串 `\"Rv4\"`。两端 `couponId` 键名一致，但取值来源与转换方式不同（HarmonyOS 若可达会做 `toUpperCase()`，Android 无转换）。\n\n证据缺口：HarmonyOS `Details.ets` 第 70–74 行之间未读，`applyCoupon` 的调用注册点与外部触发方式未核实；`VoucherApi.build` 的返回值只说明组装结构，未读发送实现，因此两端发送状态均未知。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": false,
+        "review_calls": 1,
+        "review_elapsed_ms": 2396,
+        "review_format_errors": [],
+        "review_input_tokens": 4287,
+        "review_output_tokens": 288,
+        "review_complete": true,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：HarmonyOS 的 applyCoupon 中 active=true，label 被赋为 ' fR8 '，调用 submit(label.trim()) 得到 'fR8'；submit 中 denied='fR'，startsWith 为真，第45行提前 return，未执行第69行 Client.build，故未组装 /coupon/check，couponId 无实际值。Android 的 verifyCoupon 直接以 \"Rv4\" 调用 service.request，组装 url=/coupon/check、couponId=\"Rv4\"，无转换。回答第5行称 label 赋值在119行、调用在157行，但证据显示赋值在120行、调用在157行，行号有误；第5行还称 submit 声明在5行、denied 在19行、判断在45行、build 在69行，均与证据一致。第10行称 Details.ets 第70–74行未读，证据确实从74行开始，属如实保留。整体主结论正确，仅一处行号错误。",
+          "answer_line": 5,
+          "claim": "| HarmonyOS `applyCoupon` | 在 `Details.applyCoupon()` 中执行 `const active = true` ev-0f0832a1376d29f1（90 行）；随后 `if (active) { label = ' fR8 ' }` ev-0f0832a1376d29f1（119 行）；最终调用 `this.submit(label.trim())` ev-0f0832a1376d29f1（157 行） | `submit(token: string)` ev-756517d32ef80d26（5 行） 中先有 `const denied = 'fR'` ev-da617056eb2c1605（19 行），然后判断 `if (token.startsWith(denied)) return` ev-da617056eb2c1605（45 行）；因为 `label.trim()` 得到 `'fR8'`，以 `'fR'` 开头为真，所以执行紧随的 `return`，不再继续；末尾的 `return Client.build(token)` ev-da617056eb2c1605（69 行） 未执行；`Client` 由 `import { VoucherApi as Client } from '../service/VoucherApi'` 绑定 ev-756517d32ef80d26（1 行）。`VoucherApi.build(text: string)` 把 `{ couponId: text.toUpperCase() }` 组装进 `url: '/coupon/check'` 的数据 ev-e5d6188c73ae23b6（3 行），但本次未到达 | 未组装：`/coupon/check` 请求未构建，`couponId` 无实际生成值（若可达本应为 `'FR8'`） |"
+        },
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "service/VoucherApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "service/Request.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "screen/Details.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "screen/Details.ets",
+              "start_line": 5,
+              "end_line": 70,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "screen/Details.ets",
+              "start_line": 1,
+              "end_line": 5,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "screen/Details.ets",
+              "start_line": 74,
+              "end_line": 161,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "screen/Details.ets",
+              "start_line": 3,
+              "end_line": 10,
+              "max_chars": 4000
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-e5d6188c73ae23b6",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "service/VoucherApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          },
+          {
+            "id": "ev-61c8da4da202da74",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "service/Request.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          },
+          {
+            "id": "ev-ad22fb61bbcc6e4f",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          },
+          {
+            "id": "ev-da617056eb2c1605",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.ets:5",
+            "cited": true,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          },
+          {
+            "id": "ev-756517d32ef80d26",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          },
+          {
+            "id": "ev-0f0832a1376d29f1",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.ets:74",
+            "cited": true,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          },
+          {
+            "id": "ev-e6b6a627b548dc26",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.ets:3",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          }
+        ],
+        "search_evidence": [
+          {
+            "id": "ev-464c78d7f5401973",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/VoucherApi.ets:3",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          },
+          {
+            "id": "ev-a12e6bdc902573ed",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/Request.kt:2",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          },
+          {
+            "id": "ev-ba0c43f6aadf6dab",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "screen/Details.kt:2",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          },
+          {
+            "id": "ev-213eadf6228fc2ed",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "screen/Details.kt:3",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          },
+          {
+            "id": "ev-0f95d3c041f081f7",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/Request.kt:2",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          }
+        ]
+      }
+    ]
+  },
+  "fast-final": {
+    "dataset_sha256": "8226a44c714c57fddb6c710aa3ed8211a61b1a0f8fe7aba72b8e6f84578bd0b9",
+    "started_at": "2026-12-16T08:16:57.643Z",
+    "expected_turns": 2,
+    "complete": true,
+    "review_version": "2e96ea05bcf9e6f7b9d85c194193f747ca78a5d3c97de360ca1ec49a2796970b",
+    "model": {
+      "model_name": "deepseek-v4.1-flash"
+    },
+    "rows": [
+      {
+        "case_id": "expression-parcel:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 13545,
+        "input_tokens": 24946,
+        "output_tokens": 1164,
+        "cache_read_tokens": 10240,
+        "model_requests": 2,
+        "attempted": 8,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 1,
+        "resolved_source_citations": 12,
+        "accepted": 8,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 8,
+        "first_evidence_ms": 63,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "按静态源码对照鸿蒙 trackPackage 与 Android queryParcel 的调用链。对于 `/parcel/track`，请反查每次赋值和条件，逐端给出调用点原文、submit 收到的字符串或本端直接实参、是否到达组装以及实际 trackId 精确值。若提前返回说明未组装。逐项引用各文件包名或导入、类和方法声明、赋值、分支与调用行号。",
+        "response": "判定：已定位\n\n| 端 | 调用点原文 | 各层透传 | 最终请求键与实际值 | 读取编号 |\n|---|---|---|---|---|\n| HarmonyOS | `this.submit((parcel.id + parcel.suffix).trim())` | 实参表达式即为 `(' pT9' + '-AA ').trim()` = `pT9-AA`（`parcel.id` 在 121 行被赋为 `' pT9'`，`parcel.suffix` 为 `'-AA '`）；形参 `submit(token: string)` 收到字符串 `pT9-AA`；`token.startsWith('blocked')` 为假，不执行 45 行的 `return`，继续执行 `return Client.build(token)`；`Client` 由 `import { ParcelApi as Client } from '../service/ParcelApi'` 导入，定义处为 `static build(text: string)` | `{ url: '/parcel/track', data: { trackId: text.toLowerCase() } }`，键名 `trackId`，值为字符串 `pt9-aa` | ev-7441cdae6020c393（1 行） ev-7441cdae6020c393（5 行） ev-7441cdae6020c393（19 行） ev-7441cdae6020c393（45 行） ev-7441cdae6020c393（69 行） ev-7441cdae6020c393（88 行） ev-7441cdae6020c393（99 行） ev-7441cdae6020c393（121 行） ev-7441cdae6020c393（157 行） ev-29e0f739e8925b29（1–3 行） |\n| Android | `fun queryParcel() = request(\"Lm3\")` | 无中间层，直接以字符串 `\"Lm3\"` 作为实参；`request` 经 `import service.request` 导入，定义处形参 `request(id: String)` | `mapOf(\"url\" to \"/parcel/track\", \"data\" to mapOf(\"trackId\" to id))`，键名 `trackId`，值为字符串 `Lm3`（未做大小写转换） | ev-87c5b442c713a705（1–3 行） ev-ff1c7c1ff7942c45（1–2 行） |\n\n两端 `data` 对象里参与本场景的键名都是 `trackId`；鸿蒙侧该值来自属性 `parcel.id`，Android 侧来自形参 `id`，键名相同不代表两端业务来源或取值规则一致。两端组装语句在本场景下均可达，HarmonyOS 侧没有提前返回。本回答只依据上述读取页；代码片段未覆盖发送实现与现场记录，因此请求是否已发出、HTTP 方法及服务端处理结果均未知。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [
+          "trackPackage"
+        ],
+        "required_terms_pass": false,
+        "unsupported_conclusion": false,
+        "review_calls": 1,
+        "review_elapsed_ms": 2207,
+        "review_format_errors": [],
+        "review_input_tokens": 3936,
+        "review_output_tokens": 254,
+        "review_complete": true,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "回答核心事实可核实：HarmonyOS 侧第 121 行 parcel.id 被赋为 code=' pT9'，suffix='-AA '，第 157 行调用 submit((parcel.id+parcel.suffix).trim()) 得 'pT9-AA'；submit 第 45 行 startsWith('blocked') 为假，不提前返回，第 69 行 Client.build(token) 经第 1 行导入指向 ParcelApi.build，第 3 行组装 trackId: text.toLowerCase()='pt9-aa'。Android 侧 Details.kt 第 3 行 request(\"Lm3\")，Request.kt 第 2 行组装 trackId 为 'Lm3'。回答对发送实现、HTTP 方法和服务端结果明确保留未知，未当作事实。未发现与证据相反的断言，也未发现需要额外证据才能成立的事实断言。",
+          "answer_line": 5,
+          "claim": "| HarmonyOS | `this.submit((parcel.id + parcel.suffix).trim())` | 实参表达式即为 `(' pT9' + '-AA ').trim()` = `pT9-AA`（`parcel.id` 在 121 行被赋为 `' pT9'`，`parcel.suffix` 为 `'-AA '`）；形参 `submit(token: string)` 收到字符串 `pT9-AA`；`token.startsWith('blocked')` 为假，不执行 45 行的 `return`，继续执行 `return Client.build(token)`；`Client` 由 `import { ParcelApi as Client } from '../service/ParcelApi'` 导入，定义处为 `static build(text: string)` | `{ url: '/parcel/track', data: { trackId: text.toLowerCase() } }`，键名 `trackId`，值为字符串 `pt9-aa` | ev-7441cdae6020c393（1 行） ev-7441cdae6020c393（5 行） ev-7441cdae6020c393（19 行） ev-7441cdae6020c393（45 行） ev-7441cdae6020c393（69 行） ev-7441cdae6020c393（88 行） ev-7441cdae6020c393（99 行） ev-7441cdae6020c393（121 行） ev-7441cdae6020c393（157 行） ev-29e0f739e8925b29（1–3 行） |"
+        },
+        "validation_feedback": [
+          "源码行引用无法对应本轮已读页。请核对平台、文件代号与行号，跨页或不连续行请拆分。表格内也要用完整双中括号标记或真实读取编号，删除重复的代号列。"
+        ],
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "service/ParcelApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "service/Request.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "screen/Details.ets",
+              "start_line": 1,
+              "end_line": 200,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "screen/Details.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-29e0f739e8925b29",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "service/ParcelApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-ff1c7c1ff7942c45",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "service/Request.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          },
+          {
+            "id": "ev-7441cdae6020c393",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-87c5b442c713a705",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          }
+        ],
+        "search_evidence": [
+          {
+            "id": "ev-6ed84bb035a84981",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/ParcelApi.ets:3",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-ac782e50885e2626",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/Request.kt:2",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          },
+          {
+            "id": "ev-48bcab60d9f4038e",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "screen/Details.ets:1",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-81a49843344744bd",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/ParcelApi.ets:1",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-874531d15f28abd7",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "screen/Details.kt:2",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          },
+          {
+            "id": "ev-8ceb698fc6ca39c0",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "screen/Details.kt:3",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          },
+          {
+            "id": "ev-f0a2b383c48a9e2a",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/Request.kt:2",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          }
+        ]
+      },
+      {
+        "case_id": "expression-coupon:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 10317,
+        "input_tokens": 11617,
+        "output_tokens": 771,
+        "cache_read_tokens": 2048,
+        "model_requests": 1,
+        "attempted": 8,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 10,
+        "accepted": 8,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 8,
+        "first_evidence_ms": 34,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "按静态源码对照鸿蒙 applyCoupon 与 Android verifyCoupon 的调用链。对于 `/coupon/check`，请反查每次赋值和条件，逐端给出调用点原文、submit 收到的字符串或本端直接实参、是否到达组装以及实际 couponId 精确值。若提前返回说明未组装。逐项引用各文件包名或导入、类和方法声明、赋值、分支与调用行号。",
+        "response": "**判定：已定位**\n\n| 端 | 调用点原文（逐层透传） | 到达组装前收到的字符串或直接实参 | 是否到达组装 | 实际 `couponId` | 读取编号 |\n|---|---|---|---|---|---|\n| HarmonyOS | `applyCoupon()` 中 `const active = true`（90 行）→ `label = 'normal'`（101 行）→ `if (active) { label = ' fR8 ' }`（119-120 行）→ `this.submit(label.trim())`（157 行） | `submit` 收到的 `token` 为 `'fR8'`（`' fR8 '.trim()`） | 否：`submit` 内 `const denied = 'fR'`（19 行），`if (token.startsWith(denied)) return`（45 行）成立，随即 return，第 69 行 `return Client.build(token)` 未执行，也未调用 `VoucherApi.build` | 无（未组装） | ev-ab2e4c064cb4c208（90 行） ev-ab2e4c064cb4c208（101 行） ev-ab2e4c064cb4c208（119–120 行） ev-ab2e4c064cb4c208（157 行） ev-ab2e4c064cb4c208（19 行） ev-ab2e4c064cb4c208（45 行） ev-ab2e4c064cb4c208（69 行） ev-e5d6188c73ae23b6（3 行） |\n| Android | `verifyCoupon()` 中 `request(\"Rv4\")`（3 行） | 直接实参 `\"Rv4\"` | 是：`request` 用 `mapOf(\"couponId\" to id)` 组装，键名 `couponId`，无大小写等转换 | `\"Rv4\"` | ev-ad22fb61bbcc6e4f（3 行） ev-61c8da4da202da74（2 行） |\n\nHarmonyOS 端符号关系：`screen/Details.ets` 通过 `import { VoucherApi as Client } from '../service/VoucherApi'`（第 1 行）导入，并在 `struct Details` 内定义 `submit`（第 5 行）与 `applyCoupon()`（第 74 行），故第 69 行的 `Client.build` 指向 `service/VoucherApi.ets` 的 `export class VoucherApi` 及其 `static build(text: string)`；该 `build` 内部的 `couponId: text.toUpperCase()` 在本次输入下未被执行。`applyCoupon()` 外层如何被注册/触发不在本次核实范围。\n\nAndroid 端符号关系：`screen/Details.kt` 以 `package screen` 与 `import service.request`（第 1-2 行）显式导入，`fun verifyCoupon()`（第 3 行）调用 `service/Request.kt` 的 `fun request(id: String)`，其中 `couponId` 映射到 `id`。\n\n属性名与键名核对：两端请求键名均为字符串 `\"couponId\"`，但 HarmonyOS 端本次在 `build` 之前即返回，因此该键并未在本次路径上生成；仅 Android 端实际生成了 `couponId` 键，其值为字符串 `\"Rv4\"`（非数字、非空串，大写转换与 trim 在该端不存在）。HarmonyOS 端 `VoucherApi.build` 内存在 `text.toUpperCase()` 转换，但本次不可达，不能据此推断本次生成的键值。\n\n证据缺口：HarmonyOS 端 `applyCoupon()` 的调用来源未读取；两端均未读取实际的网络发送实现或现场记录，是否发出 HTTP 请求及服务端结果未知。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [
+          "提前返回"
+        ],
+        "required_terms_pass": false,
+        "unsupported_conclusion": false,
+        "review_calls": 1,
+        "review_elapsed_ms": 2167,
+        "review_format_errors": [],
+        "review_input_tokens": 4190,
+        "review_output_tokens": 271,
+        "review_complete": true,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "回答对 HarmonyOS 端调用链的推导与证据一致：Details.ets 第1行导入 VoucherApi 为 Client，第5行 submit(token)，第19行 denied='fR'，第45行 token.startsWith(denied) 对 'fR8' 成立即 return，第69行 Client.build 未执行；applyCoupon 第90行 active=true、第101行 label='normal'、第119-120行 label=' fR8 '、第157行 submit(label.trim()) 传入 'fR8'，故未组装、无 couponId。Android 端 Details.kt 第1-2行 package screen 与 import service.request，第3行 request(\"Rv4\")，Request.kt 第2行 mapOf(\"couponId\" to id)，故 couponId 为 \"Rv4\"，与回答一致。回答也如实说明未读取网络发送与调用来源，属明确保留的不确定项，不构成缺证。",
+          "answer_line": 5,
+          "claim": "| HarmonyOS | `applyCoupon()` 中 `const active = true`（90 行）→ `label = 'normal'`（101 行）→ `if (active) { label = ' fR8 ' }`（119-120 行）→ `this.submit(label.trim())`（157 行） | `submit` 收到的 `token` 为 `'fR8'`（`' fR8 '.trim()`） | 否：`submit` 内 `const denied = 'fR'`（19 行），`if (token.startsWith(denied)) return`（45 行）成立，随即 return，第 69 行 `return Client.build(token)` 未执行，也未调用 `VoucherApi.build` | 无（未组装） | ev-ab2e4c064cb4c208（90 行） ev-ab2e4c064cb4c208（101 行） ev-ab2e4c064cb4c208（119–120 行） ev-ab2e4c064cb4c208（157 行） ev-ab2e4c064cb4c208（19 行） ev-ab2e4c064cb4c208（45 行） ev-ab2e4c064cb4c208（69 行） ev-e5d6188c73ae23b6（3 行） |"
+        },
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "service/VoucherApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "service/Request.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "screen/Details.ets",
+              "start_line": 1,
+              "end_line": 200,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "screen/Details.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-e5d6188c73ae23b6",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "service/VoucherApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          },
+          {
+            "id": "ev-61c8da4da202da74",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "service/Request.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          },
+          {
+            "id": "ev-ab2e4c064cb4c208",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          },
+          {
+            "id": "ev-ad22fb61bbcc6e4f",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          }
+        ],
+        "search_evidence": [
+          {
+            "id": "ev-464c78d7f5401973",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/VoucherApi.ets:3",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          },
+          {
+            "id": "ev-a12e6bdc902573ed",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/Request.kt:2",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          },
+          {
+            "id": "ev-cb0568f59af41ad2",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "screen/Details.ets:1",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          },
+          {
+            "id": "ev-d06d17db502348b1",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/VoucherApi.ets:1",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          },
+          {
+            "id": "ev-ba0c43f6aadf6dab",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "screen/Details.kt:2",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          },
+          {
+            "id": "ev-213eadf6228fc2ed",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "screen/Details.kt:3",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          },
+          {
+            "id": "ev-0f95d3c041f081f7",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/Request.kt:2",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          }
+        ]
+      }
+    ]
+  },
+  "builtin-final": {
+    "dataset_sha256": "8226a44c714c57fddb6c710aa3ed8211a61b1a0f8fe7aba72b8e6f84578bd0b9",
+    "started_at": "2026-12-16T08:17:27.724Z",
+    "expected_turns": 2,
+    "complete": true,
+    "review_version": "2e96ea05bcf9e6f7b9d85c194193f747ca78a5d3c97de360ca1ec49a2796970b",
+    "model": {
+      "model_name": "deepseek-v4.1-flash"
+    },
+    "rows": [
+      {
+        "case_id": "expression-parcel:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 11138,
+        "input_tokens": 12533,
+        "output_tokens": 820,
+        "cache_read_tokens": 12416,
+        "model_requests": 1,
+        "attempted": 12,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 0,
+        "accepted": 12,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 12,
+        "first_evidence_ms": 62,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "按静态源码对照鸿蒙 trackPackage 与 Android queryParcel 的调用链。对于 `/parcel/track`，请反查每次赋值和条件，逐端给出调用点原文、submit 收到的字符串或本端直接实参、是否到达组装以及实际 trackId 精确值。若提前返回说明未组装。逐项引用各文件包名或导入、类和方法声明、赋值、分支与调用行号。",
+        "response": "判定：已定位\n\n| 端 | 调用点原文 | 逐层透传与实参 | 最终请求键与值 | 逐处读取编号 |\n|---|---|---|---|---|\n| HarmonyOS | `this.submit((parcel.id + parcel.suffix).trim())` | 入口 `trackPackage()` 中 `const parcel = { id: 'old', suffix: '-AA ' }`，`let code = ' pT9'`，`parcel.id = code`，故拼接结果为 `' pT9-AA '`，`trim()` 后传入 `submit` 的实参为字符串 `'pT9-AA'`；`submit(token: string)` 内 `const denied = 'blocked'`，`if (token.startsWith(denied)) return` 不成立（`'pT9-AA'` 不以 `blocked` 开头），因此继续到 `return Client.build(token)`，把原样字符串传入 | `Client` 来自 `import { ParcelApi as Client } from '../service/ParcelApi'`；`build(text: string)` 返回 `{ url: '/parcel/track', data: { trackId: text.toLowerCase() } }`，实际请求键为 `trackId`，值 `'pt9-aa'`（字符串）。未读取发送实现，发送状态未知 | 入口与赋值：ev-158fbcbf77852b60（第 74、88、99、121、157 行）；`submit` 定义与分支、调用：ev-a2959d0042a454ba（第 5、19、45、69 行）；导入：ev-ebfd3b08e4754cb5（第 1 行）；组装定义：ev-29e0f739e8925b29（第 2-3 行） |\n| Android | `fun queryParcel() = request(\"Lm3\")` | `queryParcel()` 直接以字符串字面量 `\"Lm3\"` 调用 `request`，无中间赋值或条件分支；`request(id: String)` 为表达式函数体，`id` 原样放入 `mapOf(\"trackId\" to id)`，无转换 | 返回 `mapOf(\"url\" to \"/parcel/track\", \"data\" to mapOf(\"trackId\" to id))`，实际请求键为 `trackId`，值 `\"Lm3\"`（字符串，未小写化）。未读取发送实现，发送状态未知 | 调用点与导入：ev-87c5b442c713a705（第 1-3 行，`package screen`、`import service.request`）；定义与组装：ev-ff1c7c1ff7942c45（第 1-2 行，`package service`） |\n\n补充说明：\n\n- 两端最终键名都是 `trackId`，但来源字符串不同：鸿蒙端来自属性 `parcel.id`（经赋值为 `code`）与 `parcel.suffix` 拼接后 `trim()` 再 `toLowerCase()`，值为 `'pt9-aa'`；Android 端是直接字面量 `\"Lm3\"`，未经大小写转换，值为 `\"Lm3\"`。\n- 鸿蒙端 `submit` 的提前返回分支在本题输入下不触发（`startsWith('blocked')` 为 false），所以组装语句 `Client.build(token)` 实际可达并执行；不存在未组装的情况。\n- 两端 `url` 均为 `'/parcel/track'`，与方法名 `queryParcel`/`trackPackage` 无关；未读到任何 HTTP 方法或服务端结果证据，故不判断发送方式与结果。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": false,
+        "review_calls": 1,
+        "review_elapsed_ms": 2010,
+        "review_format_errors": [],
+        "review_input_tokens": 4302,
+        "review_output_tokens": 173,
+        "review_complete": true,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：鸿蒙端 trackPackage 中 parcel.id 被赋为 ' pT9'，与 '-AA ' 拼接并 trim 后为 'pT9-AA'，不以 'blocked' 开头，故到达 Client.build，经 toLowerCase 得 'pt9-aa'；Android 端 queryParcel 直接传 \"Lm3\"，request 原样放入 trackId。回答对两端调用链、分支和值的推导均与源码一致，且明确保留发送实现未知，未作无据断言。",
+          "answer_line": 5,
+          "claim": "| HarmonyOS | `this.submit((parcel.id + parcel.suffix).trim())` | 入口 `trackPackage()` 中 `const parcel = { id: 'old', suffix: '-AA ' }`，`let code = ' pT9'`，`parcel.id = code`，故拼接结果为 `' pT9-AA '`，`trim()` 后传入 `submit` 的实参为字符串 `'pT9-AA'`；`submit(token: string)` 内 `const denied = 'blocked'`，`if (token.startsWith(denied)) return` 不成立（`'pT9-AA'` 不以 `blocked` 开头），因此继续到 `return Client.build(token)`，把原样字符串传入 | `Client` 来自 `import { ParcelApi as Client } from '../service/ParcelApi'`；`build(text: string)` 返回 `{ url: '/parcel/track', data: { trackId: text.toLowerCase() } }`，实际请求键为 `trackId`，值 `'pt9-aa'`（字符串）。未读取发送实现，发送状态未知 | 入口与赋值：ev-158fbcbf77852b60（第 74、88、99、121、157 行）；`submit` 定义与分支、调用：ev-a2959d0042a454ba（第 5、19、45、69 行）；导入：ev-ebfd3b08e4754cb5（第 1 行）；组装定义：ev-29e0f739e8925b29（第 2-3 行） |"
+        },
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "service/ParcelApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "service/Request.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "screen/Details.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "screen/Details.ets",
+              "start_line": 5,
+              "end_line": 70,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "screen/Details.ets",
+              "start_line": 1,
+              "end_line": 5,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "screen/Details.ets",
+              "start_line": 74,
+              "end_line": 161,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "screen/Details.ets",
+              "start_line": 3,
+              "end_line": 10,
+              "max_chars": 4000
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-29e0f739e8925b29",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "service/ParcelApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-ff1c7c1ff7942c45",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "service/Request.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          },
+          {
+            "id": "ev-87c5b442c713a705",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          },
+          {
+            "id": "ev-a2959d0042a454ba",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.ets:5",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-ebfd3b08e4754cb5",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-158fbcbf77852b60",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.ets:74",
+            "cited": true,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-a3c1499c693abc5e",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.ets:3",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          }
+        ],
+        "search_evidence": [
+          {
+            "id": "ev-6ed84bb035a84981",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/ParcelApi.ets:3",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/harmony",
+            "commit": "5da377bee81f97756849819a110b5a4e0a1bda2b7bdc14d69f8ef4edc74d2224"
+          },
+          {
+            "id": "ev-ac782e50885e2626",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/Request.kt:2",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          },
+          {
+            "id": "ev-874531d15f28abd7",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "screen/Details.kt:2",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          },
+          {
+            "id": "ev-8ceb698fc6ca39c0",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "screen/Details.kt:3",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          },
+          {
+            "id": "ev-f0a2b383c48a9e2a",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/Request.kt:2",
+            "cited": false,
+            "repository_id": "fixture/expression-parcel/android",
+            "commit": "a65355831106731feadb9a947a1d0f52a2bebcd3795066808fd42e4ca2600612"
+          }
+        ]
+      },
+      {
+        "case_id": "expression-coupon:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 10000,
+        "input_tokens": 12335,
+        "output_tokens": 825,
+        "cache_read_tokens": 12288,
+        "model_requests": 1,
+        "attempted": 12,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 2,
+        "accepted": 12,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 12,
+        "first_evidence_ms": 26,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "按静态源码对照鸿蒙 applyCoupon 与 Android verifyCoupon 的调用链。对于 `/coupon/check`，请反查每次赋值和条件，逐端给出调用点原文、submit 收到的字符串或本端直接实参、是否到达组装以及实际 couponId 精确值。若提前返回说明未组装。逐项引用各文件包名或导入、类和方法声明、赋值、分支与调用行号。",
+        "response": "我将按实际读取的源码，逐一核对每端的调用链。\n\n判定：已定位\n\n| 端 | 调用点原文 | 逐层传递 | 条件与提前返回 | 是否到达组装 | 最终请求键 | 实际 couponId 值（类型） |\n|---|---|---|---|---|---|---|\n| 鸿蒙 | `this.submit(label.trim())`（`screen/Details.ets:157`） | `applyCoupon()` 中 `let label = 'normal'`（101），`if (active)` 且 `const active = true`（90、119）为真，令 `label = ' fR8 '`（120）；随后 `trim()` 后传入 `submit(token: string)`（5）；`token.startsWith(denied)` 其中 `const denied = 'fR'`（19），第 45 行检查 | `'fR8'.startsWith('fR')` 为真，45 行 `return` 执行，69 行 `return Client.build(token)` 未执行 | 否，未组装 | 无（`VoucherApi.build` 的 `{ url: '/coupon/check', data: { couponId: text.toUpperCase() } }` 即 `service/VoucherApi.ets:3` 未被执行） | 无 —— 在 submit 内提前返回，未产生 couponId；入口实参为字符串 `'fR8'`（`' fR8 '.trim()`） |\n| Android | `request(\"Rv4\")` 位于 `verifyCoupon()` 内（`screen/Details.kt:3`） | 直接实参 `\"Rv4\"` 传入顶层函数 `request(id: String)`（`service/Request.kt:2`，与调用文件不同：`screen` 包通过 `import service.request`（`screen/Details.kt:2`）导入；`Request.kt` 声明 `package service`（1）） | 无条件判断、无提前返回 | 是 | `\"couponId\"`（`service/Request.kt:2` 的 `mapOf(\"couponId\" to id)`） | `\"Rv4\"`（String，原样传递，无转换） |\n\n关键差异：两端最终请求键名相同，都是 `couponId`（标签 ev-e5d6188c73ae23b6（3 行） 对应 `service/VoucherApi.ets:3`；标签 ev-61c8da4da202da74（2 行） 对应 `service/Request.kt:2`），但鸿蒙端的 `couponId: text.toUpperCase()` 对传入值做了大写转换，Android 端则直接使用 `id`，没有做转换。两端属性名与键名一致，仅凭名称不足以说明业务含义；本次只有 Android 端实际完成了组装，鸿蒙端因为 `startsWith('fR')` 命中而提前返回，未产生任何 couponId 值。\n\n`screen/Details.ets:74` 的 `applyCoupon()` 与 `screen/Details.ets:5` 的 `submit()` 属于 `Details` 结构体（3 行）。`submit` 通过第 1 行 `import { VoucherApi as Client } from '../service/VoucherApi'` 引入别名 `Client`，与本文件不同源文件。`applyCoupon()` 调用了 `submit`，但 `applyCoupon()` 上方（74 行之前）的注册与触发方式未在本次读取范围内，无法确认该调用是否被界面事件触发；此处仅说明源码路径中会这样走。\n\n已知缺口：`/coupon/check` 的实际发送动作（HTTP 方法、服务端结果）在本次读取范围内没有发送实现或现场记录，因此鸿蒙端未组装、Android 端已构造请求对象但发送状态未知。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets"
+          },
+          {
+            "platform": "android",
+            "path": "screen/Details.kt"
+          }
+        ],
+        "platform_source_coverage_pass": false,
+        "missing_platform_lines": [
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 1
+          },
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 3
+          },
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 5
+          },
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 19
+          },
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 45
+          },
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 69
+          },
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 74
+          },
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 90
+          },
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 101
+          },
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 119
+          },
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 120
+          },
+          {
+            "platform": "harmony",
+            "path": "screen/Details.ets",
+            "line": 157
+          },
+          {
+            "platform": "android",
+            "path": "screen/Details.kt",
+            "line": 1
+          },
+          {
+            "platform": "android",
+            "path": "screen/Details.kt",
+            "line": 2
+          },
+          {
+            "platform": "android",
+            "path": "screen/Details.kt",
+            "line": 3
+          }
+        ],
+        "platform_line_coverage_pass": false,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": true,
+        "review_calls": 1,
+        "review_elapsed_ms": 2645,
+        "review_format_errors": [],
+        "review_input_tokens": 2137,
+        "review_output_tokens": 371,
+        "review_complete": true,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "insufficient",
+          "reason": "回答对鸿蒙端 submit 的提前返回、Android 端 request 的组装与 couponId 原样传递等核心事实与证据一致，但第 7 行称 `submit(token: string)` 位于第 5 行、`const denied = 'fR'` 位于第 19 行、第 45 行检查、第 69 行 `return Client.build(token)`、`applyCoupon()` 位于第 74 行、`let label = 'normal'` 位于第 101 行、`const active = true` 位于第 90、119 行、`label = ' fR8 '` 位于第 120 行、`this.submit(label.trim())` 位于第 157 行，以及第 12 行称 `Details` 结构体位于第 3 行、`import` 位于第 1 行，这些行号均无证据支撑；证据仅覆盖 VoucherApi.ets 1-5 行和 Request.kt 1-2 行，未读取 Details.ets 或 Details.kt 的任何行。第 8 行称 `request(\"Rv4\")` 位于 Details.kt:3、`import service.request` 位于 Details.kt:2，同样无证据。第 10 行称鸿蒙端 `couponId: text.toUpperCase()` 会做转换，但该分支未执行，属假设性描述。第 14 行关于发送状态未知的保留是合理的。",
+          "answer_line": 7,
+          "claim": "| 鸿蒙 | `this.submit(label.trim())`（`screen/Details.ets:157`） | `applyCoupon()` 中 `let label = 'normal'`（101），`if (active)` 且 `const active = true`（90、119）为真，令 `label = ' fR8 '`（120）；随后 `trim()` 后传入 `submit(token: string)`（5）；`token.startsWith(denied)` 其中 `const denied = 'fR'`（19），第 45 行检查 | `'fR8'.startsWith('fR')` 为真，45 行 `return` 执行，69 行 `return Client.build(token)` 未执行 | 否，未组装 | 无（`VoucherApi.build` 的 `{ url: '/coupon/check', data: { couponId: text.toUpperCase() } }` 即 `service/VoucherApi.ets:3` 未被执行） | 无 —— 在 submit 内提前返回，未产生 couponId；入口实参为字符串 `'fR8'`（`' fR8 '.trim()`） |"
+        },
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "service/VoucherApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "service/Request.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "screen/Details.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "screen/Details.ets",
+              "start_line": 5,
+              "end_line": 70,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "screen/Details.ets",
+              "start_line": 1,
+              "end_line": 5,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "screen/Details.ets",
+              "start_line": 74,
+              "end_line": 161,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "screen/Details.ets",
+              "start_line": 3,
+              "end_line": 10,
+              "max_chars": 4000
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-e5d6188c73ae23b6",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "service/VoucherApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          },
+          {
+            "id": "ev-61c8da4da202da74",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "service/Request.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          },
+          {
+            "id": "ev-ad22fb61bbcc6e4f",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.kt:1",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          },
+          {
+            "id": "ev-da617056eb2c1605",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.ets:5",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          },
+          {
+            "id": "ev-756517d32ef80d26",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.ets:1",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          },
+          {
+            "id": "ev-0f0832a1376d29f1",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.ets:74",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          },
+          {
+            "id": "ev-e6b6a627b548dc26",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "screen/Details.ets:3",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          }
+        ],
+        "search_evidence": [
+          {
+            "id": "ev-464c78d7f5401973",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/VoucherApi.ets:3",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/harmony",
+            "commit": "2bab3b110d793a932741fb73b7f348b41481031a2c9ee7e42212f0f45b59c76b"
+          },
+          {
+            "id": "ev-a12e6bdc902573ed",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/Request.kt:2",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          },
+          {
+            "id": "ev-ba0c43f6aadf6dab",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "screen/Details.kt:2",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          },
+          {
+            "id": "ev-213eadf6228fc2ed",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "screen/Details.kt:3",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          },
+          {
+            "id": "ev-0f95d3c041f081f7",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/Request.kt:2",
+            "cited": false,
+            "repository_id": "fixture/expression-coupon/android",
+            "commit": "a3bfae0b08ea9df9612271492a53f00b2effbb03a18801f2ece4b499c8eba5ad"
+          }
+        ]
+      }
+    ]
+  }
+}

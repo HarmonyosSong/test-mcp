@@ -109,6 +109,7 @@ export async function fetchLogToolSchemasFromMcp(logMcpUrl: string): Promise<Rec
 
 /** trace 文件里的工具观测形状（conversation-span-file-exporter FlowTool 的捕获相关子集）。 */
 type TraceFlowTool = {
+  success?: boolean | null;
   name?: unknown;
   input_preview?: string;
   output_preview?: string;
@@ -117,6 +118,9 @@ type TraceFlowTool = {
 
 /** trace 文件形状（schema_version 2）：steps[].tools + orphan_tools（未挂到步的工具同样是真实调用）。 */
 type TraceFile = {
+  conversation_id?: string;
+  message_id?: string;
+  trace_id?: string;
   steps?: Array<{ tools?: TraceFlowTool[] }>;
   orphan_tools?: TraceFlowTool[];
 };
@@ -126,10 +130,13 @@ type TraceFile = {
  * manifest 按追加顺序即时间先后（面板展示才倒序，捕获保持原序——同键去重「保持首条」即最早观测）。
  * 目录/清单不存在 → NotFound（捕获端点校验会话存在，防捕错会话）；单个 trace 文件坏 → 跳过不拖累整体。
  */
-async function readConversationTraceTools(
+export async function readConversationTraceTools(
   observabilityDir: string,
   conversationId: string,
-): Promise<Array<{ name: string; input_preview?: string; output_preview?: string; started_at?: string }>> {
+  messageId?: string,
+  strictIdentity = false,
+) {
+  assertSafeId(conversationId, '会话 id');
   const dir = await findConversationObservabilityDir(observabilityDir, conversationId);
   if (!dir) throw new EvalLabNotFoundError(`会话观测目录不存在：${conversationId}（无法捕获 fixture）`);
   let raw: string;
@@ -138,17 +145,18 @@ async function readConversationTraceTools(
   } catch {
     throw new EvalLabNotFoundError(`会话 trace 清单不存在：${conversationId}（无法捕获 fixture）`);
   }
-  const tools: Array<{ name: string; input_preview?: string; output_preview?: string; started_at?: string }> = [];
+  const tools: Array<{ name: string; success?: boolean | null; input_preview?: string; output_preview?: string; started_at?: string }> = [];
   let readableTraces = 0;
+  const seen = new Set<string>();
   for (const line of raw.split('\n')) {
     if (!line.trim()) continue;
-    let entry: { trace_id?: string; file?: string };
+    let entry: { trace_id?: string; file?: string; message_id?: string };
     try {
       entry = JSON.parse(line) as { trace_id?: string; file?: string };
     } catch {
       continue; // 跳过坏行（与面板读法一致）
     }
-    if (!entry.trace_id || !entry.file) continue;
+    if (!entry.trace_id || !entry.file || (messageId && entry.message_id !== messageId)) continue;
     const fileName = entry.file.replace(/^traces\//, '');
     if (!/^[\w.-]+\.json$/.test(fileName)) continue; // 文件名白名单（与面板同款，挡穿越）
     let trace: TraceFile;
@@ -157,12 +165,19 @@ async function readConversationTraceTools(
     } catch {
       continue; // 单文件缺失/损坏跳过
     }
+    // Older exports may omit IDs. Never trust a manifest over conflicting file metadata.
+    if (!trace || seen.has(entry.trace_id)
+      || ((strictIdentity || trace.trace_id != null) && trace.trace_id !== entry.trace_id)
+      || ((strictIdentity || trace.conversation_id != null) && trace.conversation_id !== conversationId)
+      || ((strictIdentity || trace.message_id != null) && entry.message_id && trace.message_id !== entry.message_id)) continue;
+    seen.add(entry.trace_id);
     readableTraces += 1;
     const flowTools = [...(trace.steps ?? []).flatMap((step) => step.tools ?? []), ...(trace.orphan_tools ?? [])];
     for (const tool of flowTools) {
       if (typeof tool?.name !== 'string') continue;
       tools.push({
         name: tool.name,
+        success: tool.success,
         input_preview: tool.input_preview,
         output_preview: tool.output_preview,
         // FlowTool.started_at 可为 null；纯函数约定 undefined 表缺失
@@ -175,13 +190,13 @@ async function readConversationTraceTools(
 }
 
 /** offload 条目形状（context-eviction EvidenceOffloadStore.put 的落盘子集）。 */
-type OffloadEntry = { tool: string; args_summary: string; result_text: string; stored_at: string };
+type OffloadEntry = { message_id?: string; tool: string; args_summary: string; result_text: string; stored_at: string };
 
 /**
  * 读源会话 offload 目录（<offloadDir>/<convId>/*.json，文件名＝toolCallId）。
  * 目录不存在 → 空（offload 只覆盖超大结果，多数会话没有，属正常）；坏文件跳过。
  */
-async function readOffloadEntries(offloadDir: string, conversationId: string): Promise<OffloadEntry[]> {
+async function readOffloadEntries(offloadDir: string, conversationId: string, messageId?: string): Promise<OffloadEntry[]> {
   const dir = join(offloadDir, conversationId);
   let names: string[];
   try {
@@ -195,7 +210,7 @@ async function readOffloadEntries(offloadDir: string, conversationId: string): P
     try {
       const parsed = JSON.parse(await readFile(join(dir, name), 'utf8')) as Partial<OffloadEntry> | null;
       if (
-        typeof parsed?.tool === 'string'
+        (!messageId || parsed?.message_id === messageId) && typeof parsed?.tool === 'string'
         && typeof parsed.args_summary === 'string'
         && typeof parsed.result_text === 'string'
         && typeof parsed.stored_at === 'string'
@@ -226,6 +241,7 @@ export async function captureConversationLogFixtures(options: {
   datasetsDir: string;
   caseId: string;
   conversationId: string;
+  messageId?: string;
   observabilityDir: string;
   offloadDir: string;
   logMcpUrl?: string;
@@ -233,8 +249,8 @@ export async function captureConversationLogFixtures(options: {
 }): Promise<CaptureLogFixturesResult> {
   assertSafeId(options.caseId, '题 id');
   assertSafeId(options.conversationId, '会话 id');
-  const traceTools = await readConversationTraceTools(options.observabilityDir, options.conversationId);
-  const offloadEntries = await readOffloadEntries(options.offloadDir, options.conversationId);
+  const traceTools = await readConversationTraceTools(options.observabilityDir, options.conversationId, options.messageId);
+  const offloadEntries = await readOffloadEntries(options.offloadDir, options.conversationId, options.messageId);
   const toolSchemas = options.logMcpUrl
     ? await (options.fetchToolSchemas ?? fetchLogToolSchemasFromMcp)(options.logMcpUrl)
     : {};
@@ -243,6 +259,7 @@ export async function captureConversationLogFixtures(options: {
   const file: LogFixtureFile = {
     case_id: options.caseId,
     source_conversation: options.conversationId,
+    source_message: options.messageId,
     captured_at: new Date().toISOString(),
     tool_schemas: toolSchemas,
     entries,

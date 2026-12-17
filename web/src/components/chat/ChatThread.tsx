@@ -6,19 +6,24 @@ import {
   FlaskConical,
   Hash,
   LoaderCircle,
-  MessageSquare,
+  ScanSearch,
   Wrench,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChatProgress } from '../../hooks/useChatSessions';
 import { api } from '../../api';
+import { CaseReviewForm } from './CaseReviewForm';
 import { estimateCost, formatCost, formatDate, formatTokens } from '../../format';
 import type {
   ChatConversation,
+  FailureReason,
+  ResolutionState,
   ChatMessage,
   ModelStatus,
 } from '../../types';
 import { PenguinHarnessPanel } from './AiTracePanel';
+import { InvestigationView, RoundHeading } from './InvestigationView';
+import { scopeText, resolutionLabels, reasonLabels, reviewDetails } from './investigation';
 import { AgentDiagnosticStatus } from './AgentDiagnosticStatus';
 import { PixelOrb } from '../PixelOrb';
 import { MagneticButton } from '../MagneticButton';
@@ -31,7 +36,7 @@ import { CaseEditDialog } from '../../eval-lab/CaseEditDialog';
 import { captureLogFixtures, createCase, fetchDatasets } from '../../eval-lab/api';
 import {
   caseFormToEvalCase,
-  extractFirstUserQuestion,
+  questionForAnswer,
   extractTraceFromAiEntries,
   isSavableFinalMessage,
   parseFinalVerdict,
@@ -41,9 +46,12 @@ import {
 } from '../../eval-lab/utils';
 
 interface ChatThreadProps {
+  reviewAnswer?: string;
   conversation: ChatConversation;
   sending: boolean;
   composerDisabled: boolean;
+  draft: string;
+  onDraftChange: (text: string) => void;
   modelStatus: ModelStatus;
   contextWindows: Record<string, number>;
   modelPrices: Record<string, { input: number; output: number }>;
@@ -154,6 +162,7 @@ function isArchivableMessage(message: ChatMessage): boolean {
   return (
     message.role === 'assistant' &&
     message.status === 'completed' &&
+    (!message.investigation || message.investigation.validation === 'accepted') &&
     FINAL_VERDICT_PATTERN.test(message.content)
   );
 }
@@ -169,6 +178,7 @@ const EMPTY_CASE_FORM: CaseForm = {
   root_cause: '',
   key_facts_text: '',
   trace_text: '',
+  evidence_conflicts_text: '',
   evidence_valid_until: '',
 };
 
@@ -188,25 +198,33 @@ function verdictLabel(verdict: FeedbackVerdict): string {
 function ArchiveFeedbackBar({
   conversationId,
   message,
+  feedback,
+  setFeedback,
 }: {
   conversationId: string;
   message: ChatMessage;
+  feedback: ChatMessage['analysis_feedback'];
+  setFeedback: (value: ChatMessage['analysis_feedback']) => void;
 }) {
-  const [feedback, setFeedback] = useState(message.analysis_feedback ?? null);
   const [pending, setPending] = useState<FeedbackVerdict | null>(null);
   const [failedSubmit, setFailedSubmit] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [cause, setCause] = useState('');
+  const [resolution, setResolution] = useState('');
+  const [state, setState] = useState<ResolutionState>('unknown');
+  const [reason, setReason] = useState<FailureReason>('unknown');
 
-  // 服务端刷新（如知音楼侧评价）后同步最新归档状态。
-  useEffect(() => {
-    setFeedback(message.analysis_feedback ?? null);
-  }, [message.analysis_feedback]);
-
-  const submit = async (verdict: FeedbackVerdict) => {
+  const submit = async (verdict: FeedbackVerdict, saveNotes = false) => {
     if (pending) return;
     setPending(verdict);
     setFailedSubmit(false);
     try {
-      const result = await api.submitMessageFeedback(conversationId, message.id, verdict);
+      const result = await api.submitMessageFeedback(conversationId, message.id, verdict,
+        saveNotes ? {
+          actual_cause: cause, resolution, resolution_state: state,
+          failure_reason: verdict === 'correct' ? undefined : reason,
+        } : undefined);
+      if (saveNotes) setEditing(false);
       setFeedback(
         result.feedback ?? { verdict, by_work_code: null, by_name: null, at: new Date().toISOString() },
       );
@@ -227,7 +245,7 @@ function ArchiveFeedbackBar({
           className={`archive-feedback-button archive-feedback-${option.verdict}${
             feedback?.verdict === option.verdict ? ' selected' : ''
           }`}
-          disabled={pending !== null}
+          disabled={pending !== null || editing}
           onClick={() => void submit(option.verdict)}
         >
           {pending === option.verdict && <LoaderCircle className="spin" size={11} />}
@@ -236,26 +254,59 @@ function ArchiveFeedbackBar({
       ))}
       {feedback && (
         <span className="archive-feedback-meta">
-          已归档：{verdictLabel(feedback.verdict)}
+          已归档 · {verdictLabel(feedback.verdict)}
+          {feedback.resolution_state && ' · ' + resolutionLabels[feedback.resolution_state]}
           {feedback.by_name || feedback.by_work_code
             ? ` · ${feedback.by_name || feedback.by_work_code}`
             : ''}
         </span>
       )}
+      {feedback && !editing && <button type="button" className="archive-feedback-button"
+        disabled={!!pending} onClick={() => {
+          setState(feedback.resolution_state ?? 'unknown');
+          setReason(feedback.failure_reason ?? 'unknown');
+          setCause(feedback.actual_cause ?? '');
+          setResolution(feedback.resolution ?? '');
+          setEditing(true);
+        }}>{feedback.actual_cause || feedback.resolution || feedback.resolution_state || feedback.failure_reason ? '查看处理记录' : '补充处理结果'}</button>}
+      {feedback && editing && <form className="feedback-details" onSubmit={event => {
+        event.preventDefault();
+        void submit(feedback.verdict, true);
+      }}>
+        <div className="feedback-selects">
+          <label>解决状态<select value={state} onChange={event => setState(event.target.value as ResolutionState)}>
+            {Object.entries(resolutionLabels).map(([id, label]) => <option value={id} key={id}>{label}</option>)}
+          </select></label>
+          {feedback.verdict !== 'correct' && <label>分析偏差<select value={reason}
+            onChange={event => setReason(event.target.value as FailureReason)}>
+            {Object.entries(reasonLabels).map(([id, label]) => <option value={id} key={id}>{label}</option>)}
+          </select></label>}
+        </div>
+        <label>实际根因<textarea maxLength={1000} value={cause} onChange={event => setCause(event.target.value)}
+          placeholder="填写已核实的原因，暂未确认可留空" /></label>
+        <label>处理结果<textarea maxLength={1000} value={resolution} onChange={event => setResolution(event.target.value)}
+          placeholder="采取了什么措施，问题是否已解决" /></label>
+        <button className="archive-feedback-button" type="submit" disabled={!!pending}>保存记录</button>
+        <button className="archive-feedback-button" type="button" disabled={!!pending} onClick={() => setEditing(false)}>取消</button>
+      </form>}
       {failedSubmit && <span className="archive-feedback-error">提交失败，请重试</span>}
     </div>
   );
 }
 
 function AssistantMessage({
+  reviewTarget,
   message,
+  question,
   live,
   cost,
   conversationId,
   showFeedback,
   onSaveAsCase,
 }: {
+  reviewTarget: boolean;
   message: ChatMessage;
+  question?: string;
   /**
    * 本条回复是否视为仍在流式推进。streaming 即为 live（僵尸 streaming 已由服务端
    * 启动修复转 failed，库里的 streaming 必是本进程活跃轮次，与是否最后一条无关）；
@@ -265,14 +316,27 @@ function AssistantMessage({
   /** 本轮花费估算文本；无价格数据时为 null */
   cost: string | null;
   conversationId: string;
-  /** 是否展示归档评价条（最近一条可归档终稿，或历史上已归档的消息） */
+  /** 是否展示归档评价条（按本轮消息独立归档） */
   showFeedback: boolean;
   /** 「存为评测题」回调；可见性独立于归档条（五词锚点，含信息查询） */
   onSaveAsCase?: (message: ChatMessage) => void;
 }) {
+  const info = reviewDetails(message);
+  const [feedback, setFeedback] = useState(message.analysis_feedback);
+  useEffect(() => setFeedback(message.analysis_feedback), [message.analysis_feedback]);
   const streaming = message.status === 'streaming';
   const interrupted = message.status === 'failed' || (streaming && !live);
   const previousStatus = useRef(message.status);
+  const sourcesRef = useRef<HTMLDetailsElement>(null);
+  function reveal(id: string) {
+    const sources = sourcesRef.current;
+    if (!sources) return;
+    const row = [...sources.querySelectorAll<HTMLElement>('[data-evidence]')].find(item => item.dataset.evidence === id);
+    if (!row) return;
+    sources.open = true;
+    row.focus({ preventScroll: true });
+    row.scrollIntoView({ block: 'nearest' });
+  }
   const [revealResult, setRevealResult] = useState(false);
 
   useEffect(() => {
@@ -285,19 +349,26 @@ function AssistantMessage({
   }, [message.status]);
 
   return (
-    <div className={`chat-message chat-message-assistant chat-message-${message.status}`}>
-      {message.steps.length > 0 && (
-        <div className="chat-steps" aria-label="工具调用步骤">
-          <ToolStepList steps={message.steps} />
-        </div>
-      )}
+    <div id={reviewTarget ? 'review-answer' : undefined} tabIndex={reviewTarget ? -1 : undefined}
+      className={`chat-message chat-message-assistant chat-message-${message.status}`}>
+      <RoundHeading message={{ ...message, analysis_feedback: feedback }} conversationId={conversationId} question={question} />
       {message.content && (
         <div className={`chat-bubble${revealResult && !message.report ? ' chat-answer-reveal' : ''}`}>
-          <MarkdownContent content={message.content} />
+          <MarkdownContent evidence={info?.evidence} onEvidence={reveal}
+            content={message.investigation && !streaming
+              ? message.content.replace(/^判定\s*[:：]\s*(?:已定位|可能定位|证据不足|工具异常|信息查询)[ \t]*\r?\n+/, '')
+              : message.content} />
         </div>
       )}
       {message.report && <ReportCard report={message.report} reveal={revealResult} />}
-      {streaming && live && !message.content && (
+      {info && <InvestigationView info={info} sourcesRef={sourcesRef} reveal={reveal} />}
+      {message.steps.length > 0 && (
+        <details className="round-tools">
+          <summary><Wrench size={14} /> 排查过程 <span>{message.steps.length} 次调用</span></summary>
+          <div className="chat-steps" aria-label="工具调用步骤"><ToolStepList steps={message.steps} /></div>
+        </details>
+      )}
+      {streaming && live && !message.content && !message.steps.length && (
         <div className="chat-bubble chat-thinking">正在思考…</div>
       )}
       {streaming && live && message.content && (
@@ -311,13 +382,16 @@ function AssistantMessage({
       )}
       {(showFeedback || (onSaveAsCase && isSavableFinalMessage(message))) && (
         <div className="archive-feedback-row">
-          {showFeedback && <ArchiveFeedbackBar conversationId={conversationId} message={message} />}
+          {showFeedback && <ArchiveFeedbackBar conversationId={conversationId} message={message} feedback={feedback} setFeedback={setFeedback} />}
+          {showFeedback && !message.followup_evidence && isArchivableMessage(message) &&
+            <CaseReviewForm key={JSON.stringify([conversationId, message.id])} conversationId={conversationId}
+              message={message} suggestedCause={feedback?.actual_cause} />}
           {onSaveAsCase && isSavableFinalMessage(message) && (
             <button
               type="button"
               className="archive-feedback-button save-eval-case"
               title="把本次会话存为回归评测题（预填 gold/trace，确认后写回题库）"
-              onClick={() => onSaveAsCase(message)}
+              onClick={() => onSaveAsCase({ ...message, analysis_feedback: feedback })}
             >
               <FlaskConical size={11} />
               存为评测题
@@ -346,9 +420,12 @@ function AssistantMessage({
 }
 
 export function ChatThread({
+  reviewAnswer,
   conversation,
   sending,
   composerDisabled,
+  draft,
+  onDraftChange,
   modelStatus,
   contextWindows,
   modelPrices,
@@ -358,11 +435,13 @@ export function ChatThread({
   progress,
   followupPending,
 }: ChatThreadProps) {
+  const following = useRef(true);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const [availableModels, setAvailableModels] = useState<string[]>([]);
   const [showTrace, setShowTrace] = useState(false);
   // 「存为评测题」：弹层状态（form/目标文件/保存中/错误）+ transient 提示横幅。
   const [saveCase, setSaveCase] = useState<{
+    messageId: string;
     form: CaseForm;
     file: string;
     files: string[];
@@ -383,14 +462,15 @@ export function ChatThread({
   const openSaveCase = (message: ChatMessage) => {
     const form: CaseForm = {
       ...EMPTY_CASE_FORM,
-      id: suggestCaseId(conversation.id),
-      question: extractFirstUserQuestion(conversation.messages),
-      root_cause: message.content,
-      verdict: parseFinalVerdict(message.content) ?? '',
-      platform: conversation.platform ?? '',
-      version: conversation.version ?? '',
+      id: suggestCaseId(conversation.id) + "-" + message.id.slice(-8),
+      question: questionForAnswer(conversation.messages, message.id, (message.followup_evidence ?? message.investigation)?.question_id),
+      root_cause: message.analysis_feedback?.actual_cause?.trim()
+        || (message.analysis_feedback?.verdict === 'correct' ? message.content : '（待人工补）'),
+      verdict: message.analysis_feedback?.verdict === 'correct' ? parseFinalVerdict(message.content) ?? '' : '',
+      platform: ((message.followup_evidence ?? message.investigation)?.scope ?? conversation).platform ?? '',
+      version: ((message.followup_evidence ?? message.investigation)?.scope ?? conversation).version ?? '',
     };
-    setSaveCase({ form, file: 'seed.yaml', files: ['seed.yaml'], saving: false, error: null, traceNote: 'trace 加载中…' });
+    setSaveCase({ messageId: message.id, form, file: 'seed.yaml', files: ['seed.yaml'], saving: false, error: null, traceNote: 'trace 加载中…' });
     void fetchDatasets()
       .then(({ datasets }) => {
         const files = datasets.map((item) => item.file);
@@ -400,9 +480,9 @@ export function ChatThread({
       .catch(() => undefined);
     void (async () => {
       // 会话守卫：异步结果只落在同一条终稿的弹层上（防快速切换串弹层）。
-      const sameSession = (prev: { form: CaseForm }) => prev.form.root_cause === message.content;
+      const sameSession = (prev: { messageId: string }) => prev.messageId === message.id;
       try {
-        const summaries = (await api.listAiTraces(conversation.id)).filter((summary) => summary.entry_type !== 'event');
+        const summaries = (await api.listAiTraces(conversation.id)).filter((summary) => summary.entry_type !== 'event' && summary.message_id === message.id);
         const details = await Promise.all(
           summaries.map((summary) => api.getAiTrace(conversation.id, summary.trace_id)),
         );
@@ -435,7 +515,7 @@ export function ChatThread({
       setSaveCase(null);
       setSavedNotice(`已存为评测题 ${payload.id}（${file}）`);
       // 保存成功后 fire-and-forget 捕获本会话日志 fixture：失败仅提示，不影响已保存的题目。
-      void captureLogFixtures(file, payload.id, conversation.id)
+      void captureLogFixtures(file, payload.id, conversation.id, saveCase.messageId)
         .then(({ fixtures }) => {
           // dropped 计数与 EvalLabPage 口径一致：超大丢弃可见（spec 风险表），为 0 时不展示。
           setSavedNotice(`已存为评测题 ${payload.id}（${file}）；日志 fixture 已捕获：${fixtures.full_count} full / ${fixtures.truncated_count} truncated${fixtures.dropped_count > 0 ? ` / ${fixtures.dropped_count} dropped` : ''}`);
@@ -452,15 +532,6 @@ export function ChatThread({
   const messageCount = conversation.messages.length;
   const lastMessage = conversation.messages.at(-1);
   const consultations = conversation.consultations ?? [];
-  // 归档评价条挂点：最近一条可归档终稿（与知音楼「回写最近一条」同口径）；历史上已归档的消息也显示状态。
-  const lastArchivableId = useMemo(() => {
-    for (let index = conversation.messages.length - 1; index >= 0; index -= 1) {
-      const message = conversation.messages[index]!;
-      if (isArchivableMessage(message)) return message.id;
-    }
-    return null;
-  }, [conversation.messages]);
-
   const activeModelName = useMemo(() => {
     const override = conversation.model_override;
     if (override) return override.split(':').pop() || override;
@@ -527,8 +598,17 @@ export function ChatThread({
   }, [modelStatus.configured, modelStatus.provider]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: 'end' });
+    if (following.current) bottomRef.current?.scrollIntoView({ block: 'end' });
   }, [messageCount, lastMessage?.content, lastMessage?.steps.length, consultations.length, progress?.text]);
+
+  useEffect(() => {
+    if (!reviewAnswer) return;
+    const target = document.getElementById('review-answer');
+    if (!target) return;
+    following.current = false;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'start' });
+  }, [reviewAnswer]);
 
   const modelOptions = useMemo(() => {
     const options = new Set(availableModels);
@@ -542,6 +622,7 @@ export function ChatThread({
       {modelStatus.configured && (
         <Select
           className="chat-model-select"
+          disabled={sending || composerDisabled}
           showSearch
           value={conversation.model_override || ''}
           onChange={(value) => onModelChange(String(value))}
@@ -597,13 +678,9 @@ export function ChatThread({
     <section className="chat-thread" aria-label={`会话 ${conversation.title}`}>
       <div className="chat-thread-main">
         <header className="chat-thread-header">
-          <h2>{conversation.title}</h2>
+          <h2 title={conversation.title}>{conversation.title}</h2>
           <ConversationIdChip id={conversation.id} />
-          {conversation.repository_name && (
-            <span className="chat-thread-source">
-              {conversation.repository_name} @ {conversation.requested_ref}
-            </span>
-          )}
+
           <MagneticButton
             type="button"
             className={`chat-trace-toggle pixel-orb-toggle${showTrace ? ' active' : ''}${progress ? ' thinking' : ''}`}
@@ -617,6 +694,8 @@ export function ChatThread({
         </header>
 
         <AgentDiagnosticStatus
+          scope={scopeText([...conversation.messages].reverse().find(m => m.investigation)?.investigation?.scope ?? conversation)}
+          source={[conversation.repository_name, conversation.requested_ref, conversation.resolved_commit?.slice(0, 8)].filter(Boolean).join(' · ')}
           messages={conversation.messages}
           sending={sending}
           progressText={progress?.text}
@@ -630,11 +709,15 @@ export function ChatThread({
           </div>
         )}
 
-        <div className="chat-messages scroll-region">
+        <div className="chat-messages scroll-region" onScroll={({ currentTarget: box }) => {
+          following.current = box.scrollHeight - box.clientHeight - box.scrollTop < 60;
+        }}>
           {conversation.messages.length === 0 ? (
             <div className="chat-empty-thread">
-              <MessageSquare size={26} strokeWidth={1.6} />
-              <p>描述你遇到的培优问题，助手会按需检索知识、检查代码并自动协查。</p>
+              <ScanSearch size={38} strokeWidth={1.5} />
+              <h2>遇到了什么问题？</h2>
+              <p>先描述现象，知道多少就写多少。助手会按需查日志、核对版本源码或发起协查。</p>
+              {!draft && <button type="button" onClick={() => onDraftChange('问题现象　\n发生时间　\n平台和版本　\n已尝试的操作　')}>插入排查模板</button>}
             </div>
           ) : (
             conversation.messages.map((message, index) =>
@@ -642,8 +725,11 @@ export function ChatThread({
                 <UserMessage key={message.id} message={message} />
               ) : (
                 <AssistantMessage
+                reviewTarget={message.id === reviewAnswer}
                 key={message.id}
                 message={message}
+                question={questionForAnswer(conversation.messages, message.id,
+                  (message.followup_evidence ?? message.investigation)?.question_id)}
                 live={
                   // streaming 即「在跑」：进程启动时已把僵尸 streaming 修复为 failed，
                   // 库里存在的 streaming 必是本进程活跃轮次——不能要求它是最后一条：
@@ -654,9 +740,9 @@ export function ChatThread({
                 }
                 conversationId={conversation.id}
                 showFeedback={
-                  message.id === lastArchivableId || message.analysis_feedback != null
+                  isArchivableMessage(message) || message.analysis_feedback != null
                 }
-                onSaveAsCase={openSaveCase}
+                onSaveAsCase={message.investigation && message.investigation.validation !== 'accepted' ? undefined : openSaveCase}
                 cost={(() => {
                   const value = estimateCost(
                     message.input_tokens,
@@ -675,9 +761,11 @@ export function ChatThread({
 
       <ChatComposer
         disabled={composerDisabled}
+        value={draft}
+        onChange={onDraftChange}
         sending={sending}
         toolbarExtra={toolbarExtra}
-        onSend={onSend}
+        onSend={(content) => { following.current = true; onSend(content); }}
         onStop={onStop}
       />
       </div>

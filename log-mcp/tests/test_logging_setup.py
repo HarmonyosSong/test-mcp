@@ -357,7 +357,7 @@ def test_round_header_drives_tool_logs_into_round_file(tmp_path: Path) -> None:
     previous_level = root.level
     root.addHandler(handler)
     root.setLevel(logging.INFO)
-    round_start = datetime(2026, 11, 19, 15, 50, 20)
+    round_start = datetime.now().replace(microsecond=0)
     round_headers = {
         "X-Odyssey-Round-Start": str(int(round_start.timestamp() * 1000)),
         "X-Odyssey-Round-Label": "run=run-e2e conv=conv-e2e msg=msg-e2e",
@@ -401,7 +401,7 @@ def test_round_header_drives_tool_logs_into_round_file(tmp_path: Path) -> None:
         root.setLevel(previous_level)
         handler.close()
 
-    round_file = log_dir / "log-mcp-round-2026-11-19_15-50-20.log"
+    round_file = log_dir / round_start.strftime("log-mcp-round-%Y-%m-%d_%H-%M-%S.log")
     assert round_file.is_file()
     content = round_file.read_text(encoding="utf-8")
     assert "run=run-e2e conv=conv-e2e msg=msg-e2e" in content

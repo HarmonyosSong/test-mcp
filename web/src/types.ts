@@ -74,7 +74,51 @@ export interface DiagnosticReport {
   joint_assessment?: JointAssessment | null;
 }
 
+export type FailureReason = 'unknown' | 'scope' | 'missing_evidence' | 'reasoning' | 'tool' | 'communication';
+export type ResolutionState = 'unknown' | 'open' | 'resolved';
+
+export interface Investigation {
+  platforms?: Array<{ platform: string; version: string | null; build: string | null; evidence_ids: string[] }>;
+  question_id: string;
+  scope: { platform: string | null; version: string | null; build: string | null };
+  verdict: DiagnosticReport['verdict'] | null;
+  validation: 'pending' | 'accepted' | 'degraded' | 'interrupted';
+  evidence: Array<{
+    id: string;
+    kind: string;
+    source: string;
+    location: string | null;
+    repository_id?: string;
+    commit?: string;
+    cited: boolean;
+  }>;
+  gaps: string[];
+  facts: string[];
+  fact_evidence?: string[][];
+  hypotheses: Array<{ text: string; evidence_ids?: string[]; status: 'pending' | 'supported' | 'rejected' }>;
+  next_checks: string[];
+  scope_changed: boolean;
+}
+
+export type CaseReview = {
+  outcome: 'confirmed' | 'uncertain' | 'rejected';
+  root_cause: string;
+  evidence_ids: string[];
+  diagnosis?: 'correct' | 'incorrect' | 'unrated';
+};
+
 export interface ChatMessage {
+  followup_evidence?: {
+    question_id: string;
+    scope: Investigation['scope'];
+    gaps: string[];
+    entries: Array<{
+      id: string; kind: 'external' | 'source'; source: string; location: string | null;
+      source_context?: { repository_id: string; resolved_commit: string };
+      observation_context?: { delivered_end_line?: number };
+    }>;
+  };
+  investigation?: Investigation | null;
   id: string;
   role: 'user' | 'assistant';
   content: string;
@@ -90,6 +134,10 @@ export interface ChatMessage {
   context_cache_read_tokens?: number | null;
   /** 问题归档：支持老师在知音楼点「问题分析正确/模糊/失败」后的回写；null/缺省=未归档。 */
   analysis_feedback?: {
+    resolution_state?: ResolutionState;
+    failure_reason?: FailureReason;
+    actual_cause?: string;
+    resolution?: string;
     verdict: 'correct' | 'vague' | 'failed';
     by_work_code: string | null;
     by_name: string | null;

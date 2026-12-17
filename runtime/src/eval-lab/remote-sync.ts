@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { stringify as stringifyYaml } from 'yaml';
 
 import { assertDatasetFileName, EvalLabBadRequestError } from './dataset-store.js';
+import { REVIEWED_FILE } from './reviewed-drafts.js';
 
 /**
  * 线上同步（单副本拉取）：远端是唯一事实源，本端拉取覆盖同名题库文件。
@@ -47,7 +48,7 @@ export async function syncPullFromRemote(options: {
   await mkdir(datasetsDir, { recursive: true });
   const files: SyncPullResult['files'] = [];
   for (const entry of listed.datasets ?? []) {
-    if (typeof entry.file !== 'string') continue;
+    if (typeof entry.file !== 'string' || entry.file === REVIEWED_FILE) continue;
     assertDatasetFileName(entry.file);
     const payload = (await getJson(
       `/api/eval-lab/datasets/${encodeURIComponent(entry.file)}/cases`,

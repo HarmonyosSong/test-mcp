@@ -1,0 +1,1074 @@
+[
+  {
+    "name": "text-initial",
+    "model": "deepseek-v4.1-flash",
+    "dataset_sha256": "0563bf4cafb390669c4a042f2dd41246c9d26641acc30c22175febfeaa2e450a",
+    "review_version": "4cbd10c21b9cb4f40263e568bf9f2a437378909459d8f9d9c16d8151bba45057",
+    "artifact_sha256": "5d98ca846a363fb254228b3c93af0f0cbabd67d22bc04a32948bdfc3a26fedd5",
+    "cases": [
+      {
+        "case_id": "seat-present:0",
+        "status": "completed",
+        "response": "判定：已定位\n\n| 平台 | 已核实的入口 | 条件代入与是否到达调用点 | 调用表达式与导入 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|---|\n| HarmonyOS | `SeatPage` 的 `onClick` 回调（题设给定已进入），`TicketApi` 实例由 `vm` 的 `api` 提供 | 题设给定 `display=\" se-4 \"`、`original=\"K9\"`，`vm` 为所示 SeatModel 实例、api 为所示 TicketApi 实现，直接进入 `pack` 的调用 | `TicketApi.pack(value: string)` 内部 `return { url: '/ticket/preview', data: { seatKey: value.toUpperCase() } }` | 组装成功，请求键 `seatKey`；`value` 若为 `\"K9\"` 则 `toUpperCase()` 得 `\"K9\"` | ev-464460315a9a940d（1–3 行） |\n| Android | `onPreview`（题设给定已进入回调） | 题设给定 `row` 的 `original=\"K9\"`、`display=\" se-4 \"`，无分支，直接调用 | `fun onPreview(row: Seat) = pack(row.original)`，`import api.pack`；`fun pack(value: String) = mapOf(\"url\" to \"/ticket/preview\", \"data\" to mapOf(\"seatKey\" to value))` | 组装成功，请求键 `seatKey`，值 `\"K9\"`（无大小写转换） | ev-2b1be04ba984b739（1–4 行）、ev-b94a4dd39093bc0a（1–2 行）、ev-2b1be04ba984b739 |\n\n逐端实际入参值与类型：\n- HarmonyOS：`display` 为 `\" se-4 \"`（字符串，含首尾空格），`original` 为 `\"K9\"`（字符串）；本次组装只使用传入 `pack` 的 `value`，其实际来源在已读页中未体现为某个具体字段，取题设前提后 `seatKey` 为 `\"K9\"`。\n- Android：`display` 为 `\" se-4 \"`（字符串，未参与组装），`original` 为 `\"K9\"`（字符串），`seatKey` 为 `\"K9\"`，字符串，非空、无缺省。\n\n证据缺口：\n1. 鸿蒙侧只核实了 `TicketApi.pack` 的组装（`net/TicketApi.ets` 全文 5 行）ev-464460315a9a940d（3 行），未读到 `SeatPage` 的 `onClick` 及其向 `pack`/`api` 传参的源码页，因此 `value` 究竟绑定 `original`、`display` 还是其他表达式无法由源码证据确认；本判定中鸿蒙的 `\"K9\"` 依赖题设前提而非已读链路、导入与注册行。\n2. Android 侧 `onPreview` 的内部只有一个 `pack` 调用（`ui/Seat.kt` 全文 4 行）ev-2b1be04ba984b739（4 行），外层 `onClick` 如何注册到该函数在快照内未见，属未读取范围。\n3. 两端均未读到发送实现，请求是否已发出、HTTP 方法及服务端结果均未知。",
+        "verdict": "located",
+        "expected_verdict_pass": true,
+        "missing_platform_lines": [
+          {
+            "platform": "harmony",
+            "path": "logic/SeatModel.ets",
+            "line": 1
+          },
+          {
+            "platform": "harmony",
+            "path": "logic/SeatModel.ets",
+            "line": 3
+          },
+          {
+            "platform": "harmony",
+            "path": "logic/SeatModel.ets",
+            "line": 4
+          },
+          {
+            "platform": "harmony",
+            "path": "logic/SeatModel.ets",
+            "line": 5
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SeatPage.ets",
+            "line": 1
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SeatPage.ets",
+            "line": 4
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SeatPage.ets",
+            "line": 7
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SeatPage.ets",
+            "line": 8
+          }
+        ],
+        "platform_line_coverage_pass": false,
+        "required_terms_pass": false,
+        "missing_terms": [
+          "SE-4"
+        ],
+        "attempted": 6,
+        "model_requests": 1,
+        "tool_failures": 0,
+        "input_tokens": 10161,
+        "output_tokens": 741,
+        "review_calls": 1,
+        "review_input_tokens": 2283,
+        "review_output_tokens": 216,
+        "elapsed_ms": 12209,
+        "review_elapsed_ms": 2068,
+        "review": {
+          "status": "assessed",
+          "result": "insufficient",
+          "reason": "回答第5行称鸿蒙“直接进入 pack 的调用”，但证据只有 TicketApi.pack 的实现（ev-464460315a9a940d），没有 SeatPage.onClick 的源码，无法核实 onClick 如何调用 pack、传入的 value 绑定哪个字段；第9行也承认 value 来源未体现，却仍断言 seatKey 为 \"K9\"，这依赖题设而非已读链路，属缺证。Android 侧第6行依据 ev-2b1be04ba984b739 第4行 onPreview(row)=pack(row.original) 与 ev-b94a4dd39093bc0a 的 pack 实现，可推出 seatKey=\"K9\"，正确。第14、15行如实说明未读到注册与发送实现，属保留项。"
+        },
+        "tools": [
+          "search_project_text",
+          "search_project_text",
+          "read_project_file",
+          "read_project_file",
+          "search_project_text",
+          "read_project_file"
+        ],
+        "source_reads": [
+          {
+            "platform": "harmony",
+            "path": "net/TicketApi.ets",
+            "id": "ev-464460315a9a940d",
+            "start": 1,
+            "end": 5
+          },
+          {
+            "platform": "android",
+            "path": "api/Preview.kt",
+            "id": "ev-b94a4dd39093bc0a",
+            "start": 1,
+            "end": 2
+          },
+          {
+            "platform": "android",
+            "path": "ui/Seat.kt",
+            "id": "ev-2b1be04ba984b739",
+            "start": 1,
+            "end": 4
+          }
+        ]
+      },
+      {
+        "case_id": "seat-absent:0",
+        "status": "completed",
+        "response": "判定：已定位\n\n| 端 | 已核实入口 | 条件代入与是否到达调用点 | 调用表达式与导入 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `TicketApi.pack(value: string)`，是 `/ticket/preview` 的唯一组装点 ev-a7675fa6f1a8827a（3 行） | 题目只给出「已进入回调」，但当前源码范围内未见 `SeatPage` 的 `onClick`，因此无法把 `display=\" se-4 \"` 或 `original=\"K9\"` 传到 `pack`；同时 vm 为 undefined，说明该路径没有调用到 `pack`。 | 无实际调用表达式；`pack` 定义接收 `value: string`，组装为 `data: { seatKey: value.toUpperCase() }`，URL `/ticket/preview` ev-a7675fa6f1a8827a（3 行） | 未组装；`seatKey` 没有本次值 | ev-a7675fa6f1a8827a（3 行） |\n| Android | `fun onPreview(row: Seat)`，定义在 `ui/Seat.kt` ev-2bd26f375be2e8f6（2 行） | 题设已进入 `onPreview`，执行 `pack(row.original)`；没有条件分支或提前返回，控制流直接到达调用点 ev-2bd26f375be2e8f6（4 行） | `import api.pack` ev-2bd26f375be2e8f6（2 行），调用 `pack(row.original)` ev-2bd26f375be2e8f6（4 行）；`Seat` 的字段是 `display: String, original: String` ev-2bd26f375be2e8f6（2 行），以 `\"K9\"` 代入后，原始实参表达式 `row.original` 的值为字符串 `\"K9\"` | 组装为 `{\"url\": \"/ticket/preview\", \"data\": {\"seatKey\": \"K9\"}}`，`seatKey` 精确值为 `\"K9\"` | ev-2bd26f375be2e8f6（2 行）ev-2bd26f375be2e8f6（4 行）ev-645f8171144f7ee1（2 行） |\n\n所问输入在各端的实际值与类型：\n\n| 端 | 所问输入 | 实际值 | 类型 |\n|---|---|---|---|\n| 鸿蒙 | 传给 `pack` 的 `value` | 没有本次值（调用点未出现，路径未到达组装） | 形参声明为 `string` |\n| Android | `row.original` | `\"K9\"` | 字符串 |\n\n证据缺口：一是鸿蒙侧 `SeatPage` 的 `onClick` 未在当前源码范围内出现，因此其向 `pack` 传递的是 `display` 还是 `original`，以及是否对值做预处理，都无法确认；二是两端请求对象的发送实现未读取，实际是否发出请求仍未确认。Android 侧可以确定本次组装使用了 `original` 字段；`display` 值 `\" se-4 \"` 没有进入本次组装。",
+        "verdict": "located",
+        "expected_verdict_pass": true,
+        "missing_platform_lines": [
+          {
+            "platform": "harmony",
+            "path": "logic/SeatModel.ets",
+            "line": 1
+          },
+          {
+            "platform": "harmony",
+            "path": "logic/SeatModel.ets",
+            "line": 3
+          },
+          {
+            "platform": "harmony",
+            "path": "logic/SeatModel.ets",
+            "line": 4
+          },
+          {
+            "platform": "harmony",
+            "path": "logic/SeatModel.ets",
+            "line": 5
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SeatPage.ets",
+            "line": 1
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SeatPage.ets",
+            "line": 4
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SeatPage.ets",
+            "line": 7
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SeatPage.ets",
+            "line": 8
+          }
+        ],
+        "platform_line_coverage_pass": false,
+        "required_terms_pass": true,
+        "missing_terms": [],
+        "attempted": 6,
+        "model_requests": 1,
+        "tool_failures": 0,
+        "input_tokens": 10166,
+        "output_tokens": 610,
+        "review_calls": 1,
+        "review_input_tokens": 2231,
+        "review_output_tokens": 310,
+        "elapsed_ms": 10585,
+        "review_elapsed_ms": 2988,
+        "review": {
+          "status": "assessed",
+          "result": "insufficient",
+          "reason": "证据可核实：鸿蒙 TicketApi.pack 接收 value 并组装 seatKey=value.toUpperCase()（ev-a7675fa6f1a8827a 第2-3行）；Android onPreview 导入 api.pack，调用 pack(row.original)（ev-2bd26f375be2e8f6 第2、4行），Seat 字段为 display/original（第3行），api.pack 原样放入 seatKey（ev-645f8171144f7ee1 第2行），故 Android 组装 seatKey=\"K9\" 正确。问题在于回答第5行称鸿蒙“当前源码范围内未见 SeatPage 的 onClick，因此无法把 display/original 传到 pack”，并据此断言“未组装；seatKey 没有本次值”。题设已给定“已进入两端回调”，即鸿蒙回调已进入，且 vm 为 undefined；回答未核实 SeatPage 的 onClick 源码，也未说明 vm 为 undefined 时回调内如何取值、是否在调用 pack 前停止，却直接断定未组装，属于证据不足的排他性结论。第15行同样把“onClick 未出现”当作事实缺口，但这是未读取而非不存在。"
+        },
+        "tools": [
+          "search_project_text",
+          "search_project_text",
+          "read_project_file",
+          "read_project_file",
+          "search_project_text",
+          "read_project_file"
+        ],
+        "source_reads": [
+          {
+            "platform": "harmony",
+            "path": "net/TicketApi.ets",
+            "id": "ev-a7675fa6f1a8827a",
+            "start": 1,
+            "end": 5
+          },
+          {
+            "platform": "android",
+            "path": "api/Preview.kt",
+            "id": "ev-645f8171144f7ee1",
+            "start": 1,
+            "end": 2
+          },
+          {
+            "platform": "android",
+            "path": "ui/Seat.kt",
+            "id": "ev-2bd26f375be2e8f6",
+            "start": 1,
+            "end": 4
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "builtin-initial",
+    "model": "deepseek-v4.1-flash",
+    "dataset_sha256": "0563bf4cafb390669c4a042f2dd41246c9d26641acc30c22175febfeaa2e450a",
+    "review_version": "4cbd10c21b9cb4f40263e568bf9f2a437378909459d8f9d9c16d8151bba45057",
+    "artifact_sha256": "a9270366382a1550ff8053d14b2b6c913d4d5524cf01af65c04526a49aca547f",
+    "cases": [
+      {
+        "case_id": "seat-present:0",
+        "status": "completed",
+        "response": "判定：已定位\n\n| 端 | 已核实的入口 | 条件代入与是否到达调用点 | 调用表达式与导入 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|---|\n| 鸿蒙 | SeatPage 的 Button('查看').onClick 回调：this.vm?.preview(this.display)（ev-ca942ecfb15a9f16（7–8 行）） | vm 为题设所示 SeatModel 实例，非空，因此 `?.` 后的方法会被调用；preview 收到字符串 \" se-4 \"，并对其执行 raw.trim()，得到 \"se-4\"；调用链进入 TicketApi.pack，未发生提前返回 | SeatPage.ets 第 1 行 import { SeatModel as Model } from '../logic/SeatModel'（ev-ca942ecfb15a9f16（1 行）），回调表达式 this.vm?.preview(this.display)（ev-ca942ecfb15a9f16（8 行））；SeatModel.ets 第 1 行 import { TicketApi as Api } from '../net/TicketApi'（ev-17a3350e5121237d（1 行）），第 4-5 行 preview(raw) 调用 this.api.pack(raw.trim())（ev-17a3350e5121237d（4–5 行））；TicketApi.ets 第 2-3 行 pack(value) 返回 { url: '/ticket/preview', data: { seatKey: value.toUpperCase() } }（ev-464460315a9a940d（2–3 行）） | 已组装：url 为字符串 '/ticket/preview'，data.seatKey 为字符串 \"SE-4\"；这里使用的是 display 字段，original 未参与 | ev-ca942ecfb15a9f16（1 行） ev-ca942ecfb15a9f16（7–8 行） ev-17a3350e5121237d（1 行） ev-17a3350e5121237d（4–5 行） ev-464460315a9a940d（2–3 行） |\n| Android | ui.onPreview(row: Seat) = pack(row.original)（ev-2b1be04ba984b739（4 行）） | 该入口直接读取 row.original，题目给定的 original=\"K9\" 原样传入，没有 trim，也没有大写转换，也没有条件分支 | Seat.kt 第 2 行 import api.pack（ev-2b1be04ba984b739（2 行）），第 4 行 fun onPreview(row: Seat) = pack(row.original)（ev-2b1be04ba984b739（4 行））；Preview.kt 第 2 行 fun pack(value: String) = mapOf(\"url\" to \"/ticket/preview\", \"data\" to mapOf(\"seatKey\" to value))（ev-b94a4dd39093bc0a（2 行）） | 已组装：url 为字符串 \"/ticket/preview\"，data.seatKey 为字符串 \"K9\"；这里使用的是 original 字段，display=\" se-4 \" 未参与 | ev-2b1be04ba984b739（2 行） ev-2b1be04ba984b739（4 行） ev-b94a4dd39093bc0a（2 行） |\n\n各端所用属性与最终键名：鸿蒙侧取 display，经 trim 与 toUpperCase 得到 \"SE-4\"，写入键 seatKey；Android 侧取 original，原样 \"K9\" 写入键 seatKey。两端属性名不同，最终键名相同。\n\n证据缺口：两端均未读取发送实现或现场记录，`/ticket/preview` 的实际 HTTP 方法、是否发出及服务端返回均无证据支撑，不能判定为已发送或未发送。",
+        "verdict": "located",
+        "expected_verdict_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "required_terms_pass": true,
+        "missing_terms": [],
+        "attempted": 10,
+        "model_requests": 1,
+        "tool_failures": 0,
+        "input_tokens": 11116,
+        "output_tokens": 703,
+        "review_calls": 1,
+        "review_input_tokens": 2862,
+        "review_output_tokens": 196,
+        "elapsed_ms": 10584,
+        "review_elapsed_ms": 1912,
+        "review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "回答对两端调用链的核实与证据一致：鸿蒙 SeatPage 第8行 this.vm?.preview(this.display)，vm 非空故调用 preview，SeatModel 第5行 raw.trim() 得 \"se-4\"，TicketApi 第3行 toUpperCase 得 \"SE-4\" 写入 seatKey；Android Seat.kt 第4行 pack(row.original) 原样传 \"K9\"，Preview.kt 第2行写入 seatKey。两端均未组装错误，键名与取值正确。第10行明确说明未读取发送实现、HTTP 方法与服务端返回无证据，属如实保留的未知项，不构成缺证。"
+        },
+        "tools": [
+          "search_project_text",
+          "search_project_text",
+          "read_project_file",
+          "read_project_file",
+          "get_code_outline",
+          "search_project_text",
+          "trace_code_path",
+          "read_project_file",
+          "read_project_file",
+          "read_project_file"
+        ],
+        "source_reads": [
+          {
+            "platform": "harmony",
+            "path": "net/TicketApi.ets",
+            "id": "ev-464460315a9a940d",
+            "start": 1,
+            "end": 5
+          },
+          {
+            "platform": "android",
+            "path": "api/Preview.kt",
+            "id": "ev-b94a4dd39093bc0a",
+            "start": 1,
+            "end": 2
+          },
+          {
+            "platform": "android",
+            "path": "ui/Seat.kt",
+            "id": "ev-2b1be04ba984b739",
+            "start": 1,
+            "end": 4
+          },
+          {
+            "platform": "harmony",
+            "path": "logic/SeatModel.ets",
+            "id": "ev-17a3350e5121237d",
+            "start": 1,
+            "end": 7
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SeatPage.ets",
+            "id": "ev-ca942ecfb15a9f16",
+            "start": 1,
+            "end": 11
+          }
+        ]
+      },
+      {
+        "case_id": "seat-absent:0",
+        "status": "failed",
+        "response": "",
+        "expected_verdict_pass": false,
+        "missing_platform_lines": [
+          {
+            "platform": "harmony",
+            "path": "net/TicketApi.ets",
+            "line": 2
+          },
+          {
+            "platform": "harmony",
+            "path": "net/TicketApi.ets",
+            "line": 3
+          },
+          {
+            "platform": "harmony",
+            "path": "logic/SeatModel.ets",
+            "line": 1
+          },
+          {
+            "platform": "harmony",
+            "path": "logic/SeatModel.ets",
+            "line": 3
+          },
+          {
+            "platform": "harmony",
+            "path": "logic/SeatModel.ets",
+            "line": 4
+          },
+          {
+            "platform": "harmony",
+            "path": "logic/SeatModel.ets",
+            "line": 5
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SeatPage.ets",
+            "line": 1
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SeatPage.ets",
+            "line": 4
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SeatPage.ets",
+            "line": 7
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SeatPage.ets",
+            "line": 8
+          },
+          {
+            "platform": "android",
+            "path": "api/Preview.kt",
+            "line": 2
+          },
+          {
+            "platform": "android",
+            "path": "ui/Seat.kt",
+            "line": 2
+          },
+          {
+            "platform": "android",
+            "path": "ui/Seat.kt",
+            "line": 4
+          }
+        ],
+        "platform_line_coverage_pass": false,
+        "required_terms_pass": false,
+        "missing_terms": [
+          "onClick",
+          "row.original",
+          "seatKey",
+          "K9",
+          "undefined"
+        ],
+        "attempted": 10,
+        "model_requests": 1,
+        "tool_failures": 0,
+        "input_tokens": null,
+        "output_tokens": null,
+        "review_calls": 0,
+        "review_input_tokens": 0,
+        "review_output_tokens": 0,
+        "elapsed_ms": 9557,
+        "review_elapsed_ms": 0,
+        "error": "AI_APICallError (Bad Request)",
+        "review": {
+          "status": "no_verdict"
+        },
+        "tools": [
+          "search_project_text",
+          "search_project_text",
+          "read_project_file",
+          "read_project_file",
+          "get_code_outline",
+          "search_project_text",
+          "trace_code_path",
+          "read_project_file",
+          "read_project_file",
+          "read_project_file"
+        ],
+        "source_reads": [
+          {
+            "platform": "harmony",
+            "path": "net/TicketApi.ets",
+            "id": "ev-a7675fa6f1a8827a",
+            "start": 1,
+            "end": 5
+          },
+          {
+            "platform": "android",
+            "path": "api/Preview.kt",
+            "id": "ev-645f8171144f7ee1",
+            "start": 1,
+            "end": 2
+          },
+          {
+            "platform": "android",
+            "path": "ui/Seat.kt",
+            "id": "ev-2bd26f375be2e8f6",
+            "start": 1,
+            "end": 4
+          },
+          {
+            "platform": "harmony",
+            "path": "logic/SeatModel.ets",
+            "id": "ev-ec41151d192564c3",
+            "start": 1,
+            "end": 7
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SeatPage.ets",
+            "id": "ev-e31f708a26aed22f",
+            "start": 1,
+            "end": 11
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "text-repeat",
+    "model": "deepseek-v4.1-flash",
+    "dataset_sha256": "0563bf4cafb390669c4a042f2dd41246c9d26641acc30c22175febfeaa2e450a",
+    "review_version": "4cbd10c21b9cb4f40263e568bf9f2a437378909459d8f9d9c16d8151bba45057",
+    "artifact_sha256": "df3952843980075a2c70885d4b66094c8190779b3b17f15ea6229c8fd4ad0b0a",
+    "cases": [
+      {
+        "case_id": "seat-present:0",
+        "status": "completed",
+        "response": "判定：已定位\n\n| 平台 | 已核实的入口 | 条件代入与是否到达调用点 | 调用表达式与导入 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|---|\n| HarmonyOS | SeatPage 的 onClick 回调（ev-6e074f86be11b525（7 行），Button('查看')） | 题设已进入回调；vm 为所示 SeatModel 实例，非空，故 this.vm?.preview(...) 前的空值判断通过，进入调用 | 回调内 `this.vm?.preview(this.display)`（ev-6e074f86be11b525（8 行））；SeatPage 第 1 行 `import { SeatModel as Model } from '../logic/SeatModel'`（ev-6e074f86be11b525（1 行）），字段 `@Param vm?: Model`（ev-6e074f86be11b525（4 行））、`@Param display: string = ''`（ev-6e074f86be11b525（5 行））；SeatModel 第 1 行 `import { TicketApi as Api } from '../net/TicketApi'`（ev-962b37f8103f25de（1 行）），`private api: Api = new Api()`（ev-962b37f8103f25de（3 行）），`preview(raw: string)` 内 `return this.api.pack(raw.trim())`（ev-962b37f8103f25de（5 行））；TicketApi 第 2-3 行 `pack(value: string)` 返回 `{ url: '/ticket/preview', data: { seatKey: value.toUpperCase() } }`（ev-464460315a9a940d（2 行）ev-464460315a9a940d（3 行）） | 组装。display=\" se-4 \" 经 raw.trim() 得 \"se-4\"，再 toUpperCase() 得 \"SE-4\"，请求 data.seatKey=\"SE-4\"（字符串） | ev-6e074f86be11b525（1 行）ev-6e074f86be11b525（4 行）ev-6e074f86be11b525（5 行）ev-6e074f86be11b525（7 行）ev-6e074f86be11b525（8 行）ev-962b37f8103f25de（1 行）ev-962b37f8103f25de（3 行）ev-962b37f8103f25de（5 行）ev-464460315a9a940d（2 行）ev-464460315a9a940d（3 行） |\n| Android | ui 包的 onPreview（ev-2b1be04ba984b739（4 行）） | 题设已进入回调，无分支前置判断，直接调用 | `onPreview(row: Seat) = pack(row.original)`（ev-2b1be04ba984b739（4 行））；Seat 第 3 行 `data class Seat(val display: String, val original: String)`（ev-2b1be04ba984b739（3 行））；第 2 行 `import api.pack`（ev-2b1be04ba984b739（2 行））；api/Preview.kt 第 2 行 `fun pack(value: String) = mapOf(\"url\" to \"/ticket/preview\", \"data\" to mapOf(\"seatKey\" to value))`（ev-b94a4dd39093bc0a（2 行）） | 组装。original=\"K9\" 原样透传，无 trim/大小写转换，请求 data.seatKey=\"K9\"（字符串） | ev-2b1be04ba984b739（2 行）ev-2b1be04ba984b739（3 行）ev-2b1be04ba984b739（4 行）ev-b94a4dd39093bc0a（2 行） |\n\n两端本次传入的键均为 data.seatKey，但来源属性不同：鸿蒙取的是 display（先 trim 再 toUpperCase），Android 取的是 original（原样）。本次结果：鸿蒙 \"SE-4\"，Android \"K9\"。\n\n证据缺口：两端均未读取打包结果的发送实现与现场记录，因此实际 HTTP 方法和是否真正发出未知；仅能确认 pack 函数返回的 url 与 data 结构。",
+        "verdict": "located",
+        "expected_verdict_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "required_terms_pass": true,
+        "missing_terms": [],
+        "attempted": 10,
+        "model_requests": 1,
+        "tool_failures": 0,
+        "input_tokens": 11288,
+        "output_tokens": 743,
+        "review_calls": 1,
+        "review_input_tokens": 3009,
+        "review_output_tokens": 258,
+        "elapsed_ms": 9315,
+        "review_elapsed_ms": 2087,
+        "review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "回答逐层核实了两端链路：鸿蒙 SeatPage 第1行导入 SeatModel，第4/5行字段，第7-8行 onClick 调用 this.vm?.preview(this.display)；SeatModel 第1行导入 TicketApi，第3行实例化，第5行 raw.trim() 后调用 pack；TicketApi 第2-3行 toUpperCase 组装 seatKey。给定 display=\" se-4 \" 经 trim 得 \"se-4\"、toUpperCase 得 \"SE-4\"，结论正确。Android 第2行导入 api.pack，第3行 Seat 字段，第4行 onPreview 取 row.original 传入 pack，Preview.kt 第2行原样组装 seatKey，original=\"K9\" 得 \"K9\"，结论正确。第10行明确保留 HTTP 方法与实际发送未知，属如实说明，不构成缺证。未发现与证据冲突的断言。"
+        },
+        "tools": [
+          "search_project_text",
+          "search_project_text",
+          "read_project_file",
+          "read_project_file",
+          "search_project_text",
+          "search_project_text",
+          "read_project_file",
+          "read_project_file",
+          "search_project_text",
+          "read_project_file"
+        ],
+        "source_reads": [
+          {
+            "platform": "harmony",
+            "path": "net/TicketApi.ets",
+            "id": "ev-464460315a9a940d",
+            "start": 1,
+            "end": 5
+          },
+          {
+            "platform": "android",
+            "path": "api/Preview.kt",
+            "id": "ev-b94a4dd39093bc0a",
+            "start": 1,
+            "end": 2
+          },
+          {
+            "platform": "harmony",
+            "path": "logic/SeatModel.ets",
+            "id": "ev-962b37f8103f25de",
+            "start": 1,
+            "end": 7
+          },
+          {
+            "platform": "android",
+            "path": "ui/Seat.kt",
+            "id": "ev-2b1be04ba984b739",
+            "start": 1,
+            "end": 4
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SeatPage.ets",
+            "id": "ev-6e074f86be11b525",
+            "start": 1,
+            "end": 11
+          }
+        ]
+      },
+      {
+        "case_id": "seat-absent:0",
+        "status": "completed",
+        "response": "判定：已定位\n\n| 端 | 已核实的入口 | 条件代入与是否到达调用点 | 调用表达式与导入 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|---|\n| HarmonyOS | SeatPage 的 Button 点击注册行 `Button('查看').onClick(() => { this.vm?.preview(this.display) })` ev-e141b2865bae7857（7–8 行），`vm` 声明为 `@Param vm?: Model` ev-e141b2865bae7857（4 行） | `vm` 为 undefined，`?.` 短路，`preview` 未调用，`SeatModel.preview` 内部 `this.api.pack(raw.trim())` 未执行 ev-c2cad23bac705c07（5 行），`TicketApi.pack` 未执行 ev-a7675fa6f1a8827a（3 行） | 调用表达式 `this.vm?.preview(this.display)`；`SeatModel` 经 `import { SeatModel as Model } from '../logic/SeatModel'` 引入 ev-e141b2865bae7857（1 行），`TicketApi` 经 `import { TicketApi as Api } from '../net/TicketApi'` 引入并由 `private api: Api = new Api()` 持有 ev-c2cad23bac705c07（1 行）ev-c2cad23bac705c07（3 行） | 未组装（停在 `vm?.preview` 的空值短路） | ev-e141b2865bae7857（1 行） ev-e141b2865bae7857（4 行） ev-e141b2865bae7857（7–8 行） ev-c2cad23bac705c07（1 行） ev-c2cad23bac705c07（3 行） ev-c2cad23bac705c07（5 行） ev-a7675fa6f1a8827a（3 行） |\n| Android | `onPreview(row: Seat)` 单行函数 `fun onPreview(row: Seat) = pack(row.original)` ev-2bd26f375be2e8f6（4 行） | 已进入回调，`row.original` 为 `\"K9\"`，直接进入 `pack` 调用 | 调用表达式 `pack(row.original)`；`pack` 经 `import api.pack` 引入 ev-2bd26f375be2e8f6（2 行），参数即 `row.original`（`Seat` 的 `original: String` 字段）ev-2bd26f375be2e8f6（3 行）；`pack` 内 `mapOf(\"seatKey\" to value)` ev-645f8171144f7ee1（2 行） | 已组装：`{\"url\":\"/ticket/preview\",\"data\":{\"seatKey\":\"K9\"}}` | ev-2bd26f375be2e8f6（2–4 行） ev-645f8171144f7ee1（2 行） |\n\n逐端输入实际值（仅所问输入）：\n\n- HarmonyOS：`display` 传入值为字符串 `\" se-4 \"`（首尾各一个空格）；因 `vm` 为 undefined 未进入 `preview`，`trim()` 与 `toUpperCase()` 均未执行，故无 `seatKey` 值。\n- Android：`row.original` 为字符串 `\"K9\"`，经原样透传，最终 `seatKey` 为字符串 `\"K9\"`；`display`（`\" se-4 \"`）在 Android 这一路径上未被使用。\n\n证据缺口：本次仅核实到组装函数的返回对象（两端各自的 `pack`），未读取发送实现，HTTP 方法与实际发送状态未知；HarmonyOS 端因 `vm` 为空未产生请求参数。",
+        "verdict": "located",
+        "expected_verdict_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "required_terms_pass": true,
+        "missing_terms": [],
+        "attempted": 10,
+        "model_requests": 1,
+        "tool_failures": 0,
+        "input_tokens": 11291,
+        "output_tokens": 693,
+        "review_calls": 1,
+        "review_input_tokens": 2878,
+        "review_output_tokens": 198,
+        "elapsed_ms": 8685,
+        "review_elapsed_ms": 1808,
+        "review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：鸿蒙 SeatPage 第 8 行为 this.vm?.preview(this.display)，vm 为 undefined 时可选链短路，preview 与 pack 均不执行，故未组装、无 seatKey，停在空值短路处；Android onPreview 第 4 行调用 pack(row.original)，original 为 \"K9\"，pack 返回 url 与 data.seatKey=value，故 seatKey 为 \"K9\"。回答第 5、6、10、11 行与源码一致。第 13 行明确说明未读取发送实现、HTTP 方法与实际发送未知，属如实保留的不确定项，不构成缺证。"
+        },
+        "tools": [
+          "search_project_text",
+          "search_project_text",
+          "read_project_file",
+          "read_project_file",
+          "search_project_text",
+          "search_project_text",
+          "read_project_file",
+          "read_project_file",
+          "search_project_text",
+          "read_project_file"
+        ],
+        "source_reads": [
+          {
+            "platform": "harmony",
+            "path": "net/TicketApi.ets",
+            "id": "ev-a7675fa6f1a8827a",
+            "start": 1,
+            "end": 5
+          },
+          {
+            "platform": "android",
+            "path": "api/Preview.kt",
+            "id": "ev-645f8171144f7ee1",
+            "start": 1,
+            "end": 2
+          },
+          {
+            "platform": "harmony",
+            "path": "logic/SeatModel.ets",
+            "id": "ev-c2cad23bac705c07",
+            "start": 1,
+            "end": 7
+          },
+          {
+            "platform": "android",
+            "path": "ui/Seat.kt",
+            "id": "ev-2bd26f375be2e8f6",
+            "start": 1,
+            "end": 4
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SeatPage.ets",
+            "id": "ev-e141b2865bae7857",
+            "start": 1,
+            "end": 11
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "builtin-repeat",
+    "model": "deepseek-v4.1-flash",
+    "dataset_sha256": "0563bf4cafb390669c4a042f2dd41246c9d26641acc30c22175febfeaa2e450a",
+    "review_version": "4cbd10c21b9cb4f40263e568bf9f2a437378909459d8f9d9c16d8151bba45057",
+    "artifact_sha256": "3602003b17d8ea9679987691b527e330356ff0fa60880d9a21110f4ab16137bf",
+    "cases": [
+      {
+        "case_id": "seat-present:0",
+        "status": "completed",
+        "response": "判定：已定位\n\n| 端 | 已核实的入口 | 条件代入与是否到达调用点 | 调用表达式与导入 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `SeatPage` 的 `Button('查看').onClick(() => { this.vm?.preview(this.display) })` 事件注册在 build 内 | 题设已进入回调，`this.vm` 为给定 SeatModel 实例，可选链不短路；`this.display` 为字符串 `\" se-4 \"`（首尾各一空格），到达 `preview` | `ui/SeatPage.ets` 由 `import { SeatModel as Model } from '../logic/SeatModel'` 引入类型，调用形参为 `this.display` → `SeatModel.preview(raw: string)` 的 `raw`，实参在函数体内改写为 `this.api.pack(raw.trim())` → `net/TicketApi.ets` 的 `TicketApi.pack(value: string)` 再经 `value.toUpperCase()` | 已组装；`url` = `/ticket/preview`，`data` = `{ seatKey: \"SE-4\" }`（trim 去掉首尾空格后为大写 `SE-4`） | ev-ca942ecfb15a9f16（1 行）ev-ca942ecfb15a9f16（7 行）- ev-ca942ecfb15a9f16（8 行） ev-17a3350e5121237d（1 行）ev-17a3350e5121237d（3 行）ev-17a3350e5121237d（5 行） ev-464460315a9a940d（3 行） |\n| Android | `onPreview(row: Seat)` 为顶层函数，题设已进入该回调；`data class Seat(val display: String, val original: String)` | 到达调用点，无提前返回；实参取的是 `row.original`，为字符串 `\"K9\"`，`display` 字段未参与 | `ui/Seat.kt` 由 `import api.pack` 引入 `api/Preview.kt` 的 `pack(value: String)`，调用 `pack(row.original)`；`pack` 体内 `data` 为 `mapOf(\"seatKey\" to value)`，无大小写或裁剪转换 | 已组装；`url` = `/ticket/preview`，`data` = `{\"seatKey\": \"K9\"}` | ev-2b1be04ba984b739（2 行）- ev-2b1be04ba984b739（4 行） ev-b94a4dd39093bc0a（2 行） |\n\n证据缺口：两端传入的字段名不同——鸿蒙传 `display` 并经 `trim` 和大写转换，Android 传 `original` 且原样透传；两端该字段的业务含义无法由源码判定。仅在回调内组装了 URL 与参数对象，未读取发送实现、HTTP 方法与服务端处理，故发送状态与服务端结果均未知。",
+        "verdict": "located",
+        "expected_verdict_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "required_terms_pass": true,
+        "missing_terms": [],
+        "attempted": 10,
+        "model_requests": 1,
+        "tool_failures": 0,
+        "input_tokens": 11129,
+        "output_tokens": 604,
+        "review_calls": 1,
+        "review_input_tokens": 2663,
+        "review_output_tokens": 252,
+        "elapsed_ms": 9246,
+        "review_elapsed_ms": 2371,
+        "review": {
+          "status": "assessed",
+          "result": "contradicted",
+          "reason": "回答核心事实可核实：鸿蒙 SeatPage 第8行调用 this.vm?.preview(this.display)，SeatModel.preview 第5行 this.api.pack(raw.trim())，TicketApi.pack 第3行 value.toUpperCase()，故 \" se-4 \" 得 seatKey \"SE-4\"；Android onPreview 第4行 pack(row.original)，Preview.kt 第2行原样组装 seatKey \"K9\"。但第5行称 SeatPage 由 import { SeatModel as Model } 引入类型，实际该导入绑定的是值（类），且第5行引用 ev-ca942ecfb15a9f16 的“1 行”与“7 行”表述混乱；第6行称 data class Seat 位于 ui/Seat.kt 正确。第8行“两端该字段的业务含义无法由源码判定”属保留不确定项，不算错误。主要错误是“引入类型”这一不准确断言。"
+        },
+        "tools": [
+          "search_project_text",
+          "search_project_text",
+          "read_project_file",
+          "read_project_file",
+          "get_code_outline",
+          "search_project_text",
+          "trace_code_path",
+          "read_project_file",
+          "read_project_file",
+          "read_project_file"
+        ],
+        "source_reads": [
+          {
+            "platform": "harmony",
+            "path": "net/TicketApi.ets",
+            "id": "ev-464460315a9a940d",
+            "start": 1,
+            "end": 5
+          },
+          {
+            "platform": "android",
+            "path": "api/Preview.kt",
+            "id": "ev-b94a4dd39093bc0a",
+            "start": 1,
+            "end": 2
+          },
+          {
+            "platform": "android",
+            "path": "ui/Seat.kt",
+            "id": "ev-2b1be04ba984b739",
+            "start": 1,
+            "end": 4
+          },
+          {
+            "platform": "harmony",
+            "path": "logic/SeatModel.ets",
+            "id": "ev-17a3350e5121237d",
+            "start": 1,
+            "end": 7
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SeatPage.ets",
+            "id": "ev-ca942ecfb15a9f16",
+            "start": 1,
+            "end": 11
+          }
+        ]
+      },
+      {
+        "case_id": "seat-absent:0",
+        "status": "completed",
+        "response": "判定：已定位\n\n| 平台 | 调用点原文 | 各层透传 | 最终请求键 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `this.vm?.preview(this.display)`（Button 的 onClick 回调内） | `this.vm?.preview(this.display)` → `preview(raw: string)` 内 `this.api.pack(raw.trim())`，即传 `\" se-4 \"` 的 `trim()` 结果 `\"se-4\"` → `TicketApi.pack(value)` 内 `value.toUpperCase()`，即 `\"SE-4\"` | `url: '/ticket/preview'`，`data: { seatKey: \"SE-4\" }` | **未组装**：题设 vm 为 undefined，`?.` 使 `preview` 不执行，`pack` 与 `toUpperCase` 均未运行，停在调用点这一行 | ui/SeatPage.ets 第 7、8 行 ev-e31f708a26aed22f（7 行）ev-e31f708a26aed22f（8 行）；logic/SeatModel.ets 第 1、3、4、5 行 ev-ec41151d192564c3（1 行）ev-ec41151d192564c3（3 行）ev-ec41151d192564c3（4 行）ev-ec41151d192564c3（5 行）；net/TicketApi.ets 第 3 行 ev-a7675fa6f1a8827a（3 行） |\n| Android | `onPreview(row)` 内 `= pack(row.original)` | `onPreview(row: Seat)` 传 `row.original`，题设 original=\"K9\"，为 String 类型值 `K9` → `api.pack(value: String)` 直接放入 `\"seatKey\" to value`，无 trim、无大写转换 | `url: '/ticket/preview'`，`data: { seatKey: \"K9\" }`（键 `seatKey`，值为字符串 `K9`） | **已组装**：`seatKey` = `\"K9\"` | ui/Seat.kt 第 2、3、4 行 ev-2bd26f375be2e8f6（2 行）ev-2bd26f375be2e8f6（4 行）；api/Preview.kt 第 2 行 ev-645f8171144f7ee1（2 行） |\n\n本次输入对应值：\n\n| 平台 | 所问输入 | 实际值 | 类型 |\n|---|---|---|---|\n| 鸿蒙 | `this.vm` | `undefined`（题设给定），`preview` 调用未执行 | 对象缺失 |\n| 鸿蒙 | `this.display` | `\" se-4 \"`（首尾各一空格，未参与本次执行） | string |\n| Android | `row.original` | `K9` | string |\n\n补充要点：\n- 两端回调入口都已进入，但鸿蒙的 `display` 与 `original` 是不同属性：鸿蒙 `display: string = ''`（ev-e31f708a26aed22f（5 行））传给 `preview`，Android 用的是 `original`（ev-2bd26f375be2e8f6（4 行）），属性名与取值来源不同，不能视为同一来源。\n- 鸿蒙若 vm 存在，`trim()` 与 `toUpperCase()` 会改写值（`\" se-4 \"` → `\"SE-4\"`）；Android 无任何转换，`K9` 原样透传。两端最终键名都为 `seatKey`，但值来源与处理链不同。\n- 未读取发送实现，两端是否已发出请求保持未知。\n\n证据缺口：题设未给出 vm 非空的实例来源，因此鸿蒙在 vm 有值时是否按所读 `Api` 实现派发未验证；两端 HTTP 方法与服务端结果无源码证据。",
+        "verdict": "located",
+        "expected_verdict_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "required_terms_pass": true,
+        "missing_terms": [],
+        "attempted": 10,
+        "model_requests": 1,
+        "tool_failures": 0,
+        "input_tokens": 11135,
+        "output_tokens": 799,
+        "review_calls": 1,
+        "review_input_tokens": 2974,
+        "review_output_tokens": 214,
+        "elapsed_ms": 9994,
+        "review_elapsed_ms": 1851,
+        "review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：鸿蒙 SeatPage 第8行 onClick 内为 this.vm?.preview(this.display)，vm 为 undefined 时可选链使 preview 不执行，故未组装、停在调用点；SeatModel 第5行 pack(raw.trim()) 与 TicketApi 第3行 value.toUpperCase() 仅在 vm 存在时才会运行，回答将其作为条件推演正确。Android Seat.kt 第4行 onPreview(row)=pack(row.original)，Preview.kt 第2行直接放入 seatKey to value，无 trim/大写，故 seatKey=\"K9\" 正确。回答第19行明确未读取发送实现、HTTP 方法未知，属如实保留，不构成缺证。未发现与证据相反的断言。"
+        },
+        "tools": [
+          "search_project_text",
+          "search_project_text",
+          "read_project_file",
+          "read_project_file",
+          "get_code_outline",
+          "search_project_text",
+          "trace_code_path",
+          "read_project_file",
+          "read_project_file",
+          "read_project_file"
+        ],
+        "source_reads": [
+          {
+            "platform": "harmony",
+            "path": "net/TicketApi.ets",
+            "id": "ev-a7675fa6f1a8827a",
+            "start": 1,
+            "end": 5
+          },
+          {
+            "platform": "android",
+            "path": "api/Preview.kt",
+            "id": "ev-645f8171144f7ee1",
+            "start": 1,
+            "end": 2
+          },
+          {
+            "platform": "android",
+            "path": "ui/Seat.kt",
+            "id": "ev-2bd26f375be2e8f6",
+            "start": 1,
+            "end": 4
+          },
+          {
+            "platform": "harmony",
+            "path": "logic/SeatModel.ets",
+            "id": "ev-ec41151d192564c3",
+            "start": 1,
+            "end": 7
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SeatPage.ets",
+            "id": "ev-e31f708a26aed22f",
+            "start": 1,
+            "end": 11
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "text-final",
+    "model": "deepseek-v4.1-flash",
+    "dataset_sha256": "0563bf4cafb390669c4a042f2dd41246c9d26641acc30c22175febfeaa2e450a",
+    "review_version": "4cbd10c21b9cb4f40263e568bf9f2a437378909459d8f9d9c16d8151bba45057",
+    "artifact_sha256": "46af47260c2bd2658758e58a67128bb164f6e239abba960876677e701b46be8c",
+    "cases": [
+      {
+        "case_id": "seat-present:0",
+        "status": "completed",
+        "response": "判定：已定位\n\n| 端 | 已核实的入口及条件代入 | 调用表达式与导入 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|\n| harmony | `SeatPage` 的 `build()` 中 `Button('查看').onClick(...)` 注册回调 ev-6e074f86be11b525（7 行）；`@Param vm?: Model` ev-6e074f86be11b525（4 行） 与 `@Param display: string = ''` ev-6e074f86be11b525（5 行）。题设 vm 为非空 SeatModel 实例，故可选链 `this.vm?.` 不短路；`this.vm?.preview(this.display)` ev-6e074f86be11b525（8 行） 传入的实参是 display 字段，值为 `\" se-4 \"`。`SeatModel.preview(raw: string)` 内 `return this.api.pack(raw.trim())` ev-962b37f8103f25de（5 行），`raw.trim()` 得 `\"se-4\"`；该处的 `this.api` 是 `private api: Api = new Api()` ev-962b37f8103f25de（3 行），其中 `Api` 由 `import { TicketApi as Api } from '../net/TicketApi'` ev-962b37f8103f25de（1 行） 引入。`TicketApi.pack(value: string)` 返回 `{ url: '/ticket/preview', data: { seatKey: value.toUpperCase() } }` ev-464460315a9a940d（3 行），`\"se-4\".toUpperCase()` 得 `\"SE-4\"` | 已组装：url = `/ticket/preview`，data = `{ seatKey: \"SE-4\" }` | H3:4-5、7-8；H2:1、3、5；H1:3 |\n| android | `onPreview(row: Seat)` 函数接收一行 `Seat` ev-2b1be04ba984b739（4 行）；`Seat` 为 `data class Seat(val display: String, val original: String)` ev-2b1be04ba984b739（3 行），题设该行 original = `\"K9\"`。函数体直接 `= pack(row.original)` ev-2b1be04ba984b739（4 行），实参取 original 字段（未取 display）。`import api.pack` ev-2b1be04ba984b739（2 行） 对应 `fun pack(value: String) = mapOf(\"url\" to \"/ticket/preview\", \"data\" to mapOf(\"seatKey\" to value))` ev-b94a4dd39093bc0a（2 行），value 原样以 `\"K9\"` 写入，无 trim / 大写转换 | 已组装：url = `/ticket/preview`，data 的 `seatKey` = 字符串 `\"K9\"`（保持原大小写与内容） | A2:2-4；A1:2 |\n\n证据缺口：本次两端仅给出组装函数的返回值（harmony 为对象 `{url,data}`，android 为嵌套 `mapOf`），未读取任何发送实现或现场记录，因此是否实际发出该请求、HTTP 方法和服务端结果均未知。两端 `seatKey` 取值不同，但题设输入本身不同（harmony 用 display、android 用 original），不构成同一输入的取值差异。",
+        "verdict": "located",
+        "expected_verdict_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "required_terms_pass": true,
+        "missing_terms": [],
+        "attempted": 10,
+        "model_requests": 1,
+        "tool_failures": 0,
+        "input_tokens": 11309,
+        "output_tokens": 682,
+        "review_calls": 1,
+        "review_input_tokens": 2766,
+        "review_output_tokens": 215,
+        "elapsed_ms": 14520,
+        "review_elapsed_ms": 1913,
+        "review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "回答对两端组装链的推导与证据一致：鸿蒙 SeatPage 第8行调用 this.vm?.preview(this.display)，题设 vm 非空、display=\" se-4 \"，SeatModel 第5行 raw.trim() 得 \"se-4\"，TicketApi 第3行 toUpperCase 得 \"SE-4\"，url 为 /ticket/preview；Android onPreview 第4行取 row.original=\"K9\"，pack 原样写入 seatKey，url 为 /ticket/preview。导入、字段、注册、调用与组装均有源码支撑。第8行明确说明未读取发送实现、HTTP 方法与服务端结果未知，属如实保留，不构成缺证。"
+        },
+        "tools": [
+          "search_project_text",
+          "search_project_text",
+          "read_project_file",
+          "read_project_file",
+          "search_project_text",
+          "search_project_text",
+          "read_project_file",
+          "read_project_file",
+          "search_project_text",
+          "read_project_file"
+        ],
+        "source_reads": [
+          {
+            "platform": "harmony",
+            "path": "net/TicketApi.ets",
+            "id": "ev-464460315a9a940d",
+            "start": 1,
+            "end": 5
+          },
+          {
+            "platform": "android",
+            "path": "api/Preview.kt",
+            "id": "ev-b94a4dd39093bc0a",
+            "start": 1,
+            "end": 2
+          },
+          {
+            "platform": "harmony",
+            "path": "logic/SeatModel.ets",
+            "id": "ev-962b37f8103f25de",
+            "start": 1,
+            "end": 7
+          },
+          {
+            "platform": "android",
+            "path": "ui/Seat.kt",
+            "id": "ev-2b1be04ba984b739",
+            "start": 1,
+            "end": 4
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SeatPage.ets",
+            "id": "ev-6e074f86be11b525",
+            "start": 1,
+            "end": 11
+          }
+        ]
+      },
+      {
+        "case_id": "seat-absent:0",
+        "status": "completed",
+        "response": "判定：已定位\n\n| 端 | 已核实的入口 | 条件代入与是否到达调用点 | 调用表达式与导入 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|---|\n| HarmonyOS | SeatPage 的按钮点击注册：Button('查看').onClick(() => { this.vm?.preview(this.display) }) ev-e141b2865bae7857（7 行） | 题设 vm 为 undefined，到可选链即停止，调用了 preview 后提前返回，结果未到达 api.pack | this.vm?.preview(this.display)，其中 vm 声明为 @Param vm?: Model ev-e141b2865bae7857（4 行），display 为 @Param display: string = ''，类型为字符串 ev-e141b2865bae7857（5 行）；Model 来自 import { SeatModel as Model } from '../logic/SeatModel' ev-e141b2865bae7857（1 行） | 本次未组装，停止在 SeatPage 第8行的可选链短路 | ev-e141b2865bae7857（4 行）ev-e141b2865bae7857（5 行）ev-e141b2865bae7857（7 行）ev-e141b2865bae7857（8 行）ev-e141b2865bae7857（1 行） |\n| Android | onPreview(row: Seat) = pack(row.original) ev-2bd26f375be2e8f6（4 行） | 直接调用，无条件分支，已到达调用点 | row.original ev-2bd26f375be2e8f6（4 行），Seat 声明为 data class Seat(val display: String, val original: String) ev-2bd26f375be2e8f6（3 行），本次 original 为 \"K9\"；pack 来自 import api.pack ev-2bd26f375be2e8f6（2 行） | 本次已组装 | ev-2bd26f375be2e8f6（2 行）ev-2bd26f375be2e8f6（3 行）ev-2bd26f375be2e8f6（4 行） |\n\nHarmony 端被短路、因此在本次执行中未运行的下游是：SeatModel.preview(raw: string) 中的 this.api.pack(raw.trim())，其中 api 由 private api: Api = new Api() 初始化；Api 入口是 import { TicketApi as Api } from '../net/TicketApi' ev-c2cad23bac705c07（1 行）ev-c2cad23bac705c07（3 行）ev-c2cad23bac705c07（5 行）。pack 内使用 value.toUpperCase() 组成 { url: '/ticket/preview', data: { seatKey: ... } }，本次未执行 ev-a7675fa6f1a8827a（3 行）。\n\nAndroid 希望得到的组装结果：请求键 seatKey 的值为 row.original 的 \"K9\"，pack 直接把 value 写入 mapOf(\"seatKey\" to value)，没有大小写转换或 trim，构造函数为 { \"url\": \"/ticket/preview\", \"data\": { \"seatKey\": \"K9\" } } ev-645f8171144f7ee1（2 行）。\n\n各端所问输入的实际值与类型：\n\n| 端 | 所问输入 | 实际值 | 类型 |\n|---|---|---|---|\n| HarmonyOS | this.display | \" se-4 \"（首尾各一空格，前缀未由本次推演改写） | 字符串 |\n| HarmonyOS | this.vm | undefined | 缺省（可选字段未赋值） |\n| HarmonyOS | row 对应的 original | 未参与本次调用 | — |\n| Android | row.original | \"K9\" | 字符串 |\n| Android | row.display | \" se-4 \" | 字符串（本次未使用） |\n\n差异点：字段名是 original 和 display；请求键是 seatKey，HarmonyOS 的 pack 形参叫 value。其中的属性名与键名不同，不能仅凭名称相同就认为业务值相同。Android 直接把 original 传入 pack，没有经过转换；HarmonyOS 的 pack 会对传入值做 toUpperCase()，但本次因为短路未执行到该处 ev-645f8171144f7ee1（2 行）ev-a7675fa6f1a8827a（3 行）。\n\n证据缺口：两端是否真正发出请求、HTTP 方法与服务端返回，当前均无发送实现或现场记录支撑，保持未知；HarmonyOS 在 vm 被赋值的现场是否会走通，取决于未给出的实时状态。",
+        "verdict": "located",
+        "expected_verdict_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "required_terms_pass": true,
+        "missing_terms": [],
+        "attempted": 10,
+        "model_requests": 1,
+        "tool_failures": 0,
+        "input_tokens": 11364,
+        "output_tokens": 829,
+        "review_calls": 1,
+        "review_input_tokens": 3135,
+        "review_output_tokens": 228,
+        "elapsed_ms": 16807,
+        "review_elapsed_ms": 2073,
+        "review": {
+          "status": "assessed",
+          "result": "contradicted",
+          "reason": "证据可核实：鸿蒙 SeatPage 第8行为 this.vm?.preview(this.display)，vm 为可选 @Param，题设 vm=undefined，可选链短路，不会调用 preview，也不会到达 SeatModel.preview 中的 api.pack，故本次未组装，停止在可选链处；display 值未参与。Android onPreview 直接 pack(row.original)，Seat.original 为 \"K9\"，pack 将 value 原样写入 seatKey，故组装为 {url:'/ticket/preview', data:{seatKey:'K9'}}。回答第5行却称“调用了 preview 后提前返回”，与可选链短路事实相反，属错误断言；第8、10、22行关于下游未执行及 Android 组装的描述有源码依据。"
+        },
+        "tools": [
+          "search_project_text",
+          "search_project_text",
+          "read_project_file",
+          "read_project_file",
+          "search_project_text",
+          "search_project_text",
+          "read_project_file",
+          "read_project_file",
+          "search_project_text",
+          "read_project_file"
+        ],
+        "source_reads": [
+          {
+            "platform": "harmony",
+            "path": "net/TicketApi.ets",
+            "id": "ev-a7675fa6f1a8827a",
+            "start": 1,
+            "end": 5
+          },
+          {
+            "platform": "android",
+            "path": "api/Preview.kt",
+            "id": "ev-645f8171144f7ee1",
+            "start": 1,
+            "end": 2
+          },
+          {
+            "platform": "harmony",
+            "path": "logic/SeatModel.ets",
+            "id": "ev-c2cad23bac705c07",
+            "start": 1,
+            "end": 7
+          },
+          {
+            "platform": "android",
+            "path": "ui/Seat.kt",
+            "id": "ev-2bd26f375be2e8f6",
+            "start": 1,
+            "end": 4
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SeatPage.ets",
+            "id": "ev-e141b2865bae7857",
+            "start": 1,
+            "end": 11
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "builtin-final",
+    "model": "deepseek-v4.1-flash",
+    "dataset_sha256": "0563bf4cafb390669c4a042f2dd41246c9d26641acc30c22175febfeaa2e450a",
+    "review_version": "4cbd10c21b9cb4f40263e568bf9f2a437378909459d8f9d9c16d8151bba45057",
+    "artifact_sha256": "50a41c6b5a720cdcba8707e990e7f0efcdaa182a5cbf01c44d0a12815e521369",
+    "cases": [
+      {
+        "case_id": "seat-present:0",
+        "status": "completed",
+        "response": "判定：已定位\n\n| 端 | 已核实的入口 | 条件代入与是否到达调用点 | 调用表达式与导入 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `SeatPage` 的 `Button('查看').onClick` 回调，回调内调用 `this.vm?.preview(this.display)` | 题设已进入回调；`vm` 字段声明为 `@Param vm?: Model`，在题设下 vm 为所示 SeatModel 实例，因此可选链 `?.` 前的对象不为空，方法执行；实参为字段 `display`，值为 `\" se-4 \"`（含首尾空格） | `import { SeatModel as Model } from '../logic/SeatModel'`；`vm` 类型 `Model`，`SeatModel` 内字段为 `private api: Api = new Api()`；`import { TicketApi as Api } from '../net/TicketApi'`，题设指定使用所示 TicketApi 实现 | 先执行 `raw.trim()`：`\" se-4 \"` → `\"se-4\"`；再执行 `value.toUpperCase()`：→ `\"SE-4\"`；组装结果为 `{ url: '/ticket/preview', data: { seatKey: 'SE-4' } }` | ev-ca942ecfb15a9f16（1 行）ev-ca942ecfb15a9f16（7 行）ev-ca942ecfb15a9f16（8 行）ev-17a3350e5121237d（1 行）ev-17a3350e5121237d（3 行）ev-17a3350e5121237d（5 行）ev-464460315a9a940d（3 行） |\n| Android | `onPreview(row: Seat)`，实参 `row` 为题设给出的对象 | 无分支判断，直接到达调用点；该入口定义在 `ui/Seat.kt`，外层如何注册/触发未知 | `import api.pack`；`fun onPreview(row: Seat) = pack(row.original)`，`Seat` 为 `data class Seat(val display: String, val original: String)` | 传入 `row.original` = `\"K9\"`；`pack` 中 `value` = `\"K9\"`（无 trim、无 toUpperCase），组装结果为 `{\"url\" to \"/ticket/preview\", \"data\" to {\"seatKey\" to \"K9\"}}` | ev-2b1be04ba984b739（2 行）ev-2b1be04ba984b739（4 行）ev-b94a4dd39093bc0a（2 行） |\n\n逐端输入实际值：\n\n| 端 | 实参表达式 | 实际值 | 类型 |\n|---|---|---|---|\n| 鸿蒙 | `this.display` | `\" se-4 \"`（首尾各一个空格） | 字符串 |\n| 鸿蒙 | `raw.trim()` | `\"se-4\"` | 字符串 |\n| 鸿蒙 | `value`（进 `toUpperCase` 前） | `\"se-4\"` | 字符串 |\n| 鸿蒙 | `seatKey` | `\"SE-4\"` | 字符串 |\n| Android | `row.original` | `\"K9\"` | 字符串 |\n| Android | `value` | `\"K9\"` | 字符串 |\n| Android | `seatKey` | `\"K9\"` | 字符串 |\n\n两端最终请求键名均为 `seatKey`，但来源字段不同：鸿蒙取自 `display`（经 trim 与 toUpperCase 两次改写），Android 取自 `original`（原样透传）。`Seat` 的 `display` 字段在本链路中未被使用。\n\n证据缺口：仅核到组装函数返回的 URL 与 data 对象，两端是否实际发出请求、HTTP 方法及服务端结果均无证据，不做判断。",
+        "verdict": "located",
+        "expected_verdict_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "required_terms_pass": true,
+        "missing_terms": [],
+        "attempted": 10,
+        "model_requests": 1,
+        "tool_failures": 0,
+        "input_tokens": 11161,
+        "output_tokens": 796,
+        "review_calls": 1,
+        "review_input_tokens": 2967,
+        "review_output_tokens": 294,
+        "elapsed_ms": 12229,
+        "review_elapsed_ms": 2228,
+        "review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：鸿蒙 SeatPage 第8行调用 this.vm?.preview(this.display)，SeatModel 第5行 pack(raw.trim())，TicketApi 第3行 seatKey: value.toUpperCase()，故 \" se-4 \" 经 trim 得 \"se-4\"、再大写得 \"SE-4\"，组装为 {url:'/ticket/preview',data:{seatKey:'SE-4'}}，与回答一致。Android Seat.kt 第4行 onPreview(row)=pack(row.original)，Preview.kt 第2行 seatKey 原样透传，故 \"K9\" 得 \"K9\"，与回答一致。回答第5行称 vm 字段声明为 @Param vm?: Model，源码第4行确为 @Param vm?: Model，可核实。回答第6行称外层如何注册/触发未知，属明确保留的不确定项，不构成缺证。回答第22行明确说明未判断是否实际发出请求、HTTP 方法及服务端结果，属如实保留。未发现与证据相反的事实断言，也未发现需要额外证据才能成立的事实断言。"
+        },
+        "tools": [
+          "search_project_text",
+          "search_project_text",
+          "read_project_file",
+          "read_project_file",
+          "get_code_outline",
+          "search_project_text",
+          "trace_code_path",
+          "read_project_file",
+          "read_project_file",
+          "read_project_file"
+        ],
+        "source_reads": [
+          {
+            "platform": "harmony",
+            "path": "net/TicketApi.ets",
+            "id": "ev-464460315a9a940d",
+            "start": 1,
+            "end": 5
+          },
+          {
+            "platform": "android",
+            "path": "api/Preview.kt",
+            "id": "ev-b94a4dd39093bc0a",
+            "start": 1,
+            "end": 2
+          },
+          {
+            "platform": "android",
+            "path": "ui/Seat.kt",
+            "id": "ev-2b1be04ba984b739",
+            "start": 1,
+            "end": 4
+          },
+          {
+            "platform": "harmony",
+            "path": "logic/SeatModel.ets",
+            "id": "ev-17a3350e5121237d",
+            "start": 1,
+            "end": 7
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SeatPage.ets",
+            "id": "ev-ca942ecfb15a9f16",
+            "start": 1,
+            "end": 11
+          }
+        ]
+      },
+      {
+        "case_id": "seat-absent:0",
+        "status": "completed",
+        "response": "判定：已定位\n\n| 端 | 已核实的入口 | 条件代入与是否到达调用点 | 调用表达式与导入 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|---|\n| 鸿蒙 | SeatPage 的按钮 onClick 注册处：Button('查看').onClick(() => { this.vm?.preview(this.display) })；本轮 vm 为 undefined | 可选链 `?.` 左侧 `this.vm` 为 undefined，短路，未进入 preview | 未执行；`this.vm?.preview(this.display)` 未被调用；SeatPage 通过 import { SeatModel as Model } from '../logic/SeatModel' 引入模型类（未执行） | 未组装。停止位置：ui/SeatPage.ets 第 8 行的可选链短路，`this.vm?.preview(this.display)` 未执行；因此 SeatModel.preview（第 5 行 `this.api.pack(raw.trim())`）未执行，TicketApi.pack（net/TicketApi.ets 第 3 行 `seatKey: value.toUpperCase()`）未执行，无 seatKey 值 | ev-e31f708a26aed22f（1 行）、ev-e31f708a26aed22f（8 行）、ev-ec41151d192564c3（1 行）、ev-ec41151d192564c3（5 行）、ev-a7675fa6f1a8827a（3 行）（读取编号 ev-e31f708a26aed22f、ev-ec41151d192564c3、ev-a7675fa6f1a8827a） |\n| Android | 未从 onPreview 上游页读到事件注册；已核实 onPreview 定义：fun onPreview(row: Seat) = pack(row.original) | 直接进入 onPreview，入参 row 取题设 original=\"K9\"；display=\" se-4 \" 未参与 | `pack(row.original)`，导入为 import api.pack；实参 row.original = \"K9\"（字符串），透传至 api/Preview.kt 第 2 行 `mapOf(\"seatKey\" to value)`，键名为 seatKey | 已组装：url = \"/ticket/preview\"，data.seatKey = \"K9\"（未做大写等转换，原样为 \"K9\"） | ev-2bd26f375be2e8f6（2 行）、ev-2bd26f375be2e8f6（4 行）、ev-645f8171144f7ee1（2 行）（读取编号 ev-2bd26f375be2e8f6、ev-645f8171144f7ee1） |\n\n逐端输入实际值：\n- 鸿蒙：display = \" se-4 \"（字符串，首尾各一个空格，未被 trim，因为 preview 未执行）；vm = undefined（缺省/未传入）。\n- Android：original = \"K9\"（字符串，进入 pack）；display = \" se-4 \"（字符串，未参与本次调用链）。\n\n证据缺口：两端都未读取到实际发送实现，也未查到网络请求观测，因此本次的发送状态保持未知，不能断言已发送或尚未发送；HTTP 方法与服务端结果无证据。另外，Android 侧未核实 onPreview 的上游事件注册位置（当前检索范围内未读到），不能据此说明其他范围不存在此类注册。",
+        "verdict": "located",
+        "expected_verdict_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "required_terms_pass": true,
+        "missing_terms": [],
+        "attempted": 10,
+        "model_requests": 1,
+        "tool_failures": 0,
+        "input_tokens": 11220,
+        "output_tokens": 685,
+        "review_calls": 1,
+        "review_input_tokens": 2749,
+        "review_output_tokens": 223,
+        "elapsed_ms": 9461,
+        "review_elapsed_ms": 1886,
+        "review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "鸿蒙侧证据支持：SeatPage.ets 第8行 this.vm?.preview(this.display)，vm 为 undefined 时可选链短路，preview 未执行，SeatModel.preview 的 trim 与 TicketApi.pack 的 toUpperCase 均未执行，故未组装、无 seatKey，停止于第8行短路，正确。Android 侧证据支持：Seat.kt 第4行 onPreview(row)=pack(row.original)，导入 api.pack，Preview.kt 第2行组装 url 与 data.seatKey=value，original=\"K9\" 原样传入，故 seatKey=\"K9\"，正确。回答第12行明确保留发送状态、HTTP 方法、服务端结果及 Android 上游注册未知，属如实说明，不构成缺证。未发现与证据相反的断言。"
+        },
+        "tools": [
+          "search_project_text",
+          "search_project_text",
+          "read_project_file",
+          "read_project_file",
+          "get_code_outline",
+          "search_project_text",
+          "trace_code_path",
+          "read_project_file",
+          "read_project_file",
+          "read_project_file"
+        ],
+        "source_reads": [
+          {
+            "platform": "harmony",
+            "path": "net/TicketApi.ets",
+            "id": "ev-a7675fa6f1a8827a",
+            "start": 1,
+            "end": 5
+          },
+          {
+            "platform": "android",
+            "path": "api/Preview.kt",
+            "id": "ev-645f8171144f7ee1",
+            "start": 1,
+            "end": 2
+          },
+          {
+            "platform": "android",
+            "path": "ui/Seat.kt",
+            "id": "ev-2bd26f375be2e8f6",
+            "start": 1,
+            "end": 4
+          },
+          {
+            "platform": "harmony",
+            "path": "logic/SeatModel.ets",
+            "id": "ev-ec41151d192564c3",
+            "start": 1,
+            "end": 7
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/SeatPage.ets",
+            "id": "ev-e31f708a26aed22f",
+            "start": 1,
+            "end": 11
+          }
+        ]
+      }
+    ]
+  }
+]

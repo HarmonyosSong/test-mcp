@@ -321,6 +321,10 @@ export class ProductStore {
           ...message,
           status: "failed",
           error: "回复中断：服务重启前未完成",
+          ...(message.investigation && { investigation: {
+            ...message.investigation, validation: "interrupted", verdict: null,
+            gaps: [...message.investigation.gaps, "服务重启，调查未完成"],
+          } }),
           content: "",
           steps: message.steps.map((step) =>
             step.status === "running"

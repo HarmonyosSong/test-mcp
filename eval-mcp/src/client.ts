@@ -30,6 +30,8 @@ export class EvalHttpError extends Error {
 
 /** badcase 清单条目（形状对齐服务端 extractBadcases；question 是 500 字符展示截断值，全文走 getBadcase）。 */
 export type BadcaseSummary = {
+  suggested_case_id?: string;
+  message_id?: string;
   conversation_id: string;
   title: string;
   question: string;
@@ -41,6 +43,8 @@ export type BadcaseSummary = {
 
 /** badcase 详情（形状对齐服务端 badcaseDetailOf）：题干全文不截断 + 完整排查链路。 */
 export type BadcaseDetail = {
+  message_id?: string;
+  actual_cause?: string;
   conversation_id: string;
   question: string;
   verdict: 'failed' | 'vague';
@@ -58,9 +62,9 @@ export type EvalClient = {
   getRun(id: string): Promise<unknown>;
   cancelRun(id: string): Promise<unknown>;
   getReport(id: string): Promise<unknown>;
-  listBadcases(): Promise<BadcaseSummary[]>;
-  getBadcase(conversationId: string): Promise<BadcaseDetail>;
-  captureLogFixtures(file: string, caseId: string, conversationId: string): Promise<unknown>;
+  listBadcases(scope?: 'turn'): Promise<BadcaseSummary[]>;
+  getBadcase(conversationId: string, messageId?: string): Promise<BadcaseDetail>;
+  captureLogFixtures(file: string, caseId: string, conversationId: string, messageId?: string): Promise<unknown>;
 };
 
 export function createEvalClient(config: EvalClientConfig): EvalClient {
@@ -119,9 +123,12 @@ export function createEvalClient(config: EvalClientConfig): EvalClient {
     listCases,
 
     async getCase(file, id) {
-      // 服务端无单题 GET 端点：取整文件后按 id 命中（纯投影，不加业务逻辑）。
-      const { cases, etag } = await listCases(file);
+      const { cases, skipped, etag } = await listCases(file);
       const found = cases.find((item) => item.id === id);
+      if (!found && Array.isArray(skipped) && skipped.some(item => item?.id === id)) {
+        const result = await request('GET', `/datasets/${enc(file)}/cases/${enc(id)}`);
+        return { case: (result.data as { case: unknown }).case, etag: result.etag };
+      }
       if (!found) throw new Error(`题目不存在：${id}（${file}）`);
       return { case: found, etag };
     },
@@ -157,22 +164,23 @@ export function createEvalClient(config: EvalClientConfig): EvalClient {
       return (await request('GET', `/runs/${enc(id)}`)).data;
     },
 
-    async listBadcases() {
+    async listBadcases(scope) {
       // 解包 {badcases}：直接返回清单数组（question 为 500 展示截断值）。
-      const { data } = await request('GET', '/badcases');
+      const { data } = await request('GET', scope === 'turn' ? '/badcases?scope=turn' : '/badcases');
       return (data as { badcases: BadcaseSummary[] }).badcases;
     },
 
-    async getBadcase(conversationId) {
+    async getBadcase(conversationId, messageId) {
       // 解包 {badcase}：详情全文题干 + trace（自动草稿必须走此端点，不得用清单展示值）。
-      const { data } = await request('GET', `/badcases/${enc(conversationId)}`);
+      const query = messageId === undefined ? '' : `?message_id=${enc(messageId)}`;
+      const { data } = await request('GET', `/badcases/${enc(conversationId)}${query}`);
       return (data as { badcase: BadcaseDetail }).badcase;
     },
 
-    async captureLogFixtures(file, caseId, conversationId) {
+    async captureLogFixtures(file, caseId, conversationId, messageId) {
       // 捕获源会话日志工具观测为题目 fixture（精确回放）：题目须已存在，服务端校验并透传错误。
       return (await request('POST', `/datasets/${enc(file)}/cases/${enc(caseId)}/capture-log-fixtures`, {
-        body: { conversation_id: conversationId },
+        body: { conversation_id: conversationId, message_id: messageId },
       })).data;
     },
   };

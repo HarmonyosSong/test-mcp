@@ -1,3 +1,6 @@
+import type { LazySourceHolder } from '../capabilities/lazy-source.js';
+import type { SourceSnapshotIdentity } from '../domain/schemas.js';
+
 /**
  * 平台词提取与 prepare_source 绑定史——终稿校验器（final-answer-validator）
  * 与 eval 规则门（eval/src/harness.ts）共用的口径模块：
@@ -6,6 +9,24 @@
  */
 
 export type Platform = 'harmony' | 'android' | 'ios';
+
+/** Keep prepare_source's platform visible in the bounded tool-event summary. */
+export function summarizeToolArguments(
+  tool: string,
+  args: Record<string, unknown>,
+  limit = 500,
+): string {
+  const ordered = tool === 'prepare_source'
+    ? {
+      ...Object.fromEntries(['platform', 'version', 'form_factor'].flatMap(key =>
+        key in args ? [[key, args[key]]] : [])),
+      ...Object.fromEntries(Object.entries(args).filter(([key]) =>
+        !['platform', 'version', 'form_factor'].includes(key))),
+    }
+    : args;
+  const text = JSON.stringify(ordered, (_key, value) => value, 0) ?? String(ordered);
+  return text.length <= limit ? text : `${text.slice(0, limit - 1)}…`;
+}
 
 /** 平台词归一化：鸿蒙/HarmonyOS→harmony，iOS/苹果→ios，安卓→android（含繁体）。 */
 const PLATFORM_WORDS: Array<{ platform: Platform; pattern: RegExp }> = [
@@ -19,7 +40,8 @@ const PLATFORM_WORDS: Array<{ platform: Platform; pattern: RegExp }> = [
  * 「鸿蒙等多端」→ 全三端（审计 #3：旧实现显式词吞掉集合词，只绑鸿蒙即放行）。
  * 「两端/双端」不点名无法确定是哪两端，不在此表、不展开。
  */
-const COLLECTIVE_ALL = /三端|3端|三个端|三平台|多端|多平台|各端|各平台|全端|全平台|所有端|全部端|three\s+platforms|all\s+platforms/i;
+const COLLECTIVE_ALL = /三端|3端|三个端|三平台|多端|多平台|全端|全平台|所有端|全部端|three\s+platforms|all\s+platforms/i;
+const EACH_PLATFORM = /各端|各平台/;
 
 /** 问题文本提及的平台集合（中文/英文/繁简/混写都算）。 */
 export function mentionedPlatforms(text: string): Set<Platform> {
@@ -30,6 +52,17 @@ export function mentionedPlatforms(text: string): Set<Platform> {
   const found = new Set<Platform>();
   for (const { platform, pattern } of PLATFORM_WORDS) {
     if (pattern.test(text)) found.add(platform);
+  }
+  // “逐端核实鸿蒙和 Android……各端是否……”回指已经点名的两端。
+  // 无明确前文或出现开放列举时，仍按全三端检查。
+  const each = text.search(EACH_PLATFORM);
+  if (each >= 0) {
+    const before = text.slice(0,each);
+    const pair = found.size === 2 && /逐端|两端|双端|这两个平台/.test(before) &&
+      PLATFORM_WORDS.filter(({pattern})=>pattern.test(before)).length === 2;
+    if (!pair || /等|包括|例如|比如|不限于/.test(before) || /等\s*各(?:端|平台)/.test(text)) {
+      return new Set<Platform>(['harmony', 'android', 'ios']);
+    }
   }
   return found;
 }
@@ -72,6 +105,31 @@ type BindingConversation = {
   compare_sources?: Partial<Record<Platform, { platform?: Platform }>> | null;
 };
 
+function jsonRecord(summary: string | null | undefined): Record<string, unknown> | null {
+  if (!summary) return null;
+  try {
+    const value = JSON.parse(summary);
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? value as Record<string, unknown> : null;
+  } catch {
+    return null;
+  }
+}
+
+function platformFromArgumentsSummary(summary: string | null | undefined): Platform | undefined {
+  const parsed = jsonRecord(summary);
+  const value = parsed?.platform;
+  if (value === 'harmony' || value === 'android' || value === 'ios') return value;
+  const match = summary?.match(/[\"']platform[\"']\s*:\s*[\"'](harmony|android|ios)[\"']/);
+  return match?.[1] as Platform | undefined;
+}
+
+function statusFromResultSummary(summary: string | null | undefined): string | undefined {
+  const parsed = jsonRecord(summary);
+  if (typeof parsed?.status === 'string') return parsed.status;
+  return summary?.match(/[\"']status[\"']\s*:\s*[\"'](bound_compare|bound|unresolved|unavailable)[\"']/)?.[1];
+}
+
 /**
  * 从工具事件 + 会话绑定提取绑定史。
  * 绑定成败不看 ToolEvent.status（工具不抛错，unresolved 也是 completed），
@@ -87,8 +145,8 @@ export function bindingHistoryOf(
   const roundBound = new Set<Platform>();
   for (const step of steps) {
     if (step.tool !== 'prepare_source') continue;
-    const platform = step.arguments_summary?.match(/"platform"\s*:\s*"(harmony|android|ios)"/)?.[1] as Platform | undefined;
-    const status = step.result_summary?.match(/"status"\s*:\s*"(bound_compare|bound|unresolved|unavailable)"/)?.[1];
+    const platform = platformFromArgumentsSummary(step.arguments_summary);
+    const status = statusFromResultSummary(step.result_summary);
     if (!platform) continue;
     attempted.add(platform);
     if (status === 'bound' || status === 'bound_compare') roundBound.add(platform);
@@ -111,90 +169,124 @@ export function bindingHistoryOf(
   return { attempted, bound, roundBound };
 }
 
-/**
- * 平台 → 仓库 id 索引（校验 8「绑定未取证」的证据归属输入）。
- * 归属用 repository_id 而非 target 文本：target=compare 在多对照槽下歧义，
- * 证据条目自带的 source_context.repository_id 才是权威信号。
- */
-export type PlatformRepositoryIndex = {
-  main: { platform: Platform | null; repositoryIds: Set<string> };
-  compare: Partial<Record<Platform, Set<string>>>;
-};
-
-type RepositoryBearing = {
-  repository_id?: string | null;
-  source_repositories?: ReadonlyArray<{ repository_id?: string | null }>;
-};
-
-export function platformRepositoryIndexOf(conversation: {
+export type SourceMount = SourceSnapshotIdentity & { mount_path: string };
+type SourceScope = {
   platform?: string | null;
+  workspace_path?: string | null;
   repository_id?: string | null;
-  source_repositories?: ReadonlyArray<{ repository_id?: string | null }>;
-  compare_sources?: Partial<Record<Platform, RepositoryBearing>> | null;
-}): PlatformRepositoryIndex {
-  const repositoryIds = new Set<string>();
-  if (conversation.repository_id) repositoryIds.add(conversation.repository_id);
-  for (const repo of conversation.source_repositories ?? []) {
-    if (repo.repository_id) repositoryIds.add(repo.repository_id);
+  resolved_commit?: string | null;
+  source_repositories?: readonly SourceMount[];
+  h5_sources?: readonly SourceMount[];
+  compare_sources?: Partial<Record<Platform, SourceScope & { bound_at: string }>> | null;
+};
+
+export type SourceRoute = {
+  platform: Platform | null;
+  mounts: SourceMount[];
+  key: string;
+};
+
+type SourceRouter = Pick<LazySourceHolder, 'resolveSlot' | 'bound'> & Partial<Pick<LazySourceHolder, 'findTool'>>;
+
+/**
+ * 读取获准后取一次真实路由，缓存、观测归属和零命中搜索共用这份快照。
+ * 无代理的离线测试沿用轮首恢复对照槽的顺序，取最后绑定的对照端。
+ */
+export function sourceRouteOf(scope: SourceScope, target: unknown, router?: SourceRouter): SourceRoute | null {
+  const main = scope.platform ? [...mentionedPlatforms(scope.platform)][0] ?? null : null;
+  let slot: Platform | 'incident' = 'incident';
+  if (router) {
+    const route = router.resolveSlot(target);
+    if ('unbound' in route || !router.bound(route.slot)) return null;
+    slot = route.slot;
+  } else if (target === 'compare') {
+    const latest = Object.values(scope.compare_sources ?? {})
+      .filter(item => item && item.platform !== main)
+      .sort((a, b) => a.bound_at.localeCompare(b.bound_at)).at(-1);
+    if (!latest?.platform) return null;
+    slot = latest.platform as Platform;
+  } else if ((target === 'harmony' || target === 'ios' || target === 'android') && target !== main) {
+    slot = target;
   }
-  const mainPlatform = conversation.platform ? [...mentionedPlatforms(conversation.platform)][0] ?? null : null;
-  const compare: Partial<Record<Platform, Set<string>>> = {};
-  for (const [platform, binding] of Object.entries(conversation.compare_sources ?? {})) {
-    if (!binding) continue;
-    const ids = new Set<string>();
-    if (binding.repository_id) ids.add(binding.repository_id);
-    for (const repo of binding.source_repositories ?? []) {
-      if (repo.repository_id) ids.add(repo.repository_id);
-    }
-    compare[platform as Platform] = ids;
+  const binding = slot === 'incident' ? scope : scope.compare_sources?.[slot];
+  if (!binding) return null;
+  const platform = slot === 'incident' ? main : slot;
+  const mounts: SourceMount[] = [...(binding.source_repositories ?? [])];
+  if (!mounts.length && binding.workspace_path && binding.repository_id && binding.resolved_commit) {
+    mounts.push({ repository_id: binding.repository_id, resolved_commit: binding.resolved_commit, mount_path: '' });
   }
-  return { main: { platform: mainPlatform, repositoryIds }, compare };
+  if (slot === 'incident') mounts.push(...(scope.h5_sources ?? []));
+  if (!mounts.length) return null;
+  const key = JSON.stringify([platform, mounts.map(repo => [repo.repository_id, repo.resolved_commit, repo.mount_path])]);
+  return { platform, mounts, key };
 }
 
-/** 内容级源码取证工具（list_project_files 只看目录不算取证；日志/协查观测不属源码）。 */
-const SOURCE_EVIDENCE_SOURCES = new Set(['mcp:read_project_file', 'mcp:search_project_text']);
+type SourceObservation = {
+  kind?: string;
+  source?: string;
+  source_context?: Partial<SourceSnapshotIdentity> | null;
+  observation_context?: Record<string, unknown>;
+};
 
-/** 已有源码取证观测的平台集合（注册表跨轮累计，多轮续查不误伤）。 */
+/** Resolve by repository and commit. When a shared library is mounted on multiple
+ * clients, a legacy record without routing metadata must not count for all of them. */
+export function sourcePlatforms<T extends string>(entry: SourceObservation, mounts: ReadonlyMap<T, readonly SourceSnapshotIdentity[]>): T[] {
+  const identity = entry.source_context;
+  if (!identity?.repository_id || !identity.resolved_commit || (entry.kind && entry.kind !== 'source')
+    || !['mcp:read_project_file', 'mcp:search_project_text'].includes(entry.source ?? '')) return [];
+  const matches: T[] = [];
+  for (const [platform, repos] of mounts) {
+    if (repos.some(repo => repo.repository_id === identity.repository_id &&
+      repo.resolved_commit === identity.resolved_commit)) matches.push(platform);
+  }
+  const platforms = entry.observation_context?.source_platforms;
+  if (Array.isArray(platforms)) return matches.filter(platform => platforms.includes(platform));
+  return matches.length === 1 ? matches : [];
+}
+
+function clientMounts(scope: SourceScope, router?: SourceRouter) {
+  const mounts = new Map<Platform, SourceMount[]>();
+  for (const platform of ['harmony', 'android', 'ios'] as const) {
+    const route = sourceRouteOf(scope, platform, router);
+    if (!route || route.platform !== platform) continue;
+    const clients = route.mounts.filter(mount => !scope.h5_sources?.includes(mount));
+    if (clients.length) mounts.set(platform, clients);
+  }
+  return mounts;
+}
+
 export function evidencedPlatformsOf(
-  entries: Iterable<{ source?: string; source_context?: { repository_id?: string } | null }>,
-  index: PlatformRepositoryIndex,
+  entries: Iterable<SourceObservation>,
+  scope: SourceScope,
+  emptySearches: ReadonlySet<string> = new Set(),
+  router?: SourceRouter,
 ): Set<Platform> {
   const result = new Set<Platform>();
+  const mounts = clientMounts(scope, router);
   for (const entry of entries) {
-    if (!entry.source || !SOURCE_EVIDENCE_SOURCES.has(entry.source)) continue;
-    const repositoryId = entry.source_context?.repository_id;
-    if (!repositoryId) continue;
-    if (index.main.platform && index.main.repositoryIds.has(repositoryId)) result.add(index.main.platform);
-    for (const [platform, ids] of Object.entries(index.compare)) {
-      if (ids?.has(repositoryId)) result.add(platform as Platform);
+    for (const platform of sourcePlatforms(entry, mounts)) result.add(platform);
+    if (result.size === mounts.size) break;
+  }
+  if (emptySearches.size) {
+    for (const platform of mounts.keys()) {
+      const route = sourceRouteOf(scope, platform, router);
+      if (route && emptySearches.has(route.key)) result.add(platform);
     }
   }
   return result;
 }
 
-/**
- * 本轮源码工具活动平台集合（0 命中兜底：搜索无命中不登记观测，
- * 但真实探索过就该放行——「该端确无此实现」是合法结论，不能制造死循环）。
- * target 归属：平台名→该端；incident/缺省→主绑；compare→本轮真绑的全部对照端。
- */
-export function sourceActivityPlatformsOf(
-  steps: Iterable<{ tool?: string; status?: string; arguments_summary?: string | null }>,
-  mainPlatform: Platform | null,
-  roundBound: ReadonlySet<Platform>,
-): Set<Platform> {
-  const result = new Set<Platform>();
-  const compares = [...roundBound].filter((platform) => platform !== mainPlatform);
-  for (const step of steps) {
-    if (step.status !== 'completed') continue;
-    if (step.tool !== 'read_project_file' && step.tool !== 'search_project_text') continue;
-    const target = step.arguments_summary?.match(/"target"\s*:\s*"([^"]+)"/)?.[1];
-    if (!target || target === 'incident') {
-      if (mainPlatform) result.add(mainPlatform);
-    } else if (target === 'compare') {
-      for (const platform of compares) result.add(platform);
-    } else {
-      const platform = [...mentionedPlatforms(target)][0];
-      if (platform) result.add(platform);
+/** Empty searches are exploration, but never produce an ID to cite. */
+export function platformReferences(
+  entries: Iterable<SourceObservation & { id: string; kind: string }>, scope: SourceScope, router?: SourceRouter,
+): Map<Platform, Set<string>> {
+  const result = new Map<Platform, Set<string>>();
+  const mounts = clientMounts(scope, router);
+  for (const entry of entries) {
+    for (const platform of sourcePlatforms(entry, mounts)) {
+      const ids = result.get(platform) ?? new Set<string>();
+      ids.add(entry.id);
+      result.set(platform, ids);
     }
   }
   return result;

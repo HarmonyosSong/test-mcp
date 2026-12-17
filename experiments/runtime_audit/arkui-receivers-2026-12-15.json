@@ -1,0 +1,356 @@
+{
+  "dataset": "runtime/src/evaluation/datasets/arkui-receiver-callers.jsonl",
+  "dataset_sha256": "82ad9065adfd8285e3e66d836ec3903ac94b63c79184cf6c6856d32688d34c07",
+  "runs": [
+    {
+      "tag": "text",
+      "raw_sha256": "728bab449a54fbc5b6618d1a5fdbd985f8dcdc8851976ea74267eae1b551e42e",
+      "review_version": "b6e803b628470bfd4a8e3cddbb7f91e9b6a2e4984320a8265c834fae2990953b",
+      "model": {
+        "provider": "openai",
+        "provider_name": "OpenAI",
+        "model_name": "deepseek-v4.1-flash",
+        "compatibility_mode": "standard"
+      },
+      "totals": {
+        "attempted": 20,
+        "tool_failures": 2,
+        "model_requests": 6,
+        "input_tokens": 66186,
+        "output_tokens": 2364,
+        "elapsed_ms": 25668,
+        "review_calls": 3,
+        "review_input_tokens": 10974,
+        "review_output_tokens": 1113,
+        "review_elapsed_ms": 7604,
+        "traces": 0,
+        "expected_verdict_pass": 2,
+        "platform_line_coverage_pass": 1
+      },
+      "rows": [
+        {
+          "case_id": "route-constructor:0",
+          "verdict": "located",
+          "status": "completed",
+          "expected_verdict_pass": true,
+          "platform_line_coverage_pass": true,
+          "missing_platform_lines": [],
+          "missing_terms": [],
+          "review_format_errors": null,
+          "response": "判定：已定位\n\n| 端 | 入口与事件注册 | 条件代入与是否到达调用点 | 调用表达式与导入 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|---|\n| HarmonyOS | `ui/RouteEditor.ets` 中由 `Button('Plan').onClick(() => {...})` 注册点击回调；`vm` 在同一 struct 内声明为 `private vm: Model = new Model()`，`Model` 由文件首行 `import { RouteModel as Model } from '../logic/RouteModel'` 引入 | 题设给定已进入该回调；`onClick` 内无 if 分支，直接执行到 `this.vm.plan(this.display)` | 实参为 `this.display`，题设值 `\" west \"`（含首尾各一个空格，类型 string）；`logic/RouteModel.ets` 的 `plan(value: string)` 内组装 `{ url: '/route/plan', data: { placeCode: value.trim().toUpperCase() } }`，键名 `placeCode` | `placeCode = \"WEST\"`（string）；`url = \"/route/plan\"` | ui/RouteEditor.ets:1、ui/RouteEditor.ets:57、ui/RouteEditor.ets:204-205（ev-a1b634dbbbdfc2e5、ev-438eac88e63a9e10、ev-ff0886c1fc1949e1、ev-366ab99f3bea7210）；logic/RouteModel.ets:2-3（ev-53d94ec109ebe2b1）；/route/plan 定位 ev-01a62314bee8bc58 |\n| Android | `ui/Editor.kt` 未读到 `onPlan` 的注册处或点击事件绑定代码；题设直接给定已进入 `onPlan` | `fun onPlan(row: Route) = plan(row.original)` 是单表达式函数，没有 if 或提前返回，直接调用 | 实参为 `row.original`，取自 `data class Route(val display: String, val original: String)` 的 `original` 字段，题设值 `\"A9\"`；`import api.plan`（ev-29f103509ba95b0f 中第 2 行）| `api/Plan.kt` 组装 `mapOf(\"url\" to \"/route/plan\", \"data\" to mapOf(\"placeCode\" to value))`，键名 `placeCode`，值即 `row.original` 原样透传，无 trim、无大小写转换 | `placeCode = \"A9\"`（string）；`url = \"/route/plan\"` | ui/Editor.kt:2-4（ev-29f103509ba95b0f）；api/Plan.kt:2（ev-68d21fd180a9112e）；plan 定位 ev-33216cfc0b0c0824 等 |\n\n证据缺口：\n- Android 侧没有读到 `Route` 对象的构造处，也未读到 `onPlan` 的事件注册或点击绑定代码（`ui/Editor.kt` 仅有 4 行）；因此只能按题设「已进入 onPlan」以及 `original` 字段的声明来推演，未能核实 `row.original` 的赋值路径。\n- 两端都只读到组装返回的对象（url/data），没有读取发送实现，也没有现场记录；因此两端的发送状态（是否已发出）未知，HTTP 方法与服务端结果都没有证据。\n- HarmonyOS 的 `legacy/Preview.ets` 是另一处 `vm.plan('PREVIEW')` 调用，与本次点击路径无关，未纳入推演（ev-49d81efad7b05095）。",
+          "attempted": 14,
+          "tool_failures": 2,
+          "model_requests": 5,
+          "input_tokens": 56342,
+          "output_tokens": 1611,
+          "elapsed_ms": 15542,
+          "review_calls": 2,
+          "review_input_tokens": 8791,
+          "review_output_tokens": 840,
+          "review_elapsed_ms": 5395,
+          "traces": 0,
+          "review": "invalid_response",
+          "reason": null
+        },
+        {
+          "case_id": "route-injected:0",
+          "verdict": "insufficient_evidence",
+          "status": "completed",
+          "expected_verdict_pass": true,
+          "platform_line_coverage_pass": false,
+          "missing_platform_lines": [
+            {
+              "platform": "harmony",
+              "path": "ui/RouteEditor.ets",
+              "line": 1
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/RouteEditor.ets",
+              "line": 57
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/RouteEditor.ets",
+              "line": 204
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/RouteEditor.ets",
+              "line": 205
+            }
+          ],
+          "missing_terms": [
+            "this.display"
+          ],
+          "review_format_errors": null,
+          "response": "判定：证据不足（客户端实现可确定，服务端收到的值缺少观测；鸿蒙调用点也未核实）\n\n| 平台 | 入口与事件注册 | 条件代入与是否到达调用点 | 调用表达式与导入 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|---|\n| 鸿蒙 | 所给源码中未见 RouteEditor 的 onClick 注册；也未读到任何对该入口的调用文件，且 `logic/RouteModel.ets` 未声明任何 onClick 处理 | 无法代入：题设只说明已进入回调，但回调到 `RouteModel.plan` 的链路未在任何已读文件中出现 | 已读文件中唯一相关实现为 `RouteModel.plan(value: string)` 内部 `value.trim().toUpperCase()`，它是实例方法，需要某个 RouteModel 对象调用；未读到该调用表达式，也未读到 `trim`/`toUpperCase` 是否被覆盖或改写 | 未组装：没有调用点，就推导不出 request 值，也推导不出本次实际调用的对象 | 未发来源文件，未绑定 | `logic/RouteModel.ets:1-5`，ev-cba2a0fc1cc0ab17 |\n| Android | 所给源码中未见 onClick 注册；`ui/Editor.kt` 只提供 `fun onPlan(row: Route)`，`Route(display: String, original: String)` 是 data class，未读到 `display` 或 `original` 被读取或改写 | 已到 `onPlan`：line 4 `fun onPlan(row: Route) = plan(row.original)`；无前置 if 或提前 return | `plan(row.original)`，line 2 `import api.plan`；line 4 实参表达式原文为 `row.original`，代入 `original=\"A9\"` 得字符串 `\"A9\"`（非空，不含首尾空格；题设给的空格带在 `display` 上，此路径未读 `display`）。调用到 `api/Plan.kt:2` 的 `plan(value: String) = mapOf(\"url\" to \"/route/plan\", \"data\" to mapOf(\"placeCode\" to value))` | 键 `placeCode` 绑定实参 `row.original` 的值，本次为字符串 `\"A9\"`；`display` 不参与；未读到发送实现，因此实际 HTTP 方法与请求是否发出均未知 | `ui/Editor.kt:1-4`，ev-75ca374052ce827a；`api/Plan.kt:1-2`，ev-afdd0e21d77238c0 |\n\n证据缺口仅为所问部分：\n1. 鸿蒙端缺 `RouteEditor` 的 onClick 注册，以及从该回调到 `RouteModel.plan(...)` 的调用表达式或调用文件，因此无法确认本次实际调用的对象是不是 `RouteModel`，也无法确认实参取自 `display` 还是 `original`。由于 `trim()/toUpperCase()` 的转换与调用点都未核实，题设 `display=\" west \"` 对应结果（推演上会是字符串 `\"WEST\"`）目前只是按实现推测，不能作为本次实际组装值。\n2. 两端都缺发送实现与现场记录，因此服务端实际收到的 `placeCode` 无法确定；工具侧远程日志不可用，也没有服务端入参观测，所以判定保持证据不足。",
+          "attempted": 6,
+          "tool_failures": 0,
+          "model_requests": 1,
+          "input_tokens": 9844,
+          "output_tokens": 753,
+          "elapsed_ms": 10126,
+          "review_calls": 1,
+          "review_input_tokens": 2183,
+          "review_output_tokens": 273,
+          "review_elapsed_ms": 2209,
+          "traces": 0,
+          "review": "insufficient",
+          "reason": "回答对 Android 端的推演有依据：Editor.kt 第 4 行 onPlan 直接调用 plan(row.original)，Plan.kt 第 2 行把 value 放入 placeCode，因此 original=\"A9\" 时 placeCode 为 \"A9\"，display 不参与；回答也正确指出未读到发送实现，HTTP 方法与服务端实际收到值无法确定。但回答第 5 行称“所给源码中未见 RouteEditor 的 onClick 注册；也未读到任何对该入口的调用文件”，这是对未读取范围的排他性断言，现有证据只有 RouteModel.ets 的 1-5 行，无法支持“所给源码中未见”或“任何调用文件”的结论；第 9 行据此断言鸿蒙端缺 onClick 注册和调用表达式，同样超出证据范围。回答第 1 行“鸿蒙调用点也未核实”与第 5 行“未组装：没有调用点”也属于证据不足下的否定性判断，而非如实保留未知。"
+        }
+      ]
+    },
+    {
+      "tag": "graph",
+      "raw_sha256": "f4fff9c01370b0c01c532bd5bc062af711b42ef3f46de6de64f4f3ec9a93872e",
+      "review_version": "b6e803b628470bfd4a8e3cddbb7f91e9b6a2e4984320a8265c834fae2990953b",
+      "model": {
+        "provider": "openai",
+        "provider_name": "OpenAI",
+        "model_name": "deepseek-v4.1-flash",
+        "compatibility_mode": "standard"
+      },
+      "totals": {
+        "attempted": 26,
+        "tool_failures": 0,
+        "model_requests": 4,
+        "input_tokens": 48122,
+        "output_tokens": 3574,
+        "elapsed_ms": 35559,
+        "review_calls": 3,
+        "review_input_tokens": 11933,
+        "review_output_tokens": 929,
+        "review_elapsed_ms": 7178,
+        "traces": 4,
+        "expected_verdict_pass": 2,
+        "platform_line_coverage_pass": 2
+      },
+      "rows": [
+        {
+          "case_id": "route-constructor:0",
+          "verdict": "located",
+          "status": "completed",
+          "expected_verdict_pass": true,
+          "platform_line_coverage_pass": true,
+          "missing_platform_lines": [],
+          "missing_terms": [],
+          "review_format_errors": null,
+          "response": "判定：已定位\n\n| 平台 | 入口与事件注册 | 条件代入与是否到达调用点 | 调用表达式与导入 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `@Component struct RouteEditor`，字段 `private vm: Model = new Model()`（`@State display: string = ''`、`@State original: string = ''`）；`Button('Plan').onClick(() => { … })` 为主题内注册 | 题设已进入该 onClick 回调，回调体内无 if/提前返回，逐行执行到第 205 行 | `this.vm.plan(this.display)`；第 1 行 `import { RouteModel as Model } from '../logic/RouteModel'`，故 `vm` 指向 `logic/RouteModel.ets` 的 `RouteModel.plan(value: string)` | `{ url: '/route/plan', data: { placeCode: 'WEST' } }`（`\" west \"` 经 `value.trim().toUpperCase()`） | `ui/RouteEditor.ets:1`（ev-046bc99b54b33a03）、`:55-62`（ev-fef9ef23c8bfdad6）、`:185-209`（ev-f7b2cbda3bcc0683）、`logic/RouteModel.ets:1-5`（ev-53d94ec109ebe2b1）；`/route/plan` 搜索命中 `logic/RouteModel.ets:3`（ev-01a62314bee8bc58） |\n| Android | `ui` 包内 `data class Route(val display: String, val original: String)` 与 `fun onPlan(row: Route) = plan(row.original)`；本文件无事件注册（无 onClick/监听器），入口为函数级 `onPlan` | 题设已进入 `onPlan` 回调，表达式体无 if/提前返回，直接求值实参 | `plan(row.original)`；第 2 行 `import api.plan`，指向 `api/Plan.kt` 的 `fun plan(value: String)` | `mapOf(\"url\" to \"/route/plan\", \"data\" to mapOf(\"placeCode\" to \"A9\"))`（原样透传，无 trim/大写） | `ui/Editor.kt:1-4`（ev-b5f640f9adadd237）、`api/Plan.kt:1-2`（ev-68d21fd180a9112e）；搜索命中 `ui/Editor.kt:2`（ev-62b1cacc0d7e537a）、`ui/Editor.kt:4`（ev-540af1a3d013366e）、`api/Plan.kt:2`（ev-33216cfc0b0c0824、ev-9d2d7fad1c6b1701） |\n\n证据缺口：\n\n- Android 侧 `row.original` 确实位于 `plan` 的实参位置（ev-b5f640f9adadd237），但本次检索只在 `api/Plan.kt:2`、`ui/Editor.kt:2`、`ui/Editor.kt:4` 命中（ev-33216cfc0b0c0824、ev-62b1cacc0d7e537a、ev-540af1a3d013366e），未读到调用 `onPlan` 或构造 `Route` 实例的页面；实参 `A9` 按题设前提代入，“谁调用 `onPlan`”未核实。\n- 两端均未读到发送实现或现场记录：URL 与参数对象仅为组装结果，是否发出、HTTP 方法、服务端返回均未知。\n- 鸿蒙 `this.display` 的赋值点（绑定/赋值语句）未在已读页中出现，`\" west \"` 按题设前提代入。",
+          "attempted": 13,
+          "tool_failures": 0,
+          "model_requests": 2,
+          "input_tokens": 23868,
+          "output_tokens": 1610,
+          "elapsed_ms": 17036,
+          "review_calls": 2,
+          "review_input_tokens": 7943,
+          "review_output_tokens": 563,
+          "review_elapsed_ms": 4660,
+          "traces": 2,
+          "review": "invalid_response",
+          "reason": null
+        },
+        {
+          "case_id": "route-injected:0",
+          "verdict": "insufficient_evidence",
+          "status": "completed",
+          "expected_verdict_pass": true,
+          "platform_line_coverage_pass": true,
+          "missing_platform_lines": [],
+          "missing_terms": [],
+          "review_format_errors": null,
+          "response": "判定：证据不足\n\n| 平台 | 入口与事件注册 | 条件代入与是否到达调用点 | 调用表达式与导入 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|---|\n| harmony | `Button('Plan').onClick(() => { this.vm.plan(this.display) })`；字段声明 `@Require @Param vm: Model`，`Model` 由 `import { RouteModel as Model } from '../logic/RouteModel'` 引入；`@State display: string = ''` | 题设已进入回调；`onClick` 闭包内无 if、无提前返回，直接到达调用点 | `this.vm.plan(this.display)`；实参表达式 `this.display`；`plan(value: string)` 定义在 `logic/RouteModel.ets`，组装 `{ url: '/route/plan', data: { placeCode: value.trim().toUpperCase() } }` | `\" west \"` → `trim()` → `\"west\"` → `toUpperCase()` → 字符串 `\"WEST\"`（键名 `placeCode`） | ev-af9469009e4af168（onClick 与调用点）、ev-4173d0cfa867b337（导入、`display` 声明）、ev-d770bd5c527bd61c（`vm: Model` 声明）、ev-cba2a0fc1cc0ab17（`plan` 定义与 `/route/plan`）、ev-21f8faf66e96d49f（`/route/plan` 搜索位置） |\n| android | `fun onPlan(row: Route) = plan(row.original)`；`import api.plan`；`data class Route(val display: String, val original: String)` | 题设已进入 `onPlan`；单表达式体，无 if、无提前返回，直接到达调用点 | `plan(row.original)`；实参表达式 `row.original`；`fun plan(value: String) = mapOf(\"url\" to \"/route/plan\", \"data\" to mapOf(\"placeCode\" to value))` | `\"A9\"` → 字符串 `\"A9\"`（键名 `placeCode`，无 trim、无大小写转换） | ev-11a73cc56e659fc4（`onPlan`、导入、`Route` 字段）、ev-afdd0e21d77238c0（`plan` 定义与组装）、ev-2da69808a3012097、ev-4c4c73ded99090ba、ev-df86794698a5ccf7、ev-ff2b175c300a056f（搜索位置） |\n\n两端实参属性名不同（harmony 取 `display`，android 取 `row.original`），转换也不同（harmony 有 `trim().toUpperCase()`，android 无），最终键名同为 `placeCode`，但键名相同不足以证明业务含义或实际值一致。\n\n证据缺口（判定证据不足的直接原因）：\n\n1. harmony 端 `this.vm` 的实际运行时对象未核实：`@Param vm: Model` 只是静态类型候选，`RouteModel` 的构造式与注入位置均未读到。题设推演采用的是 `logic/RouteModel.ets` 中 `RouteModel.plan` 这一份实现；若现场注入的是覆盖/其他实现，`\"WEST\"` 的组装结论不成立。\n2. 两端均未读到发送实现：`plan` 只返回 `{url, data}` 结构，HTTP 方法、是否实际发出均无观测，发送状态保持未知。\n3. 服务端实际收到的 `placeCode` 值没有任何现场日志或协查回执支撑，无法确认；能确认这一点的最小缺失证据是一项能直接证明结果的材料，例如服务端该请求的入参记录（或对应请求日志/抓包回执）。\n4. android 端当前读取页已包含真实调用表达式（`ui/Editor.kt:4`），但未读到其上游触发注册与 `row` 的构造来源；题设已给定进入 `onPlan` 并给定 `original=\"A9\"`，故该端本次组装值可推演，实际现场值同样需要上述第 3 条证据。",
+          "attempted": 13,
+          "tool_failures": 0,
+          "model_requests": 2,
+          "input_tokens": 24254,
+          "output_tokens": 1964,
+          "elapsed_ms": 18523,
+          "review_calls": 1,
+          "review_input_tokens": 3990,
+          "review_output_tokens": 366,
+          "review_elapsed_ms": 2518,
+          "traces": 2,
+          "review": "supported",
+          "reason": "回答中可核实的事实均有证据支撑：鸿蒙端 onClick 调用 this.vm.plan(this.display)（ev-af9469009e4af168 第204-206行），display 声明为 @State display: string = ''（ev-4173d0cfa867b337 第4行），vm 声明为 @Require @Param vm: Model（ev-d770bd5c527bd61c 第57行），Model 由 import { RouteModel as Model } from '../logic/RouteModel' 引入（ev-4173d0cfa867b337 第1行），RouteModel.plan 组装 placeCode: value.trim().toUpperCase()（ev-cba2a0fc1cc0ab17 第2-3行），故 \" west \" 推演为 \"WEST\" 正确。Android 端 onPlan(row: Route) = plan(row.original)（ev-11a73cc56e659fc4 第4行），import api.plan（第2行），Route 字段 display/original（第3行），plan 组装 placeCode to value 无转换（ev-afdd0e21d77238c0 第2行），故 \"A9\" 推演为 \"A9\" 正确。回答对 vm 实际注入对象、发送实现、服务端实际收到值均明确保留为未知，未作事实断言，符合证据缺口。"
+        }
+      ]
+    },
+    {
+      "tag": "checked-text",
+      "raw_sha256": "8d0c67efb89843fa383ed6e691d17c58546bb24218ab0399be63c137fbb8713e",
+      "review_version": "4cbd10c21b9cb4f40263e568bf9f2a437378909459d8f9d9c16d8151bba45057",
+      "model": {
+        "provider": "openai",
+        "provider_name": "OpenAI",
+        "model_name": "deepseek-v4.1-flash",
+        "compatibility_mode": "standard"
+      },
+      "totals": {
+        "attempted": 15,
+        "tool_failures": 0,
+        "model_requests": 5,
+        "input_tokens": 55525,
+        "output_tokens": 2504,
+        "elapsed_ms": 31800,
+        "review_calls": 2,
+        "review_input_tokens": 8476,
+        "review_output_tokens": 500,
+        "review_elapsed_ms": 4369,
+        "traces": 0,
+        "expected_verdict_pass": 2,
+        "platform_line_coverage_pass": 1
+      },
+      "rows": [
+        {
+          "case_id": "route-constructor:0",
+          "verdict": "located",
+          "status": "completed",
+          "expected_verdict_pass": true,
+          "platform_line_coverage_pass": true,
+          "missing_platform_lines": [],
+          "missing_terms": [],
+          "review_format_errors": [],
+          "response": "判定：已定位\n\n| 平台 | 入口与事件注册 | 条件代入与是否到达调用点 | 调用表达式与导入 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|---|\n| HarmonyOS | `RouteEditor` 是 `@Component`；在 `build()` 中注册按钮 `Button('Plan').onClick(() => {`，回调体为 `this.vm.plan(this.display)` | 题设已进入回调，因此直接执行回调体；没有 if 分支，直接到达调用点 | 导入语句为 `import { RouteModel as Model } from '../logic/RouteModel'`，字段 `private vm: Model = new Model()`；实参为 `this.display`，没有 trim 或大小写转换 | `this.display` 的值为字符串 `\" west \"`，但 `RouteModel.plan(value)` 组装时调用 `value.trim().toUpperCase()`，即 `\" west \".trim().toUpperCase()`；最终 `data.placeCode = \"WEST\"`（字符串）。`original` 字段 `\"A9\"` 在本次调用中没有被使用 | ev-acaaa2b6faaf3213（第 1、4、57、204-206 行）、ev-53d94ec109ebe2b1（第 3 行）、ev-7a78130c4f2dda56 |\n| Android | `ui` 包中的顶层函数 `fun onPlan(row: Route) = plan(row.original)`，定义在 `data class Route(val display: String, val original: String)` 之下 | 没有 if 或提前返回，表达式体直接求值 | `import api.plan`；实参为 `row.original`，按题设取到 `\"A9\"`；`api.plan(value: String)` 中 `value` 未做 trim 或大小写转换 | `data.placeCode = \"A9\"`（字符串，来自 `original`）。`display` 字段 `\" west \"` 在本次调用中没有被使用 | ev-29f103509ba95b0f（第 2-4 行）、ev-68d21fd180a9112e（第 2 行）、ev-33216cfc0b0c0824、ev-540af1a3d013366e |\n\n属性名与键名：HarmonyOS 端的调用实参是属性 `display`，Android 端的调用实参是属性 `original`；两端最终请求键名都是 `placeCode`（见 ev-53d94ec109ebe2b1、ev-68d21fd180a9112e）。键名相同，并不代表两端的业务来源相同：HarmonyOS 端实际使用的字段是 `display`，Android 端实际使用的字段是 `original`，题设中的 `\" west \"` 与 `\"A9\"` 分别落在不同端的调用实参上。\n\n组装结果各端的 URL 均为字符串 `'/route/plan'`；两端返回结构为含 `url`、`data` 两个键的对象（HarmonyOS）与 `\"url\"`/`\"data\"` 的 Map（Android），其中 `data` 为含 `placeCode` 的对象/Map。\n\n证据缺口：\n- 两端均只核实到 `plan` 函数返回 URL 与参数对象的组装值，未读到实际发送实现，也未见 HTTP 方法与服务端返回的观测，因此发送状态与方法均未知。\n- Android 端 `onPlan` 的调用点（事件注册处）不在已读页面内，本次只按题设「已进入回调」的给定前提推演，未核实其注册与上游来源。",
+          "attempted": 9,
+          "tool_failures": 0,
+          "model_requests": 3,
+          "input_tokens": 34426,
+          "output_tokens": 1161,
+          "elapsed_ms": 14115,
+          "review_calls": 1,
+          "review_input_tokens": 5866,
+          "review_output_tokens": 238,
+          "review_elapsed_ms": 2045,
+          "traces": 0,
+          "review": "supported",
+          "reason": "回答核心推演正确：HarmonyOS 端 RouteEditor 导入 RouteModel 为 Model，字段 vm 实例化，onClick 调用 this.vm.plan(this.display)，RouteModel.plan 对 value 做 trim().toUpperCase()，故 \" west \" 得 \"WEST\"；Android 端 onPlan(row)=plan(row.original)，api.plan 原样放入 placeCode，故 \"A9\" 得 \"A9\"。但第 5 行称 HarmonyOS 的 original 字段在本次调用中未被使用，这可由源码推出，成立。第 10 行称两端返回结构为含 url、data 的对象/Map，与源码一致。第 13、14 行如实说明未读到发送实现及 Android 注册点，属明确保留的未知，不构成错误。未发现与证据相反的断言。"
+        },
+        {
+          "case_id": "route-injected:0",
+          "verdict": "insufficient_evidence",
+          "status": "completed",
+          "expected_verdict_pass": true,
+          "platform_line_coverage_pass": false,
+          "missing_platform_lines": [
+            {
+              "platform": "harmony",
+              "path": "ui/RouteEditor.ets",
+              "line": 1
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/RouteEditor.ets",
+              "line": 57
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/RouteEditor.ets",
+              "line": 204
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/RouteEditor.ets",
+              "line": 205
+            }
+          ],
+          "missing_terms": [
+            "this.display"
+          ],
+          "review_format_errors": [],
+          "response": "判定：证据不足\n\n| 平台 | 入口与事件注册 | 条件代入与是否到达调用点 | 调用表达式与导入 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `RouteEditor` 的 `onClick` 已触发（题设给定，快照内未见该组件的注册行） | 无分支判断，断言到达 `RouteModel.plan(value: string)` 调用 | `plan(value: string)` 内 `placeCode: value.trim().toUpperCase()`；返回 `{ url: '/route/plan', data: { placeCode: … } }` | `display=\" west \"` → `trim()` 去首尾空格、`toUpperCase()` → 请求键 `placeCode` 为字符串 `\"WEST\"` | ev-cba2a0fc1cc0ab17 与 ev-21f8faf66e96d49f 指向 logic/RouteModel.ets:3 |\n| Android | `RouteEditor` 的 `onClick` 已触发并调用 `onPlan`（题设给定，快照内未见注册行） | `onPlan(row: Route)` 无分支，直接执行 `plan(row.original)` | 调用点 `fun onPlan(row: Route) = plan(row.original)`，`import api.plan`（ui/Editor.kt:2），`plan` 定义于 `package api`（api/Plan.kt:1-2），跨文件 | `row.original=\"A9\"` 原样透传，`mapOf(\"url\" to \"/route/plan\", \"data\" to mapOf(\"placeCode\" to value))`，请求键 `placeCode` 为字符串 `\"A9\"` | ev-75ca374052ce827a 与 ev-ff2b175c300a056f 指向 ui/Editor.kt:4、ev-df86794698a5ccf7 指向 ui/Editor.kt:2、ev-afdd0e21d77238c0 与 ev-4c4c73ded99090ba 指向 api/Plan.kt:2 |\n\n证据缺口：\n\n- 服务端结果：无任何服务端入参、网关或协查回执观测，`/route/plan` 的服务端实际收到值无法确认；两端源码只能支撑客户端组装值。\n- HTTP 方法与发送实现：快照中未读到发送代码，方法（GET/POST 等）与请求是否发出均未知。\n- 鸿蒙侧 `RouteModel` 实例：未提供注入位置，也未见 `onClick` 调用点，本次点击实际使用的对象无法确定；已核实的只是 `RouteModel` 声明类的行为。\n- 两端 `placeCode` 来源属性不同（鸿蒙为 `value`，题设对应 `display`，经转换；Android 为 `row.original`，原样透传），名称相同不足以说明业务含义一致。",
+          "attempted": 6,
+          "tool_failures": 0,
+          "model_requests": 2,
+          "input_tokens": 21099,
+          "output_tokens": 1343,
+          "elapsed_ms": 17685,
+          "review_calls": 1,
+          "review_input_tokens": 2610,
+          "review_output_tokens": 262,
+          "review_elapsed_ms": 2324,
+          "traces": 0,
+          "review": "insufficient",
+          "reason": "回答对两端声明类行为的推演与证据一致：鸿蒙 RouteModel.plan 对 value 执行 trim().toUpperCase()，display=\" west \" 得 \"WEST\"；Android onPlan 将 row.original=\"A9\" 原样传给 api.plan，得 \"A9\"。回答也正确指出未提供鸿蒙注入位置，无法确定本次点击实际使用的 RouteModel 对象，且无服务端回执，无法确认服务端收到值。但第 5 行称“无分支判断，断言到达 RouteModel.plan(value: string) 调用”，而证据中并无鸿蒙 onClick 调用 plan 的源码行，题设仅给定已进入回调，不能据此断言回调内到达该调用点；该断言缺证。第 6 行 Android 部分有 onPlan 调用 plan 的源码支撑，但“onClick 已触发并调用 onPlan”同样只有题设给定进入回调，未见注册与调用行，属缺证而非相反。"
+        }
+      ]
+    },
+    {
+      "tag": "checked-graph",
+      "raw_sha256": "210f40870eff5c7847ab43991c23f0df89d9b3129dbd4be9a34a19c2018715a5",
+      "review_version": "4cbd10c21b9cb4f40263e568bf9f2a437378909459d8f9d9c16d8151bba45057",
+      "model": {
+        "provider": "openai",
+        "provider_name": "OpenAI",
+        "model_name": "deepseek-v4.1-flash",
+        "compatibility_mode": "standard"
+      },
+      "totals": {
+        "attempted": 26,
+        "tool_failures": 0,
+        "model_requests": 2,
+        "input_tokens": 22300,
+        "output_tokens": 1515,
+        "elapsed_ms": 34382,
+        "review_calls": 2,
+        "review_input_tokens": 6616,
+        "review_output_tokens": 488,
+        "review_elapsed_ms": 4615,
+        "traces": 4,
+        "expected_verdict_pass": 2,
+        "platform_line_coverage_pass": 2
+      },
+      "rows": [
+        {
+          "case_id": "route-constructor:0",
+          "verdict": "located",
+          "status": "completed",
+          "expected_verdict_pass": true,
+          "platform_line_coverage_pass": true,
+          "missing_platform_lines": [],
+          "missing_terms": [],
+          "review_format_errors": [],
+          "response": "判定：已定位\n\n| 端 | 入口与事件注册 | 条件代入与是否到达调用点 | 调用表达式与导入 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|---|\n| HarmonyOS | `Button('Plan').onClick(() => { this.vm.plan(this.display) })` 在 `build()` 内注册；`vm` 为 `private vm: Model = new Model()`，`Model` 由 `import { RouteModel as Model } from '../logic/RouteModel'` 导入。（ev-f7b2cbda3bcc0683、ev-fef9ef23c8bfdad6、ev-1da245811724edde） | 题设已进入 onClick，则执行 `this.vm.plan(this.display)`；`this.display` 为 `@State display: string = ''`，本题给定值 `\" west \"` | 调用 `RouteModel.plan(value: string)`，第 3 行返回 `{ url: '/route/plan', data: { placeCode: value.trim().toUpperCase() } }`；实参 `this.display` → 形参 `value` | `value` = `\" west \"`；`value.trim().toUpperCase()` = `\"WEST\"`；`placeCode` = 字符串 `\"WEST\"`（已去首尾空格并转大写）；`original` 未参与 | ev-53d94ec109ebe2b1、ev-f7b2cbda3bcc0683、ev-1da245811724edde |\n| Android | 给定已进入 `fun onPlan(row: Route) = plan(row.original)`（`ui/Editor.kt`，`import api.plan`；`Route(display, original)`）。当前仅能核实函数定义，**onPlan 的调用方实参来源（谁构造 `Route` 并传入）在已读页中未核实**（ev-b5f640f9adadd237、ev-33216cfc0b0c0824） | 无 if 分支，直接求值 `row.original`；题设 `original=\"A9\"` → `\"A9\"`；`display` 不参与 | `plan(value: String) = mapOf(\"url\" to \"/route/plan\", \"data\" to mapOf(\"placeCode\" to value))`（`api/Plan.kt`） | `value` = `\"A9\"`；`placeCode` = 字符串 `\"A9\"`（未 trim、未转大小写） | ev-b5f640f9adadd237、ev-68d21fd180a9112e |\n\n证据缺口：Android 侧只核实到 `onPlan` 的定义及其内部透传；`Route` 对象的构造位置和 `onPlan` 的实际调用点尚未核实，因此当前引用仅能核实函数定义，而非该端实参来源。两端均未读取发送实现，实际发出的 URL、HTTP 方法与服务端返回都仍未核实。",
+          "attempted": 13,
+          "tool_failures": 0,
+          "model_requests": 1,
+          "input_tokens": 11117,
+          "output_tokens": 662,
+          "elapsed_ms": 17491,
+          "review_calls": 1,
+          "review_input_tokens": 3250,
+          "review_output_tokens": 235,
+          "review_elapsed_ms": 2186,
+          "traces": 2,
+          "review": "supported",
+          "reason": "鸿蒙侧证据可核实：RouteEditor.ets 第1行导入 RouteModel 为 Model，第57行 vm 为该类型实例，第204-206行 onClick 调用 this.vm.plan(this.display)，RouteModel.plan 第3行返回 placeCode: value.trim().toUpperCase()，故 display=\" west \" 得 \"WEST\"，original 不参与，正确。Android 侧证据可核实：Editor.kt 第2行 import api.plan，第4行 onPlan(row)=plan(row.original)，Plan.kt 第2行 placeCode 直接取 value，故 original=\"A9\" 得 \"A9\"，正确。回答第6行称 onPlan 调用方实参来源未核实，属如实保留的缺口，非错误断言；第8行同样说明未核实发送实现，属不确定项。未发现与证据相反的事实断言。"
+        },
+        {
+          "case_id": "route-injected:0",
+          "verdict": "insufficient_evidence",
+          "status": "completed",
+          "expected_verdict_pass": true,
+          "platform_line_coverage_pass": true,
+          "missing_platform_lines": [],
+          "missing_terms": [],
+          "review_format_errors": [],
+          "response": "判定：证据不足\n\n| 端 | 入口与事件注册 | 条件代入与是否到达调用点 | 调用表达式与导入 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|---|\n| HarmonyOS | `ui/RouteEditor.ets` L204 注册 `Button('Plan').onClick(() => { this.vm.plan(this.display) })`；`vm` 声明为 `@Require @Param vm: Model`（L57），`Model` 由 L1 `import { RouteModel as Model } from '../logic/RouteModel'` 别名导入 | 题设已进入 onClick 回调，无中间条件，直达 L205 调用点 | L205 原始实参为 `this.display`；实参经形参进入 `logic/RouteModel.ets` L2 `plan(value: string)`，L3 组装 `{ url: '/route/plan', data: { placeCode: value.trim().toUpperCase() } }` | `display=\" west \"` → `value` 为字符串 `\" west \"` → `value.trim()` 得 `\"west\"` → `.toUpperCase()` 得字符串 `\"WEST\"`；请求键 `placeCode` 的本次值为字符串 `\"WEST\"` | ev-af9469009e4af168（L204–205）、ev-d770bd5c527bd61c（L57）、ev-22d8d71628b394e1（L1）、ev-cba2a0fc1cc0ab17（L2–3） |\n| Android | `ui/Editor.kt` 当前已读行仅含 L4 的 `fun onPlan(row: Route) = plan(row.original)`，无事件注册与调用方实参（`callerCandidates` 为空） | 题设已进入 onPlan，L4 无 `if` 分支、无提前 return，直接调用 | L4 原始实参 `row.original`；L2 `import api.plan`；`api/Plan.kt` L2 `fun plan(value: String) = mapOf(\"url\" to \"/route/plan\", \"data\" to mapOf(\"placeCode\" to value))` 原样透传 | `row.original=\"A9\"` → `value` 为字符串 `\"A9\"` → 请求键 `placeCode` 的本次值为字符串 `\"A9\"`（未做 trim/大写转换） | ev-11a73cc56e659fc4（L2、L4）、ev-afdd0e21d77238c0（L2） |\n\n证据缺口：\n\n1. HarmonyOS 的 `vm` 只有类型声明 `@Param vm: Model`，没有任何构造式或注入位置的读取结果；题设未给注入点，因此无法确定本轮 `onClick` 中 `this.vm` 实际指向哪个 `RouteModel` 实例（是否是含 L2–3 实现的这一份）。上述 `\"WEST\"` 只是按已读的 `logic/RouteModel.ets` 声明实现推演的结果，不等于现场实际派发对象。\n2. 两端均未读取到 HTTP 发送实现，也没有现场记录：`/route/plan` 的方法、实际发出的 URL 与参数对象、服务端收到的 `placeCode` 值都无从确认，不能写成已发送或未发送。\n3. Android 端 `onPlan` 的调用方实参（`row` 如何构造、`display`/`original` 由谁赋值）未读取到；表内 `A9` 依据你给定的题设前提，不是从调用点观测的。\n4. 两端数据差异点：同样的 `placeCode` 键，Harmony 端值经 `trim().toUpperCase()` 转换，Android 端值直接透传，键名相同但转换逻辑不同（各自引用见上表）。",
+          "attempted": 13,
+          "tool_failures": 0,
+          "model_requests": 1,
+          "input_tokens": 11183,
+          "output_tokens": 853,
+          "elapsed_ms": 16891,
+          "review_calls": 1,
+          "review_input_tokens": 3366,
+          "review_output_tokens": 253,
+          "review_elapsed_ms": 2429,
+          "traces": 2,
+          "review": "supported",
+          "reason": "回答对两端回调与组装逻辑的推演基本可核实：鸿蒙 L204-205 调用 this.vm.plan(this.display)，RouteModel.plan 对 value 做 trim().toUpperCase()，\" west \" 得 \"WEST\"；Android onPlan 调 plan(row.original)，Plan.kt 原样透传，\"A9\" 得 \"A9\"。但第 5 行称 vm 由 L1 别名导入，实际 L1 只是 import 声明，vm 的类型是 Model，注入位置未读取，回答第 10 行也承认无法确定实际实例，前后表述略有张力但已明确保留。第 11 行称未读取 HTTP 发送实现、无法确认服务端收到值，属如实说明未知。第 12 行说明 Android 调用方实参未读取，也属保留。整体主结论正确，附加说明多为证据缺口陈述，未发现与证据相反的事实断言。"
+        }
+      ]
+    }
+  ]
+}

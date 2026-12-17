@@ -125,6 +125,7 @@ test('badcaseDetailOf：单轮终稿提取 question/verdict/feedback_at 与 comp
   const detail = badcaseDetailOf(conversations, 'conv-c1');
   assert.deepEqual(detail, {
     conversation_id: 'conv-c1',
+    message_id: 'm2',
     question: '安卓招行支付拉不起来',
     verdict: 'failed',
     feedback_at: '2026-12-01T01:00:00Z',
@@ -311,4 +312,90 @@ test('GET /badcases/:id：200 返回题干+链路；未知 id → 404；未接�
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test('按反馈回答提取长问题和本轮工具，排除前后其他轮次', () => {
+  const ask = '问题'.repeat(400);
+  const record = {id:'conv-x',messages:[
+    {id:'q1',role:'user',content:'第一问'},
+    {id:'a1',role:'assistant',status:'completed',steps:[{status:'completed',tool:'other'}]},
+    {id:'q2',role:'user',content:ask},
+    {id:'a2',role:'assistant',status:'completed',investigation:{question_id:'q2'},
+      analysis_feedback:{verdict:'failed',at:'2026-12-14',actual_cause:'复核结论',failure_reason:'scope'},steps:[{status:'completed',tool:'query'}]},
+    {id:'q3',role:'user',content:'未来问题'},
+    {id:'a3',role:'assistant',status:'completed',steps:[{status:'completed',tool:'later'}]},
+  ]};
+  const detail = badcaseDetailOf([record],record.id);
+  assert.equal(detail?.message_id,'a2');
+  assert.equal(detail?.actual_cause,'复核结论');
+  assert.equal(detail?.question,ask);
+  assert.deepEqual(detail?.trace,['query']);
+  const item = extractBadcases([record])[0]!;
+  assert.equal(item.question.length,500);
+  assert.equal(item.failure_reason,'scope');
+  assert.equal(item.has_reviewed_cause,true);
+  assert.doesNotMatch(JSON.stringify(item), /复核结论/);
+});
+
+test('历史反馈按回答就近取问题，时间相同也不串根因，后续观察不进入详情', () => {
+  const feedback = { verdict: 'failed', at: '2026-12-14', actual_cause: '旧原因' };
+  const messages = [
+    { id: 'q1', role: 'user', content: '第一问' },
+    { id: 'a1', role: 'assistant', status: 'completed', analysis_feedback: feedback },
+    { id: 'q2', role: 'user', content: '第二问' },
+    { id: 'a2', role: 'assistant', status: 'completed', steps: [{ status: 'completed', tool: 'read' }] },
+    { id: 'q3', role: 'user', content: '后续问题' },
+    { id: 'a3', role: 'assistant', status: 'completed', steps: [{ status: 'completed', tool: 'later' }] },
+    { id: 'followup', role: 'assistant', status: 'completed', tool_usage: { parent_message_id: 'a2' },
+      analysis_feedback: { ...feedback, actual_cause: '本轮根因' } },
+  ];
+  const record = { id: 'c', messages };
+  assert.deepEqual(badcaseDetailOf([record], 'c'), {
+    conversation_id: 'c', message_id: 'a2', question: '第二问', verdict: 'failed',
+    feedback_at: feedback.at, actual_cause: '本轮根因', trace: ['read'],
+  });
+  assert.equal(badcaseDetailOf([{ ...record, messages: messages.filter(m => m.id !== 'a2') }], 'c'), null);
+});
+
+test('没有消息标识的旧记录最多提取到被反馈的回答', () => {
+  const detail = badcaseDetailOf([{ id: 'c', messages: [
+    { role: 'user', content: '问题' },
+    { role: 'assistant', status: 'completed', analysis_feedback: { verdict: 'failed', at: '2026-12-14' },
+      steps: [null, { status: 'completed', tool: 'read' }] },
+    { role: 'assistant', status: 'completed', steps: [{ status: 'completed', tool: 'later' }] },
+  ] }], 'c');
+  assert.deepEqual(detail?.trace, ['read']);
+  assert.equal(detail?.message_id, undefined);
+});
+
+test('逐轮清单合并父回答与协查，精确取回同时间戳反馈，未知回答不回退', async () => {
+  const feedback = { at: '2026-12-14T00:00:00Z', verdict: 'vague' };
+  const messages = [
+    { id: 'q1', role: 'user', content: '旧问题' },
+    { id: 'a1', role: 'assistant', analysis_feedback: { ...feedback, actual_cause: '旧原因' } },
+    { id: 'q2', role: 'user', content: '新问题' },
+    { id: 'a2', role: 'assistant', analysis_feedback: feedback },
+    { id: 'extra', role: 'assistant', tool_usage: { parent_message_id: 'a2' },
+      analysis_feedback: { ...feedback, verdict: 'failed', actual_cause: '补充原因' } },
+  ];
+  const { routes } = createEvalLabModule({
+    config: { projectRoot: '/nonexistent' } as RuntimeConfig,
+    listConversationData: async () => [{ id: 'conv-c', messages }],
+  });
+  const list = async (suffix: string) => (await (await routes.request('/badcases' + suffix)).json() as {
+    badcases: Array<{ message_id: string; suggested_case_id?: string }>;
+  }).badcases;
+  assert.equal((await list('')).length, 1);
+  const turns = await list('?scope=turn');
+  assert.deepEqual(turns.map(item => item.message_id), ['a2', 'a1']);
+  assert.notEqual(turns[0]?.suggested_case_id, turns[1]?.suggested_case_id);
+  assert.match(turns[1]!.suggested_case_id!, /^badcase-turn-[a-f0-9]{24}$/);
+  for (const [id, cause] of [['a1', '旧原因'], ['a2', '补充原因']]) {
+    const res = await routes.request('/badcases/conv-c?message_id=' + id);
+    assert.equal((await res.json() as { badcase: { actual_cause: string } }).badcase.actual_cause, cause);
+  }
+  assert.equal((await routes.request('/badcases/conv-c?message_id=missing')).status, 404);
+  assert.equal((await routes.request('/badcases/conv-c?message_id=')).status, 404);
+  messages[1]!.analysis_feedback!.at = '2026-12-16T00:00:00Z';
+  assert.equal((await list('?scope=turn'))[0]?.suggested_case_id, turns[1]?.suggested_case_id);
 });

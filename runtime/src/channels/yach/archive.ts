@@ -58,7 +58,9 @@ export function archiveAckText(verdict: ArchiveVerdict): string {
 export function findArchivableMessage(messages: ChatMessage[]): ChatMessage | null {
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index]!;
-    if (message.role === 'assistant' && isFaultFinalAnswer(message.content)) return message;
+    if (message.role !== 'assistant' || message.status !== 'completed') continue;
+    if (message.investigation && message.investigation.validation !== 'accepted') continue;
+    if (isFaultFinalAnswer(message.content)) return message;
   }
   return null;
 }

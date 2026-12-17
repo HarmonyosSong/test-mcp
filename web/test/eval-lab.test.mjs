@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ATTEMPT_CATEGORY_LABEL, attemptCategoryLabel, attemptWhy, caseFormToEvalCase, extractFirstUserQuestion, extractTraceFromAiEntries, extractTraceFromTraceJson, formatElapsed, formatPercent, isSavableFinalMessage, parseFinalVerdict, suggestBadcaseId, suggestCaseId, summarizeAttemptCategories } from '../src/eval-lab/utils.ts';
+import { ATTEMPT_CATEGORY_LABEL, attemptCategoryLabel, attemptWhy, caseFormToEvalCase, extractFirstUserQuestion, extractTraceFromAiEntries, extractTraceFromTraceJson, formatElapsed, formatLocatedReview, formatPercent, isSavableFinalMessage, parseFinalVerdict, suggestBadcaseId, suggestCaseId, summarizeAttemptCategories } from '../src/eval-lab/utils.ts';
 
 /** eval-lab 页面纯函数（Task 4）：表单 → EvalCase 序列化、指标展示格式化。 */
 
@@ -15,6 +15,7 @@ test('caseFormToEvalCase：空可选字段省略、key_facts 按行拆分去空�
     root_cause: 'X 空指针',
     key_facts_text: '事实一\n\n事实二\n',
     trace_text: '',
+    evidence_conflicts_text: '',
     evidence_valid_until: '2099-01-01',
   });
   assert.deepEqual(full, {
@@ -35,6 +36,7 @@ test('caseFormToEvalCase：空可选字段省略、key_facts 按行拆分去空�
     root_cause: '根因',
     key_facts_text: '',
     trace_text: '',
+    evidence_conflicts_text: '',
     evidence_valid_until: '',
   });
   assert.deepEqual(minimal, {
@@ -55,6 +57,7 @@ test('caseFormToEvalCase：只填 platform 不填 version 也只带 platform', (
     root_cause: '根因',
     key_facts_text: '',
     trace_text: '',
+    evidence_conflicts_text: '',
     evidence_valid_until: '',
   });
   assert.deepEqual(result.expected_scope, { platform: 'android' });
@@ -80,14 +83,16 @@ test('caseFormToEvalCase：platforms 逗号/空白分隔进 expected_scope；tra
     root_cause: '根因',
     key_facts_text: '',
     trace_text: 'prepare_source 绑 android\n\nprepare_source 对照绑 ios\n',
+    evidence_conflicts_text: JSON.stringify([{ id: 'versions', description: '版本不一致', observation_a: 'a', observation_b: 'b' }]),
     evidence_valid_until: '',
   });
   assert.deepEqual(result.expected_scope, { platforms: ['harmony', 'android', 'ios'] });
   assert.deepEqual(result.gold.trace, ['prepare_source 绑 android', 'prepare_source 对照绑 ios']);
+  assert.deepEqual(result.gold.evidence_conflicts, [{ id: 'versions', description: '版本不一致', observation_a: 'a', observation_b: 'b' }]);
 
   const noTrace = caseFormToEvalCase({
     id: 'm2', question: 'q', platform: '', version: '', platforms_text: '', verdict: '',
-    root_cause: 'r', key_facts_text: '', trace_text: '', evidence_valid_until: '',
+    root_cause: 'r', key_facts_text: '', trace_text: '', evidence_conflicts_text: '', evidence_valid_until: '',
   });
   assert.equal(noTrace.gold.trace, undefined);
   assert.equal(noTrace.expected_scope, undefined);
@@ -259,6 +264,7 @@ test('attemptWhy：旧服务响应缺归因字段时不崩（返回空详情）'
     judge_error: null,
     judge_reason: null,
     unsupported_claims: [],
+    evidence_conflicts: [],
   });
   const full = {
     ...legacy,
@@ -266,12 +272,14 @@ test('attemptWhy：旧服务响应缺归因字段时不崩（返回空详情）'
     judge_error: 'HTTP 502',
     judge_reason: '方向相反',
     unsupported_claims: [{ claim: '编造约定', why: 'gold 无' }],
+    evidence_conflicts: [{ conflict_id: 'v1', preserved: false, reason: '漏掉一侧' }],
   };
   assert.deepEqual(attemptWhy(full), {
     rule_failures: ['缺 android'],
     judge_error: 'HTTP 502',
     judge_reason: '方向相反',
     unsupported_claims: [{ claim: '编造约定', why: 'gold 无' }],
+    evidence_conflicts: [{ conflict_id: 'v1', preserved: false, reason: '漏掉一侧' }],
   });
 });
 
@@ -459,4 +467,39 @@ test('fetchFixtureSummary：GET log-fixtures；有 fixture 返回摘要，无 fi
 
   const miss = await fetchFixtureSummary('a.yaml', 'case-b');
   assert.equal(miss.fixtures, null);
+});
+
+test('评测题绑定所选答案的原问，空轮次分隔不算有效轨迹', async () => {
+  const { questionForAnswer } = await import('../src/eval-lab/utils.ts');
+  const msgs = ['Q1','A1','Q2','A2'].map(id => ({ id, content: id, role: id.startsWith('Q') ? 'user' : 'assistant' }));
+  assert.equal(questionForAnswer(msgs, 'A2'), 'Q2');
+  assert.equal(questionForAnswer(msgs, 'A1', 'Q1'), 'Q1');
+  assert.equal(questionForAnswer(msgs, 'A1', 'Q2'), '');
+  assert.throws(() => extractTraceFromAiEntries([{detail:{steps:[]}},{detail:{steps:[]}}]), /没有成功/);
+});
+
+test('已定位复核区分未评估和零风险标记，兼容旧报告', () => {
+  assert.equal(formatLocatedReview(undefined), '');
+  assert.equal(formatLocatedReview({ total: 0, assessed: 0, flagged: 0, rate: null }), '');
+  assert.equal(formatLocatedReview({ total: 3, assessed: 0, flagged: 0, rate: null }), '已定位待复核 暂无有效样本 · 有效判分 0/3');
+  assert.equal(formatLocatedReview({ total: 3, assessed: 2, flagged: 0, rate: 0 }), '已定位待复核 0/2（0%） · 有效判分 2/3');
+  assert.equal(formatLocatedReview({ total: 5, assessed: 3, flagged: 1, rate: 1/3 }), '已定位待复核 1/3（33.3%） · 有效判分 3/5');
+});
+
+test('冲突标注误填对象时阻止提交，避免静默清空原标注', () => {
+  const form = { id: 'case', question: 'q', platform: '', version: '', platforms_text: '', verdict: '',
+    root_cause: 'r', key_facts_text: '', trace_text: '', evidence_valid_until: '' };
+  const conflict = { id: 'version', description: '版本不同', observation_a: 'A', observation_b: 'B' };
+  for (const invalid of ['{}', 'null', 'false', JSON.stringify(conflict)]) {
+    assert.throws(() => caseFormToEvalCase({ ...form, evidence_conflicts_text: invalid }), /JSON 数组/);
+  }
+  assert.deepEqual(caseFormToEvalCase({ ...form, evidence_conflicts_text: JSON.stringify([conflict]) }).gold.evidence_conflicts, [conflict]);
+});
+
+test('草稿只采用会话、回答和时间均匹配的反馈', async () => {
+  const { matchesDraftSource } = await import('../src/eval-lab/utils.ts');
+  const source = { conversation_id: 'c', message_id: 'a', feedback_at: 'now' };
+  assert.equal(matchesDraftSource(source, { ...source, actual_cause: '原因' }), true);
+  for (const key of Object.keys(source)) assert.equal(matchesDraftSource(source, { ...source, [key]: 'other' }), false);
+  assert.equal(matchesDraftSource(source, { ...source, message_id: undefined }), false);
 });

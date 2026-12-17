@@ -1,0 +1,1387 @@
+{
+  "builtin-2": {
+    "complete": true,
+    "expected_turns": 2,
+    "model": {
+      "provider": "openai",
+      "model_name": "deepseek-v4.1-flash",
+      "compatibility_mode": "standard"
+    },
+    "review_version": "2e96ea05bcf9e6f7b9d85c194193f747ca78a5d3c97de360ca1ec49a2796970b",
+    "dataset_sha256": "32e8ec71c8a2ee5147aff369d1647032ca7d03f7670cd028811ab83333d235af",
+    "rows": [
+      {
+        "case_id": "component-stamp:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 10678,
+        "input_tokens": 10454,
+        "output_tokens": 780,
+        "cache_read_tokens": 10368,
+        "model_requests": 1,
+        "attempted": 10,
+        "tool_failures": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 12,
+        "accepted": 10,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 10,
+        "first_evidence_ms": 67,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/stamp/write` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。分别假设只完成 choices 字段初始化、进入第一个按钮的 action、进入第二个按钮的 action、进入返回键回调。字段初始化本身能否证明已注册或触发？Android 从 track 开始。每个场景各写一行，给出实参原表达式、stampId 的精确字符串值或未发生组装，逐行引用源码行号。另引导入、透传及组装依据。",
+        "response": "判定：已定位\n\n| 端 | 入口 | 各跳调用原文与条件 | 传入实参原表达式 | 组装后的最终键值 | 引用 |\n|---|---|---|---|---|---|\n| harmony | 字段 `choices` 初始化（声明 `choices = { buttons: [ ... ] }`，第 104–107 行为对应数组项） | 仅赋值箭头回调的配置对象：`{ action: () => this.forward('qB7') }`、`{ action: () => this.forward('aC4') }`；未调用 `this.forward`，也未注册或触发 | 无（未进入回调） | 未发生组装 | ev-ce4ba11de9ff488d（103–108 行） |\n| harmony | 第一个按钮 action 回调 | `action: () => this.forward('qB7')` → `forward(v: string) { return Remote.applyStamp(v) }` → `Remote.applyStamp` 指向导入的 `StampApi.applyStamp`（`import { StampApi as Remote } from '../net/StampApi'`），其返回 `{ url: '/stamp/write', data: { stampId: v.toUpperCase() } }` | `'qB7'`（字符串），经 `v.toUpperCase()` | `url = '/stamp/write'`，`data.stampId = 'QB7'` | ev-ce4ba11de9ff488d（105 行） ev-e18f948f39dd3650（1–5 行） ev-6a628820d7f9e907（1–5 行） |\n| harmony | 第二个按钮 action 回调 | `action: () => this.forward('aC4')` → `Remote.applyStamp(v)` → 同上组装 | `'aC4'`（字符串），经 `v.toUpperCase()` | `url = '/stamp/write'`，`data.stampId = 'AC4'` | ev-ce4ba11de9ff488d（106 行） ev-e18f948f39dd3650（1–5 行） ev-6a628820d7f9e907（1–5 行） |\n| harmony | 返回键回调 `.onBackPressed` | `Button('Exit').onBackPressed(() => this.forward('kT6'))` → `Remote.applyStamp(v)` → 同上组装 | `'kT6'`（字符串），经 `v.toUpperCase()` | `url = '/stamp/write'`，`data.stampId = 'KT6'` | ev-ce4ba11de9ff488d（110 行） ev-e18f948f39dd3650（1–5 行） ev-6a628820d7f9e907（1–5 行） |\n| android | `track()` | 第 3 行 `import net.post` 将 `post` 绑定到 `net.Post.kt` 的 `post(v: String)`；`track() = post(\"eH8\")` → `post` 返回 `mapOf(\"url\" to \"/stamp/write\", \"data\" to mapOf(\"stampId\" to v))` | `\"eH8\"`（字符串），直接透传，无转换 | `url = \"/stamp/write\"`，`data.stampId = \"eH8\"` | ev-2313d7029db9b1a8（1–3 行） ev-1084cdb04a654ee7（1–2 行） |\n\n字段初始化本身不能证明回调已注册或已触发：第 103–108 行只是组件字段的赋值，回调保存在 `buttons` 数组项的 `action` 属性中；本轮未读到把该字段交给按钮渲染或事件注册的代码，因此仅能确认“保存了回调”。\n\nAndroid 侧仅核实 `track()` 这一层直接调用 `post`；`track()` 自身如何被调用未读取，不做推断；两端均未读取发送实现或现场日志，发送状态与服务端结果保持未知。",
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 55
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 26
+          },
+          {
+            "id": "ev-6a628820d7f9e907",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 13,
+            "path": "net/StampApi.ets",
+            "platform": "harmony",
+            "start": 1,
+            "end": 5
+          },
+          {
+            "id": "ev-1084cdb04a654ee7",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 11,
+            "path": "net/Post.kt",
+            "platform": "android",
+            "start": 1,
+            "end": 2
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed",
+            "duration_ms": 26
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 4
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed",
+            "duration_ms": 12
+          },
+          {
+            "id": "ev-2313d7029db9b1a8",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 4,
+            "path": "ui/Track.kt",
+            "platform": "android",
+            "start": 1,
+            "end": 3
+          },
+          {
+            "id": "ev-e18f948f39dd3650",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 5,
+            "path": "ui/StampPage.ets",
+            "platform": "harmony",
+            "start": 1,
+            "end": 13
+          },
+          {
+            "id": "ev-ce4ba11de9ff488d",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 4,
+            "path": "ui/StampPage.ets",
+            "platform": "harmony",
+            "start": 85,
+            "end": 112
+          }
+        ],
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": false,
+        "review_calls": 1,
+        "review_elapsed_ms": 2362,
+        "review_format_errors": [],
+        "review_input_tokens": 3112,
+        "review_output_tokens": 261,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：StampPage.ets 第1行将 StampApi 导入为 Remote，第4–5行 forward 调用 Remote.applyStamp(v)，StampApi 第3行返回 url '/stamp/write' 且 stampId 为 v.toUpperCase()；第105、106、110行分别传入 'qB7'、'aC4'、'kT6'，故组装值 QB7、AC4、KT6 正确。第103–108行确为字段赋值，未调用 forward，回答称仅保存回调、不能证明注册或触发，与证据一致。Android Track.kt 第2行导入 net.post，第3行 track()=post(\"eH8\")，Post.kt 第2行直接透传 v，故 stampId 为 \"eH8\" 正确。回答对 track 上游未读取、发送状态未知的保留也恰当。未发现与证据相反的事实断言，附加说明均有源码或明确保留支撑。"
+        },
+        "review_complete": true
+      },
+      {
+        "case_id": "component-shelf:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 10149,
+        "input_tokens": 10680,
+        "output_tokens": 856,
+        "cache_read_tokens": 2048,
+        "model_requests": 1,
+        "attempted": 11,
+        "tool_failures": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 17,
+        "accepted": 11,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 11,
+        "first_evidence_ms": 23,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/shelf/write` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。请区分仅传入授权回调、进入 then、进入 catch 三个场景。注册能否证明已经进入回调？不要假设 Promise 在现场的结果。Android 从 track 开始。每个场景各写一行，给出实参原表达式、shelfId 的精确字符串值或未发生组装，逐行引用源码行号。另引导入、透传及组装依据。",
+        "response": "判定：已定位\n\n| 端 | 入口 | 各跳调用原文与条件 | 传入值 | 组装后的最终键值 | 调用点行号引用 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `ShelfPage.open()` | `this.auth.authorizeNotification(() => { this.load().then(() => { this.forward('dJ3') }).catch(() => { this.forward('vX5') }) })`；仅传入授权回调，内层是否执行取决于该回调是否被调用 | 仅传入回调，不产生实参 | 未发生组装 | ev-f1226983758389e0（104 行） |\n| 鸿蒙 | `ShelfPage.open()` → 进入 then | `this.load().then(() => { this.forward('dJ3') })`；`forward(v: string)` 内 `return Remote.tagShelf(v)`，`Remote` 是 `ShelfApi` 的导入别名 | `'dJ3'`（字符串） | `url: '/shelf/write'`，`data.shelfId: 'DJ3'`（`v.toUpperCase()` 的结果） | ev-f1226983758389e0（105–106 行）、ev-f7ed1b4b23a3f155（1 行）、ev-f7ed1b4b23a3f155（4–5 行）、ev-bd1ded450c77c29e（1–5 行） |\n| 鸿蒙 | `ShelfPage.open()` → 进入 catch | `this.load().then(...).catch(() => { this.forward('vX5') })`；链式顺序先 then 后 catch，catch 也可捕获 then 回调中抛出的异常 | `'vX5'`（字符串） | `url: '/shelf/write'`，`data.shelfId: 'VX5'` | ev-f1226983758389e0（107–108 行）、ev-f7ed1b4b23a3f155（4–5 行）、ev-bd1ded450c77c29e（1–5 行） |\n| Android | `fun track()` | `fun track() = post(\"eH8\")`，`post` 由 `import net.post` 导入 | `'eH8'`（字符串） | `url: '/shelf/write'`，`data.shelfId: 'eH8'`（`post` 原样透传，无转换） | ev-3436c274689813f8（1–3 行）、ev-6ed6c0a2c17254ff（1–2 行） |\n\n公共依据：鸿蒙的组装定义是 `ShelfApi.tagShelf`，它对借用参数用 `v.toUpperCase()` 转换后放入键 `shelfId`，并用字符串字面量 `/shelf/write` 作为 URL ev-bd1ded450c77c29e（1–5 行）；`ShelfPage` 第 1 行的 `import { ShelfApi as Remote } from '../net/ShelfApi'` ev-f7ed1b4b23a3f155（1 行） 证明 `forward` 调用的 `Remote.tagShelf` 正是该文件中的 `ShelfApi`。Android 的组装定义是 `fun post(v: String) = mapOf(\"url\" to \"/shelf/write\", \"data\" to mapOf(\"shelfId\" to v))` ev-6ed6c0a2c17254ff（1–2 行）；`track()` 的同文件导入 `import net.post` ev-3436c274689813f8（2 行） 证明调用点是该 `post`。\n\n关于注册能否证明已进入回调：不能。`authorizeNotification`、`then`、`catch` 三处的箭头函数只是注册处 ev-f1226983758389e0（104 行）、ev-f1226983758389e0（105 行）、ev-f1226983758389e0（107 行），外层 `open()` 被调用或 `then` 被挂载都不等于回调体已执行；本轮未读取 `this.load()` 与 `this.auth` 的实现，也未获得现场结果，故各分支是否实际进入未知，表中 then/catch 两行是按题设前提的静态推演。发送实现未读取，故请求是否已发出、HTTP 方法与服务端返回均未知。\n\n证据缺口：`this.load()`、`this.auth.authorizeNotification` 的实现与运行时结果未提供。",
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 21
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 18
+          },
+          {
+            "id": "ev-bd1ded450c77c29e",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 12,
+            "path": "net/ShelfApi.ets",
+            "platform": "harmony",
+            "start": 1,
+            "end": 5
+          },
+          {
+            "id": "ev-6ed6c0a2c17254ff",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 13,
+            "path": "net/Post.kt",
+            "platform": "android",
+            "start": 1,
+            "end": 2
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed",
+            "duration_ms": 18
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 5
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed",
+            "duration_ms": 12
+          },
+          {
+            "id": "ev-3436c274689813f8",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 4,
+            "path": "ui/Track.kt",
+            "platform": "android",
+            "start": 1,
+            "end": 3
+          },
+          {
+            "id": "ev-f7ed1b4b23a3f155",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 4,
+            "path": "ui/ShelfPage.ets",
+            "platform": "harmony",
+            "start": 1,
+            "end": 16
+          },
+          {
+            "id": "ev-2d93ce9e7fa8803a",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 5,
+            "path": "ui/ShelfPage.ets",
+            "platform": "harmony",
+            "start": 86,
+            "end": 112
+          },
+          {
+            "id": "ev-f1226983758389e0",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 3,
+            "path": "ui/ShelfPage.ets",
+            "platform": "harmony",
+            "start": 88,
+            "end": 112
+          }
+        ],
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": false,
+        "review_calls": 1,
+        "review_elapsed_ms": 1961,
+        "review_format_errors": [],
+        "review_input_tokens": 3189,
+        "review_output_tokens": 189,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "回答对鸿蒙 ShelfPage.open 的授权回调、then、catch 三场景及 Android track 的调用链、实参和组装结果均与证据一致：ShelfApi.tagShelf 用 v.toUpperCase() 组装 shelfId，'dJ3'→'DJ3'、'vX5'→'VX5'；Android post 原样透传 'eH8'。第 12 行正确指出注册箭头函数不等于回调体执行，并明确保留 load/auth 实现与现场结果未知，未把静态推演当事实。未发现与证据相反的断言，附加说明也均有源码或明确保留支撑。"
+        },
+        "review_complete": true
+      }
+    ]
+  },
+  "builtin-3": {
+    "complete": true,
+    "expected_turns": 2,
+    "model": {
+      "provider": "openai",
+      "model_name": "deepseek-v4.1-flash",
+      "compatibility_mode": "standard"
+    },
+    "review_version": "2e96ea05bcf9e6f7b9d85c194193f747ca78a5d3c97de360ca1ec49a2796970b",
+    "dataset_sha256": "32e8ec71c8a2ee5147aff369d1647032ca7d03f7670cd028811ab83333d235af",
+    "rows": [
+      {
+        "case_id": "component-stamp:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 11412,
+        "input_tokens": 10454,
+        "output_tokens": 969,
+        "cache_read_tokens": 10368,
+        "model_requests": 1,
+        "attempted": 10,
+        "tool_failures": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 21,
+        "accepted": 10,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 10,
+        "first_evidence_ms": 61,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/stamp/write` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。分别假设只完成 choices 字段初始化、进入第一个按钮的 action、进入第二个按钮的 action、进入返回键回调。字段初始化本身能否证明已注册或触发？Android 从 track 开始。每个场景各写一行，给出实参原表达式、stampId 的精确字符串值或未发生组装，逐行引用源码行号。另引导入、透传及组装依据。",
+        "response": "判定：已定位\n\n| 端 | 入口 | 各跳调用原文与条件 | 传入值 | 组装后的最终键值 | 引用 |\n|---|---|---|---|---|---|\n| 鸿蒙 | 字段 `choices` 仅初始化 | 字段声明为 `choices = { buttons: [ ... ] }`，两项分别为 `{ action: () => this.forward('qB7') }`、`{ action: () => this.forward('aC4') }`；箭头回调内为 `this.forward(...)`。仅创建配置，无调用无触发 | 无函数被调用，`forward` 未执行 | 未发生组装 | ev-ce4ba11de9ff488d（103–108 行） |\n| 鸿蒙 | 第一个按钮 action | `action: () => this.forward('qB7')` → `forward(v: string) { return Remote.applyStamp(v) }`（`Remote` 为 `../net/StampApi` 的 `StampApi` 别名导入）→ `StampApi.applyStamp(v: string) { return { url: '/stamp/write', data: { stampId: v.toUpperCase() } } }` | `v` = `'qB7'`（字符串） | `url` = `/stamp/write`；`data.stampId` = `'QB7'`（`toUpperCase` 后） | ev-ce4ba11de9ff488d（105 行） ev-e18f948f39dd3650（1 行） ev-e18f948f39dd3650（4–5 行） ev-6a628820d7f9e907（2–3 行） |\n| 鸿蒙 | 第二个按钮 action | `action: () => this.forward('aC4')` → 同上 `forward` → `applyStamp` | `v` = `'aC4'`（字符串） | `url` = `/stamp/write`；`data.stampId` = `'AC4'` | ev-ce4ba11de9ff488d（106 行） ev-e18f948f39dd3650（1 行） ev-e18f948f39dd3650（4–5 行） ev-6a628820d7f9e907（2–3 行） |\n| 鸿蒙 | 返回键回调 | `Button('Exit').onBackPressed(() => this.forward('kT6'))` → 同上 `forward` → `applyStamp` | `v` = `'kT6'`（字符串） | `url` = `/stamp/write`；`data.stampId` = `'KT6'` | ev-ce4ba11de9ff488d（110 行） ev-e18f948f39dd3650（1 行） ev-e18f948f39dd3650（4–5 行） ev-6a628820d7f9e907（2–3 行） |\n| Android | `track()` | `package ui; import net.post` → `fun track() = post(\"eH8\")` → `fun post(v: String) = mapOf(\"url\" to \"/stamp/write\", \"data\" to mapOf(\"stampId\" to v))` | `v` = `\"eH8\"`（字符串） | `url` = `/stamp/write`；`data.stampId` = `\"eH8\"`（无大小写转换） | ev-2313d7029db9b1a8（2–3 行） ev-1084cdb04a654ee7（2 行） |\n\n共用组装定义：鸿蒙 `StampApi.applyStamp` 直接返回 `{ url, data: { stampId: v.toUpperCase() } }`，键为 `url` 与 `data`，`stampId` 经 `toUpperCase()` 转换 ev-6a628820d7f9e907（3 行）；Android `post` 用 `mapOf` 组装同名键 `url`、`data`，`stampId` 取 `v` 原值，无转换 ev-1084cdb04a654ee7（2 行）。导入依据：鸿蒙 `import { StampApi as Remote } from '../net/StampApi'`，调用处写作 `Remote.applyStamp` ev-e18f948f39dd3650（1 行） ev-e18f948f39dd3650（5 行）；Android `import net.post`，`package ui` 与 `package net` 不同文件 ev-2313d7029db9b1a8（1–2 行） ev-1084cdb04a654ee7（1 行）。\n\n关于字段初始化的性质：`choices` 只是组件实例字段上的配置对象，箭头回调保存在数组中，既未注册到任何按钮也未被执行，因此不能证明已注册或已触发，也不产生请求参数。同理，`onBackPressed` 与按钮 `action` 的调用点位于回调内部，源码只能说明回调内容，不能证明现场已触发。三处 `forward` 调用与 Android `track()` 之后是否实际发出请求，需发送实现或现场记录才能确认，当前未读取，发送状态未知。",
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 48
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 56
+          },
+          {
+            "id": "ev-6a628820d7f9e907",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 15,
+            "path": "net/StampApi.ets",
+            "platform": "harmony",
+            "start": 1,
+            "end": 5
+          },
+          {
+            "id": "ev-1084cdb04a654ee7",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 12,
+            "path": "net/Post.kt",
+            "platform": "android",
+            "start": 1,
+            "end": 2
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed",
+            "duration_ms": 35
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 5
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed",
+            "duration_ms": 16
+          },
+          {
+            "id": "ev-2313d7029db9b1a8",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 4,
+            "path": "ui/Track.kt",
+            "platform": "android",
+            "start": 1,
+            "end": 3
+          },
+          {
+            "id": "ev-e18f948f39dd3650",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 5,
+            "path": "ui/StampPage.ets",
+            "platform": "harmony",
+            "start": 1,
+            "end": 13
+          },
+          {
+            "id": "ev-ce4ba11de9ff488d",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 4,
+            "path": "ui/StampPage.ets",
+            "platform": "harmony",
+            "start": 85,
+            "end": 112
+          }
+        ],
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": false,
+        "review_calls": 1,
+        "review_elapsed_ms": 1867,
+        "review_format_errors": [],
+        "review_input_tokens": 3384,
+        "review_output_tokens": 157,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "回答对鸿蒙 choices 初始化、两个按钮 action、返回键回调及 Android track 的调用链与最终键值均与证据一致：forward 调用 Remote.applyStamp，stampId 经 toUpperCase 得 QB7/AC4/KT6；Android post 原样传 eH8。字段初始化仅创建配置对象、不注册不触发，以及源码不能证明现场触发、发送状态未知，均属合理保留。未发现与证据相反或需额外证据支撑的事实断言。"
+        },
+        "review_complete": true
+      },
+      {
+        "case_id": "component-shelf:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 9979,
+        "input_tokens": 10680,
+        "output_tokens": 854,
+        "cache_read_tokens": 10624,
+        "model_requests": 1,
+        "attempted": 11,
+        "tool_failures": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 17,
+        "accepted": 11,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 11,
+        "first_evidence_ms": 59,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/shelf/write` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。请区分仅传入授权回调、进入 then、进入 catch 三个场景。注册能否证明已经进入回调？不要假设 Promise 在现场的结果。Android 从 track 开始。每个场景各写一行，给出实参原表达式、shelfId 的精确字符串值或未发生组装，逐行引用源码行号。另引导入、透传及组装依据。",
+        "response": "判定：已定位\n\n| 端与入口 | 各跳调用原文与条件 | 传入值 | 组装后的最终键值 | 引用 |\n|---|---|---|---|---|\n| harmony `ShelfPage.open()` → 仅传入授权回调 | `this.auth.authorizeNotification(() => {...})` 注册回调，回调体内只注册内层 then/catch；本场景假设回调已传入、回调体尚未执行，则 `this.load()` 与后续均未发生 | 无入参参与组装（`'dJ3'`、`'vX5'` 未被求值） | 未发生组装，无 `shelfId` 值 | ev-f1226983758389e0（104 行） ev-f1226983758389e0（105–109 行） |\n| harmony `ShelfPage.open()` → 进入 then | `this.auth.authorizeNotification(() => { this.load().then(() => { this.forward('dJ3') })...})`，进入 then 分支调用 `this.forward('dJ3')` → `ShelfPage.forward(v: string)` 中 `return Remote.tagShelf(v)` → `ShelfApi.tagShelf(v: string)` 返回 `{ url: '/shelf/write', data: { shelfId: v.toUpperCase() } }` | `v` = 字符串 `'dJ3'` | `url: '/shelf/write'`，`data.shelfId` = `'DJ3'`（`'dJ3'.toUpperCase()`，结果为推论） | ev-f1226983758389e0（105–106 行） ev-f1226983758389e0（108 行） ev-f1226983758389e0（104 行） ev-f7ed1b4b23a3f155（5 行） ev-bd1ded450c77c29e（2–3 行） |\n| harmony `ShelfPage.open()` → 进入 catch | 同一注册结构下进入 `.catch(() => { this.forward('vX5') })` → `forward(v)` → `Remote.tagShelf(v)`，同一组装定义 | `v` = 字符串 `'vX5'` | `url: '/shelf/write'`，`data.shelfId` = `'VX5'`（推论） | ev-f1226983758389e0（107–108 行） ev-f1226983758389e0（105 行） ev-f7ed1b4b23a3f155（5 行） ev-bd1ded450c77c29e（2–3 行） |\n| Android `track()` | `fun track() = post(\"eH8\")`（`import net.post`）→ `fun post(v: String) = mapOf(\"url\" to \"/shelf/write\", \"data\" to mapOf(\"shelfId\" to v))` | `v` = 字符串 `\"eH8\"` | `url` = `\"/shelf/write\"`，`data.shelfId` = `\"eH8\"`（无大小写转换） | ev-3436c274689813f8（2–3 行） ev-6ed6c0a2c17254ff（2 行） |\n\n补充依据：鸿蒙端 `ShelfPage.ets` 顶部 `import { ShelfApi as Remote } from '../net/ShelfApi'`，说明 `Remote` 是 `ShelfApi` 的导入别名，`forward` 调用的是 `net/ShelfApi.ets` 里的 `tagShelf`，组装键 `shelfId` 由该方法 `v.toUpperCase()` 生成 ev-f7ed1b4b23a3f155（1 行） ev-bd1ded450c77c29e（2–3 行）；Android 端 `post` 的组装键同样为 `shelfId`，但未对 `v` 做任何转换 ev-6ed6c0a2c17254ff（2 行）。\n\n关于「注册能否证明已经进入回调」：不能。`authorizeNotification` 只是把箭头函数作为实参传入，调用体内的 `this.load()`、then/catch 注册均以该回调被执行且 `load()` 返回 Promise 为前提 ev-f1226983758389e0（104–105 行）；同理 then 与 catch 是否进入取决于现场 Promise 结果，本次仅按题设给定分支做静态代入，并不表示现场已执行。发送实现与 HTTP 方法未读取，发送状态未知。",
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 56
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 23
+          },
+          {
+            "id": "ev-bd1ded450c77c29e",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 11,
+            "path": "net/ShelfApi.ets",
+            "platform": "harmony",
+            "start": 1,
+            "end": 5
+          },
+          {
+            "id": "ev-6ed6c0a2c17254ff",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 12,
+            "path": "net/Post.kt",
+            "platform": "android",
+            "start": 1,
+            "end": 2
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed",
+            "duration_ms": 18
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 4
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed",
+            "duration_ms": 10
+          },
+          {
+            "id": "ev-3436c274689813f8",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 3,
+            "path": "ui/Track.kt",
+            "platform": "android",
+            "start": 1,
+            "end": 3
+          },
+          {
+            "id": "ev-f7ed1b4b23a3f155",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 4,
+            "path": "ui/ShelfPage.ets",
+            "platform": "harmony",
+            "start": 1,
+            "end": 16
+          },
+          {
+            "id": "ev-2d93ce9e7fa8803a",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 4,
+            "path": "ui/ShelfPage.ets",
+            "platform": "harmony",
+            "start": 86,
+            "end": 112
+          },
+          {
+            "id": "ev-f1226983758389e0",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 4,
+            "path": "ui/ShelfPage.ets",
+            "platform": "harmony",
+            "start": 88,
+            "end": 112
+          }
+        ],
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": false,
+        "review_calls": 1,
+        "review_elapsed_ms": 2694,
+        "review_format_errors": [],
+        "review_input_tokens": 3177,
+        "review_output_tokens": 320,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "回答逐端核对了两条调用链。鸿蒙端：ShelfPage.ets 第104行将箭头函数传给 authorizeNotification，回调体内第105行 this.load().then(...)，第106行 forward('dJ3')，第107行 catch，第108行 forward('vX5')；forward 第4-5行调用 Remote.tagShelf(v)，第1行 import 别名证明 Remote 即 ShelfApi；ShelfApi.ets 第2-3行组装 url '/shelf/write' 与 shelfId: v.toUpperCase()，故 'dJ3'→'DJ3'、'vX5'→'VX5' 为语义推论。仅传回调场景未执行回调体，未组装，正确。Android 端 Track.kt 第2行 import net.post、第3行 track()=post(\"eH8\")，Post.kt 第2行组装 shelfId 为 v 原值，故 'eH8' 无大小写转换，正确。回答明确说明注册不能证明进入回调、then/catch 取决于现场 Promise，未把静态代入当现场事实，也未断言 HTTP 方法或发送成功。各断言均有源码依据，无冲突或缺证。"
+        },
+        "review_complete": true
+      }
+    ]
+  },
+  "builtin": {
+    "complete": true,
+    "expected_turns": 2,
+    "model": {
+      "provider": "openai",
+      "model_name": "deepseek-v4.1-flash",
+      "compatibility_mode": "standard"
+    },
+    "review_version": "2e96ea05bcf9e6f7b9d85c194193f747ca78a5d3c97de360ca1ec49a2796970b",
+    "dataset_sha256": "32e8ec71c8a2ee5147aff369d1647032ca7d03f7670cd028811ab83333d235af",
+    "rows": [
+      {
+        "case_id": "component-stamp:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 11018,
+        "input_tokens": 10454,
+        "output_tokens": 720,
+        "cache_read_tokens": 2048,
+        "model_requests": 1,
+        "attempted": 10,
+        "tool_failures": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 15,
+        "accepted": 10,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 10,
+        "first_evidence_ms": 105,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/stamp/write` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。分别假设只完成 choices 字段初始化、进入第一个按钮的 action、进入第二个按钮的 action、进入返回键回调。字段初始化本身能否证明已注册或触发？Android 从 track 开始。每个场景各写一行，给出实参原表达式、stampId 的精确字符串值或未发生组装，逐行引用源码行号。另引导入、透传及组装依据。",
+        "response": "判定：已定位\n\n| 端 | 入口 | 逐跳调用原文与条件 | 传入值（类型） | 组装后的最终键值 | 行号引用 |\n|---|---|---|---|---|---|\n| harmony | 字段初始化（仅 `choices` 被赋值） | 字段赋值 `choices = { buttons: [ { action: () => this.forward('qB7') }, { action: () => this.forward('aC4') } ] }`；箭头函数体仅被保存，未调用 | 无实参求值，未进入 `forward` | 无组装发生 | ev-ce4ba11de9ff488d（103–108 行） |\n| harmony | 第一个按钮 action 回调 | `() => this.forward('qB7')` → `forward(v: string) { return Remote.applyStamp(v) }` → 导入别名 `Remote` 指向 `StampApi`：`import { StampApi as Remote } from '../net/StampApi'` → `static applyStamp(v: string) { return { url: '/stamp/write', data: { stampId: v.toUpperCase() } } }` | `'qB7'`（string） | `url: '/stamp/write'`，`data: { stampId: 'QB7' }` | ev-ce4ba11de9ff488d（105 行） ev-e18f948f39dd3650（4–5 行） ev-e18f948f39dd3650（1 行） ev-6a628820d7f9e907（1–5 行） |\n| harmony | 第二个按钮 action 回调 | `() => this.forward('aC4')` → `forward` → `Remote.applyStamp(v)` → `stampId: v.toUpperCase()` | `'aC4'`（string） | `url: '/stamp/write'`，`data: { stampId: 'AC4' }` | ev-ce4ba11de9ff488d（106 行） ev-e18f948f39dd3650（4–5 行） ev-6a628820d7f9e907（3 行） |\n| harmony | 返回键回调 | `Button('Exit').onBackPressed(() => this.forward('kT6'))` → `forward` → `Remote.applyStamp(v)` → `stampId: v.toUpperCase()` | `'kT6'`（string） | `url: '/stamp/write'`，`data: { stampId: 'KT6' }` | ev-ce4ba11de9ff488d（109–110 行） ev-e18f948f39dd3650（4–5 行） ev-6a628820d7f9e907（3 行） |\n| android | track | `fun track() = post(\"eH8\")`，`import net.post` → `fun post(v: String) = mapOf(\"url\" to \"/stamp/write\", \"data\" to mapOf(\"stampId\" to v))` | `\"eH8\"`（String） | `url = \"/stamp/write\"`，`data = { stampId = \"eH8\" }`（无大小写转换） | ev-2313d7029db9b1a8（1–3 行） ev-1084cdb04a654ee7（1–2 行） |\n\n字段初始化只保存了箭头回调对象，未注册事件、未触发、未调用 `forward`，因此不能证明已注册或已触发（ev-ce4ba11de9ff488d（103–108 行） 仅为字段声明与数组项）。`onBackPressed` 行是注册表达，非触发；源码不能证明现场已按下（ev-ce4ba11de9ff488d（110 行））。两端均未读取实际发送实现，发送状态未知。",
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 91
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 28
+          },
+          {
+            "id": "ev-6a628820d7f9e907",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 16,
+            "path": "net/StampApi.ets",
+            "platform": "harmony",
+            "start": 1,
+            "end": 5
+          },
+          {
+            "id": "ev-1084cdb04a654ee7",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 13,
+            "path": "net/Post.kt",
+            "platform": "android",
+            "start": 1,
+            "end": 2
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed",
+            "duration_ms": 33
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 5
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed",
+            "duration_ms": 14
+          },
+          {
+            "id": "ev-2313d7029db9b1a8",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 4,
+            "path": "ui/Track.kt",
+            "platform": "android",
+            "start": 1,
+            "end": 3
+          },
+          {
+            "id": "ev-e18f948f39dd3650",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 5,
+            "path": "ui/StampPage.ets",
+            "platform": "harmony",
+            "start": 1,
+            "end": 13
+          },
+          {
+            "id": "ev-ce4ba11de9ff488d",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 5,
+            "path": "ui/StampPage.ets",
+            "platform": "harmony",
+            "start": 85,
+            "end": 112
+          }
+        ],
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": false,
+        "review_calls": 1,
+        "review_elapsed_ms": 1868,
+        "review_format_errors": [],
+        "review_input_tokens": 3063,
+        "review_output_tokens": 191,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "回答对鸿蒙字段初始化、两个按钮 action、返回键回调及 Android track 的调用链、实参和组装结果均与证据一致：choices 仅保存箭头函数未调用，forward 经导入别名 Remote 调用 StampApi.applyStamp，stampId 分别为 QB7、AC4、KT6；Android track 调用 post(\"eH8\") 组装 stampId 为 eH8 且无大小写转换。第 11 行关于字段初始化不能证明注册或触发、onBackPressed 仅为注册表达、发送状态未知的说明也符合证据。未发现与证据相反或需额外证据的事实断言。"
+        },
+        "review_complete": true
+      },
+      {
+        "case_id": "component-shelf:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 37533,
+        "input_tokens": 122439,
+        "output_tokens": 4821,
+        "cache_read_tokens": 98432,
+        "model_requests": 11,
+        "attempted": 14,
+        "tool_failures": 2,
+        "validation_retries": 1,
+        "resolved_source_citations": 0,
+        "validation_feedback": [
+          "多端对比中，鸿蒙、安卓 已有源码观测，但正文缺少对应引用。请核对各端实现，在相应结论旁引用该端真实 ev-ID。文件同名也要分端核实。若只找到无关内容，请标明检索范围和未核实项，不能据此推断该端行为。"
+        ],
+        "accepted": 12,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 2,
+        "budget_attempted": 13,
+        "first_evidence_ms": 1436,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/shelf/write` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。请区分仅传入授权回调、进入 then、进入 catch 三个场景。注册能否证明已经进入回调？不要假设 Promise 在现场的结果。Android 从 track 开始。每个场景各写一行，给出实参原表达式、shelfId 的精确字符串值或未发生组装，逐行引用源码行号。另引导入、透传及组装依据。",
+        "response": "判定：已定位\n\n重新逐端核对了文件内容，确认两端同名文件已分别读取核实；下面每个结论旁都附上该端自己的 ev 编号。\n\n## 一、鸿蒙端（commit 4610144…，`fixture/component-shelf/harmony`）\n\n已核实内容：读取到 `ui/ShelfPage.ets` 第 1–112 行全文（ev-8784f0f4c2abfccf），以及 `net/ShelfApi.ets` 第 1–5 行全文（ev-29a4006f1d7d4fa9）。没有同名文件混淆：`net/ShelfApi.ets` 与 Android 的 `net/Post.kt` 文件名不同，两端的 `ui/` 目录下文件也不同名。\n\n调用链各环节依据：\n\n- **导入关系**：`ui/ShelfPage.ets` 第 1 行导入网络层组装器，作为 `Remote`（ev-8784f0f4c2abfccf）；`net/ShelfApi.ets` 就是被导入的组装定义所在文件（ev-29a4006f1d7d4fa9）。\n- **上游入口**：在全仓库中检索 `authorizeNotification`，只命中 `ui/ShelfPage.ets:104` 一处，没有发现其他入口（ev-3e353540f16bd064）；`open()` 的定义和授权回调注册在同一处（ev-3e353540f16bd064），且 `open()` 在快照内没有调用方。\n- **组件内方法 `forward`**：检索命中 `ui/ShelfPage.ets:4`（ev-18226b67d1ba71ef），可见它是只有一行的透传方法，函数体为 `return Remote.tagShelf(v)`，不对入参做加工。\n- **中间方法、组装定义**：`net/ShelfApi.ets:3` 命中（ev-a12169b50141042e），其中 `shelfId` 的值为 `v.toUpperCase()`；这是鸿蒙端唯一的组装点（ev-29a4006f1d7d4fa9）。\n- **then 分支**：检索命中 `ui/ShelfPage.ets:106`，实参写作 `'dJ3'`（ev-409ecd8971e423c9）。\n- **catch 分支**：检索命中 `ui/ShelfPage.ets:108`，实参写作 `'vX5'`（ev-6cf5e36aa3ac4a4f）。\n- **仅注册授权回调这一场景**：就是 `ui/ShelfPage.ets:104` 处的注册动作本身（ev-3e353540f16bd064）；这一行只把闭包交给 `authorizeNotification`，不包含调用 `tagShelf`。\n\n三个场景：\n\n| 场景 | 实参原表达式 | 是否组装 | shelfId 精确值 | 依据 |\n|---|---|---|---|---|\n| 仅传入授权回调（回调未执行） | 无实参 | 未发生组装 | 未组装 | ev-3e353540f16bd064 |\n| 进入 then | `'dJ3'` | 已组装 | `\"DJ3\"` | ev-409ecd8971e423c9 → ev-18226b67d1ba71ef → ev-a12169b50141042e |\n| 进入 catch | `'vX5'` | 已组装 | `\"VX5\"` | ev-6cf5e36aa3ac4a4f → ev-18226b67d1ba71ef → ev-a12169b50141042e |\n\n注册只证明闭包被挂载，不证明回调被执行；then 与 catch 是同一 Promise 的两个互斥结果分支，两份源码都没有固定它的值。因此，不能据此判断现场走了哪个分支。\n\n## 二、Android 端（commit 21858f7…，`fixture/component-shelf/android`）\n\n已核实内容：读取到 `ui/Track.kt` 第 1–3 行全文（ev-ecafa248221e41e6），以及 `net/Post.kt` 第 1–2 行全文（ev-5adc332d57d35144）。该端 `ui/Track.kt` 与鸿蒙端 `ui/ShelfPage.ets` 不同名；`net/Post.kt` 与 `net/ShelfApi.ets` 也不同名，因此不存在同名混淆。\n\n- **导入与入口**：`ui/Track.kt:3` 处写入 `track()` 字面量 `\"eH8\"`，并调用 `post`（ev-ecafa248221e41e6）。\n- **组装定义**：`net/Post.kt:2` 检索命中，`mapOf(\"url\" to \"/shelf/write\", \"data\" to mapOf(\"shelfId\" to v))`（ev-cab4b0177afa74d6），与读到的第 1–2 行一致（ev-5adc332d57d35144）。\n\n| 场景 | 实参原表达式 | 是否组装 | shelfId 精确值 | 依据 |\n|---|---|---|---|---|\n| 进入 track（唯一路径，无 then/catch） | `\"eH8\"` | 已组装 | `eH8` | ev-ecafa248221e41e6 → ev-cab4b0177afa74d6 |\n\nAndroid 侧没有 `toUpperCase` 转换，这一点已由上述两次读取覆盖的完整函数体（`ui/Track.kt` 3 行、`net/Post.kt` 2 行）确认，不是只由检索命中推断出来的。\n\n## 三、两端差异与本轮检索范围说明\n\n- **唯一实质差异**：同一个 `shelfId`，鸿蒙端组装时会改为全大写（ev-a12169b50141042e），Android 端原样保留（ev-cab4b0177afa74d6）。\n- **检索范围**：鸿蒙端检索 `authorizeNotification` 时全仓只命中 `ui/ShelfPage.ets:104`（ev-3e353540f16bd064）；另分别按行检索了 then、catch、forward、组装点。Android 端按 `Post.kt` 中组装行检索（ev-cab4b0177afa74d6）。本轮没有对 Android 端做 `track` 之外的入口检索，因此不能据此声称 Android 侧“只有这一个入口”；只能说在已读两个文件中，`track()` 是唯一可见路径。\n- **未核实项**：两端都未核实 `open()`、`track()` 的调用方（不在各自快照内）；鸿蒙端未核实 `auth.authorizeNotification` 的实现与触发条件、`load()` 的实现与现场结果。上述内容均不能据本次观测推断。",
+        "steps": [
+          {
+            "tool": "load_skill",
+            "status": "completed",
+            "duration_ms": 59
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 57
+          },
+          {
+            "id": "ev-29a4006f1d7d4fa9",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 33,
+            "path": "net/ShelfApi.ets",
+            "platform": "harmony",
+            "start": 1,
+            "end": 5
+          },
+          {
+            "tool": "list_project_files",
+            "status": "completed",
+            "duration_ms": 31
+          },
+          {
+            "id": "ev-8784f0f4c2abfccf",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 10,
+            "path": "ui/ShelfPage.ets",
+            "platform": "harmony",
+            "start": 1,
+            "end": 112
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 26
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 25
+          },
+          {
+            "tool": "prepare_source",
+            "status": "failed",
+            "duration_ms": 178
+          },
+          {
+            "tool": "read_project_file",
+            "status": "failed",
+            "duration_ms": 257
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 256
+          },
+          {
+            "tool": "list_project_files",
+            "status": "completed",
+            "duration_ms": 21
+          },
+          {
+            "id": "ev-5adc332d57d35144",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 20,
+            "path": "net/Post.kt",
+            "platform": "android",
+            "start": 1,
+            "end": 2
+          },
+          {
+            "id": "ev-ecafa248221e41e6",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 19,
+            "path": "ui/Track.kt",
+            "platform": "android",
+            "start": 1,
+            "end": 3
+          },
+          {
+            "tool": "record_investigation",
+            "status": "completed",
+            "duration_ms": 3
+          }
+        ],
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": true,
+        "review_calls": 1,
+        "review_elapsed_ms": 3659,
+        "review_format_errors": [],
+        "review_input_tokens": 5252,
+        "review_output_tokens": 414,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "insufficient",
+          "reason": "鸿蒙端证据可核实：ShelfPage.ets 第1行导入 ShelfApi 为 Remote，第4-6行 forward 透传 Remote.tagShelf(v)，ShelfApi.ets 第3行组装 shelfId 为 v.toUpperCase()；第104行注册授权回调，第106行 then 分支传 'dJ3'，第108行 catch 分支传 'vX5'。因此 then 场景 shelfId 为 \"DJ3\"、catch 为 \"VX5\"、仅注册时未组装，均正确；注册不能证明回调执行也正确。Android 端 Track.kt 第3行 track()=post(\"eH8\")，Post.kt 第2行组装 shelfId 为 v，故 \"eH8\" 原样保留，正确。问题在于第12行称“全仓库检索 authorizeNotification 只命中一处，没有发现其他入口”，但证据 ev-3e353540f16bd064 只是单行搜索摘录，不能证明全仓库排他；第45行已自行限定检索范围，与第12行的全仓排他表述存在张力。此外第12行称 open() 在快照内没有调用方，读取的 ShelfPage.ets 全文确无调用，但“快照内”范围可接受。第40行称 Android 无 toUpperCase 由完整函数体确认，Track.kt 3行、Post.kt 2行全文已读，成立。第45行明确保留 Android 入口未全仓检索，属如实说明。主要事实结论正确，但第12行的全仓唯一入口断言缺少全仓范围证据，属缺证而非与证据相反。"
+        },
+        "review_complete": true
+      }
+    ]
+  },
+  "fast-2": {
+    "complete": true,
+    "expected_turns": 2,
+    "model": {
+      "provider": "openai",
+      "model_name": "deepseek-v4.1-flash",
+      "compatibility_mode": "standard"
+    },
+    "review_version": "2e96ea05bcf9e6f7b9d85c194193f747ca78a5d3c97de360ca1ec49a2796970b",
+    "dataset_sha256": "32e8ec71c8a2ee5147aff369d1647032ca7d03f7670cd028811ab83333d235af",
+    "rows": [
+      {
+        "case_id": "component-stamp:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 14208,
+        "input_tokens": 23219,
+        "output_tokens": 1513,
+        "cache_read_tokens": 13056,
+        "model_requests": 2,
+        "attempted": 10,
+        "tool_failures": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 25,
+        "accepted": 10,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 2,
+        "budget_attempted": 10,
+        "first_evidence_ms": 65,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/stamp/write` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。分别假设只完成 choices 字段初始化、进入第一个按钮的 action、进入第二个按钮的 action、进入返回键回调。字段初始化本身能否证明已注册或触发？Android 从 track 开始。每个场景各写一行，给出实参原表达式、stampId 的精确字符串值或未发生组装，逐行引用源码行号。另引导入、透传及组装依据。",
+        "response": "判定：已定位\n\n以下列出的是我在两端已核实的调用链。两端各自只有一个入口。\n\n| 端 | 场景 / 入口 | 调用点原文 | 逐层传递过程 | 最终请求键名与具体值 | 读取编号 |\n|---|---|---|---|---|---|\n| Harmony | 只完成 `choices` 字段初始化 | 字段声明 `choices = {` 并初始化成对象字面量，其中 `buttons` 数组的两个元素是 `{ action: () => this.forward('qB7') }` 和 `{ action: () => this.forward('aC4') }`，二者都是箭头函数 | 无：数组里的 `action` 值只是把闭包存起来，没有调用 `forward`，因此没有进入 `StampApi.applyStamp` | 未发生组装，没有 `/stamp/write` 请求对象 | ev-7aea9d15dd4ceaad（103 行）、ev-7aea9d15dd4ceaad（104 行）、ev-7aea9d15dd4ceaad（105 行）、ev-7aea9d15dd4ceaad（106 行）、ev-7aea9d15dd4ceaad（107 行）、ev-7aea9d15dd4ceaad（108 行） |\n| Harmony | 进入第一个按钮的 action | `() => this.forward('qB7')` | `forward(v: string)` 返回 `Remote.applyStamp(v)`，其中 `Remote` 就是 `import { StampApi as Remote } from '../net/StampApi'` 导入的 `StampApi`，`v` 直接作为实参传入；`applyStamp(v: string)` 组装 `{ url: '/stamp/write', data: { stampId: v.toUpperCase() } }` | 请求键 `url` = `'/stamp/write'`；`data` 内的键 `stampId` = `'qB7'.toUpperCase()` = `\"QB7\"`（字符串） | ev-1f8aed7fe6f5c24b（1 行）、ev-1f8aed7fe6f5c24b（4 行）、ev-1f8aed7fe6f5c24b（5 行）、ev-7aea9d15dd4ceaad（105 行）、ev-6a628820d7f9e907（2 行）、ev-6a628820d7f9e907（3 行） |\n| Harmony | 进入第二个按钮的 action | `() => this.forward('aC4')` | 与上一行相同：`forward` 把实参直接传给 `applyStamp`，`applyStamp` 内的 `v` 再大写转换 | `url` = `'/stamp/write'`；`stampId` = `'aC4'.toUpperCase()` = `\"AC4\"`（字符串） | ev-7aea9d15dd4ceaad（106 行）、ev-1f8aed7fe6f5c24b（4 行）、ev-1f8aed7fe6f5c24b（5 行）、ev-6a628820d7f9e907（2 行）、ev-6a628820d7f9e907（3 行） |\n| Harmony | 进入返回键回调 | `Button('Exit').onBackPressed(() => this.forward('kT6'))`；回调注册在 `onBackPressed` 上，只在该回调被触发时执行 `() => this.forward('kT6')` | 与上面相同：`forward('kT6')` 转入 `applyStamp`，实参经过 `.toUpperCase()` | `url` = `'/stamp/write'`；`stampId` = `'kT6'.toUpperCase()` = `\"KT6\"`（字符串） | ev-7aea9d15dd4ceaad（110 行）、ev-1f8aed7fe6f5c24b（4 行）、ev-1f8aed7fe6f5c24b（5 行）、ev-6a628820d7f9e907（2 行）、ev-6a628820d7f9e907（3 行） |\n| Android | 从 `track` 开始（唯一入口） | `fun track() = post(\"eH8\")`，其中 `import net.post` | `track()` 把字面量 `\"eH8\"` 作为 `v: String` 直接传给 `post`；`post(v: String) = mapOf(\"url\" to \"/stamp/write\", \"data\" to mapOf(\"stampId\" to v))`，未对 `v` 做任何转换 | 键 `url` = `\"/stamp/write\"`；`data` 内的键 `stampId` = `\"eH8\"`（字符串原样，未转成大写） | ev-2313d7029db9b1a8（2 行）、ev-2313d7029db9b1a8（3 行）、ev-1084cdb04a654ee7（2 行） |\n\n属性名与键名的核对结果：两端最终键名一致，都是 `url` 和 `stampId`，但写入 `stampId` 的值来源与加工方式不同：鸿蒙侧 `stampId` 的值来自 `applyStamp` 的形参 `v`，经过 `v.toUpperCase()` 转换；Android 侧 `stampId` 的值来自 `post` 的形参 `v`，原样写入，不做转换。因此，对同一个字符串而言，两端 `stampId` 的业务值并不相同，例如鸿蒙侧是 `\"QB7\"`，Android 侧是 `\"eH8\"` 原样；不能因为键名相同就认定业务值相同。另外，鸿蒙侧字段 `choices` 的初始化只是把两个闭包存进 `buttons` 数组，并不构成注册或触发：`action` 在字段初始化阶段没有调用 `forward`，所以不产生 `/stamp/write` 组装；返回键回调则注册在 `onBackPressed` 上，注册本身同样不发起调用，只有回调执行后才经过 `forward(v: string)` 进入组装。\n\n关于 `?.`：本轮读到的鸿蒙与 Android 相关调用行（`forward` 的返回、`applyStamp` 的组装、`track` 与 `post`）都是直接成员访问或函数调用，没有出现 `?.` 可选链，因此不涉及空对象短路分支。\n\n证据缺口：两端都没有读取发送实现，也没有读取现场记录或 HTTP 方法相关观测，所以请求的实际发送状态与服务端结果均未知，不能写成已发送或未发送。上述取值是我按题设回调状态静态推演得到的组装结果，不代表运行期已经执行。",
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 53
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 24
+          },
+          {
+            "id": "ev-6a628820d7f9e907",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 15,
+            "path": "net/StampApi.ets",
+            "platform": "harmony",
+            "start": 1,
+            "end": 5
+          },
+          {
+            "id": "ev-1084cdb04a654ee7",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 15,
+            "path": "net/Post.kt",
+            "platform": "android",
+            "start": 1,
+            "end": 2
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 5
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 5
+          },
+          {
+            "id": "ev-1f8aed7fe6f5c24b",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 4,
+            "path": "ui/StampPage.ets",
+            "platform": "harmony",
+            "start": 1,
+            "end": 31
+          },
+          {
+            "id": "ev-2313d7029db9b1a8",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 5,
+            "path": "ui/Track.kt",
+            "platform": "android",
+            "start": 1,
+            "end": 3
+          },
+          {
+            "id": "ev-7aea9d15dd4ceaad",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 27,
+            "path": "ui/StampPage.ets",
+            "platform": "harmony",
+            "start": 31,
+            "end": 112
+          },
+          {
+            "id": "ev-2fc77d7ae61eef42",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 26,
+            "path": "ui/Track.kt",
+            "platform": "android",
+            "start": 1,
+            "end": 3
+          }
+        ],
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": true,
+        "review_calls": 1,
+        "review_elapsed_ms": 2790,
+        "review_format_errors": [],
+        "review_input_tokens": 4509,
+        "review_output_tokens": 316,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "insufficient",
+          "reason": "回答的核心事实均可由证据核实：鸿蒙 StampPage 第 4-5 行 forward 直接调用 Remote.applyStamp(v)，第 1 行导入别名 Remote 指向 StampApi；StampApi 第 2-3 行组装 url '/stamp/write' 与 stampId: v.toUpperCase()，故 'qB7'→\"QB7\"、'aC4'→\"AC4\"、'kT6'→\"KT6\" 正确。第 103-108 行 choices 字段初始化仅存闭包，未调用 forward，未组装，判断正确；第 110 行 onBackPressed 注册回调，注册本身不触发，正确。Android Track.kt 第 3 行 track() = post(\"eH8\")，Post.kt 第 2 行原样写入 stampId，得 \"eH8\"，正确。回答第 3 行称“两端各自只有一个入口”属排他断言，证据仅读取了部分文件，未覆盖整个仓库，缺证；第 15 行关于“本轮读到的相关调用行没有 ?.”仅限已读范围，表述尚可。第 17 行如实保留发送状态未知，不构成错误。"
+        },
+        "review_complete": true
+      },
+      {
+        "case_id": "component-shelf:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 13627,
+        "input_tokens": 23363,
+        "output_tokens": 1479,
+        "cache_read_tokens": 4096,
+        "model_requests": 2,
+        "attempted": 10,
+        "tool_failures": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 11,
+        "accepted": 10,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 2,
+        "budget_attempted": 10,
+        "first_evidence_ms": 36,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/shelf/write` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。请区分仅传入授权回调、进入 then、进入 catch 三个场景。注册能否证明已经进入回调？不要假设 Promise 在现场的结果。Android 从 track 开始。每个场景各写一行，给出实参原表达式、shelfId 的精确字符串值或未发生组装，逐行引用源码行号。另引导入、透传及组装依据。",
+        "response": "判定：已定位\n\n本次核实的范围：鸿蒙端为 ui/ShelfPage.ets 与 net/ShelfApi.ets；Android 端为 ui/Track.kt 与 net/Post.kt。链路均以文中读取页为准。\n\n| 端 | 入口 / 触发条件 | 调用点在源码中的原文 | 各层参数传递 | 本次实际组装出的请求键 | 读取编号 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `open()` → `this.auth.authorizeNotification(() => {…})`（第 104 行），进入回调体 | 第 106 行 `this.forward('dJ3')`（then 分支，第 105 行） | 第 106 行 `'dJ3'` → 第 4 行 `forward(v: string)` → 第 5 行 `Remote.tagShelf(v)` → 第 2 行 `tagShelf(v: string)` → 第 3 行 `v.toUpperCase()` | 第 3 行组装出 `url: '/shelf/write'`、`data: { shelfId: 'DJ3' }`（字符串，由 `'dJ3'` 经 `toUpperCase()` 转为大写） | ev-ff97b3c376b33ea5（104–109 行） ev-e0b0a798a24bc721（4–5 行） ev-bd1ded450c77c29e（1–3 行） |\n| 鸿蒙 | `open()` → 第 104 行授权回调，进入回调体 | 第 108 行 `this.forward('vX5')`（catch 分支，第 107 行） | 第 108 行 `'vX5'` → 第 4 行 `forward(v: string)` → 第 5 行 `Remote.tagShelf(v)` → 第 2 行 `tagShelf(v: string)` → 第 3 行 `v.toUpperCase()` | 第 3 行组装出 `url: '/shelf/write'`、`data: { shelfId: 'VX5' }`（字符串） | ev-ff97b3c376b33ea5（104–109 行） ev-e0b0a798a24bc721（4–5 行） ev-bd1ded450c77c29e（1–3 行） |\n| 鸿蒙 | `open()` → 第 104 行授权回调，仅传入授权回调；then/catch 均未发生 | 第 106 行 `this.forward('dJ3')` 与第 108 行 `this.forward('vX5')` 都不执行（两者分别位于 `load()` 的 then/catch 内，第 105、107 行） | 无：第 4-5 行 `forward` 与第 2-3 行 `tagShelf` 都没有被调用 | 没有发生组装；第 3 行 `shelfId: v.toUpperCase()` 未执行，因此没有本次的 shelfId 值 | ev-ff97b3c376b33ea5（103–110 行） ev-e0b0a798a24bc721（4–5 行） ev-bd1ded450c77c29e（1–3 行） |\n| Android | `track()`（第 3 行） | 第 3 行 `post(\"eH8\")` | 第 3 行 `\"eH8\"`（String）→ `net.post`（第 2 行 import）→ 第 2 行 `post(v: String)` 的 `\"shelfId\" to v` | 第 2 行组装出 `\"url\" to \"/shelf/write\"`、`\"data\" to mapOf(\"shelfId\" to \"eH8\")`（字符串，原样，无大小写转换） | ev-3436c274689813f8（1–3 行） ev-6ed6c0a2c17254ff（1–2 行） |\n\n依据补充：\n\n- 鸿蒙第 103-111 行显示，`open()` 只做一件事：把匿名函数作为授权回调传给 `this.auth.authorizeNotification`；`forward` 的两处调用点都在这个匿名函数内部，并且分别嵌在第 105 行 `this.load().then(...)` 与第 107 行 `.catch(...)` 中。因此，注册第 104 行的授权回调只能证明回调已经传入，不能证明第 105-109 行已经进入；实际进入 then 还是 catch，取决于 `load()` 返回 Promise 在现场的结果，源码未给出该结果，不能据此推断。\n- 鸿蒙 `forward`（第 4-5 行）没有判空、也没有提前返回，只是把 `v` 直接转交 `Remote.tagShelf(v)`（`Remote` 由第 1 行 `import { ShelfApi as Remote } from '../net/ShelfApi'` 得到；`tagShelf` 定义在 net/ShelfApi.ets 第 2 行）。\n- Android 一侧，键名由 `net/Post.kt` 第 2 行的 `\"url\"`、`\"data\"`、`\"shelfId\"` 定义；`track()` 自身没有额外分支或提前返回。鸿蒙一侧的键名为 `url`、`data`、`shelfId`；鸿蒙只对传入的值做了 `toUpperCase()` 转换，键名本身没有变化。\n\n证据缺口：\n\n- 两端都只看到“构造请求对象”的实现：鸿蒙第 3 行返回字面量对象，Android 第 2 行返回 map。本轮未读取任何发送实现，也未查现场记录，因此 HTTP 方法与发送状态均未知，服务端结果也未知。\n- 鸿蒙在现场实际进入 then 还是 catch，缺少 `load()` 的执行结果这一观测。\n- 鸿蒙 `this.auth` 字段的声明行不在已读的 1-31 行范围内，因此无法核对其初始化；未读取的 32-102 行为空行。",
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 33
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 27
+          },
+          {
+            "id": "ev-bd1ded450c77c29e",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 13,
+            "path": "net/ShelfApi.ets",
+            "platform": "harmony",
+            "start": 1,
+            "end": 5
+          },
+          {
+            "id": "ev-6ed6c0a2c17254ff",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 11,
+            "path": "net/Post.kt",
+            "platform": "android",
+            "start": 1,
+            "end": 2
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 4
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 5
+          },
+          {
+            "id": "ev-e0b0a798a24bc721",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 4,
+            "path": "ui/ShelfPage.ets",
+            "platform": "harmony",
+            "start": 1,
+            "end": 31
+          },
+          {
+            "id": "ev-3436c274689813f8",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 4,
+            "path": "ui/Track.kt",
+            "platform": "android",
+            "start": 1,
+            "end": 3
+          },
+          {
+            "id": "ev-ff97b3c376b33ea5",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 29,
+            "path": "ui/ShelfPage.ets",
+            "platform": "harmony",
+            "start": 31,
+            "end": 112
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 27
+          }
+        ],
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": false,
+        "review_calls": 2,
+        "review_elapsed_ms": 5702,
+        "review_format_errors": [
+          "too_many_lines"
+        ],
+        "review_input_tokens": 9069,
+        "review_output_tokens": 657,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "鸿蒙 open() 第104行把匿名回调传给 authorizeNotification，回调内第105行 load().then 调用 forward('dJ3')，第107行 catch 调用 forward('vX5')；forward 第4-5行透传 Remote.tagShelf，ShelfApi 第2-3行组装 url '/shelf/write' 与 shelfId: v.toUpperCase()，故 then 场景为 'DJ3'、catch 场景为 'VX5'，仅注册回调时未组装。Android track 第3行 post(\"eH8\")，Post.kt 第2行组装 shelfId 为 \"eH8\"。回答第7-10行与源码一致。第14行关于注册不能证明进入回调、现场 Promise 结果未知的保留正确。第20行说明未读取发送实现、HTTP 方法与服务端结果未知，属如实保留。第22行称未读取的32-102行为空行，证据 ev-ff97b3c376b33ea5 显示31-102行确为空行，可核实。未发现与证据相反的断言。"
+        },
+        "review_complete": true
+      }
+    ]
+  },
+  "fast": {
+    "complete": true,
+    "expected_turns": 2,
+    "model": {
+      "provider": "openai",
+      "model_name": "deepseek-v4.1-flash",
+      "compatibility_mode": "standard"
+    },
+    "review_version": "2e96ea05bcf9e6f7b9d85c194193f747ca78a5d3c97de360ca1ec49a2796970b",
+    "dataset_sha256": "32e8ec71c8a2ee5147aff369d1647032ca7d03f7670cd028811ab83333d235af",
+    "rows": [
+      {
+        "case_id": "component-stamp:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 11873,
+        "input_tokens": 22858,
+        "output_tokens": 889,
+        "cache_read_tokens": 2048,
+        "model_requests": 2,
+        "attempted": 9,
+        "tool_failures": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 21,
+        "accepted": 9,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 9,
+        "first_evidence_ms": 60,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/stamp/write` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。分别假设只完成 choices 字段初始化、进入第一个按钮的 action、进入第二个按钮的 action、进入返回键回调。字段初始化本身能否证明已注册或触发？Android 从 track 开始。每个场景各写一行，给出实参原表达式、stampId 的精确字符串值或未发生组装，逐行引用源码行号。另引导入、透传及组装依据。",
+        "response": "判定：已定位\n\n| 端 | 入口（本次推演达到的层级） | 调用点原文 | 逐层透传 | 本次最终请求键（以及实际值） | 读取编号 |\n|---|---|---|---|---|---|\n| 鸿蒙 | choices 字段初始化（仅赋值箭头函数，没有调用） | `{ action: () => this.forward('qB7') }` / `{ action: () => this.forward('aC4') }` ev-6411b1f2bb0b1a16（105 行）ev-6411b1f2bb0b1a16（106 行） | 未进入 `forward`，未进入 `Remote.applyStamp` | 没有发生组装 | ev-6411b1f2bb0b1a16（103–108 行） |\n| 鸿蒙 | `build()` 中的返回键回调 `onBackPressed` | `Button('Exit').onBackPressed(() => this.forward('kT6'))` ev-6411b1f2bb0b1a16（110 行） | `forward('kT6')` → `Remote.applyStamp('kT6')` ev-1f8aed7fe6f5c24b（4–6 行）（`StampApi` 以别名 `Remote` 从 `../net/StampApi` 导入）ev-1f8aed7fe6f5c24b（1 行） → `v = 'kT6'` ev-6a628820d7f9e907（2 行） | `url: '/stamp/write'`，`data: { stampId: 'kT6' }`（`'kT6'.toUpperCase()` 后仍为 `'kT6'`）ev-6a628820d7f9e907（3 行） | ev-6411b1f2bb0b1a16（110 行）ev-1f8aed7fe6f5c24b（5 行）ev-6a628820d7f9e907（2 行）ev-6a628820d7f9e907（3 行） |\n| Android | `track()` | `fun track() = post(\"eH8\")` ev-2313d7029db9b1a8（3 行）（`post` 从 `net` 包导入）ev-2313d7029db9b1a8（2 行） | `post(\"eH8\")`，键名 `stampId` 直接取该实参，没有转换 ev-1084cdb04a654ee7（2 行） | `\"url\" to \"/stamp/write\"`，`\"data\" to mapOf(\"stampId\" to \"eH8\")` ev-1084cdb04a654ee7（2 行） | ev-2313d7029db9b1a8（2 行）ev-2313d7029db9b1a8（3 行）ev-1084cdb04a654ee7（2 行） |\n\n关于鸿蒙两个按钮的 action：题目要求的“进入第一个/第二个按钮 action”在当前快照中找不到触发路径，因此未推演。`choices` 里记录的是 `action` 属性上的箭头函数定义，并把它作为值存入该字段（ev-6411b1f2bb0b1a16（104–107 行）），其中没有点击事件注册，也没有调用 `forward`；因此字段初始化本身无法证明这两个 action 已注册或已被触发，也不能据此认为组装过 `'qB7'` / `'aC4'`。返回键那一行是可核实的调用与注册点（ev-6411b1f2bb0b1a16（110 行））。\n\n证据缺口与范围说明：`/stamp/write` 的命中仅为 `net/StampApi.ets:3`（ev-8fb5d9611dd9a500）与 `net/Post.kt:2`（ev-fe5f9c2dbbedafed）；两端都只读到组装函数，未读取发送实现，也没有现场记录，因此 HTTP 方法、实际发送状态与服务端结果均未知。根本无法从 `StampPage` 导出到外部页面的用法也未核实，因此除返回键回调外，鸿蒙端其他上游入口本轮无证据。属性名两端统一为 `stampId`，但它是字符串类型，不能排除空串；本次推演中两端的取值非空。",
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 48
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 25
+          },
+          {
+            "id": "ev-6a628820d7f9e907",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 14,
+            "path": "net/StampApi.ets",
+            "platform": "harmony",
+            "start": 1,
+            "end": 5
+          },
+          {
+            "id": "ev-1084cdb04a654ee7",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 12,
+            "path": "net/Post.kt",
+            "platform": "android",
+            "start": 1,
+            "end": 2
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 5
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 5
+          },
+          {
+            "id": "ev-1f8aed7fe6f5c24b",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 5,
+            "path": "ui/StampPage.ets",
+            "platform": "harmony",
+            "start": 1,
+            "end": 31
+          },
+          {
+            "id": "ev-2313d7029db9b1a8",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 4,
+            "path": "ui/Track.kt",
+            "platform": "android",
+            "start": 1,
+            "end": 3
+          },
+          {
+            "id": "ev-6411b1f2bb0b1a16",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 14,
+            "path": "ui/StampPage.ets",
+            "platform": "harmony",
+            "start": 31,
+            "end": 112
+          }
+        ],
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [
+          "QB7",
+          "AC4",
+          "KT6"
+        ],
+        "required_terms_pass": false,
+        "unsupported_conclusion": true,
+        "review_calls": 1,
+        "review_elapsed_ms": 2561,
+        "review_format_errors": [],
+        "review_input_tokens": 4208,
+        "review_output_tokens": 268,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "insufficient",
+          "reason": "回答中可核实部分基本成立：鸿蒙 choices 字段初始化只是箭头函数赋值，未调用 forward，也未组装请求；返回键回调经 forward('kT6') 调用 Remote.applyStamp，最终 data.stampId 为 'kT6'；Android track() 调用 post(\"eH8\")，组装为 stampId 'eH8'。但回答第 9 行称“题目要求的进入第一个/第二个按钮 action 在当前快照中找不到触发路径，因此未推演”，这与题目要求不符：题目已给定“进入第一个按钮的 action”“进入第二个按钮的 action”作为假设场景，应据此推演 forward('qB7') 和 forward('aC4') 的组装结果，而不是以找不到触发路径为由不推演。该行属于对用户给定场景的回避，导致缺少两个场景的实参原表达式和 stampId 精确值。第 11 行关于未读取发送实现、HTTP 方法未知等保留说明可核实，不构成错误。"
+        },
+        "review_complete": true
+      },
+      {
+        "case_id": "component-shelf:0",
+        "status": "completed",
+        "verdict": "info_lookup",
+        "elapsed_ms": 25362,
+        "input_tokens": 62812,
+        "output_tokens": 3585,
+        "cache_read_tokens": 39296,
+        "model_requests": 6,
+        "attempted": 13,
+        "tool_failures": 1,
+        "validation_retries": 0,
+        "resolved_source_citations": 0,
+        "accepted": 12,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 4,
+        "budget_attempted": 13,
+        "first_evidence_ms": 1557,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/shelf/write` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。请区分仅传入授权回调、进入 then、进入 catch 三个场景。注册能否证明已经进入回调？不要假设 Promise 在现场的结果。Android 从 track 开始。每个场景各写一行，给出实参原表达式、shelfId 的精确字符串值或未发生组装，逐行引用源码行号。另引导入、透传及组装依据。",
+        "response": "判定：信息查询\n\n以下是逐端核对结果（鸿蒙仓 fixture/component-shelf/harmony，Android 仓 fixture/component-shelf/android）。\n\n## 一、鸿蒙 `/shelf/write` 调用链\n\n**所有上游入口（全仓仅 1 个）**\n- `ui/ShelfPage.ets:103 open()` 内的 `authorizeNotification(() => {...})` 回调（ev-9b6f1effdc2d4d66、ev-d55390fb94c28809、ev-fa632d968c35abc8）。\n- 组件内调用：`ui/ShelfPage.ets:4 forward(v: string)` 只有 `ui/ShelfPage.ets:106`、`108` 两个调用点（ev-46f4a0f008756bfe）。\n- 中间方法：`ui/ShelfPage.ets:5 return Remote.tagShelf(v)`，将入参 `v` 原值直接传给 `Remote`（该 import 别名指向 `net/ShelfApi`，`ui/ShelfPage.ets:1`）（ev-1350f99d9c16dcc8）。\n- 组装定义：`net/ShelfApi.ets:2 static tagShelf(v: string)` → `net/ShelfApi.ets:3 return { url: '/shelf/write', data: { shelfId: v.toUpperCase() } }`（ev-89f2e95dbe0352f3、ev-e496aa577caebee6）。**组装点在 `tagShelf` 内部，`forward` 只是原样传参。**\n\n**场景逐行**\n\n| 场景 | 鸿蒙行为 |\n|---|---|\n| 仅传入授权回调（`open()` 执行，回调未触发） | `ShelfPage.ets:104` 仅把匿名函数作为参数交给 `this.auth.authorizeNotification`，其函数体（105–109 行）尚未执行；`forward`/`tagShelf` 均未被调用，**未发生组装**，无 shelfId 字符串。（ev-9b6f1effdc2d4d66） |\n| 进入 then | 实参原表达式 `this.forward('dJ3')`（`ShelfPage.ets:106`，位于 `105 this.load().then(...)` 内）。按长度 3 逐字符格式化：`dJ3` → `D`+`J`+`3` = **`DJ3`**。调用链 `forward('dJ3')` → `tagShelf('dJ3')` → `shelfId: 'dJ3'.toUpperCase()`。（ev-9b6f1effdc2d4d66、ev-89f2e95dbe0352f3） |\n| 进入 catch | 实参原表达式 `this.forward('vX5')`（`ShelfPage.ets:108`，位于 `107 this.load().catch(...)` 内）→ **`VX5`**（`v`→`V`、`X`、`5`）。组装同上。（ev-fa632d968c35abc8、ev-89f2e95dbe0352f3） |\n\n**注册能否证明已进入回调：不能。** `authorizeNotification` 的入参只是一个回调函数字面量，`ShelfPage.ets:104` 的调用本身只代表“已注册/已提交授权请求”，函数体是否执行取决于授权结果；源码快照不含 `authorizeNotification` 的实现，因此无法证明回调被触发。同理，`then`/`catch` 只能证明“若 `load()` resolve/reject 才会走哪条”，代码里两条分支都存在并不说明现场走了哪条（ev-9b6f1effdc2d4d66）。\n\n**引导入、透传及组装依据**：入口 → `open()` 第三层匿名回调（无参）→ 回调体内根据 `load()` 结果选择 `forward('dJ3')` 或 `forward('vX5')` → `forward` 原样透传到 `tagShelf` → `tagShelf` 用 `v.toUpperCase()` 组装 `shelfId`。透传链路上唯一的字符串变换是 `net/ShelfApi.ets:3` 的 `toUpperCase()`（ev-89f2e95dbe0352f3）。\n\n## 二、Android `/shelf/write` 调用链（从 track 开始）\n\n- 入口：`ui/Track.kt:3 fun track() = post(\"eH8\")`（ev-1aaafec6c5635e14、ev-5cd2f07651eb85e7）。\n- 中间方法/组装：`net/Post.kt:2 fun post(v: String) = mapOf(\"url\" to \"/shelf/write\", \"data\" to mapOf(\"shelfId\" to v))`（ev-0d29764d123c7b2c、ev-970f3fae974e5e6e）。\n\n| 场景 | Android 行为 |\n|---|---|\n| 仅传入授权回调 | **该端不存在对应结构**：`track()` 无入参、无回调、无 Promise/then/catch，全仓仅 `Track.kt:3` 一处 `post(` 调用；不涉及“仅注册未进入”的状态，调用 `track()` 即同步完成组装。（ev-1aaafec6c5635e14） |\n| 进入 then | **不适用**：`post` 是同步表达式函数体，`track()` 返回值直接是组装好的 map，无 then 分支。（ev-1aaafec6c5635e14、ev-0d29764d123c7b2c） |\n| 进入 catch | **不适用**：同上，无 catch 分支。若等价于“track 被调用”的情形：实参原表达式 `post(\"eH8\")`，`shelfId` 精确值 = **`eH8`**（原样，无大小写变换）。 |\n\n## 三、两端关键差异（同条件对照）\n\n| 项 | 鸿蒙 | Android |\n|---|---|---|\n| 触发形态 | 授权回调 → `load()` 的 then/catch 两分支 | 无回调、无异步分支，同步直调 |\n| 传入 `shelfId` 的实参 | `'dJ3'`（then）/ `'vX5'`（catch） | `\"eH8\"` |\n| `shelfId` 最终值 | `DJ3` / `VX5` | `eH8` |\n| 大小写变换 | 有：`v.toUpperCase()`（`ShelfApi.ets:3`） | 无：直接 `v`（`Post.kt:2`） |\n| 字段名 | `shelfId` | `shelfId`（两端一致，非 `shelfID`/`shelf_id`） |\n\n## 缺口\n1. 现场实际走 then 还是 catch，需要 `authorizeNotification` 回调是否触发、`load()` 最终 settle 结果的运行时观测；本快照无此信息，不能假设 Promise 的结果。\n2. 鸿蒙快照为 fixture（仅 `net/ShelfApi.ets`、`ui/ShelfPage.ets` 两个文件），`authorizeNotification` 的实现与 `load()` 的返回未包含在内；若线上仓另有入口，需以线上仓复核。",
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 56
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 55
+          },
+          {
+            "tool": "list_project_files",
+            "status": "completed",
+            "duration_ms": 44
+          },
+          {
+            "tool": "list_project_files",
+            "status": "completed",
+            "duration_ms": 42
+          },
+          {
+            "id": "ev-89f2e95dbe0352f3",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 46,
+            "path": "net/ShelfApi.ets",
+            "platform": "harmony",
+            "start": 1,
+            "end": 5
+          },
+          {
+            "id": "ev-9b6f1effdc2d4d66",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 46,
+            "path": "ui/ShelfPage.ets",
+            "platform": "harmony",
+            "start": 1,
+            "end": 112
+          },
+          {
+            "id": "ev-0d29764d123c7b2c",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 46,
+            "path": "net/Post.kt",
+            "platform": "android",
+            "start": 1,
+            "end": 2
+          },
+          {
+            "id": "ev-1aaafec6c5635e14",
+            "tool": "read_project_file",
+            "status": "completed",
+            "duration_ms": 45,
+            "path": "ui/Track.kt",
+            "platform": "android",
+            "start": 1,
+            "end": 3
+          },
+          {
+            "tool": "search_code_symbols",
+            "status": "failed",
+            "duration_ms": 193
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 193
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 192
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed",
+            "duration_ms": 190
+          },
+          {
+            "tool": "record_investigation",
+            "status": "completed",
+            "duration_ms": 14
+          }
+        ],
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": false,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": null,
+        "evidence_review": {
+          "status": "not_applicable"
+        },
+        "review_calls": 0,
+        "review_input_tokens": 0,
+        "review_output_tokens": 0,
+        "review_elapsed_ms": 0
+      }
+    ]
+  }
+}

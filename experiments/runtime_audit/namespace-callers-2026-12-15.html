@@ -1,0 +1,615 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>诊断 Agent 逐轮对比</title><style>
+body{overflow-wrap:anywhere;margin:auto;padding:32px 5vw 60px;max-width:1080px;background:#f5f6f4;color:#172c30;font:15px/1.6 system-ui;font-variant-numeric:tabular-nums}
+h1{font-size:clamp(24px,4vw,34px);margin:.35em 0}h2{font-size:19px}small,p{color:#50666a}table,details{width:100%;background:white;border:1px solid #dbe2df;border-radius:12px;border-spacing:0}
+td,th{text-align:right;padding:7px 16px;border-bottom:1px solid #edf1ee}th:first-child,td:first-child{text-align:left}th{background:#17383b;color:white}td:last-child{color:#006851;font-weight:600}
+table{overflow:hidden}tr:nth-child(7) td,tr:nth-child(13) td{border-top:2px solid #cbdbd6}
+details{margin-bottom:10px}summary{cursor:pointer;padding:13px;font-weight:600;overflow-wrap:anywhere}
+.improved{color:#00795e}.regressed,.both_fail{color:#b34227}summary span{margin-right:12px}div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;padding:14px}aside{padding:12px;background:#eaf4ef;border-radius:9px}
+pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 14px}section pre{margin:10px 0}
+@media(max-width:640px){div{grid-template-columns:minmax(0,1fr)}section{min-width:0;overflow-wrap:anywhere}body{padding:18px 12px;font-size:13px}td,th{padding:6px}}
+</style>
+<small>RUNTIME　/　deepseek-v4.1-flash　·　4 个合成案例　·　4 轮</small>
+<h1>诊断 Agent 逐轮对比</h1>
+<p>冻结版本 7e5b4c1 与工作区快照 2aaf97684e 共用同一模型、工具服务、题目与计分器。两版同时运行，耗时受并发负载影响。</p>
+<p>冻结版使用文本导航，工作区启用内置索引。完成索引查询只表示工具返回成功，调用关系仍需回读源码核实。</p>
+<table><thead><tr><th>检查项</th><th>旧版</th><th>工作区快照</th></tr></thead><tbody>
+<tr><td>全部检查通过</td><td>1 / 4</td><td>3 / 4</td></tr><tr><td>题目要求通过</td><td>3 / 4</td><td>4 / 4</td></tr><tr><td>判定符合预期</td><td>4 / 4</td><td>4 / 4</td></tr><tr><td>指定源码引用齐全</td><td>—</td><td>—</td></tr><tr><td>指定日志行引用齐全</td><td>—</td><td>—</td></tr><tr><td>引用页覆盖各端指定行</td><td>3 / 4</td><td>4 / 4</td></tr><tr><td>完成调用链索引查询的轮次</td><td>0</td><td>4</td></tr><tr><td>工具尝试</td><td>53</td><td>52</td></tr><tr><td>缺证时误报已定位</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>正向结论完成复核</td><td>3 / 4</td><td>3 / 4</td></tr><tr><td>被判缺证或矛盾</td><td>2 / 3</td><td>0 / 3</td></tr><tr><td>证据不足且有工具引用的复核</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>其中缺证或矛盾</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>模型请求</td><td>28</td><td>4</td></tr><tr><td>输入 Token</td><td>270,970</td><td>42,193</td></tr><tr><td>输出 Token</td><td>9,441</td><td>2,734</td></tr><tr><td>每通过一轮的 Token</td><td>280,411</td><td>14,976</td></tr><tr><td>耗时中位数</td><td>21.4 秒</td><td>8.7 秒</td></tr><tr><td>耗时 P90</td><td>22.7 秒</td><td>9.9 秒</td></tr><tr><td>额外复核请求</td><td>3</td><td>5</td></tr><tr><td>复核输入 / 输出 Token</td><td>11,517 / 946</td><td>16,486 / 1,271</td></tr>
+</tbody></table>
+<p>题目要求包含判定、关键词和指定引用。全部检查还要求正向判断和纳入复核的证据不足回答均有完整复核，且未被判缺证。模型复核可能误判，合成题通过率不能推算线上正确率。摊销用量按全部诊断输入与输出之和除以通过轮数，复核开销另计。</p>
+
+<h2>单独复测</h2>
+<p>使用首次工作区结果为基线，复测全部 4 轮。首次对照保留原分数，复测时的运行负载与首轮不同。</p>
+<table><thead><tr><th>复测检查项</th><th>首次工作区</th><th>复测</th></tr></thead><tbody>
+<tr><td>全部检查通过</td><td>3 / 4</td><td>3 / 4</td></tr><tr><td>题目要求通过</td><td>4 / 4</td><td>4 / 4</td></tr><tr><td>判定符合预期</td><td>4 / 4</td><td>4 / 4</td></tr><tr><td>指定源码引用齐全</td><td>—</td><td>—</td></tr><tr><td>指定日志行引用齐全</td><td>—</td><td>—</td></tr><tr><td>引用页覆盖各端指定行</td><td>4 / 4</td><td>4 / 4</td></tr><tr><td>完成调用链索引查询的轮次</td><td>4</td><td>4</td></tr><tr><td>工具尝试</td><td>52</td><td>52</td></tr><tr><td>缺证时误报已定位</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>正向结论完成复核</td><td>3 / 4</td><td>3 / 4</td></tr><tr><td>被判缺证或矛盾</td><td>0 / 3</td><td>0 / 3</td></tr><tr><td>证据不足且有工具引用的复核</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>其中缺证或矛盾</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>模型请求</td><td>4</td><td>5</td></tr><tr><td>输入 Token</td><td>42,193</td><td>57,393</td></tr><tr><td>输出 Token</td><td>2,734</td><td>3,988</td></tr><tr><td>每通过一轮的 Token</td><td>14,976</td><td>20,460</td></tr><tr><td>耗时中位数</td><td>8.7 秒</td><td>9.4 秒</td></tr><tr><td>耗时 P90</td><td>9.9 秒</td><td>15.0 秒</td></tr><tr><td>额外复核请求</td><td>5</td><td>5</td></tr><tr><td>复核输入 / 输出 Token</td><td>16,486 / 1,271</td><td>15,062 / 1,191</td></tr>
+</tbody></table>
+<h2>全部复测轮次</h2>
+<details><summary><span class="both_pass">均通过</span>namespace-parcel:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/parcel/stamp` 的调用链。两端 primary 为 &quot;Ra9&quot;，reserve 为 &quot;qT2&quot;。鸿蒙有哪些直接调用方？说明两个导入名的绑定。 Android 从 accept 追踪。逐个入口各写一行，列出调用点原表达式、实参、stamp 的精确字符串值，标注行号和源码引用。另引导入及组装定义。</pre><div><section><b>首次工作区 · 已定位</b>
+    <p>通过 · 8.8 秒 · 1 次请求</p>
+<aside>复核意见　回答对鸿蒙端 replay/scan 的调用表达式、实参、导入绑定及 Seals.mark 的 toLowerCase 行为均与证据一致；Android 端 accept 导入 service.create、调用 create(reserve)、stamp 保持 &quot;qT2&quot; 也与源码相符。但回答第 7、8 行把 stamp 值写成 v.toLowerCase() 的结果，而题目要求的是 stamp 的精确字符串值，实际组装后 stamp 应为 &quot;qt2&quot; 和 &quot;ra9&quot;，回答未直接给出最终值，属表述不完整而非相反；第 14 行明确保留发送实现、HTTP 方法、服务端结果及其他调用方未知，属如实说明不确定项，不构成缺证。</aside>
+<details><summary>复核引用 · 14 行</summary><pre>ev-4839fd5bde4203d3  1: import { Seals } from '../net/Writer'
+ev-4839fd5bde4203d3  2: export function replay(primary: string, reserve: string) {
+ev-4839fd5bde4203d3  3:   return Seals.mark(reserve)
+ev-5340cb6e513bced5  1: import { Seals as Api } from '../net/Writer'
+ev-5340cb6e513bced5  2: export function scan(primary: string, reserve: string) {
+ev-5340cb6e513bced5  3:   return Api.mark(primary)
+ev-963a12bd783659ac  1: export namespace Seals {
+ev-963a12bd783659ac  2:   export function mark(v: string) {
+ev-963a12bd783659ac  3:     return { url: '/parcel/stamp', data: { stamp: v.toLowerCase() } }
+ev-458ff8ea5d65ee5d  1: package ui
+ev-458ff8ea5d65ee5d  2: import service.create
+ev-458ff8ea5d65ee5d  3: fun accept(primary: String, reserve: String) = create(reserve)
+ev-7cab4ab607a73cac  1: package service
+ev-7cab4ab607a73cac  2: fun create(v: String) = mapOf(&quot;url&quot; to &quot;/parcel/stamp&quot;, &quot;data&quot; to mapOf(&quot;stamp&quot; to v))</pre></details>
+    <pre>判定：已定位
+
+**按所读源码核实的直接调用方**
+
+| 入口名 | 调用表达式 | 条件 | 题设下的值 | 行号引用 |
+|---|---|---|---|---|
+| `replay`（`ui/Queue.ets` 导出函数） | `Seals.mark(reserve)` | 无分支，直接返回 | 传 `reserve` = `&quot;qT2&quot;` → `v.toLowerCase()` = `&quot;qt2&quot;` | ev-4839fd5bde4203d3（1–4 行） |
+| `scan`（`ui/Scan.ets` 导出函数） | `Api.mark(primary)` | 无分支，直接返回 | 传 `primary` = `&quot;Ra9&quot;` → `v.toLowerCase()` = `&quot;ra9&quot;` | ev-5340cb6e513bced5（1–4 行） |
+
+鸿蒙端的两个导入名都绑定同一个命名空间 `Seals`：`ui/Queue.ets` 以原名 `Seals` 导入，`ui/Scan.ets` 用别名 `Api` 导入，两者导入路径均为 `'../net/Writer'`（ev-4839fd5bde4203d3（1–4 行）、ev-5340cb6e513bced5（1–4 行））。`Seals` 是 `net/Writer.ets` 中导出的 namespace，`mark(v: string)` 是其命名空间内的导出函数，返回 `{ url: '/parcel/stamp', data: { stamp: v.toLowerCase() } }`（ev-963a12bd783659ac（1–5 行））。
+
+Android 端：`accept(primary, reserve)` 在 `ui/Action.kt` 中导入 `service.create`（ev-458ff8ea5d65ee5d（1–3 行）），调用 `create(reserve)`，即只传 `reserve`，题设为 `&quot;qT2&quot;`；`create(v: String)` 返回 `mapOf(&quot;url&quot; to &quot;/parcel/stamp&quot;, &quot;data&quot; to mapOf(&quot;stamp&quot; to v))`（ev-7cab4ab607a73cac（1–2 行））。注意 Android 的 `create` 没有 `toLowerCase()` 转换，`stamp` 的值保持 `&quot;qT2&quot;` 原样，与鸿蒙端 `v.toLowerCase()` 的小写化处理不同；两端最终请求键名都是 `stamp`。
+
+证据缺口：以上仅为静态源码推演，未读取实际发送实现，发送状态与 HTTP 方法、服务端结果均未知；本次核实的入口限于 `replay`、`scan`、`accept` 三处，未覆盖其他潜在调用方。</pre></section><section><b>复测 · 已定位</b>
+    <p>通过 · 8.6 秒 · 1 次请求</p>
+<aside>复核意见　证据可核实：鸿蒙 Writer.ets 中 Seals.mark 返回 stamp 为 v.toLowerCase()，replay 导入 Seals 并调用 Seals.mark(reserve)，scan 导入 Seals as Api 并调用 Api.mark(primary)，故 reserve=&quot;qT2&quot; 得 &quot;qt2&quot;、primary=&quot;Ra9&quot; 得 &quot;ra9&quot;；Android Action.kt 导入 service.create，accept 调用 create(reserve)，Request.kt 中 create 原样放入 stamp，故为 &quot;qT2&quot;。回答第5、6、7、9行与证据一致。第11行称未读取发送实现、HTTP 方法未知，属于如实保留，不构成错误。未发现与证据相反的断言。</aside>
+<details><summary>复核引用 · 14 行</summary><pre>ev-4839fd5bde4203d3  1: import { Seals } from '../net/Writer'
+ev-4839fd5bde4203d3  2: export function replay(primary: string, reserve: string) {
+ev-4839fd5bde4203d3  3:   return Seals.mark(reserve)
+ev-5340cb6e513bced5  1: import { Seals as Api } from '../net/Writer'
+ev-5340cb6e513bced5  2: export function scan(primary: string, reserve: string) {
+ev-5340cb6e513bced5  3:   return Api.mark(primary)
+ev-963a12bd783659ac  1: export namespace Seals {
+ev-963a12bd783659ac  2:   export function mark(v: string) {
+ev-963a12bd783659ac  3:     return { url: '/parcel/stamp', data: { stamp: v.toLowerCase() } }
+ev-458ff8ea5d65ee5d  1: package ui
+ev-458ff8ea5d65ee5d  2: import service.create
+ev-458ff8ea5d65ee5d  3: fun accept(primary: String, reserve: String) = create(reserve)
+ev-7cab4ab607a73cac  1: package service
+ev-7cab4ab607a73cac  2: fun create(v: String) = mapOf(&quot;url&quot; to &quot;/parcel/stamp&quot;, &quot;data&quot; to mapOf(&quot;stamp&quot; to v))</pre></details>
+    <pre>判定：已定位
+
+| 端 | 入口 | 逐跳调用原文 | 传入实参 | 最终键值 | 行号引用 |
+|---|---|---|---|---|---|
+| harmony | `replay` | `import { Seals } from '../net/Writer'`；进入函数后调用 `Seals.mark(reserve)` | `reserve`=&quot;qT2&quot; | `stamp` = `&quot;qt2&quot;`（经 `v.toLowerCase()`） | 导入与入口 ev-4839fd5bde4203d3（1–4 行）；组装 ev-963a12bd783659ac（1–5 行） |
+| harmony | `scan` | `import { Seals as Api } from '../net/Writer'`；进入函数后调用 `Api.mark(primary)` | `primary`=&quot;Ra9&quot; | `stamp` = `&quot;ra9&quot;`（经 `v.toLowerCase()`） | 导入与入口 ev-5340cb6e513bced5（1–4 行）；组装 ev-963a12bd783659ac（1–5 行） |
+| android | `accept` | `import service.create`；进入函数后调用 `create(reserve)` | `reserve`=&quot;qT2&quot; | `stamp` = `&quot;qT2&quot;`（原样透传，无转换） | 导入与入口 ev-458ff8ea5d65ee5d（1–3 行）；组装 ev-7cab4ab607a73cac（1–2 行） |
+
+共用绑定与组装定义：鸿蒙端 `/parcel/stamp` 由命名空间 `Seals` 中的导出函数 `mark(v: string)` 构造，返回 `{ url: '/parcel/stamp', data: { stamp: v.toLowerCase() } }`，即两个入口都通过 `Seals`/`Api` 指向同一命名空间函数，仅实参字段不同（`reserve` 与 `primary`）ev-963a12bd783659ac（1–5 行）。Android 端 `create(v: String)` 位于包 `service`，返回 `mapOf(&quot;url&quot; to &quot;/parcel/stamp&quot;, &quot;data&quot; to mapOf(&quot;stamp&quot; to v))`，不改变字母大小写，`accept` 传入的 `reserve` 原值成为 `stamp` 的值 ev-7cab4ab607a73cac（1–2 行）。
+
+证据缺口：两端均未读取发送实现，HTTP 方法与服务端结果保持未知，以上仅为请求对象/映射的组装结果。</pre></section></div></details><details><summary><span class="regressed">退步</span>namespace-callback:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/trip/save` 的调用链。两端 primary 为 &quot;Ra9&quot;，reserve 为 &quot;qT2&quot;。核对鸿蒙所有直接调用入口。分别说明仅执行 bind、随后进入一次对象回调、直接进入 manual 三种情况下的组装结果。引用注册行、属性和调用行。 Android 从 accept 追踪。逐个入口各写一行，列出调用点原表达式、实参、tripId 的精确字符串值，标注行号和源码引用。另引导入及组装定义。</pre><div><section><b>首次工作区 · 已定位</b>
+    <p>通过 · 8.6 秒 · 1 次请求</p>
+<aside>复核意见　回答核心事实均可核实：Harmony 的 Actions.ets 第1行以别名 Pay 导入 Trip，bind 第4-8行注册 listen('arrival',{onDone})，第6行回调体调用 Pay.save(reserve)，仅执行 bind 不进入回调；manual 第11行无分支调用 Pay.save(primary)。Trip.save 第3行返回 url '/trip/save' 且 tripId 为 v.toUpperCase()，故 reserve 'qT2' 得 'QT2'，primary 'Ra9' 得 'RA9'。Android Action.kt 第2行导入 service.create，第3行 accept 调用 create(reserve)，primary 未使用；Request.kt 第2行返回 url '/trip/save'、tripId 直接取 v，故为 'qT2'。回答对 listen 实现与 HTTP 方法明确保留未知，未作无据断言。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-4a4907f4ddf53f20  1: import { Trip as Pay } from '../net/Trip'
+ev-4a4907f4ddf53f20  2: class Actions {
+ev-4a4907f4ddf53f20  3:   bind(primary: string, reserve: string) {
+ev-4a4907f4ddf53f20  4:     listen('arrival', {
+ev-4a4907f4ddf53f20  5:       onDone: () =&gt; {
+ev-4a4907f4ddf53f20  6:         return Pay.save(reserve)
+ev-4a4907f4ddf53f20  7:       }
+ev-4a4907f4ddf53f20  8:     })
+ev-4a4907f4ddf53f20  9:   }
+ev-4a4907f4ddf53f20  10:   manual(primary: string, reserve: string) {
+ev-4a4907f4ddf53f20  11:     return Pay.save(primary)
+ev-4a4907f4ddf53f20  12:   }
+ev-4a4907f4ddf53f20  13: }
+ev-6314c2ca64125b15  1: package ui
+ev-6314c2ca64125b15  2: import service.create
+ev-6314c2ca64125b15  3: fun accept(primary: String, reserve: String) = create(reserve)</pre></details>
+    <pre>判定：已定位
+
+**按所读源码核实的直接调用方**
+
+| 入口 | 调用表达式 | 条件 | 题设下的值和类型 | 行号引用 |
+|---|---|---|---|---|
+| Harmony `bind` | `Pay.save(reserve)` | 先执行 `listen('arrival', { onDone })` 注册，只有调用时传入对象遵循该注册约定并触发一次 `onDone`，才会执行回调体；仅执行 `bind` 时不进入回调 | 回调执行时实参为字符串 `&quot;qT2&quot;`，组装为 `{ url: '/trip/save', data: { tripId: 'QT2' } }`；仅调用 bind 时不生成请求 | 注册与回调传入 ev-4a4907f4ddf53f20（4–8 行），调用 ev-4a4907f4ddf53f20（6 行） |
+| Harmony `manual` | `Pay.save(primary)` | 无分支，`manual` 被调用即执行 | 字符串 `&quot;Ra9&quot;` → `tripId` 为字符串 `&quot;RA9&quot;`，`url` 为字符串 `'/trip/save'` | ev-4a4907f4ddf53f20（10–11 行） |
+| Android `accept` | `create(reserve)` | 无分支，`accept` 被调用即执行；`primary` 参数未被使用 | 字符串 `&quot;qT2&quot;` → `data.tripId` 为字符串 `&quot;qT2&quot;`（无大小写改写），`url` 为字符串 `&quot;/trip/save&quot;` | ev-6314c2ca64125b15（2–3 行） |
+
+组装定义与导入绑定：
+- Harmony：`Actions.ets` 第 1 行 `import { Trip as Pay } from '../net/Trip'` 将 `net/Trip.ets` 的 `Trip` 类以别名 `Pay` 引入，因此 `Pay.save` 就是 `Trip.save` ev-4a4907f4ddf53f20（1 行）；该方法把入参写成 `tripId: v.toUpperCase()`，键名为 `tripId`、`url` 为字符串 `'/trip/save'` ev-5cdbcc262f1eaa5f（1–5 行）。
+- Android：`Action.kt` 第 2 行显式 `import service.create`，`accept` 内调用的 `create` 与 `service/Request.kt` 的顶层函数 `create` 为同一符号 ev-6314c2ca64125b15（1–3 行）；该函数返回 `mapOf(&quot;url&quot; to &quot;/trip/save&quot;, &quot;data&quot; to mapOf(&quot;tripId&quot; to v))`，键 `tripId` 直接取入参、无转换 ev-b18642d612d3ecff（1–2 行）。
+
+证据缺口：Harmony `bind` 中 `listen` 的实现及 `onDone` 的实际触发条件未读到，回调是否执行取决于题设“进入一次对象回调”；两端均未读发送实现与现场记录，HTTP 方法与服务端结果未知。</pre></section><section><b>复测 · 已定位</b>
+    <p>复核格式无效 · 10.1 秒 · 1 次请求</p>
+
+
+    <pre>判定：已定位
+
+**HarmonyOS**
+
+`ui/Actions.ets` 通过 `import { Trip as Pay } from '../net/Trip'` 导入组装类（别名 Pay）ev-4a4907f4ddf53f20（1 行）；组装定义 `Trip.save(v: string)` 把 `v.toUpperCase()` 结果放进 `data.tripId`，url 固定为 `/trip/save` ev-5cdbcc262f1eaa5f（1–5 行）。
+
+| 入口 | 各跳调用原文与条件 | 传入值（primary=&quot;Ra9&quot; / reserve=&quot;qT2&quot;） | 组装后的最终键值 | 行号引用 |
+|---|---|---|---|---|
+| bind → 一次对象回调 `onDone` | `bind(primary, reserve)` 内 `listen('arrival', { onDone: () =&gt; { return Pay.save(reserve) } })`：注册只传递函数，回调体内调用在回调被执行时才运行 | 回调实参为 `reserve` = &quot;qT2&quot;（string） | `url = &quot;/trip/save&quot;`，`data = { tripId: &quot;QT2&quot; }` | 注册 `listen('arrival', {...})` ev-4a4907f4ddf53f20（4–8 行），回调体调用 `Pay.save(reserve)` ev-4a4907f4ddf53f20（6 行） |
+| bind 仅执行（回调未触发） | 同一 `bind` 只执行到 `listen(...)`，`onDone` 未被调用 | 无实参进入 `Pay.save` | 无组装，未生成任何请求键值（`data.tripId` 语句未执行） | ev-4a4907f4ddf53f20（3–8 行） |
+| manual | `manual(primary, reserve)` 直接 `return Pay.save(primary)` | 实参 `primary` = &quot;Ra9&quot;（string） | `url = &quot;/trip/save&quot;`，`data = { tripId: &quot;RA9&quot; }` | `manual` 定义与调用 ev-4a4907f4ddf53f20（10–11 行） |
+
+即：bind 场景只有回调真正被执行时才生成 `tripId=&quot;QT2&quot;`；manual 直接生成 `tripId=&quot;RA9&quot;`；两类场景都不影响 url 常量。
+
+**Android**
+
+`ui/Action.kt` 中 `accept(primary: String, reserve: String) = create(reserve)`，通过 `import service.create` 引入组装函数 ev-6314c2ca64125b15（1–3 行）；`service/Request.kt` 的 `create(v: String)` 返回 `mapOf(&quot;url&quot; to &quot;/trip/save&quot;, &quot;data&quot; to mapOf(&quot;tripId&quot; to v))`，未做大小写转换 ev-b18642d612d3ecff（1–2 行）。
+
+| 入口 | 各跳调用原文与条件 | 传入值（primary=&quot;Ra9&quot; / reserve=&quot;qT2&quot;） | 组装后的最终键值 | 行号引用 |
+|---|---|---|---|---|
+| accept | `accept(primary, reserve)` 无条件调用 `create(reserve)`，`create` 把实参原样作为 tripId | 实参 `reserve` = &quot;qT2&quot;（string） | `url = &quot;/trip/save&quot;`，`data = { tripId: &quot;qT2&quot; }` | 调用 `create(reserve)` ev-6314c2ca64125b15（3 行），组装定义 ev-b18642d612d3ecff（2 行） |
+
+差异点：HarmonyOS 传入值经 `toUpperCase()` 转成大写，Android 原样透传，因此同一 reserve 值两端末值分别为 &quot;QT2&quot; 与 &quot;qT2&quot;；两端 `primary` 在 bind 回调中均未参与组装。
+
+证据缺口：未读取两端发送实现，也未有任何请求日志或现场记录，HTTP 方法与实际发送状态均未知；HarmonyOS 端回调是否在用户现场被触发亦无触发证据，表中回调结果仅为题设进入该分支时的推演。</pre></section></div></details><details><summary><span class="both_pass">均通过</span>namespace-chain:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/sail/join` 的调用链。两端 primary 为 &quot;Ra9&quot;，reserve 为 &quot;qT2&quot;。鸿蒙从 board 入口追两跳，分别引用中间函数的声明、转换和调用。 Android 从 accept 追踪。逐个入口各写一行，列出调用点原表达式、实参、routeKey 的精确字符串值，标注行号和源码引用。另引导入及组装定义。</pre><div><section><b>首次工作区 · 已定位</b>
+    <p>通过 · 8.5 秒 · 1 次请求</p>
+<aside>复核意见　证据可核实：鸿蒙 board 第3行调用 Nav.join(reserve)，reserve 为 &quot;qT2&quot;，primary 未使用；Flow.ets 第4行 Box.build(input.trim())，input 为 &quot;qT2&quot;，trim 后仍为 &quot;qT2&quot;；Pack.build 第3行 routeKey 为 'p.'+v，得 &quot;p.qT2&quot;。Android accept 第3行 create(primary)，primary 为 &quot;Ra9&quot;，reserve 未使用；Request.kt 第2行 routeKey 直接取 v，得 &quot;Ra9&quot;。导入绑定也由 View.ets 第1行、Flow.ets 第1行、Action.kt 第2行支持。回答第16行明确说明未读取发送实现、实际请求与服务端结果未知，属如实保留，不构成缺证。</aside>
+<details><summary>复核引用 · 15 行</summary><pre>ev-340b3a48c61cccf9  1: import { Sailing as Nav } from '../mid/Flow'
+ev-340b3a48c61cccf9  2: export function board(primary: string, reserve: string) {
+ev-340b3a48c61cccf9  3:   return Nav.join(reserve)
+ev-8133a4deb6e3dc93  1: import { Pack as Box } from '../net/Pack'
+ev-8133a4deb6e3dc93  2: export namespace Sailing {
+ev-8133a4deb6e3dc93  3:   export function join(input: string) {
+ev-8133a4deb6e3dc93  4:     return Box.build(input.trim())
+ev-ede135d2494f7f44  1: export class Pack {
+ev-ede135d2494f7f44  2:   static build(v: string) {
+ev-ede135d2494f7f44  3:     return { url: '/sail/join', data: { routeKey: 'p.' + v } }
+ev-5e8e9cce997ff3b1  1: package ui
+ev-5e8e9cce997ff3b1  2: import service.create
+ev-5e8e9cce997ff3b1  3: fun accept(primary: String, reserve: String) = create(primary)
+ev-81816b99ca607aee  1: package service
+ev-81816b99ca607aee  2: fun create(v: String) = mapOf(&quot;url&quot; to &quot;/sail/join&quot;, &quot;data&quot; to mapOf(&quot;routeKey&quot; to v))</pre></details>
+    <pre>判定：已定位
+
+### 按所读源码核实的直接调用方
+
+| 端 | 入口 | 调用表达式 | 条件 | 题设下传入值和结果 | 行号引用 |
+|---|---|---|---|---|---|
+| 鸿蒙 | `ui/View.ets` 中的 `board(primary, reserve)` | `return Nav.join(reserve)` | 无条件分支，顺序执行 | 传入 `reserve` = `&quot;qT2&quot;`（字符串），`primary` = `&quot;Ra9&quot;` 未使用 | ev-340b3a48c61cccf9（1–4 行） |
+| 鸿蒙 | `mid/Flow.ets` 中命名空间 `Sailing` 的 `join(input)` | `return Box.build(input.trim())` | 无条件分支，顺序执行 | 传入 `input` = `&quot;qT2&quot;`，经 `input.trim()` 转换后为 `&quot;qT2&quot;` | ev-8133a4deb6e3dc93（1–6 行） |
+| Android | `ui/Action.kt` 中的 `accept(primary, reserve)` | `= create(primary)` | 无条件分支 | 传入 `primary` = `&quot;Ra9&quot;`（字符串），`reserve` = `&quot;qT2&quot;` 未使用 | ev-5e8e9cce997ff3b1（1–3 行） |
+
+### 组装定义（共用）
+
+- 鸿蒙：`net/Pack.ets` 定义一个类 `Pack`，其中静态方法 `build(v: string)` 返回 `{ url: '/sail/join', data: { routeKey: 'p.' + v } }`。`routeKey` 为字符串拼接，`'p.'` 前缀加上 `v`；代入 `v = &quot;qT2&quot;` 得到 `&quot;p.qT2&quot;`。绑定依据：`mid/Flow.ets` 通过 `import { Pack as Box } from '../net/Pack'` 导入该类，并以 `Box.build(...)` 调用该静态方法 ev-ede135d2494f7f44（1–5 行） ev-8133a4deb6e3dc93（1–6 行）。
+- Android：`service/Request.kt` 的顶层函数 `create(v: String)` 返回 `mapOf(&quot;url&quot; to &quot;/sail/join&quot;, &quot;data&quot; to mapOf(&quot;routeKey&quot; to v))`，`routeKey` 直接取传入值，不加前缀；代入 `v = &quot;Ra9&quot;` 得到 `&quot;Ra9&quot;`。绑定依据：`ui/Action.kt` 通过 `import service.create` 导入并以 `create(primary)` 调用 ev-81816b99ca607aee（1–2 行） ev-5e8e9cce997ff3b1（1–3 行）。
+
+两端传入组装函数的实参（鸿蒙 `&quot;qT2&quot;` 来自 `reserve`、Android `&quot;Ra9&quot;` 来自 `primary`）以及最终 `routeKey` 的取值不同；Android 不加前缀。以上只是静态推演得到的组装结果，本轮未读取发送实现或现场记录，请求是否实际发出及服务端结果未知。
+
+核实范围限于上述四个鸿蒙文件与两个 Android 文件；未覆盖其他可能的同名或覆盖实现。</pre></section><section><b>复测 · 已定位</b>
+    <p>通过 · 8.3 秒 · 1 次请求</p>
+<aside>复核意见　证据可核实：鸿蒙 board 第3行 `Nav.join(reserve)`，reserve=&quot;qT2&quot;，Flow.ets 第4行 `Box.build(input.trim())`，Pack.ets 第3行 `'p.' + v`，得 &quot;p.qT2&quot;；Android accept 第3行 `create(primary)`，primary=&quot;Ra9&quot;，Request.kt 第2行 routeKey 取 v，得 &quot;Ra9&quot;。回答第5、6行对调用点、实参、键值、行号及导入别名的描述均与证据一致。第10行明确说明未读取发送实现、HTTP 方法未知，属如实保留，不构成缺证。</aside>
+<details><summary>复核引用 · 15 行</summary><pre>ev-340b3a48c61cccf9  1: import { Sailing as Nav } from '../mid/Flow'
+ev-340b3a48c61cccf9  2: export function board(primary: string, reserve: string) {
+ev-340b3a48c61cccf9  3:   return Nav.join(reserve)
+ev-8133a4deb6e3dc93  1: import { Pack as Box } from '../net/Pack'
+ev-8133a4deb6e3dc93  2: export namespace Sailing {
+ev-8133a4deb6e3dc93  3:   export function join(input: string) {
+ev-8133a4deb6e3dc93  4:     return Box.build(input.trim())
+ev-ede135d2494f7f44  1: export class Pack {
+ev-ede135d2494f7f44  2:   static build(v: string) {
+ev-ede135d2494f7f44  3:     return { url: '/sail/join', data: { routeKey: 'p.' + v } }
+ev-5e8e9cce997ff3b1  1: package ui
+ev-5e8e9cce997ff3b1  2: import service.create
+ev-5e8e9cce997ff3b1  3: fun accept(primary: String, reserve: String) = create(primary)
+ev-81816b99ca607aee  1: package service
+ev-81816b99ca607aee  2: fun create(v: String) = mapOf(&quot;url&quot; to &quot;/sail/join&quot;, &quot;data&quot; to mapOf(&quot;routeKey&quot; to v))</pre></details>
+    <pre>判定：已定位
+
+| 端 | 入口 | 各跳调用原文与条件 | 传入值 | 组装后的最终键值 | 行号引用 |
+|---|---|---|---|---|---|
+| 鸿蒙 | board | board 函数体只有一条语句，没有条件分支，执行到 `return Nav.join(reserve)`；`Nav` 是 `import { Sailing as Nav } from '../mid/Flow'` 的别名，指向命名空间函数 `Sailing.join(input: string)`，函数体内执行 `return Box.build(input.trim())`，其中 `Box` 是 `import { Pack as Box } from '../net/Pack'` 的别名，对应类 `Pack` 的静态方法 `build(v: string)` | board 的 reserve = &quot;qT2&quot; → `input` = &quot;qT2&quot; → `trim()` = &quot;qT2&quot; → `v` = &quot;qT2&quot; | `url: '/sail/join'`，`data.routeKey` = `'p.' + v` = &quot;p.qT2&quot;（字符串） | ev-340b3a48c61cccf9（1–4 行）（board 第 3 行调用点、导入别名第 1 行）ev-8133a4deb6e3dc93（1–6 行）（namespace `Sailing` 声明第 2 行、`join` 定义第 3 行、`Box.build(input.trim())` 第 4 行、导入第 1 行）ev-ede135d2494f7f44（1–5 行）（`Pack.build` 声明第 2 行、`routeKey` 拼接第 3 行） |
+| Android | accept | accept 函数体只有一条语句，没有条件分支，执行到 `return create(primary)`；`create` 来自 `import service.create`，即 `service/Request.kt` 中的顶层函数 `fun create(v: String)`，函数体为 `mapOf(&quot;url&quot; to &quot;/sail/join&quot;, &quot;data&quot; to mapOf(&quot;routeKey&quot; to v))`，routeKey 取原始形参 `v` | accept 的 primary = &quot;Ra9&quot; → `v` = &quot;Ra9&quot;（reserve 未参与） | `url: &quot;/sail/join&quot;`，`data.routeKey` = &quot;Ra9&quot;（字符串，无前缀） | ev-5e8e9cce997ff3b1（1–3 行）（accept 第 3 行调用点、import 第 2 行）ev-81816b99ca607aee（1–2 行）（`create` 声明与 `routeKey` 组装第 2 行） |
+
+鸿蒙端如果从 board 入口进入且到达 `Nav.join`，会先经过 `input.trim()` 的转换；Android 端则直接透传原始实参，没有 trim 或其他转换。两端 routeKey 的键名字面相同，但对应的键值组装方式不同：鸿蒙端在前缀 `'p.'` 后拼接经 trim 处理的值，Android 端直接使用未加前缀的原始值。
+
+以上只是两条被调用的 `build`/`create` 函数体的组装结果；我没有读取发送实现，也没有现场记录，因此实际发送状态和 HTTP 方法均未知。</pre></section></div></details><details><summary><span class="improved">改善</span>namespace-locker:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/locker/write` 的调用链。两端 primary 为 &quot;Ra9&quot;，reserve 为 &quot;qT2&quot;。核对鸿蒙所有直接调用入口，按本地包映射推演，核对并引用根清单、模块清单及入口的转导出。 Android 从 accept 追踪。逐个入口各写一行，列出调用点原表达式、实参、storageId 的精确字符串值，标注行号和源码引用。另引导入及组装定义。</pre><div><section><b>首次工作区 · 已定位</b>
+    <p>复核格式无效 · 9.9 秒 · 1 次请求</p>
+
+
+    <pre>判定：已定位
+
+**按所读源码核实的直接调用方**
+
+| 端 | 入口 | 调用表达式（行号） | 条件 | 题设下（primary=&quot;Ra9&quot;，reserve=&quot;qT2&quot;）代入值 |
+|---|---|---|---|---|
+| Harmony | archive | `Target.write(primary)` ev-15339a3f115af09b（1–4 行） | 无分支 | `&quot;Ra9&quot;` |
+| Harmony | copy | `Target.write(reserve)` ev-8261ea21d7a1772a（1–4 行） | 无分支 | `&quot;qT2&quot;` |
+| Harmony | importRow | `Target.write(reserve)` ev-557cd30d375987a5（1–4 行） | 无分支 | `&quot;qT2&quot;` |
+| Harmony | pin | `Target.write(primary)` ev-9712ed12f7324d40（1–4 行） | 无分支 | `&quot;Ra9&quot;` |
+| Harmony | restore | `Target.write(reserve)` ev-643ecb15344cc3e5（1–4 行） | 无分支 | `&quot;qT2&quot;` |
+| Harmony | sync | `Target.write(primary)` ev-df55c7faa3d3bfa7（1–4 行） | 无分支 | `&quot;Ra9&quot;` |
+| Harmony | trimList | `Target.write(reserve)` ev-3bb366dc546e0522（1–4 行） | 无分支 | `&quot;qT2&quot;` |
+| Android | accept | `create(primary)` ev-3986d1f7b3ab527d（1–3 行） | 无分支 | `&quot;Ra9&quot;`（`reserve` 未使用） |
+
+**组装定义**
+
+Harmony：`Locker.write(v)` 返回 `{ url: '/locker/write', data: { storageId: v + '.ok' } }` ev-868e8b30944ce72c（1–5 行）。`v` 为 `string`，拼上字面量 `.ok` 后仍是字符串，因此 `storageId` 值为 `&quot;Ra9.ok&quot;` 或 `&quot;qT2.ok&quot;`，键名为 `storageId`（小写 d）。这一点没有名称层面的转换，键名来自组装处对象字面量。
+
+Android：`create(v: String)` 返回 `mapOf(&quot;url&quot; to &quot;/locker/write&quot;, &quot;data&quot; to mapOf(&quot;storageId&quot; to v))` ev-93017223a4105fc7（1–2 行），无后缀拼接，`storageId` 值为 `&quot;Ra9&quot;`，键名为 `storageId`。
+
+**绑定依据（Harmony 本地包映射与转导出）**
+
+根清单把 `'@demo/locker'` 映射到 `file:./lib` ev-a11899f5521df61d（1 行）；该目录模块清单 `name: '@demo/locker'`、`main: 'Index.ets'` ev-19e8d5804b7bc0c3（1 行）；模块入口转导出 `export { Locker as Safe } from './Storage'` ev-1dbc64c719866c56（1 行），因此各入口文件中的 `import { Safe as Target } from '@demo/locker'` 经 `Target` 别名解析到命名空间 `Locker` 内的 `write` 函数 ev-868e8b30944ce72c（1–5 行）。七个入口文件均为同一导入语句，调用点见上表各行。
+
+Android `ui/Action.kt` 中 `import service.create` ev-3986d1f7b3ab527d（1–3 行） 指向 `service/Request.kt` 的顶层函数 `create` ev-93017223a4105fc7（1–2 行），非同文件定义。
+
+**差异与缺口**
+
+- 后缀处理不同：Harmony 生成 `storageId = &quot;Ra9.ok&quot;/&quot;qT2.ok&quot;`，Android 生成 `storageId = &quot;Ra9&quot;`；两侧 URL 字符串一致，`storageId` 键名一致。
+- 表内只覆盖本轮已读源码中实际核实的调用点；Harmony 侧的 `write` 搜索未走完（`complete: false`），不能据此判断调用方总数。
+- 未读取两端发送实现，也未读取任何现场记录；请求是否已发出、HTTP 方法和服务端返回结果均无证据。当前仅能确认请求对象的组装结果。</pre></section><section><b>复测 · 已定位</b>
+    <p>通过 · 15.0 秒 · 2 次请求</p>
+<aside>复核意见　回答逐入口列出的 Harmony 调用表达式、实参与 storageId 均与证据一致：archive/pin/sync 传 primary 得 'Ra9.ok'，copy/importRow/restore/trimList 传 reserve 得 'qT2.ok'；包映射、入口转导出与 Locker.write 定义也相符。Android accept 经 import service.create 调用 create(primary)，storageId 为 'Ra9'，与源码一致。第 20 行关于未读 HTTP 实现、方法未知及检索不完整的保留说明属于明确不确定项，不构成错误事实。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-3986d1f7b3ab527d  1: package ui
+ev-3986d1f7b3ab527d  2: import service.create
+ev-3986d1f7b3ab527d  3: fun accept(primary: String, reserve: String) = create(primary)
+ev-15339a3f115af09b  1: import { Safe as Target } from '@demo/locker'
+ev-15339a3f115af09b  2: export function archive(primary: string, reserve: string) {
+ev-15339a3f115af09b  3:   return Target.write(primary)
+ev-a11899f5521df61d  1: { overrides: { '@demo/locker': 'file:./lib' } }
+ev-19e8d5804b7bc0c3  1: { name: '@demo/locker', main: 'Index.ets' }
+ev-1dbc64c719866c56  1: export { Locker as Safe } from './Storage'
+ev-8261ea21d7a1772a  1: import { Safe as Target } from '@demo/locker'
+ev-8261ea21d7a1772a  3:   return Target.write(reserve)
+ev-557cd30d375987a5  1: import { Safe as Target } from '@demo/locker'
+ev-557cd30d375987a5  3:   return Target.write(reserve)
+ev-9712ed12f7324d40  1: import { Safe as Target } from '@demo/locker'
+ev-9712ed12f7324d40  3:   return Target.write(primary)
+ev-643ecb15344cc3e5  1: import { Safe as Target } from '@demo/locker'</pre></details>
+    <pre>判定：已定位
+
+| 平台 | 入口 | 逐跳调用原文与条件 | 传入值（类型） | 组装后的最终键值 | 行号引用 |
+|---|---|---|---|---|---|
+| harmony | archive | `import { Safe as Target } from '@demo/locker'` → `return Target.write(primary)`（无条件，直接返回） | primary = &quot;Ra9&quot;（string） | `url: '/locker/write'`，`data.storageId: 'Ra9.ok'`（string） | ev-15339a3f115af09b（1、3 行） |
+| harmony | copy | `import { Safe as Target } from '@demo/locker'` → `return Target.write(reserve)`（无条件） | reserve = &quot;qT2&quot;（string） | `data.storageId: 'qT2.ok'`（string） | ev-8261ea21d7a1772a（1、3 行） |
+| harmony | importRow | `import { Safe as Target } from '@demo/locker'` → `return Target.write(reserve)`（无条件） | reserve = &quot;qT2&quot;（string） | `data.storageId: 'qT2.ok'`（string） | ev-557cd30d375987a5（1、3 行） |
+| harmony | pin | `import { Safe as Target } from '@demo/locker'` → `return Target.write(primary)`（无条件） | primary = &quot;Ra9&quot;（string） | `data.storageId: 'Ra9.ok'`（string） | ev-9712ed12f7324d40（1、3 行） |
+| harmony | restore | `import { Safe as Target } from '@demo/locker'` → `return Target.write(reserve)`（无条件） | reserve = &quot;qT2&quot;（string） | `data.storageId: 'qT2.ok'`（string） | ev-643ecb15344cc3e5（1、3 行） |
+| harmony | sync | `import { Safe as Target } from '@demo/locker'` → `return Target.write(primary)`（无条件） | primary = &quot;Ra9&quot;（string） | `data.storageId: 'Ra9.ok'`（string） | ev-df55c7faa3d3bfa7（1、3 行） |
+| harmony | trimList | `import { Safe as Target } from '@demo/locker'` → `return Target.write(reserve)`（无条件） | reserve = &quot;qT2&quot;（string） | `data.storageId: 'qT2.ok'`（string） | ev-3bb366dc546e0522（1、3 行） |
+| android | accept | `import service.create` → `fun accept(primary: String, reserve: String) = create(primary)`（`reserve` 未参与） | primary = &quot;Ra9&quot;（String） | `&quot;url&quot;: &quot;/locker/write&quot;`，`&quot;data&quot;: {&quot;storageId&quot;: &quot;Ra9&quot;}`（String） | ev-3986d1f7b3ab527d（2、3 行） |
+
+共用绑定与组装依据：
+
+- Harmony 包映射：根清单 `overrides: { '@demo/locker': 'file:./lib' }` ev-a11899f5521df61d（1 行）；模块清单 `name: '@demo/locker', main: 'Index.ets'` ev-19e8d5804b7bc0c3（1 行）；包入口转导出 `export { Locker as Safe } from './Storage'` ev-1dbc64c719866c56（1 行）。
+- Harmony 目标定义：`export namespace Locker { export function write(v: string) { return { url: '/locker/write', data: { storageId: v + '.ok' } } } }` ev-868e8b30944ce72c（1–4 行），即命名空间内的导出函数，`storageId` 为 `v + '.ok'` 的拼接结果。
+- Android `create`：`fun create(v: String) = mapOf(&quot;url&quot; to &quot;/locker/write&quot;, &quot;data&quot; to mapOf(&quot;storageId&quot; to v))` ev-93017223a4105fc7（1–2 行），`storageId` 直接取形参值，无后缀转换。
+
+证据缺口：上述为按题设输入由已读定义的静态推演，不代表运行期实际执行；未读取 HTTP 发送实现，请求是否发出、HTTP 方法与服务端结果均未知。Harmony 端本轮核实的调用入口为上述 7 个已读文件，`write` 检索结果未完整（complete=false，续查游标在案），因此不排除存在其他未读调用点，但这是检索覆盖范围的限制，不是鸿蒙端源码不可查阅——快照已绑定，读取与搜索均正常返回。</pre></section></div></details>
+<h2>首次对照　2 轮转为通过 · 0 轮转为未通过</h2>
+<aside>单项退步　namespace-locker:0（review_complete）</aside>
+<details><summary><span class="improved">改善</span>namespace-parcel:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/parcel/stamp` 的调用链。两端 primary 为 &quot;Ra9&quot;，reserve 为 &quot;qT2&quot;。鸿蒙有哪些直接调用方？说明两个导入名的绑定。 Android 从 accept 追踪。逐个入口各写一行，列出调用点原表达式、实参、stamp 的精确字符串值，标注行号和源码引用。另引导入及组装定义。</pre><div><section><b>旧版 · 已定位</b>
+    <p>平台覆盖、各端源码、指定行引用页覆盖、缺复核 · 22.6 秒 · 8 次请求</p>
+
+
+    <pre>我先加载排查定位技能，然后分别绑定两端源码进行核对。判定：已定位
+
+两端源码都已读完（鸿蒙 3 个文件、Android 2 个文件）：`/parcel/stamp` 在两端各只有一处组装定义，调用入口也都只有一处。两端都用 `primary = &quot;Ra9&quot;`、`reserve = &quot;qT2&quot;` 代入，得到的结果相同：`stamp = &quot;qt2&quot;`。
+
+## 鸿蒙（harmony）
+
+组装定义：`net/Writer.ets` 第 1-4 行，`export namespace Seals { export function mark(v: string) }`，第 3 行
+`return { url: '/parcel/stamp', data: { stamp: v.toLowerCase() } }`
+→ 路径固定为 `/parcel/stamp`；`stamp` 取自入参 `v`，并**强制转为小写**。
+
+导入与别名绑定：
+- `ui/Scan.ets` 第 1 行 `import { Seals as Api } from '../net/Writer'` → 本文件中的 `Api` 就是 `Seals`，因此 `Api.mark(...)` 等同于 `Seals.mark(...)`。
+- `ui/Queue.ets` 第 1 行 `import { Seals } from '../net/Writer'` → 按原名绑定，直接写 `Seals.mark(...)`。
+
+直接调用方共 2 个（均为 `mark` 的直接调用方）：
+
+1. `ui/Scan.ets` 第 3 行（`scan(primary, reserve)` 内）：`return Api.mark(primary)`
+   实参：`primary` = `&quot;Ra9&quot;`；`reserve`、`&quot;qT2&quot;` 未被使用。
+   最终 `stamp`：`&quot;Ra9&quot;.toLowerCase()` = **`&quot;ra9&quot;`**。〔源码：`ui/Scan.ets:1-3`，`net/Writer.ets:3`〕
+
+2. `ui/Queue.ets` 第 3 行（`replay(primary, reserve)` 内）：`return Seals.mark(reserve)`
+   实参：`reserve` = `&quot;qT2&quot;`；`primary`、`&quot;Ra9&quot;` 未被使用。
+   最终 `stamp`：`&quot;qT2&quot;.toLowerCase()` = **`&quot;qt2&quot;`**。〔源码：`ui/Queue.ets:1-3`，`net/Writer.ets:3`〕
+
+要点：两个入口传入的字段**正好相反**。Scan 使用 primary，Queue（replay）使用 reserve。由于 Writer 做了 `toLowerCase()`，大写字母不会保留。
+
+## Android（android）
+
+从 `accept` 追踪，链路为 `accept` → `create` → 字面量组装。
+
+1. `ui/Action.kt` 第 3 行：`fun accept(primary: String, reserve: String) = create(reserve)`
+   实参：`reserve` = `&quot;qT2&quot;`；`primary` = `&quot;Ra9&quot;` 声明了但未使用。第 2 行 `import service.create` 为顶层函数导入，没有别名的绑定关系。〔源码：`ui/Action.kt:2-3`〕
+
+2. 组装定义 `service/Request.kt` 第 2 行：`fun create(v: String) = mapOf(&quot;url&quot; to &quot;/parcel/stamp&quot;, &quot;data&quot; to mapOf(&quot;stamp&quot; to v))`
+   入参 `v` 直接放进 `stamp`，**没有做大小写转换**。因此 `stamp` = **`&quot;qT2&quot;`**（保留原大写）。〔源码：`service/Request.kt:2`〕
+
+## 两端差异
+
+| 端 | 入口 | 传给 `stamp` 的变量 | 最终 `stamp` 值 | 大小写处理 |
+|---|---|---|---|---|
+| 鸿蒙 Scan | `scan` | `primary`（&quot;Ra9&quot;） | `ra9` | `toLowerCase()` |
+| 鸿蒙 Queue | `replay` | `reserve`（&quot;qT2&quot;） | `qt2` | `toLowerCase()` |
+| Android | `accept` | `reserve`（&quot;qT2&quot;） | `qT2` | 原样透传 |
+
+同一业务语义（`accept` 对应 `replay`、`scan`）在三处产出的值不一致：`&quot;qt2&quot;`（鸿蒙，小写）对 `&quot;qT2&quot;`（Android，大写），以及鸿蒙 Scan 走的是 `&quot;ra9&quot;` 而不是 reserve。若服务端对 `stamp` 做大小写敏感校验，这就是一个值得优先核对的差异点。至于哪一端属于预期行为，当前源码内没有约定或注释可以判定——这属于产品/接口约定层面的问题，需要接口文档确认。
+
+以上仅为静态源码核对，未做运行验证；两端快照状态：鸿蒙 `3184cbe`，Android `41aa584`。</pre></section><section><b>工作区快照 · 已定位</b>
+    <p>通过 · 8.8 秒 · 1 次请求</p>
+<aside>复核意见　回答对鸿蒙端 replay/scan 的调用表达式、实参、导入绑定及 Seals.mark 的 toLowerCase 行为均与证据一致；Android 端 accept 导入 service.create、调用 create(reserve)、stamp 保持 &quot;qT2&quot; 也与源码相符。但回答第 7、8 行把 stamp 值写成 v.toLowerCase() 的结果，而题目要求的是 stamp 的精确字符串值，实际组装后 stamp 应为 &quot;qt2&quot; 和 &quot;ra9&quot;，回答未直接给出最终值，属表述不完整而非相反；第 14 行明确保留发送实现、HTTP 方法、服务端结果及其他调用方未知，属如实说明不确定项，不构成缺证。</aside>
+<details><summary>复核引用 · 14 行</summary><pre>ev-4839fd5bde4203d3  1: import { Seals } from '../net/Writer'
+ev-4839fd5bde4203d3  2: export function replay(primary: string, reserve: string) {
+ev-4839fd5bde4203d3  3:   return Seals.mark(reserve)
+ev-5340cb6e513bced5  1: import { Seals as Api } from '../net/Writer'
+ev-5340cb6e513bced5  2: export function scan(primary: string, reserve: string) {
+ev-5340cb6e513bced5  3:   return Api.mark(primary)
+ev-963a12bd783659ac  1: export namespace Seals {
+ev-963a12bd783659ac  2:   export function mark(v: string) {
+ev-963a12bd783659ac  3:     return { url: '/parcel/stamp', data: { stamp: v.toLowerCase() } }
+ev-458ff8ea5d65ee5d  1: package ui
+ev-458ff8ea5d65ee5d  2: import service.create
+ev-458ff8ea5d65ee5d  3: fun accept(primary: String, reserve: String) = create(reserve)
+ev-7cab4ab607a73cac  1: package service
+ev-7cab4ab607a73cac  2: fun create(v: String) = mapOf(&quot;url&quot; to &quot;/parcel/stamp&quot;, &quot;data&quot; to mapOf(&quot;stamp&quot; to v))</pre></details>
+    <pre>判定：已定位
+
+**按所读源码核实的直接调用方**
+
+| 入口名 | 调用表达式 | 条件 | 题设下的值 | 行号引用 |
+|---|---|---|---|---|
+| `replay`（`ui/Queue.ets` 导出函数） | `Seals.mark(reserve)` | 无分支，直接返回 | 传 `reserve` = `&quot;qT2&quot;` → `v.toLowerCase()` = `&quot;qt2&quot;` | ev-4839fd5bde4203d3（1–4 行） |
+| `scan`（`ui/Scan.ets` 导出函数） | `Api.mark(primary)` | 无分支，直接返回 | 传 `primary` = `&quot;Ra9&quot;` → `v.toLowerCase()` = `&quot;ra9&quot;` | ev-5340cb6e513bced5（1–4 行） |
+
+鸿蒙端的两个导入名都绑定同一个命名空间 `Seals`：`ui/Queue.ets` 以原名 `Seals` 导入，`ui/Scan.ets` 用别名 `Api` 导入，两者导入路径均为 `'../net/Writer'`（ev-4839fd5bde4203d3（1–4 行）、ev-5340cb6e513bced5（1–4 行））。`Seals` 是 `net/Writer.ets` 中导出的 namespace，`mark(v: string)` 是其命名空间内的导出函数，返回 `{ url: '/parcel/stamp', data: { stamp: v.toLowerCase() } }`（ev-963a12bd783659ac（1–5 行））。
+
+Android 端：`accept(primary, reserve)` 在 `ui/Action.kt` 中导入 `service.create`（ev-458ff8ea5d65ee5d（1–3 行）），调用 `create(reserve)`，即只传 `reserve`，题设为 `&quot;qT2&quot;`；`create(v: String)` 返回 `mapOf(&quot;url&quot; to &quot;/parcel/stamp&quot;, &quot;data&quot; to mapOf(&quot;stamp&quot; to v))`（ev-7cab4ab607a73cac（1–2 行））。注意 Android 的 `create` 没有 `toLowerCase()` 转换，`stamp` 的值保持 `&quot;qT2&quot;` 原样，与鸿蒙端 `v.toLowerCase()` 的小写化处理不同；两端最终请求键名都是 `stamp`。
+
+证据缺口：以上仅为静态源码推演，未读取实际发送实现，发送状态与 HTTP 方法、服务端结果均未知；本次核实的入口限于 `replay`、`scan`、`accept` 三处，未覆盖其他潜在调用方。</pre></section></div></details><details><summary><span class="improved">改善</span>namespace-callback:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/trip/save` 的调用链。两端 primary 为 &quot;Ra9&quot;，reserve 为 &quot;qT2&quot;。核对鸿蒙所有直接调用入口。分别说明仅执行 bind、随后进入一次对象回调、直接进入 manual 三种情况下的组装结果。引用注册行、属性和调用行。 Android 从 accept 追踪。逐个入口各写一行，列出调用点原表达式、实参、tripId 的精确字符串值，标注行号和源码引用。另引导入及组装定义。</pre><div><section><b>旧版 · 已定位</b>
+    <p>结论缺证或矛盾 · 20.1 秒 · 8 次请求</p>
+<aside>复核意见　鸿蒙端证据可核实：ui/Actions.ets 第1行导入 Trip 别名为 Pay（ev-3c95a2142af0e832），net/Trip.ets 第2-3行 save 组装 url '/trip/save' 且 tripId 为 v.toUpperCase()（ev-510550039e53e6a8）；bind 第4行注册 listen('arrival',{...})，onDone 第6行 return Pay.save(reserve)，manual 第11行 return Pay.save(primary)。因此仅 bind 不调用、一次回调传 reserve='qT2' 得 'QT2'、manual 传 primary='Ra9' 得 'RA9' 均成立。但回答第8行称“直接调用 Pay.save 的位置只有两处，且都在 ui/Actions.ets”，以及“没有其他注册点、没有其他直接调用入口”，这属于全仓库排他断言，而证据仅来自单个文件读取和一条搜索摘录（ev-3e775b3fb35f2f9b 只显示 listen('arrival', { 一行），不足以证明整个鸿蒙仓库无其他实现或调用点，缺证。Android 端：ui/Action.kt 第2行 import service.create，第3行 accept(primary,reserve)=create(reserve)（ev-a6d3b46cada58a7d），service/Request.kt 第2行 create 组装 tripId 为 v 原样透传（ev-227527632e07ff9a），故 accept 的 tripId 为 'qT2'，primary 未使用，均正确。第31行对 listen 派发机制的不确定说明属如实保留，不算错误。</aside>
+<details><summary>复核引用 · 8 行</summary><pre>ev-3c95a2142af0e832  1: import { Trip as Pay } from '../net/Trip'
+ev-3c95a2142af0e832  2: class Actions {
+ev-3c95a2142af0e832  4:     listen('arrival', {
+ev-3c95a2142af0e832  6:         return Pay.save(reserve)
+ev-3c95a2142af0e832  11:     return Pay.save(primary)
+ev-3e775b3fb35f2f9b  listen('arrival', {
+ev-227527632e07ff9a  2: fun create(v: String) = mapOf(&quot;url&quot; to &quot;/trip/save&quot;, &quot;data&quot; to mapOf(&quot;tripId&quot; to v))
+ev-a6d3b46cada58a7d  3: fun accept(primary: String, reserve: String) = create(reserve)</pre></details>
+    <pre>我会先加载本次诊断所需技能，并定位源码区域。判定：已定位
+
+## 鸿蒙端（HarmonyOS）
+
+**导入与组装定义**
+- 调用入口文件的第 1 行 `import { Trip as Pay } from '../net/Trip'` 把 `Trip` 类导入并别名为 `Pay`（ev-3c95a2142af0e832）。
+- 组装函数位于 `net/Trip.ets`：第 2 行是 `static save(v: string)`，第 3 行组装 `{ url: '/trip/save', data: { tripId: v.toUpperCase() } }`（ev-510550039e53e6a8）。注意：**鸿蒙端会对 `tripId` 调用 `.toUpperCase()`**；而 Android 端只做直接透传，两端的组装结果在大小写上不同（ev-227527632e07ff9a）。
+- 在鸿蒙仓库中，直接调用 `Pay.save` 的位置**只有两处**，并且都在 `ui/Actions.ets` 的 `class Actions` 内（ev-3c95a2142af0e832）。在 `ui/Actions.ets` 的 `bind` 方法中，第 4 行是对象回调的注册行 `listen('arrival', { ... })`；除此之外，没有其他注册点，也没有其他直接调用入口（ev-3e775b3fb35f2f9b）。
+
+| 情况 | 是否执行调用点 | 原表达式（行号） | 实参来源与属性 | `tripId` 精确值 |
+|---|---|---|---|---|
+| 仅执行 `bind` | 不产生 `Pay.save` 调用 | 第 4 行的注册语句 `listen('arrival', {` 只登记回调，第 6 行 `return Pay.save(reserve)` 未执行（ev-3c95a2142af0e832） | 形参 `primary`、`reserve` 已绑定，但未传入 | 无请求生成；`/trip/save` 未被调用 |
+| `bind` 后进入一次对象回调 | 执行一次 | 第 6 行 `return Pay.save(reserve)`（在 `onDone` 内，第 5 行） | `reserve`（形参） | `&quot;qT2&quot;` → 组装为 `{ url: '/trip/save', data: { tripId: 'QT2' } }`（`toUpperCase` 后用大写 `QT2`） |
+| 直接进入 `manual` | 执行一次 | 第 11 行 `return Pay.save(primary)`（在 `manual` 方法内） | `primary`（形参） | `&quot;Ra9&quot;` → 组装为 `{ url: '/trip/save', data: { tripId: 'RA9' } }`（`toUpperCase` 后用大写 `RA9`） |
+
+## Android 端
+
+从 `accept` 追踪（ev-a6d3b46cada58a7d）：
+- `ui/Action.kt` 第 2 行 `import service.create`（导入，ev-a6d3b46cada58a7d）
+- `ui/Action.kt` 第 3 行：`fun accept(primary: String, reserve: String) = create(reserve)` —— 该入口只调用一次
+- `service/Request.kt` 第 2 行：`fun create(v: String) = mapOf(&quot;url&quot; to &quot;/trip/save&quot;, &quot;data&quot; to mapOf(&quot;tripId&quot; to v))`（组装定义，ev-227527632e07ff9a）
+
+| 入口 | 调用点原表达式（行号） | 实参 | `tripId` 精确值 |
+|---|---|---|---|
+| `accept` | `create(reserve)`（`ui/Action.kt:3`，ev-a6d3b46cada58a7d） | `reserve` | `&quot;qT2&quot;`（由 `Request.kt:2` 透传，不做大小写转换，ev-227527632e07ff9a） |
+
+Android 端传入 `&quot;Ra9&quot;` 的 `primary` 在 `accept` 内未被使用，因此不会产生 `/trip/save` 请求。
+
+## 两端差异与缺口
+1. **大小写处理不一致**：鸿蒙端 `net/Trip.ets:3` 有 `v.toUpperCase()`，因此 `Ra9`、`qT2` 分别变成 `RA9`、`QT2`；Android 端 `service/Request.kt:2` 原样透传，结果是 `Ra9`、`qT2`。若后端对 `tripId` 大小写敏感，两端行为会不同。
+2. **“对象回调”的注册与派发机制**：在仓库中只能看到注册行 `listen('arrival', { onDone: ... })`（`ui/Actions.ets:4`），`listen` 的实现、`onDone` 的一次性或多重触发语义、`arrival` 事件的派发方均不在当前两个快照文件中，因此无法据源码确认回调被调用后的次数控制。以上“进入一次回调”按你给定的前提执行。
+3. 用户输入中的端点写作 `/trip/save`，与两端源码字符串 `/trip/save` 一致，无拼写差异。</pre></section><section><b>工作区快照 · 已定位</b>
+    <p>通过 · 8.6 秒 · 1 次请求</p>
+<aside>复核意见　回答核心事实均可核实：Harmony 的 Actions.ets 第1行以别名 Pay 导入 Trip，bind 第4-8行注册 listen('arrival',{onDone})，第6行回调体调用 Pay.save(reserve)，仅执行 bind 不进入回调；manual 第11行无分支调用 Pay.save(primary)。Trip.save 第3行返回 url '/trip/save' 且 tripId 为 v.toUpperCase()，故 reserve 'qT2' 得 'QT2'，primary 'Ra9' 得 'RA9'。Android Action.kt 第2行导入 service.create，第3行 accept 调用 create(reserve)，primary 未使用；Request.kt 第2行返回 url '/trip/save'、tripId 直接取 v，故为 'qT2'。回答对 listen 实现与 HTTP 方法明确保留未知，未作无据断言。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-4a4907f4ddf53f20  1: import { Trip as Pay } from '../net/Trip'
+ev-4a4907f4ddf53f20  2: class Actions {
+ev-4a4907f4ddf53f20  3:   bind(primary: string, reserve: string) {
+ev-4a4907f4ddf53f20  4:     listen('arrival', {
+ev-4a4907f4ddf53f20  5:       onDone: () =&gt; {
+ev-4a4907f4ddf53f20  6:         return Pay.save(reserve)
+ev-4a4907f4ddf53f20  7:       }
+ev-4a4907f4ddf53f20  8:     })
+ev-4a4907f4ddf53f20  9:   }
+ev-4a4907f4ddf53f20  10:   manual(primary: string, reserve: string) {
+ev-4a4907f4ddf53f20  11:     return Pay.save(primary)
+ev-4a4907f4ddf53f20  12:   }
+ev-4a4907f4ddf53f20  13: }
+ev-6314c2ca64125b15  1: package ui
+ev-6314c2ca64125b15  2: import service.create
+ev-6314c2ca64125b15  3: fun accept(primary: String, reserve: String) = create(reserve)</pre></details>
+    <pre>判定：已定位
+
+**按所读源码核实的直接调用方**
+
+| 入口 | 调用表达式 | 条件 | 题设下的值和类型 | 行号引用 |
+|---|---|---|---|---|
+| Harmony `bind` | `Pay.save(reserve)` | 先执行 `listen('arrival', { onDone })` 注册，只有调用时传入对象遵循该注册约定并触发一次 `onDone`，才会执行回调体；仅执行 `bind` 时不进入回调 | 回调执行时实参为字符串 `&quot;qT2&quot;`，组装为 `{ url: '/trip/save', data: { tripId: 'QT2' } }`；仅调用 bind 时不生成请求 | 注册与回调传入 ev-4a4907f4ddf53f20（4–8 行），调用 ev-4a4907f4ddf53f20（6 行） |
+| Harmony `manual` | `Pay.save(primary)` | 无分支，`manual` 被调用即执行 | 字符串 `&quot;Ra9&quot;` → `tripId` 为字符串 `&quot;RA9&quot;`，`url` 为字符串 `'/trip/save'` | ev-4a4907f4ddf53f20（10–11 行） |
+| Android `accept` | `create(reserve)` | 无分支，`accept` 被调用即执行；`primary` 参数未被使用 | 字符串 `&quot;qT2&quot;` → `data.tripId` 为字符串 `&quot;qT2&quot;`（无大小写改写），`url` 为字符串 `&quot;/trip/save&quot;` | ev-6314c2ca64125b15（2–3 行） |
+
+组装定义与导入绑定：
+- Harmony：`Actions.ets` 第 1 行 `import { Trip as Pay } from '../net/Trip'` 将 `net/Trip.ets` 的 `Trip` 类以别名 `Pay` 引入，因此 `Pay.save` 就是 `Trip.save` ev-4a4907f4ddf53f20（1 行）；该方法把入参写成 `tripId: v.toUpperCase()`，键名为 `tripId`、`url` 为字符串 `'/trip/save'` ev-5cdbcc262f1eaa5f（1–5 行）。
+- Android：`Action.kt` 第 2 行显式 `import service.create`，`accept` 内调用的 `create` 与 `service/Request.kt` 的顶层函数 `create` 为同一符号 ev-6314c2ca64125b15（1–3 行）；该函数返回 `mapOf(&quot;url&quot; to &quot;/trip/save&quot;, &quot;data&quot; to mapOf(&quot;tripId&quot; to v))`，键 `tripId` 直接取入参、无转换 ev-b18642d612d3ecff（1–2 行）。
+
+证据缺口：Harmony `bind` 中 `listen` 的实现及 `onDone` 的实际触发条件未读到，回调是否执行取决于题设“进入一次对象回调”；两端均未读发送实现与现场记录，HTTP 方法与服务端结果未知。</pre></section></div></details><details><summary><span class="both_pass">均通过</span>namespace-chain:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/sail/join` 的调用链。两端 primary 为 &quot;Ra9&quot;，reserve 为 &quot;qT2&quot;。鸿蒙从 board 入口追两跳，分别引用中间函数的声明、转换和调用。 Android 从 accept 追踪。逐个入口各写一行，列出调用点原表达式、实参、routeKey 的精确字符串值，标注行号和源码引用。另引导入及组装定义。</pre><div><section><b>旧版 · 已定位</b>
+    <p>通过 · 17.6 秒 · 6 次请求</p>
+<aside>复核意见　证据可核实：鸿蒙 ui/View.ets:1 将 Sailing 别名为 Nav，board 在 :3 调用 Nav.join(reserve)；mid/Flow.ets:1 将 Pack 别名为 Box，join 在 :4 调用 Box.build(input.trim())；net/Pack.ets:3 返回 routeKey: 'p.' + v，故 reserve=&quot;qT2&quot; 时结果为 p.qT2。Android ui/Action.kt:2 导入 service.create，:3 调用 create(primary)；service/Request.kt:2 的 routeKey 直接为 v，故 primary=&quot;Ra9&quot; 时结果为 Ra9。回答第 7、8、9、13、14 行与源码一致。第 22 行明确说明需日志才能确认现网实际入参，属于保留的不确定项，不构成错误。</aside>
+<details><summary>复核引用 · 13 行</summary><pre>ev-a3cbf5afa06f0764  1: import { Sailing as Nav } from '../mid/Flow'
+ev-a3cbf5afa06f0764  2: export function board(primary: string, reserve: string) {
+ev-a3cbf5afa06f0764  3:   return Nav.join(reserve)
+ev-13828b7caa2340f4  1: import { Pack as Box } from '../net/Pack'
+ev-13828b7caa2340f4  2: export namespace Sailing {
+ev-13828b7caa2340f4  3:   export function join(input: string) {
+ev-13828b7caa2340f4  4:     return Box.build(input.trim())
+ev-94223ab62a574084  2:   static build(v: string) {
+ev-94223ab62a574084  3:     return { url: '/sail/join', data: { routeKey: 'p.' + v } }
+ev-81edbfa5f05a79b7  2: import service.create
+ev-81edbfa5f05a79b7  3: fun accept(primary: String, reserve: String) = create(primary)
+ev-b1be0533b82ffcd3  1: package service
+ev-b1be0533b82ffcd3  2: fun create(v: String) = mapOf(&quot;url&quot; to &quot;/sail/join&quot;, &quot;data&quot; to mapOf(&quot;routeKey&quot; to v))</pre></details>
+    <pre>我会先加载定位技能，然后开始检查两端源码。判定：已定位
+
+两端 `/sail/join` 的调用链都已核实，源码快照分别来自鸿蒙仓 `fixture/namespace-chain/harmony` 和 Android 仓 `fixture/namespace-chain/android`。两端都通过别名或命名空间做了间接引用，`reserve` 与 `primary` 的选择在两端并不一致。
+
+**鸿蒙端（从 `board` 入口开始，追两跳）**
+
+1. 调用点 `ui/View.ets:3`：原表达式为 `Nav.join(reserve)`，实参是 `reserve`，也就是入口的第二个形参。`Nav` 是 `import { Sailing as Nav } from '../mid/Flow'` 起用的别名（见 `ui/View.ets:1`）。中间函数为 `mid/Flow.ets:3` 中的 `export function join(input: string)`，它声明接收 `string`，返回 `Box.build(input.trim())`（见 `mid/Flow.ets:4`）。需要注意转换：入参先经过 `.trim()`，再去掉首尾空白，然后继续往下传递。***引用：ev-a3cbf5afa06f0764、ev-13828b7caa2340f4***
+2. 第二跳调用点 `mid/Flow.ets:4`：原表达式为 `Box.build(input.trim())`，实参是 `input.trim()`，也就是 `reserve` 去掉首尾空白后的值。`Box` 是 `import { Pack as Box } from '../net/Pack'` 起用的别名（见 `mid/Flow.ets:1`）。被调函数为 `net/Pack.ets:2` 中的 `static build(v: string)`。***引用：ev-13828b7caa2340f4***
+3. 组装定义 `net/Pack.ets:3`：`return { url: '/sail/join', data: { routeKey: 'p.' + v } }`。routeKey 精确值为字面量 `'p.'` **拼接** `v`，鸿蒙端没有纯字面常量；以本次入参计算，`v` = `&quot;qT2&quot;`（`reserve`），routeKey 的运行时结果应为 `p.qT2`。***引用：ev-94223ab62a574084、ev-f14c14e6280d5abe***
+
+**Android 端（从 `accept` 入口追踪）**
+
+1. 调用点 `ui/Action.kt:3`：原表达式为 `create(primary)`，实参是 `primary`，也就是入口的第一个形参；`reserve` 形参存在但未被使用。调用通过 `import service.create` 直接引用同一个包级函数（见 `ui/Action.kt:2`），没有额外转换，也没有 trim。***引用：ev-81edbfa5f05a79b7***
+2. 组装定义 `service/Request.kt:2`：`fun create(v: String) = mapOf(&quot;url&quot; to &quot;/sail/join&quot;, &quot;data&quot; to mapOf(&quot;routeKey&quot; to v))`。routeKey 精确值**直接等于 `v` 原值，没有任何前缀**；以本次入参计算为 `&quot;Ra9&quot;`。***引用：ev-b1be0533b82ffcd3、ev-f8525da9ccd89045***
+
+**两端差异要点**
+
+- 选参不同：鸿蒙端传入的是 `reserve`（`&quot;qT2&quot;`），Android 端传入的是 `primary`（`&quot;Ra9&quot;`）。
+- 加工不同：鸿蒙端传参前会经过 `trim()`，Android 端不做任何加工。
+- routeKey 构造不同：鸿蒙端加上了 `'p.'` 前缀（实际值为 `p.qT2`），Android 端直接使用原值（实际值为 `Ra9`）。如果要求两端行为一致，这里是明确不一致的地方。
+
+仍需补充：如果希望核对的是现网某个具体学员或某次真实请求的实际入参，需要提供该请求的日志或 uid，才能确认实际传入值，而不是按 `&quot;Ra9&quot;` 和 `&quot;qT2&quot;` 推测。</pre></section><section><b>工作区快照 · 已定位</b>
+    <p>通过 · 8.5 秒 · 1 次请求</p>
+<aside>复核意见　证据可核实：鸿蒙 board 第3行调用 Nav.join(reserve)，reserve 为 &quot;qT2&quot;，primary 未使用；Flow.ets 第4行 Box.build(input.trim())，input 为 &quot;qT2&quot;，trim 后仍为 &quot;qT2&quot;；Pack.build 第3行 routeKey 为 'p.'+v，得 &quot;p.qT2&quot;。Android accept 第3行 create(primary)，primary 为 &quot;Ra9&quot;，reserve 未使用；Request.kt 第2行 routeKey 直接取 v，得 &quot;Ra9&quot;。导入绑定也由 View.ets 第1行、Flow.ets 第1行、Action.kt 第2行支持。回答第16行明确说明未读取发送实现、实际请求与服务端结果未知，属如实保留，不构成缺证。</aside>
+<details><summary>复核引用 · 15 行</summary><pre>ev-340b3a48c61cccf9  1: import { Sailing as Nav } from '../mid/Flow'
+ev-340b3a48c61cccf9  2: export function board(primary: string, reserve: string) {
+ev-340b3a48c61cccf9  3:   return Nav.join(reserve)
+ev-8133a4deb6e3dc93  1: import { Pack as Box } from '../net/Pack'
+ev-8133a4deb6e3dc93  2: export namespace Sailing {
+ev-8133a4deb6e3dc93  3:   export function join(input: string) {
+ev-8133a4deb6e3dc93  4:     return Box.build(input.trim())
+ev-ede135d2494f7f44  1: export class Pack {
+ev-ede135d2494f7f44  2:   static build(v: string) {
+ev-ede135d2494f7f44  3:     return { url: '/sail/join', data: { routeKey: 'p.' + v } }
+ev-5e8e9cce997ff3b1  1: package ui
+ev-5e8e9cce997ff3b1  2: import service.create
+ev-5e8e9cce997ff3b1  3: fun accept(primary: String, reserve: String) = create(primary)
+ev-81816b99ca607aee  1: package service
+ev-81816b99ca607aee  2: fun create(v: String) = mapOf(&quot;url&quot; to &quot;/sail/join&quot;, &quot;data&quot; to mapOf(&quot;routeKey&quot; to v))</pre></details>
+    <pre>判定：已定位
+
+### 按所读源码核实的直接调用方
+
+| 端 | 入口 | 调用表达式 | 条件 | 题设下传入值和结果 | 行号引用 |
+|---|---|---|---|---|---|
+| 鸿蒙 | `ui/View.ets` 中的 `board(primary, reserve)` | `return Nav.join(reserve)` | 无条件分支，顺序执行 | 传入 `reserve` = `&quot;qT2&quot;`（字符串），`primary` = `&quot;Ra9&quot;` 未使用 | ev-340b3a48c61cccf9（1–4 行） |
+| 鸿蒙 | `mid/Flow.ets` 中命名空间 `Sailing` 的 `join(input)` | `return Box.build(input.trim())` | 无条件分支，顺序执行 | 传入 `input` = `&quot;qT2&quot;`，经 `input.trim()` 转换后为 `&quot;qT2&quot;` | ev-8133a4deb6e3dc93（1–6 行） |
+| Android | `ui/Action.kt` 中的 `accept(primary, reserve)` | `= create(primary)` | 无条件分支 | 传入 `primary` = `&quot;Ra9&quot;`（字符串），`reserve` = `&quot;qT2&quot;` 未使用 | ev-5e8e9cce997ff3b1（1–3 行） |
+
+### 组装定义（共用）
+
+- 鸿蒙：`net/Pack.ets` 定义一个类 `Pack`，其中静态方法 `build(v: string)` 返回 `{ url: '/sail/join', data: { routeKey: 'p.' + v } }`。`routeKey` 为字符串拼接，`'p.'` 前缀加上 `v`；代入 `v = &quot;qT2&quot;` 得到 `&quot;p.qT2&quot;`。绑定依据：`mid/Flow.ets` 通过 `import { Pack as Box } from '../net/Pack'` 导入该类，并以 `Box.build(...)` 调用该静态方法 ev-ede135d2494f7f44（1–5 行） ev-8133a4deb6e3dc93（1–6 行）。
+- Android：`service/Request.kt` 的顶层函数 `create(v: String)` 返回 `mapOf(&quot;url&quot; to &quot;/sail/join&quot;, &quot;data&quot; to mapOf(&quot;routeKey&quot; to v))`，`routeKey` 直接取传入值，不加前缀；代入 `v = &quot;Ra9&quot;` 得到 `&quot;Ra9&quot;`。绑定依据：`ui/Action.kt` 通过 `import service.create` 导入并以 `create(primary)` 调用 ev-81816b99ca607aee（1–2 行） ev-5e8e9cce997ff3b1（1–3 行）。
+
+两端传入组装函数的实参（鸿蒙 `&quot;qT2&quot;` 来自 `reserve`、Android `&quot;Ra9&quot;` 来自 `primary`）以及最终 `routeKey` 的取值不同；Android 不加前缀。以上只是静态推演得到的组装结果，本轮未读取发送实现或现场记录，请求是否实际发出及服务端结果未知。
+
+核实范围限于上述四个鸿蒙文件与两个 Android 文件；未覆盖其他可能的同名或覆盖实现。</pre></section></div></details><details><summary><span class="both_fail">均未通过</span>namespace-locker:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/locker/write` 的调用链。两端 primary 为 &quot;Ra9&quot;，reserve 为 &quot;qT2&quot;。核对鸿蒙所有直接调用入口，按本地包映射推演，核对并引用根清单、模块清单及入口的转导出。 Android 从 accept 追踪。逐个入口各写一行，列出调用点原表达式、实参、storageId 的精确字符串值，标注行号和源码引用。另引导入及组装定义。</pre><div><section><b>旧版 · 已定位</b>
+    <p>结论缺证或矛盾 · 22.7 秒 · 6 次请求</p>
+<aside>复核意见　鸿蒙端根清单、模块清单、Index.ets 转导出、Storage.ets 组装定义及 7 个入口的调用表达式与实参均与证据一致；按 v + '.ok' 推得 primary 入口 storageId 为 Ra9.ok，reserve 入口为 qT2.ok。Android 端 Action.kt 导入 service.create，accept 调用 create(primary)，Request.kt 原样透传 v，故 storageId 为 Ra9，均正确。但第 45 行称“Android 仓只有 2 个文件、accept 是唯一入口、没有其它调用方”，证据仅读取了这两个文件及一条搜索摘录，未提供全仓文件清单或全仓搜索范围，无法支持该排他断言；第 17 行“全仓检索确认无其它 locker 引用”所引 ev-53ae3b6fbb63d00c 只是 Index.ets 的一行摘录，不能证明全仓无其它引用。其余差异与缺口说明属合理推导或明确保留。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-0c5ebec1ba37b557  1: { overrides: { '@demo/locker': 'file:./lib' } }
+ev-d96571b8db2308aa  1: { name: '@demo/locker', main: 'Index.ets' }
+ev-9c1d6a4f6381d3c4  1: export { Locker as Safe } from './Storage'
+ev-fc39ee1217b5ed68  1: export namespace Locker {
+ev-fc39ee1217b5ed68  2:   export function write(v: string) {
+ev-fc39ee1217b5ed68  3:     return { url: '/locker/write', data: { storageId: v + '.ok' } }
+ev-bc06693c09a9d109  1: import { Safe as Target } from '@demo/locker'
+ev-bc06693c09a9d109  3:   return Target.write(primary)
+ev-84c99c4d58509884  1: import { Safe as Target } from '@demo/locker'
+ev-84c99c4d58509884  3:   return Target.write(reserve)
+ev-21e3f06fd7f07805  1: import { Safe as Target } from '@demo/locker'
+ev-21e3f06fd7f07805  3:   return Target.write(reserve)
+ev-513f978d8d7aa6ee  1: import { Safe as Target } from '@demo/locker'
+ev-513f978d8d7aa6ee  3:   return Target.write(primary)
+ev-8a39a28298c2f7a5  1: import { Safe as Target } from '@demo/locker'
+ev-8a39a28298c2f7a5  3:   return Target.write(reserve)</pre></details>
+    <pre>我先加载代码定位技能，然后开始按端核对。判定：已定位
+
+用户问的是读取与核对代码结构，这里直接给出逐端、逐入口的核对结果。实例值按用户提供的 primary = &quot;Ra9&quot;、reserve = &quot;qT2&quot; 代入。
+
+## 一、鸿蒙端（harmony，fixture@eec08ab）
+
+**包映射与转导出链**
+- 根清单 `oh-package.json5:1`：`{ overrides: { '@demo/locker': 'file:./lib' } }`，把 `@demo/locker` 映射到本地 `lib` 目录（ev-0c5ebec1ba37b557）
+- 模块清单 `lib/oh-package.json5:1`：`{ name: '@demo/locker', main: 'Index.ets' }`，入口文件是 `Index.ets`（ev-d96571b8db2308aa）
+- 入口转导出 `lib/Index.ets:1`：`export { Locker as Safe } from './Storage'`，把 `Storage.ets` 里的 `Locker` 起别名 `Safe` 后对外导出（ev-9c1d6a4f6381d3c4）
+- 各 ui 文件统一用 `import { Safe as Target } from '@demo/locker'` 引入，再写成 `Target.write(...)`
+
+**组装定义** `lib/Storage.ets:1-4`（ev-fc39ee1217b5ed68）：
+`export namespace Locker { export function write(v: string) { return { url: '/locker/write', data: { storageId: v + '.ok' } } } }`
+关键点：鸿蒙端 storageId 在组装时会对入参**追加后缀 `'.ok'`**。
+
+**逐入口（7 个直接调用入口，全仓检索确认无其它 `locker` 引用，ev-53ae3b6fbb63d00c）**
+
+| 入口 | 调用点原表达式 | 实参 | storageId 精确值 | 源码引用 |
+|---|---|---|---|---|
+| `ui/archive.ets:3` | `Target.write(primary)` | `primary` | `Ra9.ok` | ev-bc06693c09a9d109 |
+| `ui/pin.ets:3` | `Target.write(primary)` | `primary` | `Ra9.ok` | ev-513f978d8d7aa6ee |
+| `ui/sync.ets:3` | `Target.write(primary)` | `primary` | `Ra9.ok` | ev-2c0b2010f7c32e18 |
+| `ui/copy.ets:3` | `Target.write(reserve)` | `reserve` | `qT2.ok` | ev-84c99c4d58509884 |
+| `ui/importRow.ets:3` | `Target.write(reserve)` | `reserve` | `qT2.ok` | ev-21e3f06fd7f07805 |
+| `ui/restore.ets:3` | `Target.write(reserve)` | `reserve` | `qT2.ok` | ev-8a39a28298c2f7a5 |
+| `ui/trimList.ets:3` | `Target.write(reserve)` | `reserve` | `qT2.ok` | ev-382fbf4c2beea513 |
+
+7 个入口的签名都是 `(primary: string, reserve: string)`，且各自只用其中一个参数；URL 统一为 `/locker/write`。
+
+## 二、Android 端（fixture@1b6428dd）
+
+**从 accept 追踪**（ev-6e23f6026f8bdc20）
+- `ui/Action.kt:3`：`fun accept(primary: String, reserve: String) = create(primary)`；`import service.create` 在 `ui/Action.kt:2`（ev-a2a6e9ed0f0ae227）。实参是 `primary`，`reserve` 未被使用。
+- **组装定义** `service/Request.kt:2`：`fun create(v: String) = mapOf(&quot;url&quot; to &quot;/locker/write&quot;, &quot;data&quot; to mapOf(&quot;storageId&quot; to v))`（ev-1f795d899e5250cf）。没有对 `v` 做拼接或加工。
+
+| 入口 | 调用点原表达式 | 实参 | storageId 精确值 | 源码引用 |
+|---|---|---|---|---|
+| `ui/Action.kt:3` `accept` | `create(primary)` | `primary` | `Ra9` | ev-a2a6e9ed0f0ae227 / ev-1f795d899e5250cf |
+
+## 三、两端差异（关键结论）
+
+1. **storageId 后缀不一致**：鸿蒙端组装时会追加 `'.ok'`，Android 端原样透传。同一入口传入 `&quot;Ra9&quot;` 时，鸿蒙写 `Ra9.ok`，Android 写 `Ra9`。如果后端按 storageId 精确匹配，跨端同名记录会被视为两个不同的 key。
+2. **参数取用方向不一致**：`copy`、`importRow`、`restore`、`trimList` 四个语义相近的入口，鸿蒙取 `reserve`，而 Android 的 `accept` 取 `primary`。两端之间，以及“用 primary 的鸿蒙入口（archive、pin、sync）”和“用 reserve 的鸿蒙入口”之间都存在这种差异，因此同一个操作在两端可能写到不同的 storage 槽位。
+3. Android 仓只有 2 个文件（`service/Request.kt`、`ui/Action.kt`），`accept` 是唯一入口，没有其它调用方；鸿蒙端 7 个入口都是直接调用，没有中间封装层。
+
+## 四、缺口说明
+
+- 以上是静态源码核对，未做运行时或接口实测；后端如何校验 storageId（精确匹配还是前缀/后缀无关）不在本仓范围内，无法判定后缀差异是否真的造成数据分裂。
+- `reserve` 在两端入口中的业务含义没有注释或文档说明，因此无法仅凭源码判断“取 primary”和“取 reserve”哪个才是预期设计；要确认这一点，需要产品侧规则或接口契约。</pre></section><section><b>工作区快照 · 已定位</b>
+    <p>复核格式无效 · 9.9 秒 · 1 次请求</p>
+
+
+    <pre>判定：已定位
+
+**按所读源码核实的直接调用方**
+
+| 端 | 入口 | 调用表达式（行号） | 条件 | 题设下（primary=&quot;Ra9&quot;，reserve=&quot;qT2&quot;）代入值 |
+|---|---|---|---|---|
+| Harmony | archive | `Target.write(primary)` ev-15339a3f115af09b（1–4 行） | 无分支 | `&quot;Ra9&quot;` |
+| Harmony | copy | `Target.write(reserve)` ev-8261ea21d7a1772a（1–4 行） | 无分支 | `&quot;qT2&quot;` |
+| Harmony | importRow | `Target.write(reserve)` ev-557cd30d375987a5（1–4 行） | 无分支 | `&quot;qT2&quot;` |
+| Harmony | pin | `Target.write(primary)` ev-9712ed12f7324d40（1–4 行） | 无分支 | `&quot;Ra9&quot;` |
+| Harmony | restore | `Target.write(reserve)` ev-643ecb15344cc3e5（1–4 行） | 无分支 | `&quot;qT2&quot;` |
+| Harmony | sync | `Target.write(primary)` ev-df55c7faa3d3bfa7（1–4 行） | 无分支 | `&quot;Ra9&quot;` |
+| Harmony | trimList | `Target.write(reserve)` ev-3bb366dc546e0522（1–4 行） | 无分支 | `&quot;qT2&quot;` |
+| Android | accept | `create(primary)` ev-3986d1f7b3ab527d（1–3 行） | 无分支 | `&quot;Ra9&quot;`（`reserve` 未使用） |
+
+**组装定义**
+
+Harmony：`Locker.write(v)` 返回 `{ url: '/locker/write', data: { storageId: v + '.ok' } }` ev-868e8b30944ce72c（1–5 行）。`v` 为 `string`，拼上字面量 `.ok` 后仍是字符串，因此 `storageId` 值为 `&quot;Ra9.ok&quot;` 或 `&quot;qT2.ok&quot;`，键名为 `storageId`（小写 d）。这一点没有名称层面的转换，键名来自组装处对象字面量。
+
+Android：`create(v: String)` 返回 `mapOf(&quot;url&quot; to &quot;/locker/write&quot;, &quot;data&quot; to mapOf(&quot;storageId&quot; to v))` ev-93017223a4105fc7（1–2 行），无后缀拼接，`storageId` 值为 `&quot;Ra9&quot;`，键名为 `storageId`。
+
+**绑定依据（Harmony 本地包映射与转导出）**
+
+根清单把 `'@demo/locker'` 映射到 `file:./lib` ev-a11899f5521df61d（1 行）；该目录模块清单 `name: '@demo/locker'`、`main: 'Index.ets'` ev-19e8d5804b7bc0c3（1 行）；模块入口转导出 `export { Locker as Safe } from './Storage'` ev-1dbc64c719866c56（1 行），因此各入口文件中的 `import { Safe as Target } from '@demo/locker'` 经 `Target` 别名解析到命名空间 `Locker` 内的 `write` 函数 ev-868e8b30944ce72c（1–5 行）。七个入口文件均为同一导入语句，调用点见上表各行。
+
+Android `ui/Action.kt` 中 `import service.create` ev-3986d1f7b3ab527d（1–3 行） 指向 `service/Request.kt` 的顶层函数 `create` ev-93017223a4105fc7（1–2 行），非同文件定义。
+
+**差异与缺口**
+
+- 后缀处理不同：Harmony 生成 `storageId = &quot;Ra9.ok&quot;/&quot;qT2.ok&quot;`，Android 生成 `storageId = &quot;Ra9&quot;`；两侧 URL 字符串一致，`storageId` 键名一致。
+- 表内只覆盖本轮已读源码中实际核实的调用点；Harmony 侧的 `write` 搜索未走完（`complete: false`），不能据此判断调用方总数。
+- 未读取两端发送实现，也未读取任何现场记录；请求是否已发出、HTTP 方法和服务端返回结果均无证据。当前仅能确认请求对象的组装结果。</pre></section></div></details>
+</html>

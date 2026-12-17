@@ -1,3 +1,4 @@
+import { updateCaseReference } from '../diagnosis/reviewed-cases.js';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { copyFile, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
@@ -9,16 +10,14 @@ import { MCPClient } from '@mastra/mcp';
 
 import { loadRuntimeConfig } from '../config.js';
 import { createRuntimeDatabase } from '../migration/legacy.js';
+import { archiveDiagnosisCase } from '../observability/cases.js';
+import { atomicJson, withCaseEdit } from './case-review.js';
+export { reviewCase } from './case-review.js';
+import { reviewFingerprint, reviewedPlatform } from './reviewed-turn.js';
+import { firstUserQuestion } from '../eval-lab/badcases.js';
 import { ProductStore } from '../product/store.js';
 
 type CaseFile = Record<string, any>;
-
-function atomicJson(path: string, value: unknown): Promise<void> {
-  const temporary = `${path}.${process.pid}.tmp`;
-  return mkdir(dirname(path), { recursive: true })
-    .then(() => writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 }))
-    .then(() => rename(temporary, path));
-}
 
 async function readCase(path: string): Promise<CaseFile> {
   const value = JSON.parse(await readFile(path, 'utf8'));
@@ -58,7 +57,7 @@ async function knowledgeSearch(config: ReturnType<typeof loadRuntimeConfig>, que
     if (!search?.execute) return [];
     const result: any = await search.execute({ query, scope: 'all', limit: 5 }, {});
     const outer = result?.result ?? result;
-    const matches = outer?.matches ?? outer?.results ?? [];
+    const matches = Array.isArray(outer) ? outer : outer?.matches ?? outer?.results ?? [];
     return Array.isArray(matches) ? matches.flatMap((item) => typeof item?.name === 'string' ? [item.name] : []) : [];
   } finally {
     await client.disconnect();
@@ -118,46 +117,35 @@ export async function captureCase(config: ReturnType<typeof loadRuntimeConfig>, 
   const store = new ProductStore(database);
   try {
     const conversation = await store.getConversation(conversationId);
-    const message = conversation.messages.find((item) => item.id === messageId);
-    if (!message || message.role !== 'assistant' || message.status === 'streaming') throw new Error('只能归档已结束的 assistant 轮次');
-    const path = join(directory, `${conversation.id}-${message.id}.json`);
-    await mkdir(directory, { recursive: true });
-    try {
-      await writeFile(path, `${JSON.stringify({ id: `${conversation.id}-${message.id}`, conversation_id: conversation.id, message_id: message.id, captured_at: new Date().toISOString(), input: conversation.messages[conversation.messages.indexOf(message) - 1]?.content ?? '', repository_id: conversation.repository_id, commit: conversation.resolved_commit, message, evidence_state: conversation.evidence_state, review: null, knowledge_entry: null }, null, 2)}\n`, { flag: 'wx', mode: 0o600 });
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-    }
-    return path;
+    return await archiveDiagnosisCase(directory, conversation, messageId);
   } finally {
     await store.close();
   }
 }
 
-export async function reviewCase(path: string, input: { outcome: string; rootCause: string; reviewer: string; evidenceIds: string[] }): Promise<void> {
-  if (!['confirmed', 'rejected', 'uncertain'].includes(input.outcome)) throw new Error('invalid outcome');
-  if (!input.reviewer.trim() || !input.rootCause.trim()) throw new Error('必须填写复核人和结论理由');
-  const value = await readCase(path);
-  const observed = new Set((value.message.report?.evidence ?? []).filter((item: any) => ['source', 'log'].includes(item.kind)).map((item: any) => item.id));
-  if (input.evidenceIds.some((id) => !observed.has(id))) throw new Error('证据 ID 必须来自已校验报告的源码或日志观测');
-  if (input.outcome === 'confirmed' && !input.evidenceIds.length) throw new Error('确认根因必须关联实际观测证据');
-  value.review = { outcome: input.outcome, root_cause: input.rootCause, reviewer: input.reviewer, evidence_ids: input.evidenceIds, reviewed_at: new Date().toISOString() };
-  await atomicJson(path, value);
+export async function draftCase(path: string, config: ReturnType<typeof loadRuntimeConfig>, name: string, domain: string): Promise<string> {
+  return withCaseEdit(path, () => draftCaseLocked(path, config, name, domain));
 }
 
-export async function draftCase(path: string, config: ReturnType<typeof loadRuntimeConfig>, name: string, domain: string): Promise<string> {
+async function draftCaseLocked(path: string, config: ReturnType<typeof loadRuntimeConfig>, name: string, domain: string): Promise<string> {
   if (![name, domain].every((value) => /^[a-z0-9][a-z0-9-]*$/.test(value))) throw new Error('name/domain 必须为 kebab-case');
   const value = await readCase(path);
   if (value.review?.outcome !== 'confirmed') throw new Error('先复核并确认根因，再提炼知识');
   const root = config.knowledgeRoot;
   const existing = locateEntry(root, name);
   if (existing && !existing.startsWith(`${resolve(root, 'facts')}/`)) throw new Error('不能用事实草稿覆盖现象 ID');
-  const candidates = await knowledgeSearch(config, value.input ?? '');
+  const question = firstUserQuestion([{role:'user', content:value.input}]);
+  const candidates = question ? await knowledgeSearch(config, question) : [];
   let body: string;
   if (existing) {
     body = await readFile(existing, 'utf8');
   } else {
+    const platform = reviewedPlatform(value);
+    const appliesTo = platform ? `applies_to: [${platform}]` : null;
     const metadata = [
-      `name: ${name}`, 'kind: mapping', `domains: [${domain}]`, 'applies_to: [harmony]', 'authority: auto',
+      `name: ${name}`, 'kind: mapping', `domains: [${domain}]`,
+      appliesTo ?? '# 请核实适用端后填写 applies_to',
+      'authority: auto',
       `updated_at: ${new Date().toISOString().slice(0, 10)}`, 'description: "待提炼：填写可复用的现象与判据"', 'aliases: []',
     ].join('\n');
     body = `---\n${metadata}\n---\n\n# 待提炼\n\n## 事实与适用范围\n\n待提炼\n\n## 判据\n\n待提炼\n\n## 例外\n\n待提炼\n`;
@@ -165,15 +153,23 @@ export async function draftCase(path: string, config: ReturnType<typeof loadRunt
   const draft = path.replace(/\.json$/i, '.md');
   try { await writeFile(draft, body, { flag: 'wx', mode: 0o600 }); }
   catch (error) { if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw new Error('草稿已存在，保留人工编辑，请直接编辑现有草稿'); throw error; }
-  value.proposal = { name, domain, draft, existing_entry: existing ? name : null, base_sha256: existing ? createHash('sha256').update(await readFile(existing)).digest('hex') : null, similar_entries: candidates };
+  value.proposal = { name, domain, draft, review_digest: reviewFingerprint(value), existing_entry: existing ? name : null, base_sha256: existing ? createHash('sha256').update(body).digest('hex') : null, similar_entries: candidates };
   await atomicJson(path, value);
+  await updateCaseReference(path, value);
   return draft;
 }
 
 export async function applyDraft(path: string, config: ReturnType<typeof loadRuntimeConfig>): Promise<string> {
+  return withCaseEdit(path, () => applyDraftLocked(path, config));
+}
+
+async function applyDraftLocked(path: string, config: ReturnType<typeof loadRuntimeConfig>): Promise<string> {
   const value = await readCase(path);
   if (value.review?.outcome !== 'confirmed' || !value.proposal) throw new Error('先确认案例并生成知识草稿');
   const proposal = value.proposal;
+  if (proposal.review_digest && proposal.review_digest !== reviewFingerprint(value)) {
+    throw new Error('案例根因或关联证据已变化，请保留原稿并按新复核结果重新生成草稿');
+  }
   if (![proposal.name, proposal.domain].every((item: unknown) => typeof item === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(item))) throw new Error('invalid saved proposal identity');
   const draft = resolve(proposal.draft);
   if (draft !== resolve(path.replace(/\.json$/i, '.md'))) throw new Error('proposal draft path must be beside its case file');
@@ -207,6 +203,7 @@ export async function applyDraft(path: string, config: ReturnType<typeof loadRun
     value.knowledge_entry = proposal.name;
     value.linked_at = new Date().toISOString();
     await atomicJson(path, value);
+    await updateCaseReference(path, value);
     return target;
   } finally {
     await rm(temporaryRoot, { recursive: true, force: true });
@@ -214,6 +211,10 @@ export async function applyDraft(path: string, config: ReturnType<typeof loadRun
 }
 
 export async function linkCase(path: string, config: ReturnType<typeof loadRuntimeConfig>, name: string): Promise<void> {
+  return withCaseEdit(path, () => linkCaseLocked(path, config, name));
+}
+
+async function linkCaseLocked(path: string, config: ReturnType<typeof loadRuntimeConfig>, name: string): Promise<void> {
   const value = await readCase(path);
   if (value.review?.outcome !== 'confirmed') throw new Error('只有确认案例可标记已提炼');
   const entry = locateEntry(config.knowledgeRoot, name);
@@ -221,6 +222,7 @@ export async function linkCase(path: string, config: ReturnType<typeof loadRunti
   value.knowledge_entry = name;
   value.linked_at = new Date().toISOString();
   await atomicJson(path, value);
+  await updateCaseReference(path, value);
 }
 
 export function resolveCasePath(path: string, directory: string): string { return casePath(path, directory); }

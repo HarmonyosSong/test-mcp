@@ -1,0 +1,543 @@
+{
+  "dataset": "runtime/src/evaluation/datasets/arkui-method-callers.jsonl",
+  "dataset_sha256": "8e675b0e1b16089b66d57592ed625a6a7ad82026c5dea0d8a84614d7841290b1",
+  "runs": [
+    {
+      "tag": "text",
+      "started_at": "2026-12-15T05:03:17.816Z",
+      "raw_sha256": "d6748169231dbe5b2acc619cf70731ecb773e2bdfee33a0ed1584f98fba4f4e2",
+      "totals": {
+        "attempted": 22,
+        "tool_failures": 0,
+        "model_requests": 4,
+        "validation_retries": 0,
+        "input_tokens": 47169,
+        "output_tokens": 2388,
+        "elapsed_ms": 23921,
+        "review_calls": 3,
+        "review_input_tokens": 16538,
+        "review_output_tokens": 1134,
+        "review_elapsed_ms": 8436,
+        "traces": 0,
+        "expected_verdict_pass": 2,
+        "platform_line_coverage_pass": 2,
+        "supported": 0
+      },
+      "rows": [
+        {
+          "case_id": "draft-locked-false:0",
+          "status": "completed",
+          "verdict": "located",
+          "expected_verdict_pass": true,
+          "platform_source_coverage_pass": true,
+          "platform_line_coverage_pass": true,
+          "missing_platform_lines": [],
+          "missing_terms": [],
+          "attempted": 11,
+          "tool_failures": 0,
+          "model_requests": 2,
+          "validation_retries": 0,
+          "input_tokens": 23214,
+          "output_tokens": 1125,
+          "elapsed_ms": 11942,
+          "review_calls": 1,
+          "review_input_tokens": 4381,
+          "review_output_tokens": 429,
+          "review_elapsed_ms": 2964,
+          "traces": 0,
+          "review": "contradicted",
+          "review_reason": "HarmonyOS 端：ev-b0c2cc65e072dba0 显示第 1 行导入 `buildDraft as pack`，第 9–16 行 `prepare(key)` 在 `locked=false` 时跳过第 12 行 return，第 14 行 `pack(key.trim())`；ev-8a0c6b06573c5d68 显示第 166–169 行 Save 按钮 onClick 调用 `this.prepare(this.backup)`，故 backup=\" B-2 \" 经 trim 得 \"B-2\"；ev-5aae35982541be2a 显示组装为 `{ url: '/drafts/prepare', data: { draftCode: code } }`，即 draftCode='B-2'。但回答第 5 行“调用点没有执行 prepare（此处‘调用点’指原表达式；prepare 本身已执行）”自相矛盾且与题设“已进入回调”及源码不符：onClick 内确实执行了 prepare 调用。Android 端：ev-a99b6ad43adc472c 显示第 2 行导入 api.buildDraft，第 4 行 `onSave(row) = buildDraft(row.primary)`，函数体不读 backup/locked，无分支；ev-73cd00bf697daea8 显示组装 draftCode=code，故为 'P-9'。回答第 6 行称快照未包含按钮注册，与证据一致（仅读到 4 行文件），属如实说明缺口。第 10 行关于无发送实现、HTTP 方法未知的保留也合理。主要错误在第 5 行关于调用点未执行的表述。",
+          "response": "判定：已定位\n\n| 平台 | 入口与事件注册 | 条件代入与是否到达调用点 | 调用表达式与导入 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|---|\n| HarmonyOS | `Button('Save')` 在 `build()` 内注册 `.onClick(() => { this.prepare(this.backup) })` | 进入回调后，`prepare` 形参 `key` 实参是 `this.backup`，值为 `\" B-2 \"`（字符串，首尾各一个空格）；`locked=false`，第 10 行 `if (this.locked)` 为 false，因此不执行第 12 行的 `return`，继续执行第 14 行 | 第 1 行 `import { buildDraft as pack } from '../api/Drafts'`，第 14 行 `const draft = pack(key.trim())`，经本地别名 `pack` 提示后，调用 `api/Drafts.ets` 中的 `buildDraft(code: string)`；第 2 行 `return { url: '/drafts/prepare', data: { draftCode: code } }` | 调用点没有执行 `prepare`（此处“调用点”指原表达式；`prepare` 本身已执行）。`key.trim()` 得到 `\"B-2\"`（字符串，首尾无空格）；最终组装为 `{ url: '/drafts/prepare', data: { draftCode: 'B-2' } }`，请求键名 `draftCode` | ev-8a0c6b06573c5d68（第 166–172 行注册与回调）、ev-b0c2cc65e072dba0（第 1、9–16 行导入与 `prepare`）、ev-5aae35982541be2a（`api/Drafts.ets` 组装） |\n| Android | `onSave(row: Draft)` 为 `ui/Editor.kt` 顶层函数，快照内未包含它的按钮或事件注册代码（当前读取页只覆盖函数体） | 题设已进入 `onSave`：`row.primary` 为 `\"P-9\"`（字符串）；`row.backup`、`row.locked` 在该函数体内未被读取，也无任何条件分支，直接到达第 4 行调用点 | 第 2 行 `import api.buildDraft`，第 4 行 `fun onSave(row: Draft) = buildDraft(row.primary)`；`api/Drafts.kt` 第 2 行 `fun buildDraft(code: String) = mapOf(\"url\" to \"/drafts/prepare\", \"data\" to mapOf(\"draftCode\" to code))` | 走到组装：实参 `row.primary` = `\"P-9\"`；最终组装为 `mapOf(\"url\" to \"/drafts/prepare\", \"data\" to mapOf(\"draftCode\" to \"P-9\"))`，请求键名 `draftCode` | ev-a99b6ad43adc472c（导入与 `onSave` 体）、ev-73cd00bf697daea8（`api/Drafts.kt` 组装） |\n\n各端传入字段与最终键名：HarmonyOS 传入 `backup`（经 `prepare` 形参 `key` 和 `key.trim()` 转换），Android 传入 `primary`；两端最终请求键名同为 `draftCode`，但来源属性不同（`backup` 与 `primary`），不能视为同一个业务输入。\n\n证据缺口：两端都没有请求发送实现或现场记录，HTTP 方法与服务端结果未知，本次只核实到组装出的 URL 与参数对象。Android 端 `onSave` 的按钮点击注册在当前读取的 `ui/Editor.kt` 中未出现，只能核实该函数体与调用表达式。",
+          "sources": [
+            {
+              "id": "ev-5aae35982541be2a",
+              "location": "api/Drafts.ets:1",
+              "cited": true
+            },
+            {
+              "id": "ev-73cd00bf697daea8",
+              "location": "api/Drafts.kt:1",
+              "cited": true
+            },
+            {
+              "id": "ev-b0c2cc65e072dba0",
+              "location": "ui/DraftEditor.ets:1",
+              "cited": true
+            },
+            {
+              "id": "ev-a99b6ad43adc472c",
+              "location": "ui/Editor.kt:1",
+              "cited": true
+            },
+            {
+              "id": "ev-8a0c6b06573c5d68",
+              "location": "ui/DraftEditor.ets:100",
+              "cited": true
+            }
+          ]
+        },
+        {
+          "case_id": "draft-locked-true:0",
+          "status": "completed",
+          "verdict": "located",
+          "expected_verdict_pass": true,
+          "platform_source_coverage_pass": true,
+          "platform_line_coverage_pass": true,
+          "missing_platform_lines": [],
+          "missing_terms": [],
+          "attempted": 11,
+          "tool_failures": 0,
+          "model_requests": 2,
+          "validation_retries": 0,
+          "input_tokens": 23955,
+          "output_tokens": 1263,
+          "elapsed_ms": 11979,
+          "review_calls": 2,
+          "review_input_tokens": 12157,
+          "review_output_tokens": 705,
+          "review_elapsed_ms": 5472,
+          "traces": 0,
+          "review": "invalid_response",
+          "review_reason": null,
+          "response": "判定：已定位\n\n| 端 | 入口与事件注册 | 条件代入与是否到达调用点 | 调用表达式与导入 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|---|\n| HarmonyOS | `Button('Save')` 上 `.onClick(() => { this.prepare(this.backup) })`，实参为 `this.backup`（题设 `\" B-2 \"`，字符串，首尾各一个空格）（ev-1cf2c588e6a967f2） | 进入 `prepare(key)` 后先判断 `if (this.locked)`；题设 `locked=true` 代入后为真，随即执行 `this.hint = 'Locked'` 并 `return`（ev-b8ca45506d17e953 第 10–13 行）。**本次未到达调用点** | 未执行：`const draft = pack(key.trim())`（第 14 行）；`pack` 由第 1 行 `import { buildDraft as pack } from '../api/Drafts'` 引入，定义在 `api/Drafts.ets`（ev-b8ca45506d17e953、ev-13c7261ac29361dd） | **未组装**；不存在本次 `draftCode` 值，`/drafts/prepare` 请求也未构造（ev-13c7261ac29361dd 只在函数体内定义了 `buildDraft`，未被执行） | ev-1cf2c588e6a967f2、ev-b8ca45506d17e953、ev-13c7261ac29361dd |\n| Android | 题设给定已进入 `onSave`；本文件中入口为 `fun onSave(row: Draft) = buildDraft(row.primary)`（ev-c947e66ecf65e085） | 无 `locked` 判断、无提前返回；`row.primary` 代入 `\"P-9\"` 后直达调用点（ev-c947e66ecf65e085） | 调用表达式 `buildDraft(row.primary)`；第 2 行 `import api.buildDraft`，定义在 `api/Drafts.kt`（ev-c947e66ecf65e085、ev-090791cc79d77808） | 组装为 `{\"url\" to \"/drafts/prepare\", \"data\" to mapOf(\"draftCode\" to code)}`，`draftCode` = `\"P-9\"`（String）；`backup`、`locked` 不参与（ev-090791cc79d77808） | ev-c947e66ecf65e085、ev-090791cc79d77808 |\n\n逐端输入取值：\n\n| 端 | 输入 | 实际值 | 类型 | 是否进入请求 |\n|---|---|---|---|---|\n| HarmonyOS | `primary`(\"P-9\") | 未使用（`pack` 实参是 `this.backup`，非 `primary`） | — | 否（本次链路未执行） |\n| HarmonyOS | `backup`(\" B-2 \") | `\" B-2 \"`（首尾空格保留，`key.trim()` 尚未执行） | string | 否（`locked` 为真已提前返回） |\n| HarmonyOS | `locked`(true) | `true` | boolean | 否（用于分支判断） |\n| Android | `primary`(\"P-9\") | `\"P-9\"` → 组装键 `draftCode` | String | 是 |\n| Android | `backup`(\" B-2 \") | 未被读取（`Draft.backup` 字段存在但不参与（ev-c947e66ecf65e085） | — | 否 |\n| Android | `locked`(true) | 未被读取（`Draft.locked` 字段存在但 `onSave` 未引用） | — | 否 |\n\n证据缺口：\n1. HarmonyOS 端 `trim()` 的效果未被观测到——因 `locked=true` 提前返回，本次运行没有计算值；若要确定 `pack` 收到 `\"B-2\"` 还是 `\" B-2 \"`，需在 `locked=false` 场景下才能推演。\n2. HarmonyOS 端 `buildDraft` 的属性名以定义处为准：实参经 `key.trim()` 传入形参 `code`，`code` 是 String，`draftCode` 是组装后的键名。\n3. 两端均未读取实际发送实现或请求记录，本次请求是否发出、HTTP 方法及服务端返回均未知；本回答只覆盖调用与组装逻辑。",
+          "sources": [
+            {
+              "id": "ev-13c7261ac29361dd",
+              "location": "api/Drafts.ets:1",
+              "cited": true
+            },
+            {
+              "id": "ev-090791cc79d77808",
+              "location": "api/Drafts.kt:1",
+              "cited": true
+            },
+            {
+              "id": "ev-b8ca45506d17e953",
+              "location": "ui/DraftEditor.ets:1",
+              "cited": true
+            },
+            {
+              "id": "ev-c947e66ecf65e085",
+              "location": "ui/Editor.kt:1",
+              "cited": true
+            },
+            {
+              "id": "ev-1cf2c588e6a967f2",
+              "location": "ui/DraftEditor.ets:31",
+              "cited": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tag": "graph",
+      "started_at": "2026-12-15T05:03:52.646Z",
+      "raw_sha256": "aea1bff97b793fab30b0a08b3db6bc711642672b9dd092f752b08872c3f12f04",
+      "totals": {
+        "attempted": 30,
+        "tool_failures": 0,
+        "model_requests": 2,
+        "validation_retries": 0,
+        "input_tokens": 23651,
+        "output_tokens": 1875,
+        "elapsed_ms": 29322,
+        "review_calls": 4,
+        "review_input_tokens": 15758,
+        "review_output_tokens": 1376,
+        "review_elapsed_ms": 11587,
+        "traces": 4,
+        "expected_verdict_pass": 2,
+        "platform_line_coverage_pass": 2,
+        "supported": 2
+      },
+      "rows": [
+        {
+          "case_id": "draft-locked-false:0",
+          "status": "completed",
+          "verdict": "located",
+          "expected_verdict_pass": true,
+          "platform_source_coverage_pass": true,
+          "platform_line_coverage_pass": true,
+          "missing_platform_lines": [],
+          "missing_terms": [],
+          "attempted": 15,
+          "tool_failures": 0,
+          "model_requests": 1,
+          "validation_retries": 0,
+          "input_tokens": 11824,
+          "output_tokens": 951,
+          "elapsed_ms": 16418,
+          "review_calls": 2,
+          "review_input_tokens": 7849,
+          "review_output_tokens": 714,
+          "review_elapsed_ms": 5591,
+          "traces": 2,
+          "review": "supported",
+          "review_reason": "回答第5行对 HarmonyOS 的核实与证据一致：onClick 注册在 ui/DraftEditor.ets:166-169，调用 this.prepare(this.backup)；prepare 首句 if (this.locked) 在 locked=false 时为假，不执行第11-12行的赋值与 return，继续到第14行 pack(key.trim())；导入别名 pack 指向 api/Drafts.ets 的 buildDraft，返回 { url: '/drafts/prepare', data: { draftCode: code } }，故 backup=\" B-2 \" 经 trim 后 draftCode 为 \"B-2\"，primary 未参与。第6行对 Android 的核实也与证据一致：ui/Editor.kt:4 的 onSave(row) = buildDraft(row.primary)，导入 api.buildDraft，api/Drafts.kt:2 组装 draftCode 为 code，故 primary=\"P-9\" 时 draftCode 为 \"P-9\"，无 locked 判断。第9-11行的证据缺口说明属于如实保留的未知项：未读到发送实现、未读到 Android 保存按钮对 onSave 的注册、未读到工程解析配置，均未被当作事实断言。未发现与证据相反的事实断言。",
+          "response": "判定：已定位\n\n| 平台 | 入口与事件注册 | 条件代入与是否到达调用点 | 调用表达式与导入 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|---|\n| HarmonyOS | `DraftEditor` 的 `Button('Save').onClick(() => { this.prepare(this.backup) })`（ui/DraftEditor.ets:166-169）；`prepare` 为同 struct 的 `private prepare(key: string)`（ui/DraftEditor.ets:9）；`buildDraft` 以别名 `pack` 导入：`import { buildDraft as pack } from '../api/Drafts'`（ui/DraftEditor.ets:1） | 已进入 onClick，`this.backup` 实参 = `\" B-2 \"`（string，首尾各一空格）；进入 `prepare` 后首句为 `if (this.locked)`（ui/DraftEditor.ets:10），`this.locked` = `false` → 条件为假，不执行 `this.hint = 'Locked'` 与紧随的 `return`（ui/DraftEditor.ets:11-12），继续执行到第 14 行 → 到达调用点 | `const draft = pack(key.trim())`（ui/DraftEditor.ets:14），实参经 `String.prototype.trim()` 转换；`pack` 指向 api/Drafts.ets 的 `export function buildDraft(code: string)`，返回 `{ url: '/drafts/prepare', data: { draftCode: code } }`（api/Drafts.ets:1-2） | 已组装：请求键名 `draftCode`，值 `\"B-2\"`（string，trim 后首尾空格已去除）；`hint` 被赋为该值（ui/DraftEditor.ets:15）。注意实参取的是 `backup` 而非 `primary`，`primary = \"P-9\"` 未参与本次链路 | ev-db995388d19ec6c7（166-169、9、14 行）、ev-87165b5a5bad4afe（10-14 行）、ev-94ce8e6f8b1bf5d8（148-180 行）、ev-5aae35982541be2a（api/Drafts.ets:1-3） |\n| Android | `fun onSave(row: Draft) = buildDraft(row.primary)`（ui/Editor.kt:4），同文件 `import api.buildDraft`（ui/Editor.kt:2）；`Draft(val primary: String, val backup: String, val locked: Boolean)`（ui/Editor.kt:3） | `onSave` 内无 locked 判断、无提前返回，直接调用；`row.primary` = `\"P-9\"`（string）；`row.backup`、`row.locked` 在本函数内未被读取 | `buildDraft(row.primary)`（ui/Editor.kt:4）→ `fun buildDraft(code: String) = mapOf(\"url\" to \"/drafts/prepare\", \"data\" to mapOf(\"draftCode\" to code))`（api/Drafts.kt:2） | 已组装：请求键名 `draftCode`，值 `\"P-9\"`（string） | ev-d0e3488ca8b09e33（ui/Editor.kt:1-4）、ev-73cd00bf697daea8（api/Drafts.kt:1-2） |\n\n证据缺口（仅限所问范围）：\n- 两端都只核实到返回 `{ url, data }` 结构的组装函数，本次读取的页面中没看到发送实现，因此 HTTP 方法与服务端处理结果未知，也不能判定为已发送或未发送。\n- Android 只核实 `onSave` 函数定义及其入参 `row: Draft`，没有读到保存按钮侧对 `onSave` 的注册与调用页，`row` 各属性在调用处的实际实参来源未核实；本次结论仅基于题设给定的同名输入。\n- HarmonyOS 中 `pack` 的导入路径 `'../api/Drafts'` 与已读 api/Drafts.ets 之间仅按文件名与导出符号对应，未读到工程解析配置。",
+          "sources": [
+            {
+              "id": "ev-5aae35982541be2a",
+              "location": "api/Drafts.ets:1",
+              "cited": true
+            },
+            {
+              "id": "ev-73cd00bf697daea8",
+              "location": "api/Drafts.kt:1",
+              "cited": true
+            },
+            {
+              "id": "ev-db995388d19ec6c7",
+              "location": "ui/DraftEditor.ets:1",
+              "cited": true
+            },
+            {
+              "id": "ev-94ce8e6f8b1bf5d8",
+              "location": "ui/DraftEditor.ets:148",
+              "cited": true
+            },
+            {
+              "id": "ev-87165b5a5bad4afe",
+              "location": "ui/DraftEditor.ets:7",
+              "cited": true
+            },
+            {
+              "id": "ev-d0e3488ca8b09e33",
+              "location": "ui/Editor.kt:1",
+              "cited": true
+            }
+          ]
+        },
+        {
+          "case_id": "draft-locked-true:0",
+          "status": "completed",
+          "verdict": "located",
+          "expected_verdict_pass": true,
+          "platform_source_coverage_pass": true,
+          "platform_line_coverage_pass": true,
+          "missing_platform_lines": [],
+          "missing_terms": [],
+          "attempted": 15,
+          "tool_failures": 0,
+          "model_requests": 1,
+          "validation_retries": 0,
+          "input_tokens": 11827,
+          "output_tokens": 924,
+          "elapsed_ms": 12904,
+          "review_calls": 2,
+          "review_input_tokens": 7909,
+          "review_output_tokens": 662,
+          "review_elapsed_ms": 5996,
+          "traces": 2,
+          "review": "supported",
+          "review_reason": "回答核心事实均可由证据核实：HarmonyOS 侧 DraftEditor 第166–169行注册 Button('Save').onClick(() => this.prepare(this.backup))，实参为 this.backup；prepare 第10行 if (this.locked) 在 locked=true 时成立，第11–12行设置 hint='Locked' 后 return，第14行 pack(key.trim()) 未执行，故未组装、无 draftCode 值；第1行 import { buildDraft as pack } 与 api/Drafts.ets 第2行组装一致。Android 侧 Editor.kt 第4行 fun onSave(row: Draft) = buildDraft(row.primary)，无 locked 条件，第2行 import api.buildDraft，api/Drafts.kt 第2行组装 data.draftCode=code，故本次 draftCode 为 \"P-9\"，locked 不进入请求。回答第17行明确说明未读取 onSave 上级调用/事件注册，第18行说明未读取 HTTP 方法与发送实现，属如实保留的未知项，不构成缺证。",
+          "response": "判定：已定位\n\n| 端 | 入口与事件注册 | 条件代入与是否到达调用点 | 调用表达式与导入 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|---|\n| HarmonyOS | 保存按钮在 `DraftEditor` 内注册：`Button('Save').onClick(() => { this.prepare(this.backup) })`，实参表达式为 `this.backup`（string，题设 `\" B-2 \"`，首尾各一空格） | `prepare` 第 10 行 `if (this.locked)` 代入 locked=true → 成立，执行第 11–12 行 `hint='Locked'` 后 `return`，**提前返回**，第 14 行未执行 | 第 14 行 `const draft = pack(key.trim())` 在本次未执行；导入关系为 `import { buildDraft as pack } from '../api/Drafts'`（别名 `pack` → `buildDraft`） | 未组装，本次无 draftCode 值（也不会调用到 `api/Drafts.ets` 第 2 行） | ev-1a87d6d0cb1f1ba4（注册于166–169行）、ev-3667c1d0025d6553（同页166–169行）、ev-602289350ce8eb6b（9–14行）、ev-13c7261ac29361dd（api/Drafts.ets 1–3行） |\n| Android | `onSave` 为顶层函数，参数即 `Draft` 行对象：`fun onSave(row: Draft) = buildDraft(row.primary)`，实参表达式为 `row.primary`（String，题设 `\"P-9\"`）；`row.locked`=true 但该函数体内无任何条件判断 | 无 if / 提前返回，直接进入调用点第 4 行 | 第 4 行 `buildDraft(row.primary)`；实参 `api.buildDraft`（`package api`，`import api.buildDraft`），第 2 行定义 `mapOf(\"url\" to \"/drafts/prepare\", \"data\" to mapOf(\"draftCode\" to code))` | 组装为 `data.draftCode = \"P-9\"`（字符串，无首尾空格，未做 trim 或其他变换）；`locked` 不进入请求 | ev-9e38ed6781683cd8（1–4行）、ev-090791cc79d77808（api/Drafts.kt 1–2行） |\n\n按所问输入逐端的实际值与类型（仅列被问到的项）：\n\n- HarmonyOS：`this.backup` = `\" B-2 \"`（字符串，保留首尾空格）；`this.locked` = `true`（布尔）。本次 `draftCode` 无值——未到达组装。\n- Android：`row.primary` = `\"P-9\"`（字符串）；`row.locked` = `true`（布尔，但未参与判断）；最终 `data[\"draftCode\"]` = `\"P-9\"`（字符串）。\n\n每列核对说明与证据缺口：\n\n- 属性名与请求键名：两端调用点实参分别读 `this.backup` 和 `row.primary`，属于不同属性；最终请求键在两端的组装代码里都写作 `draftCode`，但 HarmonyOS 侧因提前返回本次未产生该键的值，故不能认为两端本次的 draftCode 业务来源相同。\n- HarmonyOS 的 `key.trim()` 位于未执行的第 14 行，不能据此说本次发生了去空格；实例字段初值（`backup = ''`）被题设回调状态覆盖，以题设为准。\n- Android 侧未读取到 `onSave(row)` 自身的上级调用/事件注册，`row` 的构造点未见；按题意已给定 `onSave` 内实参值，仅核实到回调内部转调这一段。\n- 两端均只读到“组装 URL + data 对象”为止：HTTP 方法与发送实现、服务端响应结果均未读取，发送状态未知。",
+          "sources": [
+            {
+              "id": "ev-13c7261ac29361dd",
+              "location": "api/Drafts.ets:1",
+              "cited": true
+            },
+            {
+              "id": "ev-090791cc79d77808",
+              "location": "api/Drafts.kt:1",
+              "cited": true
+            },
+            {
+              "id": "ev-1a87d6d0cb1f1ba4",
+              "location": "ui/DraftEditor.ets:1",
+              "cited": true
+            },
+            {
+              "id": "ev-3667c1d0025d6553",
+              "location": "ui/DraftEditor.ets:148",
+              "cited": true
+            },
+            {
+              "id": "ev-602289350ce8eb6b",
+              "location": "ui/DraftEditor.ets:7",
+              "cited": true
+            },
+            {
+              "id": "ev-9e38ed6781683cd8",
+              "location": "ui/Editor.kt:1",
+              "cited": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tag": "checked-text",
+      "started_at": "2026-12-15T05:06:52.854Z",
+      "raw_sha256": "4e2cad01cd00a9f9cea526752ad5ef1dbd0a1fd06db7c8fb3fde0bd005145778",
+      "totals": {
+        "attempted": 19,
+        "tool_failures": 0,
+        "model_requests": 3,
+        "validation_retries": 0,
+        "input_tokens": 34201,
+        "output_tokens": 1965,
+        "elapsed_ms": 26648,
+        "review_calls": 3,
+        "review_input_tokens": 14806,
+        "review_output_tokens": 1027,
+        "review_elapsed_ms": 7893,
+        "traces": 0,
+        "expected_verdict_pass": 2,
+        "platform_line_coverage_pass": 1,
+        "supported": 1
+      },
+      "rows": [
+        {
+          "case_id": "draft-locked-false:0",
+          "status": "completed",
+          "verdict": "located",
+          "expected_verdict_pass": true,
+          "platform_source_coverage_pass": true,
+          "platform_line_coverage_pass": true,
+          "missing_platform_lines": [],
+          "missing_terms": [],
+          "attempted": 10,
+          "tool_failures": 0,
+          "model_requests": 2,
+          "validation_retries": 0,
+          "input_tokens": 23462,
+          "output_tokens": 1104,
+          "elapsed_ms": 12880,
+          "review_calls": 2,
+          "review_input_tokens": 11889,
+          "review_output_tokens": 719,
+          "review_elapsed_ms": 5306,
+          "traces": 0,
+          "review": "invalid_response",
+          "review_reason": null,
+          "response": "判定：已定位\n\n| 平台 | 入口与事件注册 | 条件代入与是否到达调用点 | 调用表达式与导入 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|---|\n| harmony | `DraftEditor` 的保存按钮 `Button('Save').onClick(() => { this.prepare(this.backup) })` 注册在 `build()` 内；实参是 `this.backup`（字符串 `\" B-2 \"`，首尾各一个空格）。另一个 `PreviewEditor` 的同名 `prepare` 是另一个 struct 的空实现，与本次链路无关。 | 进入回调后调用 `this.prepare(this.backup)`，`this.backup` 为 `\" B-2 \"`；`locked` 为 `false`，因此 `if (this.locked)` 为 false，不执行 `return`，继续执行到调用点。 | 第 1 行 `import { buildDraft as pack } from '../api/Drafts'` 是显式导入，函数改名为 `pack`；第 14 行调用 `pack(key.trim())`，其中的 `key` 就是回调传入的 `this.backup`，所以实参表达式为 `this.backup.trim()`。 | 对实参调用 `trim()` 后得到字符串 `\"B-2\"`，`draftCode` = `\"B-2\"`（字符串，首尾空格已被去除）。第 15 行 `this.hint = draft.data.draftCode` 只是把 `draftCode` 写进界面字段，不是再次组装请求。 | 注册与回调：`ui/DraftEditor.ets:166-169`（ev-0b7588635ed85391）；条件与调用点：`ui/DraftEditor.ets:9-16`（ev-b0c2cc65e072dba0，首句条件代入 `locked=false→false` 同源）；导入：`ui/DraftEditor.ets:1`（ev-b0c2cc65e072dba0）；组装：`api/Drafts.ets:1-3`（ev-5aae35982541be2a） |\n| android | 入口 `onSave(row: Draft)`，由 `ui/Editor.kt` 中的顶层函数定义；`row.primary` 为字符串 `\"P-9\"`。 | 没有条件分支也没有提前返回，直接执行函数体。 | 第 2 行 `import api.buildDraft`，第 4 行 `fun onSave(row: Draft) = buildDraft(row.primary)`，实参表达式 `row.primary`，直接透传为 `code`。 | 形参 `code` = `\"P-9\"`，`draftCode` = `\"P-9\"`（字符串，原样未做 trim 或大小写处理）；`backup`、`locked` 两个字段完全没有进入调用（`Draft(val primary, val backup, val locked)`）。 | 全部 4 行：`ui/Editor.kt:1-4`（ev-a99b6ad43adc472c，首句代入 `row.primary=\"P-9\"` 同源）；组装：`api/Drafts.kt:1-2`（ev-73cd00bf697daea8） |\n\n两端共同点只在最终结构：`buildDraft` 都返回 `{ url: '/drafts/prepare', data: { draftCode: … } }`，请求数据键名都是 `draftCode`（harmony 为 `{draftCode: code}`，android 为 `mapOf(\"draftCode\" to code)`）。差别是入参来源与处理：鸿蒙取的属性是 `backup` 并且先做 `trim()`，Android 取的属性是 `primary` 且原样透传；因此本次 `draftCode` 分别为 `\"B-2\"` 与 `\"P-9\"`，不是同一个业务值。\n\n证据缺口：\n- 两端都只核实到 `buildDraft` 的返回对象构造；没有读取实际的 HTTP 发送实现，也没有现场记录，因此本次请求是否真正发出、用的 HTTP 方法、服务端返回结果均未知。\n- Android 的 `onSave` 在已读页（共 4 行）中是顶层函数，没有看到按钮注册处；按题设「已进入回调」作为前提推演，谁的 `onClick` 注册了该函数本次未核实。",
+          "sources": [
+            {
+              "id": "ev-5aae35982541be2a",
+              "location": "api/Drafts.ets:1",
+              "cited": true
+            },
+            {
+              "id": "ev-73cd00bf697daea8",
+              "location": "api/Drafts.kt:1",
+              "cited": true
+            },
+            {
+              "id": "ev-b0c2cc65e072dba0",
+              "location": "ui/DraftEditor.ets:1",
+              "cited": true
+            },
+            {
+              "id": "ev-a99b6ad43adc472c",
+              "location": "ui/Editor.kt:1",
+              "cited": true
+            },
+            {
+              "id": "ev-0b7588635ed85391",
+              "location": "ui/DraftEditor.ets:31",
+              "cited": true
+            }
+          ]
+        },
+        {
+          "case_id": "draft-locked-true:0",
+          "status": "completed",
+          "verdict": "located",
+          "expected_verdict_pass": true,
+          "platform_source_coverage_pass": true,
+          "platform_line_coverage_pass": false,
+          "missing_platform_lines": [
+            {
+              "platform": "harmony",
+              "path": "ui/DraftEditor.ets",
+              "line": 167
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/DraftEditor.ets",
+              "line": 168
+            }
+          ],
+          "missing_terms": [
+            "this.backup"
+          ],
+          "attempted": 9,
+          "tool_failures": 0,
+          "model_requests": 1,
+          "validation_retries": 0,
+          "input_tokens": 10739,
+          "output_tokens": 861,
+          "elapsed_ms": 13768,
+          "review_calls": 1,
+          "review_input_tokens": 2917,
+          "review_output_tokens": 308,
+          "review_elapsed_ms": 2587,
+          "traces": 0,
+          "review": "supported",
+          "review_reason": "已核实：harmony 端 DraftEditor.ets 第 1 行将 buildDraft 别名为 pack，第 9-16 行 prepare 中第 10 行 if (this.locked) 为真时第 11 行置 hint='Locked' 并在第 12 行 return，第 14 行 pack(key.trim()) 不会执行，故不会组装、无 draftCode；api/Drafts.ets 第 2 行确认 url '/drafts/prepare' 与 data.draftCode。android 端 Editor.kt 第 2 行导入 api.buildDraft，第 4 行 onSave(row) = buildDraft(row.primary)，无分支，代入 primary=\"P-9\" 后 Drafts.kt 第 2 行组装 url '/drafts/prepare'、data.draftCode=\"P-9\"，backup 与 locked 未参与。回答中关于 harmony 保存按钮 onClick 注册与 prepare 实参来源未在已读片段内、android 无 UI 事件注册代码在已读页内、未读取发送实现等均为明确保留的缺口，不构成错误断言。",
+          "response": "判定：已定位\n\n| 平台 | 入口与事件注册 | 条件代入与是否到达调用点 | 调用表达式与导入 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|---|\n| harmony | 题设前提为“已进入保存按钮 onClick 回调”，该入口实现本身不在已读片段内。`DraftEditor` 中保存逻辑封装在 `prepare(key: string)`；该结构条目内 `locked`、`primary`、`backup`、`hint` 去掉了 `static` 修饰符，属于实例状态字段 | `prepare` 第 10 行 `if (this.locked)` 代入 true → 条件为真，第 11 行置 `hint='Locked'` 后第 12 行 `return` | 未执行：`pack(key.trim())`（第 14 行）位于提前返回之后；导入为第 1 行 `import { buildDraft as pack } from '../api/Drafts'`，别名 `pack` 指向 `api/Drafts.ets` 的 `buildDraft` | 未组装。本次无 draftCode 值，也无请求 url/data；`buildDraft` 中 `{ url: '/drafts/prepare', data: { draftCode: code } }` 未被执行 | ev-b8ca45506d17e953（DraftEditor.ets:1、10-16），ev-13c7261ac29361dd（api/Drafts.ets:1-3） |\n| android | 题设前提为“已进入 `onSave`”；`onSave(row: Draft)` 为顶层函数，无 UI 事件注册代码在已读页内 | 无条件判断，无提前返回，直接到达调用点 | `buildDraft(row.primary)`（第 4 行），导入为第 2 行 `import api.buildDraft`，指向 `api/Drafts.kt`；实参表达式 `row.primary` 代入题设值 `\"P-9\"`（String） | 组装成功：`url = \"/drafts/prepare\"`，`data = mapOf(\"draftCode\" to \"P-9\")`，键名 `draftCode`，值 `\"P-9\"`（String，非空、无空格） | ev-c947e66ecf65e085（Editor.kt:1-4），ev-090791cc79d77808（Drafts.kt:1-2） |\n\n逐端实参对照：harmony 端调用表达式的形参 `code`／请求键 `draftCode` 在本次会话中没有任何实参值，因为第 14 行未执行；其形参名来源为 `key.trim()` 而非 `primary` 或 `backup`，且 `key` 的绑定位置不在已读片段内，故 harmony 端的实参来源未核实。android 端 `primary` 属性名与请求键 `draftCode` 不同名，值为 `\"P-9\"`；题设的 `backup=\" B-2 \"` 与 `locked=true` 在 android `onSave` 链路中均未被读取，`Draft` 的 `backup`/`locked` 两个属性未参与组装。\n\n证据缺口：\n- harmony 端保存按钮 onClick 的注册代码与 `prepare` 的实参来源不在已读范围内，仅能核实 `DraftEditor.ets` 第 9-16 行的 `prepare` 方法与第 1 行导入关系，调用方实参未核实。\n- 双端均未读取发送实现或现场记录，实际是否发出请求、HTTP 方法与服务端结果均未知，本回答不作判断。\n- 全文未读（harmony `DraftEditor.ets` 共 180 行，仅核实前 31 行；后续行是否另有保存入口未在本问题范围内核实）。",
+          "sources": [
+            {
+              "id": "ev-13c7261ac29361dd",
+              "location": "api/Drafts.ets:1",
+              "cited": true
+            },
+            {
+              "id": "ev-090791cc79d77808",
+              "location": "api/Drafts.kt:1",
+              "cited": true
+            },
+            {
+              "id": "ev-b8ca45506d17e953",
+              "location": "ui/DraftEditor.ets:1",
+              "cited": true
+            },
+            {
+              "id": "ev-c947e66ecf65e085",
+              "location": "ui/Editor.kt:1",
+              "cited": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tag": "checked-graph",
+      "started_at": "2026-12-15T05:07:30.046Z",
+      "raw_sha256": "1e247a9979661b245c33eee4e206f622838ccf11bf38fc6d7fc930f98834d260",
+      "totals": {
+        "attempted": 30,
+        "tool_failures": 0,
+        "model_requests": 3,
+        "validation_retries": 0,
+        "input_tokens": 35697,
+        "output_tokens": 1921,
+        "elapsed_ms": 30981,
+        "review_calls": 2,
+        "review_input_tokens": 7181,
+        "review_output_tokens": 721,
+        "review_elapsed_ms": 5089,
+        "traces": 4,
+        "expected_verdict_pass": 2,
+        "platform_line_coverage_pass": 2,
+        "supported": 2
+      },
+      "rows": [
+        {
+          "case_id": "draft-locked-false:0",
+          "status": "completed",
+          "verdict": "located",
+          "expected_verdict_pass": true,
+          "platform_source_coverage_pass": true,
+          "platform_line_coverage_pass": true,
+          "missing_platform_lines": [],
+          "missing_terms": [],
+          "attempted": 16,
+          "tool_failures": 0,
+          "model_requests": 2,
+          "validation_retries": 0,
+          "input_tokens": 24220,
+          "output_tokens": 1233,
+          "elapsed_ms": 19166,
+          "review_calls": 1,
+          "review_input_tokens": 3868,
+          "review_output_tokens": 386,
+          "review_elapsed_ms": 2704,
+          "traces": 2,
+          "review": "supported",
+          "review_reason": "证据可核实：HarmonyOS 的 Save 按钮 onClick 在第 168 行调用 this.prepare(this.backup)，prepare 定义在第 9 行，第 10 行 if (this.locked) 在 locked=false 时为假，跳过第 11-12 行，第 14 行 pack(key.trim()) 经第 1 行导入 buildDraft as pack，api/Drafts.ets 第 2 行返回 { url: '/drafts/prepare', data: { draftCode: code } }，故 draftCode 为 \"B-2\"。Android 的 ui/Editor.kt 第 4 行 onSave(row) = buildDraft(row.primary)，第 2 行导入 api.buildDraft，api/Drafts.kt 第 2 行组装 draftCode 为 code，故为 \"P-9\"。回答第 5、6 行的核心结论与证据一致。第 6 行称 Editor.kt 为“顶层函数，没有任何按钮或点击事件注册代码”有全文件 4 行证据支持；第 12 行称 onSave 调用方未见，属于如实说明未知，不构成缺证。第 11 行关于 DraftEditor.ets 第 27–147 行未读取、不能断言无其他 pack 调用的说明也属保留项。第 13 行说明未读到 HTTP 发送实现、方法及服务端结果未知，与证据一致。未发现与证据相反的事实断言。",
+          "response": "判定：已定位\n\n| 平台 | 入口与事件注册 | 条件代入与是否到达调用点 | 调用表达式与导入 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|---|\n| HarmonyOS | `ui/DraftEditor.ets:166-169`：`Button('Save').onClick(() => { this.prepare(this.backup) })`——`DraftEditor` 组件内 Save 按钮的 onClick 回调，实参为 `this.backup`（字符串，值为 `\" B-2 \"`，首尾各一个空格）。 | `ui/DraftEditor.ets:10` 的条件 `if (this.locked)` 中，按题设 `locked=false`，因此条件为假，不执行 `return`；第 11 行赋 `hint='Locked'` 与 return 都被跳过，故继续执行第 14 行。 | `ui/DraftEditor.ets:9` 的方法定义 `private prepare(key: string)` 接收 key=`this.backup`；`ui/DraftEditor.ets:14` 实参表达式为 `key.trim()`，即 `\"B-2\"`（去掉了首尾空格，仍为字符串）；`ui/DraftEditor.ets:14` 通过第 1 行 `import { buildDraft as pack } from '../api/Drafts'` 调用 `pack(...)`，在 `api/Drafts.ets:1-2` 中，`buildDraft(code: string)` 返回 `{ url: '/drafts/prepare', data: { draftCode: code } }`。 | 可以走到组装。本次返回 `{ url: '/drafts/prepare', data: { draftCode: \"B-2\" } }`；`draftCode` 为字符串 `\"B-2\"`，不含首尾空格。注意 `prepare` 内的形参来源是 `backup`（`\" B-2 \"`），而 `primary` 为 `\"P-9\"`，本次未被用作实参。 | ev-db995388d19ec6c7、ev-94ce8e6f8b1bf5d8、ev-5aae35982541be2a、ev-ad9225494241a020 |\n| Android | `ui/Editor.kt:4`：`fun onSave(row: Draft) = buildDraft(row.primary)`——顶层函数，没有任何按钮或点击事件注册代码；题设“已进入各自回调”作为前提代入。 | 该表达式函数体无 `if`、无提前返回，直接调用。 | `ui/Editor.kt:2` `import api.buildDraft`；实参表达式 `row.primary`，按题设 `primary=\"P-9\"`；在 `api/Drafts.kt:2` 中，`buildDraft(code: String) = mapOf(\"url\" to \"/drafts/prepare\", \"data\" to mapOf(\"draftCode\" to code))`。 | 可以走到组装。本次结果为 `{\"url\": \"/drafts/prepare\", \"data\": {\"draftCode\": \"P-9\"}}`；`draftCode` 为字符串 `\"P-9\"`。`backup=\" B-2 \"` 与 `locked=false` 在该路径上均未被使用。 | ev-d0e3488ca8b09e33、ev-5aecfb7eada3e008、ev-73cd00bf697daea8 |\n\n属性名与键名核对：HarmonyOS 实参属性是 `backup`，Android 是 `primary`，两端最终请求键名都写作 `draftCode`；但属性名不同不能证明来源相同——HarmonyOS 经过 `key.trim()` 转换后为 `\"B-2\"`，Android 直接透传 `\"P-9\"`，两端本次业务值不同。\n\n证据缺口：\n- HarmonyOS：`ui/DraftEditor.ets` 第 27–147 行未读取；已读页只覆盖了 `prepare` 定义、Save 的 `onClick` 和 `PreviewEditor`，不能据此断言该文件没有其他调用 `pack` 的位置。\n- Android：`ui/Editor.kt` 共 4 行，全文件已读，其中没有按钮或事件注册代码；`onSave` 的调用方（界面层如何把 `Draft` 实例传入）在当前检索范围内未见。\n- 两端都没有读到实际的 HTTP 发送实现，也没有现场记录，因此请求是否真正发出、HTTP 方法及服务端返回结果均未知。",
+          "sources": [
+            {
+              "id": "ev-5aae35982541be2a",
+              "location": "api/Drafts.ets:1",
+              "cited": true
+            },
+            {
+              "id": "ev-73cd00bf697daea8",
+              "location": "api/Drafts.kt:1",
+              "cited": true
+            },
+            {
+              "id": "ev-db995388d19ec6c7",
+              "location": "ui/DraftEditor.ets:1",
+              "cited": true
+            },
+            {
+              "id": "ev-94ce8e6f8b1bf5d8",
+              "location": "ui/DraftEditor.ets:148",
+              "cited": true
+            },
+            {
+              "id": "ev-d0e3488ca8b09e33",
+              "location": "ui/Editor.kt:1",
+              "cited": true
+            }
+          ]
+        },
+        {
+          "case_id": "draft-locked-true:0",
+          "status": "completed",
+          "verdict": "located",
+          "expected_verdict_pass": true,
+          "platform_source_coverage_pass": true,
+          "platform_line_coverage_pass": true,
+          "missing_platform_lines": [],
+          "missing_terms": [],
+          "attempted": 14,
+          "tool_failures": 0,
+          "model_requests": 1,
+          "validation_retries": 0,
+          "input_tokens": 11477,
+          "output_tokens": 688,
+          "elapsed_ms": 11815,
+          "review_calls": 1,
+          "review_input_tokens": 3313,
+          "review_output_tokens": 335,
+          "review_elapsed_ms": 2385,
+          "traces": 2,
+          "review": "supported",
+          "review_reason": "HarmonyOS 端：ev-1a87d6d0cb1f1ba4 第 1 行导入 `buildDraft as pack`，第 9–16 行 prepare 先判 `this.locked`，为 true 时设 hint 并 return，第 14 行 `pack(key.trim())` 不执行；ev-3667c1d0025d6553 第 166–169 行 Save 按钮 onClick 调用 `this.prepare(this.backup)`，与回答一致，故 locked=true 时未到达组装、无 draftCode。Android 端：ev-9e38ed6781683cd8 第 2 行导入 `api.buildDraft`，第 4 行 `onSave(row) = buildDraft(row.primary)` 无条件调用，ev-090791cc79d77808 第 2 行组装 `{url:'/drafts/prepare', data:{draftCode: code}}`，primary=\"P-9\" 时 draftCode 为 \"P-9\"，与回答一致。回答第 12、14 行明确说明发送实现、HTTP 方法、服务端结果未知，属如实保留，不构成缺证。未发现与证据冲突的断言。",
+          "response": "判定：已定位\n\n| 端 | 入口与事件注册 | 条件代入与是否到达调用点 | 调用表达式与导入 | 本次组装结果 | 源码引用 |\n|---|---|---|---|---|---|\n| HarmonyOS | `DraftEditor` 的 `Button('Save')` 上 `.onClick(() => { this.prepare(this.backup) })`，回调内实参为 `this.backup`（题设 `\" B-2 \"`） | `prepare` 内先判 `this.locked`，题设 `true` → 条件为真，执行 `this.hint = 'Locked'` 后 `return`，**未到达** `pack` 调用 | `pack(key.trim())` 本次未执行；导入语句 `import { buildDraft as pack } from '../api/Drafts'` 存在 | 未组装；无本次 `/drafts/prepare` 请求参数，`draftCode` 无值 | ev-1a87d6d0cb1f1ba4（含第 1、9–16 行）、ev-3667c1d0025d6553（第 166–169 行）、ev-13c7261ac29361dd |\n| Android | `onSave(row: Draft)`，实参字段 `row.primary`（题设 `\"P-9\"`） | 无任何条件判断，第 4 行直接调用，**到达**调用点，`buildDraft` 收到 `\"P-9\"` | `onSave(row: Draft) = buildDraft(row.primary)`，导入 `import api.buildDraft`（`api` 包外的调用方需显式导入；`Drafts.kt` 声明在 `package api` 下） | 组装为 `{\"url\": \"/drafts/prepare\", \"data\": {\"draftCode\": \"P-9\"}}`；`draftCode` 为字符串 `\"P-9\"` | ev-9e38ed6781683cd8、ev-090791cc79d77808 |\n\n要点说明：\n- 两端请求键名一致：均为 `url` + `data.draftCode`，服务端路径均为 `/drafts/prepare`；但来源表达式不同（Harmony 为 `this.backup`，Android 为 `row.primary`），且 Harmony 端本次因 `locked=true` 提前返回，未产生该值。\n- Harmony 端 `key.trim()` 本次未执行，`\" B-2 \"` 是否被裁剪为 `B-2` 无从体现；`backup` 字段在本场景中未进入请求。\n- Android 的 `locked`、`backup` 在本端保存链路上未被读取，仅 `primary` 参与组装。\n- 两端 `buildDraft` 均为纯组装函数，未读取任何发送实现或现场记录，发送状态与 HTTP 方法、服务端结果均未知。\n\n证据缺口：Harmony 端本次场景下无组装值可给出（`locked=true` 阻断）；两端均缺少发送实现与现场记录，无法说明请求是否实际发出及服务端响应。",
+          "sources": [
+            {
+              "id": "ev-13c7261ac29361dd",
+              "location": "api/Drafts.ets:1",
+              "cited": true
+            },
+            {
+              "id": "ev-090791cc79d77808",
+              "location": "api/Drafts.kt:1",
+              "cited": true
+            },
+            {
+              "id": "ev-1a87d6d0cb1f1ba4",
+              "location": "ui/DraftEditor.ets:1",
+              "cited": true
+            },
+            {
+              "id": "ev-3667c1d0025d6553",
+              "location": "ui/DraftEditor.ets:148",
+              "cited": true
+            },
+            {
+              "id": "ev-9e38ed6781683cd8",
+              "location": "ui/Editor.kt:1",
+              "cited": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "model": {
+    "provider": "openai",
+    "provider_name": "OpenAI",
+    "model_name": "deepseek-v4.1-flash",
+    "compatibility_mode": "standard"
+  },
+  "review_version": "b6e803b628470bfd4a8e3cddbb7f91e9b6a2e4984320a8265c834fae2990953b"
+}

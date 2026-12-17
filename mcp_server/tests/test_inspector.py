@@ -1,10 +1,12 @@
+import base64
+import json
 from pathlib import Path
 
 import pytest
 from fastmcp import Client
 
 from harmony_repo_mcp import InspectionBoundaryError, ProjectInspector, create_mcp_server
-from harmony_repo_mcp.schemas import MAX_READ_CHARS
+from harmony_repo_mcp.schemas import MAX_READ_CHARS, ReadRange
 
 
 def _fixed_width_file(path: Path, lines: int, line_cost: int) -> None:
@@ -82,6 +84,39 @@ def test_read_paginates_by_character_budget_and_continuation_loses_no_line(
         int(line.split(":", 1)[0]) for line in (page.content + "\n" + rest.content).splitlines()
     ]
     assert delivered == list(range(1, 201))
+
+
+@pytest.mark.asyncio
+async def test_same_file_ranges_deliver_separate_numbered_pages(tmp_path: Path) -> None:
+    (tmp_path / "App.ets").write_text("import\nnever delivered\n回调\ncall\n")
+    async with Client(create_mcp_server(tmp_path)) as client:
+        args = {"relative_path": "App.ets", "start_line": 1, "end_line": 1}
+        single = await client.call_tool("read_project_file", args)
+        assert "additional_pages" not in single.structured_content
+        args["additional_ranges"] = [{"start_line": 3, "end_line": 9}]
+        result = (await client.call_tool("read_project_file", args)).structured_content
+        assert result["content"] == "1: import"
+        assert result["end_line"] == 1 and result["has_more_in_file"]
+        (extra,) = result["additional_pages"]
+        assert extra["path"] == "App.ets" and extra["content"] == "3: 回调\n4: call"
+        assert extra["end_line"] == 4 and not extra["truncated"]
+        assert "never delivered" not in str(result)
+
+
+def test_multiple_ranges_share_line_and_utf16_limits(tmp_path: Path) -> None:
+    (tmp_path / "App.ets").write_text("😀\nx\ny\n" + "z\n" * 420)
+    read = ProjectInspector(tmp_path).read_project_file
+    final = ReadRange(start_line=3, end_line=3)
+    assert read("App.ets", 1, 1, 11, [final]).additional_pages[0].content == "3: y"
+    with pytest.raises(ValueError, match="max_chars"):
+        read("App.ets", 1, 1, 10, [final])
+    with pytest.raises(ValueError, match="line limit"):
+        read("App.ets", 1, 1, 6000, [ReadRange(start_line=3, end_line=402)])
+    with pytest.raises(ValueError, match="at most"):
+        read("App.ets", 1, 1, 6000, [final] * 6)
+    for ranges in [[(1, 3)], [(3, 2)], [(424, 425)], [(3, 4), (4, 5)], [(9, 12), (5, 6)]]:
+        with pytest.raises(ValueError, match="disjoint"):
+            read("App.ets", 1, 1, 6000, [ReadRange(start_line=a, end_line=b) for a, b in ranges])
 
 
 def test_read_defaults_to_bounded_budget(tmp_path: Path) -> None:
@@ -200,6 +235,40 @@ def test_search_pages_with_cursor_bound_to_conditions(tmp_path: Path) -> None:
         inspector.search_project_text("target hit", cursor="not-a-cursor")
 
 
+@pytest.mark.parametrize(
+    ("prefix", "literal", "suffix", "query"),
+    [
+        ("a" * 800, "targetValue", "b" * 800, "targetvalue"),
+        ("a" * 800, "targetValue", "", "targetvalue"),
+        ("", "targetValue", "b" * 800, "targetvalue"),
+        ("ß" * 800, "Straße", "b" * 800, "STRASSE"),
+        ("İ" * 800, "目标字段", "b" * 800, "目标字段"),
+        ("a" * 800, "ß", "b" * 800, "s"),
+        ("a" * 800, "x" * 500, "b" * 800, "x" * 500),
+    ],
+)
+def test_long_search_excerpt_contains_match_verbatim(
+    tmp_path: Path, prefix: str, literal: str, suffix: str, query: str
+) -> None:
+    line = "  " + prefix + literal + suffix + "  "
+    (tmp_path / "long.js").write_text("// heading\n" + line + "\n")
+    page = ProjectInspector(tmp_path).search_project_text(query)
+    assert len(page.matches) == 1
+    match = page.matches[0]
+    assert match.path == "long.js" and match.line == 2
+    assert len(match.excerpt) == 500
+    assert query.casefold() in match.excerpt.casefold()
+    assert match.excerpt in line
+
+
+def test_search_excerpt_preserves_short_lines_and_bounds_long_literals(tmp_path: Path) -> None:
+    inspector = ProjectInspector(tmp_path)
+    assert inspector._search_excerpt("  Straße  ", "strasse") == "Straße"
+    long = "a" * 700 + "X" * 600 + "b" * 700
+    excerpt = inspector._search_excerpt(long, "x" * 600)
+    assert len(excerpt) == 500 and excerpt == "X" * 500
+
+
 def test_search_discloses_scan_limit_and_empty_page(tmp_path: Path) -> None:
     """达到 max_search_files 必须披露;局部无命中不得被误当全仓无命中。"""
     project = tmp_path / "project"
@@ -215,6 +284,49 @@ def test_search_discloses_scan_limit_and_empty_page(tmp_path: Path) -> None:
 
     none = inspector.search_project_text("absent-term")
     assert none.matches == [] and none.scan_limit_reached
+    last = inspector.search_project_text("absent-term", cursor=none.next_cursor)
+    assert last.scanned_files == 2 and not last.scan_limit_reached and last.next_cursor is None
+
+
+def test_empty_window_then_hit_pages(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    files = [tmp_path / f"{i}.ts" for i in range(6)]
+    for path, content in zip(files, ["", "", "hit\nhit", "hit", "", "hit"], strict=True):
+        path.write_text(content)
+    inspector = ProjectInspector(tmp_path, max_search_files=2)
+    monkeypatch.setattr(inspector, "_iter_project_files", lambda _: iter(files))
+    first = inspector.search_project_text("hit")
+    assert not first.matches and first.next_cursor and not first.truncated
+    assert first.scanned_files == 2 and first.scan_limit_reached
+    with pytest.raises(ValueError, match="文件窗口"):
+        ProjectInspector(tmp_path, max_search_files=1).search_project_text(
+            "hit", cursor=first.next_cursor
+        )
+    middle = inspector.search_project_text("hit", limit=2, cursor=first.next_cursor)
+    assert middle.truncated and middle.scan_limit_reached and middle.next_cursor
+    rest = inspector.search_project_text("hit", cursor=middle.next_cursor)
+    assert not rest.truncated and rest.scan_limit_reached and rest.next_cursor
+    last = inspector.search_project_text("hit", cursor=rest.next_cursor)
+    assert not last.scan_limit_reached and last.next_cursor is None
+    assert all(0 < page.scanned_files <= 2 for page in [middle, rest, last])
+    assert [(m.path, m.line) for page in [middle, rest, last] for m in page.matches] == [
+        ("2.ts", 1), ("2.ts", 2), ("3.ts", 1), ("5.ts", 1)
+    ]
+
+
+def test_legacy_cursor_and_read_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "a.ts"
+    path.write_text("hit\nhit")
+    inspector = ProjectInspector(tmp_path)
+    monkeypatch.setattr(inspector, "_iter_project_files", lambda _: iter([path, tmp_path / "b.ts"]))
+    first = inspector.search_project_text("hit", limit=1)
+    assert first.next_cursor
+    payload = json.loads(base64.urlsafe_b64decode(first.next_cursor))
+    del payload["offset"], payload["window"]
+    payload["v"] = 1
+    legacy = base64.urlsafe_b64encode(json.dumps(payload).encode()).decode()
+    last = inspector.search_project_text("hit", cursor=legacy)
+    assert [match.line for match in last.matches] == [2]
+    assert last.scanned_files == 1 and last.unreadable_files == 1
 
 
 def test_business_context_prefers_matching_repository_contract(tmp_path: Path) -> None:
@@ -259,6 +371,26 @@ async def test_mcp_server_exposes_and_calls_read_only_tools(tmp_path: Path) -> N
     assert "next_line" in str(read)
 
 
+@pytest.mark.asyncio
+async def test_mcp_search_delivers_long_line_match_and_preserves_pagination(tmp_path: Path) -> None:
+    lines = ["x" * 800 + "needle" + "y" * 800, "  needle short  "]
+    (tmp_path / "long.js").write_text("\n".join(lines))
+    async with Client(create_mcp_server(tmp_path)) as client:
+        first = (await client.call_tool(
+            "search_project_text", {"query": "needle", "limit": 1}
+        )).data
+        second = (await client.call_tool(
+            "search_project_text", {"query": "needle", "cursor": first.next_cursor}
+        )).data
+    assert first.truncated and first.next_cursor
+    assert first.matches[0].line == 1
+    assert len(first.matches[0].excerpt) == 500
+    assert "needle" in first.matches[0].excerpt
+    assert first.matches[0].excerpt in lines[0]
+    assert second.matches[0].line == 2 and second.matches[0].excerpt == "needle short"
+    assert not second.truncated and second.next_cursor is None
+
+
 def test_search_file_glob_normalizes_to_recursive(tmp_path: Path) -> None:
     """file_glob 宽容化（2026-12-02 线上假阴性 conv-906e7c6fc7）：模型按直觉传
     "*"/"*.h"/"null"/None，pathlib glob 不递归导致只扫根目录一层（scanned_files=6），
@@ -266,15 +398,37 @@ def test_search_file_glob_normalizes_to_recursive(tmp_path: Path) -> None:
     project = tmp_path / "project"
     (project / "components" / "CompCode").mkdir(parents=True)
     (project / "root.h").write_text("// root target\n", encoding="utf-8")
-    (project / "components" / "CompCode" / "Impl.h").write_text("// nested target\n", encoding="utf-8")
+    (project / "components" / "CompCode" / "Impl.h").write_text(
+        "// nested target\n", encoding="utf-8"
+    )
     inspector = ProjectInspector(project)
 
     for glob_value in ("*", "*.h", "null", None):
         page = inspector.search_project_text("target", glob_value)  # type: ignore[arg-type]
         paths = {match.path for match in page.matches}
-        assert "components/CompCode/Impl.h" in paths, f"file_glob={glob_value!r} 应递归命中子目录文件"
+        assert "components/CompCode/Impl.h" in paths, (
+            f"file_glob={glob_value!r} 应递归命中子目录文件"
+        )
         assert page.scanned_files >= 2, f"file_glob={glob_value!r} 应扫描多个文件而非根目录一层"
 
     # 已含斜杠的 pattern 保持原语义不改动
     nested = inspector.search_project_text("target", "**/*.h")
     assert {m.path for m in nested.matches} == {"components/CompCode/Impl.h", "root.h"}
+
+
+def test_hilog_retains_request_status_without_displacing_errors() -> None:
+    text = "\n".join([
+        "INFO started",
+        'INFO {"requestId":"p-22","state":"SENT"}',
+        "WARN trace_id=t-7 RETRY",
+        "ERROR requestId=p-21 DENIED",
+        "INFO requestId=p-23 ERROR failed",
+        "INFO other_requestId=p-24",
+    ])
+    parsed = ProjectInspector.parse_hilog(text)
+    assert [line.line for line in parsed.request_lines] == [2, 3]
+    assert [line.line for line in parsed.error_lines] == [4, 5]
+    limited = ProjectInspector.parse_hilog(text, limit=3)
+    assert [line.line for line in limited.request_lines] == [2]
+    assert [line.line for line in limited.error_lines] == [4, 5]
+    assert not ProjectInspector.parse_hilog(text, limit=1).request_lines

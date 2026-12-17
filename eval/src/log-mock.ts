@@ -19,7 +19,7 @@
  * - count/query/cloud_count/cloud_search 的 start/end 是随时间窗变化的动态时间戳，无法诚实重算，模板中省略；
  *   elapsed_ms/latency_ms 等耗时字段保留校准时刻常量（无害计时噪声）；
  * - get_storage_type 对 nonsense serviceId 只能校准到「服务不存在」错误形状（真实服务无空结果），原样使用；
- * - fixture 条目未记录 isError，命中一律按非错误文本返回（Task 1 schema 所限）。
+ * - 新录制保留明确失败标记。旧录制没有该标记，保持原文本响应。
  */
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -37,6 +37,7 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { LOG_MCP_TOOL_NAMES } from '../../runtime/src/model/metadata.js';
 import { fixtureMatchKey, normalizeArgsWithDefaults, type LogFixtureEntry, type LogFixtureFile } from '../../runtime/src/eval-lab/log-fixtures.js';
+import { classifyLogFixtureResult, emptyReplayDiagnostics, type LogFixtureReplayDiagnostics, type LogFixtureResultKind } from '../../runtime/src/eval-lab/log-fixture-audit.js';
 
 /** 校准空形状模板：body=响应 JSON；pretty=真 server 成功响应 2 空格缩进/错误响应紧凑；echo=模板字段路径→args 键。 */
 type EmptyShape = {
@@ -284,6 +285,7 @@ export async function startLogMock(fixture: LogFixtureFile, options?: { port?: n
   url: string;
   close(): Promise<void>;
   stats(): { hits: number; misses: number };
+  diagnostics(): LogFixtureReplayDiagnostics;
 }> {
   // 回放索引：fixtureMatchKey → 条目。键用规范化后 args 计算（Task 7：按 tool_schemas default
   // 补齐缺失键，弥合跨模型 args 形态差异）；条目存储的 args 保持原样，命中仍返回 result_text 原文。
@@ -299,8 +301,11 @@ export async function startLogMock(fixture: LogFixtureFile, options?: { port?: n
     }
   }
   const toolSet = new Set<string>(LOG_MCP_TOOL_NAMES);
+  const fixtureTools = new Set(fixture.entries.map((entry) => entry.tool));
   let hits = 0;
   let misses = 0;
+  const { hit_kinds: hitKinds, miss_kinds: missKinds } = emptyReplayDiagnostics();
+  const kinds = new WeakMap<LogFixtureEntry, LogFixtureResultKind>();
 
   const listToolsResult: ListToolsResult = {
     tools: LOG_MCP_TOOL_NAMES.map((name) => ({ name, inputSchema: schemaOf(fixture, name) })),
@@ -312,15 +317,27 @@ export async function startLogMock(fixture: LogFixtureFile, options?: { port?: n
   function handleCall(name: string, args: Record<string, unknown>): CallToolResult {
     if (!toolSet.has(name)) {
       misses++;
+      missKinds.unrecorded_tool++;
       throw new McpError(ErrorCode.InvalidParams, `未知工具：${name}`);
     }
     const normalized = normalizeArgsWithDefaults(args, fixture.tool_schemas[name]);
     const entry = index.get(fixtureMatchKey(name, normalized));
     if (entry && entry.fidelity === 'full') {
       hits++;
-      return { content: [{ type: 'text', text: entry.result_text }] };
+      let kind = kinds.get(entry);
+      if (!kind) {
+        // Diagnostics must never interrupt replay of a valid recorded string.
+        try { kind = entry.is_error ? 'incomplete' : classifyLogFixtureResult(name, entry.result_text, normalized); }
+        catch { kind = 'unknown'; }
+        kinds.set(entry, kind);
+      }
+      hitKinds[kind]++;
+      return { content: [{ type: 'text', text: entry.result_text }], ...(entry.is_error ? { isError: true } : {}) };
     }
     misses++;
+    if (entry?.fidelity === 'truncated') missKinds.truncated_entry++;
+    else if (fixtureTools.has(name)) missKinds.unrecorded_query++;
+    else missKinds.unrecorded_tool++;
     return renderEmptyShape(name, args);
   }
 
@@ -415,6 +432,9 @@ export async function startLogMock(fixture: LogFixtureFile, options?: { port?: n
     },
     stats(): { hits: number; misses: number } {
       return { hits, misses };
+    },
+    diagnostics(): LogFixtureReplayDiagnostics {
+      return { hit_kinds: { ...hitKinds }, miss_kinds: { ...missKinds } };
     },
   };
 }

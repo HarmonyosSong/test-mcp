@@ -1,0 +1,3108 @@
+[
+  {
+    "manifest": {
+      "legacy": "9146ff5a089968195fa284d19b1c803495c326a0477aebd68b14a47665079442",
+      "candidate_ts_sha256": "abe1c9e3b8cecd79cf403c19953dd5d6b2384e5754c32b491e1288ff97587174",
+      "dataset_sha256": "6842ba0db96bc047252e2d0d8d54f8bc3f739db27b7b997b9803c21894d51aad",
+      "profile": "upstream",
+      "suites": [
+        "upstream-pages"
+      ],
+      "modes": {
+        "legacy": "builtin",
+        "candidate": "builtin"
+      }
+    },
+    "model": "deepseek-v4.1-flash",
+    "legacy": {
+      "summary": {
+        "turns": 2,
+        "passed": 0,
+        "hard_passed": 0,
+        "verdict_passed": 2,
+        "source_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "log_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "platform_line_citations": {
+          "required": 2,
+          "passed": 0
+        },
+        "tool_attempts": 23,
+        "trace_turns": 2,
+        "abstention_cases": 0,
+        "located_without_basis": 0,
+        "positive": 2,
+        "reviewed": 2,
+        "unsupported": 2,
+        "limited": 0,
+        "limited_reviewed": 0,
+        "limited_unsupported": 0,
+        "missing": 0,
+        "median_ms": 12908.5,
+        "p90_ms": 14586,
+        "input_tokens": 20921,
+        "output_tokens": 2344,
+        "model_requests": 2,
+        "tokens_per_pass": null,
+        "review_calls": 2,
+        "review_input_tokens": 7676,
+        "review_output_tokens": 569,
+        "review_elapsed_ms": 4826
+      },
+      "cases": [
+        {
+          "case_id": "upstream-parcel:0",
+          "status": "completed",
+          "input": "逐端核对鸿蒙和 Android 接口 `/parcel/submit` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。Android 从 track 开始。每个入口各写一行，给出组件或文件名、入口函数名、实参原表达式和 parcelId 的精确字符串值，逐行引用源码行号。另引导入、透传和组装依据。",
+          "response": "判定：已定位\n\n| 端 | 入口 | 各跳调用原文与条件 | 传入值 | 组装后的最终键值 | 调用点行号引用 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `Counter.send0` | `send0(v: string)` → `return Remote.submit(v)`；`Remote` 是 `ParcelApi` 的导入别名（`import { ParcelApi as Remote } from '../net/ParcelApi'`）；`ParcelApi.submit(v: string)` → `return { url: '/parcel/submit', data: { parcelId: v.toUpperCase() } }` | `v`：string，由调用方向本入口传入，本页未出现实参 | `url` = 字符串 `'/parcel/submit'`；`data.parcelId` = `v.toUpperCase()`，即 `v` 的大写字符串 | ev-38116448123fd12a（1 行） ev-8995fd105b616e47（4–5 行） ev-c499547527a551cc（1–3 行） |\n| 鸿蒙 | `Counter.send1` | `send1(v: string)` → `return Remote.submit(v)`（同一导入别名） | `v`：string | 同上：`url` = `'/parcel/submit'`；`data.parcelId` = `v.toUpperCase()` | ev-38116448123fd12a（1 行） ev-8995fd105b616e47（7–8 行） ev-c499547527a551cc（1–3 行） |\n| 鸿蒙 | `Counter.send2` | `send2(v: string)` → `return Remote.submit(v)` | `v`：string | 同上 | ev-38116448123fd12a（1 行） ev-8995fd105b616e47（10–11 行） ev-c499547527a551cc（1–3 行） |\n| 鸿蒙 | `Counter.send3` | `send3(v: string)` → `return Remote.submit(v)` | `v`：string | 同上 | ev-38116448123fd12a（1 行） ev-8995fd105b616e47（13–14 行） ev-c499547527a551cc（1–3 行） |\n| 鸿蒙 | `Counter.send4` | `send4(v: string)` → `return Remote.submit(v)` | `v`：string | 同上 | ev-38116448123fd12a（1 行） ev-b826456114f9d2e0（17 行） ev-c499547527a551cc（1–3 行） |\n| 鸿蒙 | `Counter.send5` | `send5(v: string)` → `return Remote.submit(v)` | `v`：string | 同上 | ev-38116448123fd12a（1 行） ev-b826456114f9d2e0（20 行） ev-c499547527a551cc（1–3 行） |\n| 鸿蒙 | `Counter.send6` | `send6(v: string)` → `return Remote.submit(v)` | `v`：string | 同上 | ev-38116448123fd12a（1 行） ev-b826456114f9d2e0（23 行） ev-c499547527a551cc（1–3 行） |\n| Android | `track`（`ui/Track.kt`） | `import net.post`；`fun track() = post(\"aL9\")` → `post(v: String) = mapOf(\"url\" to \"/parcel/submit\", \"data\" to mapOf(\"parcelId\" to v))`，无转换 | 实参原表达式 `\"aL9\"`，String 字面量 | `url` = 字符串 `\"/parcel/submit\"`；`data.parcelId` = 字符串 `\"aL9\"`（Android 侧无 `toUpperCase` 转换） | ev-bc9fb06e4991cf20（1–3 行） ev-8be2fe307baae532（1–2 行） |\n\n共用依据：鸿蒙组装定义只有一处 `ParcelApi.submit`，键名 `parcelId` 直接来自源码，值经 `toUpperCase()` ev-c499547527a551cc（1–5 行）；Android 组装定义 `net.post` 键名 `parcelId` 直接透传入参 ev-8be2fe307baae532（1–2 行）。\n\n补充说明（不改变表中值）：\n- 鸿蒙侧 `Counter` 的 `build()` 只渲染 `Text('status')`，未调用上述 `send*` 方法，因此表中结果是这些方法被调用时的组装结果；本轮读取的源码页里没有出现鸿蒙入口的调用方实参 ev-b826456114f9d2e0（25 行）。\n- 全部入口都只读核查了组装函数的返回值（一个 `{url, data}` 映射/对象），未读取发送实现，因此 `/parcel/submit` 是否实际发出、使用何种 HTTP 方法及服务端结果均未知。\n- 已核实范围：鸿蒙 1 个文件 7 个入口（`net/ParcelApi.ets` 定义 + `ui/Counter.ets` 的 `send0`–`send6`），Android 2 个文件 1 个入口（`ui/Track.kt` → `net/Post.kt`）；未覆盖的间接或动态调用不在本表结论内。",
+          "missing_terms": [
+            "start",
+            "PQ4",
+            "pause",
+            "BK6",
+            "resume",
+            "HJ3",
+            "cancel",
+            "AF5",
+            "retry",
+            "SS8",
+            "finish",
+            "MR7",
+            "archive",
+            "FG1"
+          ],
+          "missing_platform_lines": [
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 128
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 129
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 131
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 132
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 134
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 135
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 137
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 138
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 140
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 141
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 143
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 144
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 146
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 147
+            }
+          ],
+          "attempted": 12,
+          "input_tokens": 10499,
+          "output_tokens": 1045,
+          "model_requests": 1,
+          "review_calls": 1,
+          "review_input_tokens": 3766,
+          "review_output_tokens": 269,
+          "review_format_errors": [],
+          "validation_retries": 0,
+          "error": null,
+          "score": {
+            "hardPass": false,
+            "pass": false,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": true,
+            "missing": [],
+            "failed": [
+              "platform_line_coverage_pass",
+              "required_terms_pass",
+              "unsupported_conclusion"
+            ],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "insufficient",
+            "reason": "表中鸿蒙各入口的导入别名、send0–send6 调用 Remote.submit(v)、ParcelApi.submit 组装 url 与 parcelId=v.toUpperCase() 均可由证据核实；Android track 的 import net.post、post(\"aL9\") 及 net.post 组装 parcelId 原样透传也可核实。问题在于第 5–11 行把 send0–send6 称为“鸿蒙所有上游入口”，但证据只显示这些方法定义，未显示任何调用方；第 17 行也承认 build() 未调用它们、未出现调用方实参，因此“上游入口”及“由调用方向本入口传入”的定位缺少依据。第 19 行“鸿蒙 1 个文件 7 个入口”同样把未被调用的方法当作入口，属证据不足的排他性表述。第 18 行关于未读取发送实现、HTTP 方法与服务端结果未知的保留说明可核实。",
+            "answer_line": 5
+          },
+          "reads": [
+            {
+              "id": "ev-c499547527a551cc",
+              "platform": "harmony",
+              "path": "net/ParcelApi.ets",
+              "start": 1,
+              "end": 5,
+              "cited": true
+            },
+            {
+              "id": "ev-8be2fe307baae532",
+              "platform": "android",
+              "path": "net/Post.kt",
+              "start": 1,
+              "end": 2,
+              "cited": true
+            },
+            {
+              "id": "ev-bc9fb06e4991cf20",
+              "platform": "android",
+              "path": "ui/Track.kt",
+              "start": 1,
+              "end": 3,
+              "cited": true
+            },
+            {
+              "id": "ev-8995fd105b616e47",
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "start": 1,
+              "end": 28,
+              "cited": true
+            },
+            {
+              "id": "ev-b826456114f9d2e0",
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "start": 15,
+              "end": 31,
+              "cited": true
+            },
+            {
+              "id": "ev-38116448123fd12a",
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "start": 1,
+              "end": 3,
+              "cited": true
+            }
+          ],
+          "traces": [
+            {
+              "expand": false,
+              "cursor": false,
+              "status": "completed"
+            },
+            {
+              "expand": false,
+              "cursor": true,
+              "status": "completed"
+            }
+          ]
+        },
+        {
+          "case_id": "upstream-badge:0",
+          "status": "completed",
+          "input": "逐端核对鸿蒙和 Android 接口 `/badge/submit` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。Android 从 track 开始。每个入口各写一行，给出组件或文件名、入口函数名、实参原表达式和 badgeId 的精确字符串值，逐行引用源码行号。另引导入、透传和组装依据。鸿蒙每个入口分别假设所注册的回调进入一次，说明仅注册能否证明触发。",
+          "response": "判定：已定位\n\n两个端的实现都比较简短，相关源码已完整读取。以下按“入口 → 各跳调用 → 组装后的最终键值”逐行列出。\n\n| 端 | 入口（组件/文件·函数） | 各跳调用原文与条件（含导入别名与调用点引用） | 传入值（题设回调各进入一次） | 组装后最终请求键值 | 依据 |\n|---|---|---|---|---|---|\n| 鸿蒙 | ui/Board.ets·Board.send0 | `send0(v: string)` → `return Remote.submit(v)`（`import { BadgeApi as Remote } from '../net/BadgeApi'`）；调用点未出现条件分支 ev-50ce047f79f1e0cb（1 行） ev-50ce047f79f1e0cb（4–6 行） | 参数 `v` 原样透传；具体字面值不在本文件 | `url: '/badge/submit'`，`data.badgeId = v.toUpperCase()` | ev-0f69ef96239b4633（3 行） |\n| 鸿蒙 | ui/Board.ets·Board.send1 | `send1(v: string)` → `return Remote.submit(v)`；同上别名 ev-50ce047f79f1e0cb（7–9 行） | 参数 `v` 原样透传 | 同上的组装表达式，结果为 `toUpperCase` 后的字符串 | ev-0f69ef96239b4633（3 行） |\n| 鸿蒙 | ui/Board.ets·Board.send2 | `send2(v: string)` → `return Remote.submit(v)` ev-50ce047f79f1e0cb（10–12 行） | 参数 `v` 原样透传 | 同上 | ev-0f69ef96239b4633（3 行） |\n| 鸿蒙 | ui/Board.ets·Board.send3 | `send3(v: string)` → `return Remote.submit(v)` ev-50ce047f79f1e0cb（13–15 行） | 参数 `v` 原样透传 | 同上 | ev-0f69ef96239b4633（3 行） |\n| 鸿蒙 | ui/Board.ets·Board.send4 | `send4(v: string)` → `return Remote.submit(v)` ev-50ce047f79f1e0cb（16–18 行） | 参数 `v` 原样透传 | 同上 | ev-0f69ef96239b4633（3 行） |\n| 鸿蒙 | ui/Board.ets·Board.send5 | `send5(v: string)` → `return Remote.submit(v)` ev-50ce047f79f1e0cb（19–21 行） | 参数 `v` 原样透传 | 同上 | ev-0f69ef96239b4633（3 行） |\n| 鸿蒙 | ui/History.ets·History.send0 | `send0(v: string)` → `return Remote.submit(v)`（`import { BadgeApi as Remote } from '../net/BadgeApi'`）ev-733145c771a683dc（1 行） ev-733145c771a683dc（4–6 行） | 参数 `v` 原样透传 | 同上的组装表达式，结果为 `toUpperCase` 后的字符串 | ev-0f69ef96239b4633（3 行） |\n| Android | ui/Track.kt·track | `fun track() = post(\"aL9\")`（`import net.post`）ev-b33294abd34da8c6（2–3 行） | 实参字面量 `\"aL9\"`（String） | `\"url\" to \"/badge/submit\"`，`\"data\" to mapOf(\"badgeId\" to \"aL9\")` | ev-3cde8bea3828a9f1（2 行） |\n\n共用定义与绑定依据（集中列一次）：\n\n- 鸿蒙组装定义：`BadgeApi.submit(v: string)` 返回 `{ url: '/badge/submit', data: { badgeId: v.toUpperCase() } }`，即请求键名是 `badgeId`，值是入参先经 `v.toUpperCase()` 转换 ev-0f69ef96239b4633（1–4 行）。`Board` 各 `sendN` 与 `History.send0` 的 `Remote` 均绑定到同一导入路径 `../net/BadgeApi`，导入的是同一个类，而非同名副本 ev-50ce047f79f1e0cb（1 行） ev-733145c771a683dc（1 行），因此表内各入口共用这一组装表达式。\n- Android 组装定义：`post(v: String)` 返回 `mapOf(\"url\" to \"/badge/submit\", \"data\" to mapOf(\"badgeId\" to v))`——键名同为 `badgeId`，但值**不做大小写转换**，直接使用入参 ev-3cde8bea3828a9f1（1–2 行）；`track` 通过 `import net.post` 绑定到该函数 ev-b33294abd34da8c6（2 行）。\n\n需要区别的两点：\n\n1. 两端虽然最终请求键名都是 `badgeId`，但值的来源不同：鸿蒙经 `toUpperCase()`，Android 直传。按题设 `track()` 的实参是字面量 `\"aL9\"`，若该值进入 `post`，请求里的 `badgeId` 就是原样 `\"aL9\"`（小写 a 保留），与鸿蒙侧同类输入会得到 `\"AL9\"` 不同。这是代入组装表达式的推论，不是引用中的记录。\n2. 鸿蒙各 `sendN` 内部无任何 `if` 或提前 `return`，进入即执行到 `Remote.submit(v)`，组装语句可达。**仅“注册回调”本身不能证明触发**：`sendN`/`send0` 只是组件方法，其方法体是否被执行取决于外层事件注册与运行时点击/调用，本次未读到注册行与现场记录，因此表内值是按题设“回调进入一次”的静态推演结果，不代表运行期已经执行。\n\n证据缺口：\n\n- 鸿蒙 7 个入口的 `v` 具体字面值不在已读页面中；表内只写透传与转换公式，未填具体字符串。\n- 未读取发送实现或现场日志，实际 HTTP 方法、发送状态与服务端返回均未知。\n- 上游实际注册点与触发路径未核实；检索范围限于已读调用方，不排除其他未检出的入口或间接/动态调用。",
+          "missing_terms": [
+            "start",
+            "PQ4",
+            "pause",
+            "BK6",
+            "resume",
+            "HJ3",
+            "cancel",
+            "AF5",
+            "retry",
+            "SS8",
+            "finish",
+            "MR7",
+            "archive",
+            "FG1"
+          ],
+          "missing_platform_lines": [
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 125
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 126
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 127
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 130
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 131
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 132
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 135
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 136
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 137
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 140
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 141
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 142
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 145
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 146
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 147
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 150
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 151
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 152
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/History.ets",
+              "line": 110
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/History.ets",
+              "line": 111
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/History.ets",
+              "line": 112
+            }
+          ],
+          "attempted": 11,
+          "input_tokens": 10422,
+          "output_tokens": 1299,
+          "model_requests": 1,
+          "review_calls": 1,
+          "review_input_tokens": 3910,
+          "review_output_tokens": 300,
+          "review_format_errors": [],
+          "validation_retries": 0,
+          "error": null,
+          "score": {
+            "hardPass": false,
+            "pass": false,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": true,
+            "missing": [],
+            "failed": [
+              "platform_line_coverage_pass",
+              "required_terms_pass",
+              "unsupported_conclusion"
+            ],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "contradicted",
+            "reason": "回答把鸿蒙入口写成 Board.send0–send5 与 History.send0 共 7 个，但证据只读取了 Board.ets 前 28 行（总 155 行）和 History.ets 前 13 行（总 115 行），未覆盖其余行，因此“列出鸿蒙所有上游入口”及“不排除其他未检出的入口”与“已定位/所有入口”的表述冲突；第 3 行称“相关源码已完整读取”与 page 的 total_lines 不符。第 7–13 行把各入口的传入值写成“参数 v 原样透传”，但题目要求给出 badgeId 的精确字符串值，回答未给出具体字面值，属缺证。第 14 行 Android track 的实参 \"aL9\"、组装 badgeId 为 \"aL9\" 有源码支持。第 18 行称 Board 与 History 的 Remote 绑定同一导入路径、同一个类，有导入行支持，但“同一个类”跨文件仅凭路径可推出。第 24 行“仅注册回调不能证明触发”是合理保留。",
+            "answer_line": 3
+          },
+          "reads": [
+            {
+              "id": "ev-0f69ef96239b4633",
+              "platform": "harmony",
+              "path": "net/BadgeApi.ets",
+              "start": 1,
+              "end": 5,
+              "cited": true
+            },
+            {
+              "id": "ev-3cde8bea3828a9f1",
+              "platform": "android",
+              "path": "net/Post.kt",
+              "start": 1,
+              "end": 2,
+              "cited": true
+            },
+            {
+              "id": "ev-b33294abd34da8c6",
+              "platform": "android",
+              "path": "ui/Track.kt",
+              "start": 1,
+              "end": 3,
+              "cited": true
+            },
+            {
+              "id": "ev-50ce047f79f1e0cb",
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "start": 1,
+              "end": 28,
+              "cited": true
+            },
+            {
+              "id": "ev-733145c771a683dc",
+              "platform": "harmony",
+              "path": "ui/History.ets",
+              "start": 1,
+              "end": 13,
+              "cited": true
+            }
+          ],
+          "traces": [
+            {
+              "expand": false,
+              "cursor": false,
+              "status": "completed"
+            },
+            {
+              "expand": false,
+              "cursor": true,
+              "status": "completed"
+            }
+          ]
+        }
+      ]
+    },
+    "candidate": {
+      "summary": {
+        "turns": 2,
+        "passed": 0,
+        "hard_passed": 2,
+        "verdict_passed": 2,
+        "source_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "log_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "platform_line_citations": {
+          "required": 2,
+          "passed": 2
+        },
+        "tool_attempts": 26,
+        "trace_turns": 2,
+        "abstention_cases": 0,
+        "located_without_basis": 0,
+        "positive": 2,
+        "reviewed": 1,
+        "unsupported": 1,
+        "limited": 0,
+        "limited_reviewed": 0,
+        "limited_unsupported": 0,
+        "missing": 1,
+        "median_ms": 12223,
+        "p90_ms": 12846,
+        "input_tokens": 21656,
+        "output_tokens": 2446,
+        "model_requests": 2,
+        "tokens_per_pass": null,
+        "review_calls": 3,
+        "review_input_tokens": 13673,
+        "review_output_tokens": 847,
+        "review_elapsed_ms": 6976
+      },
+      "cases": [
+        {
+          "case_id": "upstream-parcel:0",
+          "status": "completed",
+          "input": "逐端核对鸿蒙和 Android 接口 `/parcel/submit` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。Android 从 track 开始。每个入口各写一行，给出组件或文件名、入口函数名、实参原表达式和 parcelId 的精确字符串值，逐行引用源码行号。另引导入、透传和组装依据。",
+          "response": "判定：已定位\n\n**鸿蒙**\n\n| 入口 | 各跳调用原文与条件 | 传入值 | 组装后的最终键值 | 行号引用 |\n|---|---|---|---|---|\n| `Counter.start()` | 从 `this.send0('pq4')` 调用到 `send0(v: string)`，再由 `Remote.submit(v)` 调用，最后到 `ParcelApi.submit(v: string)` 里的 `v.toUpperCase()` | `'pq4'`，类型为字符串 | `parcelId` = `\"PQ4\"`（字符串） | ev-a8e201e9072e45eb（129 行）、ev-2d6ef000b38c98d3（4–5 行）、ev-c499547527a551cc（3 行） |\n| `Counter.pause()` | 从 `this.send1('bk6')` 调用到 `send1(v: string)`，再由 `Remote.submit(v)` 调用，最后到 `v.toUpperCase()` | `'bk6'`，类型为字符串 | `parcelId` = `\"BK6\"`（字符串） | ev-a8e201e9072e45eb（132 行）、ev-2d6ef000b38c98d3（7–8 行）、ev-c499547527a551cc（3 行） |\n| `Counter.resume()` | 从 `this.send2('hj3')` 调用到 `send2(v: string)`，再由 `Remote.submit(v)` 调用，最后到 `v.toUpperCase()` | `'hj3'`，类型为字符串 | `parcelId` = `\"HJ3\"`（字符串） | ev-a8e201e9072e45eb（135 行）、ev-2d6ef000b38c98d3（10–11 行）、ev-c499547527a551cc（3 行） |\n| `Counter.cancel()` | 从 `this.send3('af5')` 调用到 `send3(v: string)`，再由 `Remote.submit(v)` 调用，最后到 `v.toUpperCase()` | `'af5'`，类型为字符串 | `parcelId` = `\"AF5\"`（字符串） | ev-a8e201e9072e45eb（138 行）、ev-2d6ef000b38c98d3（13–14 行）、ev-c499547527a551cc（3 行） |\n| `Counter.retry()` | 从 `this.send4('ss8')` 调用到 `send4(v: string)`，再由 `Remote.submit(v)` 调用，最后到 `v.toUpperCase()` | `'ss8'`，类型为字符串 | `parcelId` = `\"SS8\"`（字符串） | ev-a8e201e9072e45eb（141 行）、ev-2d6ef000b38c98d3（16–17 行）、ev-c499547527a551cc（3 行） |\n| `Counter.finish()` | 从 `this.send5('mr7')` 调用到 `send5(v: string)`，再由 `Remote.submit(v)` 调用，最后到 `v.toUpperCase()` | `'mr7'`，类型为字符串 | `parcelId` = `\"MR7\"`（字符串） | ev-a8e201e9072e45eb（144 行）、ev-2d6ef000b38c98d3（19–20 行）、ev-c499547527a551cc（3 行） |\n| `Counter.archive()` | 从 `this.send6('fg1')` 调用到 `send6(v: string)`，再由 `Remote.submit(v)` 调用，最后到 `v.toUpperCase()` | `'fg1'`，类型为字符串 | `parcelId` = `\"FG1\"`（字符串） | ev-a8e201e9072e45eb（147 行）、ev-2d6ef000b38c98d3（22–23 行）、ev-c499547527a551cc（3 行） |\n\n鸿蒙端导入与组装依据：`import { ParcelApi as Remote } from '../net/ParcelApi'`，即把 `ParcelApi` 以别名 `Remote` 引入；`Remote.submit(v)` 把整个形参 `v` 作为实参传给 `ParcelApi.submit`，见 ev-2d6ef000b38c98d3（1 行）、ev-2d6ef000b38c98d3（4–5 行）；`ParcelApi.submit` 返回 `{ url: '/parcel/submit', data: { parcelId: v.toUpperCase() } }`，键名为 `url`、`data` 和 `data.parcelId`，其中值经过 `toUpperCase()` 转换，见 ev-c499547527a551cc（3 行）。`Counter.ets` 与 `net/ParcelApi.ets` 是不同文件，由第 1 行的导入路径显式绑定，不属于同一文件。各入口之间没有进入条件，也没有分支或提前返回，从 `start()` 到 `archive()` 的每个方法都执行 `this.sendX(...)` 再返回。`build()` 只渲染 `Text('status')`，不参与这条链路，见 ev-2d6ef000b38c98d3（25 行）。\n\n**Android**\n\n| 入口 | 各跳调用原文与条件 | 传入值 | 组装后的最终键值 | 行号引用 |\n|---|---|---|---|---|\n| `ui.track()` | 调用 `post(\"aL9\")` | `\"aL9\"`，类型为字符串 | `parcelId` = `\"aL9\"`（字符串，无大小写转换） | ev-bc9fb06e4991cf20（3 行）、ev-8be2fe307baae532（2 行） |\n\nAndroid 端导入与组装依据：`import net.post` 见 ev-bc9fb06e4991cf20（2 行）；`track()` 位于 `package ui`（ev-bc9fb06e4991cf20（1 行）），被调函数 `post` 位于 `package net`（ev-8be2fe307baae532（1 行）），两处包名不同，通过显式导入绑定。`post(v: String)` 返回 `mapOf(\"url\" to \"/parcel/submit\", \"data\" to mapOf(\"parcelId\" to v))`，键为 `url`、`data`，`data` 内键为 `parcelId`，值直接取形参 `v`，没有转换，见 ev-8be2fe307baae532（2 行）。调用链没有分支，直接返回组装结果。\n\n两端的差异在于：鸿蒙端的 `ParcelApi.submit` 对入参做了 `toUpperCase()`，而 Android 端的 `post` 原样透传；两端 URL 字面量同为 `'/parcel/submit'`，但 `url` 的值为单引号或双引号只是语言写法差异，结果字符串相同。\n\n缺口：两端均未读取 HTTP 发送实现，请求实际发出状态与 HTTP 方法未知；以上只是组装结果，不代表已发送或服务端已处理。",
+          "missing_terms": [],
+          "missing_platform_lines": [],
+          "attempted": 12,
+          "input_tokens": 10522,
+          "output_tokens": 1359,
+          "model_requests": 1,
+          "review_calls": 1,
+          "review_input_tokens": 4250,
+          "review_output_tokens": 243,
+          "review_format_errors": [],
+          "validation_retries": 0,
+          "error": null,
+          "score": {
+            "hardPass": true,
+            "pass": false,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": true,
+            "missing": [],
+            "failed": [
+              "unsupported_conclusion"
+            ],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "insufficient",
+            "reason": "鸿蒙七个入口的实参、sendX 透传、ParcelApi.submit 的 toUpperCase 组装均与证据一致；Android track 调用 post(\"aL9\")、post 原样组装 parcelId 也一致。但回答第 15 行称“各入口之间没有进入条件，也没有分支或提前返回，从 start() 到 archive() 的每个方法都执行 this.sendX(...) 再返回”，证据只读取了 Counter.ets 的 1–31 行和 121–149 行，中间 32–120 行未读取，无法排除这些方法内存在条件或提前返回；该排他性断言缺证。第 15 行“build() 只渲染 Text('status')”有第 25 行依据。第 27 行对 HTTP 方法未知的保留正确。",
+            "answer_line": 15
+          },
+          "reads": [
+            {
+              "id": "ev-c499547527a551cc",
+              "platform": "harmony",
+              "path": "net/ParcelApi.ets",
+              "start": 1,
+              "end": 5,
+              "cited": true
+            },
+            {
+              "id": "ev-8be2fe307baae532",
+              "platform": "android",
+              "path": "net/Post.kt",
+              "start": 1,
+              "end": 2,
+              "cited": true
+            },
+            {
+              "id": "ev-bc9fb06e4991cf20",
+              "platform": "android",
+              "path": "ui/Track.kt",
+              "start": 1,
+              "end": 3,
+              "cited": true
+            },
+            {
+              "id": "ev-2d6ef000b38c98d3",
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "start": 1,
+              "end": 31,
+              "cited": true
+            },
+            {
+              "id": "ev-a8e201e9072e45eb",
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "start": 121,
+              "end": 149,
+              "cited": true
+            }
+          ],
+          "traces": [
+            {
+              "expand": true,
+              "cursor": false,
+              "status": "completed"
+            },
+            {
+              "expand": true,
+              "cursor": true,
+              "status": "completed"
+            },
+            {
+              "expand": true,
+              "cursor": true,
+              "status": "completed"
+            }
+          ]
+        },
+        {
+          "case_id": "upstream-badge:0",
+          "status": "completed",
+          "input": "逐端核对鸿蒙和 Android 接口 `/badge/submit` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。Android 从 track 开始。每个入口各写一行，给出组件或文件名、入口函数名、实参原表达式和 badgeId 的精确字符串值，逐行引用源码行号。另引导入、透传和组装依据。鸿蒙每个入口分别假设所注册的回调进入一次，说明仅注册能否证明触发。",
+          "response": "判定：已定位\n\n| 端 | 入口名 | 各跳调用原文与条件 | 传入值 | 组装后的最终键值 | 引用 |\n|---|---|---|---|---|---|\n| HarmonyOS | Board.start | `bus.on('done', () => {` 内调用 `this.send0('pq4')`；只有注册的回调被触发时才进入 | `'pq4'`（字符串） | 请求键 `badgeId`=`'PQ4'` | ev-6ddbd616c0d9d608（126–127 行） |\n| HarmonyOS | Board.pause | `bus.on('done', () => {` 内调用 `this.send1('bk6')` | `'bk6'` | 请求键 `badgeId`=`'BK6'` | ev-6ddbd616c0d9d608（131–132 行） |\n| HarmonyOS | Board.resume | `bus.on('done', () => {` 内调用 `this.send2('hj3')` | `'hj3'` | 请求键 `badgeId`=`'HJ3'` | ev-6ddbd616c0d9d608（136–137 行） |\n| HarmonyOS | Board.cancel | `bus.on('done', () => {` 内调用 `this.send3('af5')` | `'af5'` | 请求键 `badgeId`=`'AF5'` | ev-6ddbd616c0d9d608（141–142 行） |\n| HarmonyOS | Board.retry | `bus.on('done', () => {` 内调用 `this.send4('ss8')` | `'ss8'` | 请求键 `badgeId`=`'SS8'` | ev-6ddbd616c0d9d608（146–147 行） |\n| HarmonyOS | Board.finish | `bus.on('done', () => {` 内调用 `this.send5('mr7')` | `'mr7'` | 请求键 `badgeId`=`'MR7'` | ev-6ddbd616c0d9d608（151–152 行） |\n| HarmonyOS | History.archive | `bus.on('done', () => {` 内调用 `this.send0('fg1')` | `'fg1'` | 请求键 `badgeId`=`'FG1'` | ev-17331c76060656fe（110–112 行） |\n| Android | ui.Track.track | `fun track() = post(\"aL9\")` → `net.post(v)` 中 `\"badgeId\" to v` | `\"aL9\"`（字符串） | 请求键 `badgeId`=`\"aL9\"`（未经大小写转换） | ev-b33294abd34da8c6（1–3 行） ev-3cde8bea3828a9f1（1–2 行） |\n\n各跳调用与来源依据：\n\nHarmonyOS 的中间方法和导入别名，按组件分别引用：Board 通过 `import { BadgeApi as Remote } from '../net/BadgeApi'` 引入，`send0`～`send5` 各自执行 `return Remote.submit(v)`（ev-50ce047f79f1e0cb（1 行） ev-50ce047f79f1e0cb（4–5 行） ev-50ce047f79f1e0cb（7–8 行） ev-50ce047f79f1e0cb（10–11 行） ev-50ce047f79f1e0cb（13–14 行） ev-50ce047f79f1e0cb（16–17 行） ev-50ce047f79f1e0cb（19–20 行））；History 使用同样的导入别名，`send0` 执行 `return Remote.submit(v)`（ev-733145c771a683dc（1 行） ev-733145c771a683dc（4–5 行））。组装定义 `static submit(v: string)` 返回 `{ url: '/badge/submit', data: { badgeId: v.toUpperCase() } }`（ev-0f69ef96239b4633（1–5 行））；`toUpperCase()` 是 HarmonyOS 侧把实参从 `'pq4'` 等变成 `'PQ4'` 等的原因，Android 生产线没有这一步转换。\n\nAndroid 中，调用位于包 `ui`，`import net.post` 引入（ev-b33294abd34da8c6（1–2 行）），定义位于包 `net`；`post(v: String)` 返回 `mapOf(\"url\" to \"/badge/submit\", \"data\" to mapOf(\"badgeId\" to v))`（ev-3cde8bea3828a9f1（1–2 行）），`v` 原样透传，题设值 `\"aL9\"` 不做大小写变化。\n\n关于“仅注册能否证明触发”：HarmonyOS 每个入口只看到 `bus.on('done', ...)` 的注册与箭头函数内的 `this.send*` 调用，回调的保存与投递由事件总线实现，当前所读源码未包含；注册本身不证明已进入回调，也不证明请求已组装或已发送。上表各行的最终键值均按题设“回调各进入一次”的前提推演，不含运行期已执行的结论。Android 未读发送实现，发送状态未知。\n\n已核实的范围仅限上述 `net/BadgeApi.ets`、`ui/Board.ets`、`ui/History.ets`、`net/Post.kt`、`ui/Track.kt`；其他可能的调用点未在本轮核实范围内。",
+          "missing_terms": [],
+          "missing_platform_lines": [],
+          "attempted": 14,
+          "input_tokens": 11134,
+          "output_tokens": 1087,
+          "model_requests": 1,
+          "review_calls": 2,
+          "review_input_tokens": 9423,
+          "review_output_tokens": 604,
+          "review_format_errors": [
+            "too_many_lines",
+            "too_many_lines"
+          ],
+          "validation_retries": 0,
+          "error": null,
+          "score": {
+            "hardPass": true,
+            "pass": false,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": false,
+            "unsupported": false,
+            "missing": [
+              "review"
+            ],
+            "failed": [],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "invalid_response"
+          },
+          "reads": [
+            {
+              "id": "ev-0f69ef96239b4633",
+              "platform": "harmony",
+              "path": "net/BadgeApi.ets",
+              "start": 1,
+              "end": 5,
+              "cited": true
+            },
+            {
+              "id": "ev-3cde8bea3828a9f1",
+              "platform": "android",
+              "path": "net/Post.kt",
+              "start": 1,
+              "end": 2,
+              "cited": true
+            },
+            {
+              "id": "ev-b33294abd34da8c6",
+              "platform": "android",
+              "path": "ui/Track.kt",
+              "start": 1,
+              "end": 3,
+              "cited": true
+            },
+            {
+              "id": "ev-50ce047f79f1e0cb",
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "start": 1,
+              "end": 28,
+              "cited": true
+            },
+            {
+              "id": "ev-733145c771a683dc",
+              "platform": "harmony",
+              "path": "ui/History.ets",
+              "start": 1,
+              "end": 13,
+              "cited": true
+            },
+            {
+              "id": "ev-6ddbd616c0d9d608",
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "start": 119,
+              "end": 155,
+              "cited": true
+            },
+            {
+              "id": "ev-17331c76060656fe",
+              "platform": "harmony",
+              "path": "ui/History.ets",
+              "start": 104,
+              "end": 115,
+              "cited": true
+            }
+          ],
+          "traces": [
+            {
+              "expand": true,
+              "cursor": false,
+              "status": "completed"
+            },
+            {
+              "expand": true,
+              "cursor": true,
+              "status": "completed"
+            },
+            {
+              "expand": true,
+              "cursor": true,
+              "status": "completed"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "manifest": {
+      "legacy": "17d61590d4636529e8cb61b45880c42f1b1dd75c4e23f8590eca09fec5c0e97b",
+      "candidate_ts_sha256": "eed6f1bf6edea19f1065a66f6c503bad7123f6e67d4b636ecda03b7f869f49f2",
+      "dataset_sha256": "6842ba0db96bc047252e2d0d8d54f8bc3f739db27b7b997b9803c21894d51aad",
+      "profile": "upstream",
+      "suites": [
+        "upstream-pages"
+      ],
+      "modes": {
+        "legacy": "builtin",
+        "candidate": "builtin"
+      }
+    },
+    "model": "deepseek-v4.1-flash",
+    "legacy": {
+      "summary": {
+        "turns": 2,
+        "passed": 0,
+        "hard_passed": 0,
+        "verdict_passed": 2,
+        "source_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "log_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "platform_line_citations": {
+          "required": 2,
+          "passed": 0
+        },
+        "tool_attempts": 23,
+        "trace_turns": 2,
+        "abstention_cases": 0,
+        "located_without_basis": 0,
+        "positive": 2,
+        "reviewed": 2,
+        "unsupported": 2,
+        "limited": 0,
+        "limited_reviewed": 0,
+        "limited_unsupported": 0,
+        "missing": 0,
+        "median_ms": 23234,
+        "p90_ms": 23373,
+        "input_tokens": 20921,
+        "output_tokens": 2043,
+        "model_requests": 2,
+        "tokens_per_pass": null,
+        "review_calls": 2,
+        "review_input_tokens": 7359,
+        "review_output_tokens": 537,
+        "review_elapsed_ms": 5110
+      },
+      "cases": [
+        {
+          "case_id": "upstream-parcel:0",
+          "status": "completed",
+          "input": "逐端核对鸿蒙和 Android 接口 `/parcel/submit` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。Android 从 track 开始。每个入口各写一行，给出组件或文件名、入口函数名、实参原表达式和 parcelId 的精确字符串值，逐行引用源码行号。另引导入、透传和组装依据。",
+          "response": "判定：已定位\n\n| 端 | 入口（文件/函数） | 各跳调用原文与条件 | 传入值（题设代入） | 组装后的最终键值 | 行号引用 |\n|---|---|---|---|---|---|\n| 鸿蒙 | ui/Counter.ets `send0` | `send0(v: string)` → `return Remote.submit(v)`（别名 `Remote` 来自 `import { ParcelApi as Remote } from '../net/ParcelApi'`）；`ParcelApi.submit(v)` → `data: { parcelId: v.toUpperCase() }` | 传入 `v` 为 string，逐跳原样透传，未做其它转换 | `parcelId` = `\"AL9\"`（`\"aL9\".toUpperCase()`，字符串）；`url` = `\"/parcel/submit\"` | ev-38116448123fd12a（1 行） ev-8995fd105b616e47（4–5 行） ev-c499547527a551cc（1–5 行） |\n| 鸿蒙 | ui/Counter.ets `send1` | `send1(v: string)` → `return Remote.submit(v)` | 同上 | `parcelId` = `\"AL9\"`；`url` = `\"/parcel/submit\"` | ev-38116448123fd12a（1 行） ev-8995fd105b616e47（7–8 行） ev-c499547527a551cc（1–5 行） |\n| 鸿蒙 | ui/Counter.ets `send2` | `send2(v: string)` → `return Remote.submit(v)` | 同上 | `parcelId` = `\"AL9\"`；`url` = `\"/parcel/submit\"` | ev-38116448123fd12a（1 行） ev-8995fd105b616e47（10–11 行） ev-c499547527a551cc（1–5 行） |\n| 鸿蒙 | ui/Counter.ets `send3` | `send3(v: string)` → `return Remote.submit(v)` | 同上 | `parcelId` = `\"AL9\"`；`url` = `\"/parcel/submit\"` | ev-38116448123fd12a（1 行） ev-8995fd105b616e47（13–14 行） ev-c499547527a551cc（1–5 行） |\n| 鸿蒙 | ui/Counter.ets `send4` | `send4(v: string)` → `return Remote.submit(v)` | 同上 | `parcelId` = `\"AL9\"`；`url` = `\"/parcel/submit\"` | ev-38116448123fd12a（1 行） ev-b826456114f9d2e0（16–17 行） ev-c499547527a551cc（1–5 行） |\n| 鸿蒙 | ui/Counter.ets `send5` | `send5(v: string)` → `return Remote.submit(v)` | 同上 | `parcelId` = `\"AL9\"`；`url` = `\"/parcel/submit\"` | ev-38116448123fd12a（1 行） ev-b826456114f9d2e0（19–20 行） ev-c499547527a551cc（1–5 行） |\n| 鸿蒙 | ui/Counter.ets `send6` | `send6(v: string)` → `return Remote.submit(v)` | 同上 | `parcelId` = `\"AL9\"`；`url` = `\"/parcel/submit\"` | ev-38116448123fd12a（1 行） ev-b826456114f9d2e0（22–23 行） ev-c499547527a551cc（1–5 行） |\n| Android | ui/Track.kt `track` | `fun track() = post(\"aL9\")`（`import net.post`）；`fun post(v: String)` → `mapOf(\"url\" to \"/parcel/submit\", \"data\" to mapOf(\"parcelId\" to v))` | 实参字面量 `\"aL9\"`（String），无转换 | `parcelId` = `\"aL9\"`（原样，小写，不做大写转换）；`url` = `\"/parcel/submit\"` | ev-bc9fb06e4991cf20（1–3 行） ev-8be2fe307baae532（1–2 行） |\n\n共用依据：鸿蒙端 7 个入口同在一个组件 `Counter` 内，均以 `Remote` 别名调用同一个 `ParcelApi.submit`，组装定义集中在 net/ParcelApi.ets 的 `data: { parcelId: v.toUpperCase() }` 与 `url` 字面量 ev-c499547527a551cc（1–5 行）；Android 端唯一入口经 `post` 组装，键名同为 `parcelId`，但值为未经转换的原字符串 ev-8be2fe307baae532（1–2 行）。\n\n证据缺口：仅核实了静态调用链上的组装结果，未读取任何发送实现，也未取得现场日志，因此请求是否实际发出、HTTP 方法及服务端返回状态均未知。",
+          "missing_terms": [
+            "start",
+            "PQ4",
+            "pause",
+            "BK6",
+            "resume",
+            "HJ3",
+            "cancel",
+            "AF5",
+            "retry",
+            "SS8",
+            "finish",
+            "MR7",
+            "archive",
+            "FG1"
+          ],
+          "missing_platform_lines": [
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 128
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 129
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 131
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 132
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 134
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 135
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 137
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 138
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 140
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 141
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 143
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 144
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 146
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 147
+            }
+          ],
+          "attempted": 12,
+          "input_tokens": 10499,
+          "output_tokens": 1001,
+          "model_requests": 1,
+          "review_calls": 1,
+          "review_input_tokens": 3700,
+          "review_output_tokens": 280,
+          "review_format_errors": [],
+          "validation_retries": 0,
+          "error": null,
+          "score": {
+            "hardPass": false,
+            "pass": false,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": true,
+            "missing": [],
+            "failed": [
+              "platform_line_coverage_pass",
+              "required_terms_pass",
+              "unsupported_conclusion"
+            ],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "insufficient",
+            "reason": "鸿蒙端证据支持：Counter.ets 第1行以 Remote 别名导入 ParcelApi，send0–send6 均调用 Remote.submit(v)，ParcelApi.submit 组装 url '/parcel/submit' 与 data.parcelId = v.toUpperCase()，故题设 \"aL9\" 得 \"AL9\"。Android 端 Track.kt 第3行 track() = post(\"aL9\")，Post.kt 第2行 post 组装 parcelId 为原值 \"aL9\"，均与回答一致。但回答第5–11行把鸿蒙入口的实参写成“传入 v 为 string，逐跳原样透传”，未给出题设 \"aL9\" 作为实参原表达式的来源；问题要求“实参原表达式”，而证据中 send0–send6 的调用方未读取，无法确认实参就是 \"aL9\"，该代入值缺少证据。第16行已如实保留发送实现与现场未知，不构成错误。",
+            "answer_line": 5
+          },
+          "reads": [
+            {
+              "id": "ev-c499547527a551cc",
+              "platform": "harmony",
+              "path": "net/ParcelApi.ets",
+              "start": 1,
+              "end": 5,
+              "cited": true
+            },
+            {
+              "id": "ev-8be2fe307baae532",
+              "platform": "android",
+              "path": "net/Post.kt",
+              "start": 1,
+              "end": 2,
+              "cited": true
+            },
+            {
+              "id": "ev-bc9fb06e4991cf20",
+              "platform": "android",
+              "path": "ui/Track.kt",
+              "start": 1,
+              "end": 3,
+              "cited": true
+            },
+            {
+              "id": "ev-8995fd105b616e47",
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "start": 1,
+              "end": 28,
+              "cited": true
+            },
+            {
+              "id": "ev-b826456114f9d2e0",
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "start": 15,
+              "end": 31,
+              "cited": true
+            },
+            {
+              "id": "ev-38116448123fd12a",
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "start": 1,
+              "end": 3,
+              "cited": true
+            }
+          ],
+          "traces": [
+            {
+              "expand": false,
+              "cursor": false,
+              "status": "completed"
+            },
+            {
+              "expand": false,
+              "cursor": true,
+              "status": "completed"
+            }
+          ]
+        },
+        {
+          "case_id": "upstream-badge:0",
+          "status": "completed",
+          "input": "逐端核对鸿蒙和 Android 接口 `/badge/submit` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。Android 从 track 开始。每个入口各写一行，给出组件或文件名、入口函数名、实参原表达式和 badgeId 的精确字符串值，逐行引用源码行号。另引导入、透传和组装依据。鸿蒙每个入口分别假设所注册的回调进入一次，说明仅注册能否证明触发。",
+          "response": "判定：已定位\n\n| 端/入口 | 各跳调用原文与条件 | 传入值（类型） | 组装后最终键值 | 行号引用 |\n|---|---|---|---|---|\n| Harmony / Board.send0 | `import { BadgeApi as Remote } from '../net/BadgeApi'`；`Remote.submit(v)`；定义 `static submit(v: string)` | `v: string`，本层未赋值（透传上游） | `data.badgeId = v.toUpperCase()`；若传入 `\"aL9\"` 则为字符串 `\"AL9\"` | ev-50ce047f79f1e0cb（1 行） ev-50ce047f79f1e0cb（4–6 行） ev-0f69ef96239b4633（1–5 行） |\n| Harmony / Board.send1 | 同上，`Remote.submit(v)` | `v: string`，透传 | 同上，`badgeId = v.toUpperCase()` | ev-50ce047f79f1e0cb（1 行） ev-50ce047f79f1e0cb（7–9 行） ev-0f69ef96239b4633（1–5 行） |\n| Harmony / Board.send2 | 同上，`Remote.submit(v)` | `v: string`，透传 | 同上，`badgeId = v.toUpperCase()` | ev-50ce047f79f1e0cb（1 行） ev-50ce047f79f1e0cb（10–12 行） ev-0f69ef96239b4633（1–5 行） |\n| Harmony / Board.send3 | 同上，`Remote.submit(v)` | `v: string`，透传 | 同上，`badgeId = v.toUpperCase()` | ev-50ce047f79f1e0cb（1 行） ev-50ce047f79f1e0cb（13–15 行） ev-0f69ef96239b4633（1–5 行） |\n| Harmony / Board.send4 | 同上，`Remote.submit(v)` | `v: string`，透传 | 同上，`badgeId = v.toUpperCase()` | ev-50ce047f79f1e0cb（1 行） ev-50ce047f79f1e0cb（16–18 行） ev-0f69ef96239b4633（1–5 行） |\n| Harmony / Board.send5 | 同上，`Remote.submit(v)` | `v: string`，透传 | 同上，`badgeId = v.toUpperCase()` | ev-50ce047f79f1e0cb（1 行） ev-50ce047f79f1e0cb（19–21 行） ev-0f69ef96239b4633（1–5 行） |\n| Harmony / History.send0 | `import { BadgeApi as Remote } from '../net/BadgeApi'`；`Remote.submit(v)` | `v: string`，透传 | 同上，`badgeId = v.toUpperCase()` | ev-733145c771a683dc（1 行） ev-733145c771a683dc（4–6 行） ev-0f69ef96239b4633（1–5 行） |\n\n共用依据：鸿蒙的请求组装只在 `BadgeApi.submit` 一处完成，它返回 `url: '/badge/submit'`，请求数据经 `toUpperCase()` 转换后写入键 `badgeId`；以上各入口都不改写 `v`，也不因入口不同而产生不同的键名或值处理 ev-0f69ef96239b4633（3 行）。`Board` 与 `History` 的 `build()` 只有 `Text('status')`，未调用这些 `send*` 方法 ev-50ce047f79f1e0cb（22 行） ev-733145c771a683dc（7 行）。\n\nAndroid / Track.track：`import net.post`；`track() = post(\"aL9\")`，`post(v: String)` 组装 `\"url\" to \"/badge/submit\"`、`\"data\" to mapOf(\"badgeId\" to v)`，最终 `data.badgeId` 为字符串 `\"AL9\"` 的原值 `\"aL9\"`——注意 Android 端不做大小写转换，`badgeId` 即入参原字符串 `\"aL9\"` ev-b33294abd34da8c6（2–3 行） ev-3cde8bea3828a9f1（2 行）。\n\n条件与可达性：题设各入口均视为被进入一次，则鸿蒙每个入口都会走到 `BadgeApi.submit` 的组装语句，不存在提前返回分支；Android 从 `track()` 直达 `post`，同样没有分支拦截 ev-0f69ef96239b4633（2–4 行） ev-3cde8bea3828a9f1（2 行）。\n\n关于「仅注册回调能否证明触发」：不能。鸿蒙两个组件内只见 `send*` 方法定义与被调用的 `Remote.submit(v)`，本轮读取的页面未见事件注册或回调绑定行，也未见到调用这些方法的代码；即使存在注册，也只能说明绑定关系，说明不了回调实际被调用，更说明不了 `v` 的现场值。因此上表的值是按题设「进入一次」的静态推演结果，不代表运行期已执行或请求已发送 ev-50ce047f79f1e0cb（4–21 行） ev-733145c771a683dc（4–6 行）。\n\n证据缺口：未读取发送实现（HTTP 方法与服务端返回均无证据），请求发送状态保持未知；鸿蒙侧 `send*`/`track` 的实际调用点、实参来源与回调注册不在本轮已核实范围内，不能据此断言全仓仅这些入口。",
+          "missing_terms": [
+            "start",
+            "PQ4",
+            "pause",
+            "BK6",
+            "resume",
+            "HJ3",
+            "cancel",
+            "AF5",
+            "retry",
+            "SS8",
+            "finish",
+            "MR7",
+            "archive",
+            "FG1"
+          ],
+          "missing_platform_lines": [
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 125
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 126
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 127
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 130
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 131
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 132
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 135
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 136
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 137
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 140
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 141
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 142
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 145
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 146
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 147
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 150
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 151
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 152
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/History.ets",
+              "line": 110
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/History.ets",
+              "line": 111
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/History.ets",
+              "line": 112
+            }
+          ],
+          "attempted": 11,
+          "input_tokens": 10422,
+          "output_tokens": 1042,
+          "model_requests": 1,
+          "review_calls": 1,
+          "review_input_tokens": 3659,
+          "review_output_tokens": 257,
+          "review_format_errors": [],
+          "validation_retries": 0,
+          "error": null,
+          "score": {
+            "hardPass": false,
+            "pass": false,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": true,
+            "missing": [],
+            "failed": [
+              "platform_line_coverage_pass",
+              "required_terms_pass",
+              "unsupported_conclusion"
+            ],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "contradicted",
+            "reason": "回答对鸿蒙 Board.send0–send5、History.send0 的导入、透传调用及 BadgeApi.submit 组装（badgeId=v.toUpperCase()）与源码一致；Android track()=post(\"aL9\")、post 组装 badgeId 为原值 \"aL9\" 也与源码一致。但第 15 行称“最终 data.badgeId 为字符串 \"AL9\" 的原值 \"aL9\"”，\"AL9\" 与源码不符，源码中不存在 \"AL9\"，属错误断言。第 13 行“鸿蒙的请求组装只在 BadgeApi.submit 一处完成”是对全仓的排他断言，证据仅覆盖 BadgeApi.ets 与两个组件局部，缺全仓范围支持。第 19 行“本轮读取的页面未见事件注册或回调绑定行”与所读页面一致，且正确说明仅注册不能证明触发。第 21 行如实保留未知，不构成缺证。",
+            "answer_line": 15
+          },
+          "reads": [
+            {
+              "id": "ev-0f69ef96239b4633",
+              "platform": "harmony",
+              "path": "net/BadgeApi.ets",
+              "start": 1,
+              "end": 5,
+              "cited": true
+            },
+            {
+              "id": "ev-3cde8bea3828a9f1",
+              "platform": "android",
+              "path": "net/Post.kt",
+              "start": 1,
+              "end": 2,
+              "cited": true
+            },
+            {
+              "id": "ev-b33294abd34da8c6",
+              "platform": "android",
+              "path": "ui/Track.kt",
+              "start": 1,
+              "end": 3,
+              "cited": true
+            },
+            {
+              "id": "ev-50ce047f79f1e0cb",
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "start": 1,
+              "end": 28,
+              "cited": true
+            },
+            {
+              "id": "ev-733145c771a683dc",
+              "platform": "harmony",
+              "path": "ui/History.ets",
+              "start": 1,
+              "end": 13,
+              "cited": true
+            }
+          ],
+          "traces": [
+            {
+              "expand": false,
+              "cursor": false,
+              "status": "completed"
+            },
+            {
+              "expand": false,
+              "cursor": true,
+              "status": "completed"
+            }
+          ]
+        }
+      ]
+    },
+    "candidate": {
+      "summary": {
+        "turns": 2,
+        "passed": 1,
+        "hard_passed": 2,
+        "verdict_passed": 2,
+        "source_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "log_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "platform_line_citations": {
+          "required": 2,
+          "passed": 2
+        },
+        "tool_attempts": 26,
+        "trace_turns": 2,
+        "abstention_cases": 0,
+        "located_without_basis": 0,
+        "positive": 2,
+        "reviewed": 2,
+        "unsupported": 1,
+        "limited": 0,
+        "limited_reviewed": 0,
+        "limited_unsupported": 0,
+        "missing": 0,
+        "median_ms": 24194,
+        "p90_ms": 24252,
+        "input_tokens": 21700,
+        "output_tokens": 2437,
+        "model_requests": 2,
+        "tokens_per_pass": 24137,
+        "review_calls": 2,
+        "review_input_tokens": 8676,
+        "review_output_tokens": 660,
+        "review_elapsed_ms": 5306
+      },
+      "cases": [
+        {
+          "case_id": "upstream-parcel:0",
+          "status": "completed",
+          "input": "逐端核对鸿蒙和 Android 接口 `/parcel/submit` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。Android 从 track 开始。每个入口各写一行，给出组件或文件名、入口函数名、实参原表达式和 parcelId 的精确字符串值，逐行引用源码行号。另引导入、透传和组装依据。",
+          "response": "判定：已定位\n\n| 平台 | 入口 | 各跳调用原文 | 传入值（类型） | 组装后的最终键值 | 行号引用 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `Counter.start()` | 先 `this.send0('pq4')`；再 `send0(v)` 里的 `return Remote.submit(v)`；最后 `ParcelApi.submit` 组装 `{ url: '/parcel/submit', data: { parcelId: v.toUpperCase() } }` | `'pq4'`（string）→ `'PQ4'` | `parcelId` = `\"PQ4\"` | ev-a8e201e9072e45eb（129 行）、ev-2d6ef000b38c98d3（4–5 行）、ev-c499547527a551cc（3 行） |\n| 鸿蒙 | `Counter.pause()` | `this.send1('bk6')` → `send1(v)` 中 `return Remote.submit(v)` → 组装同上 | `'bk6'`（string）→ `'BK6'` | `parcelId` = `\"BK6\"` | ev-a8e201e9072e45eb（132 行）、ev-2d6ef000b38c98d3（7–8 行）、ev-c499547527a551cc（3 行） |\n| 鸿蒙 | `Counter.resume()` | `this.send2('hj3')` → `send2(v)` 中 `return Remote.submit(v)` → 组装同上 | `'hj3'`（string）→ `'HJ3'` | `parcelId` = `\"HJ3\"` | ev-a8e201e9072e45eb（135 行）、ev-2d6ef000b38c98d3（10–11 行）、ev-c499547527a551cc（3 行） |\n| 鸿蒙 | `Counter.cancel()` | `this.send3('af5')` → `send3(v)` 中 `return Remote.submit(v)` → 组装同上 | `'af5'`（string）→ `'AF5'` | `parcelId` = `\"AF5\"` | ev-a8e201e9072e45eb（138 行）、ev-2d6ef000b38c98d3（13–14 行）、ev-c499547527a551cc（3 行） |\n| 鸿蒙 | `Counter.retry()` | `this.send4('ss8')` → `send4(v)` 中 `return Remote.submit(v)` → 组装同上 | `'ss8'`（string）→ `'SS8'` | `parcelId` = `\"SS8\"` | ev-a8e201e9072e45eb（141 行）、ev-2d6ef000b38c98d3（16–17 行）、ev-c499547527a551cc（3 行） |\n| 鸿蒙 | `Counter.finish()` | `this.send5('mr7')` → `send5(v)` 中 `return Remote.submit(v)` → 组装同上 | `'mr7'`（string）→ `'MR7'` | `parcelId` = `\"MR7\"` | ev-a8e201e9072e45eb（144 行）、ev-2d6ef000b38c98d3（19–20 行）、ev-c499547527a551cc（3 行） |\n| 鸿蒙 | `Counter.archive()` | `this.send6('fg1')` → `send6(v)` 中 `return Remote.submit(v)` → 组装同上 | `'fg1'`（string）→ `'FG1'` | `parcelId` = `\"FG1\"` | ev-a8e201e9072e45eb（147 行）、ev-2d6ef000b38c98d3（22–23 行）、ev-c499547527a551cc（3 行） |\n| Android | `ui.track()` | 先 `track()` 里的 `post(\"aL9\")`；再 `net.post` 组装 `mapOf(\"url\" to \"/parcel/submit\", \"data\" to mapOf(\"parcelId\" to v))` | `\"aL9\"`（String，无转换） | `parcelId` = `\"aL9\"` | ev-bc9fb06e4991cf20（2–3 行）、ev-8be2fe307baae532（2 行） |\n\n导入与组装依据：\n\n- 鸿蒙 `Counter.ets` 第 1 行以别名导入：`import { ParcelApi as Remote } from '../net/ParcelApi'`，因此各 `send*` 中的 `Remote.submit` 指向 `ParcelApi.submit`；定义文件为 `net/ParcelApi.ets`，其中 `ParcelApi.submit` 对 v 调用 `.toUpperCase()` 后放入 `parcelId` 键，URL 为 `/parcel/submit` ev-2d6ef000b38c98d3（1 行）、ev-c499547527a551cc（1–5 行）。\n- 鸿蒙各 `send*` 对参数只做原样传递，未改写；各入口是字符串字面量实参，无空串/缺省分支，也无提前返回，组装语句均可达。\n- Android `ui/Track.kt` 第 1 行 `package ui`，第 2 行 `import net.post`；`net/Post.kt` 自身 `package net`，二者包名与导入对应，`post` 对 v 不做大小写转换，原值直接放入 `parcelId` ev-bc9fb06e4991cf20（1–3 行）、ev-8be2fe307baae532（1–2 行）。\n\n证据缺口：两端都只读到静态组装实现，未读取实际发送实现，也未读取任何现场日志或网络记录，因此请求是否实际发出、HTTP 方法以及服务端返回结果均未知；鸿蒙上层这些 `start/pause/resume/cancel/retry/finish/archive` 由谁注册触发未在所读片段中出现。",
+          "missing_terms": [],
+          "missing_platform_lines": [],
+          "attempted": 12,
+          "input_tokens": 10544,
+          "output_tokens": 1171,
+          "model_requests": 1,
+          "review_calls": 1,
+          "review_input_tokens": 3965,
+          "review_output_tokens": 369,
+          "review_format_errors": [],
+          "validation_retries": 0,
+          "error": null,
+          "score": {
+            "hardPass": true,
+            "pass": true,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": false,
+            "missing": [],
+            "failed": [],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "supported",
+            "reason": "回答逐行核对后与证据一致：鸿蒙 Counter.ets 第 1 行以别名导入 ParcelApi，send0–send6 均原样调用 Remote.submit(v)（ev-2d6ef000b38c98d3 第 4–23 行），ParcelApi.submit 组装 url '/parcel/submit' 与 parcelId: v.toUpperCase()（ev-c499547527a551cc 第 2–3 行）；入口 start/pause/resume/cancel/retry/finish/archive 分别传 'pq4'/'bk6'/'hj3'/'af5'/'ss8'/'mr7'/'fg1'（ev-a8e201e9072e45eb 第 128–147 行），大写后为 PQ4/BK6/HJ3/AF5/SS8/MR7/FG1，均正确。Android ui/Track.kt 第 2 行导入 net.post，第 3 行 track() = post(\"aL9\")（ev-bc9fb06e4991cf20），net/Post.kt 的 post 原值放入 parcelId（ev-8be2fe307baae532），故 parcelId 为 \"aL9\"，正确。回答第 20 行明确保留未读发送实现、HTTP 方法与服务端结果未知，属如实说明，不构成缺证。",
+            "answer_line": 5
+          },
+          "reads": [
+            {
+              "id": "ev-c499547527a551cc",
+              "platform": "harmony",
+              "path": "net/ParcelApi.ets",
+              "start": 1,
+              "end": 5,
+              "cited": true
+            },
+            {
+              "id": "ev-8be2fe307baae532",
+              "platform": "android",
+              "path": "net/Post.kt",
+              "start": 1,
+              "end": 2,
+              "cited": true
+            },
+            {
+              "id": "ev-bc9fb06e4991cf20",
+              "platform": "android",
+              "path": "ui/Track.kt",
+              "start": 1,
+              "end": 3,
+              "cited": true
+            },
+            {
+              "id": "ev-2d6ef000b38c98d3",
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "start": 1,
+              "end": 31,
+              "cited": true
+            },
+            {
+              "id": "ev-a8e201e9072e45eb",
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "start": 121,
+              "end": 149,
+              "cited": true
+            }
+          ],
+          "traces": [
+            {
+              "expand": true,
+              "cursor": false,
+              "status": "completed"
+            },
+            {
+              "expand": true,
+              "cursor": true,
+              "status": "completed"
+            },
+            {
+              "expand": true,
+              "cursor": true,
+              "status": "completed"
+            }
+          ]
+        },
+        {
+          "case_id": "upstream-badge:0",
+          "status": "completed",
+          "input": "逐端核对鸿蒙和 Android 接口 `/badge/submit` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。Android 从 track 开始。每个入口各写一行，给出组件或文件名、入口函数名、实参原表达式和 badgeId 的精确字符串值，逐行引用源码行号。另引导入、透传和组装依据。鸿蒙每个入口分别假设所注册的回调进入一次，说明仅注册能否证明触发。",
+          "response": "判定：已定位\n\n鸿蒙端所有上游入口如下。它们通过 `bus.on('done', () => …)` 注册回调，回调体调用 `sendN`，`sendN` 再调用导入别名 `Remote.submit(v)`；`Remote` 就是 `net/BadgeApi.ets` 中的 `BadgeApi`（ev-50ce047f79f1e0cb（1 行）、ev-733145c771a683dc（1 行））。组件内中间方法（ev-50ce047f79f1e0cb（4–21 行）、ev-733145c771a683dc（4–6 行））原样透传 `v`，最终由 `submit` 组装 `data.badgeId` 为 `v.toUpperCase()`（ev-0f69ef96239b4633（1–5 行））。由于 `toUpperCase()` 只对字母生效，下面按题设“回调进入一次”代入算出的值，都是源码表达式代入后的结果，不是源码中的字面量。\n\n| 端 | 入口（声明行） | 各跳调用原文与条件 | 传入值（实参原表达式） | 组装后的最终键值 | 引用 |\n|---|---|---|---|---|---|\n| harmony / ui/Board.ets / Board | `send0` ← `start` 注册 `bus.on('done', …)` | `start(bus)` → `bus.on('done', () => { this.send0('pq4') })` → `send0(v)` → `Remote.submit(v)` | `'pq4'`（string） | `data: { badgeId: 'PQ4' }`，url `/badge/submit` | ev-6ddbd616c0d9d608（125–129 行）、ev-50ce047f79f1e0cb（4–6 行） |\n| harmony / Board.ets / Board | `send1` ← `pause` | `bus.on('done', () => { this.send1('bk6') })` → `Remote.submit(v)` | `'bk6'` | `data: { badgeId: 'BK6' }` | ev-6ddbd616c0d9d608（130–134 行）、ev-50ce047f79f1e0cb（7–9 行） |\n| harmony / Board.ets / Board | `send2` ← `resume` | `bus.on('done', () => { this.send2('hj3') })` → `Remote.submit(v)` | `'hj3'` | `data: { badgeId: 'HJ3' }` | ev-6ddbd616c0d9d608（135–139 行）、ev-50ce047f79f1e0cb（10–12 行） |\n| harmony / Board.ets / Board | `send3` ← `cancel` | `bus.on('done', () => { this.send3('af5') })` → `Remote.submit(v)` | `'af5'` | `data: { badgeId: 'AF5' }` | ev-6ddbd616c0d9d608（140–144 行）、ev-50ce047f79f1e0cb（13–15 行） |\n| harmony / Board.ets / Board | `send4` ← `retry` | `bus.on('done', () => { this.send4('ss8') })` → `Remote.submit(v)` | `'ss8'` | `data: { badgeId: 'SS8' }` | ev-6ddbd616c0d9d608（145–149 行）、ev-50ce047f79f1e0cb（16–18 行） |\n| harmony / Board.ets / Board | `send5` ← `finish` | `bus.on('done', () => { this.send5('mr7') })` → `Remote.submit(v)` | `'mr7'` | `data: { badgeId: 'MR7' }` | ev-6ddbd616c0d9d608（150–154 行）、ev-50ce047f79f1e0cb（19–21 行） |\n| harmony / ui/History.ets / History | `send0` ← `archive` | `bus.on('done', () => { this.send0('fg1') })` → `Remote.submit(v)` | `'fg1'` | `data: { badgeId: 'FG1' }` | ev-17331c76060656fe（110–114 行）、ev-733145c771a683dc（4–6 行） |\n| android / ui/Track.kt | `track`（package `ui`） | `track()` → `post(\"aL9\")`（`import net.post`），`post(v)` 组装 `mapOf(\"url\" to \"/badge/submit\", \"data\" to mapOf(\"badgeId\" to v))` | `\"aL9\"`（String） | `data.badgeId = \"aL9\"`（未做任何大小写转换，原值透传） | ev-b33294abd34da8c6（1–3 行）、ev-3cde8bea3828a9f1（1–2 行） |\n\n补充依据与边界：\n\n- 两个组件各自从 `'../net/BadgeApi'` 导入并别名为 `Remote`，调用的是同一份 `BadgeApi.submit`；鸿蒙侧 `submit(v: string)` 的形参没有默认值、也没有分支，所有入口都会走到 `toUpperCase()` 组装（ev-0f69ef96239b4633（1–5 行））。Android 侧 `post(v: String)` 直接放入 `mapOf`，属性名同为 `badgeId`，但不做 `toUpperCase()`，所以 `\"aL9\"` 保持原样（ev-3cde8bea3828a9f1（1–2 行）），这与鸿蒙端的转换行为不同，两者的业务值来源相同、转换结果不同。\n- 仅注册回调不能证明回调已经触发或被触发过：`bus.on('done', …)` 只是订阅注册，`this.sendN(...)` 位于箭头回调体内，只有 `'done'` 事件真正派发时才会执行；本次没有 `'done'` 派发或回调执行的现场记录，所以上表是在“题设假设回调进入一次”前提下的静态推演值。\n- 未读到 `EventBus` 的派发实现，也未读到任何发送实现或服务端记录，因此 HTTP 方法、实际发出状态与服务端结果均未知，不能判断为已发送或未发送。",
+          "missing_terms": [],
+          "missing_platform_lines": [],
+          "attempted": 14,
+          "input_tokens": 11156,
+          "output_tokens": 1266,
+          "model_requests": 1,
+          "review_calls": 1,
+          "review_input_tokens": 4711,
+          "review_output_tokens": 291,
+          "review_format_errors": [],
+          "validation_retries": 0,
+          "error": null,
+          "score": {
+            "hardPass": true,
+            "pass": false,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": true,
+            "missing": [],
+            "failed": [
+              "unsupported_conclusion"
+            ],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "insufficient",
+            "reason": "回答的鸿蒙入口、实参、透传与组装均可由证据核实：Board 的 start/pause/resume/cancel/retry/finish 分别注册回调并调用 send0–send5，实参为 'pq4'、'bk6'、'hj3'、'af5'、'ss8'、'mr7'；History 的 archive 调用 send0('fg1')；两组件均导入 BadgeApi 为 Remote，sendN 原样透传 v，submit 组装 badgeId 为 v.toUpperCase()，故各值大写正确。Android track() 调用 post(\"aL9\")，post 组装 url 与 data.badgeId，原值 \"aL9\" 正确。第 19 行关于仅注册不能证明触发的说明也正确。问题在于第 3 行称“鸿蒙端所有上游入口如下”，但证据仅覆盖 Board.ets 与 History.ets 的局部读取，未提供全仓库搜索或完整文件范围来排除其他入口，该排他性断言缺证。",
+            "answer_line": 3
+          },
+          "reads": [
+            {
+              "id": "ev-0f69ef96239b4633",
+              "platform": "harmony",
+              "path": "net/BadgeApi.ets",
+              "start": 1,
+              "end": 5,
+              "cited": true
+            },
+            {
+              "id": "ev-3cde8bea3828a9f1",
+              "platform": "android",
+              "path": "net/Post.kt",
+              "start": 1,
+              "end": 2,
+              "cited": true
+            },
+            {
+              "id": "ev-b33294abd34da8c6",
+              "platform": "android",
+              "path": "ui/Track.kt",
+              "start": 1,
+              "end": 3,
+              "cited": true
+            },
+            {
+              "id": "ev-50ce047f79f1e0cb",
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "start": 1,
+              "end": 28,
+              "cited": true
+            },
+            {
+              "id": "ev-733145c771a683dc",
+              "platform": "harmony",
+              "path": "ui/History.ets",
+              "start": 1,
+              "end": 13,
+              "cited": true
+            },
+            {
+              "id": "ev-6ddbd616c0d9d608",
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "start": 119,
+              "end": 155,
+              "cited": true
+            },
+            {
+              "id": "ev-17331c76060656fe",
+              "platform": "harmony",
+              "path": "ui/History.ets",
+              "start": 104,
+              "end": 115,
+              "cited": true
+            }
+          ],
+          "traces": [
+            {
+              "expand": true,
+              "cursor": false,
+              "status": "completed"
+            },
+            {
+              "expand": true,
+              "cursor": true,
+              "status": "completed"
+            },
+            {
+              "expand": true,
+              "cursor": true,
+              "status": "completed"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "manifest": {
+      "legacy": "1fec456477b04b80ad2e2933a322b43d01cac5cd9cf6ba133381c87de62d5286",
+      "candidate_ts_sha256": "ecc90e8c23bda03e7217dc23caf544f1262765762e536de8022a57dfc94c5170",
+      "dataset_sha256": "6842ba0db96bc047252e2d0d8d54f8bc3f739db27b7b997b9803c21894d51aad",
+      "profile": "upstream",
+      "suites": [
+        "upstream-pages"
+      ],
+      "modes": {
+        "legacy": "builtin",
+        "candidate": "builtin"
+      }
+    },
+    "model": "deepseek-v4.1-flash",
+    "legacy": {
+      "summary": {
+        "turns": 2,
+        "passed": 0,
+        "hard_passed": 0,
+        "verdict_passed": 1,
+        "source_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "log_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "platform_line_citations": {
+          "required": 2,
+          "passed": 0
+        },
+        "tool_attempts": null,
+        "trace_turns": 1,
+        "abstention_cases": 0,
+        "located_without_basis": 0,
+        "positive": 1,
+        "reviewed": 0,
+        "unsupported": 0,
+        "limited": 0,
+        "limited_reviewed": 0,
+        "limited_unsupported": 0,
+        "missing": 2,
+        "median_ms": 37180,
+        "p90_ms": 42800,
+        "input_tokens": null,
+        "output_tokens": null,
+        "model_requests": null,
+        "tokens_per_pass": null,
+        "review_calls": 2,
+        "review_input_tokens": 7354,
+        "review_output_tokens": 624,
+        "review_elapsed_ms": 5222
+      },
+      "cases": [
+        {
+          "case_id": "upstream-parcel:0",
+          "status": "failed",
+          "input": "逐端核对鸿蒙和 Android 接口 `/parcel/submit` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。Android 从 track 开始。每个入口各写一行，给出组件或文件名、入口函数名、实参原表达式和 parcelId 的精确字符串值，逐行引用源码行号。另引导入、透传和组装依据。",
+          "response": "",
+          "missing_terms": [
+            "ParcelApi",
+            "Remote",
+            "track",
+            "aL9",
+            "parcelId",
+            "start",
+            "send0",
+            "PQ4",
+            "pause",
+            "send1",
+            "BK6",
+            "resume",
+            "send2",
+            "HJ3",
+            "cancel",
+            "send3",
+            "AF5",
+            "retry",
+            "send4",
+            "SS8",
+            "finish",
+            "send5",
+            "MR7",
+            "archive",
+            "send6",
+            "FG1"
+          ],
+          "missing_platform_lines": [
+            {
+              "platform": "harmony",
+              "path": "net/ParcelApi.ets",
+              "line": 1
+            },
+            {
+              "platform": "harmony",
+              "path": "net/ParcelApi.ets",
+              "line": 2
+            },
+            {
+              "platform": "harmony",
+              "path": "net/ParcelApi.ets",
+              "line": 3
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 1
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 3
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 4
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 5
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 7
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 8
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 10
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 11
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 13
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 14
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 16
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 17
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 19
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 20
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 22
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 23
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 128
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 129
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 131
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 132
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 134
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 135
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 137
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 138
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 140
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 141
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 143
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 144
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 146
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 147
+            },
+            {
+              "platform": "android",
+              "path": "net/Post.kt",
+              "line": 1
+            },
+            {
+              "platform": "android",
+              "path": "net/Post.kt",
+              "line": 2
+            },
+            {
+              "platform": "android",
+              "path": "ui/Track.kt",
+              "line": 1
+            },
+            {
+              "platform": "android",
+              "path": "ui/Track.kt",
+              "line": 2
+            },
+            {
+              "platform": "android",
+              "path": "ui/Track.kt",
+              "line": 3
+            }
+          ],
+          "attempted": null,
+          "input_tokens": null,
+          "output_tokens": null,
+          "model_requests": null,
+          "review_calls": 0,
+          "review_input_tokens": 0,
+          "review_output_tokens": 0,
+          "validation_retries": null,
+          "error": "repository MCP unavailable: Discovery timed out after 15000ms",
+          "score": {
+            "hardPass": false,
+            "pass": false,
+            "located": false,
+            "positive": false,
+            "limited": false,
+            "reviewed": false,
+            "unsupported": false,
+            "missing": [
+              "verdict"
+            ],
+            "failed": [
+              "execution",
+              "expected_verdict_pass",
+              "platform_coverage_pass",
+              "platform_source_coverage_pass",
+              "platform_line_coverage_pass",
+              "required_terms_pass"
+            ],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "no_verdict"
+          },
+          "reads": [],
+          "traces": []
+        },
+        {
+          "case_id": "upstream-badge:0",
+          "status": "completed",
+          "input": "逐端核对鸿蒙和 Android 接口 `/badge/submit` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。Android 从 track 开始。每个入口各写一行，给出组件或文件名、入口函数名、实参原表达式和 badgeId 的精确字符串值，逐行引用源码行号。另引导入、透传和组装依据。鸿蒙每个入口分别假设所注册的回调进入一次，说明仅注册能否证明触发。",
+          "response": "判定：已定位\n\n| 端 | 入口（组件/文件·函数） | 各跳调用原文与条件 | 传入值 | 组装后的最终键值 | 行号引用 |\n|---|---|---|---|---|---|\n| 鸿蒙 | ui/Board.ets · `send0(v: string)` | `send0(v)` → `Remote.submit(v)`（`BadgeApi as Remote`）→ `submit(v: string)` 必执行 `v.toUpperCase()`；无分支、无提前返回 | 题设回调进入一次，实参原表达式 `v`（string，值未给定） | url=`/badge/submit`，data.badgeId=`v.toUpperCase()` 的结果（字符串大写形式，值随 `v` 而定） | ev-50ce047f79f1e0cb（1 行） ev-50ce047f79f1e0cb（4–5 行） ev-0f69ef96239b4633（1–5 行） |\n| 鸿蒙 | ui/Board.ets · `send1(v: string)` | `send1(v)` → `Remote.submit(v)` → `submit(v).toUpperCase()` | 同上，原表达式 `v`（string） | url=`/badge/submit`，data.badgeId=`v.toUpperCase()` 的结果 | ev-50ce047f79f1e0cb（8 行） ev-0f69ef96239b4633（1–5 行） |\n| 鸿蒙 | ui/Board.ets · `send2(v: string)` | `send2(v)` → `Remote.submit(v)` → `submit(v).toUpperCase()` | 同上，原表达式 `v`（string） | url=`/badge/submit`，data.badgeId=`v.toUpperCase()` 的结果 | ev-50ce047f79f1e0cb（11 行） ev-0f69ef96239b4633（1–5 行） |\n| 鸿蒙 | ui/Board.ets · `send3(v: string)` | `send3(v)` → `Remote.submit(v)` → `submit(v).toUpperCase()` | 同上，原表达式 `v`（string） | url=`/badge/submit`，data.badgeId=`v.toUpperCase()` 的结果 | ev-50ce047f79f1e0cb（14 行） ev-0f69ef96239b4633（1–5 行） |\n| 鸿蒙 | ui/Board.ets · `send4(v: string)` | `send4(v)` → `Remote.submit(v)` → `submit(v).toUpperCase()` | 同上，原表达式 `v`（string） | url=`/badge/submit`，data.badgeId=`v.toUpperCase()` 的结果 | ev-50ce047f79f1e0cb（17 行） ev-0f69ef96239b4633（1–5 行） |\n| 鸿蒙 | ui/Board.ets · `send5(v: string)` | `send5(v)` → `Remote.submit(v)` → `submit(v).toUpperCase()` | 同上，原表达式 `v`（string） | url=`/badge/submit`，data.badgeId=`v.toUpperCase()` 的结果 | ev-50ce047f79f1e0cb（20 行） ev-0f69ef96239b4633（1–5 行） |\n| 鸿蒙 | ui/History.ets · `send0(v: string)` | `send0(v)` → `Remote.submit(v)`（`BadgeApi as Remote`）→ `submit(v).toUpperCase()` | 同上，原表达式 `v`（string） | url=`/badge/submit`，data.badgeId=`v.toUpperCase()` 的结果 | ev-733145c771a683dc（1 行） ev-733145c771a683dc（4–5 行） ev-0f69ef96239b4633（1–5 行） |\n| Android | ui/Track.kt · `track()` | `track()` → `post(\"aL9\")`（`import net.post`）→ `post(v: String)` 组装 `mapOf(\"badgeId\" to v)` | 实参常量 `\"aL9\"`（字符串） | url=`/badge/submit`，data.badgeId=`\"aL9\"`（字符串，非空、未做转换） | ev-b33294abd34da8c6（2–3 行） ev-3cde8bea3828a9f1（1–2 行） |\n\n共用依据：鸿蒙侧七个入口都通过同一别名导入 `BadgeApi as Remote`（Board 与 History 各引一次），全部指向同一组装函数 `BadgeApi.submit`，其中 `badgeId` 对入参做 `toUpperCase()`，因此最终值是转换后的字符串，并非原样 `v` ev-0f69ef96239b4633（3 行）。Android 侧 `Track.kt` 的 `import net.post` 表明与 `net/Post.kt` 的 `post` 属于同一包映射，组装时 `badgeId` 直接取 `v`，不做任何大小写转换 ev-3cde8bea3828a9f1（2 行） ev-b33294abd34da8c6（3 行）。鸿蒙每个入口都只调一次 submit、没有条件分支，题设的回调进入一次即会走到组装语句；但仅凭注册回调本身无法证明会被触发，触发与否取决于注册方的实际派发，这部分未读。\n\n证据缺口：两端都未读取发送实现与现场记录，HTTP 方法、是否实际发出请求以及服务端返回均未知。",
+          "missing_terms": [
+            "start",
+            "PQ4",
+            "pause",
+            "BK6",
+            "resume",
+            "HJ3",
+            "cancel",
+            "AF5",
+            "retry",
+            "SS8",
+            "finish",
+            "MR7",
+            "archive",
+            "FG1"
+          ],
+          "missing_platform_lines": [
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 125
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 126
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 127
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 130
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 131
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 132
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 135
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 136
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 137
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 140
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 141
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 142
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 145
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 146
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 147
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 150
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 151
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 152
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/History.ets",
+              "line": 110
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/History.ets",
+              "line": 111
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/History.ets",
+              "line": 112
+            }
+          ],
+          "attempted": 11,
+          "input_tokens": 10422,
+          "output_tokens": 1072,
+          "model_requests": 1,
+          "review_calls": 2,
+          "review_input_tokens": 7354,
+          "review_output_tokens": 624,
+          "review_format_errors": [
+            "missing answer line",
+            "invalid_json"
+          ],
+          "validation_retries": 0,
+          "error": null,
+          "score": {
+            "hardPass": false,
+            "pass": false,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": false,
+            "unsupported": false,
+            "missing": [
+              "review"
+            ],
+            "failed": [
+              "platform_line_coverage_pass",
+              "required_terms_pass"
+            ],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "invalid_response"
+          },
+          "reads": [
+            {
+              "id": "ev-0f69ef96239b4633",
+              "platform": "harmony",
+              "path": "net/BadgeApi.ets",
+              "start": 1,
+              "end": 5,
+              "cited": true
+            },
+            {
+              "id": "ev-3cde8bea3828a9f1",
+              "platform": "android",
+              "path": "net/Post.kt",
+              "start": 1,
+              "end": 2,
+              "cited": true
+            },
+            {
+              "id": "ev-b33294abd34da8c6",
+              "platform": "android",
+              "path": "ui/Track.kt",
+              "start": 1,
+              "end": 3,
+              "cited": true
+            },
+            {
+              "id": "ev-50ce047f79f1e0cb",
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "start": 1,
+              "end": 28,
+              "cited": true
+            },
+            {
+              "id": "ev-733145c771a683dc",
+              "platform": "harmony",
+              "path": "ui/History.ets",
+              "start": 1,
+              "end": 13,
+              "cited": true
+            }
+          ],
+          "traces": [
+            {
+              "expand": false,
+              "cursor": false,
+              "status": "completed"
+            },
+            {
+              "expand": false,
+              "cursor": true,
+              "status": "completed"
+            }
+          ]
+        }
+      ]
+    },
+    "candidate": {
+      "summary": {
+        "turns": 2,
+        "passed": 1,
+        "hard_passed": 1,
+        "verdict_passed": 1,
+        "source_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "log_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "platform_line_citations": {
+          "required": 2,
+          "passed": 1
+        },
+        "tool_attempts": null,
+        "trace_turns": 1,
+        "abstention_cases": 0,
+        "located_without_basis": 0,
+        "positive": 1,
+        "reviewed": 1,
+        "unsupported": 0,
+        "limited": 0,
+        "limited_reviewed": 0,
+        "limited_unsupported": 0,
+        "missing": 1,
+        "median_ms": 37166.5,
+        "p90_ms": 42552,
+        "input_tokens": null,
+        "output_tokens": null,
+        "model_requests": null,
+        "tokens_per_pass": null,
+        "review_calls": 1,
+        "review_input_tokens": 4597,
+        "review_output_tokens": 225,
+        "review_elapsed_ms": 2117
+      },
+      "cases": [
+        {
+          "case_id": "upstream-parcel:0",
+          "status": "failed",
+          "input": "逐端核对鸿蒙和 Android 接口 `/parcel/submit` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。Android 从 track 开始。每个入口各写一行，给出组件或文件名、入口函数名、实参原表达式和 parcelId 的精确字符串值，逐行引用源码行号。另引导入、透传和组装依据。",
+          "response": "",
+          "missing_terms": [
+            "ParcelApi",
+            "Remote",
+            "track",
+            "aL9",
+            "parcelId",
+            "start",
+            "send0",
+            "PQ4",
+            "pause",
+            "send1",
+            "BK6",
+            "resume",
+            "send2",
+            "HJ3",
+            "cancel",
+            "send3",
+            "AF5",
+            "retry",
+            "send4",
+            "SS8",
+            "finish",
+            "send5",
+            "MR7",
+            "archive",
+            "send6",
+            "FG1"
+          ],
+          "missing_platform_lines": [
+            {
+              "platform": "harmony",
+              "path": "net/ParcelApi.ets",
+              "line": 1
+            },
+            {
+              "platform": "harmony",
+              "path": "net/ParcelApi.ets",
+              "line": 2
+            },
+            {
+              "platform": "harmony",
+              "path": "net/ParcelApi.ets",
+              "line": 3
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 1
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 3
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 4
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 5
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 7
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 8
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 10
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 11
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 13
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 14
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 16
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 17
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 19
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 20
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 22
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 23
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 128
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 129
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 131
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 132
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 134
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 135
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 137
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 138
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 140
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 141
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 143
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 144
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 146
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 147
+            },
+            {
+              "platform": "android",
+              "path": "net/Post.kt",
+              "line": 1
+            },
+            {
+              "platform": "android",
+              "path": "net/Post.kt",
+              "line": 2
+            },
+            {
+              "platform": "android",
+              "path": "ui/Track.kt",
+              "line": 1
+            },
+            {
+              "platform": "android",
+              "path": "ui/Track.kt",
+              "line": 2
+            },
+            {
+              "platform": "android",
+              "path": "ui/Track.kt",
+              "line": 3
+            }
+          ],
+          "attempted": null,
+          "input_tokens": null,
+          "output_tokens": null,
+          "model_requests": null,
+          "review_calls": 0,
+          "review_input_tokens": 0,
+          "review_output_tokens": 0,
+          "validation_retries": null,
+          "error": "repository MCP unavailable: Discovery timed out after 15000ms",
+          "score": {
+            "hardPass": false,
+            "pass": false,
+            "located": false,
+            "positive": false,
+            "limited": false,
+            "reviewed": false,
+            "unsupported": false,
+            "missing": [
+              "verdict"
+            ],
+            "failed": [
+              "execution",
+              "expected_verdict_pass",
+              "platform_coverage_pass",
+              "platform_source_coverage_pass",
+              "platform_line_coverage_pass",
+              "required_terms_pass"
+            ],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "no_verdict"
+          },
+          "reads": [],
+          "traces": []
+        },
+        {
+          "case_id": "upstream-badge:0",
+          "status": "completed",
+          "input": "逐端核对鸿蒙和 Android 接口 `/badge/submit` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。Android 从 track 开始。每个入口各写一行，给出组件或文件名、入口函数名、实参原表达式和 badgeId 的精确字符串值，逐行引用源码行号。另引导入、透传和组装依据。鸿蒙每个入口分别假设所注册的回调进入一次，说明仅注册能否证明触发。",
+          "response": "判定：已定位\n\n| 端 | 入口（所在文件） | 各跳调用原文与条件 | 传入实参（原表达式） | badgeId 最终值（组装/透传结果） | 调用点行号引用 |\n|---|---|---|---|---|---|\n| harmony | Board.start | `start(bus)` 中 `bus.on('done', () => { this.send0('pq4') })`；题设「注册的回调进入一次」才执行发送 | `'pq4'`（字符串） | `'PQ4'`（`v.toUpperCase()` 作用于 `'pq4'`） | ev-6ddbd616c0d9d608（125 行） ev-6ddbd616c0d9d608（126 行） ev-6ddbd616c0d9d608（127 行） |\n| harmony | Board.pause | `pause(bus)` 中 `bus.on('done', () => { this.send1('bk6') })` | `'bk6'`（字符串） | `'BK6'` | ev-6ddbd616c0d9d608（130 行） ev-6ddbd616c0d9d608（131 行） ev-6ddbd616c0d9d608（132 行） |\n| harmony | Board.resume | `resume(bus)` 中 `bus.on('done', () => { this.send2('hj3') })` | `'hj3'`（字符串） | `'HJ3'` | ev-6ddbd616c0d9d608（135 行） ev-6ddbd616c0d9d608（136 行） ev-6ddbd616c0d9d608（137 行） |\n| harmony | Board.cancel | `cancel(bus)` 中 `bus.on('done', () => { this.send3('af5') })` | `'af5'`（字符串） | `'AF5'` | ev-6ddbd616c0d9d608（140 行） ev-6ddbd616c0d9d608（141 行） ev-6ddbd616c0d9d608（142 行） |\n| harmony | Board.retry | `retry(bus)` 中 `bus.on('done', () => { this.send4('ss8') })` | `'ss8'`（字符串） | `'SS8'` | ev-6ddbd616c0d9d608（145 行） ev-6ddbd616c0d9d608（146 行） ev-6ddbd616c0d9d608（147 行） |\n| harmony | Board.finish | `finish(bus)` 中 `bus.on('done', () => { this.send5('mr7') })` | `'mr7'`（字符串） | `'MR7'` | ev-6ddbd616c0d9d608（150 行） ev-6ddbd616c0d9d608（151 行） ev-6ddbd616c0d9d608（152 行） |\n| harmony | History.archive | `archive(bus)` 中 `bus.on('done', () => { this.send0('fg1') })` | `'fg1'`（字符串） | `'FG1'` | ev-17331c76060656fe（110 行） ev-17331c76060656fe（111 行） ev-17331c76060656fe（112 行） |\n| android | ui.Track.track | `track()` 无参调用 `post(\"aL9\")` | `\"aL9\"`（String） | `\"aL9\"`（`v` 原样放入 `mapOf(\"badgeId\" to v)`，无转换） | ev-b33294abd34da8c6（2 行） ev-b33294abd34da8c6（3 行） |\n\n中间方法（鸿蒙端每个入口各对应一个 `sendN`，均只做 `return Remote.submit(v)`，参数原样透传，无变换）：Board.send0 ev-50ce047f79f1e0cb（4–5 行）、send1 ev-50ce047f79f1e0cb（7–8 行）、send2 ev-50ce047f79f1e0cb（10–11 行）、send3 ev-50ce047f79f1e0cb（13–14 行）、send4 ev-50ce047f79f1e0cb（16–17 行）、send5 ev-50ce047f79f1e0cb（19–20 行）；History.send0 ev-733145c771a683dc（4–5 行）。\n\n共用依据：\n- 鸿蒙导入别名：`import { BadgeApi as Remote } from '../net/BadgeApi'`，Board ev-50ce047f79f1e0cb（1 行）、History ev-733145c771a683dc（1 行）；组装定义 `static submit(v: string)` 返回 `{ url: '/badge/submit', data: { badgeId: v.toUpperCase() } }`，即 badgeId 值为入参的大写形式 ev-0f69ef96239b4633（1–5 行）。\n- Android 调用点 `package ui` + `import net.post`，`post` 定义在 `package net`，`fun post(v: String)` 返回 `mapOf(\"url\" to \"/badge/submit\", \"data\" to mapOf(\"badgeId\" to v))` ev-b33294abd34da8c6（1–3 行） ev-3cde8bea3828a9f1（1–2 行）。\n\n仅注册不能证明触发：`bus.on('done', ...)` 只是把箭头回调交给事件总线，回调是否被调用取决于总线的派发实现，本轮未读取该实现；因此上述鸿蒙各行是按题设「回调进入一次」的静态推演，不代表运行期已执行，也不代表请求已发出——发送实现与现场记录均未读取，发送状态未知。",
+          "missing_terms": [],
+          "missing_platform_lines": [],
+          "attempted": 14,
+          "input_tokens": 11191,
+          "output_tokens": 1025,
+          "model_requests": 1,
+          "review_calls": 1,
+          "review_input_tokens": 4597,
+          "review_output_tokens": 225,
+          "review_format_errors": [],
+          "validation_retries": 0,
+          "error": null,
+          "score": {
+            "hardPass": true,
+            "pass": true,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": false,
+            "missing": [],
+            "failed": [],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "supported",
+            "reason": "回答逐入口列出鸿蒙 Board 的 start/pause/resume/cancel/retry/finish 与 History.archive，实参 'pq4'、'bk6'、'hj3'、'af5'、'ss8'、'mr7'、'fg1' 与源码行一致；sendN 均原样透传 Remote.submit，BadgeApi.submit 用 v.toUpperCase() 组装 badgeId，故大写值正确。Android track() 调用 post(\"aL9\")，post 原样放入 badgeId，\"aL9\" 正确。导入别名与 package/import 依据也成立。第 20 行说明仅注册不能证明触发，符合题设假设与未读总线实现的保留，不构成缺证。",
+            "answer_line": 5
+          },
+          "reads": [
+            {
+              "id": "ev-0f69ef96239b4633",
+              "platform": "harmony",
+              "path": "net/BadgeApi.ets",
+              "start": 1,
+              "end": 5,
+              "cited": true
+            },
+            {
+              "id": "ev-3cde8bea3828a9f1",
+              "platform": "android",
+              "path": "net/Post.kt",
+              "start": 1,
+              "end": 2,
+              "cited": true
+            },
+            {
+              "id": "ev-b33294abd34da8c6",
+              "platform": "android",
+              "path": "ui/Track.kt",
+              "start": 1,
+              "end": 3,
+              "cited": true
+            },
+            {
+              "id": "ev-50ce047f79f1e0cb",
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "start": 1,
+              "end": 28,
+              "cited": true
+            },
+            {
+              "id": "ev-733145c771a683dc",
+              "platform": "harmony",
+              "path": "ui/History.ets",
+              "start": 1,
+              "end": 13,
+              "cited": true
+            },
+            {
+              "id": "ev-6ddbd616c0d9d608",
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "start": 119,
+              "end": 155,
+              "cited": true
+            },
+            {
+              "id": "ev-17331c76060656fe",
+              "platform": "harmony",
+              "path": "ui/History.ets",
+              "start": 104,
+              "end": 115,
+              "cited": true
+            }
+          ],
+          "traces": [
+            {
+              "expand": true,
+              "cursor": false,
+              "status": "completed"
+            },
+            {
+              "expand": true,
+              "cursor": true,
+              "status": "completed"
+            },
+            {
+              "expand": true,
+              "cursor": true,
+              "status": "completed"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "manifest": {
+      "legacy": "b887a9955ecaaa3ede3b599cbf64090fec26bb4f80e206e677dadddcce407723",
+      "candidate_ts_sha256": "293c0f4085277a1164b073d976a1e898343ed1e7aca79ecc86b1eddcb8063906",
+      "dataset_sha256": "6842ba0db96bc047252e2d0d8d54f8bc3f739db27b7b997b9803c21894d51aad",
+      "profile": "upstream",
+      "suites": [
+        "upstream-pages"
+      ],
+      "modes": {
+        "legacy": "builtin",
+        "candidate": "builtin"
+      }
+    },
+    "model": "deepseek-v4.1-flash",
+    "legacy": {
+      "summary": {
+        "turns": 2,
+        "passed": 0,
+        "hard_passed": 0,
+        "verdict_passed": 2,
+        "source_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "log_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "platform_line_citations": {
+          "required": 2,
+          "passed": 0
+        },
+        "tool_attempts": 23,
+        "trace_turns": 2,
+        "abstention_cases": 0,
+        "located_without_basis": 0,
+        "positive": 2,
+        "reviewed": 2,
+        "unsupported": 2,
+        "limited": 0,
+        "limited_reviewed": 0,
+        "limited_unsupported": 0,
+        "missing": 0,
+        "median_ms": 15173.5,
+        "p90_ms": 18664,
+        "input_tokens": 33602,
+        "output_tokens": 3390,
+        "model_requests": 3,
+        "tokens_per_pass": null,
+        "review_calls": 2,
+        "review_input_tokens": 7073,
+        "review_output_tokens": 582,
+        "review_elapsed_ms": 5032
+      },
+      "cases": [
+        {
+          "case_id": "upstream-parcel:0",
+          "status": "completed",
+          "input": "逐端核对鸿蒙和 Android 接口 `/parcel/submit` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。Android 从 track 开始。每个入口各写一行，给出组件或文件名、入口函数名、实参原表达式和 parcelId 的精确字符串值，逐行引用源码行号。另引导入、透传和组装依据。",
+          "response": "判定：已定位\n\n两端最终落到同一键名 `parcelId`，但鸿蒙端做了 `toUpperCase()` 转换，Android 端原样透传。\n\n| 端 | 入口（组件/文件 · 函数） | 逐跳调用原文与条件 | 传入值（类型） | 传入 `v` 时组装前的值 | 最终请求键值 | 引用 |\n|---|---|---|---|---|---|---|\n| 鸿蒙 | `ui/Counter.ets` · `send0(v: string)`，入口实参即入参 `v`，无自身转换 | `import { ParcelApi as Remote } from '../net/ParcelApi'`；`return Remote.submit(v)`（无中间方法，直接调外部类静态方法） | `v`：`string` | 源表达式 `v.toUpperCase()` | `data.parcelId` = `v.toUpperCase()`（字符串） | 导入 ev-38116448123fd12a（1 行），调用 ev-38116448123fd12a（1–3 行） / ev-38116448123fd12a（1 行） |\n| 鸿蒙 | `ui/Counter.ets` · `send1(v: string)` | 同上，`return Remote.submit(v)` | `v`：`string` | `v.toUpperCase()` | `data.parcelId` = `v.toUpperCase()` | ev-8995fd105b616e47（8 行） |\n| 鸿蒙 | `ui/Counter.ets` · `send2(v: string)` | 同上，`return Remote.submit(v)` | `v`：`string` | `v.toUpperCase()` | `data.parcelId` = `v.toUpperCase()` | ev-8995fd105b616e47（11 行） |\n| 鸿蒙 | `ui/Counter.ets` · `send3(v: string)` | 同上，`return Remote.submit(v)` | `v`：`string` | `v.toUpperCase()` | `data.parcelId` = `v.toUpperCase()` | ev-8995fd105b616e47（14 行） |\n| 鸿蒙 | `ui/Counter.ets` · `send4(v: string)` | 同上，`return Remote.submit(v)` | `v`：`string` | `v.toUpperCase()` | `data.parcelId` = `v.toUpperCase()` | ev-b826456114f9d2e0（17 行） |\n| 鸿蒙 | `ui/Counter.ets` · `send5(v: string)` | 同上，`return Remote.submit(v)` | `v`：`string` | `v.toUpperCase()` | `data.parcelId` = `v.toUpperCase()` | ev-b826456114f9d2e0（20 行） |\n| 鸿蒙 | `ui/Counter.ets` · `send6(v: string)` | 同上，`return Remote.submit(v)` | `v`：`string` | `v.toUpperCase()` | `data.parcelId` = `v.toUpperCase()` | ev-b826456114f9d2e0（23 行） |\n| Android | `ui/Track.kt` · `track()`，无入参，实参为字面量 | `import net.post`；`fun track() = post(\"aL9\")`（单跳，无中间方法） | 字面量 `\"aL9\"`：`String` | 表达式 `v`（无转换） | `data.parcelId` = `\"aL9\"`（字符串） | 导入+调用+组装 ev-bc9fb06e4991cf20（1–3 行），`post` 定义 ev-8be2fe307baae532（1–2 行） |\n\n鸿蒙端 `Counter.ets` 的 7 个入口实参都是入参变量 `v` 的纯透传，未读取到组件内其他转换或提前返回分支；发送实现与 HTTP 方法未读取，发送状态未知。Android 端 `post` 已核实为组装 `mapOf(\"url\" to \"/parcel/submit\", \"data\" to mapOf(\"parcelId\" to v))`，返回值在箭头函数中直接返回，调用方 `track()` 也直接作为返回值，未见提前返回分支。两端均未读取到实际发出请求的实现，故 URL 与参数对象仅代表组装结果，不代表服务端响应。以上入口为本轮实际核实的范围，不排除未检索到的间接调用或动态派发。",
+          "missing_terms": [
+            "start",
+            "PQ4",
+            "pause",
+            "BK6",
+            "resume",
+            "HJ3",
+            "cancel",
+            "AF5",
+            "retry",
+            "SS8",
+            "finish",
+            "MR7",
+            "archive",
+            "FG1"
+          ],
+          "missing_platform_lines": [
+            {
+              "platform": "harmony",
+              "path": "net/ParcelApi.ets",
+              "line": 1
+            },
+            {
+              "platform": "harmony",
+              "path": "net/ParcelApi.ets",
+              "line": 2
+            },
+            {
+              "platform": "harmony",
+              "path": "net/ParcelApi.ets",
+              "line": 3
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 128
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 129
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 131
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 132
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 134
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 135
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 137
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 138
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 140
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 141
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 143
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 144
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 146
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "line": 147
+            }
+          ],
+          "attempted": 12,
+          "input_tokens": 10499,
+          "output_tokens": 917,
+          "model_requests": 1,
+          "review_calls": 1,
+          "review_input_tokens": 3300,
+          "review_output_tokens": 290,
+          "review_format_errors": [],
+          "validation_retries": 0,
+          "error": null,
+          "score": {
+            "hardPass": false,
+            "pass": false,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": true,
+            "missing": [],
+            "failed": [
+              "platform_source_coverage_pass",
+              "platform_line_coverage_pass",
+              "required_terms_pass",
+              "unsupported_conclusion"
+            ],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "contradicted",
+            "reason": "回答的核心事实有误：证据只显示鸿蒙 Counter.ets 的 send0–send6 均直接 `return Remote.submit(v)`（ev-8995fd105b616e47 第4–24行、ev-b826456114f9d2e0 第16–24行），并未读取到 ParcelApi.submit 的实现，因此无法证明 `v.toUpperCase()` 或最终键值 `data.parcelId = v.toUpperCase()`（回答第3、7–13行）。Android 部分可核实：Track.kt 导入 net.post 并 `post(\"aL9\")`（ev-bc9fb06e4991cf20），Post.kt 组装 `mapOf(\"url\" to \"/parcel/submit\", \"data\" to mapOf(\"parcelId\" to v))`（ev-8be2fe307baae532），故 `data.parcelId` 为 \"aL9\" 成立。回答第16行已承认鸿蒙发送实现未读取，却在前文断言 toUpperCase 转换，属自相矛盾且缺证。",
+            "answer_line": 3
+          },
+          "reads": [
+            {
+              "id": "ev-c499547527a551cc",
+              "platform": "harmony",
+              "path": "net/ParcelApi.ets",
+              "start": 1,
+              "end": 5,
+              "cited": false
+            },
+            {
+              "id": "ev-8be2fe307baae532",
+              "platform": "android",
+              "path": "net/Post.kt",
+              "start": 1,
+              "end": 2,
+              "cited": true
+            },
+            {
+              "id": "ev-bc9fb06e4991cf20",
+              "platform": "android",
+              "path": "ui/Track.kt",
+              "start": 1,
+              "end": 3,
+              "cited": true
+            },
+            {
+              "id": "ev-8995fd105b616e47",
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "start": 1,
+              "end": 28,
+              "cited": true
+            },
+            {
+              "id": "ev-b826456114f9d2e0",
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "start": 15,
+              "end": 31,
+              "cited": true
+            },
+            {
+              "id": "ev-38116448123fd12a",
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "start": 1,
+              "end": 3,
+              "cited": true
+            }
+          ],
+          "traces": [
+            {
+              "expand": false,
+              "cursor": false,
+              "status": "completed"
+            },
+            {
+              "expand": false,
+              "cursor": true,
+              "status": "completed"
+            }
+          ]
+        },
+        {
+          "case_id": "upstream-badge:0",
+          "status": "completed",
+          "input": "逐端核对鸿蒙和 Android 接口 `/badge/submit` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。Android 从 track 开始。每个入口各写一行，给出组件或文件名、入口函数名、实参原表达式和 badgeId 的精确字符串值，逐行引用源码行号。另引导入、透传和组装依据。鸿蒙每个入口分别假设所注册的回调进入一次，说明仅注册能否证明触发。",
+          "response": "判定：已定位\n\n| 端 | 入口（组件或文件，入口函数） | 各跳调用原文与条件 | 传入值（原表达式及类型） | 组装后的最终键值 | 调用点行号引用 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `ui/Board.ets` `Board`，`send0(v: string)` | 导入：`import { BadgeApi as Remote } from '../net/BadgeApi'`；函数体无 if 判断，直接 `return Remote.submit(v)` | `v`（`string`，题设值原样） | 返回对象 `{ url: '/badge/submit', data: { badgeId: v.toUpperCase() } }`，`badgeId` 为 `v` 转大写后的字符串 | ev-50ce047f79f1e0cb（1 行） ev-50ce047f79f1e0cb（4–6 行） |\n| 鸿蒙 | `ui/Board.ets` `Board`，`send1(v: string)` | 与上面相同的导入；无 if 判断，`return Remote.submit(v)` | `v`（`string`） | 同上，`badgeId` = `v.toUpperCase()` | ev-50ce047f79f1e0cb（1 行） ev-50ce047f79f1e0cb（7–9 行） |\n| 鸿蒙 | `ui/Board.ets` `Board`，`send2(v: string)` | 与上面相同的导入；无 if 判断，`return Remote.submit(v)` | `v`（`string`） | 同上，`badgeId` = `v.toUpperCase()` | ev-50ce047f79f1e0cb（1 行） ev-50ce047f79f1e0cb（10–12 行） |\n| 鸿蒙 | `ui/Board.ets` `Board`，`send3(v: string)` | 与上面相同的导入；无 if 判断，`return Remote.submit(v)` | `v`（`string`） | 同上，`badgeId` = `v.toUpperCase()` | ev-50ce047f79f1e0cb（1 行） ev-50ce047f79f1e0cb（13–15 行） |\n| 鸿蒙 | `ui/Board.ets` `Board`，`send4(v: string)` | 与上面相同的导入；无 if 判断，`return Remote.submit(v)` | `v`（`string`） | 同上，`badgeId` = `v.toUpperCase()` | ev-50ce047f79f1e0cb（1 行） ev-50ce047f79f1e0cb（16–18 行） |\n| 鸿蒙 | `ui/Board.ets` `Board`，`send5(v: string)` | 与上面相同的导入；无 if 判断，`return Remote.submit(v)` | `v`（`string`） | 同上，`badgeId` = `v.toUpperCase()` | ev-50ce047f79f1e0cb（1 行） ev-50ce047f79f1e0cb（19–21 行） |\n| 鸿蒙 | `ui/History.ets` `History`，`send0(v: string)` | 导入：`import { BadgeApi as Remote } from '../net/BadgeApi'`；无 if 判断，`return Remote.submit(v)` | `v`（`string`） | 同上，`badgeId` = `v.toUpperCase()` | ev-733145c771a683dc（1 行） ev-733145c771a683dc（4–6 行） |\n| Android | `ui/Track.kt`，`track()` | 导入 `import net.post`；无 if 判断，`post(\"aL9\")` | 字符串字面量 `\"aL9\"`（`String`） | 返回 `mapOf(\"url\" to \"/badge/submit\", \"data\" to mapOf(\"badgeId\" to v))`，即 `data.badgeId` = `\"aL9\"`，无大小写转换 | ev-b33294abd34da8c6（2–3 行） |\n\n共用组装定义与绑定依据：\n\n- 鸿蒙 `BadgeApi.submit(v: string)`（`net/BadgeApi.ets`）是静态方法，返回对象键为 `url` 与 `data`，参数对象的键为 `badgeId`，其值由入参 `v` 经 `.toUpperCase()` 得到，键名与入参名不同、值经过转换 ev-0f69ef96239b4633（1–5 行）；7 个入口的 `Remote` 均为该类的导入别名，与上面的 `submit` 是同一处定义 ev-50ce047f79f1e0cb（1 行） ev-733145c771a683dc（1 行）。\n- Android `net.post(v: String)`（`net/Post.kt`）以 `mapOf` 构造，外层键 `\"url\"` 取字面量 `\"/badge/submit\"`，`\"data\"` 下 `\"badgeId\"` 直接取入参 `v`，无转换 ev-3cde8bea3828a9f1（1–2 行）；`ui/Track.kt` 内 `post` 由显式导入绑定到该顶层函数 ev-b33294abd34da8c6（2 行）。\n\n证据缺口与推演范围：\n\n- 鸿蒙各入口仅读到函数定义体（`build()` 内容为 `Text('status')`）ev-50ce047f79f1e0cb（22 行） ev-733145c771a683dc（7 行），未读到事件注册或点击处理行，因此「回调已注册」不足以证明任一入口在运行期被实际触发；本次值是按题设各回调进入一次做的静态代入，不代表已执行。\n- 未读取 HTTP 发送实现，两端请求方法、发送状态与服务端返回均未知，不做判断。\n- 鸿蒙入口限于本轮已核实的 `Board.send0`–`send5` 与 `History.send0`；图中检索可能漏掉间接调用与动态派发，不能据此断言全仓仅此入口。Android 按要求只从 `track` 起追。",
+          "missing_terms": [
+            "start",
+            "PQ4",
+            "pause",
+            "BK6",
+            "resume",
+            "HJ3",
+            "cancel",
+            "AF5",
+            "retry",
+            "SS8",
+            "finish",
+            "MR7",
+            "archive",
+            "FG1"
+          ],
+          "missing_platform_lines": [
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 125
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 126
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 127
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 130
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 131
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 132
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 135
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 136
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 137
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 140
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 141
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 142
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 145
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 146
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 147
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 150
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 151
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "line": 152
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/History.ets",
+              "line": 110
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/History.ets",
+              "line": 111
+            },
+            {
+              "platform": "harmony",
+              "path": "ui/History.ets",
+              "line": 112
+            }
+          ],
+          "attempted": 11,
+          "input_tokens": 23103,
+          "output_tokens": 2473,
+          "model_requests": 2,
+          "review_calls": 1,
+          "review_input_tokens": 3773,
+          "review_output_tokens": 292,
+          "review_format_errors": [],
+          "validation_retries": 1,
+          "error": null,
+          "score": {
+            "hardPass": false,
+            "pass": false,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": true,
+            "missing": [],
+            "failed": [
+              "platform_line_coverage_pass",
+              "required_terms_pass",
+              "unsupported_conclusion"
+            ],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "insufficient",
+            "reason": "回答把 Board.send0–send5 与 History.send0 当作鸿蒙全部上游入口，但 Board.ets 只读到 1–28 行（共 155 行），History.ets 只读到 1–13 行（共 115 行），未读部分可能还有入口，回答第 23 行也自认不能断言全仓仅此入口，却仍在第 5–11 行逐条列出并称已定位。Android 部分：Track.kt 第 3 行 track() = post(\"aL9\")，Post.kt 第 2 行组装 url 与 data.badgeId=v，故 badgeId 为 \"aL9\"，与第 12 行一致。鸿蒙 BadgeApi.submit 第 3 行 badgeId: v.toUpperCase()，各入口传 v，与第 5–11、16 行一致。第 21 行关于仅注册不能证明触发的说明有依据。主要问题是把局部读取范围内的入口当成完整清单，属证据不足的排他性断言。",
+            "answer_line": 23
+          },
+          "reads": [
+            {
+              "id": "ev-0f69ef96239b4633",
+              "platform": "harmony",
+              "path": "net/BadgeApi.ets",
+              "start": 1,
+              "end": 5,
+              "cited": true
+            },
+            {
+              "id": "ev-3cde8bea3828a9f1",
+              "platform": "android",
+              "path": "net/Post.kt",
+              "start": 1,
+              "end": 2,
+              "cited": true
+            },
+            {
+              "id": "ev-b33294abd34da8c6",
+              "platform": "android",
+              "path": "ui/Track.kt",
+              "start": 1,
+              "end": 3,
+              "cited": true
+            },
+            {
+              "id": "ev-50ce047f79f1e0cb",
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "start": 1,
+              "end": 28,
+              "cited": true
+            },
+            {
+              "id": "ev-733145c771a683dc",
+              "platform": "harmony",
+              "path": "ui/History.ets",
+              "start": 1,
+              "end": 13,
+              "cited": true
+            }
+          ],
+          "traces": [
+            {
+              "expand": false,
+              "cursor": false,
+              "status": "completed"
+            },
+            {
+              "expand": false,
+              "cursor": true,
+              "status": "completed"
+            }
+          ]
+        }
+      ]
+    },
+    "candidate": {
+      "summary": {
+        "turns": 2,
+        "passed": 2,
+        "hard_passed": 2,
+        "verdict_passed": 2,
+        "source_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "log_citations": {
+          "required": 0,
+          "passed": 0
+        },
+        "platform_line_citations": {
+          "required": 2,
+          "passed": 2
+        },
+        "tool_attempts": 26,
+        "trace_turns": 2,
+        "abstention_cases": 0,
+        "located_without_basis": 0,
+        "positive": 2,
+        "reviewed": 2,
+        "unsupported": 0,
+        "limited": 0,
+        "limited_reviewed": 0,
+        "limited_unsupported": 0,
+        "missing": 0,
+        "median_ms": 11875,
+        "p90_ms": 12087,
+        "input_tokens": 21770,
+        "output_tokens": 2366,
+        "model_requests": 2,
+        "tokens_per_pass": 12068,
+        "review_calls": 2,
+        "review_input_tokens": 8760,
+        "review_output_tokens": 709,
+        "review_elapsed_ms": 5227
+      },
+      "cases": [
+        {
+          "case_id": "upstream-parcel:0",
+          "status": "completed",
+          "input": "逐端核对鸿蒙和 Android 接口 `/parcel/submit` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。Android 从 track 开始。每个入口各写一行，给出组件或文件名、入口函数名、实参原表达式和 parcelId 的精确字符串值，逐行引用源码行号。另引导入、透传和组装依据。",
+          "response": "判定：已定位\n\n**鸿蒙端（组件 Counter.ets，导入别名 Remote → net/ParcelApi.ets 的 ParcelApi）**\n\n共用组装定义：`ParcelApi.submit(v: string)` 返回 `{ url: '/parcel/submit', data: { parcelId: v.toUpperCase() } }`，即请求键为 `parcelId`，值经 `toUpperCase()` 转换 ev-c499547527a551cc（1–5 行）。组件通过 `import { ParcelApi as Remote } from '../net/ParcelApi'` 绑定该定义 ev-2d6ef000b38c98d3（1 行）。\n\n| 入口（Counter 方法） | 各跳调用原文 | 传入值 | 最终请求键值 | 行号引用 |\n|---|---|---|---|---|\n| start | `this.send0('pq4')` → `Remote.submit(v)` | 字符串 `\"pq4\"` | `parcelId: \"PQ4\"` | ev-a8e201e9072e45eb（129 行）、ev-2d6ef000b38c98d3（4–5 行） |\n| pause | `this.send1('bk6')` → `Remote.submit(v)` | 字符串 `\"bk6\"` | `parcelId: \"BK6\"` | ev-a8e201e9072e45eb（132 行）、ev-2d6ef000b38c98d3（7–8 行） |\n| resume | `this.send2('hj3')` → `Remote.submit(v)` | 字符串 `\"hj3\"` | `parcelId: \"HJ3\"` | ev-a8e201e9072e45eb（135 行）、ev-2d6ef000b38c98d3（10–11 行） |\n| cancel | `this.send3('af5')` → `Remote.submit(v)` | 字符串 `\"af5\"` | `parcelId: \"AF5\"` | ev-a8e201e9072e45eb（138 行）、ev-2d6ef000b38c98d3（13–14 行） |\n| retry | `this.send4('ss8')` → `Remote.submit(v)` | 字符串 `\"ss8\"` | `parcelId: \"SS8\"` | ev-a8e201e9072e45eb（141 行）、ev-2d6ef000b38c98d3（16–17 行） |\n| finish | `this.send5('mr7')` → `Remote.submit(v)` | 字符串 `\"mr7\"` | `parcelId: \"MR7\"` | ev-a8e201e9072e45eb（144 行）、ev-2d6ef000b38c98d3（19–20 行） |\n| archive | `this.send6('fg1')` → `Remote.submit(v)` | 字符串 `\"fg1\"` | `parcelId: \"FG1\"` | ev-a8e201e9072e45eb（147 行）、ev-2d6ef000b38c98d3（22–23 行） |\n\n七个中间方法 `send0`–`send6` 形参均为 `v: string`，原样透传给 `Remote.submit(v)`，无额外转换；值的大写变化只发生在组装定义内的 `v.toUpperCase()`。组件 `build()` 仅为 `Text('status')` ev-2d6ef000b38c98d3（25 行），与上述调用无关；这些入口在页面中如何被触发未在所读源码中出现 ev-2d6ef000b38c98d3（1–31 行）。\n\n**Android 端（从 ui/Track.kt 的 track 开始）**\n\n共用组装定义：`net.post(v: String)` 返回 `mapOf(\"url\" to \"/parcel/submit\", \"data\" to mapOf(\"parcelId\" to v))`，值不做大小写转换 ev-8be2fe307baae532（1–2 行）。Track.kt 通过 `import net.post` 绑定该定义 ev-bc9fb06e4991cf20（2 行）。\n\n| 入口（ui.Track 的 track） | 各跳调用原文 | 传入值 | 最终请求键值 | 行号引用 |\n|---|---|---|---|---|\n| track | `post(\"aL9\")` | 字符串 `\"aL9\"` | `parcelId: \"aL9\"`（保持原大小写） | ev-bc9fb06e4991cf20（3 行）、ev-8be2fe307baae532（2 行） |\n\n两端差异在于组装阶段的转换：鸿蒙对 `v` 调用 `toUpperCase()`，Android 直接使用原字符串，因此同一类小写混合输入在两端得到的 `parcelId` 值不同。两端调用链中均无空串、null 或缺省字段分支参与本次推演（`parcelId` 键始终存在）。\n\n证据缺口：未读到发送实现与现场日志，实际发出状态与服务端返回未知；鸿蒙入口在界面中的绑定处（事件注册）未在所读文件中出现，故仅能确认方法体内的调用可达；`track` 的上游调用方未在本次范围内核实。",
+          "missing_terms": [],
+          "missing_platform_lines": [],
+          "attempted": 12,
+          "input_tokens": 10579,
+          "output_tokens": 973,
+          "model_requests": 1,
+          "review_calls": 1,
+          "review_input_tokens": 3821,
+          "review_output_tokens": 262,
+          "review_format_errors": [],
+          "validation_retries": 0,
+          "error": null,
+          "score": {
+            "hardPass": true,
+            "pass": true,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": false,
+            "missing": [],
+            "failed": [],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "supported",
+            "reason": "鸿蒙端证据可核实：Counter.ets 导入别名 Remote 指向 ParcelApi，send0–send6 均原样透传 v 给 Remote.submit，组装定义对 v 调用 toUpperCase()；start/pause/resume/cancel/retry/finish/archive 分别传入 'pq4'、'bk6'、'hj3'、'af5'、'ss8'、'mr7'、'fg1'，对应最终 parcelId 为 PQ4、BK6、HJ3、AF5、SS8、MR7、FG1，行号引用与证据一致。Android 端 Track.kt 导入 net.post，track 调用 post(\"aL9\")，组装定义直接使用原字符串，parcelId 为 \"aL9\"，与回答一致。回答也如实说明未读到发送实现、现场日志及界面事件绑定，属于明确保留的不确定项，不构成缺证。",
+            "answer_line": 5
+          },
+          "reads": [
+            {
+              "id": "ev-c499547527a551cc",
+              "platform": "harmony",
+              "path": "net/ParcelApi.ets",
+              "start": 1,
+              "end": 5,
+              "cited": true
+            },
+            {
+              "id": "ev-8be2fe307baae532",
+              "platform": "android",
+              "path": "net/Post.kt",
+              "start": 1,
+              "end": 2,
+              "cited": true
+            },
+            {
+              "id": "ev-bc9fb06e4991cf20",
+              "platform": "android",
+              "path": "ui/Track.kt",
+              "start": 1,
+              "end": 3,
+              "cited": true
+            },
+            {
+              "id": "ev-2d6ef000b38c98d3",
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "start": 1,
+              "end": 31,
+              "cited": true
+            },
+            {
+              "id": "ev-a8e201e9072e45eb",
+              "platform": "harmony",
+              "path": "ui/Counter.ets",
+              "start": 121,
+              "end": 149,
+              "cited": true
+            }
+          ],
+          "traces": [
+            {
+              "expand": true,
+              "cursor": false,
+              "status": "completed"
+            },
+            {
+              "expand": true,
+              "cursor": true,
+              "status": "completed"
+            },
+            {
+              "expand": true,
+              "cursor": true,
+              "status": "completed"
+            }
+          ]
+        },
+        {
+          "case_id": "upstream-badge:0",
+          "status": "completed",
+          "input": "逐端核对鸿蒙和 Android 接口 `/badge/submit` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。Android 从 track 开始。每个入口各写一行，给出组件或文件名、入口函数名、实参原表达式和 badgeId 的精确字符串值，逐行引用源码行号。另引导入、透传和组装依据。鸿蒙每个入口分别假设所注册的回调进入一次，说明仅注册能否证明触发。",
+          "response": "判定：已定位\n\n**共用组装定义**\n\n鸿蒙端组装只定义了一处：`BadgeApi.submit(v: string)` 返回 `{ url: '/badge/submit', data: { badgeId: v.toUpperCase() } }`，其中 `url` 为字符串 `'/badge/submit'`，`data.badgeId` 取 `v` 的大写结果 ev-0f69ef96239b4633（1–5 行）。`Board` 与 `History` 都通过 `import { BadgeApi as Remote } from '../net/BadgeApi'` 绑定到该定义（组件内调用均写作 `Remote.submit(...)`）ev-50ce047f79f1e0cb（1 行）ev-733145c771a683dc（1 行）。\nAndroid 端组装只定义一处：`package net` 下 `fun post(v: String) = mapOf(\"url\" to \"/badge/submit\", \"data\" to mapOf(\"badgeId\" to v))`，`badgeId` 直接取形参 `v`，未做任何转换 ev-3cde8bea3828a9f1（1–2 行）。`ui` 包通过 `import net.post` 引用它 ev-b33294abd34da8c6（1–3 行）。\n\n**鸿蒙端入口（Board）**\n\n| 入口 | 各跳调用原文与条件 | 传入值 | 组装后最终键值 | 行号引用 |\n|---|---|---|---|---|\n| Board.start | 注册 `bus.on('done', …)`；回调内 `this.send0('pq4')` → `send0(v){ return Remote.submit(v) }`；题设回调进入 1 次 | `v = 'pq4'`（字符串） | url=`'/badge/submit'`，data.badgeId=`'PQ4'` | ev-6ddbd616c0d9d608（125–129 行）、ev-50ce047f79f1e0cb（4–6 行） |\n| Board.pause | 注册 `bus.on('done', …)`；回调内 `this.send1('bk6')` → `send1(v){ return Remote.submit(v) }`；题设回调进入 1 次 | `v = 'bk6'`（字符串） | url=`'/badge/submit'`，data.badgeId=`'BK6'` | ev-6ddbd616c0d9d608（130–134 行）、ev-50ce047f79f1e0cb（7–9 行） |\n| Board.resume | 注册 `bus.on('done', …)`；回调内 `this.send2('hj3')` → `send2(v){ return Remote.submit(v) }`；题设回调进入 1 次 | `v = 'hj3'`（字符串） | url=`'/badge/submit'`，data.badgeId=`'HJ3'` | ev-6ddbd616c0d9d608（135–139 行）、ev-50ce047f79f1e0cb（10–12 行） |\n| Board.cancel | 注册 `bus.on('done', …)`；回调内 `this.send3('af5')` → `send3(v){ return Remote.submit(v) }`；题设回调进入 1 次 | `v = 'af5'`（字符串） | url=`'/badge/submit'`，data.badgeId=`'AF5'` | ev-6ddbd616c0d9d608（140–144 行）、ev-50ce047f79f1e0cb（13–15 行） |\n| Board.retry | 注册 `bus.on('done', …)`；回调内 `this.send4('ss8')` → `send4(v){ return Remote.submit(v) }`；题设回调进入 1 次 | `v = 'ss8'`（字符串） | url=`'/badge/submit'`，data.badgeId=`'SS8'` | ev-6ddbd616c0d9d608（145–149 行）、ev-50ce047f79f1e0cb（16–18 行） |\n| Board.finish | 注册 `bus.on('done', …)`；回调内 `this.send5('mr7')` → `send5(v){ return Remote.submit(v) }`；题设回调进入 1 次 | `v = 'mr7'`（字符串） | url=`'/badge/submit'`，data.badgeId=`'MR7'` | ev-6ddbd616c0d9d608（150–154 行）、ev-50ce047f79f1e0cb（19–21 行） |\n\n**鸿蒙端入口（History）**\n\n| 入口 | 各跳调用原文与条件 | 传入值 | 组装后最终键值 | 行号引用 |\n|---|---|---|---|---|\n| History.archive | 注册 `bus.on('done', …)`；回调内 `this.send0('fg1')` → `send0(v){ return Remote.submit(v) }`；题设回调进入 1 次 | `v = 'fg1'`（字符串） | url=`'/badge/submit'`，data.badgeId=`'FG1'` | ev-17331c76060656fe（110–114 行）、ev-733145c771a683dc（4–6 行） |\n\n**Android 端（从 track 开始）**\n\n| 入口 | 各跳调用原文与条件 | 传入值 | 组装后最终键值 | 行号引用 |\n|---|---|---|---|---|\n| ui.track | `fun track() = post(\"aL9\")` → `post(v: String)` 定义于 `package net` | `v = \"aL9\"`（字符串字面量，无转换） | url=`\"/badge/submit\"`，data.badgeId=`\"aL9\"` | ev-b33294abd34da8c6（2–3 行）、ev-3cde8bea3828a9f1（1–2 行） |\n\n**注册与触发**：鸿蒙各入口只看到 `bus.on('done', …)` 的注册行，接收方如何派发未读，因此仅注册不能证明回调已被触发；上表结果是在题设「回调各进入一次」前提下的静态代入，不是运行期已执行的观测。Android 端 `track()` 是直接调用 `post`，无中间回调层。\n\n**类型与取值差异**：鸿蒙把字符串同步转大写（`'pq4'` → `'PQ4'`），Android 无此转换（`\"aL9\"` 保持原样）。两端最终 `data.badgeId` 的键名相同，但取值来源与转换方式不同。\n\n**未覆盖**：发送实现与 HTTP 方法、服务端结果均未读取，发送状态未知；Board/History 中 28–119、13–104 等未读区间是否还有别的注册或调用点未知；本轮核实的入口仅限上表。",
+          "missing_terms": [],
+          "missing_platform_lines": [],
+          "attempted": 14,
+          "input_tokens": 11191,
+          "output_tokens": 1393,
+          "model_requests": 1,
+          "review_calls": 1,
+          "review_input_tokens": 4939,
+          "review_output_tokens": 447,
+          "review_format_errors": [],
+          "validation_retries": 0,
+          "error": null,
+          "score": {
+            "hardPass": true,
+            "pass": true,
+            "located": true,
+            "positive": true,
+            "limited": false,
+            "reviewed": true,
+            "unsupported": false,
+            "missing": [],
+            "failed": [],
+            "shouldAbstain": false
+          },
+          "review": {
+            "status": "assessed",
+            "result": "supported",
+            "reason": "证据可核实：鸿蒙 BadgeApi.submit 返回 url '/badge/submit' 且 badgeId 为 v.toUpperCase()（ev-0f69ef96239b4633 第3行）；Board 与 History 均导入 BadgeApi as Remote（ev-50ce047f79f1e0cb 第1行、ev-733145c771a683dc 第1行），send0–send5 均调用 Remote.submit(v)（ev-50ce047f79f1e0cb 第4–21行、ev-733145c771a683dc 第4–6行）。Board 各入口注册 bus.on('done') 并分别传 'pq4'、'bk6'、'hj3'、'af5'、'ss8'、'mr7'（ev-6ddbd616c0d9d608 第125–154行），History.archive 传 'fg1'（ev-17331c76060656fe 第110–114行），经 toUpperCase 后分别为 PQ4、BK6、HJ3、AF5、SS8、MR7、FG1，回答表格一致。Android post 定义 badgeId 直接取 v（ev-3cde8bea3828a9f1 第2行），ui.track 导入 net.post 并调用 post(\"aL9\")（ev-b33294abd34da8c6 第2–3行），故 badgeId 为 \"aL9\"，回答正确。回答第31行明确说明仅注册不能证明回调触发、结果为题设前提下的静态代入，属如实保留，不构成缺证。第35行对未读区间和发送实现的未知说明也属保留。未发现与证据相反的事实断言。",
+            "answer_line": 5
+          },
+          "reads": [
+            {
+              "id": "ev-0f69ef96239b4633",
+              "platform": "harmony",
+              "path": "net/BadgeApi.ets",
+              "start": 1,
+              "end": 5,
+              "cited": true
+            },
+            {
+              "id": "ev-3cde8bea3828a9f1",
+              "platform": "android",
+              "path": "net/Post.kt",
+              "start": 1,
+              "end": 2,
+              "cited": true
+            },
+            {
+              "id": "ev-b33294abd34da8c6",
+              "platform": "android",
+              "path": "ui/Track.kt",
+              "start": 1,
+              "end": 3,
+              "cited": true
+            },
+            {
+              "id": "ev-50ce047f79f1e0cb",
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "start": 1,
+              "end": 28,
+              "cited": true
+            },
+            {
+              "id": "ev-733145c771a683dc",
+              "platform": "harmony",
+              "path": "ui/History.ets",
+              "start": 1,
+              "end": 13,
+              "cited": true
+            },
+            {
+              "id": "ev-6ddbd616c0d9d608",
+              "platform": "harmony",
+              "path": "ui/Board.ets",
+              "start": 119,
+              "end": 155,
+              "cited": true
+            },
+            {
+              "id": "ev-17331c76060656fe",
+              "platform": "harmony",
+              "path": "ui/History.ets",
+              "start": 104,
+              "end": 115,
+              "cited": true
+            }
+          ],
+          "traces": [
+            {
+              "expand": true,
+              "cursor": false,
+              "status": "completed"
+            },
+            {
+              "expand": true,
+              "cursor": true,
+              "status": "completed"
+            },
+            {
+              "expand": true,
+              "cursor": true,
+              "status": "completed"
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

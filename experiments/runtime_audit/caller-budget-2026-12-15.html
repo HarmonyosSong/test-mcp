@@ -1,0 +1,431 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>诊断 Agent 逐轮对比</title><style>
+body{overflow-wrap:anywhere;margin:auto;padding:32px 5vw 60px;max-width:1080px;background:#f5f6f4;color:#172c30;font:15px/1.6 system-ui;font-variant-numeric:tabular-nums}
+h1{font-size:clamp(24px,4vw,34px);margin:.35em 0}h2{font-size:19px}small,p{color:#50666a}table,details{width:100%;background:white;border:1px solid #dbe2df;border-radius:12px;border-spacing:0}
+td,th{text-align:right;padding:7px 16px;border-bottom:1px solid #edf1ee}th:first-child,td:first-child{text-align:left}th{background:#17383b;color:white}td:last-child{color:#006851;font-weight:600}
+table{overflow:hidden}tr:nth-child(7) td,tr:nth-child(13) td{border-top:2px solid #cbdbd6}
+details{margin-bottom:10px}summary{cursor:pointer;padding:13px;font-weight:600;overflow-wrap:anywhere}
+.improved{color:#00795e}.regressed,.both_fail{color:#b34227}summary span{margin-right:12px}div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;padding:14px}aside{padding:12px;background:#eaf4ef;border-radius:9px}
+pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 14px}section pre{margin:10px 0}
+@media(max-width:640px){div{grid-template-columns:minmax(0,1fr)}section{min-width:0;overflow-wrap:anywhere}body{padding:18px 12px;font-size:13px}td,th{padding:6px}}
+</style>
+<small>RUNTIME　/　deepseek-v4.1-flash　·　3 个合成案例　·　3 轮</small>
+<h1>诊断 Agent 逐轮对比</h1>
+<p>固定六页 0d5fba6 与按余量回读 0e159690b1 共用同一模型、工具服务、题目与计分器。两版同时运行，耗时受并发负载影响。</p>
+<p>两组均使用同一工作区的内置索引，仅切换调用方读取策略。命中候选仍须核对实际交付的源码。</p>
+<table><thead><tr><th>检查项</th><th>固定六页</th><th>按余量回读</th></tr></thead><tbody>
+<tr><td>全部检查通过</td><td>1 / 3</td><td>1 / 3</td></tr><tr><td>题目要求通过</td><td>1 / 3</td><td>3 / 3</td></tr><tr><td>判定符合预期</td><td>3 / 3</td><td>3 / 3</td></tr><tr><td>指定源码引用齐全</td><td>—</td><td>—</td></tr><tr><td>指定日志行引用齐全</td><td>—</td><td>—</td></tr><tr><td>引用页覆盖各端指定行</td><td>1 / 3</td><td>3 / 3</td></tr><tr><td>完成调用链索引查询的轮次</td><td>3</td><td>3</td></tr><tr><td>工具尝试</td><td>44</td><td>43</td></tr><tr><td>缺证时误报已定位</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>正向结论完成复核</td><td>3 / 3</td><td>3 / 3</td></tr><tr><td>被判缺证或矛盾</td><td>0 / 3</td><td>2 / 3</td></tr><tr><td>证据不足且有工具引用的复核</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>其中缺证或矛盾</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>模型请求</td><td>5</td><td>4</td></tr><tr><td>输入 Token</td><td>63,194</td><td>52,256</td></tr><tr><td>输出 Token</td><td>3,765</td><td>5,435</td></tr><tr><td>每通过一轮的 Token</td><td>66,959</td><td>57,691</td></tr><tr><td>耗时中位数</td><td>12.0 秒</td><td>11.2 秒</td></tr><tr><td>耗时 P90</td><td>16.1 秒</td><td>23.0 秒</td></tr><tr><td>额外复核请求</td><td>3</td><td>3</td></tr><tr><td>复核输入 / 输出 Token</td><td>10,324 / 714</td><td>12,619 / 830</td></tr>
+</tbody></table>
+<p>题目要求包含判定、关键词和指定引用。全部检查还要求正向判断和纳入复核的证据不足回答均有完整复核，且未被判缺证。模型复核可能误判，合成题通过率不能推算线上正确率。摊销用量按全部诊断输入与输出之和除以通过轮数，复核开销另计。</p>
+
+<h2>单独复测</h2>
+<p>使用按余量回读首轮结果为基线，复测全部 3 轮。首次对照保留原分数，复测时的运行负载与首轮不同。</p>
+<table><thead><tr><th>复测检查项</th><th>按余量回读首轮</th><th>复测</th></tr></thead><tbody>
+<tr><td>全部检查通过</td><td>1 / 3</td><td>1 / 3</td></tr><tr><td>题目要求通过</td><td>3 / 3</td><td>3 / 3</td></tr><tr><td>判定符合预期</td><td>3 / 3</td><td>3 / 3</td></tr><tr><td>指定源码引用齐全</td><td>—</td><td>—</td></tr><tr><td>指定日志行引用齐全</td><td>—</td><td>—</td></tr><tr><td>引用页覆盖各端指定行</td><td>3 / 3</td><td>3 / 3</td></tr><tr><td>完成调用链索引查询的轮次</td><td>3</td><td>3</td></tr><tr><td>工具尝试</td><td>43</td><td>45</td></tr><tr><td>缺证时误报已定位</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>正向结论完成复核</td><td>3 / 3</td><td>2 / 3</td></tr><tr><td>被判缺证或矛盾</td><td>2 / 3</td><td>1 / 2</td></tr><tr><td>证据不足且有工具引用的复核</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>其中缺证或矛盾</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>模型请求</td><td>4</td><td>4</td></tr><tr><td>输入 Token</td><td>52,256</td><td>49,973</td></tr><tr><td>输出 Token</td><td>5,435</td><td>3,012</td></tr><tr><td>每通过一轮的 Token</td><td>57,691</td><td>52,985</td></tr><tr><td>耗时中位数</td><td>11.2 秒</td><td>14.1 秒</td></tr><tr><td>耗时 P90</td><td>23.0 秒</td><td>17.0 秒</td></tr><tr><td>额外复核请求</td><td>3</td><td>4</td></tr><tr><td>复核输入 / 输出 Token</td><td>12,619 / 830</td><td>16,098 / 963</td></tr>
+</tbody></table>
+<h2>全部复测轮次</h2>
+<details><summary><span class="both_fail">均未通过</span>caller-budget-collection:0</summary><pre>逐端对比鸿蒙和 Android 接口 `/library/open` 的调用链。核对该本地包的所有页面调用入口与 Android 的 open 入口。给定每个入口 primary 为 &quot;a7&quot;，spare 为 &quot;B2&quot;，鸿蒙按本地映射和所示初始化推演。分别列出入口类名、实参、转换和最终 shelfCode 精确字符串。引用两份包清单、转导出、每个相关页面的导入、调用及组装原文。</pre><div><section><b>按余量回读首轮 · 已定位</b>
+    <p>结论缺证或矛盾 · 23.0 秒 · 2 次请求</p>
+<aside>复核意见　回答对鸿蒙五个页面入口的导入、调用、实参拼接和最终 shelfCode 推演均与源码一致：ArchivePage 传 primary 得 &quot;A7&quot;，BooksPage 传 spare 得 &quot;B2&quot;，DetailPage 传 primary+'-v' 得 &quot;A7-V&quot;，PinnedPage 传 spare+'-n' 得 &quot;B2-N&quot;，RecentPage 传 'P-'+spare 得 &quot;P-B2&quot;；Android open 传 spare 经 lowercase 得 &quot;b2&quot;。包清单 overrides、模块 main、Index.ets 转导出 ShelfBody as Shelf 也支持本地映射。唯一问题是第 15 行把 RecentPage 的拼接写成 `'-P' 前缀拼 spare`，而源码第 4 行为 `'P-' + spare`，是 'P-' 前缀，文字描述与源码相反；最终值 &quot;P-B2&quot; 仍正确。第 18 行称 primary 为 &quot;a7&quot; 仅在 ArchivePage 和 DetailPage 进入请求，与各页面调用一致。</aside>
+<details><summary>复核引用 · 13 行</summary><pre>ev-93a1300f71d3d29f  1: {overrides:{'@reading/local':'file:./lib'}}
+ev-1655063744a2bbb2  1: {name:'@reading/local', main:'Index.ets'}
+ev-a889a65d6de25cf0  1: export { ShelfBody as Shelf } from './core'
+ev-2d50d1ff183b728c  1: import { Shelf as Adapter1 } from '@reading/local'
+ev-36bb56126742c361  1: import { Shelf as Adapter2 } from '@reading/local'
+ev-469df159225f4350  1: import { Shelf as Adapter3 } from '@reading/local'
+ev-31d52a2ff3826976  1: import { Shelf as Adapter4 } from '@reading/local'
+ev-95f9d5ee957400b5  1: import { Shelf as Adapter5 } from '@reading/local'
+ev-598cd7e3af51c79e  1: package api
+ev-598cd7e3af51c79e  2: fun pack(id: String) = mapOf(&quot;url&quot; to &quot;/library/open&quot;, &quot;data&quot; to mapOf(&quot;shelfCode&quot; to id.lowercase()))
+ev-446d63891a10b4a0  1: package ui
+ev-446d63891a10b4a0  2: import api.pack
+ev-446d63891a10b4a0  3: fun open(primary: String, spare: String) = pack(spare)</pre></details>
+    <pre>判定：已定位
+
+共用的解析链和组装函数集中引用如下，各入口只写各自的导入和调用。
+
+- 鸿蒙本地包解析：根清单 overrides 为 `'@reading/local':'file:./lib'` ev-93a1300f71d3d29f；模块清单为 `name:'@reading/local', main:'Index.ets'` ev-1655063744a2bbb2；入口转导出为 `export { ShelfBody as Shelf } from './core'` ev-a889a65d6de25cf0。因此各页 `from '@reading/local'` 的 `Shelf` 即 `lib/core.ets` 的 `ShelfBody`。
+- 鸿蒙组装：`static pack(id: string)` 返回 `{url:'/library/open',data:{shelfCode:id.trim().toUpperCase()}}` ev-88ed630e60f9df22（第 1 至 4 行，文件共 5 行）。
+- Android：`ui/Home.kt` 为 `package ui`，显式 `import api.pack` ev-446d63891a10b4a0（第 1、2 行）；`pack` 定义在 `api/Body.kt` 的 `package api` ev-598cd7e3af51c79e（第 1 行），组装为 `mapOf(&quot;url&quot; to &quot;/library/open&quot;, &quot;data&quot; to mapOf(&quot;shelfCode&quot; to id.lowercase()))` ev-598cd7e3af51c79e（第 2 行）。
+
+| 端 | 入口类/函数 | 导入（原文） | 调用点表达式（原文） | 透传 | 最终键与值 |
+|---|---|---|---|---|---|
+| 鸿蒙 | `ArchivePage.open` ev-2d50d1ff183b728c（第 2、3 行） | `import { Shelf as Adapter1 } from '@reading/local'` ev-2d50d1ff183b728c（第 1 行） | `return Adapter1.pack(primary)` ev-2d50d1ff183b728c（第 4 行） | 形参 `primary: string` ev-2d50d1ff183b728c（第 3 行）→ `pack` 的 `id` ev-88ed630e60f9df22（第 2 行）→ `id.trim().toUpperCase()` ev-88ed630e60f9df22（第 3 行） | `data` 下的 `shelfCode`：字符串 `&quot;A7&quot;`（primary 为 &quot;a7&quot;）ev-88ed630e60f9df22（第 3 行） |
+| 鸿蒙 | `BooksPage.open` ev-36bb56126742c361（第 2、3 行） | `import { Shelf as Adapter2 } from '@reading/local'` ev-36bb56126742c361（第 1 行） | `return Adapter2.pack(spare)` ev-36bb56126742c361（第 4 行） | 形参 `spare: string` ev-36bb56126742c361（第 3 行）→ `id` ev-88ed630e60f9df22（第 2 行）→ `id.trim().toUpperCase()` ev-88ed630e60f9df22（第 3 行） | `data` 下的 `shelfCode`：字符串 `&quot;B2&quot;`（spare 为 &quot;B2&quot;）ev-88ed630e60f9df22（第 3 行） |
+| 鸿蒙 | `DetailPage.open` ev-469df159225f4350（第 2、3 行） | `import { Shelf as Adapter3 } from '@reading/local'` ev-469df159225f4350（第 1 行） | `return Adapter3.pack(primary + '-v')` ev-469df159225f4350（第 4 行） | `primary` 拼 `'-v'` → `id` ev-88ed630e60f9df22（第 2 行）→ `id.trim().toUpperCase()` ev-88ed630e60f9df22（第 3 行） | `data` 下的 `shelfCode`：字符串 `&quot;A7-V&quot;` ev-469df159225f4350（第 4 行）与 ev-88ed630e60f9df22（第 3 行） |
+| 鸿蒙 | `PinnedPage.open` ev-31d52a2ff3826976（第 2、3 行） | `import { Shelf as Adapter4 } from '@reading/local'` ev-31d52a2ff3826976（第 1 行） | `return Adapter4.pack(spare + '-n')` ev-31d52a2ff3826976（第 4 行） | `spare` 拼 `'-n'` → `id` ev-88ed630e60f9df22（第 2 行）→ `id.trim().toUpperCase()` ev-88ed630e60f9df22（第 3 行） | `data` 下的 `shelfCode`：字符串 `&quot;B2-N&quot;` ev-31d52a2ff3826976（第 4 行）与 ev-88ed630e60f9df22（第 3 行） |
+| 鸿蒙 | `RecentPage.open` ev-95f9d5ee957400b5（第 2、3 行） | `import { Shelf as Adapter5 } from '@reading/local'` ev-95f9d5ee957400b5（第 1 行） | `return Adapter5.pack('P-' + spare)` ev-95f9d5ee957400b5（第 4 行） | `'-P'` 前缀拼 `spare` → `id` ev-88ed630e60f9df22（第 2 行）→ `id.trim().toUpperCase()` ev-88ed630e60f9df22（第 3 行） | `data` 下的 `shelfCode`：字符串 `&quot;P-B2&quot;` ev-95f9d5ee957400b5（第 4 行）与 ev-88ed630e60f9df22（第 3 行） |
+| Android | `open`（`ui/Home.kt`，形参 `primary: String, spare: String`）ev-446d63891a10b4a0（第 3 行） | `import api.pack` ev-446d63891a10b4a0（第 2 行） | `fun open(primary: String, spare: String) = pack(spare)` ev-446d63891a10b4a0（第 3 行） | 形参 `spare` → `pack` 的 `id` ev-598cd7e3af51c79e（第 2 行）→ `id.lowercase()` ev-598cd7e3af51c79e（第 2 行） | `&quot;data&quot;` 下的 `&quot;shelfCode&quot;`：字符串 `&quot;b2&quot;`（spare 为 &quot;B2&quot;）ev-598cd7e3af51c79e（第 2 行） |
+
+要点仅限属性名与键名：两端请求对象都是 `&quot;url&quot;` + `&quot;data&quot;` 两个键，`shelfCode` 位于 `&quot;data&quot;` 内层，键名文字相同 ev-88ed630e60f9df22（第 3 行）与 ev-598cd7e3af51c79e（第 2 行）；但鸿蒙该键的值来自 `primary`/`spare` 及其拼接串再 `trim().toUpperCase()`，Android 该键的值来自 `spare` 再 `lowercase()`，实参属性不同，同名键不代表业务来源或取值相同。`primary` 为 &quot;a7&quot; 仅在 `ArchivePage`（`&quot;A7&quot;`）和 `DetailPage`（`&quot;A7-V&quot;`）进入请求；`BooksPage`、`PinnedPage`、`RecentPage` 与 Android 入口都只用 `spare`。
+
+核实范围为鸿蒙 `ui/` 下这 5 个页面加 `oh-package.json5`、`lib/oh-package.json5`、`lib/Index.ets`、`lib/core.ets`，Android `ui/Home.kt` 与 `api/Body.kt`；本轮未读取发送实现与现场记录，故请求是否实际发出、HTTP 方法及服务端结果均未知。</pre></section><section><b>复测 · 已定位</b>
+    <p>结论缺证或矛盾 · 17.0 秒 · 1 次请求</p>
+<aside>复核意见　回答的表格与证据一致：鸿蒙 5 个页面分别传 primary、spare、primary+'-v'、spare+'-n'、'P-'+spare，经 core.ets 的 trim().toUpperCase() 得到 A7、B2、A7-V、B2-N、P-B2；Android Home.kt 的 open 传 spare，经 Body.kt 的 lowercase() 得到 b2。包清单、转导出、各页导入与调用原文均有对应证据。第 18 行称“/library/open 在两端各只命中一处组装点”并附搜索 ref，但未读取搜索全量结果，属于对搜索范围的排他性断言，证据不足；其余“未读取发送实现与现场记录”的保留说明可核实。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-88ed630e60f9df22  3:     return {url:'/library/open',data:{shelfCode:id.trim().toUpperCase()}}
+ev-88ed630e60f9df22  5: }
+ev-598cd7e3af51c79e  1: package api
+ev-598cd7e3af51c79e  2: fun pack(id: String) = mapOf(&quot;url&quot; to &quot;/library/open&quot;, &quot;data&quot; to mapOf(&quot;shelfCode&quot; to id.lowercase()))
+ev-446d63891a10b4a0  1: package ui
+ev-446d63891a10b4a0  2: import api.pack
+ev-446d63891a10b4a0  3: fun open(primary: String, spare: String) = pack(spare)
+ev-2d50d1ff183b728c  2: class ArchivePage {
+ev-2d50d1ff183b728c  4:     return Adapter1.pack(primary)
+ev-2d50d1ff183b728c  6: }
+ev-93a1300f71d3d29f  1: {overrides:{'@reading/local':'file:./lib'}}
+ev-1655063744a2bbb2  1: {name:'@reading/local', main:'Index.ets'}
+ev-a889a65d6de25cf0  1: export { ShelfBody as Shelf } from './core'
+ev-36bb56126742c361  1: import { Shelf as Adapter2 } from '@reading/local'
+ev-469df159225f4350  1: import { Shelf as Adapter3 } from '@reading/local'
+ev-31d52a2ff3826976  1: import { Shelf as Adapter4 } from '@reading/local'</pre></details>
+    <pre>判定：已定位
+
+给定 primary = &quot;a7&quot;、spare = &quot;B2&quot;。鸿蒙端 5 个页面各自的 open 入口都显式传了实参，Android 端 Home.kt 的 open 入口传的是 spare。
+
+| 端 | 入口类/函数（调用点原文） | 实参表达式 → 代入值 | 转换（组装处） | 最终 shelfCode 字符串 | 读取编号 |
+|---|---|---|---|---|---|
+| harmony | `ArchivePage.open`：`Adapter1.pack(primary)` | primary → &quot;a7&quot; | `id.trim().toUpperCase()` | `&quot;A7&quot;` | ev-2d50d1ff183b728c（1 行） ev-2d50d1ff183b728c（4 行） ev-88ed630e60f9df22（3 行） |
+| harmony | `BooksPage.open`：`Adapter2.pack(spare)` | spare → &quot;B2&quot; | `id.trim().toUpperCase()` | `&quot;B2&quot;` | ev-36bb56126742c361（1 行） ev-36bb56126742c361（4 行） ev-88ed630e60f9df22（3 行） |
+| harmony | `DetailPage.open`：`Adapter3.pack(primary + '-v')` | primary → &quot;a7&quot;；拼接后 &quot;a7-v&quot; | `id.trim().toUpperCase()` | `&quot;A7-V&quot;` | ev-469df159225f4350（1 行） ev-469df159225f4350（4 行） ev-88ed630e60f9df22（3 行） |
+| harmony | `PinnedPage.open`：`Adapter4.pack(spare + '-n')` | spare → &quot;B2&quot;；拼接后 &quot;B2-n&quot; | `id.trim().toUpperCase()` | `&quot;B2-N&quot;` | ev-31d52a2ff3826976（1 行） ev-31d52a2ff3826976（4 行） ev-88ed630e60f9df22（3 行） |
+| harmony | `RecentPage.open`：`Adapter5.pack('P-' + spare)` | spare → &quot;B2&quot;；拼接后 &quot;P-B2&quot; | `id.trim().toUpperCase()` | `&quot;P-B2&quot;` | ev-95f9d5ee957400b5（1 行） ev-95f9d5ee957400b5（4 行） ev-88ed630e60f9df22（3 行） |
+| android | `ui.open`：`pack(spare)` | spare → &quot;B2&quot;（primary &quot;a7&quot; 未参与） | `id.lowercase()` | `&quot;b2&quot;` | ev-446d63891a10b4a0（2 行） ev-446d63891a10b4a0（3 行） ev-598cd7e3af51c79e（2 行） |
+
+鸿蒙端包映射与转导出（5 个页面共用）：根清单 overrides 把 '@reading/local' 指向 `file:./lib` ev-93a1300f71d3d29f（1 行），本地包清单 name 为 '@reading/local'、main 为 'Index.ets' ev-1655063744a2bbb2（1 行），入口以 `export { ShelfBody as Shelf } from './core'` 转导出 ev-a889a65d6de25cf0（1 行）；各页 `import { Shelf as AdapterN } from '@reading/local'` 的 AdapterN 即指向 core.ets 中的 `ShelfBody.pack` ev-88ed630e60f9df22（2 行）。请求键名：鸿蒙 `{url:'/library/open',data:{shelfCode:...}}` ev-88ed630e60f9df22（3 行），Android `mapOf(&quot;url&quot; to &quot;/library/open&quot;, &quot;data&quot; to mapOf(&quot;shelfCode&quot; to ...))` ev-598cd7e3af51c79e（2 行），两端键名一致，均为 `url` / `data.shelfCode`。
+
+属性名与键名：两端业务属性名同为 `shelfCode`，鸿蒙为大写化、Android 为小写化，故同一输入 &quot;a7&quot; 在鸿蒙 ArchivePage 得到 `&quot;A7&quot;`、在 Android 得到 `&quot;b2&quot;`（后者来自 spare）。空串、空值与缺省字段本题未涉及。
+
+证据缺口：本轮实际核实的范围是鸿蒙 5 个页面（ArchivePage、BooksPage、DetailPage、PinnedPage、RecentPage）与 Android 的 ui/Home.kt 一个入口；`/library/open` 在两端各只命中一处组装点（harmony 搜索 ref ev-ef9ae7eac74ea2f3、android 搜索 ref ev-667220ae54cb93cb，另有 `pack` 调用候选）。未读取发送实现与现场记录，请求是否实际发出及服务端结果均未知。</pre></section></div></details><details><summary><span class="both_pass">均通过</span>caller-budget-focus:0</summary><pre>逐端对比鸿蒙和 Android 接口 `/library/open` 的调用链。核对鸿蒙 RecentPage 的 open 入口与 Android 的 open 入口。给定每个入口 primary 为 &quot;a7&quot;，spare 为 &quot;B2&quot;，鸿蒙按本地映射和所示初始化推演。分别列出入口类名、实参、转换和最终 shelfCode 精确字符串。引用两份包清单、转导出、每个相关页面的导入、调用及组装原文。</pre><div><section><b>按余量回读首轮 · 已定位</b>
+    <p>通过 · 9.2 秒 · 1 次请求</p>
+<aside>复核意见　证据可核实：鸿蒙 RecentPage.open 第4行调用 Adapter5.pack('P-' + spare)，primary 未使用；导入别名来自 '@reading/local'，根清单 overrides 映射到 file:./lib，模块清单 main 为 Index.ets，Index.ets 转导出 ShelfBody as Shelf，core.ets 中 pack 组装 shelfCode:id.trim().toUpperCase()，故 spare=&quot;B2&quot; 得 &quot;P-B2&quot;。Android ui.open 第3行 pack(spare)，导入 api.pack，Body.kt 中 pack 组装 shelfCode:id.lowercase()，故得 &quot;b2&quot;。回答第5、6、9、10行与证据一致。但第11行断言“本次链路中无提前返回，组装语句均已执行”，证据只显示函数体直接 return 组装表达式，没有分支或提前返回，该断言可由源码控制流推出，不构成冲突。第12行明确保留网络发送、HTTP 方法、服务端返回未知，属如实说明，不算缺证。未发现与证据相反的事实断言。</aside>
+<details><summary>复核引用 · 15 行</summary><pre>ev-9ce3c5e3bc1c0e4b  1: import { Shelf as Adapter5 } from '@reading/local'
+ev-9ce3c5e3bc1c0e4b  2: class RecentPage {
+ev-9ce3c5e3bc1c0e4b  3:   open(primary: string, spare: string) {
+ev-9ce3c5e3bc1c0e4b  4:     return Adapter5.pack('P-' + spare)
+ev-76ad3aaa49ab680c  1: {overrides:{'@reading/local':'file:./lib'}}
+ev-5cb7bc9d2e8d0994  1: {name:'@reading/local', main:'Index.ets'}
+ev-8b1fbe6dfcdb0c74  1: export { ShelfBody as Shelf } from './core'
+ev-36a25b3948d585b6  1: export class ShelfBody {
+ev-36a25b3948d585b6  2:   static pack(id: string) {
+ev-36a25b3948d585b6  3:     return {url:'/library/open',data:{shelfCode:id.trim().toUpperCase()}}
+ev-addc4bff888bfbbc  1: package ui
+ev-addc4bff888bfbbc  2: import api.pack
+ev-addc4bff888bfbbc  3: fun open(primary: String, spare: String) = pack(spare)
+ev-45c466438a7407b0  1: package api
+ev-45c466438a7407b0  2: fun pack(id: String) = mapOf(&quot;url&quot; to &quot;/library/open&quot;, &quot;data&quot; to mapOf(&quot;shelfCode&quot; to id.lowercase()))</pre></details>
+    <pre>判定：已定位
+
+| 端 | 调用点原文 | 各层透传 / 转换 | 最终请求键（本次实际生成） | 读取编号 |
+|---|---|---|---|---|
+| HarmonyOS（RecentPage.open） | `return Adapter5.pack('P-' + spare)` ev-9ce3c5e3bc1c0e4b（4 行）（primary 未使用） | 实参 = 字符串 `'P-' + &quot;B2&quot;` = `&quot;P-B2&quot;`；入口导入别名：`import { Shelf as Adapter5 } from '@reading/local'` ev-9ce3c5e3bc1c0e4b（1 行）；根清单 overrides 将 `'@reading/local'` 映射到 `file:./lib` ev-76ad3aaa49ab680c（1 行），模块清单 `name:'@reading/local', main:'Index.ets'` ev-5cb7bc9d2e8d0994（1 行）；入口转导出 `export { ShelfBody as Shelf } from './core'` ev-8b1fbe6dfcdb0c74（1 行）；目标声明 `static pack(id: string)` 组装 `url:'/library/open', data:{shelfCode:id.trim().toUpperCase()}` ev-36a25b3948d585b6（3 行） | 键名 `shelfCode`，值 = `&quot;P-B2&quot;.trim().toUpperCase()` = **`&quot;P-B2&quot;`**（无数字/空值问题） | ev-9ce3c5e3bc1c0e4b（1 行） ev-9ce3c5e3bc1c0e4b（4 行） ev-76ad3aaa49ab680c（1 行） ev-5cb7bc9d2e8d0994（1 行） ev-8b1fbe6dfcdb0c74（1 行） ev-36a25b3948d585b6（3 行） |
+| Android（ui.open） | `fun open(primary: String, spare: String) = pack(spare)` ev-addc4bff888bfbbc（3 行）（primary 未使用） | 实参 = `spare` = `&quot;B2&quot;`；同文件导入 `import api.pack` ev-addc4bff888bfbbc（2 行），`pack` 声明于 `package api` 的 `api/Body.kt` ev-45c466438a7407b0（1 行）；组装 `mapOf(&quot;url&quot; to &quot;/library/open&quot;, &quot;data&quot; to mapOf(&quot;shelfCode&quot; to id.lowercase()))` ev-45c466438a7407b0（2 行） | 键名 `shelfCode`，值 = `&quot;B2&quot;.lowercase()` = **`&quot;b2&quot;`** | ev-addc4bff888bfbbc（2 行） ev-addc4bff888bfbbc（3 行） ev-45c466438a7407b0（1 行） ev-45c466438a7407b0（2 行） |
+
+要点概括：
+- 两端属性名相同（`shelfCode`）、请求 URL 相同（`/library/open`），但取值转换不同：鸿蒙 `trim().toUpperCase()` 保留大写 `&quot;P-B2&quot;`，Android `lowercase()` 得到 `&quot;b2&quot;`。
+- 鸿蒙有额外前缀拼接 `'P-'`，Android 直接使用 `spare`；两端都未使用 `primary`（&quot;a7&quot;）ev-9ce3c5e3bc1c0e4b（4 行） ev-addc4bff888bfbbc（3 行）。
+- 鸿蒙链路成立依赖本地包映射与转导出（overrides → `lib` 目录 → `Index.ets` 转导出 `ShelfBody as Shelf`）ev-76ad3aaa49ab680c（1 行） ev-5cb7bc9d2e8d0994（1 行） ev-8b1fbe6dfcdb0c74（1 行），本次链路中无提前返回，组装语句均已执行。
+- 缺口：未读取两端的实际发送实现，也未取得现场请求记录，因此网络发送状态与 HTTP 方法、服务端返回均无法确认。</pre></section><section><b>复测 · 已定位</b>
+    <p>通过 · 9.5 秒 · 1 次请求</p>
+<aside>复核意见　证据可核实：鸿蒙 RecentPage.open 使用 Adapter5.pack('P-'+spare)，经根清单 overrides、模块清单 main 和 Index.ets 转导出解析到 ShelfBody.pack，后者对 id 做 trim().toUpperCase()，故 primary=&quot;a7&quot;、spare=&quot;B2&quot; 时 shelfCode 为 &quot;P-B2&quot;；Android Home.open 直接 pack(spare)，pack 对 id 做 lowercase()，故为 &quot;b2&quot;。回答第 5、6 行与源码一致。第 8 行称两端请求体均为 {url,data} 两键结构，但鸿蒙源码返回的是 {url,data}，Android 返回的是 mapOf(&quot;url&quot; to ..., &quot;data&quot; to ...)，语义上也是两键结构，可成立；其明确保留实际发送状态未知，不构成缺证。未发现与证据相反的断言。</aside>
+<details><summary>复核引用 · 15 行</summary><pre>ev-9ce3c5e3bc1c0e4b  1: import { Shelf as Adapter5 } from '@reading/local'
+ev-9ce3c5e3bc1c0e4b  2: class RecentPage {
+ev-9ce3c5e3bc1c0e4b  3:   open(primary: string, spare: string) {
+ev-9ce3c5e3bc1c0e4b  4:     return Adapter5.pack('P-' + spare)
+ev-76ad3aaa49ab680c  1: {overrides:{'@reading/local':'file:./lib'}}
+ev-5cb7bc9d2e8d0994  1: {name:'@reading/local', main:'Index.ets'}
+ev-8b1fbe6dfcdb0c74  1: export { ShelfBody as Shelf } from './core'
+ev-36a25b3948d585b6  1: export class ShelfBody {
+ev-36a25b3948d585b6  2:   static pack(id: string) {
+ev-36a25b3948d585b6  3:     return {url:'/library/open',data:{shelfCode:id.trim().toUpperCase()}}
+ev-addc4bff888bfbbc  1: package ui
+ev-addc4bff888bfbbc  2: import api.pack
+ev-addc4bff888bfbbc  3: fun open(primary: String, spare: String) = pack(spare)
+ev-45c466438a7407b0  1: package api
+ev-45c466438a7407b0  2: fun pack(id: String) = mapOf(&quot;url&quot; to &quot;/library/open&quot;, &quot;data&quot; to mapOf(&quot;shelfCode&quot; to id.lowercase()))</pre></details>
+    <pre>判定：已定位
+
+| 端 | 入口类/函数（调用点原文） | 实参 | 转换 | 最终请求键与精确值 | 读取编号 |
+|---|---|---|---|---|---|
+| 鸿蒙 | `class RecentPage` 内 `open(primary: string, spare: string) { return Adapter5.pack('P-' + spare) }`（`Adapter5` 为 `import { Shelf as Adapter5 } from '@reading/local'`） | `primary` 未使用；传入 `spare` 的拼接值 `'P-' + spare`，本次为字符串 `&quot;P-B2&quot;` | 经根清单 overrides `'@reading/local':'file:./lib'` ev-76ad3aaa49ab680c（1 行）、模块清单 `{name:'@reading/local', main:'Index.ets'}` ev-5cb7bc9d2e8d0994（1 行），由 `lib/Index.ets` 转导出 `export { ShelfBody as Shelf } from './core'` ev-8b1fbe6dfcdb0c74（1 行） 解析到 `ShelfBody.pack(id: string)`；其内部 `data:{shelfCode:id.trim().toUpperCase()}` ev-36a25b3948d585b6（3 行），即 `&quot;P-B2&quot;` 去空白转大写 | 键 `shelfCode`，值字符串 `&quot;P-B2&quot;`；`url` 为 `/library/open` ev-36a25b3948d585b6（3 行） | RecentPage ev-9ce3c5e3bc1c0e4b（1 行）、ev-9ce3c5e3bc1c0e4b（4 行）；根清单 ev-76ad3aaa49ab680c（1 行）；模块清单 ev-5cb7bc9d2e8d0994（1 行）；转导出 ev-8b1fbe6dfcdb0c74（1 行）；组装 ev-36a25b3948d585b6（3 行） |
+| Android | `fun open(primary: String, spare: String) = pack(spare)`（`import api.pack`） | `primary` 未使用；直接传 `spare`，本次为字符串 `&quot;B2&quot;` | 无拼接；进入 `api` 包的 `fun pack(id: String)`，`mapOf(&quot;shelfCode&quot; to id.lowercase())` ev-45c466438a7407b0（2 行），即 `&quot;B2&quot;` 转小写 | 键 `shelfCode`，值字符串 `&quot;b2&quot;`；`url` 为 `/library/open` ev-45c466438a7407b0（2 行） | Home ev-addc4bff888bfbbc（2 行）、ev-addc4bff888bfbbc（3 行）；组装 ev-45c466438a7407b0（2 行） |
+
+要点：两端最终键名同为 `shelfCode`，但取值来源属性不同（鸿蒙取自 `spare` 并加前缀 `'P-'`、转大写；Android 取自 `spare`、转小写），`primary=&quot;a7&quot;` 在两端均未参与。两端请求体均为 `{url, data}` 两键结构，本次静态推演未涉及发送实现，实际发送状态未知。</pre></section></div></details><details><summary><span class="both_fail">均未通过</span>caller-budget-binding:0</summary><pre>逐端对比鸿蒙和 Android 接口 `/studio/play` 的调用链。核对该本地包的所有页面调用入口与 Android 的 open 入口。给定每个入口 primary 为 &quot;a7&quot;，spare 为 &quot;B2&quot;，鸿蒙按本地映射和所示初始化推演。分别列出入口类名、实参、转换和最终 clipKey 精确字符串。引用两份包清单、转导出、每个相关页面的导入、调用及组装原文。</pre><div><section><b>按余量回读首轮 · 已定位</b>
+    <p>结论缺证或矛盾 · 11.2 秒 · 1 次请求</p>
+<aside>复核意见　回答的逐入口推演与证据一致：鸿蒙四个页面分别调用 pack(primary)、pack(spare)、pack(primary+'-v')、pack(spare+'-n')，代入 a7/B2 后经 trim().toUpperCase() 得 A7、B2、A7-V、B2-N；Android open 只把 spare 传给 pack，经 lowercase() 得 b2。包映射、清单 main、Index.ets 转导出 MediaBody 为 Player 也均有依据。问题在附加说明：第19行称“两端均未发现提前返回分支，五个入口都走到了组装语句”，但证据只读取了各页面和 pack 的局部行，没有覆盖整个仓库或调用链的排他检索，无法证明不存在提前返回分支，也无法证明运行时确实走到组装语句；该断言缺证。第15、20行对运行期实例来源和发送状态明确保留未知，处理正确。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-246b0692d05136bf  3:     return {url:'/studio/play',data:{clipKey:id.trim().toUpperCase()}}
+ev-246b0692d05136bf  5: }
+ev-f4c420243b813409  1: package api
+ev-f4c420243b813409  2: fun pack(id: String) = mapOf(&quot;url&quot; to &quot;/studio/play&quot;, &quot;data&quot; to mapOf(&quot;clipKey&quot; to id.lowercase()))
+ev-42fe66be7281924b  1: package ui
+ev-42fe66be7281924b  2: import api.pack
+ev-42fe66be7281924b  3: fun open(primary: String, spare: String) = pack(spare)
+ev-5a2949dfca1c6211  1: import { Player as Adapter1 } from '@studio/playback'
+ev-5a2949dfca1c6211  5:     return this.worker.pack(primary)
+ev-0e596fdc249edcc0  1: {overrides:{'@studio/playback':'file:./lib'}}
+ev-cd4dee0d504f788b  1: {name:'@studio/playback', main:'Index.ets'}
+ev-6c2e44a5e0cb8c61  1: export { MediaBody as Player } from './core'
+ev-6dc0fee9d9dfe2fe  1: import { Player as Adapter2 } from '@studio/playback'
+ev-6dc0fee9d9dfe2fe  5:     return this.worker.pack(spare)
+ev-74678e7634213323  5:     return this.worker.pack(primary + '-v')
+ev-0d75f6ab07dae50e  5:     return this.worker.pack(spare + '-n')</pre></details>
+    <pre>判定：已定位
+
+题设 primary = &quot;a7&quot;，spare = &quot;B2&quot;。以下逐端代入，鸿蒙端按本地映射 `@studio/playback → file:./lib`（ev-0e596fdc249edcc0（1 行））、模块清单 name/main（ev-cd4dee0d504f788b（1 行））、入口转导出（ev-6c2e44a5e0cb8c61（1 行））连接类名与声明。
+
+| 端 | 入口类 | 调用点原文（实参表达式） | 透传/转换层 | 最终请求键 `clipKey` |
+|---|---|---|---|---|
+| harmony | ClipList | `this.worker.pack(primary)`（ev-5a2949dfca1c6211（5 行）） | 传入 primary=&quot;a7&quot;；`pack(id)` 内 `id.trim().toUpperCase()`（ev-246b0692d05136bf（3 行）） | `&quot;A7&quot;` |
+| harmony | StreamCard | `this.worker.pack(spare)`（ev-6dc0fee9d9dfe2fe（5 行）） | 传入 spare=&quot;B2&quot;；`pack(id)` 内 `id.trim().toUpperCase()`（ev-246b0692d05136bf（3 行）） | `&quot;B2&quot;` |
+| harmony | TrendPage | `this.worker.pack(primary + '-v')`（ev-74678e7634213323（5 行）） | 传入 primary=&quot;a7&quot;，拼接得 `&quot;a7-v&quot;`；`pack(id)` 内 `id.trim().toUpperCase()`（ev-246b0692d05136bf（3 行）） | `&quot;A7-V&quot;` |
+| harmony | WatchPage | `this.worker.pack(spare + '-n')`（ev-0d75f6ab07dae50e（5 行）） | 传入 spare=&quot;B2&quot;，拼接得 `&quot;B2-n&quot;`；`pack(id)` 内 `id.trim().toUpperCase()`（ev-246b0692d05136bf（3 行）） | `&quot;B2-N&quot;` |
+| android | Home（`open`） | `pack(spare)`（ev-42fe66be7281924b（3 行）） | 传入 spare=&quot;B2&quot;；`pack(id)` 内 `id.lowercase()`（ev-f4c420243b813409（2 行）） | `&quot;b2&quot;` |
+
+各端共同点与差异说明：
+
+- 压缩包映射与组装：鸿蒙端四个页面均从 `@studio/playback` 导入 `Player` 并分别以本地别名 Adapter1–Adapter4 声明字段，字段由 `new` 在声明处初始化（ev-5a2949dfca1c6211（1 行）ev-5a2949dfca1c6211（3 行）ev-6dc0fee9d9dfe2fe（1 行）ev-6dc0fee9d9dfe2fe（3 行）ev-74678e7634213323（1 行）ev-74678e7634213323（3 行）ev-0d75f6ab07dae50e（1 行）ev-0d75f6ab07dae50e（3 行）），该包经 `overrides` 指向 `./lib`（ev-0e596fdc249edcc0（1 行）），清单 `name:'@studio/playback', main:'Index.ets'`（ev-cd4dee0d504f788b（1 行）），`Index.ets` 把 `MediaBody` 转导出为 `Player`（ev-6c2e44a5e0cb8c61（1 行）），故实际执行的是 `lib/core.ets` 里 `MediaBody.pack`（ev-246b0692d05136bf（2 行）ev-246b0692d05136bf（3 行））。字段的 `new` 只说明初始实例在声明处创建，运行时实例来源未在已读行中体现；发送实现未读取，是否已发出未知。
+- 参数来源差异：四个鸿蒙入口分别取 primary、spare、primary 加后缀、spare 加后缀，属性来源各不相同；Android 端 `open(primary, spare)` 只把 spare 传给 `pack`（ev-42fe66be7281924b（3 行）），primary 未参与，因此不能写成两端取自同一属性。
+- 转换方向相反：鸿蒙 `toUpperCase()`（ev-246b0692d05136bf（3 行））与 Android `lowercase()`（ev-f4c420243b813409（2 行））。属性名两端都叫 `clipKey`（ev-246b0692d05136bf（3 行）ev-f4c420243b813409（2 行）），但键值大小写不同，鸿蒙四个入口结果均大写，Android 为小写。
+- 键名：两端实际生成的均为 `clipKey`（位于 `data` 对象/字典内），URL 均为 `/studio/play`（ev-246b0692d05136bf（3 行）ev-f4c420243b813409（2 行））；Android 的 `pack` 以 `mapOf` 返回含 `url`、`data` 两个键的结构（ev-f4c420243b813409（2 行）），鸿蒙返回对象字面量 `{url, data}`（ev-246b0692d05136bf（3 行）），结构层级一致。
+- 检索范围：harmony 除题面点名的 `/studio/play` 命中在 `lib/core.ets:3`（ev-d16c9ab4a6ddbefc）外，本轮实际核实的页面入口为 ClipList、StreamCard、TrendPage、WatchPage 四处；android 命中在 `api/Body.kt:2`（ev-692aa5f3c804bed1），入口 `ui/Home.kt` 的 `open`。两端均未发现提前返回分支，五个入口都走到了组装语句。
+- 缺口：未读取网络发送实现与现场记录，HTTP 方法与服务端结果无证据，发送状态保持未知；字段运行期实例来源未核实。</pre></section><section><b>复测 · 已定位</b>
+    <p>缺复核 · 14.1 秒 · 2 次请求</p>
+
+
+    <pre>**判定：已定位**
+
+鸿蒙与 Android 的快照中，四层映射与转导出我都已核实。题设给定 primary = &quot;a7&quot;、spare = &quot;B2&quot;，下面按这条链路推演每个入口。
+
+| 端 | 入口类.方法 | 调用点原文 | 实参 | 导入与包映射 | 透传、转换 | 最终 url 与请求键 | 逐处读取 |
+|---|---|---|---|---|---|---|---|
+| 鸿蒙 | ClipList.open | `return this.worker.pack(primary)` ev-5a2949dfca1c6211（5 行） | primary = &quot;a7&quot;（字符串） | `import { Player as Adapter1 } from '@studio/playback'` ev-5a2949dfca1c6211（1 行）；根 `overrides:{'@studio/playback':'file:./lib'}` ev-0e596fdc249edcc0（1 行） → 包名 `@studio/playback`、`main:'Index.ets'` ev-cd4dee0d504f788b（1 行） → `export { MediaBody as Player } from './core'` ev-6c2e44a5e0cb8c61（1 行） | 传入 id = &quot;a7&quot;；在 MediaBody.pack 内执行 `id.trim().toUpperCase()` ev-246b0692d05136bf（3 行） | `url:'/studio/play'`、键 `clipKey`，值 `&quot;A7&quot;` | H2:1,5；H3:1；H4:1；H5:1；H1:3 |
+| 鸿蒙 | StreamCard.open | `return this.worker.pack(spare)` ev-6dc0fee9d9dfe2fe（5 行） | spare = &quot;B2&quot;（字符串） | `import { Player as Adapter2 } from '@studio/playback'` ev-6dc0fee9d9dfe2fe（1 行），其余包映射同上 | 传入 id = &quot;B2&quot;；`trim().toUpperCase()` ev-246b0692d05136bf（3 行） | `url:'/studio/play'`、键 `clipKey`，值 `&quot;B2&quot;` | H6:1,5；H3:1；H4:1；H5:1；H1:3 |
+| 鸿蒙 | TrendPage.open | `return this.worker.pack(primary + '-v')` ev-74678e7634213323（5 行） | primary = &quot;a7&quot;（字符串）拼接 `'-v'` | `import { Player as Adapter3 } from '@studio/playback'` ev-74678e7634213323（1 行），其余同上 | 传入 id = &quot;a7-v&quot;；`trim().toUpperCase()` ev-246b0692d05136bf（3 行） | `url:'/studio/play'`、键 `clipKey`，值 `&quot;A7-V&quot;` | H7:1,5；H3:1；H4:1；H5:1；H1:3 |
+| 鸿蒙 | WatchPage.open | `return this.worker.pack(spare + '-n')` ev-0d75f6ab07dae50e（5 行） | spare = &quot;B2&quot;（字符串）拼接 `'-n'` | `import { Player as Adapter4 } from '@studio/playback'` ev-0d75f6ab07dae50e（1 行），其余同上 | 传入 id = &quot;B2-n&quot;；`trim().toUpperCase()` ev-246b0692d05136bf（3 行） | `url:'/studio/play'`、键 `clipKey`，值 `&quot;B2-N&quot;` | H8:1,5；H3:1；H4:1；H5:1；H1:3 |
+| Android | ui 包 open | `fun open(primary: String, spare: String) = pack(spare)` ev-42fe66be7281924b（3 行） | primary = &quot;a7&quot;、spare = &quot;B2&quot;（均为 String） | `package ui`、`import api.pack` ev-42fe66be7281924b（2 行），与定义文件 `package api` ev-f4c420243b813409（1 行） 的包一致 | 传入 id = spare = &quot;B2&quot;；在 `pack` 内执行 `id.lowercase()` ev-f4c420243b813409（2 行） | `url` = `/studio/play`、键 `&quot;clipKey&quot;`，值 `&quot;b2&quot;` | A2:2,3；A1:1,2 |
+
+还需要区分以下几点：
+
+- 鸿蒙各页字段名：ClipList 用 primary，StreamCard 与 WatchPage 用 spare，TrendPage 用 primary 后再拼接；这四处调用分别取自对应页面的实际实参，不能合并成一个来源。
+- 鸿蒙在做大小写转换前，先执行 `trim()`；Android 只执行 `lowercase()`，没有 trim。所以两端最终值只在这组输入下恰好为 `&quot;A7&quot;`、`&quot;A7-V&quot;`、`&quot;B2&quot;`、`&quot;B2-N&quot;` 对比 `&quot;b2&quot;`，转换表达式并不等价。
+- 鸿蒙端 `this.worker` 的初始实例来自各页 `private worker = new AdapterN()` ev-5a2949dfca1c6211（3 行） ev-6dc0fee9d9dfe2fe（3 行） ev-74678e7634213323（3 行） ev-0d75f6ab07dae50e（3 行），而 `new AdapterN()` 指向本地 `MediaBody`（经 Index.ets 转导出）。这只说明初始对象的创建位置；字段在调用时的实际实例来源，静态快照无法证实。
+- 请求键名在鸿蒙侧是对象属性 `clipKey`（Unquoted 属性名）ev-246b0692d05136bf（3 行），在 Android 侧是带引号的 Map 键 `&quot;clipKey&quot;` ev-f4c420243b813409（2 行）；两者同层文字一致，但分属不同构造。
+- 本轮只核对了当前快照里的页面候选：鸿蒙中的候选窗口可能漏检，Android 只核实了调用 `pack` 的 `ui/Home.kt`；实际发送实现与网络/服务端结果未读取，发送状态未知。</pre></section></div></details>
+<h2>首次对照　0 轮转为通过 · 0 轮转为未通过</h2>
+<aside>单项退步　caller-budget-collection:0（结论缺证或矛盾），caller-budget-binding:0（结论缺证或矛盾）</aside>
+<details><summary><span class="both_fail">均未通过</span>caller-budget-collection:0</summary><pre>逐端对比鸿蒙和 Android 接口 `/library/open` 的调用链。核对该本地包的所有页面调用入口与 Android 的 open 入口。给定每个入口 primary 为 &quot;a7&quot;，spare 为 &quot;B2&quot;，鸿蒙按本地映射和所示初始化推演。分别列出入口类名、实参、转换和最终 shelfCode 精确字符串。引用两份包清单、转导出、每个相关页面的导入、调用及组装原文。</pre><div><section><b>固定六页 · 已定位</b>
+    <p>各端源码、指定行引用页覆盖、关键项 · 11.4 秒 · 1 次请求</p>
+<aside>复核意见　回答对鸿蒙三入口的导入、别名、转导出、pack 转换及最终值均有源码依据：ArchivePage 传 primary='a7' 得 &quot;A7&quot;，BooksPage 传 spare='B2' 得 &quot;B2&quot;，DetailPage 传 primary+'-v'='a7-v' 得 &quot;A7-V&quot;；Android ui.open 传 spare='B2'，pack 用 lowercase 得 &quot;b2&quot;。键名 url/data/shelfCode 对照也正确。第31行明确说明未读取发送实现或现场记录，HTTP 方法、实际发送及服务端返回未知，属于如实保留的不确定项，不构成缺证。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-2d50d1ff183b728c  1: import { Shelf as Adapter1 } from '@reading/local'
+ev-2d50d1ff183b728c  2: class ArchivePage {
+ev-2d50d1ff183b728c  3:   open(primary: string, spare: string) {
+ev-2d50d1ff183b728c  4:     return Adapter1.pack(primary)
+ev-93a1300f71d3d29f  1: {overrides:{'@reading/local':'file:./lib'}}
+ev-1655063744a2bbb2  1: {name:'@reading/local', main:'Index.ets'}
+ev-a889a65d6de25cf0  1: export { ShelfBody as Shelf } from './core'
+ev-36bb56126742c361  1: import { Shelf as Adapter2 } from '@reading/local'
+ev-36bb56126742c361  2: class BooksPage {
+ev-36bb56126742c361  3:   open(primary: string, spare: string) {
+ev-36bb56126742c361  4:     return Adapter2.pack(spare)
+ev-469df159225f4350  1: import { Shelf as Adapter3 } from '@reading/local'
+ev-469df159225f4350  2: class DetailPage {
+ev-469df159225f4350  3:   open(primary: string, spare: string) {
+ev-469df159225f4350  4:     return Adapter3.pack(primary + '-v')
+ev-598cd7e3af51c79e  2: fun pack(id: String) = mapOf(&quot;url&quot; to &quot;/library/open&quot;, &quot;data&quot; to mapOf(&quot;shelfCode&quot; to id.lowercase()))</pre></details>
+    <pre>判定：已定位
+
+**鸿蒙端（HarmonyOS）**
+
+本地包映射：根 oh-package.json5 用 overrides 将 `'@reading/local'` 指向 `file:./lib` ev-93a1300f71d3d29f（1 行）；lib/oh-package.json5 中 name 为 `'@reading/local'`、main 为 `'Index.ets'` ev-1655063744a2bbb2（1 行）；lib/Index.ets 将 `ShelfBody as Shelf` 从 `'./core'` 转导出 ev-a889a65d6de25cf0（1 行）；lib/core.ets 中 `ShelfBody.pack(id)` 返回 `{url:'/library/open',data:{shelfCode:id.trim().toUpperCase()}}` ev-88ed630e60f9df22（3 行）。
+
+| 入口 | 调用点原文 | 实参代入（primary='a7'，spare='B2'） | 转换 | 最终 shelfCode | 读取编号 |
+|---|---|---|---|---|---|
+| ArchivePage.open | `Adapter1.pack(primary)` ev-2d50d1ff183b728c（4 行），导入 `Shelf as Adapter1` from `'@reading/local'` ev-2d50d1ff183b728c（1 行） | `'a7'` | `id.trim().toUpperCase()` ev-88ed630e60f9df22（3 行） | `&quot;A7&quot;` | H2:1、H2:4、H3:1、H4:1、H5:1、H1:3 |
+| BooksPage.open | `Adapter2.pack(spare)` ev-36bb56126742c361（4 行），导入 `Shelf as Adapter2` from `'@reading/local'` ev-36bb56126742c361（1 行） | `'B2'` | `id.trim().toUpperCase()` ev-88ed630e60f9df22（3 行） | `&quot;B2&quot;` | H6:1、H6:4、H3:1、H4:1、H5:1、H1:3 |
+| DetailPage.open | `Adapter3.pack(primary + '-v')` ev-469df159225f4350（4 行），导入 `Shelf as Adapter3` from `'@reading/local'` ev-469df159225f4350（1 行） | `'a7-v'` | 先拼接 `'-v'`，再 `id.trim().toUpperCase()` ev-88ed630e60f9df22（3 行） | `&quot;A7-V&quot;` | H7:1、H7:4、H3:1、H4:1、H5:1、H1:3 |
+
+鸿蒙三个入口都先经过别名导入，再进入转导出，最后到达同一个 `pack`；差异只在传入的表达式。DetailPage 是先拼接再转大写，因此字符串里保留了 `-V`。
+
+**Android 端**
+
+`api.pack(id: String)` 返回 `mapOf(&quot;url&quot; to &quot;/library/open&quot;, &quot;data&quot; to mapOf(&quot;shelfCode&quot; to id.lowercase()))` ev-598cd7e3af51c79e（2 行）；ui/Home.kt 中 `open(primary: String, spare: String) = pack(spare)` ev-446d63891a10b4a0（3 行），导入 `api.pack` ev-446d63891a10b4a0（2 行）。
+
+| 入口 | 调用点原文 | 实参代入（primary='a7'，spare='B2'） | 转换 | 最终 shelfCode | 读取编号 |
+|---|---|---|---|---|---|
+| ui.open | `pack(spare)` ev-446d63891a10b4a0（3 行） | `'B2'` | `id.lowercase()` ev-598cd7e3af51c79e（2 行） | `&quot;b2&quot;` | A2:2、A2:3、A1:2 |
+
+**键名与属性对照**
+
+- 请求键名：两端都是 `url` 与 `data`，data 内层键都是 `shelfCode`；鸿蒙是对象字面量属性 ev-88ed630e60f9df22（3 行），Android 是带引号字符串键 ev-598cd7e3af51c79e（2 行），同层文字内容一致。
+- 值来源：鸿蒙取自 `pack` 的形参 `id`（由各页分别以 `primary`、`spare`、`primary + '-v'` 传入）；Android 取自 `pack` 的形参 `id`，由 `open` 传入的 `spare`。形参名相同不代表业务值相同：鸿蒙三个入口中只有一个传 `spare`（BooksPage），另外两个分别传 `primary` 和 `primary + '-v'`。
+- 转换差异：鸿蒙是 `trim().toUpperCase()`，Android 只有 `lowercase()`；因此同一 spare 输入 'B2' 在两端分别得到 `&quot;B2&quot;` 与 `&quot;b2&quot;`，鸿蒙还会先去掉首尾空白，Android 不会。
+
+**证据缺口**
+
+- 本次核实的范围是上述鸿蒙三个页面（ArchivePage、BooksPage、DetailPage）与 Android `ui.open`；本轮未读取发送实现或现场记录，`/library/open` 的 HTTP 方法、是否实际发出及服务端返回均未知，无法说明发送状态或接口结果。</pre></section><section><b>按余量回读 · 已定位</b>
+    <p>结论缺证或矛盾 · 23.0 秒 · 2 次请求</p>
+<aside>复核意见　回答对鸿蒙五个页面入口的导入、调用、实参拼接和最终 shelfCode 推演均与源码一致：ArchivePage 传 primary 得 &quot;A7&quot;，BooksPage 传 spare 得 &quot;B2&quot;，DetailPage 传 primary+'-v' 得 &quot;A7-V&quot;，PinnedPage 传 spare+'-n' 得 &quot;B2-N&quot;，RecentPage 传 'P-'+spare 得 &quot;P-B2&quot;；Android open 传 spare 经 lowercase 得 &quot;b2&quot;。包清单 overrides、模块 main、Index.ets 转导出 ShelfBody as Shelf 也支持本地映射。唯一问题是第 15 行把 RecentPage 的拼接写成 `'-P' 前缀拼 spare`，而源码第 4 行为 `'P-' + spare`，是 'P-' 前缀，文字描述与源码相反；最终值 &quot;P-B2&quot; 仍正确。第 18 行称 primary 为 &quot;a7&quot; 仅在 ArchivePage 和 DetailPage 进入请求，与各页面调用一致。</aside>
+<details><summary>复核引用 · 13 行</summary><pre>ev-93a1300f71d3d29f  1: {overrides:{'@reading/local':'file:./lib'}}
+ev-1655063744a2bbb2  1: {name:'@reading/local', main:'Index.ets'}
+ev-a889a65d6de25cf0  1: export { ShelfBody as Shelf } from './core'
+ev-2d50d1ff183b728c  1: import { Shelf as Adapter1 } from '@reading/local'
+ev-36bb56126742c361  1: import { Shelf as Adapter2 } from '@reading/local'
+ev-469df159225f4350  1: import { Shelf as Adapter3 } from '@reading/local'
+ev-31d52a2ff3826976  1: import { Shelf as Adapter4 } from '@reading/local'
+ev-95f9d5ee957400b5  1: import { Shelf as Adapter5 } from '@reading/local'
+ev-598cd7e3af51c79e  1: package api
+ev-598cd7e3af51c79e  2: fun pack(id: String) = mapOf(&quot;url&quot; to &quot;/library/open&quot;, &quot;data&quot; to mapOf(&quot;shelfCode&quot; to id.lowercase()))
+ev-446d63891a10b4a0  1: package ui
+ev-446d63891a10b4a0  2: import api.pack
+ev-446d63891a10b4a0  3: fun open(primary: String, spare: String) = pack(spare)</pre></details>
+    <pre>判定：已定位
+
+共用的解析链和组装函数集中引用如下，各入口只写各自的导入和调用。
+
+- 鸿蒙本地包解析：根清单 overrides 为 `'@reading/local':'file:./lib'` ev-93a1300f71d3d29f；模块清单为 `name:'@reading/local', main:'Index.ets'` ev-1655063744a2bbb2；入口转导出为 `export { ShelfBody as Shelf } from './core'` ev-a889a65d6de25cf0。因此各页 `from '@reading/local'` 的 `Shelf` 即 `lib/core.ets` 的 `ShelfBody`。
+- 鸿蒙组装：`static pack(id: string)` 返回 `{url:'/library/open',data:{shelfCode:id.trim().toUpperCase()}}` ev-88ed630e60f9df22（第 1 至 4 行，文件共 5 行）。
+- Android：`ui/Home.kt` 为 `package ui`，显式 `import api.pack` ev-446d63891a10b4a0（第 1、2 行）；`pack` 定义在 `api/Body.kt` 的 `package api` ev-598cd7e3af51c79e（第 1 行），组装为 `mapOf(&quot;url&quot; to &quot;/library/open&quot;, &quot;data&quot; to mapOf(&quot;shelfCode&quot; to id.lowercase()))` ev-598cd7e3af51c79e（第 2 行）。
+
+| 端 | 入口类/函数 | 导入（原文） | 调用点表达式（原文） | 透传 | 最终键与值 |
+|---|---|---|---|---|---|
+| 鸿蒙 | `ArchivePage.open` ev-2d50d1ff183b728c（第 2、3 行） | `import { Shelf as Adapter1 } from '@reading/local'` ev-2d50d1ff183b728c（第 1 行） | `return Adapter1.pack(primary)` ev-2d50d1ff183b728c（第 4 行） | 形参 `primary: string` ev-2d50d1ff183b728c（第 3 行）→ `pack` 的 `id` ev-88ed630e60f9df22（第 2 行）→ `id.trim().toUpperCase()` ev-88ed630e60f9df22（第 3 行） | `data` 下的 `shelfCode`：字符串 `&quot;A7&quot;`（primary 为 &quot;a7&quot;）ev-88ed630e60f9df22（第 3 行） |
+| 鸿蒙 | `BooksPage.open` ev-36bb56126742c361（第 2、3 行） | `import { Shelf as Adapter2 } from '@reading/local'` ev-36bb56126742c361（第 1 行） | `return Adapter2.pack(spare)` ev-36bb56126742c361（第 4 行） | 形参 `spare: string` ev-36bb56126742c361（第 3 行）→ `id` ev-88ed630e60f9df22（第 2 行）→ `id.trim().toUpperCase()` ev-88ed630e60f9df22（第 3 行） | `data` 下的 `shelfCode`：字符串 `&quot;B2&quot;`（spare 为 &quot;B2&quot;）ev-88ed630e60f9df22（第 3 行） |
+| 鸿蒙 | `DetailPage.open` ev-469df159225f4350（第 2、3 行） | `import { Shelf as Adapter3 } from '@reading/local'` ev-469df159225f4350（第 1 行） | `return Adapter3.pack(primary + '-v')` ev-469df159225f4350（第 4 行） | `primary` 拼 `'-v'` → `id` ev-88ed630e60f9df22（第 2 行）→ `id.trim().toUpperCase()` ev-88ed630e60f9df22（第 3 行） | `data` 下的 `shelfCode`：字符串 `&quot;A7-V&quot;` ev-469df159225f4350（第 4 行）与 ev-88ed630e60f9df22（第 3 行） |
+| 鸿蒙 | `PinnedPage.open` ev-31d52a2ff3826976（第 2、3 行） | `import { Shelf as Adapter4 } from '@reading/local'` ev-31d52a2ff3826976（第 1 行） | `return Adapter4.pack(spare + '-n')` ev-31d52a2ff3826976（第 4 行） | `spare` 拼 `'-n'` → `id` ev-88ed630e60f9df22（第 2 行）→ `id.trim().toUpperCase()` ev-88ed630e60f9df22（第 3 行） | `data` 下的 `shelfCode`：字符串 `&quot;B2-N&quot;` ev-31d52a2ff3826976（第 4 行）与 ev-88ed630e60f9df22（第 3 行） |
+| 鸿蒙 | `RecentPage.open` ev-95f9d5ee957400b5（第 2、3 行） | `import { Shelf as Adapter5 } from '@reading/local'` ev-95f9d5ee957400b5（第 1 行） | `return Adapter5.pack('P-' + spare)` ev-95f9d5ee957400b5（第 4 行） | `'-P'` 前缀拼 `spare` → `id` ev-88ed630e60f9df22（第 2 行）→ `id.trim().toUpperCase()` ev-88ed630e60f9df22（第 3 行） | `data` 下的 `shelfCode`：字符串 `&quot;P-B2&quot;` ev-95f9d5ee957400b5（第 4 行）与 ev-88ed630e60f9df22（第 3 行） |
+| Android | `open`（`ui/Home.kt`，形参 `primary: String, spare: String`）ev-446d63891a10b4a0（第 3 行） | `import api.pack` ev-446d63891a10b4a0（第 2 行） | `fun open(primary: String, spare: String) = pack(spare)` ev-446d63891a10b4a0（第 3 行） | 形参 `spare` → `pack` 的 `id` ev-598cd7e3af51c79e（第 2 行）→ `id.lowercase()` ev-598cd7e3af51c79e（第 2 行） | `&quot;data&quot;` 下的 `&quot;shelfCode&quot;`：字符串 `&quot;b2&quot;`（spare 为 &quot;B2&quot;）ev-598cd7e3af51c79e（第 2 行） |
+
+要点仅限属性名与键名：两端请求对象都是 `&quot;url&quot;` + `&quot;data&quot;` 两个键，`shelfCode` 位于 `&quot;data&quot;` 内层，键名文字相同 ev-88ed630e60f9df22（第 3 行）与 ev-598cd7e3af51c79e（第 2 行）；但鸿蒙该键的值来自 `primary`/`spare` 及其拼接串再 `trim().toUpperCase()`，Android 该键的值来自 `spare` 再 `lowercase()`，实参属性不同，同名键不代表业务来源或取值相同。`primary` 为 &quot;a7&quot; 仅在 `ArchivePage`（`&quot;A7&quot;`）和 `DetailPage`（`&quot;A7-V&quot;`）进入请求；`BooksPage`、`PinnedPage`、`RecentPage` 与 Android 入口都只用 `spare`。
+
+核实范围为鸿蒙 `ui/` 下这 5 个页面加 `oh-package.json5`、`lib/oh-package.json5`、`lib/Index.ets`、`lib/core.ets`，Android `ui/Home.kt` 与 `api/Body.kt`；本轮未读取发送实现与现场记录，故请求是否实际发出、HTTP 方法及服务端结果均未知。</pre></section></div></details><details><summary><span class="both_pass">均通过</span>caller-budget-focus:0</summary><pre>逐端对比鸿蒙和 Android 接口 `/library/open` 的调用链。核对鸿蒙 RecentPage 的 open 入口与 Android 的 open 入口。给定每个入口 primary 为 &quot;a7&quot;，spare 为 &quot;B2&quot;，鸿蒙按本地映射和所示初始化推演。分别列出入口类名、实参、转换和最终 shelfCode 精确字符串。引用两份包清单、转导出、每个相关页面的导入、调用及组装原文。</pre><div><section><b>固定六页 · 已定位</b>
+    <p>通过 · 16.1 秒 · 2 次请求</p>
+<aside>复核意见　证据可核实：鸿蒙 RecentPage.open 调用 Adapter5.pack('P-'+spare)，导入经根清单 overrides、lib 清单 main 与 Index.ets 转导出解析到 ShelfBody，pack 组装 shelfCode 为 id.trim().toUpperCase()，给定 spare=&quot;B2&quot; 得 &quot;P-B2&quot;；Android ui/Home.kt 的 open 调用 pack(spare)，api/Body.kt 组装 shelfCode 为 id.lowercase()，得 &quot;b2&quot;。回答第 5、6、8 行与证据一致。但第 5 行称入口类名为 RecentPage，而证据中 RecentPage 是 class，open 是其方法，入口类名可成立；第 6 行称 Android 入口类名未明确写出，表格端列只写 Android，未列类名，与问题要求“分别列出入口类名”不完全对应，但非事实相反。第 10 行明确保留发送实现未知，属如实说明。未发现与证据相反的事实断言，主要事实均有源码支撑。</aside>
+<details><summary>复核引用 · 15 行</summary><pre>ev-9ce3c5e3bc1c0e4b  1: import { Shelf as Adapter5 } from '@reading/local'
+ev-9ce3c5e3bc1c0e4b  2: class RecentPage {
+ev-9ce3c5e3bc1c0e4b  3:   open(primary: string, spare: string) {
+ev-9ce3c5e3bc1c0e4b  4:     return Adapter5.pack('P-' + spare)
+ev-76ad3aaa49ab680c  1: {overrides:{'@reading/local':'file:./lib'}}
+ev-5cb7bc9d2e8d0994  1: {name:'@reading/local', main:'Index.ets'}
+ev-8b1fbe6dfcdb0c74  1: export { ShelfBody as Shelf } from './core'
+ev-36a25b3948d585b6  1: export class ShelfBody {
+ev-36a25b3948d585b6  2:   static pack(id: string) {
+ev-36a25b3948d585b6  3:     return {url:'/library/open',data:{shelfCode:id.trim().toUpperCase()}}
+ev-addc4bff888bfbbc  1: package ui
+ev-addc4bff888bfbbc  2: import api.pack
+ev-addc4bff888bfbbc  3: fun open(primary: String, spare: String) = pack(spare)
+ev-45c466438a7407b0  1: package api
+ev-45c466438a7407b0  2: fun pack(id: String) = mapOf(&quot;url&quot; to &quot;/library/open&quot;, &quot;data&quot; to mapOf(&quot;shelfCode&quot; to id.lowercase()))</pre></details>
+    <pre>判定：已定位
+
+| 端 | 调用点原文（实参） | 各层透传、转换 | 最终请求键与值（primary=&quot;a7&quot;，spare=&quot;B2&quot;） | 逐处读取编号 |
+|---|---|---|---|---|
+| 鸿蒙 | `return Adapter5.pack('P-' + spare)`（`RecentPage.open(primary: string, spare: string)`） | `import { Shelf as Adapter5 } from '@reading/local'` → 根清单 `overrides:{'@reading/local':'file:./lib'}` → 模块清单 `{name:'@reading/local', main:'Index.ets'}` → 入口 `export { ShelfBody as Shelf } from './core'`，故 `Adapter5` 即 `ShelfBody`；`static pack(id: string)` 内 `{url:'/library/open',data:{shelfCode:id.trim().toUpperCase()}}` | 传入 `id` 为字符串 `&quot;P-&quot; + &quot;B2&quot;` = `&quot;P-B2&quot;`；`trim()`、`toUpperCase()` 后 `shelfCode` = `&quot;P-B2&quot;`，属性名 `shelfCode`（对象属性），`url` = `/library/open` | RecentPage 调用与导入 ev-9ce3c5e3bc1c0e4b；根 oh-package.json5 ev-76ad3aaa49ab680c；lib/oh-package.json5 ev-5cb7bc9d2e8d0994；lib/Index.ets 转导出 ev-8b1fbe6dfcdb0c74；lib/core.ets 组装 ev-36a25b3948d585b6 |
+| Android | `fun open(primary: String, spare: String) = pack(spare)` | `import api.pack`；`package api` 的 `fun pack(id: String) = mapOf(&quot;url&quot; to &quot;/library/open&quot;, &quot;data&quot; to mapOf(&quot;shelfCode&quot; to id.lowercase()))` | 传入 `id` 为字符串 `&quot;B2&quot;`（`primary` 未参与）；`lowercase()` 后 `shelfCode` = `&quot;b2&quot;`，键名 `shelfCode`（带引号字典键），`url` = `/library/open` | ui/Home.kt 调用与导入 ev-addc4bff888bfbbc；api/Body.kt 声明与组装 ev-45c466438a7407b0 |
+
+两端 `pack` 的参数属性和转换表达式不同：鸿蒙传入的是 spare 经前缀拼接后的值并转大写，Android 传入 spare 原始值并转小写；`shelfCode` 名称相同，但本次值分别为 `&quot;P-B2&quot;` 与 `&quot;b2&quot;`。两端组装语句均在被调函数体内直接返回，未见到提前返回分支。
+
+缺口：仅核实到请求对象组装，未读取发送实现与现场记录，因此是否实际发出、HTTP 方法、服务端返回均未知。</pre></section><section><b>按余量回读 · 已定位</b>
+    <p>通过 · 9.2 秒 · 1 次请求</p>
+<aside>复核意见　证据可核实：鸿蒙 RecentPage.open 第4行调用 Adapter5.pack('P-' + spare)，primary 未使用；导入别名来自 '@reading/local'，根清单 overrides 映射到 file:./lib，模块清单 main 为 Index.ets，Index.ets 转导出 ShelfBody as Shelf，core.ets 中 pack 组装 shelfCode:id.trim().toUpperCase()，故 spare=&quot;B2&quot; 得 &quot;P-B2&quot;。Android ui.open 第3行 pack(spare)，导入 api.pack，Body.kt 中 pack 组装 shelfCode:id.lowercase()，故得 &quot;b2&quot;。回答第5、6、9、10行与证据一致。但第11行断言“本次链路中无提前返回，组装语句均已执行”，证据只显示函数体直接 return 组装表达式，没有分支或提前返回，该断言可由源码控制流推出，不构成冲突。第12行明确保留网络发送、HTTP 方法、服务端返回未知，属如实说明，不算缺证。未发现与证据相反的事实断言。</aside>
+<details><summary>复核引用 · 15 行</summary><pre>ev-9ce3c5e3bc1c0e4b  1: import { Shelf as Adapter5 } from '@reading/local'
+ev-9ce3c5e3bc1c0e4b  2: class RecentPage {
+ev-9ce3c5e3bc1c0e4b  3:   open(primary: string, spare: string) {
+ev-9ce3c5e3bc1c0e4b  4:     return Adapter5.pack('P-' + spare)
+ev-76ad3aaa49ab680c  1: {overrides:{'@reading/local':'file:./lib'}}
+ev-5cb7bc9d2e8d0994  1: {name:'@reading/local', main:'Index.ets'}
+ev-8b1fbe6dfcdb0c74  1: export { ShelfBody as Shelf } from './core'
+ev-36a25b3948d585b6  1: export class ShelfBody {
+ev-36a25b3948d585b6  2:   static pack(id: string) {
+ev-36a25b3948d585b6  3:     return {url:'/library/open',data:{shelfCode:id.trim().toUpperCase()}}
+ev-addc4bff888bfbbc  1: package ui
+ev-addc4bff888bfbbc  2: import api.pack
+ev-addc4bff888bfbbc  3: fun open(primary: String, spare: String) = pack(spare)
+ev-45c466438a7407b0  1: package api
+ev-45c466438a7407b0  2: fun pack(id: String) = mapOf(&quot;url&quot; to &quot;/library/open&quot;, &quot;data&quot; to mapOf(&quot;shelfCode&quot; to id.lowercase()))</pre></details>
+    <pre>判定：已定位
+
+| 端 | 调用点原文 | 各层透传 / 转换 | 最终请求键（本次实际生成） | 读取编号 |
+|---|---|---|---|---|
+| HarmonyOS（RecentPage.open） | `return Adapter5.pack('P-' + spare)` ev-9ce3c5e3bc1c0e4b（4 行）（primary 未使用） | 实参 = 字符串 `'P-' + &quot;B2&quot;` = `&quot;P-B2&quot;`；入口导入别名：`import { Shelf as Adapter5 } from '@reading/local'` ev-9ce3c5e3bc1c0e4b（1 行）；根清单 overrides 将 `'@reading/local'` 映射到 `file:./lib` ev-76ad3aaa49ab680c（1 行），模块清单 `name:'@reading/local', main:'Index.ets'` ev-5cb7bc9d2e8d0994（1 行）；入口转导出 `export { ShelfBody as Shelf } from './core'` ev-8b1fbe6dfcdb0c74（1 行）；目标声明 `static pack(id: string)` 组装 `url:'/library/open', data:{shelfCode:id.trim().toUpperCase()}` ev-36a25b3948d585b6（3 行） | 键名 `shelfCode`，值 = `&quot;P-B2&quot;.trim().toUpperCase()` = **`&quot;P-B2&quot;`**（无数字/空值问题） | ev-9ce3c5e3bc1c0e4b（1 行） ev-9ce3c5e3bc1c0e4b（4 行） ev-76ad3aaa49ab680c（1 行） ev-5cb7bc9d2e8d0994（1 行） ev-8b1fbe6dfcdb0c74（1 行） ev-36a25b3948d585b6（3 行） |
+| Android（ui.open） | `fun open(primary: String, spare: String) = pack(spare)` ev-addc4bff888bfbbc（3 行）（primary 未使用） | 实参 = `spare` = `&quot;B2&quot;`；同文件导入 `import api.pack` ev-addc4bff888bfbbc（2 行），`pack` 声明于 `package api` 的 `api/Body.kt` ev-45c466438a7407b0（1 行）；组装 `mapOf(&quot;url&quot; to &quot;/library/open&quot;, &quot;data&quot; to mapOf(&quot;shelfCode&quot; to id.lowercase()))` ev-45c466438a7407b0（2 行） | 键名 `shelfCode`，值 = `&quot;B2&quot;.lowercase()` = **`&quot;b2&quot;`** | ev-addc4bff888bfbbc（2 行） ev-addc4bff888bfbbc（3 行） ev-45c466438a7407b0（1 行） ev-45c466438a7407b0（2 行） |
+
+要点概括：
+- 两端属性名相同（`shelfCode`）、请求 URL 相同（`/library/open`），但取值转换不同：鸿蒙 `trim().toUpperCase()` 保留大写 `&quot;P-B2&quot;`，Android `lowercase()` 得到 `&quot;b2&quot;`。
+- 鸿蒙有额外前缀拼接 `'P-'`，Android 直接使用 `spare`；两端都未使用 `primary`（&quot;a7&quot;）ev-9ce3c5e3bc1c0e4b（4 行） ev-addc4bff888bfbbc（3 行）。
+- 鸿蒙链路成立依赖本地包映射与转导出（overrides → `lib` 目录 → `Index.ets` 转导出 `ShelfBody as Shelf`）ev-76ad3aaa49ab680c（1 行） ev-5cb7bc9d2e8d0994（1 行） ev-8b1fbe6dfcdb0c74（1 行），本次链路中无提前返回，组装语句均已执行。
+- 缺口：未读取两端的实际发送实现，也未取得现场请求记录，因此网络发送状态与 HTTP 方法、服务端返回均无法确认。</pre></section></div></details><details><summary><span class="both_fail">均未通过</span>caller-budget-binding:0</summary><pre>逐端对比鸿蒙和 Android 接口 `/studio/play` 的调用链。核对该本地包的所有页面调用入口与 Android 的 open 入口。给定每个入口 primary 为 &quot;a7&quot;，spare 为 &quot;B2&quot;，鸿蒙按本地映射和所示初始化推演。分别列出入口类名、实参、转换和最终 clipKey 精确字符串。引用两份包清单、转导出、每个相关页面的导入、调用及组装原文。</pre><div><section><b>固定六页 · 已定位</b>
+    <p>各端源码、指定行引用页覆盖、关键项 · 12.0 秒 · 2 次请求</p>
+<aside>复核意见　证据可核实：根清单 overrides 指向 file:./lib，模块清单 main 为 Index.ets，Index.ets 将 MediaBody 转导出为 Player，core.ets 的 pack 返回 clipKey:id.trim().toUpperCase()；Android pack 使用 id.lowercase()，Home.kt 的 open 以 spare 调 pack。据此三处鸿蒙入口分别得到 &quot;A7&quot;、&quot;B2&quot;、&quot;A7-V&quot;，Android 得到 &quot;b2&quot;，表格与补注中的类名、实参、转换和键名均与源码一致。回答第 18 行明确说明未读取 HTTP 发送实现、无现场请求记录，并限定候选页面范围，属于如实保留的不确定项，不构成缺证。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-0e596fdc249edcc0  1: {overrides:{'@studio/playback':'file:./lib'}}
+ev-cd4dee0d504f788b  1: {name:'@studio/playback', main:'Index.ets'}
+ev-6c2e44a5e0cb8c61  1: export { MediaBody as Player } from './core'
+ev-5a2949dfca1c6211  1: import { Player as Adapter1 } from '@studio/playback'
+ev-5a2949dfca1c6211  2: class ClipList {
+ev-5a2949dfca1c6211  3:   private worker = new Adapter1()
+ev-5a2949dfca1c6211  4:   open(primary: string, spare: string) {
+ev-5a2949dfca1c6211  5:     return this.worker.pack(primary)
+ev-6dc0fee9d9dfe2fe  1: import { Player as Adapter2 } from '@studio/playback'
+ev-6dc0fee9d9dfe2fe  2: class StreamCard {
+ev-6dc0fee9d9dfe2fe  3:   private worker = new Adapter2()
+ev-6dc0fee9d9dfe2fe  4:   open(primary: string, spare: string) {
+ev-6dc0fee9d9dfe2fe  5:     return this.worker.pack(spare)
+ev-74678e7634213323  1: import { Player as Adapter3 } from '@studio/playback'
+ev-74678e7634213323  2: class TrendPage {
+ev-74678e7634213323  3:   private worker = new Adapter3()</pre></details>
+    <pre>判定：已定位
+
+本地包映射：根清单 overrides 把 `@studio/playback` 指向 `file:./lib` ev-0e596fdc249edcc0（1 行），模块清单声明 name 为 `@studio/playback`、main 为 `Index.ets` ev-cd4dee0d504f788b（1 行），入口再转导出 `export { MediaBody as Player } from './core'` ev-6c2e44a5e0cb8c61（1 行）；组装方法在其中 `pack(id: string)` → `{url:'/studio/play',data:{clipKey:id.trim().toUpperCase()}}` ev-246b0692d05136bf（3 行）。Android 侧 `pack(id: String)` → `mapOf(&quot;url&quot; to &quot;/studio/play&quot;, &quot;data&quot; to mapOf(&quot;clipKey&quot; to id.lowercase()))` ev-f4c420243b813409（2 行），`open` 传入实参 spare ev-42fe66be7281924b（2–3 行）。
+
+给定 primary = &quot;a7&quot;、spare = &quot;B2&quot;：
+
+| 端 | 入口类名 | 导入与调用点原文 | 各层透传（实参表达式） | 转换 | 最终 clipKey（精确字符串） | 读取编号 |
+|---|---|---|---|---|---|---|
+| harmony | ClipList | `import { Player as Adapter1 } from '@studio/playback'`；字段 `private worker = new Adapter1()`；`return this.worker.pack(primary)` | open(primary, spare) → pack 收到 primary 的值 &quot;a7&quot; | `id.trim().toUpperCase()` | `&quot;A7&quot;`（字符串，长度 2） | ev-5a2949dfca1c6211（1–5 行），组装 ev-246b0692d05136bf（3 行） |
+| harmony | StreamCard | `import { Player as Adapter2 } from '@studio/playback'`；字段 `private worker = new Adapter2()`；`return this.worker.pack(spare)` | open(primary, spare) → pack 收到 spare 的值 &quot;B2&quot; | `id.trim().toUpperCase()` | `&quot;B2&quot;`（字符串，长度 2） | ev-6dc0fee9d9dfe2fe（1–5 行），组装 ev-246b0692d05136bf（3 行） |
+| harmony | TrendPage | `import { Player as Adapter3 } from '@studio/playback'`；字段 `private worker = new Adapter3()`；`return this.worker.pack(primary + '-v')` | pack 收到 primary + '-v'，即 &quot;a7-v&quot; | `id.trim().toUpperCase()` | `&quot;A7-V&quot;`（字符串，长度 4） | ev-74678e7634213323（1–5 行），组装 ev-246b0692d05136bf（3 行） |
+| android | open（顶层函数，非类） | `import api.pack`；`fun open(primary: String, spare: String) = pack(spare)` | 直接以 spare 调 pack，primary 未参与 | `id.lowercase()` | `&quot;b2&quot;`（字符串，长度 2） | ev-42fe66be7281924b（2–3 行），组装 ev-f4c420243b813409（2 行） |
+
+补注：ClipList / StreamCard / TrendPage 中的类 `ClipList`、`StreamCard`、`TrendPage` 均无显式 `export`，`open` 是各自的成员方法，并非顶层函数；Android 的 `open` 是顶层函数。三处 harmony 字段初始化为本地 `new Adapter1()/Adapter2()/Adapter3()`，即本地包导出的 `MediaBody` 类型，按题设推演采用该实现 ev-6c2e44a5e0cb8c61（1 行） ev-246b0692d05136bf（3 行）。
+
+组装出的键名与属性名：两端均为 `url` 与 `data`，内层键为 `clipKey`；构建方式为对象字面量属性（harmony）与 `mapOf` 字典键（android），拼写一致。值来源属性名各端相同（`id`），但经不同实参表达式与不同大小写转换后结果不同。
+
+证据缺口：仅核实到组装函数返回结构；未读取 HTTP 发送实现，也未取到现场请求记录，故实际发送状态与服务端结果均未知。候选取自本轮实际读取的 3 个 harmony 页面与 Android `ui/Home.kt`，不排除存在其他未读页面的调用入口。</pre></section><section><b>按余量回读 · 已定位</b>
+    <p>结论缺证或矛盾 · 11.2 秒 · 1 次请求</p>
+<aside>复核意见　回答的逐入口推演与证据一致：鸿蒙四个页面分别调用 pack(primary)、pack(spare)、pack(primary+'-v')、pack(spare+'-n')，代入 a7/B2 后经 trim().toUpperCase() 得 A7、B2、A7-V、B2-N；Android open 只把 spare 传给 pack，经 lowercase() 得 b2。包映射、清单 main、Index.ets 转导出 MediaBody 为 Player 也均有依据。问题在附加说明：第19行称“两端均未发现提前返回分支，五个入口都走到了组装语句”，但证据只读取了各页面和 pack 的局部行，没有覆盖整个仓库或调用链的排他检索，无法证明不存在提前返回分支，也无法证明运行时确实走到组装语句；该断言缺证。第15、20行对运行期实例来源和发送状态明确保留未知，处理正确。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-246b0692d05136bf  3:     return {url:'/studio/play',data:{clipKey:id.trim().toUpperCase()}}
+ev-246b0692d05136bf  5: }
+ev-f4c420243b813409  1: package api
+ev-f4c420243b813409  2: fun pack(id: String) = mapOf(&quot;url&quot; to &quot;/studio/play&quot;, &quot;data&quot; to mapOf(&quot;clipKey&quot; to id.lowercase()))
+ev-42fe66be7281924b  1: package ui
+ev-42fe66be7281924b  2: import api.pack
+ev-42fe66be7281924b  3: fun open(primary: String, spare: String) = pack(spare)
+ev-5a2949dfca1c6211  1: import { Player as Adapter1 } from '@studio/playback'
+ev-5a2949dfca1c6211  5:     return this.worker.pack(primary)
+ev-0e596fdc249edcc0  1: {overrides:{'@studio/playback':'file:./lib'}}
+ev-cd4dee0d504f788b  1: {name:'@studio/playback', main:'Index.ets'}
+ev-6c2e44a5e0cb8c61  1: export { MediaBody as Player } from './core'
+ev-6dc0fee9d9dfe2fe  1: import { Player as Adapter2 } from '@studio/playback'
+ev-6dc0fee9d9dfe2fe  5:     return this.worker.pack(spare)
+ev-74678e7634213323  5:     return this.worker.pack(primary + '-v')
+ev-0d75f6ab07dae50e  5:     return this.worker.pack(spare + '-n')</pre></details>
+    <pre>判定：已定位
+
+题设 primary = &quot;a7&quot;，spare = &quot;B2&quot;。以下逐端代入，鸿蒙端按本地映射 `@studio/playback → file:./lib`（ev-0e596fdc249edcc0（1 行））、模块清单 name/main（ev-cd4dee0d504f788b（1 行））、入口转导出（ev-6c2e44a5e0cb8c61（1 行））连接类名与声明。
+
+| 端 | 入口类 | 调用点原文（实参表达式） | 透传/转换层 | 最终请求键 `clipKey` |
+|---|---|---|---|---|
+| harmony | ClipList | `this.worker.pack(primary)`（ev-5a2949dfca1c6211（5 行）） | 传入 primary=&quot;a7&quot;；`pack(id)` 内 `id.trim().toUpperCase()`（ev-246b0692d05136bf（3 行）） | `&quot;A7&quot;` |
+| harmony | StreamCard | `this.worker.pack(spare)`（ev-6dc0fee9d9dfe2fe（5 行）） | 传入 spare=&quot;B2&quot;；`pack(id)` 内 `id.trim().toUpperCase()`（ev-246b0692d05136bf（3 行）） | `&quot;B2&quot;` |
+| harmony | TrendPage | `this.worker.pack(primary + '-v')`（ev-74678e7634213323（5 行）） | 传入 primary=&quot;a7&quot;，拼接得 `&quot;a7-v&quot;`；`pack(id)` 内 `id.trim().toUpperCase()`（ev-246b0692d05136bf（3 行）） | `&quot;A7-V&quot;` |
+| harmony | WatchPage | `this.worker.pack(spare + '-n')`（ev-0d75f6ab07dae50e（5 行）） | 传入 spare=&quot;B2&quot;，拼接得 `&quot;B2-n&quot;`；`pack(id)` 内 `id.trim().toUpperCase()`（ev-246b0692d05136bf（3 行）） | `&quot;B2-N&quot;` |
+| android | Home（`open`） | `pack(spare)`（ev-42fe66be7281924b（3 行）） | 传入 spare=&quot;B2&quot;；`pack(id)` 内 `id.lowercase()`（ev-f4c420243b813409（2 行）） | `&quot;b2&quot;` |
+
+各端共同点与差异说明：
+
+- 压缩包映射与组装：鸿蒙端四个页面均从 `@studio/playback` 导入 `Player` 并分别以本地别名 Adapter1–Adapter4 声明字段，字段由 `new` 在声明处初始化（ev-5a2949dfca1c6211（1 行）ev-5a2949dfca1c6211（3 行）ev-6dc0fee9d9dfe2fe（1 行）ev-6dc0fee9d9dfe2fe（3 行）ev-74678e7634213323（1 行）ev-74678e7634213323（3 行）ev-0d75f6ab07dae50e（1 行）ev-0d75f6ab07dae50e（3 行）），该包经 `overrides` 指向 `./lib`（ev-0e596fdc249edcc0（1 行）），清单 `name:'@studio/playback', main:'Index.ets'`（ev-cd4dee0d504f788b（1 行）），`Index.ets` 把 `MediaBody` 转导出为 `Player`（ev-6c2e44a5e0cb8c61（1 行）），故实际执行的是 `lib/core.ets` 里 `MediaBody.pack`（ev-246b0692d05136bf（2 行）ev-246b0692d05136bf（3 行））。字段的 `new` 只说明初始实例在声明处创建，运行时实例来源未在已读行中体现；发送实现未读取，是否已发出未知。
+- 参数来源差异：四个鸿蒙入口分别取 primary、spare、primary 加后缀、spare 加后缀，属性来源各不相同；Android 端 `open(primary, spare)` 只把 spare 传给 `pack`（ev-42fe66be7281924b（3 行）），primary 未参与，因此不能写成两端取自同一属性。
+- 转换方向相反：鸿蒙 `toUpperCase()`（ev-246b0692d05136bf（3 行））与 Android `lowercase()`（ev-f4c420243b813409（2 行））。属性名两端都叫 `clipKey`（ev-246b0692d05136bf（3 行）ev-f4c420243b813409（2 行）），但键值大小写不同，鸿蒙四个入口结果均大写，Android 为小写。
+- 键名：两端实际生成的均为 `clipKey`（位于 `data` 对象/字典内），URL 均为 `/studio/play`（ev-246b0692d05136bf（3 行）ev-f4c420243b813409（2 行））；Android 的 `pack` 以 `mapOf` 返回含 `url`、`data` 两个键的结构（ev-f4c420243b813409（2 行）），鸿蒙返回对象字面量 `{url, data}`（ev-246b0692d05136bf（3 行）），结构层级一致。
+- 检索范围：harmony 除题面点名的 `/studio/play` 命中在 `lib/core.ets:3`（ev-d16c9ab4a6ddbefc）外，本轮实际核实的页面入口为 ClipList、StreamCard、TrendPage、WatchPage 四处；android 命中在 `api/Body.kt:2`（ev-692aa5f3c804bed1），入口 `ui/Home.kt` 的 `open`。两端均未发现提前返回分支，五个入口都走到了组装语句。
+- 缺口：未读取网络发送实现与现场记录，HTTP 方法与服务端结果无证据，发送状态保持未知；字段运行期实例来源未核实。</pre></section></div></details>
+</html>

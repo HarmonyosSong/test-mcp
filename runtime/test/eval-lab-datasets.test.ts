@@ -225,7 +225,10 @@ test('多端 platforms 与 gold.trace 经 CRUD 写回保留（字段序与文件
       id: 'multi-1',
       question: '对比三端登录态续期逻辑',
       expected_scope: { platforms: ['harmony', 'android', 'ios'] },
-      gold: { root_cause: 'x', key_facts: ['a'], trace: ['prepare_source 绑 android', 'prepare_source 对照绑 ios'] },
+      gold: {
+        root_cause: 'x', key_facts: ['a'], trace: ['prepare_source 绑 android', 'prepare_source 对照绑 ios'],
+        evidence_conflicts: [{ id: 'version-drift', description: '版本来源不一致', observation_a: 'manifest 为 1', observation_b: '日志为 2' }],
+      },
     };
     const created = await routes.request('/datasets/seed.yaml/cases', {
       method: 'POST',
@@ -237,6 +240,7 @@ test('多端 platforms 与 gold.trace 经 CRUD 写回保留（字段序与文件
     const found = listed.cases.find((item) => item.id === 'multi-1');
     assert.deepEqual(found!.expected_scope, { platforms: ['harmony', 'android', 'ios'] });
     assert.deepEqual(found!.gold.trace, ['prepare_source 绑 android', 'prepare_source 对照绑 ios']);
+    assert.deepEqual(found!.gold.evidence_conflicts, multi.gold.evidence_conflicts);
     const raw = await readFile(join(dir, 'seed.yaml'), 'utf8');
     assert.ok(raw.includes('platforms'), '文件应保留 platforms');
     assert.ok(raw.includes('trace'), '文件应保留 trace');
@@ -642,6 +646,64 @@ test('GET 单读同源契约：文件稳定时 ETag 与 body 出自同一份字�
     assert.equal(response.headers.get('ETag'), `"${createHash('sha256').update(before).digest('hex')}"`);
     const { parseEvalDataset } = await import('../src/eval-lab/dataset.js');
     assert.deepEqual(await response.json(), parseEvalDataset(before.toString('utf8')));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('单题复核支持草稿和过期题，保留版本锁，转正时移除草稿来源', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'eval-review-'));
+  try {
+    const { routes } = makeModule(dir);
+    const path = '/datasets/review.yaml/cases';
+    const draft_source = { conversation_id: 'conv-one', message_id: 'msg-one', feedback_at: '2026-12-14' };
+    const draft = { ...CASE_A, draft_source, gold: { root_cause: '（待人工补）', key_facts: [], trace: ['read'] } };
+    const write = (url: string, body: unknown, etag?: string) => routes.request(url, {
+      method: etag ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json', ...(etag ? { 'If-Match': etag } : {}) },
+      body: JSON.stringify(body),
+    });
+    assert.equal((await write(path, draft)).status, 201);
+    const before = await routes.request(path);
+    const list = await before.json() as { cases: unknown[]; skipped: unknown[] };
+    assert.deepEqual(list.cases, []);
+    assert.doesNotMatch(JSON.stringify(list.skipped), /msg-one|read/);
+    const detail = await routes.request(path + '/case-a');
+    assert.deepEqual(await detail.json(), { case: draft, status: 'draft' });
+    const etag = detail.headers.get('ETag')!;
+    assert.equal(etag, before.headers.get('ETag'));
+    assert.equal((await routes.request(path + '/missing')).status, 404);
+    assert.equal((await write(path, { ...CASE_B, evidence_valid_until: '2000-01-01' })).status, 201);
+    assert.equal((await write(path + '/case-a', CASE_A, etag)).status, 409);
+    const fresh = await routes.request(path + '/case-a');
+    assert.equal((await write(path + '/case-a', { ...CASE_A, draft_source }, fresh.headers.get('ETag')!)).status, 200);
+    assert.deepEqual(await (await routes.request(path + '/case-a')).json(), { case: CASE_A, status: 'active' });
+    assert.deepEqual((await (await routes.request(path)).json() as { cases: unknown[] }).cases, [CASE_A]);
+    assert.equal((await (await routes.request(path + '/case-b')).json() as { status: string }).status, 'expired');
+    assert.doesNotMatch(await readFile(join(dir, 'review.yaml'), 'utf8'), /msg-one/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('旧自动草稿的失败步骤独立保存，MCP 只补根因不会认可原步骤', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'legacy-review-'));
+  try {
+    const { routes } = makeModule(dir);
+    const id = 'badcase-20261214-old';
+    const path = '/datasets/old.yaml/cases/' + id;
+    await writeFile(join(dir, 'old.yaml'), JSON.stringify([{
+      id, question: '第一问', gold: { root_cause: '（待人工补）', key_facts: [], trace: ['wrong_path'] },
+    }]));
+    const before = await routes.request(path);
+    const { case: item } = await before.json() as { case: { draft_trace: string[]; gold: { root_cause: string; trace?: string[] } } };
+    assert.deepEqual(item.draft_trace, ['wrong_path']);
+    assert.equal(item.gold.trace, undefined);
+    item.gold.root_cause = '人工确认';
+    const result = await routes.request(path, { method: 'PUT', body: JSON.stringify(item),
+      headers: { 'Content-Type': 'application/json', 'If-Match': before.headers.get('ETag')! } });
+    assert.equal(result.status, 200);
+    assert.doesNotMatch(await result.text(), /wrong_path|draft_trace/);
+    assert.doesNotMatch(await readFile(join(dir, 'old.yaml'), 'utf8'), /wrong_path|draft_trace/);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

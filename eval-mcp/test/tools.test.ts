@@ -468,6 +468,16 @@ describe('sync_pull 工具', () => {
     });
   });
 
+  it('保留本地复核队列，不拉取同名远端文件', async () => {
+    const targetDir = await makeTmpDir();
+    await writeFile(join(targetDir, 'reviewed.yaml'), '本地待审草稿');
+    const { byName, calls } = setup([{ body: { datasets: [{ file: 'reviewed.yaml' }] } }]);
+    const result = await byName.get('sync_pull')!.execute({ targetDir });
+    assert.equal(result.isError, undefined);
+    assert.equal(calls.length, 1);
+    assert.equal(await readFile(join(targetDir, 'reviewed.yaml'), 'utf8'), '本地待审草稿');
+  });
+
   it('覆盖既有镜像文件（原子替换）', async () => {
     const targetDir = await makeTmpDir();
     await writeFile(join(targetDir, 'a.yaml'), '旧镜像内容');
@@ -517,7 +527,8 @@ describe('badcase_auto_draft 工具', () => {
     assert.equal(body.question, BADCASE_DETAIL.question);
     assert.equal(body.gold.root_cause, '（待人工补）线上 badcase conv-new');
     assert.deepEqual(body.gold.key_facts, []);
-    assert.deepEqual(body.gold.trace, BADCASE_DETAIL.trace);
+    assert.equal(body.gold.trace, undefined);
+    assert.deepEqual(body.draft_source.trace, BADCASE_DETAIL.trace);
     assert.equal('verdict' in body.gold, false);
     // 水位前进到已处理最大 feedback_at
     assert.equal((await readFile(watermarkFile, 'utf8')).trim(), BADCASE_ITEM.feedback_at);
@@ -623,4 +634,19 @@ describe('capture_log_fixtures 工具', () => {
     const { byName } = setup([{ body: {} }]);
     await assert.rejects(() => byName.get('capture_log_fixtures')!.execute({ file: 'a.yaml', case_id: 'c1' }));
   });
+});
+
+it('草稿按 id 单独打开使用详情版本，日志捕获精确传递回答 ID', async () => {
+  const { fetcher, calls } = fakeFetcher([
+    { body: { cases: [], skipped: [{ id: 'draft', reason: '待补' }] }, headers: { ETag: '"old"' } },
+    { body: { case: { id: 'draft', question: '完整问题' }, status: 'draft' }, headers: { ETag: '"new"' } },
+    { body: { fixtures: {} } },
+  ]);
+  const client = createEvalClient({ baseUrl: BASE, token: TOKEN, fetcher });
+  const hit = await client.getCase('a.yaml', 'draft');
+  assert.equal(calls[1].url, API + '/datasets/a.yaml/cases/draft');
+  assert.deepEqual(hit, { case: { id: 'draft', question: '完整问题' }, etag: '"new"' });
+  const tool = buildTools(client).find(item => item.name === 'capture_log_fixtures')!;
+  await tool.execute({ file: 'a.yaml', case_id: 'draft', conversation_id: 'conv', message_id: 'answer' });
+  assert.deepEqual(JSON.parse(calls[2].body!), { conversation_id: 'conv', message_id: 'answer' });
 });

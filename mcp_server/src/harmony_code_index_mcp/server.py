@@ -190,9 +190,8 @@ def _score_entry(entry: IndexEntry, query: str, terms: list[str]) -> int:
     norm_haystack = _norm_text(haystack)
     norm_identity = _norm_text(identity)
     score = 0
-    if query and query in haystack:
-        score += 5
-    elif query and (norm_query := _norm_text(query)) and norm_query in norm_haystack:
+    norm_query = _norm_text(query)
+    if (query and query in haystack) or (norm_query and norm_query in norm_haystack):
         score += 5
     for term in terms:
         norm_term = _norm_text(term)
@@ -317,6 +316,7 @@ def create_code_index_server(
         if not candidates and version:
             candidates = collect(enforce_version=False)
             version_fallback = bool(candidates)
+
         def _version_rank(entry: IndexEntry) -> int:
             # 同分时代表条目必须是窗口内较新的版本：entry_id 是哈希截断，
             # 按它排序等于随机选版本，会把 agent 引导到旧快照取证。

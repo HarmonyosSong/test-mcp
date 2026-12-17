@@ -27,6 +27,7 @@ import { CapabilityMcp } from '../capabilities/mcp.js';
 import type { ModelConfiguration } from '../model/configuration.js';
 import { RepositoryGitError } from '../capabilities/repository.js';
 import { isFaultFinalAnswer } from '../channels/yach/archive.js';
+import { registerCaseReview } from './case-review.js';
 import { invalidJsonError, requestValidationError } from './errors.js';
 import { redactRecord, redactRecordInPlace, redactSensitiveText } from '../security/redaction.js';
 import { requireOpikEvalToken, type AuthVariables } from '../auth/index.js';
@@ -47,6 +48,7 @@ interface ConversationRouteOptions {
   slotRegistry?: AgentSlotRegistry;
   compassAvailable?: boolean;
   investigationBudget?: InvestigationBudget;
+  followupCapacity?: RunDiagnosisRoundOptions['followupCapacity'];
   createConversationSource?: (input: {
     platform: Exclude<ConversationRecord['platform'], null>;
     productLine: ConversationRecord['product_line'];
@@ -129,11 +131,12 @@ export function createConversationRoutes(
     const { id, prepared, admissionGrant, content, requestSignal, ownerSubject } = input;
     const runController = new AbortController();
     const signal = AbortSignal.any([requestSignal, runController.signal]);
+    let streamClosed = false;
     const body = new ReadableStream<Uint8Array>({
       async start(controller) {
         const encoder = new TextEncoder();
-        let streamClosed = false;
         let terminalSent = false;
+        let released = false;
         let textStarted = false;
         let runId = '';
         let assistantMessageId = '';
@@ -151,12 +154,11 @@ export function createConversationRoutes(
         }, 10_000);
         // 后台协查：终态事件照发，但连接保持到协查结果落地（或客户端断开/超时），
         // 让 web 用户不刷新也能看到协查结论。
-        let followupResolve!: () => void;
-        const followupDone = new Promise<void>((resolve) => { followupResolve = resolve; });
-        const clientGone = new Promise<void>((resolve) => {
-          if (requestSignal.aborted) resolve();
-          else requestSignal.addEventListener('abort', () => resolve(), { once: true });
-        });
+        // 回执可能早于主轮出站后处理完成。这里只传消息 ID，终态发出后再读取最新快照。
+        let followupResolve!: (messageId: string | null) => void;
+        const followupDone = new Promise<string | null>((resolve) => { followupResolve = resolve; });
+        const stopWaiting = () => followupResolve(null);
+        let followupTimer: NodeJS.Timeout | undefined;
         try {
           const result = await runDiagnosisRound({
             store,
@@ -173,17 +175,12 @@ export function createConversationRoutes(
               slotRegistry: options.slotRegistry,
               compassAvailable: options.compassAvailable,
               investigationBudget: options.investigationBudget,
+              followupCapacity: options.followupCapacity,
               createConversationSource: options.createConversationSource,
               decompileBinary: options.decompileBinary,
               h5Source: options.h5Source,
-              onCompassFollowupSettled: ({ conversation: settled, message: followupMessage }) => {
-                send(sse('STATE_SNAPSHOT', runId, {
-                  conversation_id: id,
-                  followup_message_id: followupMessage.id,
-                  conversation: publicView(settled),
-                }));
-                followupResolve();
-              },
+              onCompassFollowupSettled: ({ message }) => followupResolve(message.id),
+              onCompassFollowupClosed: stopWaiting,
             },
             onPrepared: ({ assistantMessage, runId: preparedRunId, conversation: prepared }) => {
               runId = preparedRunId;
@@ -207,6 +204,9 @@ export function createConversationRoutes(
               } else if (event.type === 'tool-end') {
                 send(sse('TOOL_CALL_END', runId, {
                   message_id: assistantMessageId,
+                  ...(prepared.assistantMessage.investigation
+                    ? { investigation: redactRecord(prepared.assistantMessage.investigation, redact) }
+                    : {}),
                   tool_event: redactRecord(event.event, redact),
                 }));
               }
@@ -243,6 +243,9 @@ export function createConversationRoutes(
               // 出图失败不阻断网页终态。
             }
           }
+          // 终态对外可见时已允许下一轮提交。后续 SSE 订阅不持有诊断名额。
+          await admission.release(admissionGrant.runId);
+          released = true;
           if (textStarted) send(sse('TEXT_MESSAGE_END', runId, { message_id: result.assistantMessage.id }));
           send(sse('STATE_SNAPSHOT', runId, { conversation_id: id, conversation: publicView(result.conversation) }));
           if (result.terminal === 'completed') {
@@ -261,16 +264,25 @@ export function createConversationRoutes(
             // 出站事件已发完，立刻恢复落库版：协查 settle 等后续写库不得把签名 URL 带进去。
             result.assistantMessage.content = persistContent;
           }
-          if (result.compassFollowupPending) {
+          if (result.compassFollowupPending && !signal.aborted) {
             send(sse('FOLLOWUP_PENDING', runId, { conversation_id: id }));
-            // 协查后台等待（上限=远端 invoke 超时 + 收尾余量）；客户端断开则提前放行。
-            await Promise.race([
-              followupDone,
-              clientGone,
-              new Promise<void>((resolve) => setTimeout(resolve, 660_000)),
-            ]);
+            signal.addEventListener('abort', stopWaiting, { once: true });
+            followupTimer = setTimeout(stopWaiting, 660_000);
+            const messageId = await followupDone;
+            if (!messageId || signal.aborted) return;
+            const settled = await store.getConversation(id);
+            // 新一轮已有独立事件流，旧订阅不得覆盖它的实时文本。
+            const lastUser = settled.messages.filter((item) => item.role === 'user').at(-1);
+            if (lastUser?.id === prepared.userMessage.id && !signal.aborted) {
+              send(sse('STATE_SNAPSHOT', runId, {
+                conversation_id: id,
+                followup_message_id: messageId,
+                conversation: publicView(settled),
+              }));
+            }
           }
         } catch (error) {
+          if (terminalSent) return;
           const message = redact(error instanceof Error ? error.message : '诊断运行失败');
           if (runId) {
             if (textStarted) send(sse('TEXT_MESSAGE_END', runId, { message_id: assistantMessageId }));
@@ -284,12 +296,16 @@ export function createConversationRoutes(
           }
         } finally {
           clearInterval(keepalive);
-          // release 无条件：终态持久化失败路径也释放（条件 release 曾泄漏 grant 占住准入名额）。
-          await admission.release(admissionGrant.runId);
+          clearTimeout(followupTimer);
+          signal.removeEventListener('abort', stopWaiting);
+          // 终态持久化或出站后处理异常同样要释放。
+          if (!released) await admission.release(admissionGrant.runId);
           if (!streamClosed) controller.close();
+          streamClosed = true;
         }
       },
       cancel() {
+        streamClosed = true;
         runController.abort();
       },
     });
@@ -496,6 +512,8 @@ export function createConversationRoutes(
     }
   });
 
+  registerCaseReview(routes, store, options.caseArchiveDir);
+
   // 归档评价（web 端）：对指定故障终稿回写 正确/模糊/失败；重复提交以最新覆盖，与知音楼归档同口径。
   routes.post('/conversations/:id/messages/:messageId/feedback', async (context) => {
     let input: unknown;
@@ -513,10 +531,17 @@ export function createConversationRoutes(
       const saved = await saveWithRetry(store, context.req.param('id'), (latest) => {
         const message = latest.messages.find((item) => item.id === messageId);
         if (!message) throw new ArchiveApplyError('message_not_found');
-        if (message.role !== 'assistant' || !isFaultFinalAnswer(message.content)) {
+        if (message.role !== 'assistant' || message.status !== 'completed'
+          || (message.investigation && message.investigation.validation !== 'accepted')
+          || !isFaultFinalAnswer(message.content)) {
           throw new ArchiveApplyError('not_archivable');
         }
         message.analysis_feedback = {
+          resolution_state: parsed.data.resolution_state ?? message.analysis_feedback?.resolution_state,
+          failure_reason: parsed.data.verdict === 'correct' ? undefined
+            : parsed.data.failure_reason ?? message.analysis_feedback?.failure_reason,
+          actual_cause: parsed.data.actual_cause ?? message.analysis_feedback?.actual_cause,
+          resolution: parsed.data.resolution ?? message.analysis_feedback?.resolution,
           verdict: parsed.data.verdict,
           by_work_code: identity?.subject ?? null,
           by_name: identity?.displayName?.trim() || null,

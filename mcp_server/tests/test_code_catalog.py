@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -146,17 +147,30 @@ async def test_search_keeps_same_module_from_distinct_repositories(tmp_path: Pat
     product_line/form_factor 为空）同模块只幸存一个仓，召回静默折损。
     """
     index = tmp_path / "index.jsonl"
-    index.write_text(
-        "\n".join(
-            [
-                '{"entry_id":"h5-home-book","title":"首页 Home","module_id":"home","aliases":["home"],"platform":"h5","version":"master","repository_id":"group/cloud_learning_h5","resolved_commit":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","paths":[{"path":"packages/home/index.ts"}]}',
-                '{"entry_id":"h5-home-app","title":"首页 Home","module_id":"home","aliases":["home"],"platform":"h5","version":"master","repository_id":"group/xes_app_h5","resolved_commit":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","paths":[{"path":"src/pages/home/index.ts"}]}',
-                '{"entry_id":"h5-home-book-alt","title":"首页 Home","module_id":"home","aliases":["home"],"platform":"h5","version":"master","repository_id":"group/cloud_learning_h5","resolved_commit":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","paths":[{"path":"packages/home/list.ts"}]}',
-            ]
+
+    def row(key: str, repo: str, commit: str, path: str) -> str:
+        return json.dumps(
+            {
+                "entry_id": key,
+                "title": "首页 Home",
+                "module_id": "home",
+                "aliases": ["home"],
+                "platform": "h5",
+                "version": "master",
+                "repository_id": repo,
+                "resolved_commit": commit,
+                "paths": [{"path": path}],
+            },
+            ensure_ascii=False,
         )
-        + "\n",
-        encoding="utf-8",
-    )
+
+    book = "group/cloud_learning_h5"
+    rows = [
+        row("h5-home-book", book, "a" * 40, "packages/home/index.ts"),
+        row("h5-home-app", "group/xes_app_h5", "b" * 40, "src/pages/home/index.ts"),
+        row("h5-home-book-alt", book, "a" * 40, "packages/home/list.ts"),
+    ]
+    index.write_text("\n".join(rows) + "\n", encoding="utf-8")
     scope = tmp_path / "scope.json"
     scope.write_text('{"default":["master"],"hd":["master"]}', encoding="utf-8")
     async with Client(create_code_index_server(index, scope)) as client:

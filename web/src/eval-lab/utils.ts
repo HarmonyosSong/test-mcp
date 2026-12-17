@@ -1,6 +1,6 @@
 /** eval-lab 页面纯函数：表单序列化与指标展示格式化（web/test/eval-lab.test.mjs 钉住）。 */
 
-import type { AttemptFailureCategory } from './types';
+import type { AttemptFailureCategory, DraftSource, RunAggregate } from './types';
 
 /** 归因分类中文标签（web 逐遍明细展示用）。 */
 export const ATTEMPT_CATEGORY_LABEL: Record<AttemptFailureCategory, string> = {
@@ -30,17 +30,20 @@ export function attemptWhy(attempt: {
   judge_error?: string | null;
   judge_reason?: string | null;
   unsupported_claims?: Array<{ claim: string; why: string }>;
+  evidence_conflicts?: Array<{ conflict_id: string; preserved: boolean; reason: string }>;
 }): {
   rule_failures: string[];
   judge_error: string | null;
   judge_reason: string | null;
   unsupported_claims: Array<{ claim: string; why: string }>;
+  evidence_conflicts: Array<{ conflict_id: string; preserved: boolean; reason: string }>;
 } {
   return {
     rule_failures: Array.isArray(attempt.rule_failures) ? attempt.rule_failures : [],
     judge_error: attempt.judge_error ?? null,
     judge_reason: attempt.judge_reason ?? null,
     unsupported_claims: Array.isArray(attempt.unsupported_claims) ? attempt.unsupported_claims : [],
+    evidence_conflicts: Array.isArray(attempt.evidence_conflicts) ? attempt.evidence_conflicts : [],
   };
 }
 
@@ -65,14 +68,23 @@ export type CaseForm = {
   key_facts_text: string;
   /** gold 正确链路参考：每行一步。 */
   trace_text: string;
+  /** JSON array matching gold.evidence_conflicts schema. */
+  evidence_conflicts_text: string;
   evidence_valid_until: string;
 };
 
 export type EvalCasePayload = {
+  draft_source?: DraftSource;
   id: string;
   question: string;
   expected_scope?: { platform?: string; version?: string; platforms?: string[] };
-  gold: { verdict?: string; root_cause: string; key_facts: string[]; trace?: string[] };
+  gold: {
+    verdict?: string;
+    root_cause: string;
+    key_facts: string[];
+    trace?: string[];
+    evidence_conflicts?: Array<{ id: string; description: string; observation_a: string; observation_b: string }>;
+  };
   evidence_valid_until?: string;
 };
 
@@ -82,6 +94,9 @@ export function caseFormToEvalCase(form: CaseForm): EvalCasePayload {
   const version = form.version.trim();
   const platforms = form.platforms_text.split(/[\s,，、]+/).map((item) => item.trim()).filter(Boolean);
   const trace = form.trace_text.split('\n').map((line) => line.trim()).filter(Boolean);
+  const conflictText = (form.evidence_conflicts_text ?? '').trim();
+  const evidenceConflicts = conflictText ? JSON.parse(conflictText) as NonNullable<EvalCasePayload['gold']['evidence_conflicts']> : [];
+  if (!Array.isArray(evidenceConflicts)) throw new Error('冲突证据须填写 JSON 数组，清空标注请留空或填写 []');
   const verdict = form.verdict.trim();
   const validUntil = form.evidence_valid_until.trim();
   return {
@@ -101,6 +116,7 @@ export function caseFormToEvalCase(form: CaseForm): EvalCasePayload {
       root_cause: form.root_cause.trim(),
       key_facts: form.key_facts_text.split('\n').map((line) => line.trim()).filter(Boolean),
       ...(trace.length > 0 ? { trace } : {}),
+      ...(evidenceConflicts.length > 0 ? { evidence_conflicts: evidenceConflicts } : {}),
     },
     ...(validUntil ? { evidence_valid_until: validUntil } : {}),
   };
@@ -168,7 +184,7 @@ export function extractTraceFromAiEntries(entries: AiExportEntry[]): string[] {
       lines.push(formatTraceStep({ tool: tool.name, arguments_summary: tool.input_preview ?? null }));
     }
   });
-  if (lines.length === 0) throw new Error('导出里没有成功的工具调用步骤');
+  if (!lines.some(line => !/^【第 \d+ 轮】$/.test(line))) throw new Error('导出里没有成功的工具调用步骤');
   return lines;
 }
 
@@ -234,6 +250,14 @@ export function extractFirstUserQuestion(messages: Array<{ role?: string; conten
   return '';
 }
 
+/** 新消息按调查原问定位。旧记录只回溯选中回答前最近一条提问，禁止取之后的消息。 */
+export function questionForAnswer(messages: Array<{ id: string; role: string; content: string }>, answerId: string, questionId?: string): string {
+  const index = messages.findIndex(message => message.id === answerId);
+  if (index < 1) return '';
+  const before = messages.slice(0, index).reverse();
+  return extractFirstUserQuestion(questionId ? before.filter(item => item.id === questionId) : before);
+}
+
 /** 终稿判定锚点解析（五词，含信息查询；排除「（初步）」）：与归档条四词锚点独立。 */
 export function parseFinalVerdict(content: string): string | null {
   const match = content.match(/判定\s*[:：]\s*(已定位|可能定位|证据不足|工具异常|信息查询)(?!\s*[（(]\s*初步)/);
@@ -257,4 +281,15 @@ export function traceNoteForExtractError(error: unknown): string {
   return message.includes('没有成功的工具调用步骤')
     ? '无成功工具步骤，trace 留空（gold.trace 可空，不影响保存）'
     : 'trace 拉取失败，可之后从 AI 调试面板导出上传';
+}
+
+export function formatLocatedReview(review: RunAggregate['located_review']): string {
+  if (!review || !review.total) return '';
+  const flagged = review.rate == null ? '暂无有效样本' : `${review.flagged}/${review.assessed}（${formatPercent(review.rate)}）`;
+  return `已定位待复核 ${flagged} · 有效判分 ${review.assessed}/${review.total}`;
+}
+
+export function matchesDraftSource(source: DraftSource, feedback: DraftSource): boolean {
+  return feedback.conversation_id === source.conversation_id && feedback.message_id === source.message_id
+    && feedback.feedback_at === source.feedback_at;
 }

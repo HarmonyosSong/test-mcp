@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { streamChatMessage } from '../agui/client';
-import type { AguiEvent } from '../agui/events';
 import { api } from '../api';
 import { hasActiveAssistantStream, hasPendingFollowup } from '../lib/followup';
 import { loadSessionState } from '../sessionFlow';
@@ -35,10 +34,13 @@ export interface ChatController {
   activeId: string | null;
   sending: boolean;
   loaded: boolean;
+  switching: boolean;
+  draft: string;
+  setDraft: (text: string) => void;
   progress: ChatProgress | null;
   /** 本轮已初步收尾、服务端协查仍在后台等待：提示用户结果稍后自动同步。 */
   followupPending: boolean;
-  select: (id: string) => void;
+  select: (id: string, answerId?: string) => Promise<boolean>;
   createNew: (input?: CreateConversationInput) => Promise<boolean>;
   refresh: () => Promise<boolean>;
   /** 仅刷新侧栏会话摘要（不重载当前详情）。 */
@@ -55,248 +57,206 @@ export function useChatSessions({
 }: UseChatSessionsOptions): ChatController {
   const [summaries, setSummaries] = useState<ChatConversationSummary[]>([]);
   const [active, setActive] = useState<ChatConversation | null>(null);
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
+  // 选中目标只从已加载的详情派生，失败保留原会话。
+  const activeId = active?.id ?? null;
+  const [switching, setSwitching] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const [progress, setProgress] = useState<ChatProgress | null>(null);
   const [followupPending, setFollowupPending] = useState(false);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [running, setRunning] = useState<ReadonlySet<string>>(new Set());
   const activeIdRef = useRef<string | null>(null);
-  activeIdRef.current = activeId;
-  const abortRef = useRef<AbortController | null>(null);
-  // 状态提交到下一次渲染之间仍可能连点，同步锁负责真正的请求防重。
-  const busyRef = useRef(false);
+  const selection = useRef(0);
+  const requests = useRef(new Map<string, { controller: AbortController; latest?: ChatConversation }>());
+  const sending = !!activeId && running.has(activeId);
+
+  function updateDraft(id: string, value: string) {
+    setDrafts((previous) => {
+      const next = { ...previous };
+      if (value) next[id] = value;
+      else delete next[id];
+      return next;
+    });
+  }
 
   const refreshSummaries = useCallback(async () => {
-    const list = await api.listConversations();
-    setSummaries(list);
+    try {
+      setSummaries(await api.listConversations());
+    } catch {
+      onNotice({ kind: 'error', message: '会话列表刷新失败，请重试。' });
+    }
+  }, [onNotice]);
+
+  const show = useCallback((detail: ChatConversation | null) => {
+    const visible = detail && (requests.current.get(detail.id)?.latest ?? detail);
+    activeIdRef.current = visible?.id ?? null;
+    setActive(visible);
+    setFollowupPending(visible ? hasPendingFollowup(visible) : false);
+    setSwitching(false);
   }, []);
 
-  const updateFromEvent = useCallback(
-    (conversationId: string, event: AguiEvent, conversation: ChatConversation | null) => {
-      if (activeIdRef.current !== conversationId) return;
-      if (conversation && conversation.id === conversationId) setActive(conversation);
-      if (event.type === 'RUN_FINISHED' || event.type === 'RUN_ERROR') setProgress(null);
-      if (event.type === 'FOLLOWUP_PENDING') setFollowupPending(true);
-      // 后台协查落地的补推快照：协查中状态收尾，顺手刷新列表预览。
-      if (event.type === 'STATE_SNAPSHOT' && event.followup_message_id) {
-        setFollowupPending(false);
-        void refreshSummaries();
-      }
-    },
-    [refreshSummaries],
-  );
-
   const load = useCallback(async (): Promise<boolean> => {
+    const token = ++selection.current;
+    setSwitching(true);
     try {
       const state = await loadSessionState(api, activeIdRef.current);
+      if (token !== selection.current) return false;
       setSummaries(state.summaries);
-      setActive(state.active);
-      activeIdRef.current = state.activeId;
-      setActiveId(state.activeId);
-      setProgress(null);
-      // 刷新后恢复：按 consultations 推导是否有在途协查，有则亮起提示并进入轮询。
-      setFollowupPending(state.active ? hasPendingFollowup(state.active) : false);
+      show(state.active);
       setLoaded(true);
       return true;
     } catch {
-      onNotice({ kind: 'error', message: '会话列表加载失败，请稍后刷新。' });
+      if (token === selection.current) {
+        setSwitching(false);
+        onNotice({ kind: 'error', message: '会话列表加载失败，请稍后刷新。' });
+      }
       return false;
     }
-  }, [onNotice]);
+  }, [onNotice, show]);
 
   useEffect(() => {
     if (connection === 'connected' && !loaded) void load();
   }, [connection, loaded, load]);
 
-  // 协查中轮询：覆盖 SSE 已断的场景（刷新页面/重进会话/主动停止）。
-  // 发送流进行中的 tick 跳过——流式中间态由 SSE 驱动，轮询快照回盖会让正文回跳。
-  useEffect(() => {
-    if (!followupPending || !activeId) return;
-    const id = activeId;
-    const startedAt = Date.now();
-    const timer = window.setInterval(() => {
-      if (busyRef.current) return;
-      if (Date.now() - startedAt > FOLLOWUP_POLL_MAX_MS) {
-        setFollowupPending(false);
-        return;
-      }
-      void api
-        .getConversation(id)
-        .then((detail) => {
-          if (activeIdRef.current !== id || busyRef.current) return;
-          if (hasPendingFollowup(detail)) return;
-          // 协查已落地（consultation 脱离 sent）：整体刷新并收敛提示。
-          setActive(detail);
-          setFollowupPending(false);
-          void refreshSummaries();
-        })
-        .catch(() => {
-          // 网络抖动不致命，下个周期再试。
-        });
-    }, FOLLOWUP_POLL_INTERVAL_MS);
-    return () => window.clearInterval(timer);
-  }, [followupPending, activeId, refreshSummaries]);
-
-  // 后台 streaming 轮询：评测入口开跑、或刷新后点进仍在跑的会话——没有本页 SSE。
+  // 恢复后台诊断与协查。串行拉取，清理时作废最后一个在途请求。
   const streamPending = hasActiveAssistantStream(active);
   useEffect(() => {
-    if (!streamPending || !activeId || sending) return;
+    if (!activeId || sending || (!streamPending && !followupPending)) return;
     const id = activeId;
     const startedAt = Date.now();
-    const timer = window.setInterval(() => {
-      if (busyRef.current) return;
-      if (Date.now() - startedAt > STREAM_POLL_MAX_MS) return;
-      void api
-        .getConversation(id)
-        .then((detail) => {
-          if (activeIdRef.current !== id || busyRef.current) return;
-          setActive(detail);
-          setFollowupPending(hasPendingFollowup(detail));
-          if (!hasActiveAssistantStream(detail)) void refreshSummaries();
-        })
-        .catch(() => {
-          // 网络抖动不致命，下个周期再试。
-        });
-    }, STREAM_POLL_INTERVAL_MS);
-    return () => window.clearInterval(timer);
-  }, [streamPending, activeId, sending, refreshSummaries]);
+    let stale = false;
+    let timer: number;
+    const interval = streamPending ? STREAM_POLL_INTERVAL_MS : FOLLOWUP_POLL_INTERVAL_MS;
+    const limit = streamPending ? STREAM_POLL_MAX_MS : FOLLOWUP_POLL_MAX_MS;
+    const poll = async () => {
+      if (Date.now() - startedAt > limit) {
+        onNotice({ kind: 'error', message: '自动同步已超时，请刷新会话确认进度。' });
+        return;
+      }
+      try {
+        const detail = await api.getConversation(id);
+        if (stale || activeIdRef.current !== id || requests.current.has(id)) return;
+        setActive(detail);
+        setFollowupPending(hasPendingFollowup(detail));
+        if (!hasActiveAssistantStream(detail) && !hasPendingFollowup(detail)) {
+          void refreshSummaries();
+          return;
+        }
+      } catch {
+        // 短暂网络故障等待下个周期。
+      }
+      if (!stale) timer = window.setTimeout(poll, interval);
+    };
+    timer = window.setTimeout(poll, interval);
+    return () => {
+      stale = true;
+      window.clearTimeout(timer);
+    };
+  }, [activeId, sending, streamPending, followupPending, refreshSummaries, onNotice]);
 
-  const select = useCallback(
-    (id: string) => {
-      activeIdRef.current = id;
-      setActiveId(id);
-      setProgress(null);
-      setFollowupPending(false);
-      void api
-        .getConversation(id)
-        .then((conversation) => {
-          if (activeIdRef.current === id) {
-            setActive(conversation);
-            setFollowupPending(hasPendingFollowup(conversation));
-          }
-        })
-        .catch(() => onNotice({ kind: 'error', message: '会话详情加载失败。' }));
-    },
-    [onNotice],
-  );
-
-  const createNew = useCallback(async (input: CreateConversationInput = {}) => {
+  const select = useCallback(async (id: string, answerId?: string) => {
+    const token = ++selection.current;
+    setSwitching(true);
     try {
-      const created = await api.createConversation(input);
-      await refreshSummaries();
-      activeIdRef.current = created.id;
-      setActive(created);
-      setActiveId(created.id);
-      setProgress(null);
-      setFollowupPending(false);
+      const detail = await api.getConversation(id);
+      if (token !== selection.current) return false;
+      const visible = requests.current.get(id)?.latest ?? detail;
+      if (answerId && (visible.id !== id || !visible.messages.some(m => m.id === answerId && m.role === 'assistant'))) {
+        setSwitching(false);
+        onNotice({ kind: 'error', message: '找不到原回答，请刷新统计后重试。' });
+        return false;
+      }
+      show(detail);
       return true;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : '创建会话失败';
-      onNotice({ kind: 'error', message });
+    } catch {
+      if (token !== selection.current) return false;
+      setSwitching(false);
+      onNotice({ kind: 'error', message: '会话详情加载失败，未切换会话。' });
       return false;
     }
-  }, [onNotice, refreshSummaries]);
+  }, [onNotice, show]);
 
-  const remove = useCallback(
-    async (id: string) => {
+  const createNew = useCallback(async (input: CreateConversationInput = {}) => {
+    const token = ++selection.current;
+    setSwitching(true);
+    try {
+      const created = await api.createConversation(input);
+      if (token === selection.current) show(created);
+      void refreshSummaries();
+      return true;
+    } catch (error) {
+      if (token === selection.current) setSwitching(false);
+      onNotice({ kind: 'error', message: error instanceof Error ? error.message : '创建会话失败' });
+      return false;
+    }
+  }, [onNotice, refreshSummaries, show]);
+
+  const remove = useCallback(async (id: string) => {
+    try {
+      await api.deleteConversation(id);
+      updateDraft(id, '');
+      if (activeIdRef.current === id) show(null);
+      void refreshSummaries();
+    } catch (error) {
+      onNotice({ kind: 'error', message: error instanceof Error ? error.message : '删除会话失败' });
+    }
+  }, [onNotice, refreshSummaries, show]);
+
+  const send = async (content: string) => {
+    // 闭包绑定可见详情，按钮和 Enter 共享同步防重锁。
+    const id = activeId;
+    if (!id || id !== activeIdRef.current || switching || streamPending || requests.current.has(id)) return;
+    const controller = new AbortController();
+    const current: { controller: AbortController; latest?: ChatConversation } = { controller };
+    requests.current.set(id, current);
+    setRunning(new Set(requests.current.keys()));
+    try {
+      await streamChatMessage(id, content, {
+        signal: controller.signal,
+        onEvent: (event, conversation) => {
+          // 上轮结束后 SSE 仍可能补发协查快照。由本轮快照与轮询接管，避免回盖新消息。
+          if (requests.current.get(id) !== current) return;
+          if (event.type === 'RUN_STARTED' && conversation?.id === id) updateDraft(id, '');
+          if (conversation?.id === id) current.latest = conversation;
+          if (activeIdRef.current !== id) return;
+          if (current.latest) setActive(current.latest);
+          if (event.type === 'FOLLOWUP_PENDING') setFollowupPending(true);
+          else if (conversation) setFollowupPending(hasPendingFollowup(conversation));
+        },
+      });
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        onNotice({ kind: 'error', message: error instanceof Error ? error.message : '消息发送失败' });
+      }
       try {
-        await api.deleteConversation(id);
-        await refreshSummaries();
+        const detail = await api.getConversation(id);
         if (activeIdRef.current === id) {
-          activeIdRef.current = null;
-          setActiveId(null);
-          setActive(null);
-          setProgress(null);
-          setFollowupPending(false);
+          setActive(detail);
+          setFollowupPending(hasPendingFollowup(detail));
         }
-      } catch (error) {
-        const message = error instanceof Error ? error.message : '删除会话失败';
-        onNotice({ kind: 'error', message });
+      } catch {
+        // 已有 streaming 消息会在本页请求结束后自动转入轮询。
       }
-    },
-    [onNotice, refreshSummaries],
-  );
+    } finally {
+      requests.current.delete(id);
+      setRunning(new Set(requests.current.keys()));
+      void refreshSummaries();
+    }
+  };
 
-  const send = useCallback(
-    async (content: string) => {
-      const conversationId = activeIdRef.current;
-      if (!conversationId || busyRef.current) return;
+  function stop() {
+    if (activeId) requests.current.get(activeId)?.controller.abort();
+  }
 
-      busyRef.current = true;
-      const abortController = new AbortController();
-      abortRef.current = abortController;
-      setSending(true);
-      setProgress({ text: '正在检查应用' });
-      setFollowupPending(false);
-      try {
-        await streamChatMessage(conversationId, content, {
-          signal: abortController.signal,
-          onEvent: (event, conversation) =>
-            updateFromEvent(conversationId, event, conversation),
-          // 流彻底结束（协查落地/超时未回/主动停止）：向服务端求证一次真实在途状态——
-          // 仍在途则保持提示并转入轮询兜底，不落「提示消失但协查还活着」的中间态。
-          onClose: () => {
-            if (activeIdRef.current !== conversationId) return;
-            void api
-              .getConversation(conversationId)
-              .then((detail) => {
-                if (activeIdRef.current === conversationId) {
-                  setFollowupPending(hasPendingFollowup(detail));
-                }
-              })
-              .catch(() => setFollowupPending(false));
-          },
-        });
-        void refreshSummaries();
-      } catch (error) {
-        const aborted =
-          abortController.signal.aborted ||
-          (error instanceof DOMException && error.name === 'AbortError');
-        if (!aborted) {
-          const message = error instanceof Error ? error.message : '消息发送失败';
-          onNotice({ kind: 'error', message });
-        }
-        // 同步一次服务端真实状态（中断的回复会以 failed + 部分正文落盘）；
-        // 主动停止不影响服务端协查收尾——若在途则恢复提示并转入轮询。
-        try {
-          const detail = await api.getConversation(conversationId);
-          if (activeIdRef.current === conversationId) {
-            setActive(detail);
-            setFollowupPending(hasPendingFollowup(detail));
-          }
-        } catch {
-          // 保留本地状态
-        }
-        void refreshSummaries();
-      } finally {
-        if (abortRef.current === abortController) abortRef.current = null;
-        busyRef.current = false;
-        setSending(false);
-      }
-    },
-    [onNotice, refreshSummaries, updateFromEvent],
-  );
-
-  const stop = useCallback(() => {
-    abortRef.current?.abort();
-  }, []);
-
-  const setModelOverride = useCallback(
-    async (spec: string) => {
-      const conversationId = activeIdRef.current;
-      if (!conversationId) return;
-      try {
-        const updated = await api.updateConversation(conversationId, {
-          model_override: spec,
-        });
-        if (activeIdRef.current === conversationId) setActive(updated);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : '切换模型失败';
-        onNotice({ kind: 'error', message });
-      }
-    },
-    [onNotice],
-  );
+  const setModelOverride = async (model_override: string) => {
+    const id = activeId;
+    if (!id || activeIdRef.current !== id || switching || sending || streamPending) return;
+    try {
+      const updated = await api.updateConversation(id, { model_override });
+      setActive((prev) => prev?.id === id ? { ...prev, model_override: updated.model_override } : prev);
+    } catch (error) {
+      onNotice({ kind: 'error', message: error instanceof Error ? error.message : '切换模型失败' });
+    }
+  };
 
   return {
     summaries,
@@ -304,7 +264,10 @@ export function useChatSessions({
     activeId,
     sending,
     loaded,
-    progress,
+    switching,
+    draft: activeId ? drafts[activeId] ?? '' : '',
+    setDraft: (text: string) => { if (activeId) updateDraft(activeId, text); },
+    progress: sending ? { text: '正在准备排查' } : null,
     followupPending,
     select,
     createNew,

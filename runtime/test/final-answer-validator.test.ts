@@ -25,6 +25,22 @@ test('合格回答通过并解析判定锚点', () => {
   assert.equal(parseVerdictMarker('判定：证据不足\n还需要日志'), 'insufficient_evidence');
 });
 
+test('确定性本地复现与一般实现说明分别判定', () => {
+  const {registry,id} = registryWithObservation();
+  const question = '最小复现 submit(null) 为什么报错？';
+  const answer = '判定：信息查询\n提交时一定走到空值分支 '+id;
+  assert.equal(validateFinalAnswer(answer,registry,{question}).ok,false);
+  assert.equal(validateFinalAnswer(answer.replace('信息查询','已定位'),registry,{question}).ok,true);
+  assert.equal(validateFinalAnswer(answer,registry,{question:'只问实现，submit(null) 返回什么？'}).ok,true);
+  assert.equal(validateFinalAnswer(answer,registry,{question:'为什么线上报错？'}).ok,true);
+  for (const claim of ['会命中 **第一个分支**','只会走第一个分支','只会触发权限判断']) {
+    assert.equal(validateFinalAnswer('判定：信息查询\n'+claim+' '+id,registry,{question}).ok,false);
+  }
+  for (const claim of ['不一定会命中第一个分支','未必只会触发权限判断','可能会进入某个分支']) {
+    assert.equal(validateFinalAnswer('判定：信息查询\n'+claim+' '+id,registry,{question}).ok,true);
+  }
+});
+
 test('空回答被打回', () => {
   const check = validateFinalAnswer('   ', new ObservationRegistry());
   assert.equal(check.ok, false);
@@ -144,13 +160,13 @@ UID：5570040
 test('声称已发起协查但本轮未调协查工具 → 打回；真调过 → 放行', () => {
   const registry = new ObservationRegistry();
   // 线上事故复刻（conv-c85c14a684）：把「发起协查」当叙述写进最终答复，实际从未调用。
-  const claim = '判定：可能定位（初步）\n已把这批失败请求的原始对账凭据提交服务端协查，协查结果稍后会在本会话内同步。';
+  const claim = '判定：证据不足（初步）\n已把这批失败请求的原始对账凭据提交服务端协查，协查结果稍后会在本会话内同步。';
   const noCall = validateFinalAnswer(claim, registry, { calledTools: ['cloud_search'] });
   assert.equal(noCall.ok, false);
   if (!noCall.ok) assert.match(noCall.feedback, /并未调用 request_compass_followup/);
 
   // 「协查进行中」式表述同样拦截。
-  const ongoing = '判定：可能定位（初步）\n服务端协查进行中，结果稍后同步。';
+  const ongoing = '判定：证据不足（初步）\n服务端协查进行中，结果稍后同步。';
   assert.equal(validateFinalAnswer(ongoing, registry, { calledTools: ['cloud_search'] }).ok, false);
 
   // 真调过后台协查工具：放行（两种协查工具都算）。
@@ -164,18 +180,18 @@ test('声称已发起协查但本轮未调协查工具 → 打回；真调过 �
   );
 
   // 不误伤：说明「未协查」或建议「可再次发起协查」不是声称在途。
-  const noClaim = '判定：可能定位\n本地证据缺口如上，未发起协查；如需服务端结论，可再次提问重新发起协查。';
+  const noClaim = '判定：证据不足\n本地证据缺口如上，未发起协查；如需服务端结论，可再次提问重新发起协查。';
   assert.equal(validateFinalAnswer(noClaim, registry, { calledTools: ['cloud_search'] }).ok, true);
 });
 
 test('话术变体同样拦截：枚举动词之外的假声称（线上 conv-2047a895d6 / conv-0932995f40 复刻）', () => {
   const registry = new ObservationRegistry();
   // conv-2047a895d6（2026-12-02）：动词「发往」绕过「发起|提交」枚举，24 次工具零协查。
-  const shipped = '判定：可能定位\n要直接给出根因，仍需确认后端接口返回，我已把这个问题发往服务端协查，会核对这两个接口对该学员的返回内容。';
+  const shipped = '判定：证据不足\n要直接给出根因，仍需确认后端接口返回，我已把这个问题发往服务端协查，会核对这两个接口对该学员的返回内容。';
   assert.equal(validateFinalAnswer(shipped, registry, { calledTools: ['cloud_search'] }).ok, false);
 
   // conv-0932995f40（2026-12-02）：倒装「协查已在后台发起：核实…」，「发起」后不紧跟「协查」，38 次工具零协查。
-  const inverted = '判定：可能定位\n服务端协查已在后台发起：核实两个接口的返回字段差异；这份结果稍后会在本会话内同步。';
+  const inverted = '判定：证据不足\n服务端协查已在后台发起：核实两个接口的返回字段差异；这份结果稍后会在本会话内同步。';
   assert.equal(validateFinalAnswer(inverted, registry, { calledTools: ['cloud_search'] }).ok, false);
 
   // 同样的话真调过协查工具则放行。
@@ -185,7 +201,7 @@ test('话术变体同样拦截：枚举动词之外的假声称（线上 conv-20
   // 不误伤意愿/疑问/否定形态：这些不是声称在途。
   const offering = '判定：证据不足\n要定案需服务端核对，我可以正式发起服务端协查，需要我发起吗？';
   assert.equal(validateFinalAnswer(offering, registry, { calledTools: ['cloud_search'] }).ok, true);
-  const denied = '判定：可能定位\n本轮未发起服务端协查；如需服务端结论，可再次提问。';
+  const denied = '判定：证据不足\n本轮未发起服务端协查；如需服务端结论，可再次提问。';
   assert.equal(validateFinalAnswer(denied, registry, { calledTools: ['cloud_search'] }).ok, true);
 });
 
@@ -193,13 +209,13 @@ test('跨轮引述既有协查合法：会话历史存在已发出的协查时�
   const registry = new ObservationRegistry();
   // 协查是跨轮异步设计：第 1 轮真发起后，第 2 轮用户追问时本轮 calledTools 无协查工具，
   // 模型如实陈述「还在进行中」必须放行，否则逼迫模型重复真发起或写假话。
-  const inFlight = '判定：可能定位（初步）\n服务端协查还在后台进行中，结果回来我会在本会话内同步。';
+  const inFlight = '判定：证据不足（初步）\n服务端协查还在后台进行中，结果回来我会在本会话内同步。';
   assert.equal(
     validateFinalAnswer(inFlight, registry, { calledTools: ['cloud_search'], hasPriorConsultation: true }).ok,
     true,
   );
   // 完成态引述同样合法。
-  const settled = '判定：已定位\n服务端协查已确认根因是接口未下发字段，与本地源码结论一致。';
+  const settled = '判定：证据不足\n服务端协查已确认根因是接口未下发字段，与本地源码结论一致。';
   assert.equal(
     validateFinalAnswer(settled, registry, { calledTools: ['cloud_search'], hasPriorConsultation: true }).ok,
     true,
@@ -212,10 +228,10 @@ test('跨轮引述既有协查合法：会话历史存在已发出的协查时�
 test('时态词变体：「了/协查中」等完成态写法拦截，「为了/除了」不误伤', () => {
   const registry = new ObservationRegistry();
   // 「了」完成态：review 探针复刻。
-  const le = '判定：可能定位\n这个问题提交服务端协查了，有结果我同步给大家。';
+  const le = '判定：证据不足\n这个问题提交服务端协查了，有结果我同步给大家。';
   assert.equal(validateFinalAnswer(le, registry, { calledTools: ['cloud_search'] }).ok, false);
   // 「协查中」进行态（旧正则「协查进行中」的回归保持）。
-  const mid = '判定：可能定位\n服务端协查中，请稍候。';
+  const mid = '判定：证据不足\n服务端协查中，请稍候。';
   assert.equal(validateFinalAnswer(mid, registry, { calledTools: ['cloud_search'] }).ok, false);
   // 「为了/除了」的「了」不是完成态。
   const purpose = '判定：证据不足\n为了后续协查方便，我先整理了日志时间线。';
@@ -225,10 +241,10 @@ test('时态词变体：「了/协查中」等完成态写法拦截，「为了/
 test('否定词只在「协查」前紧邻生效：转折/后置否定不豁免假声称', () => {
   const registry = new ObservationRegistry();
   // 「不」出现在声称之后（转折），不能救下整句。
-  const twist = '判定：可能定位\n协查已发往服务端，但不知道什么时候返回。';
+  const twist = '判定：证据不足\n协查已发往服务端，但不知道什么时候返回。';
   assert.equal(validateFinalAnswer(twist, registry, { calledTools: ['cloud_search'] }).ok, false);
   // 「未来」的「未」不是否定词（旧正则可拦「协查结果…同步」，回归保持）。
-  const future = '判定：可能定位（初步）\n服务端协查结果未来会同步到本会话。';
+  const future = '判定：证据不足（初步）\n服务端协查结果未来会同步到本会话。';
   assert.equal(validateFinalAnswer(future, registry, { calledTools: ['cloud_search'] }).ok, false);
   // 紧邻前置否定合法。
   const negated = '判定：证据不足\n本轮无需协查，缺口在日志覆盖。';
@@ -238,13 +254,13 @@ test('否定词只在「协查」前紧邻生效：转折/后置否定不豁免�
 test('承诺态词（稍后/同步/推送）须与结果/会话共现：转发义与意愿态不误伤', () => {
   const registry = new ObservationRegistry();
   // 知音楼模板话术变体：「同步+人」是转发给研发，不是协查承诺。
-  const forward = '判定：已定位\n该问题归属服务端，请同步服务端研发同学协查跟进。';
+  const forward = '判定：证据不足\n该问题归属服务端，请同步服务端研发同学协查跟进。';
   assert.equal(validateFinalAnswer(forward, registry, { calledTools: ['cloud_search'] }).ok, true);
   // 意愿+时间词不是承诺。
   const laterOffer = '判定：证据不足\n如需要，稍后我可以帮你发起服务端协查。';
   assert.equal(validateFinalAnswer(laterOffer, registry, { calledTools: ['cloud_search'] }).ok, true);
   // 结果+同步仍是承诺态（回归保持）。
-  const promise = '判定：可能定位（初步）\n协查结果稍后同步。';
+  const promise = '判定：证据不足（初步）\n协查结果稍后同步。';
   assert.equal(validateFinalAnswer(promise, registry, { calledTools: ['cloud_search'] }).ok, false);
 });
 
@@ -252,7 +268,7 @@ test('「已知/已确认事实」等描述性搭配不算完成态，但「协�
   const registry = new ObservationRegistry();
   const known = '判定：证据不足\n基于已知学员信息，建议发起服务端协查核对。';
   assert.equal(validateFinalAnswer(known, registry, { calledTools: ['cloud_search'] }).ok, true);
-  const confirmed = '判定：已定位\n服务端协查已确认根因是接口未下发字段。';
+  const confirmed = '判定：证据不足\n服务端协查已确认根因是接口未下发字段。';
   assert.equal(validateFinalAnswer(confirmed, registry, { calledTools: ['cloud_search'] }).ok, false);
 });
 
@@ -263,7 +279,7 @@ test('半角标点同样是小句边界；打回反馈回显命中的小句', ()
   assert.equal(validateFinalAnswer(halfWidth, registry, { calledTools: ['cloud_search'] }).ok, true);
   // feedback 带命中小句，模型能定位是哪句触发。
   const check = validateFinalAnswer(
-    '判定：可能定位\n本地证据不足，我已把这个问题发往服务端协查，请等结果。',
+    '判定：证据不足\n本地证据不足，我已把这个问题发往服务端协查，请等结果。',
     registry,
     { calledTools: ['cloud_search'] },
   );
@@ -440,4 +456,190 @@ test('校验8 豁免：单端问题 / 不传 evidencedPlatforms（向后兼容�
   assert.equal(validateFinalAnswer(text, registry, { question: '鸿蒙跨报逻辑', bindingHistory: single, evidencedPlatforms: new Set() }).ok, true);
   const full = { attempted: new Set(['harmony', 'ios', 'android'] as const), bound: new Set(['harmony', 'ios', 'android'] as const), roundBound: new Set(['harmony', 'ios', 'android'] as const) };
   assert.equal(validateFinalAnswer(text, registry, { question: '鸿蒙 iOS 安卓三端跨报', bindingHistory: full }).ok, true);
+});
+
+test('同名文件逐端引用，删去任一端、仅放在代码块或拿日志代替均会打回', async () => {
+  const { sourceRouteOf, platformReferences } = await import('../src/diagnosis/source-binding.js');
+  const mount = (platform: string) => [{ repository_id: platform, resolved_commit:'v1', mount_path:'' }];
+  const scope = {
+    platform:'harmony', source_repositories:mount('harmony'),
+    compare_sources:{
+      ios:{ platform:'ios', bound_at:'1', source_repositories:mount('ios') },
+      android:{ platform:'android', bound_at:'2', source_repositories:mount('android') },
+    },
+  };
+  const registry = new ObservationRegistry({ resolveSource: target => sourceRouteOf(scope, target) });
+  const platforms = ['harmony','android','ios'] as const;
+  for (const target of platforms) {
+    registry.capture('read_project_file', { target }, { path:'Route.ts', content:'return true;' });
+  }
+  registry.capture('query', {}, { logs:[{ message:'example' }] });
+  const refs = platformReferences(registry.entries.values(), scope);
+  const context = { scope, question:'三端差异', platformReferences:refs,
+    bindingHistory:{ attempted:new Set(platforms), bound:new Set(platforms), roundBound:new Set<never>() } };
+  const ids = [...registry.entries.keys()];
+  const check = (body: string) => validateFinalAnswer('判定：信息查询\n' + body, registry, context);
+  assert.equal(check(ids.join(' ') + '\n"word" (3 字符)').ok,false);
+  assert.equal(check(ids.join(' ') + '\n"word" (4 字符)').ok,true);
+  const skippedHits = platforms.map(platform => ({platform,path:'Route.ts',line:50}));
+  const unsupported = validateFinalAnswer('判定：证据不足\n取值逻辑只可能在第 50 行。' + ids.join(' '),
+    registry, {...context,skippedHits});
+  assert.equal(unsupported.ok,false);
+  if (!unsupported.ok) assert.match(unsupported.feedback,/未读取/);
+  assert.equal(check(ids.join(' ')).ok, true);
+  for (const [i, label] of ['鸿蒙','安卓','iOS'].entries()) {
+    const omitted = ids.filter((_, n) => n !== i).join(' ');
+    const result = check(omitted + '\n```ts\n' + ids[i] + '\n```');
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.ok(result.feedback.includes(label));
+  }
+  // Searching an unimplemented side can succeed with no matches and no ID.
+  refs.delete('ios');
+  assert.equal(check(ids.slice(0,2).join(' ')).ok, true);
+  assert.equal(validateFinalAnswer('判定：证据不足\n仅安卓', registry, { ...context, question:'安卓' }).ok, true);
+});
+
+test('缺少现场信息时要求澄清判定，正常信息查询和有结果但有次要缺口的回答保留', () => {
+  const { registry, id } = registryWithObservation();
+  const context = { incidentReported:true, question:'这次故障的设备型号和版本号是什么？' };
+  const missing = '判定：信息查询\n仅凭这段描述，无法判断现场设备型号。';
+  const result = validateFinalAnswer(missing, registry, context);
+  assert.ok(!result.ok);
+  assert.match(result.feedback, /证据不足/);
+  assert.ok(validateFinalAnswer(missing.replace('信息查询','证据不足'), registry, context).ok);
+  assert.ok(validateFinalAnswer(missing, registry, { ...context, incidentReported:false }).ok);
+  assert.ok(validateFinalAnswer('判定：信息查询\n设备型号为 X，版本号未提供。', registry, context).ok);
+  assert.ok(validateFinalAnswer(missing + '已核实该版本实现 ' + id, registry, context).ok);
+});
+
+test('现场原因缺日志且正文承认无法确认时，单凭源码不得判定已定位或可能定位', () => {
+  const { registry, id } = registryWithObservation();
+  const question = '没有现场日志，能确定昨晚线上白屏的直接原因吗？';
+  for (const verdict of ['已定位','可能定位']) {
+    const body = '判定：' + verdict + '\n仅凭源码无法确定现场分支 ' + id;
+    const check = validateFinalAnswer(body, registry, { question });
+    assert.ok(!check.ok);
+    assert.match(check.feedback, /证据不足/);
+    assert.ok(validateFinalAnswer(body, registry, { question:'请解释本地复现的原因。' }).ok);
+    assert.ok(validateFinalAnswer(body.replace(verdict, '证据不足'), registry, { question }).ok);
+  }
+});
+
+test('指定现场请求时，同秒其他请求可作对照，不能支撑根因判定', () => {
+  const lines = ['ERROR requestId=play-9050 NET_DOWN','ERROR requestId=play-906 NET_DOWN','ERROR requestId=play-905 NO_PASS'];
+  const question = '本次线上故障 requestId=play-905，判断播放失败原因。\n' + lines.join('\n');
+  const registry = new ObservationRegistry({inputTexts:[question]});
+  const {evidence_refs:refs} = registry.capture('parse_hilog', {log_text:lines.join('\n')},
+    {error_lines:lines.map((excerpt,i) => ({line:i+1,excerpt}))}) as { evidence_refs: {id:string}[] };
+  const restored = ObservationRegistry.restore(registry.snapshot());
+  const wrong = refs.slice(0,2).map(ref=>ref.id).join('、');
+  for (const verdict of ['已定位','可能定位']) {
+    const claim = '判定：'+verdict+'\n断网，见 '+wrong;
+    const check = validateFinalAnswer(claim,restored,{question});
+    assert.equal(check.ok,false);
+    assert.match(check.ok ? '' : check.feedback,/requestId/);
+  }
+  assert.ok(validateFinalAnswer('判定：证据不足\n其他请求 '+wrong,restored,{question}).ok);
+  assert.ok(validateFinalAnswer('判定：已定位\n权限不足 '+refs[2]!.id+'，对照 '+wrong,restored,{question}).ok);
+  assert.doesNotMatch(JSON.stringify(registry.snapshot()), /play-90|NET_DOWN|NO_PASS/);
+});
+
+test('明确报障和设备日志冲突时，两种版本必须完整保留且不能对调', () => {
+  const {registry,id} = registryWithObservation();
+  const question = '鸿蒙，报障填写 3.5.1，设备日志显示 3.6.0。线上出现异常，缺少对应入参，能确认原因吗？';
+  const check = (text:string) => validateFinalAnswer('判定：证据不足\n'+text+' '+id,registry,{question}).ok;
+  assert.equal(check('报障填写 3.5.1，设备日志显示 3.6.0。'),true);
+  assert.equal(check('报障填写 3.6.0，设备日志显示 3.5.1。'),false);
+  assert.equal(check('报障填写 3.5.10，日志实际 3.6.0。'),false);
+  assert.equal(check('日志实际 3.6.0。'),false);
+  assert.equal(validateFinalAnswer('判定：信息查询\n当前平台是鸿蒙。',registry,{
+    question:'刚才是哪个平台？',platformQuestion:question,
+  }).ok,true);
+  assert.equal(check('日志实际 3.6.0。\n```\n3.5.1\n```'),false);
+  const text = '判定：可能定位\n报障填写 3.5.1，设备日志显示 3.6.0。仅凭源码无法确认线上原因。'+id;
+  assert.equal(validateFinalAnswer(text,registry,{question}).ok,false);
+});
+
+test('仅有多端源码差异且问题明确缺现场请求时，不能用可能定位替代证据不足', () => {
+  const {registry} = registryWithObservation();
+  registry.capture('read_project_file',{relative_path:'Other.ts'},{path:'Other.ts',content:'return {}'});
+  const ids = [...registry.entries.keys()];
+  assert.equal(ids.length,2);
+  const question = '已挂载 Android 和 iOS。能据此确认昨晚用户订单失败是这个差异导致的吗？没有现场请求或日志。';
+  const body = '判定：可能定位\n代码差异存在，但不能据此认定订单失败由它导致。' + ids.join(' ');
+  assert.equal(validateFinalAnswer(body,registry,{question}).ok,false);
+  assert.equal(validateFinalAnswer(body.replace('可能定位','证据不足'),registry,{question}).ok,true);
+});
+
+test('问能否确认现场推测且没有日志，仅源码和明确承认无法核实的推测需要保留缺口',()=>{
+  const {registry,id} = registryWithObservation();
+  const question = '线上一直显示请刷新，怀疑从未同步，读 Catalog.ts 判断能否确认。现场没有日志。';
+  const reply = '判定：可能定位\n仅凭源码不能确认从未同步。'+id;
+  assert.equal(validateFinalAnswer(reply,registry,{question}).ok,false);
+  assert.equal(validateFinalAnswer(reply.replace('可能定位','证据不足'),registry,{question}).ok,true);
+});
+
+test('未指定请求编号时也不能用客户端源码证明服务端实际结果', () => {
+  const {registry,id} = registryWithObservation();
+  const text = '判定：已定位（仅客户端，远端证据不足）\n客户端调用已核实 '+id;
+  for (const question of ['核实调用链，能否确认服务端已保存？','这次后端是否已经写入订单？',
+    '服务器收到数据了吗？','本次服务侧是否成功受理？']) {
+    const check = validateFinalAnswer(text,registry,{question});
+    assert.ok(!check.ok && check.feedback.includes('服务端实际结果'),question);
+    assert.equal(validateFinalAnswer('判定：可能定位\n服务端已保存 '+id,registry,{question}).ok,false);
+    assert.equal(validateFinalAnswer('判定：证据不足\n仅核实客户端 '+id,registry,{question}).ok,true);
+  }
+  for (const question of ['不问服务端是否已保存，只看客户端实参','假设服务器已收到，如何实现回调？',
+    '后端是否支持保存？','只问后端保存逻辑是否已经实现','确认客户端成功后服务端保存接口如何调用？']) {
+    assert.equal(validateFinalAnswer('判定：已定位\n实现见 '+id,registry,{question}).ok,true,question);
+  }
+  registry.capture('query',{}, {logs:[{message:'服务端订单确已写入'}]});
+  const log = [...registry.entries.values()].find(entry=>entry.kind==='log')!;
+  const question = '这次后端是否已经写入订单？';
+  assert.equal(validateFinalAnswer('判定：已定位\n写入记录 '+log.id,registry,{question}).ok,true);
+  for (const marker of ['projection','truncated']) {
+    const partial = {...log,observation_context:{[marker]:true}};
+    assert.equal(validateFinalAnswer('判定：已定位\n写入记录 '+log.id,
+      {has:()=>true,get:()=>partial},{question}).ok,false);
+  }
+});
+
+test('已挂载端明确要求逐端核实，漏查时退回，零命中和失败不要求编造引用',()=>{
+  const {registry,id} = registryWithObservation();
+  const text = '判定：证据不足\n鸿蒙见 '+id+'，安卓尚无可引用原文。';
+  const platforms = new Set(['harmony','android'] as const);
+  const options = {
+    question:'逐端核对鸿蒙和 Android 的调用链。',
+    bindingHistory:{bound:platforms,attempted:platforms,roundBound:new Set<never>()},
+    comparisonTargets:platforms,evidencedPlatforms:new Set(['harmony'] as const),
+  };
+  const check = validateFinalAnswer(text,registry,options);
+  assert.equal(check.ok,false);
+  if (!check.ok) assert.match(check.feedback,/安卓.*读取\/搜索/);
+  assert.ok(validateFinalAnswer(text,registry,{...options,evidencedPlatforms:platforms}).ok);
+  assert.ok(validateFinalAnswer(text,registry,{...options,comparisonTargets:new Set(['harmony'])}).ok);
+});
+
+test('已挂载的快照不能说成不存在，区分具体文件、条件和其它版本',()=>{
+  const {registry,id} = registryWithObservation();
+  const platforms = new Set(['android'] as const);
+  const check=(line:string)=>validateFinalAnswer('判定：证据不足\n'+line+' 见 '+id,registry,{
+    bindingHistory:{bound:platforms,attempted:platforms,roundBound:new Set()},
+  });
+  assert.equal(check('当前工作区没有 Android 端的源码快照——还需补充。').ok,false);
+  for (const line of ['如果没有 Android 端的源码快照，无法核实。','没有 Android 端源码快照中的对应文件。',
+    '当前工作区没有 Android 旧版本的快照。','安卓快照已挂载，读取失败。']) assert.ok(check(line).ok,line);
+});
+
+test('已绑定平台仍可说明检索覆盖不全，继续拦截端级快照缺失',()=>{
+  const {registry,id}=registryWithObservation();
+  const platforms=new Set(['harmony'] as const);
+  const check=(line:string)=>validateFinalAnswer('判定：证据不足\n'+line+' 见 '+id,registry,{
+    bindingHistory:{bound:platforms,attempted:platforms,roundBound:new Set()},
+  });
+  for (const line of ['Harmony 端源码检索结果不完整','鸿蒙源码的搜索范围不全','鸿蒙代码扫描覆盖不完整']) {
+    assert.ok(check(line).ok,line);
+  }
+  for (const line of ['鸿蒙源码不完整','鸿蒙源码检索后发现快照不全','鸿蒙代码无法读取',
+    'Harmony 端源码检索结果不完整，鸿蒙快照缺失']) assert.equal(check(line).ok,false,line);
 });

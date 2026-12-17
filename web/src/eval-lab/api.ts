@@ -62,8 +62,13 @@ export function syncPull(): Promise<{ files: Array<{ file: string; case_count: n
     .then((body) => body.sync);
 }
 
+export function fetchBadcaseDetail(id: string, messageId?: string): Promise<{ badcase: Pick<BadcaseItem, 'conversation_id' | 'message_id' | 'question' | 'feedback_at'> & { actual_cause?: string; trace: string[] } }> {
+  const query = messageId ? '?message_id=' + encodeURIComponent(messageId) : '';
+  return request('/eval-lab/badcases/' + encodeURIComponent(id) + query);
+}
+
 export function fetchBadcases(): Promise<{ badcases: BadcaseItem[] }> {
-  return request('/eval-lab/badcases');
+  return request('/eval-lab/badcases?scope=turn');
 }
 
 /** 题目列表 + 响应 ETag（文件内容哈希）：后续更新/删除带 If-Match 乐观锁用；无 ETag 头 → null。 */
@@ -71,6 +76,35 @@ export async function fetchCases(file: string): Promise<{ cases: EvalCaseItem[];
   const response = await requestRaw(`/eval-lab/datasets/${encodeURIComponent(file)}/cases`);
   const data = (await response.json()) as { cases: EvalCaseItem[]; skipped: SkippedCase[] };
   return { ...data, etag: response.headers.get('ETag') };
+}
+
+type ReviewGroup = {
+  total: number; eligible: number; confirmed: number; rated: number; correct: number; incorrect: number; measured: number;
+  coverage: number | null; error_rate: number | null; tokens_per_correct: number | null;
+};
+
+export type ReviewQueueItem = {
+  conversation_id: string; message_id: string; verdict: 'located' | 'probable'; created_at: string | null;
+  eligible_evidence: number;
+};
+
+export function fetchReviewQuality(): Promise<{
+  located: ReviewGroup; probable: ReviewGroup; review_queue: ReviewQueueItem[];
+  review_queue_total: number; invalid: number; excluded: number;
+}> {
+  return request('/eval-lab/review-quality');
+}
+
+export function importReviewedDrafts(): Promise<{ file: string; created: number; existing: number; invalid: number; unconfirmed: number }> {
+  return request('/eval-lab/reviewed-drafts', { method: 'POST' });
+}
+
+export async function fetchCase(file: string, id: string) {
+  const response = await requestRaw(`/eval-lab/datasets/${encodeURIComponent(file)}/cases/${encodeURIComponent(id)}?review=true`);
+  const data = await response.json() as { case: EvalCaseItem; reviewed_cause?: string | null; status: 'active' | 'draft' | 'expired' };
+  const etag = response.headers.get('ETag');
+  if (!etag || data.case.id !== id) throw new Error('无法核对题目版本，请刷新题库。');
+  return { ...data, etag };
 }
 
 export function createCase(file: string, payload: EvalCasePayload): Promise<{ case: EvalCaseItem }> {
@@ -81,11 +115,11 @@ export function createCase(file: string, payload: EvalCasePayload): Promise<{ ca
 }
 
 /** 更新单题；ifMatch（fetchCases 返回的 ETag）带上则走 If-Match 乐观锁，过期服务端 409。 */
-export function updateCase(file: string, id: string, payload: EvalCasePayload, ifMatch?: string): Promise<{ case: EvalCaseItem }> {
+export function updateCase(file: string, id: string, payload: EvalCasePayload, ifMatch?: string, manualReview = false): Promise<{ case: EvalCaseItem }> {
   return request(`/eval-lab/datasets/${encodeURIComponent(file)}/cases/${encodeURIComponent(id)}`, {
     method: 'PUT',
     body: JSON.stringify(payload),
-    ...(ifMatch ? { headers: { 'If-Match': ifMatch } } : {}),
+    headers: { ...(ifMatch ? { 'If-Match': ifMatch } : {}), ...(manualReview ? { 'X-Review-Mode': 'manual' } : {}) },
   });
 }
 
@@ -114,10 +148,10 @@ export function cancelRun(id: string): Promise<{ run: EvalRunRecord }> {
 }
 
 /** 捕获源会话日志工具观测为题目 fixture（精确回放）：题目须已存在（404）；观测未接入 503，错误原样透传。 */
-export function captureLogFixtures(file: string, id: string, conversationId: string): Promise<{ fixtures: FixtureCaptureResult }> {
+export function captureLogFixtures(file: string, id: string, conversationId: string, messageId?: string): Promise<{ fixtures: FixtureCaptureResult }> {
   return request(`/eval-lab/datasets/${encodeURIComponent(file)}/cases/${encodeURIComponent(id)}/capture-log-fixtures`, {
     method: 'POST',
-    body: JSON.stringify({ conversation_id: conversationId }),
+    body: JSON.stringify({ conversation_id: conversationId, message_id: messageId }),
   });
 }
 

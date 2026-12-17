@@ -1,4 +1,5 @@
-import { FolderGit2, MessageSquare, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { Search, FolderGit2, MessageSquare, Plus, Trash2 } from 'lucide-react';
 import { formatDate } from '../../format';
 import { MagneticButton } from '../MagneticButton';
 import type { ChatConversationSummary } from '../../types';
@@ -13,6 +14,10 @@ interface ChatPanelProps {
 }
 
 export function ChatPanel({ summaries, activeId, onSelect, onCreate, onDelete }: ChatPanelProps) {
+  const [query, setQuery] = useState('');
+  const visible = summaries.filter(item =>
+    [item.title, item.id, item.repository_name].some(text => text?.toLowerCase().includes(query.trim().toLowerCase())),
+  );
   return (
     <div className="queue-pane" aria-label="聊天会话列表">
       <div className="queue-controls">
@@ -20,11 +25,15 @@ export function ChatPanel({ summaries, activeId, onSelect, onCreate, onDelete }:
           <Plus size={15} />
           <span>新建会话</span>
         </MagneticButton>
+        <label className="search-field">
+          <Search size={14} />
+          <input value={query} onChange={event => setQuery(event.target.value)} type="search" placeholder="搜索会话、仓库或 ID" aria-label="搜索会话" />
+        </label>
       </div>
 
       <div className="queue-list scroll-region">
-        {summaries.length ? (
-          summaries.map((item) => (
+        {visible.length ? (
+          visible.map((item) => (
             <div
               key={item.id}
               className={`case-card chat-card ${activeId === item.id ? 'selected' : ''}`}
@@ -68,8 +77,8 @@ export function ChatPanel({ summaries, activeId, onSelect, onCreate, onDelete }:
         ) : (
           <div className="empty-queue">
             <MessageSquare size={26} />
-            <strong>还没有会话</strong>
-            <span>点击「新建会话」开始提问</span>
+            <strong>{query ? '没有匹配的会话' : '还没有会话'}</strong>
+            <span>{query ? '请尝试其他关键词' : '点击「新建会话」开始提问'}</span>
           </div>
         )}
       </div>

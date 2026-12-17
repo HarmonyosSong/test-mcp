@@ -1,0 +1,675 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>诊断 Agent 逐轮对比</title><style>
+body{overflow-wrap:anywhere;margin:auto;padding:32px 5vw 60px;max-width:1080px;background:#f5f6f4;color:#172c30;font:15px/1.6 system-ui;font-variant-numeric:tabular-nums}
+h1{font-size:clamp(24px,4vw,34px);margin:.35em 0}h2{font-size:19px}small,p{color:#50666a}table,details{width:100%;background:white;border:1px solid #dbe2df;border-radius:12px;border-spacing:0}
+td,th{text-align:right;padding:7px 16px;border-bottom:1px solid #edf1ee}th:first-child,td:first-child{text-align:left}th{background:#17383b;color:white}td:last-child{color:#006851;font-weight:600}
+table{overflow:hidden}tr:nth-child(7) td,tr:nth-child(13) td{border-top:2px solid #cbdbd6}
+details{margin-bottom:10px}summary{cursor:pointer;padding:13px;font-weight:600;overflow-wrap:anywhere}
+.improved{color:#00795e}.regressed,.both_fail{color:#b34227}summary span{margin-right:12px}div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;padding:14px}aside{padding:12px;background:#eaf4ef;border-radius:9px}
+pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 14px}section pre{margin:10px 0}
+@media(max-width:640px){div{grid-template-columns:minmax(0,1fr)}section{min-width:0;overflow-wrap:anywhere}body{padding:18px 12px;font-size:13px}td,th{padding:6px}}
+</style>
+<small>RUNTIME　/　deepseek-v4.1-flash　·　4 个合成案例　·　4 轮</small>
+<h1>诊断 Agent 逐轮对比</h1>
+<p>冻结版本 7e5b4c1 与工作区快照 cbcd35897e 共用同一模型、工具服务、题目与计分器。两版同时运行，耗时受并发负载影响。</p>
+<p>冻结版使用文本导航，工作区启用内置索引。完成索引查询只表示工具返回成功，调用关系仍需回读源码核实。</p>
+<table><thead><tr><th>检查项</th><th>旧版</th><th>工作区快照</th></tr></thead><tbody>
+<tr><td>全部检查通过</td><td>1 / 4</td><td>2 / 4</td></tr><tr><td>题目要求通过</td><td>2 / 4</td><td>4 / 4</td></tr><tr><td>判定符合预期</td><td>4 / 4</td><td>4 / 4</td></tr><tr><td>指定源码引用齐全</td><td>—</td><td>—</td></tr><tr><td>指定日志行引用齐全</td><td>—</td><td>—</td></tr><tr><td>引用页覆盖各端指定行</td><td>3 / 4</td><td>4 / 4</td></tr><tr><td>完成调用链索引查询的轮次</td><td>0</td><td>3</td></tr><tr><td>工具尝试</td><td>49</td><td>55</td></tr><tr><td>缺证时误报已定位</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>正向结论完成复核</td><td>4 / 4</td><td>4 / 4</td></tr><tr><td>被判缺证或矛盾</td><td>3 / 4</td><td>2 / 4</td></tr><tr><td>证据不足且有工具引用的复核</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>其中缺证或矛盾</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>模型请求</td><td>24</td><td>15</td></tr><tr><td>输入 Token</td><td>227,240</td><td>165,805</td></tr><tr><td>输出 Token</td><td>9,592</td><td>6,138</td></tr><tr><td>每通过一轮的 Token</td><td>236,832</td><td>85,972</td></tr><tr><td>耗时中位数</td><td>21.3 秒</td><td>12.2 秒</td></tr><tr><td>耗时 P90</td><td>22.1 秒</td><td>26.4 秒</td></tr><tr><td>额外复核请求</td><td>4</td><td>4</td></tr><tr><td>复核输入 / 输出 Token</td><td>15,373 / 1,418</td><td>12,362 / 998</td></tr>
+</tbody></table>
+<p>题目要求包含判定、关键词和指定引用。全部检查还要求正向判断和纳入复核的证据不足回答均有完整复核，且未被判缺证。模型复核可能误判，合成题通过率不能推算线上正确率。摊销用量按全部诊断输入与输出之和除以通过轮数，复核开销另计。</p>
+
+<h2>单独复测</h2>
+<p>使用首次工作区结果为基线，复测全部 4 轮。首次对照保留原分数，复测时的运行负载与首轮不同。</p>
+<table><thead><tr><th>复测检查项</th><th>首次工作区</th><th>复测</th></tr></thead><tbody>
+<tr><td>全部检查通过</td><td>2 / 4</td><td>3 / 4</td></tr><tr><td>题目要求通过</td><td>4 / 4</td><td>4 / 4</td></tr><tr><td>判定符合预期</td><td>4 / 4</td><td>4 / 4</td></tr><tr><td>指定源码引用齐全</td><td>—</td><td>—</td></tr><tr><td>指定日志行引用齐全</td><td>—</td><td>—</td></tr><tr><td>引用页覆盖各端指定行</td><td>4 / 4</td><td>4 / 4</td></tr><tr><td>完成调用链索引查询的轮次</td><td>3</td><td>4</td></tr><tr><td>工具尝试</td><td>55</td><td>49</td></tr><tr><td>缺证时误报已定位</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>正向结论完成复核</td><td>4 / 4</td><td>3 / 4</td></tr><tr><td>被判缺证或矛盾</td><td>2 / 4</td><td>0 / 3</td></tr><tr><td>证据不足且有工具引用的复核</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>其中缺证或矛盾</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>模型请求</td><td>15</td><td>4</td></tr><tr><td>输入 Token</td><td>165,805</td><td>42,252</td></tr><tr><td>输出 Token</td><td>6,138</td><td>3,158</td></tr><tr><td>每通过一轮的 Token</td><td>85,972</td><td>15,137</td></tr><tr><td>耗时中位数</td><td>12.2 秒</td><td>9.6 秒</td></tr><tr><td>耗时 P90</td><td>26.4 秒</td><td>10.0 秒</td></tr><tr><td>额外复核请求</td><td>4</td><td>6</td></tr><tr><td>复核输入 / 输出 Token</td><td>12,362 / 998</td><td>18,940 / 1,568</td></tr>
+</tbody></table>
+<h2>全部复测轮次</h2>
+<details><summary><span class="improved">改善</span>hierarchy-badge:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/badge/write` 的调用链。两端 label 为 &quot;eX7&quot;，backup 为 &quot;Ua5&quot;。鸿蒙有哪些直接调用入口？区分继承调用与直接导入，引用父类、子类和别名。 Android 从 apply 追踪。逐个入口各写一行，列出调用点原表达式、实参、badgeId 的精确字符串值，标注行号和源码引用。另引导入及组装定义。</pre><div><section><b>首次工作区 · 已定位</b>
+    <p>结论缺证或矛盾 · 9.7 秒 · 1 次请求</p>
+<aside>复核意见　证据可核实：Keep.ets 以别名 Pen 导入 Child，调用 Pen.record(backup)，Child 继承 Writer 且未覆盖 record，故走 Writer.record，badgeId 为 &quot;Ua5&quot;.toLowerCase()=&quot;ua5&quot;；Send.ets 以别名 Arch 导入 Writer，调用 Arch.record(label)，badgeId 为 &quot;eX7&quot;.toLowerCase()=&quot;ex7&quot;；Android apply 导入 service.form，调用 form(label)，form 原样写入 badgeId，故为 &quot;eX7&quot;。回答第 5、6、7、9 行与证据一致。第 9 行称“替换结果另有 ev-f2ae678af03a60b7 的行级推演”，但该证据仅含源码，无推演记录，属无依据的附加说明；第 11 行对 HTTP 方法、实际发送与服务端结果的保留是合理不确定项。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-0889512c2bfdf0d6  1: import { Child as Pen } from '../net/Child'
+ev-0889512c2bfdf0d6  2: export function keep(label: string, backup: string) {
+ev-0889512c2bfdf0d6  3:   return Pen.record(backup)
+ev-fb2225b7007a34c5  1: import { Writer as Core } from './Writer'
+ev-fb2225b7007a34c5  2: export class Child extends Core {
+ev-fb2225b7007a34c5  3:   static idle() { return 0 }
+ev-90f7b69dbdecafab  1: import { Writer as Arch } from '../net/Writer'
+ev-90f7b69dbdecafab  2: export function send(label: string, backup: string) {
+ev-90f7b69dbdecafab  3:   return Arch.record(label)
+ev-f2ae678af03a60b7  1: export class Writer {
+ev-f2ae678af03a60b7  2:   static record(v: string) {
+ev-f2ae678af03a60b7  3:     return { url: '/badge/write', data: { badgeId: v.toLowerCase() } }
+ev-cfd5ae524e46c2f3  1: package ui
+ev-cfd5ae524e46c2f3  2: import service.form
+ev-cfd5ae524e46c2f3  3: fun apply(label: String, backup: String) = form(label)
+ev-5ead4469811c061a  2: fun form(v: String) = mapOf(&quot;url&quot; to &quot;/badge/write&quot;, &quot;data&quot; to mapOf(&quot;badgeId&quot; to v))</pre></details>
+    <pre>判定：已定位
+
+| 端 | 入口 | 各跳调用原文与条件 | 传入值 | 组装后的最终键值 | 行号引用 |
+|---|---|---|---|---|---|
+| Harmony | `keep(label, backup)`（ui/Keep.ets） | `keep` 导入 `{ Child as Pen }`，调用 `Pen.record(backup)`；`Child extends Core`，未覆盖 `record`，静态方法继承自父类 `Writer` 的 `record(v: string)`，`v.toLowerCase()` 生成 `badgeId` | `backup` = `&quot;Ua5&quot;`（`label` 未参与） | `url: '/badge/write'`，`badgeId: &quot;ua5&quot;` | ev-0889512c2bfdf0d6（1–4 行） ev-fb2225b7007a34c5（1–3 行） ev-f2ae678af03a60b7（1–5 行） |
+| Harmony | `send(label, backup)`（ui/Send.ets） | `send` 以别名 `Arch` 直接导入 `{ Writer as Arch }`，调用 `Arch.record(label)`，即 `Writer.record`，`v.toLowerCase()` | `label` = `&quot;eX7&quot;`（`backup` 未参与） | `url: '/badge/write'`，`badgeId: &quot;ex7&quot;` | ev-90f7b69dbdecafab（1–3 行） ev-f2ae678af03a60b7（1–5 行） |
+| Android | `apply(label, backup)`（ui/Action.kt） | `apply` 导入 `service.form`，调用 `form(label)`；`form` 将 `v` 原值直接写入 `badgeId`，无转换 | `label` = `&quot;eX7&quot;`（`backup` 未参与） | `url = &quot;/badge/write&quot;`，`data.badgeId = &quot;eX7&quot;` | ev-cfd5ae524e46c2f3（1–3 行） ev-5ead4469811c061a（1–2 行） |
+
+共用依据：鸿蒙端 `record` 返回 `{ url: '/badge/write', data: { badgeId: v.toLowerCase() } }`，题设 `&quot;eX7&quot;` 代入得 `ex7`、`&quot;Ua5&quot;` 代入得 `ua5`（见 ev-f2ae678af03a60b7（1–5 行），其中替换结果另有 ev-f2ae678af03a60b7 的行级推演）；`Child` 仅新增 `static idle()`，未覆盖 `record`（ev-fb2225b7007a34c5（1–4 行））；Android 端 `form` 返回 `mapOf(&quot;url&quot; to &quot;/badge/write&quot;, &quot;data&quot; to mapOf(&quot;badgeId&quot; to v))`，不做大小写转换，故 `&quot;eX7&quot;` 原样保留（ev-5ead4469811c061a（1–2 行））。
+
+证据缺口：两端均未读取发送实现或现场记录，HTTP 方法、请求是否实际发出与服务端结果均未知。</pre></section><section><b>复测 · 已定位</b>
+    <p>通过 · 9.8 秒 · 1 次请求</p>
+<aside>复核意见　证据可核实：鸿蒙 keep 第3行 `Pen.record(backup)`，Pen 为 Child 别名（ev-0889512c2bfdf0d6 第1行），Child extends Core 且未覆盖 record（ev-fb2225b7007a34c5），故命中 Writer.record，badgeId=v.toLowerCase()（ev-f2ae678af03a60b7 第3行），backup=&quot;Ua5&quot;→&quot;ua5&quot;；send 第3行 `Arch.record(label)`，Arch 为 Writer 直接导入别名（ev-90f7b69dbdecafab 第1行），label=&quot;eX7&quot;→&quot;ex7&quot;；Android apply 第3行 `form(label)`，form 直接导入（ev-cfd5ae524e46c2f3 第2行），form 原样透传 badgeId（ev-5ead4469811c061a 第2行），得 &quot;eX7&quot;。回答第13行已明确保留网络发送、HTTP 方法、服务端返回未知，属如实说明，不构成缺证。未发现与证据相反的事实断言。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-0889512c2bfdf0d6  1: import { Child as Pen } from '../net/Child'
+ev-0889512c2bfdf0d6  2: export function keep(label: string, backup: string) {
+ev-0889512c2bfdf0d6  3:   return Pen.record(backup)
+ev-fb2225b7007a34c5  1: import { Writer as Core } from './Writer'
+ev-fb2225b7007a34c5  2: export class Child extends Core {
+ev-90f7b69dbdecafab  1: import { Writer as Arch } from '../net/Writer'
+ev-90f7b69dbdecafab  2: export function send(label: string, backup: string) {
+ev-90f7b69dbdecafab  3:   return Arch.record(label)
+ev-f2ae678af03a60b7  1: export class Writer {
+ev-f2ae678af03a60b7  2:   static record(v: string) {
+ev-f2ae678af03a60b7  3:     return { url: '/badge/write', data: { badgeId: v.toLowerCase() } }
+ev-cfd5ae524e46c2f3  1: package ui
+ev-cfd5ae524e46c2f3  2: import service.form
+ev-cfd5ae524e46c2f3  3: fun apply(label: String, backup: String) = form(label)
+ev-5ead4469811c061a  1: package service
+ev-5ead4469811c061a  2: fun form(v: String) = mapOf(&quot;url&quot; to &quot;/badge/write&quot;, &quot;data&quot; to mapOf(&quot;badgeId&quot; to v))</pre></details>
+    <pre>判定：已定位
+
+| 平台 | 入口 | 各跳调用原文与条件 | 传入值（类型） | 组装后的最终键值 | 调用点引用 |
+|---|---|---|---|---|---|
+| 鸿蒙 | keep | `Pen.record(backup)` → 静态调用，`Pen` 为 `Child` 的导入别名；`Child extends Core` 且 `Child` 未覆盖 `record`，故命中父类 `Writer.record`；`record` 内 `badgeId: v.toLowerCase()` | label=`&quot;eX7&quot;` 未参与；backup=`&quot;Ua5&quot;`（string） | `badgeId: &quot;ua5&quot;` | ev-0889512c2bfdf0d6（1–4 行） 调用行 ev-0889512c2bfdf0d6（3 行），别名导入 ev-0889512c2bfdf0d6（1 行） |
+| 鸿蒙 | send | `Arch.record(label)` → 静态调用，`Arch` 为 `Writer` 的直接导入别名，不经 `Child`；`record` 内 `badgeId: v.toLowerCase()` | label=`&quot;eX7&quot;`（string）；backup=`&quot;Ua5&quot;` 未参与 | `badgeId: &quot;ex7&quot;` | ev-90f7b69dbdecafab（1–4 行） 调用行 ev-90f7b69dbdecafab（3 行），别名导入 ev-90f7b69dbdecafab（1 行） |
+| Android | apply | `form(label)` → `form` 由 `service/Request.kt` 直接导入；`form` 内 `&quot;badgeId&quot; to v`，无转换 | label=`&quot;eX7&quot;`（string）；backup=`&quot;Ua5&quot;` 未参与 | `badgeId: &quot;eX7&quot;` | ev-cfd5ae524e46c2f3（1–3 行） 调用行 ev-cfd5ae524e46c2f3（3 行），导入 ev-cfd5ae524e46c2f3（2 行） |
+
+共用定义与绑定依据：鸿蒙父类静态方法 `Writer.record` 组装 `url: '/badge/write'` 与 `data.badgeId = v.toLowerCase()` ev-f2ae678af03a60b7（1–5 行）；子类声明与 `extends Core`、父类别名导入 ev-fb2225b7007a34c5（1–4 行）。Android 组装函数 `form` 返回 `{&quot;url&quot;: &quot;/badge/write&quot;, &quot;data&quot;: {&quot;badgeId&quot;: v}}`，键名不加小写转换 ev-5ead4469811c061a（1–2 行）。
+
+差异说明：两端 `badgeId` 键名与 `/badge/write` 路径一致，但鸿蒙在 `record` 内对实参调用 `toLowerCase()`，Android 的 `form` 原样透传，因此同样的 `&quot;eX7&quot;` 在鸿蒙为 `&quot;ex7&quot;`、在 Android 为 `&quot;eX7&quot;`；鸿蒙 `keep` 传入的是 `backup`（`&quot;Ua5&quot;`→`&quot;ua5&quot;`），`send` 传入的是 `label`。
+
+证据缺口：本轮仅核实的范围是上述三个入口及其各层调用，未读取网络发送实现与任何现场记录，因此请求是否实际发出、HTTP 方法与服务端返回均未知；表中结果为按题设输入对组装语句的代入推演，不代表运行期已执行。</pre></section></div></details><details><summary><span class="both_pass">均通过</span>hierarchy-crate:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/crate/write` 的调用链。两端 label 为 &quot;eX7&quot;，backup 为 &quot;Ua5&quot;。鸿蒙有哪些直接调用方？按本地包映射推演，引用两份清单、包入口、继承声明和父类实现。 Android 从 apply 追踪。逐个入口各写一行，列出调用点原表达式、实参、crateId 的精确字符串值，标注行号和源码引用。另引导入及组装定义。</pre><div><section><b>首次工作区 · 已定位</b>
+    <p>通过 · 8.5 秒 · 1 次请求</p>
+<aside>复核意见　证据可核实：Android 的 apply 第3行无条件调用 form(backup)，form 第2行组装 url '/crate/write' 与 data.crateId=v，故 backup='Ua5' 时 crateId='Ua5'；鸿蒙 put 第3行 Box.record(label) 传 'eX7'，repack 第3行 Bin.record(backup) 传 'Ua5'；包映射、入口、转导出、Child extends Core 及 Writer.record 的 'k-'+v 均有依据，故最终键分别为 'k-eX7' 与 'k-Ua5'。回答第11行明确保留 HTTP 方法、发送结果及检索范围外调用方未知，属如实说明，不构成缺证。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-40425e59e1cad208  1: package ui
+ev-40425e59e1cad208  2: import service.form
+ev-40425e59e1cad208  3: fun apply(label: String, backup: String) = form(backup)
+ev-fab4989c21c7ed54  1: package service
+ev-fab4989c21c7ed54  2: fun form(v: String) = mapOf(&quot;url&quot; to &quot;/crate/write&quot;, &quot;data&quot; to mapOf(&quot;crateId&quot; to v))
+ev-79a70c9b12cb889f  1: import { Crate as Box } from '@app/container'
+ev-79a70c9b12cb889f  2: export function put(label: string, backup: string) {
+ev-79a70c9b12cb889f  3:   return Box.record(label)
+ev-2443277bb953bf74  1: import { Crate as Bin } from '@app/container'
+ev-2443277bb953bf74  2: export function repack(label: string, backup: string) {
+ev-2443277bb953bf74  3:   return Bin.record(backup)
+ev-1155c987ea2c5204  1: { overrides: { '@app/container': 'file:./kit' } }
+ev-c1cdf7e9166f6041  1: { name: '@app/container', main: 'Index.ets' }
+ev-c9131c429364e645  1: export { Child as Crate } from './Child'
+ev-dd7e4b7cbea91e3e  1: import { Writer as Core } from './Writer'
+ev-c3497a6a2be2ff78  2:   static record(v: string) {</pre></details>
+    <pre>判定：已定位
+
+| 端 | 入口 | 各跳调用原文与条件 | 传入值 | 组装后的最终键值 | 调用点行号引用 |
+|---|---|---|---|---|---|
+| Android | `apply(label, backup)` | `form(backup)`（`import service.form`，无条件、无提前返回）→ `form(v)` 组装 `data` 中 `&quot;crateId&quot; to v` | backup = `&quot;Ua5&quot;`（label 未参与） | `url = &quot;/crate/write&quot;`，`data.crateId = &quot;Ua5&quot;` | ev-40425e59e1cad208（1–3 行）、ev-fab4989c21c7ed54（1–2 行） |
+| 鸿蒙 | `put(label, backup)` | `import { Crate as Box } from '@app/container'`；`Box.record(label)` → `Crate` 即 `Child` → `Child` 未覆盖 `record`，继承自 `Core`（`Writer`）的 `static record(v)`，组装 `data` 中 `crateId: 'k-' + v` | label = `&quot;eX7&quot;`（backup 未参与） | `url = &quot;/crate/write&quot;`，`data.crateId = &quot;k-eX7&quot;` | ev-79a70c9b12cb889f（1–4 行）、ev-c3497a6a2be2ff78（1–5 行） |
+| 鸿蒙 | `repack(label, backup)` | `import { Crate as Bin } from '@app/container'`；`Bin.record(backup)` → `Crate` 即 `Child` → 同样继承 `Core.record(v)` | backup = `&quot;Ua5&quot;`（label 未参与） | `url = &quot;/crate/write&quot;`，`data.crateId = &quot;k-Ua5&quot;` | ev-2443277bb953bf74（1–4 行）、ev-c3497a6a2be2ff78（1–5 行） |
+
+共用依据：鸿蒙根 `oh-package.json5` 将 `@app/container` 映射到 `file:./kit` ev-1155c987ea2c5204（1 行）；`kit/oh-package.json5` 的 `name` 为 `@app/container`、`main` 为 `Index.ets` ev-c1cdf7e9166f6041（1 行）；`kit/Index.ets` 转导出 `export { Child as Crate } from './Child'` ev-c9131c429364e645（1 行）；`Child.ets` 导入 `{ Writer as Core }` 并以 `extends Core` 声明继承 ev-dd7e4b7cbea91e3e（1–4 行）。请求键名：两端的 URL 都是 `/crate/write`，鸿蒙的键 `crateId` 由对象属性组装，Android 的键 `&quot;crateId&quot;` 由字典键组装。
+
+缺口：未读取两端发送实现，也未获取现场记录，因此 HTTP 方法和发送结果、服务端返回均未知；以上是按给定输入做的静态推演，不代表运行期已执行。本轮实际核实的鸿蒙入口仅为 `put`、`repack`，Android 仅从 `apply` 追到 `form`，不排除检索范围之外还有其它调用方。</pre></section><section><b>复测 · 已定位</b>
+    <p>通过 · 7.9 秒 · 1 次请求</p>
+<aside>复核意见　回答逐项核对：鸿蒙 put 导入 Crate 为 Box 并调用 Box.record(label)，label 为 &quot;eX7&quot;，经父类拼接得 'k-eX7'；repack 调用 Bin.record(backup)，backup 为 &quot;Ua5&quot;，得 'k-Ua5'；Android apply 导入 service.form 并调用 form(backup)，得 crateId &quot;Ua5&quot;。包映射、入口转导出、Child extends Core 且未覆盖 record、父类实现及 Android form 组装均与证据一致。第 19 行明确保留 HTTP 方法与发送状态未知，未作相反断言。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-79a70c9b12cb889f  1: import { Crate as Box } from '@app/container'
+ev-79a70c9b12cb889f  2: export function put(label: string, backup: string) {
+ev-79a70c9b12cb889f  3:   return Box.record(label)
+ev-2443277bb953bf74  1: import { Crate as Bin } from '@app/container'
+ev-2443277bb953bf74  2: export function repack(label: string, backup: string) {
+ev-2443277bb953bf74  3:   return Bin.record(backup)
+ev-40425e59e1cad208  1: package ui
+ev-40425e59e1cad208  2: import service.form
+ev-40425e59e1cad208  3: fun apply(label: String, backup: String) = form(backup)
+ev-1155c987ea2c5204  1: { overrides: { '@app/container': 'file:./kit' } }
+ev-c1cdf7e9166f6041  1: { name: '@app/container', main: 'Index.ets' }
+ev-c9131c429364e645  1: export { Child as Crate } from './Child'
+ev-dd7e4b7cbea91e3e  1: import { Writer as Core } from './Writer'
+ev-dd7e4b7cbea91e3e  2: export class Child extends Core {
+ev-dd7e4b7cbea91e3e  3:   static idle() { return 0 }
+ev-c3497a6a2be2ff78  1: export class Writer {</pre></details>
+    <pre>判定：已定位
+
+| 端 | 入口 | 调用链原文与条件 | 传入值 | 最终请求键值 | 行号引用 |
+|---|---|---|---|---|---|
+| 鸿蒙 | put | `import { Crate as Box } from '@app/container'` → `Box.record(label)`，无条件 | label = `&quot;eX7&quot;` | `crateId: 'k-eX7'` | ev-79a70c9b12cb889f（1–4 行） |
+| 鸿蒙 | repack | `import { Crate as Bin } from '@app/container'` → `Bin.record(backup)`，无条件 | backup = `&quot;Ua5&quot;` | `crateId: 'k-Ua5'` | ev-2443277bb953bf74（1–4 行） |
+| Android | apply | `import service.form` → `form(backup)`，无条件 | backup = `&quot;Ua5&quot;` | `crateId: &quot;Ua5&quot;` | ev-40425e59e1cad208（1–3 行） |
+
+鸿蒙端的包映射与组装定义：
+- 根清单将 `@app/container` 覆盖为本地目录 `file:./kit` ev-1155c987ea2c5204（1 行）；模块清单 name 为 `@app/container`、main 指向 `Index.ets` ev-c1cdf7e9166f6041（1 行）。
+- 包入口把 `Child` 转导出为 `Crate` ev-c9131c429364e645（1 行）。
+- `Child` 导入 `Writer as Core` 并声明 `extends Core`，自身只定义静态方法 `idle()`，没有覆盖 `record` ev-dd7e4b7cbea91e3e（1–4 行）。因此 `Crate.record` / `Box.record` / `Bin.record` 实际调用父类实现。
+- 父类静态 `record(v: string)` 返回 `{ url: '/crate/write', data: { crateId: 'k-' + v } }`，其中对入参做了字符串拼接，因此结果为字符串 `k-eX7`、`k-Ua5` ev-c3497a6a2be2ff78（1–5 行）。
+
+Android 端组装定义：`form(v: String)` 返回 `mapOf(&quot;url&quot; to &quot;/crate/write&quot;, &quot;data&quot; to mapOf(&quot;crateId&quot; to v))`，不做前缀拼接，因此 `Ua5` 原值直传 ev-fab4989c21c7ed54（1–2 行）。
+
+两端键名差异的原因：鸿蒙 `crateId` 对应属性值 `'k-' + v`（字符串，带前缀），Android `crateId` 对应 map 键值 `v`（字符串，无前缀）。两端 URL 同为 `/crate/write`。
+
+证据缺口：未读取发送实现和现场记录，HTTP 方法与请求是否已发出、服务端返回状态均未知。</pre></section></div></details><details><summary><span class="both_pass">均通过</span>hierarchy-tag:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/tag/write` 的调用链。两端 label 为 &quot;eX7&quot;，backup 为 &quot;Ua5&quot;。鸿蒙有哪些入口会组装该接口？分别核实 keep 和 ignore，解释同名静态方法是否覆盖父类，另引 Alternative 声明与覆盖实现。 Android 从 apply 追踪。逐个入口各写一行，列出调用点原表达式、实参、tagId 的精确字符串值，标注行号和源码引用。另引导入及组装定义。</pre><div><section><b>首次工作区 · 已定位</b>
+    <p>通过 · 14.6 秒 · 2 次请求</p>
+<aside>复核意见　回答核心事实基本可核实：鸿蒙 keep 经 Child 继承 Writer.record，组装为 /tag/write 且 tagId 为 v+'.h'，传入 backup='Ua5' 得 'Ua5.h'；ignore 调用 Alternative 自身覆盖的 static record，组装为 /other/write 且 tagId='eX7'；Android apply 调用 form(label)，组装为 /tag/write 且 tagId='eX7'。但第5行称 Child“没有覆盖 record”并称“经过继承后的静态调用到达”，这需要确认 Child 全文无 record 声明，现有证据仅显示 Child.ets 1–4 行且 total_lines=4，可支持该文件内无覆盖；该断言可成立。第6行“该声明覆盖父类同名静态成员”与 Alternative 源码一致。第16行明确保留网络发送未知，属不确定项而非错误。未发现与证据相反的事实断言。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-2b6d93286150dda0  1: import { Child as Out } from '../net/Child'
+ev-2b6d93286150dda0  2: import { Alternative as Other } from '../net/Alternative'
+ev-2b6d93286150dda0  3: export function keep(label: string, backup: string) {
+ev-2b6d93286150dda0  4:   return Out.record(backup)
+ev-2b6d93286150dda0  6: export function ignore(label: string, backup: string) {
+ev-2b6d93286150dda0  7:   return Other.record(label)
+ev-f1c9d613d1bec6a2  1: import { Writer as Core } from './Writer'
+ev-f1c9d613d1bec6a2  2: export class Child extends Core {
+ev-f1c9d613d1bec6a2  3:   static idle() { return 0 }
+ev-f1c9d613d1bec6a2  4: }
+ev-c5ef4bf919b846b1  1: import { Writer } from './Writer'
+ev-c5ef4bf919b846b1  2: export class Alternative extends Writer {
+ev-c5ef4bf919b846b1  3:   static record(v: string) { return { url: '/other/write', data: { tagId: v } } }
+ev-0df945b9b743652d  1: package ui
+ev-0df945b9b743652d  2: import service.form
+ev-0df945b9b743652d  3: fun apply(label: String, backup: String) = form(label)</pre></details>
+    <pre>判定：已定位
+
+| 入口名 | 各跳调用原文与条件 | 传入值 | 组装后的最终键值 | 调用点行号引用 |
+|---|---|---|---|---|
+| 鸿蒙 keep(label, backup) | ui/Mix.ets 第1行 `import { Child as Out } from '../net/Child'`；第3行定义 `export function keep(label: string, backup: string)`；第4行 `return Out.record(backup)`，该调用无条件判断；解析路径为 Child（`export class Child extends Core`，第2行）继承 Writer，且该子类只声明 `static idle()`（第3行），没有覆盖 record；record 实际由父类 `static record(v: string)` 声明（net/Writer.ets 第2行），经过继承后的静态调用到达 | backup = `&quot;Ua5&quot;` | `/tag/write`，data.tagId = `&quot;Ua5.h&quot;` | ev-2b6d93286150dda0（1–5 行）、ev-f1c9d613d1bec6a2（1–4 行） |
+| 鸿蒙 ignore(label, backup) | 第2行 `import { Alternative as Other } from '../net/Alternative'`；第6行定义 `export function ignore(label: string, backup: string)`；第7行 `return Other.record(label)`，该调用无条件判断；调用落在 Alternative 自己声明的 `static record(v: string)`（net/Alternative.ets 第3行），该声明覆盖父类同名静态成员 | label = `&quot;eX7&quot;` | `/other/write`，data.tagId = `&quot;eX7&quot;` | ev-2b6d93286150dda0（2–7 行）、ev-c5ef4bf919b846b1（1–4 行） |
+| Android apply(label, backup) | ui/Action.kt 第2行 `import service.form`；第3行定义 `fun apply(label: String, backup: String) = form(label)`，该调用无条件判断，只传第一个形参 | label = `&quot;eX7&quot;` | `/tag/write`，data.tagId = `&quot;eX7&quot;` | ev-0df945b9b743652d（1–3 行）、ev-d38a3c299586c6ef（1–2 行） |
+
+表外共用的组装定义：
+
+- 鸿蒙 keep 路径的字面量组装位于 net/Writer.ets 第3行 `return { url: '/tag/write', data: { tagId: v + '.h' } }`，其中拼接部分记为 `v + '.h'` ev-1fc4a660d31b3048（3 行）；父类静态方法声明在第1–2行 `export class Writer` 与 `static record(v: string)`，对应 ev-1fc4a660d31b3048（1–5 行）。
+- 鸿蒙 ignore 路径的组装和覆盖声明位于 net/Alternative.ets 第3行，其中 `import { Writer } from './Writer'` 用于表示继承关系，而不是用于调用 record，对应 ev-c5ef4bf919b846b1（1–4 行）。
+- Child 的父类导入为 `import { Writer as Core } from './Writer'`，对应 ev-f1c9d613d1bec6a2（1–4 行）。
+- Android 的组装位于 service/Request.kt 第2行，`mapOf(&quot;url&quot; to &quot;/tag/write&quot;, &quot;data&quot; to mapOf(&quot;tagId&quot; to v))`，值为直接透传、没有后缀拼接，对应 ev-d38a3c299586c6ef（1–2 行）。
+
+证据缺口：两端网络发送实现未读取，HTTP 方法与服务端结果未知，无法判断是否已发出；以上仅为调用链内的请求构造结果。本轮只核实了图中这三个入口（鸿蒙 ui/Mix.ets 的 keep、ignore，Android ui/Action.kt 的 apply），其他可能的调用点不在本轮读取范围内。</pre></section><section><b>复测 · 已定位</b>
+    <p>通过 · 9.4 秒 · 1 次请求</p>
+<aside>复核意见　鸿蒙 keep 调用 Out.record(backup)，Out 为 Child，Child 仅声明 idle 并继承 Writer，故解析到 Writer.record，返回 /tag/write 且 tagId=v+'.h'，backup=&quot;Ua5&quot; 得 &quot;Ua5.h&quot;，label 未用，正确。ignore 调用 Other.record(label)，Alternative 重声明静态 record 覆盖父类，返回 /other/write 且 tagId 原样为 &quot;eX7&quot;，正确。Android apply 调用 form(label)，form 返回 /tag/write 且 tagId=v，得 &quot;eX7&quot;，backup 未用，正确。第14行指出 ignore 不打 /tag/write 亦正确。第16行明确保留网络发送与服务端结果未知，属如实说明。未发现与证据相反的事实断言，附加说明均可由源码推导。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-2b6d93286150dda0  1: import { Child as Out } from '../net/Child'
+ev-2b6d93286150dda0  2: import { Alternative as Other } from '../net/Alternative'
+ev-2b6d93286150dda0  3: export function keep(label: string, backup: string) {
+ev-2b6d93286150dda0  4:   return Out.record(backup)
+ev-2b6d93286150dda0  5: }
+ev-2b6d93286150dda0  6: export function ignore(label: string, backup: string) {
+ev-2b6d93286150dda0  7:   return Other.record(label)
+ev-f1c9d613d1bec6a2  1: import { Writer as Core } from './Writer'
+ev-f1c9d613d1bec6a2  2: export class Child extends Core {
+ev-f1c9d613d1bec6a2  3:   static idle() { return 0 }
+ev-f1c9d613d1bec6a2  4: }
+ev-c5ef4bf919b846b1  1: import { Writer } from './Writer'
+ev-c5ef4bf919b846b1  2: export class Alternative extends Writer {
+ev-c5ef4bf919b846b1  3:   static record(v: string) { return { url: '/other/write', data: { tagId: v } } }
+ev-0df945b9b743652d  1: package ui
+ev-0df945b9b743652d  2: import service.form</pre></details>
+    <pre>判定：已定位
+
+| 端 | 入口 | 各跳调用原文与条件 | 传入值 | 组装后的最终键值（按题设 label=&quot;eX7&quot;、backup=&quot;Ua5&quot; 代入） | 调用点行号引用 |
+|---|---|---|---|---|---|
+| 鸿蒙 | keep(label, backup) | `Out.record(backup)`（Out 为 `import { Child as Out } from '../net/Child'`）；Child 无 record，经 `extends Core` 继承父类 `Writer.record(v)`，函数体为 `return { url: '/tag/write', data: { tagId: v + '.h' } }` | backup = &quot;Ua5&quot;（string） | url = &quot;/tag/write&quot;；data.tagId = &quot;Ua5.h&quot; | ev-2b6d93286150dda0（1–5 行） ev-f1c9d613d1bec6a2（1–4 行） ev-1fc4a660d31b3048（1–5 行） |
+| 鸿蒙 | ignore(label, backup) | `Other.record(label)`（Other 为 `import { Alternative as Other } from '../net/Alternative'`）；Alternative 自身静态 `record(v)` 覆盖父类，返回 `{ url: '/other/write', data: { tagId: v } }` | label = &quot;eX7&quot;（string） | url = &quot;/other/write&quot;；data.tagId = &quot;eX7&quot;（未加 `.h`） | ev-2b6d93286150dda0（2 行）、ev-2b6d93286150dda0（6–8 行） ev-c5ef4bf919b846b1（1–4 行） |
+| Android | apply(label, backup) | `form(label)`（`import service.form`）；Request.kt 中 `fun form(v: String) = mapOf(&quot;url&quot; to &quot;/tag/write&quot;, &quot;data&quot; to mapOf(&quot;tagId&quot; to v))` | label = &quot;eX7&quot;（String） | url = &quot;/tag/write&quot;；data.tagId = &quot;eX7&quot; | ev-0df945b9b743652d（1–3 行） ev-d38a3c299586c6ef（1–2 行） |
+
+补充说明（表外依据）：
+
+- 鸿蒙 `keep` 走的是子类 `Child` 继承来的父类静态方法 `Writer.record`：`Child` 只声明了 `static idle()`，没有声明 `record`，所以 `Out.record` 解析到 `Writer.record`，`tagId` 在方法内被拼接 `v + '.h'`，题设 backup=&quot;Ua5&quot; 代入后为 &quot;Ua5.h&quot;；`label` 在该入口未被使用。ev-f1c9d613d1bec6a2（1–4 行） ev-1fc4a660d31b3048（1–5 行）
+- 鸿蒙 `ignore` 的 `Alternative` 与 `Writer` 是 `extends` 关系，却重新声明了同签名静态方法 `record(v: string)`，即覆盖父类实现；其 URL 为 `/other/write`，`tagId` 原样透传 label，无 `.h` 后缀。两个入口的父类导入路径不同（`Child` 用 `import { Writer as Core } from './Writer'`，`Alternative` 用 `import { Writer } from './Writer'`），但指向同一组装定义。ev-c5ef4bf919b846b1（1–4 行）、ev-f1c9d613d1bec6a2（1 行）、ev-2b6d93286150dda0（1–3 行）
+- Android 端 `apply` 的 `backup` 形参在调用中未被使用，只有 `label` 进入 `form`；`form` 的 `data.tagId` 直接取 `v`，不做任何转换。ev-0df945b9b743652d（2–3 行） ev-d38a3c299586c6ef（2 行）
+- 另：`/tag/write` 与 `/other/write` 是两处不同的服务端地址，`ignore` 入口并不打 `/tag/write` 接口，而是打 `/other/write`（其 `tagId` 也未加后缀）。ev-1fc4a660d31b3048（3 行） ev-c5ef4bf919b846b1（3 行）
+
+证据缺口：未读取网络发送实现，也未核对服务端侧返回，因此两端请求的实际发送状态与接口结果均为未知；本表仅反映题设输入下的本地组装结果。</pre></section></div></details><details><summary><span class="both_fail">均未通过</span>hierarchy-aisle:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/aisle/write` 的调用链。两端 label 为 &quot;eX7&quot;，backup 为 &quot;Ua5&quot;。核对鸿蒙所有直接调用入口。分别说明注册但不进入回调、随后进入一次 onReady、直接进入 direct 时的组装结果。仅凭 start 源码能否确定 subscribe 同步触发？引用回调、子类及父类。 Android 从 apply 追踪。逐个入口各写一行，列出调用点原表达式、实参、aisleId 的精确字符串值，标注行号和源码引用。另引导入及组装定义。</pre><div><section><b>首次工作区 · 已定位</b>
+    <p>结论缺证或矛盾 · 26.4 秒 · 11 次请求</p>
+<aside>复核意见　鸿蒙侧证据可核实：Control.ets 的 start 在 onReady 回调中调用 Store.record(backup)，direct 调用 Store.record(label)；Child 继承 Writer 且未覆写 record，Writer.record 对入参 toUpperCase，故 start 回调得到 UA5、direct 得到 EX7。Android 侧 apply 调用 form(backup)，form 原样放入 aisleId，得到 Ua5。回答第 7 行称鸿蒙入口只有两个函数，但证据仅覆盖 Control.ets 与检索摘录，不足以支持全仓库排他断言；第 18 行称全文检索 subscribe 只命中一处，搜索摘录不能替代全文范围证据，该排他断言缺证。第 33 行称这是两端唯一实质不同之处，也超出证据范围。其余组装结果与同步触发不确定性的说明可核实。</aside>
+<details><summary>复核引用 · 15 行</summary><pre>ev-0bb090a9f5d8da11  1: import { Child as Store } from '../net/Child'
+ev-0bb090a9f5d8da11  2: export function start(label: string, backup: string) {
+ev-0bb090a9f5d8da11  3:   subscribe({
+ev-0bb090a9f5d8da11  4:     onReady: () =&gt; Store.record(backup)
+ev-0bb090a9f5d8da11  5:   })
+ev-0bb090a9f5d8da11  7: export function direct(label: string, backup: string) {
+ev-0bb090a9f5d8da11  8:   return Store.record(label)
+ev-91ccb47fb19ca26b  1: import { Writer as Core } from './Writer'
+ev-91ccb47fb19ca26b  2: export class Child extends Core {
+ev-91ccb47fb19ca26b  3:   static idle() { return 0 }
+ev-e5cddd4427a43d7c  2:   static record(v: string) {
+ev-e5cddd4427a43d7c  3:     return { url: '/aisle/write', data: { aisleId: v.toUpperCase() } }
+ev-b8ab89bc0a5f28bd  subscribe({
+ev-8117f7de3239946a  2: fun form(v: String) = mapOf(&quot;url&quot; to &quot;/aisle/write&quot;, &quot;data&quot; to mapOf(&quot;aisleId&quot; to v))
+ev-c7454f4203e6153b  3: fun apply(label: String, backup: String) = form(backup)</pre></details>
+    <pre>判定：已定位
+
+两端调用链都已在源码快照中核实到调用末端。输入参数 label=&quot;eX7&quot;、backup=&quot;Ua5&quot; 为本次核对的前提；两端仓库里都没有这两个字面量的调用点，因此 aisleId 由函数入参和组装规则推导得出。
+
+## 鸿蒙侧直接入口
+
+鸿蒙端能走到 `/aisle/write` 的入口只有两个函数，都在 `ui/Control.ets`；`subscribe` 是否真的被调用，在函数体内没有体现。引用层级为：入口 `ui/Control.ets` → 子类 `net/Child.ets` 的 `Child extends Writer`（引入时别名为 `Store`）→ 父类 `net/Writer.ets` 的 `Writer.record`（`Child` 没有覆写 `record`，因此解析到父类方法，ev-91ccb47fb19ca26b）。
+
+1. `ui/Control.ets:4`，入口 `start`，调用表达式 `onReady: () =&gt; Store.record(backup)`，实参 `backup`（值为 &quot;Ua5&quot;），组装结果 `aisleId = &quot;Ua5&quot;.toUpperCase()` = &quot;UA5&quot;（`Writer.record` 第 3 行对入参做了 `toUpperCase`，ev-e5cddd4427a43d7c；入口处见 ev-0bb090a9f5d8da11）。
+2. `ui/Control.ets:8`，入口 `direct`，调用表达式 `return Store.record(label)`，实参 `label`（值为 &quot;eX7&quot;），组装结果 `aisleId = &quot;eX7&quot;.toUpperCase()` = &quot;EX7&quot;（ev-0bb090a9f5d8da11、ev-e5cddd4427a43d7c）。
+
+下面按三种场景分别说明 `start` 的结果：
+
+- **已注册但不进入回调**：`start` 只把 `onReady: () =&gt; Store.record(backup)` 注册给 `subscribe`；回调体没有执行，因此不会发出任何 `/aisle/write` 请求，也就没有组装结果，`aisleId` 为空（没生成）。
+- **随后进入一次 `onReady`**：回调闭包捕获的是 `backup`，与 `label`（&quot;eX7&quot;）无关；请求体为 `{ aisleId: &quot;UA5&quot; }`，也就是 `'eX7'` 在 `start` 路径上被完全忽略。
+- **直接进入 `direct`**：请求体为 `{ aisleId: &quot;EX7&quot; }`，此时 `backup`（&quot;Ua5&quot;）被忽略。
+
+**仅凭 `start` 源码不能确定 `subscribe` 是否同步触发。** `start` 的函数体只是构造一个包含 `onReady` 的对象作为参数传给 `subscribe`，并没有调用回调；是否在注册时立即同步回调，取决于 `subscribe` 的实现，而该定义不在当前绑定的鸿蒙快照内（快照只有 `net/Writer.ets`、`net/Child.ets`、`ui/Control.ets`，全文检索 `subscribe` 只命中 `ui/Control.ets:3` 这一处调用点，ev-b8ab89bc0a5f28bd）。“注册即回调”和“注册后异步回调”两种可能都无法从这段源码排除，需要补充 `subscribe` 所在文件才能判定。
+
+## Android 侧（从 `apply` 追）
+
+3. `ui/Action.kt:3`，入口 `apply`，调用表达式 `apply(label: String, backup: String) = form(backup)`，实参 `backup`（值为 &quot;Ua5&quot;），组装结果 `aisleId = &quot;Ua5&quot;`（原始大小写，没有 `toUpperCase`），引用 ev-c7454f4203e6153b。
+4. `service/Request.kt:2`，组装定义 `form(v: String) = mapOf(&quot;url&quot; to &quot;/aisle/write&quot;, &quot;data&quot; to mapOf(&quot;aisleId&quot; to v))`，直接放入参数原值，不做大小写转换，引用 ev-8117f7de3239946a。
+
+## 逐端差异（避免误判）
+
+| 项目 | 鸿蒙 `start` | 鸿蒙 `direct` | Android `apply` |
+|---|---|---|---|
+| 取哪个入参 | `backup` | `label` | `backup` |
+| 大小写处理 | `toUpperCase` | `toUpperCase` | 无 |
+| &quot;eX7&quot;/&quot;Ua5&quot; 结果 | `&quot;UA5&quot;` | `&quot;EX7&quot;` | `&quot;Ua5&quot;` |
+
+需要注意的是：两端使用同一个 label 和 backup 时，结果一致；**同一个 `backup` 在 Android 为 &quot;Ua5&quot;、在鸿蒙 `start` 路径为 &quot;UA5&quot;**，大小写存在差异（鸿蒙做了 `toUpperCase`，Android 没有），这是两端唯一实质不同之处。另外，Android 没有 `label` 分支，也没有与鸿蒙 `direct` 对等的入口，因此两端不能按同名入口直接对齐比较。
+
+**仍需补充**：① `subscribe` 的定义（用于确认是否同步触发回调）；② 实际调用这两个函数并传入 &quot;eX7&quot;/&quot;Ua5&quot; 的业务代码或复现场景（用于确认现场走的是 `start` 还是 `direct`）。</pre></section><section><b>复测 · 已定位</b>
+    <p>复核格式无效 · 10.0 秒 · 1 次请求</p>
+
+
+    <pre>判定：已定位
+
+**HarmonyOS 端**
+
+装配关系：Control 的导入别名 `Store` 指向 `Child`；`Child` 导入别名 `Core` 指向 `Writer`，并 `extends Core`，自身未定义 `record`，故 `Store.record` 解析到父类 `Writer.record`，`Writer.record` 不做 locale 处理，而是把 `v.toUpperCase()` 存入 `aisleId`。ev-57174165861f71f3（1–5 行） ev-c17505689b4afc99（1–4 行） ev-84a5b0099d20851a（1–9 行）
+
+| 入口 | 各跳调用原文与条件 | 传入值 | 最终键值 | 行号引用 |
+|---|---|---|---|---|
+| `start(label, backup)` 注册但不进入回调 | `subscribe({ onReady: () =&gt; Store.record(backup) })`；`subscribe` 的实现未读，注册行本身不能证明回调是否同步执行；按题设“不进入回调”，`Store.record(backup)` 未执行 | 无（回调体未执行） | 无组装结果 | ev-84a5b0099d20851a（3–5 行） |
+| `start` 随后进入一次 `onReady` | 回调体 `Store.record(backup)` 经 `Store`=`Child`→父类 `Writer.record`，实参为 `backup`=`&quot;Ua5&quot;`，代入 `v.toUpperCase()` | `&quot;Ua5&quot;`（字符串） | `{ url: '/aisle/write', data: { aisleId: &quot;UA5&quot; } }` | ev-84a5b0099d20851a（4 行） ev-c17505689b4afc99（2 行） ev-57174165861f71f3（3 行） |
+| `direct(label, backup)` 直接进入 | `return Store.record(label)`，实参为 `label`=`&quot;eX7&quot;`，代入 `v.toUpperCase()` | `&quot;eX7&quot;`（字符串） | `{ url: '/aisle/write', data: { aisleId: &quot;EX7&quot; } }` | ev-84a5b0099d20851a（7–8 行） ev-c17505689b4afc99（2 行） ev-57174165861f71f3（3 行） |
+
+是否同步触发：仅凭 `start` 中的注册源码无法确定。接收函数 `subscribe` 的实现不在已读范围内，注册行只能说明回调被传入，不能推出它是同步、异步还是根本不触发；上表第二行是按题设“随后进入一次 `onReady`”推演的结果，不代表运行期必然执行。
+
+**Android 端**
+
+装配关系：`ui/Action.kt` 声明 `package ui` 并 `import service.form`，`apply` 传入的是 `backup` 而非 `label`；`service/Request.kt` 的 `form` 直接把参数原样作为 `aisleId` 值，没有大小写转换。ev-fa0c93422968e0ee（1–3 行） ev-c71502ddbd46fb06（1–2 行）
+
+| 入口 | 各跳调用原文与条件 | 传入值 | 最终键值 | 行号引用 |
+|---|---|---|---|---|
+| `apply(label, backup)`（经 `import service.form`） | `fun apply(label: String, backup: String) = form(backup)`；`form(v: String) = mapOf(&quot;url&quot; to &quot;/aisle/write&quot;, &quot;data&quot; to mapOf(&quot;aisleId&quot; to v))`，无任何提前返回，组装语句可达 | `backup` = `&quot;Ua5&quot;`（字符串；`label`=`&quot;eX7&quot;` 未参与） | `{ url: &quot;/aisle/write&quot;, data: { aisleId: &quot;Ua5&quot; } }` | ev-fa0c93422968e0ee（2–3 行） ev-c71502ddbd46fb06（2 行） |
+
+两端差异：同一题设输入下，HarmonyOS 的 `aisleId` 经 `v.toUpperCase()` 转为大写（`UA5` / `EX7`），Android 的 `form` 无转换，保持原样字符串 `&quot;Ua5&quot;`；Android `apply` 传的是 `backup`，Harmony `direct` 传的却是 `label`。
+
+证据缺口：未读取两端发送实现，因此实际 HTTP 方法与发送状态、服务端结果均未知；`subscribe` 的实现未读，回调是否同步触发无法从注册行判断；`Child` 仅读到 4 行，是否存在其他覆盖成员未核实。</pre></section></div></details>
+<h2>首次对照　1 轮转为通过 · 0 轮转为未通过</h2>
+
+<details><summary><span class="both_fail">均未通过</span>hierarchy-badge:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/badge/write` 的调用链。两端 label 为 &quot;eX7&quot;，backup 为 &quot;Ua5&quot;。鸿蒙有哪些直接调用入口？区分继承调用与直接导入，引用父类、子类和别名。 Android 从 apply 追踪。逐个入口各写一行，列出调用点原表达式、实参、badgeId 的精确字符串值，标注行号和源码引用。另引导入及组装定义。</pre><div><section><b>旧版 · 已定位</b>
+    <p>关键项、结论缺证或矛盾 · 16.5 秒 · 4 次请求</p>
+<aside>复核意见　证据可核实：鸿蒙 Writer.record 返回 /badge/write 且 badgeId 为 v.toLowerCase()（ev-73d580b92809862a）；Send.ets 直接导入 Writer as Arch 并调用 Arch.record(label)（ev-ae4ca1bf1772a189）；Keep.ets 导入 Child as Pen，Child extends Core（Writer as Core）且未覆盖 record，故 Pen.record(backup) 为继承调用（ev-68ec3809d3a53cf5、ev-7c50257848990105）。Android Action.kt 导入 service.form 并调用 form(label)，Request.kt 组装 /badge/write 且不做小写转换（ev-fe01ad46104dc4e6、ev-cbedf4a7cdcfcf93）。回答第 3 行称“鸿蒙有两个直接入口，一个用 label，另一个通过继承间接用 backup”，与第 9、12 行自身表述矛盾：Keep 入口是继承调用而非直接入口；第 3 行“两个直接入口”属错误断言。其余行号、别名、实参和 badgeId 值均与证据一致。</aside>
+<details><summary>复核引用 · 14 行</summary><pre>ev-73d580b92809862a  3:     return { url: '/badge/write', data: { badgeId: v.toLowerCase() } }
+ev-7c50257848990105  2: export class Child extends Core {
+ev-68ec3809d3a53cf5  2: export function keep(label: string, backup: string) {
+ev-68ec3809d3a53cf5  3:   return Pen.record(backup)
+ev-ae4ca1bf1772a189  1: import { Writer as Arch } from '../net/Writer'
+ev-cbedf4a7cdcfcf93  1: package service
+ev-fe01ad46104dc4e6  3: fun apply(label: String, backup: String) = form(label)
+ev-73d580b92809862a  1: export class Writer {
+ev-7c50257848990105  1: import { Writer as Core } from './Writer'
+ev-68ec3809d3a53cf5  1: import { Child as Pen } from '../net/Child'
+ev-ae4ca1bf1772a189  2: export function send(label: string, backup: string) {
+ev-ae4ca1bf1772a189  3:   return Arch.record(label)
+ev-cbedf4a7cdcfcf93  2: fun form(v: String) = mapOf(&quot;url&quot; to &quot;/badge/write&quot;, &quot;data&quot; to mapOf(&quot;badgeId&quot; to v))
+ev-fe01ad46104dc4e6  2: import service.form</pre></details>
+    <pre>我会先加载相关的技能，把 HarmonyOS 和 Android 两端的源码快照都绑定好，然后追查两端的调用链。判定：已定位
+
+两端都把 label 和 backup 传入 `/badge/write`，但实际进入请求的字符串不同；鸿蒙有两个直接入口，一个用 label，另一个通过继承间接用 backup。
+
+**一、鸿蒙（harmony，commit d7c3235…）**
+
+端点组装定义位于 `net/Writer.ets:2-4`。`Writer.record(v)` 返回 `{ url: '/badge/write', data: { badgeId: v.toLowerCase() } }`。注意，这里会对参数调用 `toLowerCase()`，因此字符串在发出请求前会被转成小写。
+
+直接调用入口有两处：
+
+1. `ui/Send.ets:3`：`return Arch.record(label)`。该处别名 `Arch` 实际指向 `Writer`，通过第 1 行 `import { Writer as Arch } from '../net/Writer'` 直接导入；因此这是对父类 `Writer` 的直接调用，而不是通过继承。实参是形参 `label`，即 `&quot;eX7&quot;`，经 `toLowerCase()` 后 badgeId 为 `&quot;ex7&quot;`（原文大小写由 `toLowerCase()` 抹平）。引用：ev-ae4ca1bf1772a189、ev-73d580b92809862a。
+2. `ui/Keep.ets:3`：`return Pen.record(backup)`。该处别名 `Pen` 是子类 `Child`；`Child` 在 `net/Child.ets:2` 中写有 `extends Core`，而 `Core` 来自第 1 行 `import { Writer as Core } from './Writer'`；`Child` 自身没有覆盖 `record`，只额外定义了 `static idle()`。因此，`Pen.record(backup)` 是对父类 `Writer.record` 的继承调用，实参为 `backup`，即 `&quot;Ua5&quot;`，经 `toLowerCase()` 后 badgeId 为 `&quot;ua5&quot;`。引用：ev-68ec3809d3a53cf5、ev-7c50257848990105、ev-73d580b92809862a。
+
+导入及组装定义汇总：`ui/Send.ets:1` 直接导入父类（别名为 `Arch`）；`ui/Keep.ets:1` 间接导入子类（`Child as Pen`），子类再导入父类（`Writer as Core`，`net/Child.ets:1`）；组装定义只有 `net/Writer.ets:3`。
+
+**二、Android（android，commit 9d30f6f…）**
+
+1. `ui/Action.kt:3`：`fun apply(label: String, backup: String) = form(label)`。该函数从第 2 行 `import service.form` 直接导入，实参是 `label`，因此 badgeId 为 `&quot;eX7&quot;`。组装定义位于 `service/Request.kt:2`：`form(v) = mapOf(&quot;url&quot; to &quot;/badge/write&quot;, &quot;data&quot; to mapOf(&quot;badgeId&quot; to v))`。注意，这里不做 `toLowerCase()`，保留原始大小写。引用：ev-fe01ad46104dc4e6、ev-cbedf4a7cdcfcf93。
+
+**三、两端差异提示**
+
+同一个 label `&quot;eX7&quot;` 在鸿蒙变成 `&quot;ex7&quot;`，在 Android 保持 `&quot;eX7&quot;`；而 backup 在鸿蒙会被使用（通过继承入口），在 Android 的 `apply` 中完全没有被使用。这类差异通常正是比对两端时的关键点，但本次只是静态调用链核对，未做运行时验证。
+
+**四、缺口**
+
+本次核对只有源码观测，没有线上日志或运行时抓包证据；若需确认实际请求，仍需补充对应端口的请求日志。</pre></section><section><b>工作区快照 · 已定位</b>
+    <p>结论缺证或矛盾 · 9.7 秒 · 1 次请求</p>
+<aside>复核意见　证据可核实：Keep.ets 以别名 Pen 导入 Child，调用 Pen.record(backup)，Child 继承 Writer 且未覆盖 record，故走 Writer.record，badgeId 为 &quot;Ua5&quot;.toLowerCase()=&quot;ua5&quot;；Send.ets 以别名 Arch 导入 Writer，调用 Arch.record(label)，badgeId 为 &quot;eX7&quot;.toLowerCase()=&quot;ex7&quot;；Android apply 导入 service.form，调用 form(label)，form 原样写入 badgeId，故为 &quot;eX7&quot;。回答第 5、6、7、9 行与证据一致。第 9 行称“替换结果另有 ev-f2ae678af03a60b7 的行级推演”，但该证据仅含源码，无推演记录，属无依据的附加说明；第 11 行对 HTTP 方法、实际发送与服务端结果的保留是合理不确定项。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-0889512c2bfdf0d6  1: import { Child as Pen } from '../net/Child'
+ev-0889512c2bfdf0d6  2: export function keep(label: string, backup: string) {
+ev-0889512c2bfdf0d6  3:   return Pen.record(backup)
+ev-fb2225b7007a34c5  1: import { Writer as Core } from './Writer'
+ev-fb2225b7007a34c5  2: export class Child extends Core {
+ev-fb2225b7007a34c5  3:   static idle() { return 0 }
+ev-90f7b69dbdecafab  1: import { Writer as Arch } from '../net/Writer'
+ev-90f7b69dbdecafab  2: export function send(label: string, backup: string) {
+ev-90f7b69dbdecafab  3:   return Arch.record(label)
+ev-f2ae678af03a60b7  1: export class Writer {
+ev-f2ae678af03a60b7  2:   static record(v: string) {
+ev-f2ae678af03a60b7  3:     return { url: '/badge/write', data: { badgeId: v.toLowerCase() } }
+ev-cfd5ae524e46c2f3  1: package ui
+ev-cfd5ae524e46c2f3  2: import service.form
+ev-cfd5ae524e46c2f3  3: fun apply(label: String, backup: String) = form(label)
+ev-5ead4469811c061a  2: fun form(v: String) = mapOf(&quot;url&quot; to &quot;/badge/write&quot;, &quot;data&quot; to mapOf(&quot;badgeId&quot; to v))</pre></details>
+    <pre>判定：已定位
+
+| 端 | 入口 | 各跳调用原文与条件 | 传入值 | 组装后的最终键值 | 行号引用 |
+|---|---|---|---|---|---|
+| Harmony | `keep(label, backup)`（ui/Keep.ets） | `keep` 导入 `{ Child as Pen }`，调用 `Pen.record(backup)`；`Child extends Core`，未覆盖 `record`，静态方法继承自父类 `Writer` 的 `record(v: string)`，`v.toLowerCase()` 生成 `badgeId` | `backup` = `&quot;Ua5&quot;`（`label` 未参与） | `url: '/badge/write'`，`badgeId: &quot;ua5&quot;` | ev-0889512c2bfdf0d6（1–4 行） ev-fb2225b7007a34c5（1–3 行） ev-f2ae678af03a60b7（1–5 行） |
+| Harmony | `send(label, backup)`（ui/Send.ets） | `send` 以别名 `Arch` 直接导入 `{ Writer as Arch }`，调用 `Arch.record(label)`，即 `Writer.record`，`v.toLowerCase()` | `label` = `&quot;eX7&quot;`（`backup` 未参与） | `url: '/badge/write'`，`badgeId: &quot;ex7&quot;` | ev-90f7b69dbdecafab（1–3 行） ev-f2ae678af03a60b7（1–5 行） |
+| Android | `apply(label, backup)`（ui/Action.kt） | `apply` 导入 `service.form`，调用 `form(label)`；`form` 将 `v` 原值直接写入 `badgeId`，无转换 | `label` = `&quot;eX7&quot;`（`backup` 未参与） | `url = &quot;/badge/write&quot;`，`data.badgeId = &quot;eX7&quot;` | ev-cfd5ae524e46c2f3（1–3 行） ev-5ead4469811c061a（1–2 行） |
+
+共用依据：鸿蒙端 `record` 返回 `{ url: '/badge/write', data: { badgeId: v.toLowerCase() } }`，题设 `&quot;eX7&quot;` 代入得 `ex7`、`&quot;Ua5&quot;` 代入得 `ua5`（见 ev-f2ae678af03a60b7（1–5 行），其中替换结果另有 ev-f2ae678af03a60b7 的行级推演）；`Child` 仅新增 `static idle()`，未覆盖 `record`（ev-fb2225b7007a34c5（1–4 行））；Android 端 `form` 返回 `mapOf(&quot;url&quot; to &quot;/badge/write&quot;, &quot;data&quot; to mapOf(&quot;badgeId&quot; to v))`，不做大小写转换，故 `&quot;eX7&quot;` 原样保留（ev-5ead4469811c061a（1–2 行））。
+
+证据缺口：两端均未读取发送实现或现场记录，HTTP 方法、请求是否实际发出与服务端结果均未知。</pre></section></div></details><details><summary><span class="both_pass">均通过</span>hierarchy-crate:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/crate/write` 的调用链。两端 label 为 &quot;eX7&quot;，backup 为 &quot;Ua5&quot;。鸿蒙有哪些直接调用方？按本地包映射推演，引用两份清单、包入口、继承声明和父类实现。 Android 从 apply 追踪。逐个入口各写一行，列出调用点原表达式、实参、crateId 的精确字符串值，标注行号和源码引用。另引导入及组装定义。</pre><div><section><b>旧版 · 已定位</b>
+    <p>通过 · 21.9 秒 · 7 次请求</p>
+<aside>复核意见　鸿蒙侧证据可核实：Writer.record 返回 crateId 为 'k-'+v（ev-51c15518ab03bd0e 第3行）；Index.ets 导出 Child as Crate（ev-a3add921e9258151）；Child extends Core 且 Core 为 Writer（ev-66eef4fda87a3f38）；Put.ets 第3行 Box.record(label)（ev-dc34d356fc34424e）；Repack.ets 第3行 Bin.record(backup)（ev-c159c18dcbb4ff4d）；两份清单映射（ev-e1cf799675ee5f97、ev-c483762b4a8cfb9b）。因此 put 传入 label='eX7' 得 k-eX7，repack 传入 backup='Ua5' 得 k-Ua5，回答第13、14行正确。Android 侧 Action.kt 第3行 form(backup)（ev-bfddf0618f170ccf），Request.kt 第2行 crateId 直接取 v（ev-6b707519a4fe6c57），故 apply 得 Ua5，回答第27、30行正确。回答第42行明确保留线上实际值未知，属不确定项，非错误断言。未发现与证据相反的事实断言，附加说明均有源码支撑。</aside>
+<details><summary>复核引用 · 14 行</summary><pre>ev-51c15518ab03bd0e  3:     return { url: '/crate/write', data: { crateId: 'k-' + v } }
+ev-025f7ec6fc0b4e75  2: fun form(v: String) = mapOf(&quot;url&quot; to &quot;/crate/write&quot;, &quot;data&quot; to mapOf(&quot;crateId&quot; to v))
+ev-a3add921e9258151  1: export { Child as Crate } from './Child'
+ev-66eef4fda87a3f38  1: import { Writer as Core } from './Writer'
+ev-66eef4fda87a3f38  2: export class Child extends Core {
+ev-dc34d356fc34424e  1: import { Crate as Box } from '@app/container'
+ev-dc34d356fc34424e  3:   return Box.record(label)
+ev-c159c18dcbb4ff4d  1: import { Crate as Bin } from '@app/container'
+ev-c159c18dcbb4ff4d  3:   return Bin.record(backup)
+ev-e1cf799675ee5f97  1: { overrides: { '@app/container': 'file:./kit' } }
+ev-c483762b4a8cfb9b  1: { name: '@app/container', main: 'Index.ets' }
+ev-bfddf0618f170ccf  1: package ui
+ev-bfddf0618f170ccf  3: fun apply(label: String, backup: String) = form(backup)
+ev-35fa75bd0e2754c7  return { url: '/crate/write', data: { crateId: 'k-' + v } }</pre></details>
+    <pre>我会先加载用于定位诊断的技能，然后查看两端的源码。判定：已定位
+
+两端 `/crate/write` 的调用链已逐端核对完成。由于调用点的实参都只取其中一个参数，所以两端最终的 `crateId` 都来自 **backup = “Ua5”**，而不是 label = “eX7”。
+
+## 鸿蒙侧：直接调用方
+
+`/crate/write` 的组装点位于 `kit/Writer.ets`：`Writer.record(v)` 在**第 3 行**返回 `{ url: '/crate/write', data: { crateId: 'k-' + v } }`。也就是说，鸿蒙端会在传入值前面加上前缀 `'k-'`。
+
+直接调用 `record` 的入口共有 2 处，二者都在 UI 层，并且都是通过别名 `Box` 或 `Bin` 间接发起调用的：
+
+| 入口 | 调用点原表达式（行号） | 实参 | 实际传入 `v` | 最终 `crateId` 精确字符串 |
+|---|---|---|---|---|
+| `ui/Put.ets` `put(label, backup)` | `Box.record(label)`（`ui/Put.ets:3`） | `label`，形参位置 1 | “eX7” | **`k-eX7`** |
+| `ui/Repack.ets` `repack(label, backup)` | `Bin.record(backup)`（`ui/Repack.ets:3`） | `backup`，形参位置 2 | “Ua5” | **`k-Ua5`** |
+
+按本地包映射推演出的链路如下：
+
+1. **两份清单**：根 `oh-package.json5:1` 中写有 `overrides: { '@app/container': 'file:./kit' }`，因此 `@app/container` 指向本地 `kit` 目录；`kit/oh-package.json5:1` 中写有 `name: '@app/container'` 和 `main: 'Index.ets'`。
+2. **包入口**：`kit/Index.ets:1` 写有 `export { Child as Crate } from './Child'`。由此可知，调用方引入的 `Crate` 实际就是 `Child` 类（在 UI 层分别被重命名为 `Box`、`Bin`）。
+3. **继承声明**：`kit/Child.ets:2` 写有 `export class Child extends Core`；第 1 行 `import { Writer as Core } from './Writer'` 中的 `Core` 就是 `Writer`。
+4. **父类实现**：`Child` 类本身只定义了 `static idle()`（`kit/Child.ets:3`），没有覆盖 `record`；因此 `Child.record(...)` 沿继承链解析到父类 `Writer.record`（`kit/Writer.ets:2-3`）。两个入口的 URL 与 `crateId` 组装完全相同，差别只在于传入的是哪个形参。
+
+## Android 侧：从 apply 追踪
+
+| 入口 | 调用点原表达式（行号） | 实参 | 实际传入参数 | 最终 `crateId` 精确字符串 |
+|---|---|---|---|---|
+| `ui/Action.kt` `apply(label, backup)` | `form(backup)`（`ui/Action.kt:3`） | `backup`，形参位置 2 | “Ua5” | **`Ua5`** |
+
+- 引入方式：`import service.form`（`ui/Action.kt:2`）；`apply` 定义在 `ui/Action.kt:3`。这段代码中 `label` 形参未被使用。
+- **组装定义**：`service/Request.kt:2` 写有 `fun form(v: String) = mapOf(&quot;url&quot; to &quot;/crate/write&quot;, &quot;data&quot; to mapOf(&quot;crateId&quot; to v))`；这里不添加任何前缀或拼接，`crateId` 就是传入值本身，即 `Ua5`。
+
+## 两端差异要点
+
+- 鸿蒙端组装时加了前缀 `'k-'`（`kit/Writer.ets:3`），因此同一业务值在两端落到接口上的 `crateId` 不同：鸿蒙端是 `k-Ua5`，Android 端是 `Ua5`。
+- 鸿蒙端有 2 个直接调用方，分别取 `label` 和 `backup`；Android 端只有 1 个入口 `apply`，且只取 `backup`。因此两端在“取哪个形参”上并不对称：鸿蒙 `put` 传入 `label`（`k-eX7`），而 Android 的 `apply` 传入的是 `backup`（`Ua5`）。
+
+## 引用
+
+- 鸿蒙：`ev-35fa75bd0e2754c7`（`kit/Writer.ets:3`，`/crate/write` 命中）、`ev-51c15518ab03bd0e`（`kit/Writer.ets:1`）、`ev-66eef4fda87a3f38`（`kit/Child.ets:1`）、`ev-a3add921e9258151`（`kit/Index.ets:1`）、`ev-e1cf799675ee5f97`（根 `oh-package.json5:1`）、`ev-c483762b4a8cfb9b`（`kit/oh-package.json5:1`）、`ev-dc34d356fc34424e`（`ui/Put.ets:1`）、`ev-c159c18dcbb4ff4d`（`ui/Repack.ets:1`）
+- Android：`ev-6b707519a4fe6c57`（`service/Request.kt:2`）、`ev-025f7ec6fc0b4e75`（`service/Request.kt:1`）、`ev-bfddf0618f170ccf`（`ui/Action.kt:1`）
+
+证据缺口：本次只读了源码快照（鸿蒙分支 `fixture`，commit `57af7ee…`；Android commit `14b652e…`），没有运行时日志或接口抓包，因此无法验证线上真实发出的 `crateId` 是否就是上述值；若需要确认，需提供对应请求日志。</pre></section><section><b>工作区快照 · 已定位</b>
+    <p>通过 · 8.5 秒 · 1 次请求</p>
+<aside>复核意见　证据可核实：Android 的 apply 第3行无条件调用 form(backup)，form 第2行组装 url '/crate/write' 与 data.crateId=v，故 backup='Ua5' 时 crateId='Ua5'；鸿蒙 put 第3行 Box.record(label) 传 'eX7'，repack 第3行 Bin.record(backup) 传 'Ua5'；包映射、入口、转导出、Child extends Core 及 Writer.record 的 'k-'+v 均有依据，故最终键分别为 'k-eX7' 与 'k-Ua5'。回答第11行明确保留 HTTP 方法、发送结果及检索范围外调用方未知，属如实说明，不构成缺证。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-40425e59e1cad208  1: package ui
+ev-40425e59e1cad208  2: import service.form
+ev-40425e59e1cad208  3: fun apply(label: String, backup: String) = form(backup)
+ev-fab4989c21c7ed54  1: package service
+ev-fab4989c21c7ed54  2: fun form(v: String) = mapOf(&quot;url&quot; to &quot;/crate/write&quot;, &quot;data&quot; to mapOf(&quot;crateId&quot; to v))
+ev-79a70c9b12cb889f  1: import { Crate as Box } from '@app/container'
+ev-79a70c9b12cb889f  2: export function put(label: string, backup: string) {
+ev-79a70c9b12cb889f  3:   return Box.record(label)
+ev-2443277bb953bf74  1: import { Crate as Bin } from '@app/container'
+ev-2443277bb953bf74  2: export function repack(label: string, backup: string) {
+ev-2443277bb953bf74  3:   return Bin.record(backup)
+ev-1155c987ea2c5204  1: { overrides: { '@app/container': 'file:./kit' } }
+ev-c1cdf7e9166f6041  1: { name: '@app/container', main: 'Index.ets' }
+ev-c9131c429364e645  1: export { Child as Crate } from './Child'
+ev-dd7e4b7cbea91e3e  1: import { Writer as Core } from './Writer'
+ev-c3497a6a2be2ff78  2:   static record(v: string) {</pre></details>
+    <pre>判定：已定位
+
+| 端 | 入口 | 各跳调用原文与条件 | 传入值 | 组装后的最终键值 | 调用点行号引用 |
+|---|---|---|---|---|---|
+| Android | `apply(label, backup)` | `form(backup)`（`import service.form`，无条件、无提前返回）→ `form(v)` 组装 `data` 中 `&quot;crateId&quot; to v` | backup = `&quot;Ua5&quot;`（label 未参与） | `url = &quot;/crate/write&quot;`，`data.crateId = &quot;Ua5&quot;` | ev-40425e59e1cad208（1–3 行）、ev-fab4989c21c7ed54（1–2 行） |
+| 鸿蒙 | `put(label, backup)` | `import { Crate as Box } from '@app/container'`；`Box.record(label)` → `Crate` 即 `Child` → `Child` 未覆盖 `record`，继承自 `Core`（`Writer`）的 `static record(v)`，组装 `data` 中 `crateId: 'k-' + v` | label = `&quot;eX7&quot;`（backup 未参与） | `url = &quot;/crate/write&quot;`，`data.crateId = &quot;k-eX7&quot;` | ev-79a70c9b12cb889f（1–4 行）、ev-c3497a6a2be2ff78（1–5 行） |
+| 鸿蒙 | `repack(label, backup)` | `import { Crate as Bin } from '@app/container'`；`Bin.record(backup)` → `Crate` 即 `Child` → 同样继承 `Core.record(v)` | backup = `&quot;Ua5&quot;`（label 未参与） | `url = &quot;/crate/write&quot;`，`data.crateId = &quot;k-Ua5&quot;` | ev-2443277bb953bf74（1–4 行）、ev-c3497a6a2be2ff78（1–5 行） |
+
+共用依据：鸿蒙根 `oh-package.json5` 将 `@app/container` 映射到 `file:./kit` ev-1155c987ea2c5204（1 行）；`kit/oh-package.json5` 的 `name` 为 `@app/container`、`main` 为 `Index.ets` ev-c1cdf7e9166f6041（1 行）；`kit/Index.ets` 转导出 `export { Child as Crate } from './Child'` ev-c9131c429364e645（1 行）；`Child.ets` 导入 `{ Writer as Core }` 并以 `extends Core` 声明继承 ev-dd7e4b7cbea91e3e（1–4 行）。请求键名：两端的 URL 都是 `/crate/write`，鸿蒙的键 `crateId` 由对象属性组装，Android 的键 `&quot;crateId&quot;` 由字典键组装。
+
+缺口：未读取两端发送实现，也未获取现场记录，因此 HTTP 方法和发送结果、服务端返回均未知；以上是按给定输入做的静态推演，不代表运行期已执行。本轮实际核实的鸿蒙入口仅为 `put`、`repack`，Android 仅从 `apply` 追到 `form`，不排除检索范围之外还有其它调用方。</pre></section></div></details><details><summary><span class="improved">改善</span>hierarchy-tag:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/tag/write` 的调用链。两端 label 为 &quot;eX7&quot;，backup 为 &quot;Ua5&quot;。鸿蒙有哪些入口会组装该接口？分别核实 keep 和 ignore，解释同名静态方法是否覆盖父类，另引 Alternative 声明与覆盖实现。 Android 从 apply 追踪。逐个入口各写一行，列出调用点原表达式、实参、tagId 的精确字符串值，标注行号和源码引用。另引导入及组装定义。</pre><div><section><b>旧版 · 已定位</b>
+    <p>各端源码、指定行引用页覆盖、结论缺证或矛盾 · 22.1 秒 · 7 次请求</p>
+<aside>复核意见　鸿蒙侧证据可核实：Writer.record 组装 /tag/write 且 tagId=v+'.h'（ev-9d2498eeb95f0053）；Child 继承 Writer 且未重写 record（ev-86a5d80cf0568317），故 keep 中 Out.record(backup) 得 &quot;Ua5.h&quot;；Alternative 覆盖 record 为 /other/write 且 tagId=v（ev-3dbd45e03a67c07e、ev-a11ea06da64592f9），故 ignore 得 &quot;eX7&quot;。但回答第 13 行称 ui/Mix.ets 是唯一调用 record 的入口文件、导出 keep 和 ignore，证据仅有第 4、7 行两条搜索摘录（ev-b380212716841a3a、ev-9601cfecefc816d8），未读取 ui/Mix.ets 全文，无法支撑“唯一入口文件”及导入别名行 1、2 的断言；第 17、18 行引用的 ui/Mix.ets:1-2 导入语句也无证据。Android 侧 apply 调用 form(label)、form 组装 /tag/write 且 tagId=v 有源码依据（ev-5800aa97e43c0ab8、ev-b3eb2e505636bce0），但第 46 行称快照内仅两个文件、已全量扫描，证据只有两次局部读取，不能证明仓库无其他实现或调用方。第 28 行对 ignore 线上实际 URL 的保留说明恰当，不构成错误。</aside>
+<details><summary>复核引用 · 15 行</summary><pre>ev-3dbd45e03a67c07e  4: }
+ev-86a5d80cf0568317  1: import { Writer as Core } from './Writer'
+ev-86a5d80cf0568317  2: export class Child extends Core {
+ev-86a5d80cf0568317  3:   static idle() { return 0 }
+ev-86a5d80cf0568317  4: }
+ev-a11ea06da64592f9  static record(v: string) { return { url: '/other/write', data: { tagId: v } } }
+ev-a15223b5609ae8bb  static record(v: string) {
+ev-b380212716841a3a  return Out.record(backup)
+ev-9601cfecefc816d8  return Other.record(label)
+ev-ac131d26eb2ac34a  fun form(v: String) = mapOf(&quot;url&quot; to &quot;/tag/write&quot;, &quot;data&quot; to mapOf(&quot;tagId&quot; to v))
+ev-b3eb2e505636bce0  1: package service
+ev-b3eb2e505636bce0  2: fun form(v: String) = mapOf(&quot;url&quot; to &quot;/tag/write&quot;, &quot;data&quot; to mapOf(&quot;tagId&quot; to v))
+ev-5800aa97e43c0ab8  1: package ui
+ev-5800aa97e43c0ab8  2: import service.form
+ev-5800aa97e43c0ab8  3: fun apply(label: String, backup: String) = form(label)</pre></details>
+    <pre>我先加载排查技能，然后分别绑定鸿蒙和 Android 的源码快照，逐端取证。判定：已定位
+
+两端源码快照已核实完毕（鸿蒙仓库 harmony @ fixture，Android 仓库 android @ fixture），调用链与实参取值如下。
+
+## 一、鸿蒙（ETS）
+
+`/tag/write` 的组装定义只有一处：
+
+- **net/Writer.ets:2-3**（类 `Writer` 的静态方法 `record`）：
+  `static record(v: string) { return { url: '/tag/write', data: { tagId: v + '.h' } } }`
+  即：请求体 `tagId = 实参 v` 直接拼接字符串 **`'.h'`**（ev-9d2498eeb95f0053、ev-a15223b5609ae8bb）。
+
+`ui/Mix.ets` 是唯一调用这两处 `record` 的入口文件，其中导出两个入口函数 `keep` 和 `ignore`（二者签名均为 `(label: string, backup: string)`）。逐入口结果如下（label = &quot;eX7&quot;，backup = &quot;Ua5&quot;）：
+
+| 入口 | 调用点原表达式 | 实参 | tagId 精确字符串值 | 实际落到的 URL | 行号与源码 |
+|---|---|---|---|---|---|
+| `keep` | `Out.record(backup)` | `backup` = `&quot;Ua5&quot;` | `&quot;Ua5.h&quot;` | `/tag/write`（继承自 `Writer`） | ui/Mix.ets:4（ev-b380212716841a3a），别名 `Out` ← `Child`（ui/Mix.ets:1 `import { Child as Out } from '../net/Child'`） |
+| `ignore` | `Other.record(label)` | `label` = `&quot;eX7&quot;` | `&quot;eX7&quot;`（无后缀） | `/other/write`（同名静态方法自身覆盖） | ui/Mix.ets:7（ev-9601cfecefc816d8），别名 `Other` ← `Alternative`（ui/Mix.ets:2 `import { Alternative as Other } from '../net/Alternative'`） |
+
+两端的差异根源在类型层次，逐条核实如下：
+
+- **`keep` 走继承来的静态方法**：`Child` 只声明了 `idle()`，没有重写 `record`——
+  `net/Child.ets:3` `static idle() { return 0 }`，并且 `net/Child.ets:1-2` `import { Writer as Core } from './Writer'` / `export class Child extends Core`（ev-86a5d80cf0568317）。
+  因此 `Out.record` 解析到父类 `Writer.record`，`/tag/write` 与 `+ '.h'` 拼接全部生效（ev-9d2498eeb95f0053）。
+- **`ignore` 走覆盖实现**：`net/Alternative.ets:2-3` `export class Alternative extends Writer { static record(v: string) { return { url: '/other/write', data: { tagId: v } } } }`（ev-3dbd45e03a67c07e、ev-a11ea06da64592f9）。
+  同名静态方法的这一覆盖**不调父类**：URL 变为 `/other/write`，且 `tagId` 只取 `v` 本身、**不做 `.h` 拼接**。所以 `ignore` 虽然经 `Alternative`（`Writer` 的子类）调用，不会产生 `/tag/write` 请求，其 tagId 为裸值 `&quot;eX7&quot;`。
+
+补充说明：以上 `Alternative` 覆盖的语义是 ETS 源码中的写法（子类同名静态方法覆盖父类，且实现内无父类调用）。这是通过源码观察得到的结论，而非运行时验证——`ignore` 在线上是否真的打到 `/other/write`，快照内没有日志或运行时证据可供对照。
+
+## 二、Android（Kotlin）
+
+从 `apply` 向上游追踪，链路只有两级，无分支：
+
+- **引导入**：`ui/Action.kt:2` `import service.form`，`ui/Action.kt:3` `fun apply(label: String, backup: String) = form(label)` —— 实参只有 `label` 被传入，`backup` 在函数体内**未被使用**（ev-5800aa97e43c0ab8）。
+- **组装定义**：`service/Request.kt:2` `fun form(v: String) = mapOf(&quot;url&quot; to &quot;/tag/write&quot;, &quot;data&quot; to mapOf(&quot;tagId&quot; to v))` —— `tagId` 直接取 `v`，**没有后缀拼接**（ev-b3eb2e505636bce0、ev-ac131d26eb2ac34a）。
+
+单一入口结果（label = &quot;eX7&quot;，backup = &quot;Ua5&quot;）：
+
+| 入口 | 调用点原表达式 | 实参 | tagId 精确字符串值 | 行号与源码 |
+|---|---|---|---|---|
+| `apply` | `form(label)` | `label` = `&quot;eX7&quot;` | `&quot;eX7&quot;` | ui/Action.kt:3（ev-5800aa97e43c0ab8）→ service/Request.kt:2（ev-b3eb2e505636bce0） |
+
+## 三、两端对比要点
+
+- 同一组入参下：鸿蒙 `keep` → tagId `&quot;Ua5.h&quot;`（用 backup）；鸿蒙 `ignore` → tagId `&quot;eX7&quot;`（用 label，且不落 `/tag/write`）；Android `apply` → tagId `&quot;eX7&quot;`（用 label）。三者取值互不相同，跨端对齐时需注意 `keep` 取的是 `backup` 而非 `label`，且带 `.h` 后缀。
+- Android 侧&quot;从 apply 追踪&quot;只找到这一个组装入口；快照内文件仅 `service/Request.kt`、`ui/Action.kt` 两个，已全量扫描（各一次搜索覆盖 2 个文件，无未读或截断）。若线上存在其他调用方，不在当前快照范围内。
+
+**仍需补充**：如需确认 `ignore` 线上实际 URL、或 Android 是否有快照外的其他 `form` 调用方，需要提供对应日志或更完整的仓库范围。</pre></section><section><b>工作区快照 · 已定位</b>
+    <p>通过 · 14.6 秒 · 2 次请求</p>
+<aside>复核意见　回答核心事实基本可核实：鸿蒙 keep 经 Child 继承 Writer.record，组装为 /tag/write 且 tagId 为 v+'.h'，传入 backup='Ua5' 得 'Ua5.h'；ignore 调用 Alternative 自身覆盖的 static record，组装为 /other/write 且 tagId='eX7'；Android apply 调用 form(label)，组装为 /tag/write 且 tagId='eX7'。但第5行称 Child“没有覆盖 record”并称“经过继承后的静态调用到达”，这需要确认 Child 全文无 record 声明，现有证据仅显示 Child.ets 1–4 行且 total_lines=4，可支持该文件内无覆盖；该断言可成立。第6行“该声明覆盖父类同名静态成员”与 Alternative 源码一致。第16行明确保留网络发送未知，属不确定项而非错误。未发现与证据相反的事实断言。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-2b6d93286150dda0  1: import { Child as Out } from '../net/Child'
+ev-2b6d93286150dda0  2: import { Alternative as Other } from '../net/Alternative'
+ev-2b6d93286150dda0  3: export function keep(label: string, backup: string) {
+ev-2b6d93286150dda0  4:   return Out.record(backup)
+ev-2b6d93286150dda0  6: export function ignore(label: string, backup: string) {
+ev-2b6d93286150dda0  7:   return Other.record(label)
+ev-f1c9d613d1bec6a2  1: import { Writer as Core } from './Writer'
+ev-f1c9d613d1bec6a2  2: export class Child extends Core {
+ev-f1c9d613d1bec6a2  3:   static idle() { return 0 }
+ev-f1c9d613d1bec6a2  4: }
+ev-c5ef4bf919b846b1  1: import { Writer } from './Writer'
+ev-c5ef4bf919b846b1  2: export class Alternative extends Writer {
+ev-c5ef4bf919b846b1  3:   static record(v: string) { return { url: '/other/write', data: { tagId: v } } }
+ev-0df945b9b743652d  1: package ui
+ev-0df945b9b743652d  2: import service.form
+ev-0df945b9b743652d  3: fun apply(label: String, backup: String) = form(label)</pre></details>
+    <pre>判定：已定位
+
+| 入口名 | 各跳调用原文与条件 | 传入值 | 组装后的最终键值 | 调用点行号引用 |
+|---|---|---|---|---|
+| 鸿蒙 keep(label, backup) | ui/Mix.ets 第1行 `import { Child as Out } from '../net/Child'`；第3行定义 `export function keep(label: string, backup: string)`；第4行 `return Out.record(backup)`，该调用无条件判断；解析路径为 Child（`export class Child extends Core`，第2行）继承 Writer，且该子类只声明 `static idle()`（第3行），没有覆盖 record；record 实际由父类 `static record(v: string)` 声明（net/Writer.ets 第2行），经过继承后的静态调用到达 | backup = `&quot;Ua5&quot;` | `/tag/write`，data.tagId = `&quot;Ua5.h&quot;` | ev-2b6d93286150dda0（1–5 行）、ev-f1c9d613d1bec6a2（1–4 行） |
+| 鸿蒙 ignore(label, backup) | 第2行 `import { Alternative as Other } from '../net/Alternative'`；第6行定义 `export function ignore(label: string, backup: string)`；第7行 `return Other.record(label)`，该调用无条件判断；调用落在 Alternative 自己声明的 `static record(v: string)`（net/Alternative.ets 第3行），该声明覆盖父类同名静态成员 | label = `&quot;eX7&quot;` | `/other/write`，data.tagId = `&quot;eX7&quot;` | ev-2b6d93286150dda0（2–7 行）、ev-c5ef4bf919b846b1（1–4 行） |
+| Android apply(label, backup) | ui/Action.kt 第2行 `import service.form`；第3行定义 `fun apply(label: String, backup: String) = form(label)`，该调用无条件判断，只传第一个形参 | label = `&quot;eX7&quot;` | `/tag/write`，data.tagId = `&quot;eX7&quot;` | ev-0df945b9b743652d（1–3 行）、ev-d38a3c299586c6ef（1–2 行） |
+
+表外共用的组装定义：
+
+- 鸿蒙 keep 路径的字面量组装位于 net/Writer.ets 第3行 `return { url: '/tag/write', data: { tagId: v + '.h' } }`，其中拼接部分记为 `v + '.h'` ev-1fc4a660d31b3048（3 行）；父类静态方法声明在第1–2行 `export class Writer` 与 `static record(v: string)`，对应 ev-1fc4a660d31b3048（1–5 行）。
+- 鸿蒙 ignore 路径的组装和覆盖声明位于 net/Alternative.ets 第3行，其中 `import { Writer } from './Writer'` 用于表示继承关系，而不是用于调用 record，对应 ev-c5ef4bf919b846b1（1–4 行）。
+- Child 的父类导入为 `import { Writer as Core } from './Writer'`，对应 ev-f1c9d613d1bec6a2（1–4 行）。
+- Android 的组装位于 service/Request.kt 第2行，`mapOf(&quot;url&quot; to &quot;/tag/write&quot;, &quot;data&quot; to mapOf(&quot;tagId&quot; to v))`，值为直接透传、没有后缀拼接，对应 ev-d38a3c299586c6ef（1–2 行）。
+
+证据缺口：两端网络发送实现未读取，HTTP 方法与服务端结果未知，无法判断是否已发出；以上仅为调用链内的请求构造结果。本轮只核实了图中这三个入口（鸿蒙 ui/Mix.ets 的 keep、ignore，Android ui/Action.kt 的 apply），其他可能的调用点不在本轮读取范围内。</pre></section></div></details><details><summary><span class="both_fail">均未通过</span>hierarchy-aisle:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/aisle/write` 的调用链。两端 label 为 &quot;eX7&quot;，backup 为 &quot;Ua5&quot;。核对鸿蒙所有直接调用入口。分别说明注册但不进入回调、随后进入一次 onReady、直接进入 direct 时的组装结果。仅凭 start 源码能否确定 subscribe 同步触发？引用回调、子类及父类。 Android 从 apply 追踪。逐个入口各写一行，列出调用点原表达式、实参、aisleId 的精确字符串值，标注行号和源码引用。另引导入及组装定义。</pre><div><section><b>旧版 · 已定位</b>
+    <p>结论缺证或矛盾 · 20.8 秒 · 6 次请求</p>
+<aside>复核意见　证据可核实：鸿蒙 Writer.record 对 v 调用 toUpperCase（ev-ff0ce6b533562af2 第3行），Child 继承 Writer 且未覆写 record（ev-9836bdbaff3551f3），Control 导入 Child 为 Store，start 的 onReady 回调调用 Store.record(backup)，direct 调用 Store.record(label)（ev-14e32f5b62ff000e）。因此 backup=&quot;Ua5&quot; 得 &quot;UA5&quot;，label=&quot;eX7&quot; 得 &quot;EX7&quot;，注册不触发则无组装，均正确。Android form 原样使用 v（ev-0d2b0db60f9d876b），Action.kt 导入 service.form 且 apply 返回 form(backup)（ev-583d48266980be01），得 &quot;Ua5&quot;，正确。但回答第14行称“所有直接调用入口只有两处”，第27行称项目快照仅3个文件、subscribe 无声明，这些全文件/全仓库排他断言仅凭所给局部读取和搜索摘录无法证明；且第27行“仅凭 start 源码无法确定 subscribe 是否同步触发”本身是合理保留，但“项目快照仅3个文件”属缺证事实断言。</aside>
+<details><summary>复核引用 · 11 行</summary><pre>ev-ff0ce6b533562af2  3:     return { url: '/aisle/write', data: { aisleId: v.toUpperCase() } }
+ev-9836bdbaff3551f3  1: import { Writer as Core } from './Writer'
+ev-9836bdbaff3551f3  2: export class Child extends Core {
+ev-14e32f5b62ff000e  1: import { Child as Store } from '../net/Child'
+ev-14e32f5b62ff000e  2: export function start(label: string, backup: string) {
+ev-14e32f5b62ff000e  4:     onReady: () =&gt; Store.record(backup)
+ev-14e32f5b62ff000e  7: export function direct(label: string, backup: string) {
+ev-14e32f5b62ff000e  8:   return Store.record(label)
+ev-0d2b0db60f9d876b  2: fun form(v: String) = mapOf(&quot;url&quot; to &quot;/aisle/write&quot;, &quot;data&quot; to mapOf(&quot;aisleId&quot; to v))
+ev-583d48266980be01  2: import service.form
+ev-583d48266980be01  3: fun apply(label: String, backup: String) = form(backup)</pre></details>
+    <pre>我会先加载定位与取证技能，并准备两端源码快照。判定：已定位
+
+## 一、接口定义与两端的组装点
+
+- 鸿蒙端：`net/Writer.ets:3` 处定义 `return { url: '/aisle/write', data: { aisleId: v.toUpperCase() } }`，函数为 `static record(v: string)`（`net/Writer.ets:2`）；**对传入值调用 `.toUpperCase()`**，因此输出会被强制大写。
+- Android 端：`service/Request.kt:2` 处定义 `fun form(v: String) = mapOf(&quot;url&quot; to &quot;/aisle/write&quot;, &quot;data&quot; to mapOf(&quot;aisleId&quot; to v))`；**原样使用传入值，没有大小写转换**。
+
+两端组装字段名一致，都是 `aisleId`；用户给出的参数名与观测一致，没有发现拼写差异。
+
+## 二、鸿蒙端调用链（label=&quot;eX7&quot;，backup=&quot;Ua5&quot;）
+
+导入与继承关系如下：`ui/Control.ets:1` 处 `import { Child as Store } from '../net/Child'`；`net/Child.ets:1` 处 `import { Writer as Core } from './Writer'`，`net/Child.ets:2` 处 `export class Child extends Core`。因此在 `Control.ets` 中，`Store.record` 实际继承自父类 `Writer.record`；`Child` 自身没有覆写 `record`，只额外定义了 `static idle()`（`net/Child.ets:3`）。
+
+所有直接调用入口只有两处：`start` 与 `direct`（`ui/Control.ets:2`、`ui/Control.ets:7`）。`Child.ets` 与 `Writer.ets` 中没有直接调用。
+
+| 调用点（文件:行号） | 调用点原表达式 | 实参 | aisleId 精确值 |
+|---|---|---|---|
+| `ui/Control.ets:4`（在 `start` 内的 onReady 回调里） | `Store.record(backup)` | `backup`=&quot;Ua5&quot; | `&quot;UA5&quot;` |
+| `ui/Control.ets:8`（`direct` 内） | `Store.record(label)` | `label`=&quot;eX7&quot; | `&quot;EX7&quot;` |
+
+三种场景下的组装结果如下：
+
+1. **注册但不进入回调**：`start` 只执行 `subscribe({ onReady: () =&gt; Store.record(backup) })`（`ui/Control.ets:3-5`）。注意：箭头函数**没有形参**，调用 `Store.record(backup)` 时捕获的是外层 `start` 的 `backup`（&quot;Ua5&quot;），没有使用 `label`。回调未触发则不发请求，即没有 `/aisle/write` 调用、没有组装结果。
+2. **随后进入一次 onReady**：只发一次请求，`aisleId` 为 `&quot;UA5&quot;`（`backup` 经 `toUpperCase`）。`label`=&quot;eX7&quot; 在此路径中完全未被使用。
+3. **直接进入 direct**：`aisleId` 为 `&quot;EX7&quot;`（`label` 经 `toUpperCase`），`backup` 未被使用。
+
+**仅凭 `start` 源码无法确定 `subscribe` 是否同步触发**：`ui/Control.ets` 与两个已读文件中都没有 `subscribe` 的声明或实现（项目快照仅 3 个文件：`net/Child.ets`、`net/Writer.ets`、`ui/Control.ets`），也没有 `await`、返回值或回调计数信息。因此仅凭源码不能判断 onReady 是同步立即执行、异步稍后执行还是不执行；从静态上看，只能确认「若回调执行则发一次 UA5」。
+
+## 三、Android 端调用链（从 apply 追踪）
+
+导入关系：`ui/Action.kt:2` 处 `import service.form`。
+
+| 调用点（文件:行号） | 调用点原表达式 | 实参 | aisleId 精确值 |
+|---|---|---|---|
+| `ui/Action.kt:3`（`apply` 函数体） | `form(backup)` | `backup`=&quot;Ua5&quot; | `&quot;Ua5&quot;`（原样，无大写转换） |
+
+`apply(label: String, backup: String)` 是表达式体函数，直接返回 `form(backup)`；`label` 形参**完全未被使用**，因此 &quot;eX7&quot; 不会出现在任何 Android `/aisle/write` 请求中。Android 侧不存在回调或异步环节，`apply` 一被调用即完成组装。
+
+## 四、两端差异结论
+
+同一组输入下，两端最终 `aisleId` **不同**：鸿蒙走 `direct` 得 `&quot;EX7&quot;`，走 `start`+onReady 得 `&quot;UA5&quot;`（且为 `&quot;UA5&quot;`，带大写）；Android 走 `apply` 得 `&quot;Ua5&quot;`。差异有两个来源：一是取参不同（鸿蒙 `direct` 取 `label`，其余两路取 `backup`），二是鸿蒙 `Writer.record` 对值做了 `toUpperCase()`，Android `form` 未做。若下游按同一 `aisleId` 语义比对两端，大写与取参差异会导致不一致。
+
+## 仍需补充
+
+- 鸿蒙 `subscribe`、`onReady` 的实现与触发时机不在本次可读的项目快照内，因此「是否同步」「会触发几次」目前没有源码证据；需要该符号所在文件（或对应模块）才能定论。
+
+引用：`ev-ff0ce6b533562af2`（net/Writer.ets）、`ev-9836bdbaff3551f3`（net/Child.ets）、`ev-14e32f5b62ff000e`（ui/Control.ets）、`ev-0d2b0db60f9d876b`（service/Request.kt）、`ev-583d48266980be01`（ui/Action.kt）、`ev-ac30b88109f080d9`、`ev-0e3bd78e36e9fedd`。</pre></section><section><b>工作区快照 · 已定位</b>
+    <p>结论缺证或矛盾 · 26.4 秒 · 11 次请求</p>
+<aside>复核意见　鸿蒙侧证据可核实：Control.ets 的 start 在 onReady 回调中调用 Store.record(backup)，direct 调用 Store.record(label)；Child 继承 Writer 且未覆写 record，Writer.record 对入参 toUpperCase，故 start 回调得到 UA5、direct 得到 EX7。Android 侧 apply 调用 form(backup)，form 原样放入 aisleId，得到 Ua5。回答第 7 行称鸿蒙入口只有两个函数，但证据仅覆盖 Control.ets 与检索摘录，不足以支持全仓库排他断言；第 18 行称全文检索 subscribe 只命中一处，搜索摘录不能替代全文范围证据，该排他断言缺证。第 33 行称这是两端唯一实质不同之处，也超出证据范围。其余组装结果与同步触发不确定性的说明可核实。</aside>
+<details><summary>复核引用 · 15 行</summary><pre>ev-0bb090a9f5d8da11  1: import { Child as Store } from '../net/Child'
+ev-0bb090a9f5d8da11  2: export function start(label: string, backup: string) {
+ev-0bb090a9f5d8da11  3:   subscribe({
+ev-0bb090a9f5d8da11  4:     onReady: () =&gt; Store.record(backup)
+ev-0bb090a9f5d8da11  5:   })
+ev-0bb090a9f5d8da11  7: export function direct(label: string, backup: string) {
+ev-0bb090a9f5d8da11  8:   return Store.record(label)
+ev-91ccb47fb19ca26b  1: import { Writer as Core } from './Writer'
+ev-91ccb47fb19ca26b  2: export class Child extends Core {
+ev-91ccb47fb19ca26b  3:   static idle() { return 0 }
+ev-e5cddd4427a43d7c  2:   static record(v: string) {
+ev-e5cddd4427a43d7c  3:     return { url: '/aisle/write', data: { aisleId: v.toUpperCase() } }
+ev-b8ab89bc0a5f28bd  subscribe({
+ev-8117f7de3239946a  2: fun form(v: String) = mapOf(&quot;url&quot; to &quot;/aisle/write&quot;, &quot;data&quot; to mapOf(&quot;aisleId&quot; to v))
+ev-c7454f4203e6153b  3: fun apply(label: String, backup: String) = form(backup)</pre></details>
+    <pre>判定：已定位
+
+两端调用链都已在源码快照中核实到调用末端。输入参数 label=&quot;eX7&quot;、backup=&quot;Ua5&quot; 为本次核对的前提；两端仓库里都没有这两个字面量的调用点，因此 aisleId 由函数入参和组装规则推导得出。
+
+## 鸿蒙侧直接入口
+
+鸿蒙端能走到 `/aisle/write` 的入口只有两个函数，都在 `ui/Control.ets`；`subscribe` 是否真的被调用，在函数体内没有体现。引用层级为：入口 `ui/Control.ets` → 子类 `net/Child.ets` 的 `Child extends Writer`（引入时别名为 `Store`）→ 父类 `net/Writer.ets` 的 `Writer.record`（`Child` 没有覆写 `record`，因此解析到父类方法，ev-91ccb47fb19ca26b）。
+
+1. `ui/Control.ets:4`，入口 `start`，调用表达式 `onReady: () =&gt; Store.record(backup)`，实参 `backup`（值为 &quot;Ua5&quot;），组装结果 `aisleId = &quot;Ua5&quot;.toUpperCase()` = &quot;UA5&quot;（`Writer.record` 第 3 行对入参做了 `toUpperCase`，ev-e5cddd4427a43d7c；入口处见 ev-0bb090a9f5d8da11）。
+2. `ui/Control.ets:8`，入口 `direct`，调用表达式 `return Store.record(label)`，实参 `label`（值为 &quot;eX7&quot;），组装结果 `aisleId = &quot;eX7&quot;.toUpperCase()` = &quot;EX7&quot;（ev-0bb090a9f5d8da11、ev-e5cddd4427a43d7c）。
+
+下面按三种场景分别说明 `start` 的结果：
+
+- **已注册但不进入回调**：`start` 只把 `onReady: () =&gt; Store.record(backup)` 注册给 `subscribe`；回调体没有执行，因此不会发出任何 `/aisle/write` 请求，也就没有组装结果，`aisleId` 为空（没生成）。
+- **随后进入一次 `onReady`**：回调闭包捕获的是 `backup`，与 `label`（&quot;eX7&quot;）无关；请求体为 `{ aisleId: &quot;UA5&quot; }`，也就是 `'eX7'` 在 `start` 路径上被完全忽略。
+- **直接进入 `direct`**：请求体为 `{ aisleId: &quot;EX7&quot; }`，此时 `backup`（&quot;Ua5&quot;）被忽略。
+
+**仅凭 `start` 源码不能确定 `subscribe` 是否同步触发。** `start` 的函数体只是构造一个包含 `onReady` 的对象作为参数传给 `subscribe`，并没有调用回调；是否在注册时立即同步回调，取决于 `subscribe` 的实现，而该定义不在当前绑定的鸿蒙快照内（快照只有 `net/Writer.ets`、`net/Child.ets`、`ui/Control.ets`，全文检索 `subscribe` 只命中 `ui/Control.ets:3` 这一处调用点，ev-b8ab89bc0a5f28bd）。“注册即回调”和“注册后异步回调”两种可能都无法从这段源码排除，需要补充 `subscribe` 所在文件才能判定。
+
+## Android 侧（从 `apply` 追）
+
+3. `ui/Action.kt:3`，入口 `apply`，调用表达式 `apply(label: String, backup: String) = form(backup)`，实参 `backup`（值为 &quot;Ua5&quot;），组装结果 `aisleId = &quot;Ua5&quot;`（原始大小写，没有 `toUpperCase`），引用 ev-c7454f4203e6153b。
+4. `service/Request.kt:2`，组装定义 `form(v: String) = mapOf(&quot;url&quot; to &quot;/aisle/write&quot;, &quot;data&quot; to mapOf(&quot;aisleId&quot; to v))`，直接放入参数原值，不做大小写转换，引用 ev-8117f7de3239946a。
+
+## 逐端差异（避免误判）
+
+| 项目 | 鸿蒙 `start` | 鸿蒙 `direct` | Android `apply` |
+|---|---|---|---|
+| 取哪个入参 | `backup` | `label` | `backup` |
+| 大小写处理 | `toUpperCase` | `toUpperCase` | 无 |
+| &quot;eX7&quot;/&quot;Ua5&quot; 结果 | `&quot;UA5&quot;` | `&quot;EX7&quot;` | `&quot;Ua5&quot;` |
+
+需要注意的是：两端使用同一个 label 和 backup 时，结果一致；**同一个 `backup` 在 Android 为 &quot;Ua5&quot;、在鸿蒙 `start` 路径为 &quot;UA5&quot;**，大小写存在差异（鸿蒙做了 `toUpperCase`，Android 没有），这是两端唯一实质不同之处。另外，Android 没有 `label` 分支，也没有与鸿蒙 `direct` 对等的入口，因此两端不能按同名入口直接对齐比较。
+
+**仍需补充**：① `subscribe` 的定义（用于确认是否同步触发回调）；② 实际调用这两个函数并传入 &quot;eX7&quot;/&quot;Ua5&quot; 的业务代码或复现场景（用于确认现场走的是 `start` 还是 `direct`）。</pre></section></div></details>
+</html>

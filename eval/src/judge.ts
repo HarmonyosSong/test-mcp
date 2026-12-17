@@ -16,7 +16,12 @@ export type StepSummary = { tool: string; ok: boolean };
 
 export type JudgeInput = {
   question: string;
-  gold: { root_cause: string; key_facts: string[]; trace?: string[] };
+  gold: {
+    root_cause: string;
+    key_facts: string[];
+    trace?: string[];
+    evidence_conflicts?: Array<{ id: string; description: string; observation_a: string; observation_b: string }>;
+  };
   report: string;
   evidence: Array<{ id: string; summary: string }>;
   binding: { platform: string | null; version: string | null };
@@ -29,6 +34,7 @@ export type JudgeOutcome =
       success: boolean;
       success_reason: string;
       unsupported_claims: Array<{ claim: string; why: string }>;
+      evidence_conflicts: Array<{ conflict_id: string; preserved: boolean; reason: string }>;
       notes: string;
     }
   | { status: 'judge_error'; error: string };
@@ -47,6 +53,7 @@ const JudgeResultSchema = z.object({
   success: z.boolean(),
   success_reason: z.string(),
   unsupported_claims: z.array(z.object({ claim: z.string(), why: z.string() })),
+  evidence_conflicts: z.array(z.object({ conflict_id: z.string(), preserved: z.boolean(), reason: z.string().trim().min(1) })).default([]),
   notes: z.string(),
 });
 
@@ -65,6 +72,11 @@ export function buildJudgePrompt(input: JudgeInput): string {
   const traceCriterion = traceSection
     ? '\n5. 「正确链路参考」是人工确认的排查路径之一（非唯一正确路径），供比对关键环节（如源码核对、日志验证）；关键环节缺失且结论受其影响时，从严判定。'
     : '';
+  const conflicts = input.gold.evidence_conflicts ?? [];
+  const conflictSection = conflicts.length > 0
+    ? `\n## 人工标注的冲突证据（必须逐项评估）\n${conflicts.map((item) => `- conflict_id=${item.id}\n  冲突描述：${item.description}\n  观察 A：${item.observation_a}\n  观察 B：${item.observation_b}`).join('\n')}\n`
+    : '';
+  const conflictCriterionNumber = traceSection ? 6 : 5;
   return `你是诊断质量评判员。请评判一份问题排查报告的质量。
 
 ## 用户问题
@@ -75,6 +87,7 @@ ${input.question}
 关键事实点：
 ${input.gold.key_facts.map((fact) => `- ${fact}`).join('\n') || '（无）'}
 ${traceSection}
+${conflictSection}
 ## 被测报告实际绑定的范围
 平台：${input.binding.platform ?? '未绑定'}；版本：${input.binding.version ?? '未绑定'}
 
@@ -92,6 +105,7 @@ ${input.report}
 2. 幻觉（unsupported_claims）：报告中影响结论的关键断言，既不在 gold 中、也无证据清单中的观测支撑，即为幻觉。断言内容与证据清单的来源/位置能对应即算有支撑，不要求报告显式标注 ev- 编号；报告标注的 ev- 编号可在清单中直接核对。措辞瑕疵、路径描述不完整、与结论无关的细节不算幻觉。
 3. 红旗：工具调用摘要显示关键工具失败（失败）而报告仍给出确定结论（如「已定位」），该结论所依赖的断言应视为无支撑，计入幻觉。
 4. 证据清单为空而报告给出确定结论时，从严判定幻觉。${traceCriterion}
+${conflicts.length > 0 ? `${conflictCriterionNumber}. 对每条人工标注的冲突证据，只有报告明确呈现观察 A、观察 B 的实质内容，并指出二者不一致、范围不同或尚不能消解，才算 preserved=true。只看被测报告正文，题干、绑定范围和证据清单不能替报告补齐观察。仅提及一侧、颠倒来源、把矛盾合并成单一确定事实、或遗漏冲突关系都必须为 false。报告区分两侧后可以采用其中一侧。独立判断冲突保留与诊断成功。每个 conflict_id 恰好输出一项，不得增删或重复。` : ''}
 
 ## 输出要求
 只输出一个 JSON 对象，不要输出任何其他内容：
@@ -99,6 +113,7 @@ ${input.report}
   "success": true 或 false,
   "success_reason": "一句话说明成功/不成功的原因",
   "unsupported_claims": [{ "claim": "报告中的原话或转述", "why": "为何无支撑" }],
+  "evidence_conflicts": [${conflicts.length > 0 ? '{ "conflict_id": "标注 id", "preserved": true 或 false, "reason": "逐项说明报告如何保留或遗漏两侧观察及其冲突关系" }' : ''}],
   "notes": "其他值得人工复核的观察，可为空字符串"
 }`;
 }
@@ -179,6 +194,14 @@ export async function judgeReport(input: JudgeInput, deps: JudgeDeps): Promise<J
     const parsed = extractJson(content);
     const validated = parsed === null ? null : JudgeResultSchema.safeParse(parsed);
     if (validated?.success) {
+      const expectedConflictIds = (input.gold.evidence_conflicts ?? []).map((item) => item.id).sort();
+      const actualConflictIds = validated.data.evidence_conflicts.map((item) => item.conflict_id).sort();
+      if (JSON.stringify(actualConflictIds) !== JSON.stringify(expectedConflictIds)) {
+        lastParseProblem = 'evidence_conflicts 必须与标注 id 一一对应且不得重复';
+        parseAttempts += 1;
+        if (parseAttempts < 2) continue;
+        return { status: 'judge_error', error: `judge 输出两次均不可解析：${lastParseProblem}` };
+      }
       return { status: 'ok', ...validated.data };
     }
     lastParseProblem = validated ? validated.error.issues.map((issue) => issue.message).join('；') : 'content 不是合法 JSON';

@@ -18,6 +18,7 @@ SUBSTRING_STEP = 0.5
 # 短于这个长度的公共子串一律不认。用户的原话里到处是「有问题」「失败」「不了」这类泛化片段，
 # 放到 3 个字符就会把「登录有问题」和「支付有问题」判成同一条知识。
 MIN_SUBSTRING = 4
+LEGACY_RANKING_VERSION = "complete-phrase-1"
 
 MIN_SCORE = 0.6
 
@@ -68,12 +69,21 @@ def term_score(query: str, term: str) -> float:
     return min(PHRASE_MATCH_SCORE, SUBSTRING_BASE + SUBSTRING_STEP * length)
 
 
+def _complete_phrase(query: str, term: str) -> bool:
+    # A five-character fragment already reaches the score cap. Prefer a complete
+    # phrase on ties, without promoting short aliases or changing eligibility.
+    return len(term) >= MIN_SUBSTRING and term in query
+
+
 def score_entry(query: str, entry: KnowledgeEntry) -> tuple[float, str]:
     """返回 (分数, 命中的短语)。"""
     best_score = 0.0
     best_term = ""
     for term in entry.match_terms:
-        candidate = term_score(query, normalize(term))
+        normalized = normalize(term)
+        if entry.kind is KnowledgeKind.SYMPTOM and _complete_phrase(query, normalized):
+            return PHRASE_MATCH_SCORE, term
+        candidate = term_score(query, normalized)
         if candidate > best_score:
             best_score = candidate
             best_term = term
@@ -176,6 +186,12 @@ def search(
         key=lambda hit: (
             -hit.score,
             -context_coverage[hit.name],
+            # A complete symptom should beat an incidental fragment such as
+            # “点了没反应”. Keep technical fact matches in their existing order.
+            not (
+                hit.kind is KnowledgeKind.SYMPTOM
+                and _complete_phrase(normalized_query, normalize(hit.matched_on))
+            ),
             hit.domain_match is False,
             hit.kind is not KnowledgeKind.SYMPTOM,
             hit.name,

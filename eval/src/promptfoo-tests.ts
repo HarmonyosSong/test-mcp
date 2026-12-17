@@ -23,6 +23,7 @@ export function buildPromptfooTests(cases: EvalCase[]): PromptfooTest[] {
       expected_version: item.expected_scope?.version ?? null,
       expected_platforms: item.expected_scope?.platforms ?? null,
       gold_trace: item.gold.trace ?? null,
+      gold_evidence_conflicts: item.gold.evidence_conflicts ?? null,
     },
     options: { disableVarExpansion: true },
   }));

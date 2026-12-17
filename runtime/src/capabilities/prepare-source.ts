@@ -1,3 +1,5 @@
+import { activeTopic } from '../diagnosis/active-topic.js';
+import { extractCurrentQuestion } from '../channels/yach/history.js';
 import type { ConversationRecord } from '../domain/schemas.js';
 import type { RunDiagnosisRoundOptions } from '../diagnosis/run-round.js';
 import {
@@ -6,6 +8,7 @@ import {
   rematerializeWorkspaceWithH5,
 } from './h5-source.js';
 import { PromptVersionContextError, resolvePromptSourceContext } from './prompt-version-context.js';
+import { appVersions } from './version-evidence.js';
 import { clearIncompleteSourceBinding, hasCompleteSourceBinding, needsIosComponents } from './source-binding.js';
 
 /** Runs after admission/stream start, shared by Web and IM. */
@@ -28,9 +31,9 @@ export async function prepareConversationSource(
   const bound = hasCompleteSourceBinding(conversation);
   if (bound && !needsIosComponents(conversation)) return;
   try {
-    const scope = resolvePromptSourceContext(content, {
+    const scope = resolvePromptSourceContext(extractCurrentQuestion(content), {
       ...conversation,
-      promptHistory: conversation.messages.filter((message) => message.role === 'user').map((message) => message.content),
+      promptHistory: activeTopic(conversation.messages).userTexts.map(extractCurrentQuestion),
     });
     if (!scope) return;
     Object.assign(conversation, {
@@ -38,7 +41,7 @@ export async function prepareConversationSource(
       ...(scope.productLine ? { product_line: scope.productLine } : {}),
       ...(scope.formFactor ? { form_factor: scope.formFactor } : {}),
       ...(scope.version ? { version: scope.version } : {}),
-      ...(scope.build ? { build: scope.build } : {}),
+      build: scope.build,
     });
     if (!scope.platform) return;
     const source = await bind({
@@ -78,7 +81,33 @@ export async function prepareRoundStartSource(options: {
   signal?: AbortSignal;
 }): Promise<void> {
   const { conversation, content, bind, h5, signal } = options;
-  await prepareConversationSource(conversation, content, bind, signal);
+  // 只处理用户本轮明确纠正的单一版本，普通提及、跨端比较和引用历史不改动事故端。
+  const question = extractCurrentQuestion(content).trim();
+  let input = content;
+  const pair = appVersions(question).conflict;
+  const explicitCorrection = question.length <= 240
+      && !/对比|比较|差异|是否|不是|并非|[?？]|多端|三端|\n/.test(question)
+      && /(?:改为|换成|切换到|更新为|实际版本(?:是|为)?|版本(?:更正|改成|是)|用的是|更正[：:]?)\s*v?\d+\.\d+\.\d+/i.test(question);
+  const shouldRebind = pair ? pair.reported === conversation.version : explicitCorrection;
+  if (hasCompleteSourceBinding(conversation) && conversation.platform && shouldRebind) {
+    let correction;
+    try {
+      correction = resolvePromptSourceContext(question, { ...conversation, workspace_path: null, build: null });
+    } catch (error) {
+      if (!(error instanceof PromptVersionContextError)) throw error;
+    }
+    if (correction?.platform === conversation.platform && correction.version
+        && correction.version !== conversation.version && correction.productLine === (conversation.product_line ?? 'xueersi')) {
+      const h5 = conversation.source_limitations.filter(isH5SourceLimitation);
+      conversation.workspace_path = null;
+      clearIncompleteSourceBinding(conversation);
+      conversation.source_limitations = h5;
+      conversation.version = correction.version;
+      conversation.build = correction.build;
+      input = question;
+    }
+  }
+  await prepareConversationSource(conversation, input, bind, signal);
   if (!h5) return;
   await rematerializeH5PreservingAppBinding(conversation, () =>
     rematerializeWorkspaceWithH5({

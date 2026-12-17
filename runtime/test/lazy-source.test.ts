@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { ObservationRegistry, type ObservationEntry } from '../src/diagnosis/observations.js';
+import { RoundGuard } from '../src/diagnosis/round-guard.js';
+import { sourceRouteOf, evidencedPlatformsOf } from '../src/diagnosis/source-binding.js';
+
 import { createLazySourceToolset, LazySourceHolder } from '../src/capabilities/lazy-source.js';
 
 type FakeTool = { execute: (args: Record<string, unknown>, context: unknown) => Promise<unknown> };
@@ -199,4 +203,50 @@ test('parse_hilog 不支持 target 路由（只面向事故端粘贴日志）', 
   await holder.bind('/snapshots/ios', 'ios');
   const result = await toolAt(toolset, 'parse_hilog').execute({ log_text: 'ERROR ...' }) as { status: string };
   assert.equal(result.status, 'unbound');
+});
+
+test('同轮 compare 切换真实槽位后，旧端的成功与失败缓存均不影响新端', async () => {
+  const holder = new LazySourceHolder(fakeProvider([]), 'conv-compare');
+  const scope = {
+    platform: 'harmony',
+    source_repositories: [{ repository_id: 'main', resolved_commit: 'h1', mount_path: '' }],
+    compare_sources: {
+      ios: { platform: 'ios', bound_at: '2026-01-01', workspace_path: '/ios', repository_id: 'ios', resolved_commit: 'i1' },
+      android: { platform: 'android', bound_at: '2026-01-01', workspace_path: '/android', repository_id: 'android', resolved_commit: 'a1' },
+    },
+  };
+  const registry = new ObservationRegistry({ resolveSource: target => sourceRouteOf(scope, target, holder) });
+  const guard = new RoundGuard({ observations: registry });
+  const proxy = toolAt(createLazySourceToolset(holder), 'read_project_file');
+  const read = guard.wrap(proxy, 'repository', 'read_project_file');
+  const args = { relative_path: 'src/a.ets', target: 'compare' };
+  const execute = () => read.execute(args) as Promise<{ result: { content: string }; evidence_refs: ObservationEntry[] }>;
+  let attempts = 0;
+  const search = guard.wrap({ execute: async (_args: Record<string, string>) => {
+    if (!attempts++) throw new Error('missing file');
+    return { matches: [], scanned_files: 2 };
+  } }, 'repository', 'search_project_text');
+  const query = { query: 'needle', target: 'compare' };
+  try {
+    await holder.bind('/main', 'incident', 'harmony');
+    await holder.bind('/ios', 'ios');
+    await holder.bind('/android', 'android');
+    const first = await execute();
+    assert.equal(first.result.content, '/android');
+    assert.equal(first.evidence_refs[0]?.source_context?.resolved_commit, 'a1');
+    assert.deepEqual([...evidencedPlatformsOf(registry.entries.values(), scope, guard.emptySearches, holder)], ['android']);
+    await assert.rejects(search.execute(query), /missing file/);
+    await assert.rejects(search.execute(query), /禁止原样重试/);
+    await holder.bind('/ios', 'ios');
+    const second = await execute();
+    assert.equal(second.result.content, '/ios');
+    assert.equal(second.evidence_refs[0]?.source_context?.resolved_commit, 'i1');
+    await search.execute(query);
+    assert.equal(attempts, 2);
+    await holder.release('ios');
+    assert.equal((await read.execute(args) as { status: string }).status, 'unbound');
+    assert.equal(guard.stats.cacheHits, 0);
+  } finally {
+    await holder.close();
+  }
 });

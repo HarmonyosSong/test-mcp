@@ -138,7 +138,7 @@ test('onSkip 依次报告：纯服务端原因 / 无产出 / 异常 / 协查未�
   await analyzeFollowupWithSource({ ...failed, onSkip });
 
   assert.deepEqual(skips, [
-    '模型判定纯服务端原因',
+    '模型判定无需客户端补充分析',
     '分析轮无产出（超时或空输出）',
     '分析轮异常：model down',
     '协查未完成或无结论文本',
@@ -274,8 +274,7 @@ test('张冠李戴防护：协查等待期间用户问了新问题，分析与�
   assert.ok(synthesis);
 });
 
-test('锚点缺失时回退会话尾部素材（兼容旧调用方）', async () => {
-  // preliminaryMessageId 指向不存在的消息：回退「最后一条非协查回执的 assistant」。
+test('未指定锚点时回退会话尾部素材（兼容旧调用方）', async () => {
   const result = await synthesizeYachFollowupReply(
     synthesisInput(async (prompt) => {
       assert.match(prompt, /用户问题原文：支付过程中出现问题2/);
@@ -303,4 +302,38 @@ test('synthesisInstructionsFor：初步判定含【实现说明】走逻辑模�
   assert.match(fault, /【问题原因】/);
   // 空初步判定默认故障模板（兼容旧调用方）
   assert.match(synthesisInstructionsFor(''), /【给支持老师】/);
+});
+
+test('无效父消息或不完整回执不调用模型', async () => {
+  let calls = 0;
+  const run = async () => { calls++; return null; };
+  assert.equal(await synthesizeYachFollowupReply({ ...synthesisInput(run), preliminaryMessageId: 'missing' }), null);
+  for (const outcome of [makeOutcome({truncated:true}), makeOutcome({text:'  '})]) {
+    assert.equal(await analyzeFollowupWithSource({...makeInput(run),outcome}), null);
+    assert.equal(await synthesizeYachFollowupReply({...synthesisInput(run),outcome}), null);
+  }
+  assert.equal(calls, 0);
+});
+
+test('哨兵、空正文和综合格式失败都记录消耗，只有哨兵表示主动跳过', async () => {
+  const tokens = {inputTokens:17,outputTokens:4};
+  for (const text of ['无需客户端分析。','   ','判定：已定位']) {
+    const usages: unknown[] = [], reasons: string[] = [];
+    const result = await analyzeFollowupWithSource({
+      ...makeInput(async () => ({text,...tokens})),
+      onUsage: usage => usages.push(usage), onSkip: reason => reasons.push(reason),
+    });
+    assert.equal(result,null);
+    assert.deepEqual(usages,[tokens]);
+    assert.deepEqual(reasons,[text.startsWith('无需') ? '模型判定无需客户端补充分析' : '分析轮无产出（超时或空输出）']);
+  }
+  for (const text of ['判定：已定位','判定：已定位\n判定：工具异常','判定：已定位\n判定：未知',
+    '判定：已定位\n依据 ev-abc123','判定：已定位\n'+'文'.repeat(2000)]) {
+    const usages: unknown[] = [];
+    const result = await synthesizeYachFollowupReply({
+      ...synthesisInput(async () => ({text,...tokens})), onUsage: usage => usages.push(usage),
+    });
+    assert.equal(result,null);
+    assert.deepEqual(usages,[tokens]);
+  }
 });

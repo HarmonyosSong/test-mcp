@@ -113,7 +113,7 @@ export class YachChannel {
   private readonly mapping: SessionMappingStore;
   private loop: Promise<void> | null = null;
   private closed = false;
-  /** 进程内已补通知的 expired 会话集合：防同一进程重复启动补发。 */
+  /** 进程内已补通知的 expired 协查 ID 集合：防同一进程重复启动补发。 */
   private readonly expiredNotified = new Set<string>();
 
   constructor(private readonly deps: YachChannelDeps) {
@@ -200,29 +200,32 @@ export class YachChannel {
    * 数据上，真重启（新实例）不再重发（终审 Important 2）。仅落库对群不可见；窗口外
    * （>24h）的陈旧 expired 不补发，避免长时间停机后轰炸群聊。
    */
-  private async notifyExpiredConsultations(): Promise<void> {
+  async notifyExpiredConsultations(conversationId?: string): Promise<void> {
     const sinceMs = Date.now() - 24 * 60 * 60 * 1000;
-    const conversations = await this.deps.store.listConversationRecords();
+    const conversations = conversationId
+      ? [await this.deps.store.getConversation(conversationId)]
+      : await this.deps.store.listConversationRecords();
     for (const conversation of conversations) {
-      if (conversation.channel !== 'yach_im' || this.expiredNotified.has(conversation.id)) continue;
-      const pendingNotice = conversation.consultations.some(
+      if (this.closed || conversation.channel !== 'yach_im') continue;
+      const pendingIds = new Set(conversation.consultations.filter(
         (item) => item.status === 'expired'
           && Date.parse(item.updated_at) >= sinceMs
-          && item.restart_notified_at == null,
-      );
-      if (!pendingNotice) continue;
+          && item.restart_notified_at == null
+          && !this.expiredNotified.has(item.id),
+      ).map((item) => item.id));
+      if (!pendingIds.size) continue;
       const key = this.mapping.findKey(conversation.id);
       if (!key) continue;
       const target = this.eventFromMappingKey(key, conversation.id);
       if (!target) continue;
-      this.expiredNotified.add(conversation.id);
+      for (const id of pendingIds) this.expiredNotified.add(id);
       try {
         await this.reply(target, RESTART_EXPIRED_NOTICE);
         // 发送成功后持久化已通知标记；落库失败仅日志（下次重启重发一次，best-effort）。
         const notifiedAt = new Date().toISOString();
         await saveWithRetry(this.deps.store, conversation.id, (latest) => {
           for (const item of latest.consultations) {
-            if (item.status === 'expired'
+            if (pendingIds.has(item.id) && item.status === 'expired'
               && Date.parse(item.updated_at) >= sinceMs
               && item.restart_notified_at == null) {
               item.restart_notified_at = notifiedAt;
@@ -469,7 +472,10 @@ export class YachChannel {
     // 重试耗尽力抛错由 handleEvent 外层 catch 静默降级（不打扰群）。
     await saveWithRetry(this.deps.store, conversation.id, (latest) => {
       const message = latest.messages.find((item) => item.id === target.id);
-      if (message) message.analysis_feedback = feedback;
+      if (message) {
+        message.analysis_feedback = { ...message.analysis_feedback, ...feedback };
+        if (verdict === 'correct') delete message.analysis_feedback.failure_reason;
+      }
       return latest;
     });
     await this.reply(event, archiveAckText(verdict));
@@ -636,7 +642,8 @@ export class YachChannel {
       // 信息查询与兜底句不挂。归档区只在出站追加，落库正文保持原样。
       await this.reply(event, result.terminal === 'completed' && result.compassFollowupPending
         ? appendFollowupPendingNotice(body)
-        : result.terminal === 'completed' && isFaultFinalAnswer(body)
+        : result.terminal === 'completed' && result.assistantMessage.investigation?.validation !== 'degraded'
+          && isFaultFinalAnswer(body)
           ? appendArchiveSection(body, IM_MESSAGE_LIMIT)
           : body);
     } catch (error) {

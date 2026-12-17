@@ -1,5 +1,5 @@
 import { APP_PREFIX } from '../auth/paths';
-import type { UsageRangeKey } from './types';
+import type { UsagePeriod, UsageRangeKey } from './types';
 
 /** Frontend page path relative to APP_PREFIX → /xesapp-agent/usage */
 export const USAGE_PAGE_PATH = '/usage';
@@ -35,4 +35,12 @@ export function readUsageRangeParam(search: string = window.location.search): Us
   const value = new URLSearchParams(search).get('range');
   if (value && RANGE_KEYS.includes(value as UsageRangeKey)) return value as UsageRangeKey;
   return 'yesterday';
+}
+
+/** Daily digest links must continue to show the original day when reopened. */
+export function readUsagePeriod(search: string = window.location.search): UsagePeriod {
+  const params = new URLSearchParams(search);
+  const date = params.get('date');
+  if (!params.get('range') && date && /^\d{4}-\d{2}-\d{2}$/.test(date)) return `date=${date}`;
+  return readUsageRangeParam(search);
 }

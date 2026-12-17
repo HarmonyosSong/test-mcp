@@ -239,6 +239,7 @@ test('协查未完成态不登记：failed/budget_exhausted/缺文本原样透�
     { status: 'budget_exhausted' },
     { status: 'completed', conclusion: '   ', consultation_id: 'c2' },
     { status: 'completed', consultation_id: 'c3' },
+    { status: 'completed', consultation_id: 'c4', conclusion:'半截结论', truncated:true },
   ]) {
     const captured = registry.capture('consult_compass', { question: 'q' }, result);
     assert.deepEqual(captured, result);
@@ -316,4 +317,14 @@ test('未绑定平台（resolver 返回空 contexts）观测被拒绝，不误�
   assert.equal(captured.evidence_refs.length, 0);
   assert.equal(captured.source_paths_rejected, 1);
   assert.equal(registry.size, 0);
+});
+
+test('用户引用清单不截断展示请求编号，完整原文仍按内容哈希保留', () => {
+  const question = '排查线上提交失败，这次请求是 requestId=R-63，traceId=T-7。请读 Submit.ts';
+  assert.ok(question.slice(0,40).endsWith('traceId=T-'));
+  const registry = new ObservationRegistry({inputTexts:[question,question.replace('T-7','T-70')]});
+  const refs = registry.registerUserTexts();
+  assert.doesNotMatch(JSON.stringify(refs),/traceId|requestId|Submit|preview/);
+  assert.notEqual(refs[0]!.id,refs[1]!.id);
+  assert.equal(registry.userRefs.get(refs[0]!.id),question);
 });

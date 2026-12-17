@@ -62,6 +62,8 @@ async function syncPull(client: EvalClient, targetDir: string): Promise<unknown>
   await mkdir(targetDir, { recursive: true });
   const files: Array<{ file: string; case_count: number; skipped_count: number }> = [];
   for (const { file } of data.datasets ?? []) {
+    // Reviewed case questions may contain private incident details and remain local.
+    if (file === 'reviewed.yaml') continue;
     // 防御：只允许 basename（服务端已白名单，这里再挡一道路径穿越）
     if (file.includes('/') || file.includes('\\') || file.includes('..')) throw new Error(`非法题库文件名：${file}`);
     const { cases, skipped } = await client.listCases(file);
@@ -81,7 +83,7 @@ export function buildTools(client: EvalClient): EvalToolDefinition[] {
     ),
     defineTool(
       'cases_get',
-      '按 id 取单题（含所在文件当前 ETag，供后续带锁更新/删除）。',
+      '按 id 读取参评题、待复核草稿或过期题，返回文件当前 ETag 供带锁更新。',
       z.object({
         file: z.string().describe('数据集文件名'),
         id: z.string().describe('题目 id'),
@@ -139,14 +141,17 @@ export function buildTools(client: EvalClient): EvalToolDefinition[] {
     defineTool(
       'badcases_list',
       '列出线上 badcase（归档失败/模糊反馈的会话，feedback_at 倒序）。question 为 500 字符展示截断值，全文题干用 badcase_fetch 取。',
-      z.object({}),
-      async () => client.listBadcases(),
+      z.object({ scope: z.literal('turn').optional().describe('传 turn 按回答列出，省略时每会话只列最新失败或模糊反馈。') }),
+      async (args) => client.listBadcases(args.scope),
     ),
     defineTool(
       'badcase_fetch',
       '取单个 badcase 详情：全文题干（不截断）+ 完整排查链路 trace，供导入为评测题。',
-      z.object({ conversation_id: z.string().describe('会话 id（badcases_list 返回的 conversation_id）') }),
-      async (args) => client.getBadcase(args.conversation_id),
+      z.object({
+        conversation_id: z.string().describe('会话 id（badcases_list 返回的 conversation_id）'),
+        message_id: z.string().trim().min(1).optional().describe('逐轮导入时传清单中的回答 id，避免取到其他轮。'),
+      }),
+      async (args) => client.getBadcase(args.conversation_id, args.message_id),
     ),
     defineTool(
       'capture_log_fixtures',
@@ -154,9 +159,10 @@ export function buildTools(client: EvalClient): EvalToolDefinition[] {
       z.object({
         file: z.string().describe('数据集文件名'),
         case_id: z.string().describe('题目 id（须已存在）'),
+        message_id: z.string().trim().min(1).optional().describe('源回答 id。优先使用 badcase_fetch 的 message_id，只捕获该轮日志。'),
         conversation_id: z.string().describe('源会话 id（badcases_list 返回的 conversation_id，或存为评测题时的会话 id）'),
       }),
-      async (args) => client.captureLogFixtures(args.file, args.case_id, args.conversation_id),
+      async (args) => client.captureLogFixtures(args.file, args.case_id, args.conversation_id, args.message_id),
     ),
     defineTool(
       'sync_pull',
@@ -166,7 +172,7 @@ export function buildTools(client: EvalClient): EvalToolDefinition[] {
     ),
     defineTool(
       'badcase_auto_draft',
-      '自动草稿：读水位文件 → 对比线上 badcase 清单 → 新 badcase 取详情全文建占位草稿题（root_cause「（待人工补」开头，服务端不参评）→ 原子写新水位。只 POST 新建，不改既有题；gold 待人工补齐后自动恢复参评。校验类永久失败（HTTP 400，如空题干）逐条隔离记入 skipped_permanent 并越过；瞬时失败（网络/409/5xx）停止且水位不动。',
+      '自动草稿：逐轮读取失败或模糊反馈，按回答去重并补录遗漏轮次，原步骤仅存 draft_source.trace，人工确认后才写入 gold.trace。取详情全文建占位草稿题（root_cause「（待人工补」开头，服务端不参评）→ 原子写新水位。只 POST 新建，不改既有题；gold 待人工补齐后自动恢复参评。校验类永久失败（HTTP 400，如空题干）逐条隔离记入 skipped_permanent 并越过；瞬时失败（网络/409/5xx）停止且水位不动。',
       z.object({
         watermarkFile: z.string().min(1).describe('水位文件路径（记录已处理的最大 feedback_at；缺失视为首次全量）'),
         file: z.string().optional().describe(`草稿落库的数据集文件名（缺省 ${DEFAULT_DRAFT_FILE}）`),

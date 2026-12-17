@@ -1,5 +1,13 @@
-import type { ObservationRegistry } from './observations.js';
+import { hasUnresolvedCallSiteReference } from './call-site-references.js';
+import { sourceClaimConflict, unreadRangeConflict, type SkippedHit } from './source-read.js';
+import { citationIds, isRelevantObservation } from './investigation.js';
+import { asksAboutMissingIncident, assertsIncidentCause, conflictingLogField } from './incident-evidence.js';
+import type { CallerDiscovery } from './caller-discovery.js';
+import { appVersions, versionAdvice, versionMismatch } from '../capabilities/version-evidence.js';
+import { asksActualServerOutcome, asksServerOutcome, conflictingReference, matchesRequest, requestTargets, type RequestTarget } from './request-evidence.js';
+import type { ObservationEntry, ObservationRegistry } from './observations.js';
 import { mentionedPlatforms, type BindingHistory, type Platform } from './source-binding.js';
+import { comparisonConflict, type NullishField, type StringReturn } from './platform-comparison.js';
 
 /**
  * 最终答案校验器：去编排化后替代 submit_diagnosis_report 硬契约。
@@ -34,11 +42,11 @@ const VERDICT_MARKERS: Record<string, VerdictMarker> = {
 
 const FENCED_CODE = /```[\s\S]*?```/g;
 const TEXTUAL_TOOL_MARKUP = /<\s*\/?\s*(?:(?:[｜|]{2}DSML[｜|]{2}\s*)(?:calls|invoke|parameter)|(?:invoke|parameter))\b[^>]*>/i;
-const EVIDENCE_ID_PATTERN = /\bev-(?:user-)?[0-9a-f]{12,16}\b/g;
+
 const VERDICT_LINE = /判定\s*[:：]\s*(已定位|可能定位|证据不足|工具异常|信息查询)/;
 /** 信息查询里「无设备 / 未登录」类空结论；须双侧日志覆盖后才允许写。 */
 const EMPTY_DEVICE_CLAIM =
-  /最近\s*[37]\s*天未登录|暂无.{0,24}(登录|设备)|无近\s*[37]\s*天.{0,12}(登录|设备)|未检索到.{0,24}(登录|设备)|无法给出近\s*[37]\s*天的设备/;
+  /近\s*[37]\s*天(?:内)?(?:未|没有)登录|暂无.{0,24}(登录|设备)|无近\s*[37]\s*天.{0,12}(登录|设备)|未检索到.{0,24}(登录|设备)|无法给出近\s*[37]\s*天的设备/;
 /**
  * 「协查已在途/已发起」声称的句级判定：同一小句内「协查」与完成/进行/承诺态词共现、
  * 且否定词只在「协查」前紧邻（或紧随「协查」）时豁免，即视为声称在途，返回命中的小句。
@@ -58,6 +66,7 @@ const CONSULT_NEGATION_PREFIX = /未(?!来)|没有|没|不|尚未|无需|无|勿
 const CLAUSE_BOUNDARY = /[。；！？：，,、;:!?\n]/;
 function claimsConsultInFlight(text: string): string | null {
   for (const clause of text.split(CLAUSE_BOUNDARY)) {
+    if (/协查(?:次数|额度|预算|工具)(?:已|不足|耗尽|不可用)/.test(clause)) continue;
     const anchor = clause.indexOf('协查');
     if (anchor < 0) continue;
     // 否定豁免：否定词出现在「协查」前 6 字内（未发起协查/无需协查），或紧随「协查」（协查未发起）。
@@ -85,6 +94,16 @@ export function hasBilateralDeviceLogCoverage(
 }
 
 export type FinalAnswerValidationContext = {
+  ambiguousAttempt?:boolean;
+  missingIncident?: boolean;
+  previousPages?: readonly ObservationEntry[];
+  targetRequests?: readonly RequestTarget[];
+  scope?: Parameters<typeof isRelevantObservation>[1];
+  deviceCoverage?: boolean;
+  /** 当前问题中用户明确报告了故障，供缺少现场信息的澄清轮判定。 */
+  incidentReported?: boolean;
+  consultationPending?: boolean;
+  consultationCompleted?: boolean;
   /** 本轮（含校验重试）已发起的工具名；信息查询空设备结论依赖它。 */
   calledTools?: ReadonlySet<string> | readonly string[];
   /** 本轮日志工具实际使用的 query 字符串（顶层或 cloud.query）。 */
@@ -99,6 +118,8 @@ export type FinalAnswerValidationContext = {
   hasPriorConsultation?: boolean;
   /** 用户本轮提问原文：多端绑定完整性校验的平台词来源；缺省跳过校验 6。 */
   question?: string;
+  /** Only platform coverage inherits a previous question. */
+  platformQuestion?: string;
   /** 本轮 prepare_source 绑定史（source-binding.ts）；缺省跳过校验 6/7。 */
   bindingHistory?: BindingHistory;
   /**
@@ -106,6 +127,15 @@ export type FinalAnswerValidationContext = {
    * 提供时启用校验 8「绑定未取证」，缺省跳过（向后兼容）。
    */
   evidencedPlatforms?: ReadonlySet<Platform>;
+  /** Explicit comparisons on ready mounts, excluding unavailable tools and failed routes. */
+  comparisonTargets?: ReadonlySet<Platform>;
+  /** 本轮在各端实际获得的可引用观测。零命中和未绑定不生成引用。 */
+  platformReferences?: ReadonlyMap<Platform, ReadonlySet<string>>;
+  callerDiscovery?: Pick<CallerDiscovery, 'conflict'>;
+  sharedPaths?: readonly string[];
+  stringReturns?: readonly StringReturn[];
+  nullishFields?: readonly NullishField[];
+  skippedHits?: readonly SkippedHit[];
 };
 
 /** 校验 6/7 的平台中文名（打回文案用）。 */
@@ -119,6 +149,8 @@ const UNREADABLE_PLATFORM_FIRST =
   /(鸿蒙|harmony\s?os|harmony|ios|苹果|安卓|android)\s*(?:端)?\s*的?\s*(?:源码|快照|代码)[^。；！？\n]{0,20}?(?:读不到|看不到|无法读取|无法获取|获取不到|不完整|不全|缺失)/gi;
 const UNREADABLE_VERB_FIRST =
   /(?:读不到|无法读取|无法获取)[^。；！？\n]{0,12}?(鸿蒙|harmony\s?os|harmony|ios|苹果|安卓|android)\s*(?:端)?\s*的?\s*(?:源码|快照|代码)/gi;
+const ABSENT_SNAPSHOT =
+  /(?:^|[。；\n])\s*(?:当前|本次|本)?(?:工作区|会话)?(?:中|里)?(?:没有|不存在|未挂载)\s*(鸿蒙|harmony\s?os|harmony|ios|苹果|安卓|android)\s*端?的?(?:源码|代码)?快照(?=\s*(?:$|[，。；、—\n]))/gi;
 
 /** 解析判定锚点；返回 null 表示缺失或不规范。 */
 export function parseVerdictMarker(text: string): VerdictMarker | null {
@@ -153,7 +185,7 @@ export type FinalAnswerCheck =
 
 export function validateFinalAnswer(
   text: string,
-  observations: Pick<ObservationRegistry, 'has' | 'get'>,
+  observations: Pick<ObservationRegistry, 'has' | 'get'> & Partial<Pick<ObservationRegistry, 'sourceIdentifiers'>>,
   context: FinalAnswerValidationContext = {},
 ): FinalAnswerCheck {
   const body = text.trim();
@@ -165,6 +197,12 @@ export function validateFinalAnswer(
   }
 
   const withoutCode = body.replace(FENCED_CODE, '');
+  if (context.callerDiscovery && hasUnresolvedCallSiteReference(body)) {
+    return {ok:false,feedback:'源码行引用无法对应本轮已读页。请核对平台、文件代号与行号，跨页或不连续行请拆分。表格内也要用完整双中括号标记或真实读取编号，删除重复的代号列。'};
+  }
+  if (body.includes('[[BRANCH_TABLE]]') || body.includes('[[STRING_FLOW_TABLE]]')) {
+    return {ok:false,feedback:'目前无法生成这张对照表。请直接按各端已读取的源码与引用回答，不使用占位符。'};
+  }
   if (TEXTUAL_TOOL_MARKUP.test(withoutCode)) {
     return {
       ok: false,
@@ -172,16 +210,25 @@ export function validateFinalAnswer(
     };
   }
 
-  const cited = new Set(withoutCode.match(EVIDENCE_ID_PATTERN) ?? []);
+  const cited = citationIds(withoutCode);
   const unknown = [...cited].filter((id) => !observations.has(id));
   if (unknown.length > 0) {
     return {
       ok: false,
-      feedback: `回答引用了不存在的观测 ID：${unknown.join('、')}。只能引用本轮或历史工具结果中实际出现的 evidence_refs/ev-user- ID；禁止自创。请移除或改为真实观测 ID 后重答。`,
+      feedback: `回答引用了不存在的观测 ID：${unknown.join('、')}。只能引用当前问题下实际出现的 evidence_refs/ev-user- ID；禁止自创。请移除或改为真实观测 ID 后重答。`,
     };
   }
 
-  const verdict = parseVerdictMarker(body);
+  const incompatible = [...cited].filter(id => {
+    const entry = observations.get(id);
+    return entry && context.scope && !isRelevantObservation(entry, context.scope);
+  });
+  if (incompatible.length) {
+    return { ok: false, feedback: '引用与当前调查范围不匹配，请重查或移除旧引用 ' + incompatible.join('、') };
+  }
+  const verdict = parseVerdictMarker(withoutCode);
+  const verdicts = new Set([...withoutCode.matchAll(new RegExp(VERDICT_LINE, 'g'))].map(m => m[1]));
+  if (verdicts.size > 1) return { ok: false, feedback: '只保留一个最终判定，删除相互矛盾的判定锚点。' };
   if (!verdict) {
     return {
       ok: false,
@@ -196,8 +243,17 @@ export function validateFinalAnswer(
     : new Set<string>();
 
   // 声称协查已发起/进行中，本轮却未调用协查工具、会话历史也无已发出协查：打回，要么真调，要么删表述。
-  const consultClaim = context.hasPriorConsultation ? null : claimsConsultInFlight(withoutCode);
-  if (consultClaim !== null && ![...CONSULT_TOOL_NAMES].some((name) => called.has(name))) {
+  const consultClaim = claimsConsultInFlight(withoutCode);
+  if (consultClaim && context.consultationPending !== undefined) {
+    const pending = /进行中|协查中|在后台|已发起|已提交|稍后|随后|推送|同步/.test(consultClaim)
+      || /协查.{0,60}(?:稍后|随后|推送|同步)/.test(withoutCode);
+    const completed = /已确认|已完成|已返回|已查明|已定位/.test(consultClaim);
+    if ((pending && !context.consultationPending) || (completed && !context.consultationCompleted)
+      || !(context.consultationCompleted || context.consultationPending)) {
+      return { ok: false, feedback: '无对应的协查状态，请删除协查进行中或已确认的表述，不要承诺后续推送。' };
+    }
+  }
+  if (consultClaim !== null && context.consultationPending === undefined && !context.hasPriorConsultation && ![...CONSULT_TOOL_NAMES].some((name) => called.has(name))) {
     return {
       ok: false,
       feedback:
@@ -213,7 +269,7 @@ export function validateFinalAnswer(
   if (bindingHistory) {
     // 6. 多端题漏绑「从未尝试」的端 → 打回。尝试过但失败的放行（agent 已如实承担缺口，
     //    打回也绑不上）；可用绑定（bound）含已挂载对照端，多轮对比直接读码不算漏绑。
-    const mentioned = context.question ? mentionedPlatforms(context.question) : new Set<Platform>();
+    const mentioned = mentionedPlatforms(context.platformQuestion ?? context.question ?? '');
     if (mentioned.size >= 2 && bindingHistory.roundBound.size >= 1) {
       const neverTried = [...mentioned].filter(
         (platform) => !bindingHistory.bound.has(platform) && !bindingHistory.attempted.has(platform),
@@ -231,28 +287,88 @@ export function validateFinalAnswer(
     }
     // 8. 绑定未取证：绑定是廉价调用，绑齐三端却只读一端、其余端写「待补/请确认是否继续」
     //    是契约漏洞（conv-794b3d74e4：三端 bound 成功、iOS/安卓零读取即收工）。
-    //    守卫与校验 6 同口径只认 roundBound（历史可用不点亮，审计 #8）；
+    //    另覆盖本轮明确要求且可执行的逐端源码核对。单纯历史挂载不触发。
     //    取证信号=跨轮证据归属 ∪ 本轮读取/搜索活动（0 命中搜索也算真实探索，防死循环）。
-    if (mentioned.size >= 2 && bindingHistory.roundBound.size >= 1 && context.evidencedPlatforms) {
+    if (mentioned.size >= 2 && context.evidencedPlatforms) {
       const evidenced = context.evidencedPlatforms;
-      const silent = [...bindingHistory.roundBound].filter((platform) => !evidenced.has(platform));
+      const required = new Set(bindingHistory.roundBound);
+      if (verdict !== 'tool_error') {
+        for (const platform of context.comparisonTargets ?? []) {
+          if (mentioned.has(platform) && bindingHistory.bound.has(platform)) required.add(platform);
+        }
+      }
+      const silent = [...required].filter((platform) => !evidenced.has(platform));
       if (silent.length > 0) {
         const labels = silent.map((platform) => PLATFORM_LABEL[platform]).join('、');
         return {
           ok: false,
           feedback:
-            `${labels} 端源码已成功绑定，但会话中没有任何该端的读取/搜索观测——绑定不是取证。` +
+            `${labels} 端源码已绑定，但缺少可核实的读取/搜索观测。搜索达到扫描上限时，请沿 next_cursor 续查或缩小 file_glob。` +
             `请对 ${labels} 端实际调用 search_project_text / read_project_file（target 指定该端）核实实现后再收尾；` +
             '不得以「待补」「尚未读取」「请确认是否继续」把取证留到下一轮。' +
             '若该端确实没有此实现，用多个关键词搜索核实后如实写明「该端未命中」。',
         };
       }
     }
+    // A comparison can reuse already-mounted snapshots without prepare_source.
+    // Do not require citations for a platform with no actual observation.
+    if (mentioned.size >= 2 && context.platformReferences && verdict !== 'tool_error') {
+      const conflict = sourceClaimConflict(withoutCode, context.skippedHits) ??
+        unreadRangeConflict(withoutCode, context.platformReferences,id=>observations.get(id)) ??
+        context.callerDiscovery?.conflict(withoutCode,context.platformReferences,
+        [...cited].every(id => observations.get(id)?.kind === 'source'), id=>observations.get(id)) ??
+        comparisonConflict(withoutCode,context.platformReferences,context.question,context.stringReturns,context.nullishFields);
+      if (conflict) return { ok:false, feedback:conflict };
+      const missingFiles: string[] = [];
+      const unchecked: string[] = [];
+      for (const platform of mentioned) {
+        const ids = [...(context.platformReferences.get(platform) ?? [])];
+        for (const path of context.sharedPaths ?? []) {
+          const pages = ids.flatMap(id => {
+            const entry = observations.get(id);
+            if (entry?.source !== 'mcp:read_project_file' || !entry.location) return [];
+            return [{id,path:entry.location.replace(/:\d+$/,'')}];
+          });
+          const reads = pages.filter(page => page.path === path);
+          const alternatives = pages.filter(page => page.path.endsWith('/' + path));
+          if (!reads.length && !(new Set(alternatives.map(page=>page.path)).size === 1 &&
+              alternatives.some(page => cited.has(page.id)))) unchecked.push(PLATFORM_LABEL[platform] + ' ' + path);
+          if (reads.length && !reads.some(page => cited.has(page.id))) {
+            missingFiles.push(PLATFORM_LABEL[platform] + ' ' + path + '（' + reads.at(-1)!.id + '）');
+          }
+        }
+      }
+      if (missingFiles.length) return { ok:false, feedback:'用户指定逐端核对的文件已读取，但回答漏引了 ' +
+        missingFiles.join('、') + '。请在对应结论旁引用实际读取结果，文件不相关时说明其范围。' };
+      if (unchecked.length && (verdict === 'located' || verdict === 'probable')) {
+        return {ok:false,feedback:'仍有指定文件没有可引用的读取结果。请核实 ' + unchecked.join('、') +
+          ' 的实际路径。无法核实时保留已读依据，标明缺口并判定证据不足。'};
+      }
+      const missing = [...mentioned].filter(platform => {
+        const ids = context.platformReferences!.get(platform);
+        return ids?.size && ![...cited].some(id => ids.has(id));
+      });
+      if (missing.length) {
+        return {
+          ok: false,
+          feedback: `多端对比中，${missing.map(platform => PLATFORM_LABEL[platform]).join('、')} 已有源码观测，但正文缺少对应引用。请核对各端实现，在相应结论旁引用该端真实 ev-ID。文件同名也要分端核实。若只找到无关内容，请标明检索范围和未核实项，不能据此推断该端行为。`,
+        };
+      }
+      if (verdict === 'info_lookup' && /逐端|分别读取|三端对照|逐一核实/.test(context.question ?? '')
+          && /差异|核实|对照|比较/.test(context.question ?? '')
+          && !/只问实现|只问逻辑|信息查询/.test(context.question ?? '')
+          && [...mentioned].every(platform => context.platformReferences!.get(platform)?.size)) {
+        return {ok:false,feedback:'请按多端核实的结果判定。若逐端证据确定实现差异，使用已定位。若追问事故且缺少对应现场观测，使用证据不足。保留每端对应的源码引用。'};
+      }
+    }
     // 7. 「X 端源码读不到/快照不全」声称与 X 端绑定成功矛盾 → 打回（2026-12-07 评测幻觉：
     //    iOS bound_compare 成功却声称「iOS 源码快照不全读不到」）。组件级缺口豁免。
-    for (const pattern of [UNREADABLE_PLATFORM_FIRST, UNREADABLE_VERB_FIRST]) {
+    for (const pattern of [UNREADABLE_PLATFORM_FIRST, UNREADABLE_VERB_FIRST, ABSENT_SNAPSHOT]) {
       for (const match of withoutCode.matchAll(pattern)) {
         if (match[0].includes('组件')) continue;
+        // Bound snapshots can still yield partial search or traversal results.
+        if (pattern===UNREADABLE_PLATFORM_FIRST &&
+            /(?:源码|快照|代码)\s*的?\s*(?:检索|搜索|扫描|追踪)(?:结果|范围|覆盖率?)\s*(?:不完整|不全)$/.test(match[0])) continue;
         const claimed = [...mentionedPlatforms(match[1] ?? '')][0];
         if (claimed && bindingHistory.bound.has(claimed)) {
           return {
@@ -267,8 +383,19 @@ export function validateFinalAnswer(
     }
   }
 
+  // Only challenge an explicit non-answer about the incident. A successful
+  // lookup with a secondary gap or an implementation explanation can stay informational.
+  if (verdict === 'info_lookup' && context.incidentReported && !called.size
+      && ![...cited].some(id => observations.get(id))
+      && /工单|故障时间|发生时间|设备型号|平台|版本号/.test(context.question ?? '')) {
+    const lead = withoutCode.replace(VERDICT_LINE, '').trim().slice(0, 100);
+    if (/^(?:仍然|暂时|目前|还)?(?:不[能可]|无法)(?:确认|确定|判断|给出|得知)|^(?:仅|根据|从|这次|本次|当前|你)[^。！？\n]{0,70}(?:无法|不能|没有提供|未提供)/.test(lead)) {
+      return { ok:false, feedback:'你说明缺少现场信息，尚未确认用户追问的事实。若确实无法确认，请用「判定：证据不足」并只列出必要缺口。若已查到信息，请先写明已确认的结果和依据。' };
+    }
+  }
+
   if (verdict === 'info_lookup' && EMPTY_DEVICE_CLAIM.test(withoutCode)) {
-    if (!hasBilateralDeviceLogCoverage(called, context.searchBothWithCloud ?? false)) {
+    if (!(context.deviceCoverage ?? hasBilateralDeviceLogCoverage(called, context.searchBothWithCloud ?? false))) {
       return {
         ok: false,
         feedback:
@@ -292,5 +419,105 @@ export function validateFinalAnswer(
     }
   }
 
+  const requests = context.targetRequests ?? requestTargets([context.question ?? '']);
+  const question = context.question ?? '';
+  const sources = [...cited].map(id => observations.get(id)).filter(entry => !!entry);
+  if (context.previousPages?.length && verdict === 'insufficient_evidence' &&
+      !sources.some(entry => entry.source === 'mcp:read_project_file') &&
+      /分支|返回|打印|命中|触发/.test(withoutCode)) {
+    const previous = context.previousPages.filter(entry => {
+      const path = entry.location?.split(':')[0];
+      return path && withoutCode.includes(path) && context.scope && isRelevantObservation(entry, context.scope);
+    });
+    if (previous.length) return {ok:false, feedback:'你复述了上轮文件的分支行为，请重引实际支持该说明的源码读取编号。' +
+      '若上轮页面不足以支持，请重新核实或删除该断言。可核对 ' + previous.map(entry => entry.id).join('、')};
+  }
+  if ((context.missingIncident ?? asksAboutMissingIncident([question])) &&
+      !sources.some(entry => (entry.kind === 'log' || entry.kind === 'external') &&
+        !entry.observation_context?.truncated && !entry.observation_context?.projection) &&
+      (verdict === 'located' || assertsIncidentCause(withoutCode) ||
+        (verdict === 'probable' && /(?:无法|不能|不足以)(?:据此|直接)?(?:确定|确认|证明|判断|认定|归因|下结论)/.test(withoutCode)))) {
+    return { ok:false, feedback:'当前引用缺少可核实的现场信息，无法确定实际触发条件。请引用对应的现场日志或完整协查回执。若没有，请用「判定：证据不足」，说明代码中仍有可能的路径及区分它们所需的最小信息。' };
+  }
+  if (requests.length) {
+    for (const line of withoutCode.split('\n')) {
+      const inline = [...citationIds(line)].map(id => observations.get(id)).filter(entry => !!entry);
+      const field = conflictingLogField(line, inline);
+      if (field) return { ok:false, feedback:'正文中的 ' + field +
+        ' 和同一行引用的日志字段值不一致。请核对原始记录，逐个请求分别写明实际字段与引用。条件推演单独列出，不能当作现场结果。' };
+    }
+  }
+  const pair = mentionedPlatforms(question).size < 2 && appVersions(question).conflict;
+  if (pair && verdict !== 'tool_error' && versionMismatch(withoutCode,pair)) {
+    return { ok:false, feedback:versionAdvice(pair) };
+  }
+  const lead = context.question?.split('\n',1)[0] ?? '';
+  if (verdict === 'info_lookup' && requests.length && /直接原因|失败原因|根因/.test(lead) &&
+      !/只问实现|只看实现|只问逻辑|只问源码/.test(lead) &&
+      requests.every(request => sources.some(entry => matchesRequest(entry,request))) &&
+      /(?:实际|本次|这次|此次)?(?:直接原因|失败原因|根因)\s*(?:是|为|[:：])/.test(withoutCode)) {
+    return {ok:false,feedback:'问题要求定位故障，正文已明确给出原因。请按证据判定故障，能唯一确认直接原因时用已定位，仍有缺口时说明不确定性，并保留日志和源码依据。'};
+  }
+  if (/本地(?:最小)?复现|最小复现/.test(lead) && sources.length && sources.every(entry => entry.kind === 'source') &&
+      withoutCode.split(/[。！？；\n]/).some(sentence =>
+        !/未|没有|无法|并非|不能|不代表|假设|如果|会打印|预计|推演|推导/.test(sentence) &&
+        /实际打印(?:了|的|为|出)|实测(?:输出|打印)|运行日志(?:显示|记录)|已(?:经)?运行(?:过|了)/.test(sentence))) {
+    return {ok:false,feedback:'引用只有源码。请按给定输入逐步推演，写明会打印什么、在哪一步返回，不要声称已经运行或看到了实际输出。确定的本地控制流仍可判定已定位。'};
+  }
+  if (verdict === 'info_lookup' && /本地(?:最小)?复现|最小复现/.test(lead)
+      && /为什么|原因|导致|故障/.test(lead) && !/只问实现|只看实现|只问逻辑/.test(lead)
+      && [...cited].some(id => observations.get(id)?.kind === 'source')
+      && withoutCode.split(/[。！？；\n]/).some(sentence =>
+        !/不一定|未必|不见得|并非|无法确定|不能确定|不必然|不总是|可能会/.test(sentence) &&
+        /一定|必然|必定|必现|总是|每次都|只会(?:走|进入|命中|触发|返回)|(?<!不)会(?:命中|进入|触发)[^。\n]{0,40}分支|按源码推演.{0,100}(?<!不)会打印/.test(sentence))) {
+    return { ok:false, feedback:'提问要求解释本地复现原因，你已描述确定性分支。请按直接原因判定并保留源码依据。已核实输入及必经分支用已定位，仍缺条件请按实际证据调整，勿外推到线上。' };
+  }
+  const checkPairs = (verdict === 'located' || verdict === 'probable') && requests[0]?.field === 'requestId+traceId';
+  const conflict = requests.length && conflictingReference(withoutCode,id => observations.get(id),checkPairs,requests);
+  if (conflict) return { ok:false, feedback:'正文中同一行的请求编号或 attempt 和日志引用 ' + conflict +
+    ' 不一致。请按日志原行逐项核对，使用对应的 ev-ID，不能按出现次序配对。' };
+  if (requests.length && observations.sourceIdentifiers) {
+    const sources = [...cited].filter(id => observations.get(id)?.kind === 'source');
+    const files = sources.map(id => observations.sourceIdentifiers!(id));
+    // Check literal inline conditions only, never infer variable names from prose.
+    if (files.length && files.every(file => !!file)) {
+      for (const match of withoutCode.matchAll(/\x60(?:if\s*\(\s*)?!\s*([a-zA-Z_$][\w$]*)\s*\)?\x60/g)) {
+        const name = match[1]!;
+        if (files.some(file => file.has(name))) continue;
+        const prefix = withoutCode.slice(Math.max(0,match.index - 24),match.index);
+        if (/例如|示例|伪代码|假设|并非|不存在|不是|没有|建议|改成|改为/.test(prefix)) continue;
+        return { ok:false, feedback:'引用的源码全文中没有条件变量 ' + name +
+          '。请对照当前快照中的原始变量名、分支顺序和返回值重新回答。若来自其他文件，请先读取并引用该文件。' };
+      }
+    }
+  }
+  if (verdict === 'located' || verdict === 'probable') {
+    if (context.ambiguousAttempt) return {ok:false,feedback:'同一编号下不同 attempt 有不同分支，未指定目标尝试。请分别引用记录说明各次结果，判定证据不足，追问对应的 attempt 或准确时间。'};
+    if (asksActualServerOutcome(question) && !sources.some(entry =>
+      (entry.kind === 'log' || entry.kind === 'external') &&
+      !entry.observation_context?.truncated && !entry.observation_context?.projection &&
+      (!context.scope || isRelevantObservation(entry,context.scope)))) {
+      return {ok:false, feedback:'问题要求确认服务端实际结果。当前引用只有客户端实现或不完整记录。请保留已核实的客户端链路并判定证据不足，或补充能直接证明结果的现场日志或完整协查回执。'};
+    }
+    if (requests.length && asksServerOutcome(question) &&
+        /(?:无法|不能|不足以|未能|尚未)(?:据此|直接|单独|据此直接)?(?:断言|确认|确定|证明|判断|推断)|(?:缺少|没有|缺乏)(?:对应的?)?服务端(?:响应|回执|记录|结果)/.test(withoutCode)) {
+      return { ok:false, feedback:'问题问的是服务端处理结果，正文说明该结果尚未证实。请区分本地标记和远端结果。若没有同一请求的服务端依据，判定证据不足并保留已核实的客户端证据。' };
+    }
+    const missing = requests.flatMap((target,i) => sources.some(entry => matchesRequest(entry,target)) ? [] : [i+1]);
+    if (missing.length) {
+      return { ok:false, feedback:'提问中第' + missing.join('、') + '个 ' + requests[0]!.field +
+        ' 与引用的现场证据未精确对应。请核对同编号的日志或完整协查回执并引用其 ev-ID。其他请求只可对照，不能靠源码推断现场分支。没有匹配证据请用「判定：证据不足」，保留源码依据并说明还缺什么。' };
+    }
+    const hasEvidence = [...cited].some(id => {
+      const entry = observations.get(id);
+      return entry && (context.scope ? isRelevantObservation(entry, context.scope) : ['log', 'source', 'external'].includes(entry.kind));
+    });
+    if (!hasEvidence) {
+      return {
+        ok: false,
+        feedback: '已定位或可能定位必须在关键结论旁引用适用于当前范围的真实源码、日志或完成态协查 ev-ID。没有有效观测请改为证据不足并提出最小追问。规则说明可用信息查询。',
+      };
+    }
+  }
   return { ok: true, verdict };
 }

@@ -2,6 +2,7 @@ import { appendFile, chmod, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import type { ConversationRecord } from '../domain/schemas.js';
+import { observationsIn } from '../diagnosis/investigation.js';
 import { redactRecord } from '../security/redaction.js';
 
 function prettyJson(value: unknown): string {
@@ -22,6 +23,15 @@ export async function archiveDiagnosisCase(
   if (!message || message.role !== 'assistant' || message.status === 'streaming') {
     throw new Error('only a terminal assistant turn can be archived');
   }
+  const investigation = message.investigation;
+  const preceding = conversation.messages.slice(0, conversation.messages.indexOf(message));
+  const question = preceding.reverse().find(item => item.role === 'user'
+    && (!investigation || item.id === investigation.question_id));
+  const ids = new Set(investigation?.evidence.map(item => item.id));
+  const evidence = investigation
+    ? { registry_version: 1, entries: observationsIn(conversation.evidence_state).filter(entry => ids.has(entry.id)) }
+    : conversation.evidence_state;
+  const source = investigation?.evidence.find(item => item.cited && item.kind === 'source');
   const path = join(directory, `${conversation.id}-${message.id}.json`);
   await mkdir(dirname(path), { recursive: true, mode: 0o700 });
   await chmod(dirname(path), 0o700);
@@ -30,12 +40,13 @@ export async function archiveDiagnosisCase(
       id: `${conversation.id}-${message.id}`,
       conversation_id: conversation.id,
       message_id: message.id,
+      ...(conversation.eval_bug_id ? { evaluation: true } : {}),
       captured_at: new Date().toISOString(),
-      input: conversation.messages[conversation.messages.indexOf(message) - 1]?.content ?? '',
-      repository_id: conversation.repository_id,
-      commit: conversation.resolved_commit,
+      input: question?.content ?? '',
+      repository_id: investigation ? source?.repository_id ?? null : conversation.repository_id,
+      commit: investigation ? source?.commit ?? null : conversation.resolved_commit,
       message,
-      evidence_state: conversation.evidence_state,
+      evidence_state: evidence,
       review: null,
       knowledge_entry: null,
     }, redact)), { flag: 'wx', encoding: 'utf8', mode: 0o600 });

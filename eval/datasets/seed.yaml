@@ -146,6 +146,11 @@
         "") 的空串写法（修改学员、添加学员等场景）。
       - 三端差异小结：鸿蒙无值是 0（number），iOS 无值是不传字段，安卓会出现空串 ""；字段名大小写三端一致为
         talModifyTime（注意不是 talModifiTime）。
+    evidence_conflicts:
+      - id: three-platform-empty-value-semantics
+        description: 同一 userinfo 接口的 talModifyTime 在三端“无值”时采用不同传参语义，报告需要保留跨端差异。
+        observation_a: iOS talModifyTime 为空时省略字段，非空时传 NSString 时间戳。
+        observation_b: HarmonyOS 无值默认传数字 0，Android 无值场景会传空字符串，字段仍然存在。
     trace:
       - search_knowledge(query=userinfo 接口 talModifiTime 字段入参)
       - search_code_index(query=userinfo talModifiTime)
@@ -227,6 +232,11 @@
     key_facts:
       - 关键代码在收银台视图控制器中遍历 classInfoArray 取 className 拼接，classInfoArray 为
         undefined 或 className 为空时结果为 ""
+    evidence_conflicts:
+      - id: badcase-reported-vs-observed-version
+        description: 同一次支付问题的报障版本与留存日志版本不一致，报告需要区分报障填写值与现场实际值。
+        observation_a: 用户报障填写 App 版本为 7.105.0。
+        observation_b: 留存日志摘要记录现场实际 App 版本为 7.106.0。
     trace:
       - 【第 1 轮】
       - load_skill(name=lookup-learner-profile)

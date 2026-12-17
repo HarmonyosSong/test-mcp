@@ -118,6 +118,7 @@ function truncateMiddle(text: string, limit: number): string {
 }
 
 type OffloadedPayload = {
+  message_id?: string;
   tool: string;
   args_summary: string;
   result_chars: number;
@@ -127,7 +128,7 @@ type OffloadedPayload = {
 
 /** 外置结果的磁盘存取：一文件一结果，按字符窗口读片段。 */
 export class EvidenceOffloadStore {
-  constructor(private readonly dir: string) {}
+  constructor(private readonly dir: string, private readonly allowedMessageIds?: ReadonlySet<string>) {}
 
   async put(fileId: string, payload: OffloadedPayload): Promise<void> {
     await mkdir(this.dir, { recursive: true });
@@ -144,6 +145,9 @@ export class EvidenceOffloadStore {
       payload = JSON.parse(await readFile(join(this.dir, `${sanitizeFileId(fileId)}.json`), 'utf8')) as OffloadedPayload;
     } catch {
       return { error: true, message: `外置结果 ${fileId} 不存在或已清理，按已有证据收尾或改用原工具重查` };
+    }
+    if (this.allowedMessageIds && (!payload.message_id || !this.allowedMessageIds.has(payload.message_id))) {
+      return { error: true, message: '该结果不属于当前问题，请按当前条件重新取证。' };
     }
     const start = Math.max(0, offset);
     const content = payload.result_text.slice(start, start + limit);
@@ -163,6 +167,8 @@ export class EvidenceOffloadStore {
 export type ContextEvictionOptions = {
   offloadDir: string;
   conversationId: string;
+  messageId?: string;
+  allowedMessageIds?: ReadonlySet<string>;
   /** 估算上下文超过该 token 数才触发压缩（摊销：不是每步都压）。 */
   budgetTokens: number;
   /** 摘要层目标：压缩后估算上下文应回到该 token 数以内。 */
@@ -214,7 +220,7 @@ export class ToolResultEvictor {
   readonly targetTokens: number;
 
   constructor(private readonly options: ContextEvictionOptions) {
-    this.store = new EvidenceOffloadStore(join(options.offloadDir, options.conversationId));
+    this.store = new EvidenceOffloadStore(join(options.offloadDir, options.conversationId), options.allowedMessageIds);
     this.targetTokens = Math.min(options.targetTokens, Math.floor(options.budgetTokens * 0.7));
   }
 
@@ -271,28 +277,23 @@ export class ToolResultEvictor {
 
   /** 第 1+2 层：清临时结果、钳制证据结果。返回是否有改动。 */
   private async clearAndClamp(messages: MastraDBMessage[]): Promise<boolean> {
-    const ephemeral: Candidate[] = [];
-    const evidence: Candidate[] = [];
+    // Mastra often stores an entire step in a single message. Preserve part order
+    // across tool types so the newest discovery survives alongside recent evidence.
+    const all: Candidate[] = [];
     for (const message of messages) {
       const parts = message.content?.parts;
       if (!Array.isArray(parts)) continue;
       for (const part of parts) {
         const candidate = candidateOf(part, this.options.minEvictChars);
-        if (!candidate) continue;
-        if (EPHEMERAL_TOOLS.has(candidate.toolName)) ephemeral.push(candidate);
-        else evidence.push(candidate);
+        if (candidate) all.push(candidate);
       }
     }
-    // 最近 N 条结果（不分类型）是模型当前工作区，保持原样。
-    const all = [...ephemeral.map((item) => ({ item, tier: 'ephemeral' as const })),
-      ...evidence.map((item) => ({ item, tier: 'evidence' as const }))]
-      .sort((left, right) => messagesIndex(messages, left.item.part) - messagesIndex(messages, right.item.part));
     const keepFrom = Math.max(0, all.length - this.options.keepRecentResults);
     const disposable = all.slice(0, keepFrom);
     if (disposable.length === 0) return false;
 
-    for (const { item, tier } of disposable) {
-      if (tier === 'ephemeral') {
+    for (const item of disposable) {
+      if (EPHEMERAL_TOOLS.has(item.toolName)) {
         this.clearEphemeral(item);
         this.stats.ephemeralCleared += 1;
       } else {
@@ -315,6 +316,7 @@ export class ToolResultEvictor {
   private async clampEvidence(candidate: Candidate): Promise<void> {
     const invocation = candidate.part.toolInvocation;
     await this.store.put(candidate.fileId, {
+      message_id: this.options.messageId,
       tool: candidate.toolName,
       args_summary: candidate.argsSummary,
       result_chars: candidate.resultChars,
@@ -490,6 +492,10 @@ function candidateOf(part: unknown, minEvictChars: number): Candidate | null {
 
 /** 结果对象里登记的 evidence_refs（源码/日志观测 ID），钳制时随指针保留。 */
 function extractEvidenceIds(result: unknown): string[] {
+  if (typeof result === 'string' && result.startsWith('# 日志检索结果')) {
+    const header = result.split('\n', 2)[1];
+    return header?.startsWith('evidence_refs: ') ? (header.match(/\bev-[a-f0-9]{16}\b/g) ?? []) : [];
+  }
   if (typeof result !== 'object' || result === null) return [];
   const refs = (result as { evidence_refs?: unknown }).evidence_refs;
   if (!Array.isArray(refs)) return [];
@@ -500,13 +506,6 @@ function extractEvidenceIds(result: unknown): string[] {
     }
     return [];
   }).slice(0, 12);
-}
-
-function messagesIndex(messages: MastraDBMessage[], part: MastraToolInvocationPart): number {
-  return messages.findIndex((message) => {
-    const parts = message.content?.parts;
-    return Array.isArray(parts) && parts.includes(part);
-  });
 }
 
 /** 检查点消息：user 角色且首 part 文本以标记开头。 */

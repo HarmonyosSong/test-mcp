@@ -154,19 +154,22 @@ const TARGET_PARAM = {
 const PROXY_TOOLS: Record<string, ProxySpec> = {
   read_project_file: {
     description:
-      'Read a bounded line range from one snapshot text file. When truncated, continue from next_line.',
+      'Read one snapshot text file. When truncated, continue from next_line. Up to five later disjoint additional_ranges share the line and character limits. Cite each returned range separately.',
     schema: z.object({
       relative_path: z.string().min(1),
       start_line: z.number().int().min(1).optional(),
       end_line: z.number().int().min(1).optional(),
       max_chars: z.number().int().positive().optional(),
+      additional_ranges: z.array(z.object({
+        start_line:z.number().int().positive(),end_line:z.number().int().positive(),
+      }).strict()).min(1).max(5).optional(),
       ...TARGET_PARAM,
     }),
     routable: true,
   },
   search_project_text: {
     description:
-      'Search snapshot text files for a literal, case-insensitive string; page via next_cursor.',
+      'Search snapshot files for a case-insensitive literal. Even on empty pages, pass next_cursor as cursor with the same target, query and file_glob. If limited without a cursor, narrow file_glob. Unreadable files leave gaps.',
     schema: z.object({
       query: z.string().min(1),
       file_glob: z.string().optional(),
@@ -186,7 +189,7 @@ const PROXY_TOOLS: Record<string, ProxySpec> = {
     routable: true,
   },
   parse_hilog: {
-    description: 'Extract error lines and referenced source files from pasted hilog text.',
+    description: 'Extract errors, request-tagged INFO/WARN lines and file references from pasted hilog.',
     schema: z.object({
       log_text: z.string().min(1),
       limit: z.number().int().positive().optional(),
@@ -225,10 +228,14 @@ const PROXY_TOOLS: Record<string, ProxySpec> = {
     routable: true,
   },
   trace_code_path: {
-    description: 'Find static caller/callee candidates for a symbol in the snapshot.',
+    description: 'Use the exact qn from outline or symbol search. Builtin inbound traces accept preferred_caller for one relative TS/ETS file. At inbound depth 2 use expand_components for upstream entries across multiple direct pages. Check component_site on direct rows for an extra caller of that same component method. Pass navigation.caller_page.next_cursor (direct) or navigation.method_page.next_cursor (match each component parent in current or prior pages) as caller_cursor for inbound, or navigation.callee_page.next_cursor as callee_cursor for outbound. Keep other arguments identical. Check additional_sites for repeated calls and use each site’s own callback and registration lines. For inherited_static read the derived class and base method. Verify in read_project_file.',
     schema: z.object({
       function_name: z.string().min(1),
-      direction: z.enum(['inbound', 'outbound']).optional(),
+      preferred_caller: z.string().min(1).max(320).optional(),
+      expand_components: z.boolean().optional(),
+      caller_cursor: z.string().regex(/^[a-f0-9]{32}$/).optional(),
+      callee_cursor: z.string().regex(/^[a-f0-9]{32}$/).optional(),
+      direction: z.enum(['inbound', 'outbound', 'both']).optional(),
       depth: z.number().int().positive().optional(),
       limit: z.number().int().positive().optional(),
       ...TARGET_PARAM,

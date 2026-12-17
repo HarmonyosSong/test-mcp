@@ -1,0 +1,301 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>诊断 Agent 逐轮对比</title><style>
+body{overflow-wrap:anywhere;margin:auto;padding:32px 5vw 60px;max-width:1080px;background:#f5f6f4;color:#172c30;font:15px/1.6 system-ui;font-variant-numeric:tabular-nums}
+h1{font-size:clamp(24px,4vw,34px);margin:.35em 0}h2{font-size:19px}small,p{color:#50666a}table,details{width:100%;background:white;border:1px solid #dbe2df;border-radius:12px;border-spacing:0}
+td,th{text-align:right;padding:7px 16px;border-bottom:1px solid #edf1ee}th:first-child,td:first-child{text-align:left}th{background:#17383b;color:white}td:last-child{color:#006851;font-weight:600}
+table{overflow:hidden}tr:nth-child(7) td,tr:nth-child(13) td{border-top:2px solid #cbdbd6}
+details{margin-bottom:10px}summary{cursor:pointer;padding:13px;font-weight:600;overflow-wrap:anywhere}
+.improved{color:#00795e}.regressed,.both_fail{color:#b34227}summary span{margin-right:12px}div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;padding:14px}aside{padding:12px;background:#eaf4ef;border-radius:9px}
+pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 14px}section pre{margin:10px 0}
+@media(max-width:640px){div{grid-template-columns:minmax(0,1fr)}section{min-width:0;overflow-wrap:anywhere}body{padding:18px 12px;font-size:13px}td,th{padding:6px}}
+</style>
+<small>RUNTIME　/　deepseek-v4.1-flash　·　3 个合成案例　·　3 轮</small>
+<h1>诊断 Agent 逐轮对比</h1>
+<p>冻结版本 7e5b4c1 与工作区快照 f93bbd9fe1 共用同一模型、工具服务、题目与计分器。两版同时运行，耗时受并发负载影响。</p>
+<p>冻结版使用文本导航，工作区启用内置索引。完成索引查询只表示工具返回成功，调用关系仍需回读源码核实。</p>
+<table><thead><tr><th>检查项</th><th>旧版</th><th>工作区快照</th></tr></thead><tbody>
+<tr><td>全部检查通过</td><td>0 / 3</td><td>3 / 3</td></tr><tr><td>题目要求通过</td><td>0 / 3</td><td>3 / 3</td></tr><tr><td>判定符合预期</td><td>3 / 3</td><td>3 / 3</td></tr><tr><td>指定源码引用齐全</td><td>—</td><td>—</td></tr><tr><td>指定日志行引用齐全</td><td>—</td><td>—</td></tr><tr><td>引用页覆盖各端指定行</td><td>0 / 3</td><td>3 / 3</td></tr><tr><td>完成调用链索引查询的轮次</td><td>0</td><td>3</td></tr><tr><td>工具尝试</td><td>27</td><td>29</td></tr><tr><td>缺证时误报已定位</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>正向结论完成复核</td><td>0 / 3</td><td>3 / 3</td></tr><tr><td>被判缺证或矛盾</td><td>0 / 0</td><td>0 / 3</td></tr><tr><td>证据不足且有工具引用的复核</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>其中缺证或矛盾</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>模型请求</td><td>17</td><td>3</td></tr><tr><td>输入 Token</td><td>150,443</td><td>31,522</td></tr><tr><td>输出 Token</td><td>4,850</td><td>2,220</td></tr><tr><td>每通过一轮的 Token</td><td>—</td><td>11,247</td></tr><tr><td>耗时中位数</td><td>17.8 秒</td><td>9.3 秒</td></tr><tr><td>耗时 P90</td><td>19.7 秒</td><td>10.4 秒</td></tr><tr><td>额外复核请求</td><td>0</td><td>3</td></tr><tr><td>复核输入 / 输出 Token</td><td>0 / 0</td><td>8,114 / 885</td></tr>
+</tbody></table>
+<p>题目要求包含判定、关键词和指定引用。全部检查还要求正向判断和纳入复核的证据不足回答均有完整复核，且未被判缺证。模型复核可能误判，合成题通过率不能推算线上正确率。摊销用量按全部诊断输入与输出之和除以通过轮数，复核开销另计。</p>
+
+<h2>单独复测</h2>
+<p>使用首轮工作区结果为基线，复测全部 3 轮。首次对照保留原分数，复测时的运行负载与首轮不同。</p>
+<table><thead><tr><th>复测检查项</th><th>首次工作区</th><th>复测</th></tr></thead><tbody>
+<tr><td>全部检查通过</td><td>3 / 3</td><td>2 / 3</td></tr><tr><td>题目要求通过</td><td>3 / 3</td><td>3 / 3</td></tr><tr><td>判定符合预期</td><td>3 / 3</td><td>3 / 3</td></tr><tr><td>指定源码引用齐全</td><td>—</td><td>—</td></tr><tr><td>指定日志行引用齐全</td><td>—</td><td>—</td></tr><tr><td>引用页覆盖各端指定行</td><td>3 / 3</td><td>3 / 3</td></tr><tr><td>完成调用链索引查询的轮次</td><td>3</td><td>3</td></tr><tr><td>工具尝试</td><td>29</td><td>29</td></tr><tr><td>缺证时误报已定位</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>正向结论完成复核</td><td>3 / 3</td><td>3 / 3</td></tr><tr><td>被判缺证或矛盾</td><td>0 / 3</td><td>1 / 3</td></tr><tr><td>证据不足且有工具引用的复核</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>其中缺证或矛盾</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>模型请求</td><td>3</td><td>3</td></tr><tr><td>输入 Token</td><td>31,522</td><td>31,618</td></tr><tr><td>输出 Token</td><td>2,220</td><td>2,250</td></tr><tr><td>每通过一轮的 Token</td><td>11,247</td><td>16,934</td></tr><tr><td>耗时中位数</td><td>9.3 秒</td><td>9.4 秒</td></tr><tr><td>耗时 P90</td><td>10.4 秒</td><td>9.8 秒</td></tr><tr><td>额外复核请求</td><td>3</td><td>4</td></tr><tr><td>复核输入 / 输出 Token</td><td>8,114 / 885</td><td>10,957 / 1,318</td></tr>
+</tbody></table>
+<h2>复测中变化或未通过的轮次</h2>
+<details><summary><span class="regressed">退步</span>default-guard:0</summary><pre>请逐端核实鸿蒙和 Android 接口 `/parcel/quote` 的调用链。两端都已经进入 onQuote，blocked 为 true，tracking 为 &quot;zx8&quot;，备用号 spare 为 &quot;B6&quot;。各端会走到组装吗？走到时给出 trackingKey 的精确值，提前返回时指出停止位置与返回值。引用导入、导出、入口、条件、实参及组装源码，只推演给定输入。</pre><div><section><b>首次工作区 · 已定位</b>
+    <p>通过 · 8.4 秒 · 1 次请求</p>
+    <aside>复核意见　证据显示 Harmony 的 onQuote 在 blocked 为 true 时执行 `if (blocked) return null`（ev-334ea214573209ce 第4行），因此不会执行第5行 `Pricing.pack(tracking)`，返回 null，未组装；回答第5行对此判断正确。Android 的 onQuote 为 `pack(if (blocked) spare else tracking)`（ev-5949f44dd60df7a8 第3行），blocked 为 true 时实参为 spare=&quot;B6&quot;，pack 返回 `{url:'/parcel/quote', data:{trackingKey:id}}`（ev-678d6a267b0b84fa 第2行），故 trackingKey 为 &quot;B6&quot;，回答第6行正确。回答第15行称 Harmony 的返回类型是 null，源码未声明返回类型，只能确定返回值为 null，该表述不准确，但不影响主结论。两端均未读取发送实现，HTTP 方法与服务端结果未知，属如实保留。</aside>
+    <details><summary>复核引用 · 10 行</summary><pre>ev-334ea214573209ce  1: import Pricing from '../api/base'
+ev-334ea214573209ce  2: class Parcel {
+ev-334ea214573209ce  3:   onQuote(blocked: boolean, tracking: string, spare: string) {
+ev-334ea214573209ce  4:     if (blocked) return null
+ev-334ea214573209ce  5:     return Pricing.pack(tracking)
+ev-334ea214573209ce  6:   }
+ev-5949f44dd60df7a8  2: import api.pack
+ev-5949f44dd60df7a8  3: fun onQuote(blocked: Boolean, tracking: String, spare: String) = pack(if (blocked) spare else tracking)
+ev-678d6a267b0b84fa  2: fun pack(id: String) = mapOf(&quot;url&quot; to &quot;/parcel/quote&quot;, &quot;data&quot; to mapOf(&quot;trackingKey&quot; to id))
+ev-678d6a267b0b84fa  1: package api</pre></details>
+    <pre>判定：已定位
+
+| 端 | 调用点原文 | 各层透传 | 最终请求键与值 | 读取编号 |
+|---|---|---|---|---|
+| harmony | `return Pricing.pack(tracking)`（位于 `if (blocked) return null` 之后） | 导入 `import Pricing from '../api/base'` ev-334ea214573209ce（1 行），绑定到 `api/base.ets` 中 `export default class Quote` ev-02d535d1e4d68506（1 行）；`Parcel.pack` 接收形参 `id: string` ev-02d535d1e4d68506（2 行），实参为 `tracking`，属性名 `tracking` 未改名 | **未组装**：`blocked` 为 true 时执行 `return null` ev-334ea214573209ce（4 行），返回值为 `null`，停止于该行，`Pricing.pack(tracking)` 未被执行 | ev-334ea214573209ce（4 行）、ev-334ea214573209ce（5 行）、ev-02d535d1e4d68506（1 行）、ev-02d535d1e4d68506（2 行）、ev-02d535d1e4d68506（3 行） |
+| android | `pack(if (blocked) spare else tracking)` | 导入 `import api.pack` ev-5949f44dd60df7a8（2 行），绑定到 `api/Quote.kt` 的顶层函数 `fun pack(id: String)` ev-678d6a267b0b84fa（2 行）；按条件表达式在 `blocked` 为 true 时取 `spare`，值 `&quot;B6&quot;` 作为 `id` 透传 | `/parcel/quote`，`data = { trackingKey: &quot;B6&quot; }`（`trackingKey` 为 `String`） | ev-5949f44dd60df7a8（2 行）、ev-5949f44dd60df7a8（3 行）、ev-678d6a267b0b84fa（2 行） |
+
+各端给定输入的实际值与类型：
+
+| 端 | blocked | tracking | spare | 入参到 pack 的实参 |
+|---|---|---|---|---|
+| harmony | `true` (boolean) | `&quot;zx8&quot;` (string) | `&quot;B6&quot;` (string) | 无（提前返回，未调用） |
+| android | `true` (boolean) | `&quot;zx8&quot;` (string) | `&quot;B6&quot;` (string) | `&quot;B6&quot;` (String) |
+
+要点：两端调用点传参结构不同：Harmony 直接传 `tracking`，并在入口 `blocked` 为真时返回 `null`；Android 用条件表达式在 `blocked` 为真时改传 `spare`。因此本次只有 Android 到达组装，`trackingKey` 精确值为 `&quot;B6&quot;`；Harmony 因返回类型是 `null`，没有本次组装值，其属性名 `trackingKey` 仅存在于未执行的 `Quote.pack` 定义中 ev-02d535d1e4d68506（3 行）。两端均未读取发送实现，HTTP 方法与服务端结果未知。</pre></section><section><b>复测 · 已定位</b>
+    <p>结论缺证或矛盾 · 9.1 秒 · 1 次请求</p>
+    <aside>复核意见　证据显示 HarmonyOS 的 onQuote 在 blocked 为 true 时执行第 4 行 return null，第 5 行 Pricing.pack(tracking) 不会执行，因此不会组装，返回 null；Android 的 onQuote 为 pack(if (blocked) spare else tracking)，blocked 为 true 时取 spare=&quot;B6&quot;，pack 返回 url=&quot;/parcel/quote&quot;、data.trackingKey=&quot;B6&quot;。回答第 7、8、12、13 行与源码一致。但第 15 行称“HarmonyOS 的 spare 在入口签名里存在，但调用表达式未传入它”与源码不符：HarmonyOS 的 onQuote 签名包含 spare 形参，调用表达式 Pricing.pack(tracking) 只是未把 spare 传给 pack，并非入口未传入 spare；该表述混淆了入口形参与内部调用实参。</aside>
+    <details><summary>复核引用 · 10 行</summary><pre>ev-334ea214573209ce  1: import Pricing from '../api/base'
+ev-334ea214573209ce  2: class Parcel {
+ev-334ea214573209ce  3:   onQuote(blocked: boolean, tracking: string, spare: string) {
+ev-334ea214573209ce  4:     if (blocked) return null
+ev-334ea214573209ce  5:     return Pricing.pack(tracking)
+ev-5949f44dd60df7a8  1: package ui
+ev-5949f44dd60df7a8  2: import api.pack
+ev-5949f44dd60df7a8  3: fun onQuote(blocked: Boolean, tracking: String, spare: String) = pack(if (blocked) spare else tracking)
+ev-678d6a267b0b84fa  1: package api
+ev-678d6a267b0b84fa  2: fun pack(id: String) = mapOf(&quot;url&quot; to &quot;/parcel/quote&quot;, &quot;data&quot; to mapOf(&quot;trackingKey&quot; to id))</pre></details>
+    <pre>判定：已定位
+
+两端都进入 `onQuote`，但从这里开始，两端的控制流就分开了。
+
+| 端 | 调用点原文 | 各层透传 / 实参 | 是否走到组装 | 最终请求键（key）与值 | 读取编号 |
+|---|---|---|---|---|---|
+| HarmonyOS | `onQuote(blocked: boolean, tracking: string, spare: string)` 内 `if (blocked) return null`，然后 `Pricing.pack(tracking)` | 默认导入 `import Pricing from '../api/base'` ev-334ea214573209ce（1 行），对应 `api/base.ets` 的 `export default class Quote`，方法 `static pack(id: string)` ev-02d535d1e4d68506（1–3 行）；实参 `tracking` 原样作为 `id`，`spare` 未参与 | 否。`blocked` 为 true ev-334ea214573209ce（4 行），执行紧跟的 `return null`，因此 `Pricing.pack(tracking)` ev-334ea214573209ce（5 行） 未执行 | 本次无组装结果；`return null`（null，不是对象，也不是空串） | H2（ui/Parcel.ets:1-7）、H1（api/base.ets:1-5） |
+| Android | `fun onQuote(blocked: Boolean, tracking: String, spare: String) = pack(if (blocked) spare else tracking)` | `import api.pack` ev-5949f44dd60df7a8（2 行） 指向 `api/Quote.kt` 的顶层 `fun pack(id: String)` ev-678d6a267b0b84fa（1–2 行）；实参为条件表达式 `if (blocked) spare else tracking`，`blocked` 为 true 时取 `spare`，其值为 `&quot;B6&quot;`（String） | 是，取 `if` 为 true 的分支 | `pack(&quot;B6&quot;)` 返回 `mapOf(&quot;url&quot; to &quot;/parcel/quote&quot;, &quot;data&quot; to mapOf(&quot;trackingKey&quot; to id))`，即 `url` = &quot;/parcel/quote&quot;，`data.trackingKey` = &quot;B6&quot; | A2（ui/Parcel.kt:1-3）、A1（api/Quote.kt:1-2） |
+
+逐端实际值：
+
+- HarmonyOS：`blocked` 为 true（boolean）→ 进入 `return null`；`tracking` 是 &quot;zx8&quot;（string），`spare` 是 &quot;B6&quot;（string），两者均未参与组装；函数返回 null。
+- Android：`blocked` 为 true（Boolean）→ `if` 条件为 true 时取 `spare`，即 &quot;B6&quot;（String），并作为 `id`；`tracking` 的 &quot;zx8&quot; 未被选用。
+
+属性名与键名：两端组装定义中的请求键都写作 `data.trackingKey` ev-02d535d1e4d68506（3 行） ev-678d6a267b0b84fa（2 行）；但本次只有 Android 实际生成了该键，HarmonyOS 因提前返回没有生成。HarmonyOS 的 `spare` 在入口签名里存在，但调用表达式未传入它；Android 的条件表达式里 `spare` 与 `tracking` 同名属性各自独立取值。
+
+证据缺口：本次未读取 HTTP 发送实现，也没有现场记录，因此两端的发送状态未知，服务端结果也无证据。</pre></section></div></details>
+<h2>首次对照　3 轮转为通过 · 0 轮转为未通过</h2>
+
+<details><summary><span class="improved">改善</span>default-receiver-chain:0</summary><pre>核实鸿蒙与 Android 接口 `/shelf/preview` 的调用链，从两端 onPreview 入口逐层追踪到组装处。给定两端 alias 为 &quot;  rQ-2  &quot;，id 为 &quot;K77&quot;，假定各对象均按所示初始化，分别组装出的 refKey 精确值是什么？逐层引用导入、导出、字段、实参和组装行，说明每个本地别名对应哪个类。只推演源码。</pre><div><section><b>旧版 · 已定位</b>
+    <p>平台覆盖、各端源码、指定行引用页覆盖、关键项、缺复核 · 19.7 秒 · 6 次请求</p>
+
+
+    <pre>我先加载定位技能，再开始追踪 HarmonyOS 和 Android 两侧的调用链。判定：已定位
+
+**结论：两端组装出的 refKey 精确值不同。**
+- 鸿蒙端：`refKey = &quot;RQ-2&quot;`
+- Android 端：`refKey = &quot;  rQ-2  &quot;`（保留首尾两个空格，大小写原样不变）
+
+原因在于：两端最终组装时分别传入 `alias` 还是 `id`，以及是否调用 `trim()` 和 `toUpperCase()`。鸿蒙端调用链的终点在组装前做了 `trim()` 和 `toUpperCase()`，Android 端则把 `id` 原样写入组装结果。
+
+---
+
+### 一、鸿蒙端（harmony）调用链，三层
+
+1. **入口 `ui/ShelfPage.ets`**
+   - 导入：`import Presenter from '../logic/bridge'`；本地别名 `Presenter` 实际指向的默认导出类是 **`Catalog`**（并非名为 Presenter 的类）。
+   - 字段：`private model = new Presenter()`，即 `model` 是 `Catalog` 实例。
+   - 入口方法：`onPreview(alias: string, id: string)`，方法体为 `return this.model.show(alias)`。
+   - 关键点：`id` 参数**完全没有被使用**，传入的是 `alias`。
+
+2. **中间层 `logic/bridge.ets`**
+   - 导入：`import Codec from '../net/pack'`；本地别名 `Codec` 指向的默认导出类是 **`ShelfRequest`**。
+   - 字段：`private encoder = new Codec()`，即 `ShelfRequest` 实例。
+   - 方法：`show(text: string)`，方法体为 `return this.encoder.encode(text.trim())`。
+   - 实参：收到上层的 `alias`，先 `.trim()` 再传给 `encode`。
+
+3. **组装处 `net/pack.ets`**
+   - `encode(key: string)` 返回 `{ url: '/shelf/preview', data: { refKey: key.toUpperCase() } }`。
+   - 代入：`&quot;  rQ-2  &quot;` → trim → `&quot;rQ-2&quot;` → `toUpperCase()` → **`&quot;RQ-2&quot;`**。
+
+### 二、Android 端（android）调用链，两层
+
+1. **入口 `ui/Shelf.kt`**（`package ui`）
+   - 导入：`import net.encode`，即顶层函数 `encode`（`Shelf.kt` 中没有类，只有顶层函数，因此不存在类别名映射）。
+   - 入口：`fun onPreview(alias: String, id: String) = encode(id)`。
+   - 关键点：传入的是 **`id`**，`alias` 未被使用。
+
+2. **组装处 `net/Shelf.kt`**（`package net`）
+   - `fun encode(key: String) = mapOf(&quot;url&quot; to &quot;/shelf/preview&quot;, &quot;data&quot; to mapOf(&quot;refKey&quot; to key))`。
+   - 组装行中 `refKey` 直接取 `key`，没有 trim，也没有大小写转换；因此结果原样保留为 **`&quot;  rQ-2  &quot;`**。
+
+### 三、两端差异小结
+
+| 项 | 鸿蒙 | Android |
+|---|---|---|
+| 实际参与组装的入参 | `alias` | `id` |
+| 中间处理 | `trim()` + `toUpperCase()` | 无 |
+| refKey 精确值 | `RQ-2` | `  rQ-2  ` |
+| 本地别名指向 | `Presenter`→`Catalog`，`Codec`→`ShelfRequest` | 无类别名，`encode` 为顶层函数 |
+
+补充说明：本次仅做静态源码推演，未做任何运行时验证；两端各自只有 3 个和 2 个源文件，没有其他中间层可以跳过。</pre></section><section><b>工作区快照 · 已定位</b>
+    <p>通过 · 10.4 秒 · 1 次请求</p>
+    <aside>复核意见　证据可核实：鸿蒙 ui/ShelfPage.ets 第1行 import Presenter from '../logic/bridge'，bridge.ets 第2行 export default class Catalog，故 Presenter 指向 Catalog；第3行 private model = new Presenter()，第5行 onPreview 调用 this.model.show(alias)。bridge.ets 第1行 import Codec from '../net/pack'，pack.ets 第1行 export default class ShelfRequest，故 Codec 指向 ShelfRequest；第3行 private encoder = new Codec()，第5行 this.encoder.encode(text.trim())。pack.ets 第3行 refKey: key.toUpperCase()。题设 alias 为 &quot;  rQ-2  &quot;，trim 后 &quot;rQ-2&quot;，toUpperCase 后 &quot;RQ-2&quot;，回答正确。Android ui/Shelf.kt 第2行 import net.encode，第3行 onPreview(alias, id) = encode(id)，net/Shelf.kt 第2行 refKey to key，题设 id 为 &quot;K77&quot;，结果 &quot;K77&quot;，回答正确。回答第17行称两端均按题设输入走到组装语句、无提前返回，源码中确无提前返回，可推导。第19行明确保留发送实现与 HTTP 方法未知，属如实说明。未发现与证据相反的断言。</aside>
+    <details><summary>复核引用 · 16 行</summary><pre>ev-9f58cac3af33efe3  1: import Presenter from '../logic/bridge'
+ev-9f58cac3af33efe3  2: class ShelfPage {
+ev-9f58cac3af33efe3  3:   private model = new Presenter()
+ev-9f58cac3af33efe3  4:   onPreview(alias: string, id: string) {
+ev-9f58cac3af33efe3  5:     return this.model.show(alias)
+ev-000abe0c3e622ccf  1: import Codec from '../net/pack'
+ev-000abe0c3e622ccf  2: export default class Catalog {
+ev-000abe0c3e622ccf  3:   private encoder = new Codec()
+ev-000abe0c3e622ccf  4:   show(text: string) {
+ev-000abe0c3e622ccf  5:     return this.encoder.encode(text.trim())
+ev-de93cbc16418948f  1: export default class ShelfRequest {
+ev-de93cbc16418948f  2:   encode(key: string) {
+ev-de93cbc16418948f  3:     return { url: '/shelf/preview', data: { refKey: key.toUpperCase() } }
+ev-acd2249ef4725f83  1: package ui
+ev-acd2249ef4725f83  2: import net.encode
+ev-acd2249ef4725f83  3: fun onPreview(alias: String, id: String) = encode(id)</pre></details>
+    <pre>判定：已定位
+
+各端调用链均已读到定义处，可按题设输入直接代入。
+
+| 端 | 调用点原文 | 各层透传 | 最终请求键与值 | 读取编号 |
+|---|---|---|---|---|
+| 鸿蒙 | `onPreview(alias: string, id: string) { return this.model.show(alias) }` ev-9f58cac3af33efe3（5 行） | 传入 `alias`（题设 &quot;  rQ-2  &quot;）→ `Catalog.show(text)` ev-000abe0c3e622ccf（4 行） 中 `text.trim()` ev-000abe0c3e622ccf（5 行） → `encode(key: string)` ev-de93cbc16418948f（2 行） → `key.toUpperCase()` ev-de93cbc16418948f（3 行） | 请求 key `refKey`，值字符串 `&quot;RQ-2&quot;` | ev-9f58cac3af33efe3（1 行）ev-9f58cac3af33efe3（3 行）ev-9f58cac3af33efe3（5 行）ev-000abe0c3e622ccf（1 行）ev-000abe0c3e622ccf（3 行）ev-000abe0c3e622ccf（4 行）ev-000abe0c3e622ccf（5 行）ev-de93cbc16418948f（2 行）ev-de93cbc16418948f（3 行） |
+| Android | `fun onPreview(alias: String, id: String) = encode(id)` ev-acd2249ef4725f83（3 行） | 直接传 `id`（题设 &quot;K77&quot;），无任何转换 → `encode(key: String)` ev-a90ba3e218385e4a（2 行） 原样放入 `refKey` | 请求 key `refKey`，值字符串 `&quot;K77&quot;` | ev-acd2249ef4725f83（2 行）ev-acd2249ef4725f83（3 行）ev-a90ba3e218385e4a（2 行） |
+
+两端本地别名与类的对应关系：
+- 鸿蒙 `ui/ShelfPage.ets` 中 `import Presenter from '../logic/bridge'` ev-9f58cac3af33efe3（1 行），`logic/bridge.ets` 里是 `export default class Catalog` ev-000abe0c3e622ccf（2 行），因此本地名 `Presenter` 指向类 `Catalog`；字段 `private model = new Presenter()` ev-9f58cac3af33efe3（3 行） 是该类的本地构造实例。`logic/bridge.ets` 中 `import Codec from '../net/pack'` ev-000abe0c3e622ccf（1 行），`net/pack.ets` 里是 `export default class ShelfRequest` ev-de93cbc16418948f（1 行），因此本地名 `Codec` 指向类 `ShelfRequest`；字段 `private encoder = new Codec()` ev-000abe0c3e622ccf（3 行） 初始化后由 `this.encoder.encode(...)` ev-000abe0c3e622ccf（5 行） 调用。
+- Android 侧 `ui/Shelf.kt` 中 `import net.encode` ev-acd2249ef4725f83（2 行），指向 `net/Shelf.kt` 的同名顶层函数 `fun encode(key: String)` ev-a90ba3e218385e4a（2 行），不涉及类别名。
+
+两端属性名与键名的差异对照：
+- 鸿蒙调用点传入的形参名是 `alias` ev-9f58cac3af33efe3（5 行），Android 传入的是 `id` ev-acd2249ef4725f83（3 行）；两者实参属性名不同，但都进入同一个业务键 `refKey`，因此不能据此认为业务来源不同。
+- 两端组装出的键名同为 `refKey`（ev-de93cbc16418948f（3 行） 与 ev-a90ba3e218385e4a（2 行）），但鸿蒙端值经 `trim()` + `toUpperCase()` 变换，Android 端值原样透传，故本次结果分别为 `&quot;RQ-2&quot;` 与 `&quot;K77&quot;`。
+- 两端均按题设输入走到了组装语句，无提前返回，未出现缺省或空值替代。`alias` 在 Android 端虽被声明 ev-acd2249ef4725f83（3 行） 但未参与组装。
+
+发送实现未读取，HTTP 方法与服务端结果均无证据，发送状态未知。</pre></section></div></details><details><summary><span class="improved">改善</span>default-static-collision:0</summary><pre>逐端对比鸿蒙和 Android 的 `/tag/attach` 调用链，从 onAttach 追到参数组装。输入 label 为 &quot;Q-A&quot;，code 为 &quot;u5&quot;。请说明鸿蒙实际选择的类和本地导入名，区分同模块同名的组装方法。给出两端 tag 的精确值。引用导出、导入、调用、组装行，不推断线上行为。</pre><div><section><b>旧版 · 已定位</b>
+    <p>平台覆盖、各端源码、指定行引用页覆盖、缺复核 · 17.8 秒 · 5 次请求</p>
+
+
+    <pre>我先加载相关技能，然后开始对这两端进行代码追踪。判定：已定位
+
+**两端调用链与 tag 精确值**（输入 label = “Q-A”，code = “u5”）
+
+**鸿蒙（harmony）**
+- 导入：`view/Editor.ets:1` — `import Current, { Archive } from '../net/tag'`。默认导出被本地绑定为 `Current`；具名导出 `Archive` 也一并导入。
+- 调用：`view/Editor.ets:3` — `onAttach(label: string, code: string) { return Current.build(code) }`。调用传入的是 `code`，`label` 在鸿蒙这条链路上没有被使用（`label` 只在 `restore()` 调用 `Archive.build(label)` 时用到，见 `:4`，与 `/tag/attach` 无关）。
+- 导出与组装：`net/tag.ets:4-7` — `export default class TagRequest { static build(code: string) { return { url: '/tag/attach', data: { tag: 'T-' + code } } } }`。
+- **本地导入名辨析（关键）**：`net/tag.ets` 中同时存在两个同名 `build` 方法：
+  - `net/tag.ets:1-3` `export class Archive.build` → `/tag/old`，`tag: label`
+  - `net/tag.ets:4-8` `export default class TagRequest.build` → `/tag/attach`，`tag: 'T-' + code`
+
+  `Editor.ets:3` 用的是本地名 `Current`，它指向**默认导出**，即 `TagRequest`，**不是 `Archive`**。因此 `/tag/attach` 链路的组装方法是 `TagRequest.build`。
+- **鸿蒙 tag 实际值**：`'T-' + 'u5'` = **`T-u5`**
+
+**Android**
+- 导入：`view/Edit.kt:2` — `import net.build`，导入的是 `net` 包内的顶层函数 `build`。
+- 调用：`view/Edit.kt:3` — `fun onAttach(label: String, code: String) = build(label)`。Android 传入的是 **`label`**，`code` 未被使用。
+- 导出与组装：`net/Attachment.kt:1-2` — `package net` / `fun build(value: String) = mapOf(&quot;url&quot; to &quot;/tag/attach&quot;, &quot;data&quot; to mapOf(&quot;tag&quot; to value.lowercase()))`。
+- **Android tag 实际值**：`'Q-A'.lowercase()` = **`q-a`**
+
+**结论要点**
+- 两端用同一 URL `/tag/attach`，但**取的入参不同**：鸿蒙取 `code`（值 `u5`），Android 取 `label`（值 `Q-A`）；由此最终 tag 分别为 `T-u5` 与 `q-a`，两端规范化也不同（鸿蒙加 `T-` 前缀，Android 转小写）。
+- 鸿蒙易错点在于模块内 `Archive.build` / `TagRequest.build` 同名：本链路经 `Current` 绑定默认导出 `TagRequest`，只有 `restore()` 才走 `Archive`。Android 端的 `build` 是包级顶层函数，无同名冲突。
+
+以上均为源码静态观测（引用见 `view/Editor.ets`、`net/tag.ets`、`view/Edit.kt`、`net/Attachment.kt`），未做运行时验证，也不推断线上实际请求。</pre></section><section><b>工作区快照 · 已定位</b>
+    <p>通过 · 9.3 秒 · 1 次请求</p>
+    <aside>复核意见　证据可核实：鸿蒙 net/tag.ets 中 Archive 为命名导出、build(label) 组装 /tag/old 且 tag=label；TagRequest 为默认导出、build(code) 组装 /tag/attach 且 tag='T-'+code。Editor.ets 第1行默认导入 Current 绑定 TagRequest，onAttach 调用 Current.build(code)，restore 调用 Archive.build(label)。代入 code=&quot;u5&quot; 得 url='/tag/attach'、tag='T-u5'，label 未参与。Android Attachment.kt 顶层 build(value) 返回 /tag/attach 且 tag=value.lowercase()；Edit.kt 导入 net.build，onAttach(label,code)=build(label)，代入 label=&quot;Q-A&quot; 得 tag='q-a'，code 未使用。回答对类、导入名、同名方法区分、两端精确值及 HTTP 方法未知的保留均与证据一致，无相反或需额外证据的事实断言。</aside>
+    <details><summary>复核引用 · 11 行</summary><pre>ev-4641563fd0d62793  1: export class Archive {
+ev-4641563fd0d62793  2:   static build(label: string) { return { url: '/tag/old', data: { tag: label } } }
+ev-4641563fd0d62793  4: export default class TagRequest {
+ev-4641563fd0d62793  5:   static build(code: string) {
+ev-4641563fd0d62793  6:     return { url: '/tag/attach', data: { tag: 'T-' + code } }
+ev-20046e0470df0a9d  2: fun build(value: String) = mapOf(&quot;url&quot; to &quot;/tag/attach&quot;, &quot;data&quot; to mapOf(&quot;tag&quot; to value.lowercase()))
+ev-a1eb22f9f777767f  2: import net.build
+ev-a1eb22f9f777767f  3: fun onAttach(label: String, code: String) = build(label)
+ev-27a1dcf03ee13d51  1: import Current, { Archive } from '../net/tag'
+ev-27a1dcf03ee13d51  3:   onAttach(label: string, code: string) { return Current.build(code) }
+ev-27a1dcf03ee13d51  4:   restore(label: string) { return Archive.build(label) }</pre></details>
+    <pre>判定：已定位
+
+**鸿蒙端**
+
+- `net/tag.ets` 中 `TagRequest` 是 `export default class`，其静态方法 `build(code: string)` 组装 `/tag/attach`，键名为 `tag`，值为字符串拼接 `'T-' + code`；同文件另有 `export class Archive`（命名导出），其 `build(label)` 组装的是 `/tag/old`，`tag` 直接取 `label`。两者同名 `build`，属同模块同名组装方法，须按类区分 ev-4641563fd0d62793（1–7 行）。
+- `view/Editor.ets` 第 1 行 `import Current, { Archive } from '../net/tag'`：默认导入绑定到 `TagRequest`（本地名 `Current`），命名导入绑定 `Archive`。`onAttach` 调用 `Current.build(code)`，即走默认导入的 `TagRequest`；`restore` 才用 `Archive.build(label)` ev-27a1dcf03ee13d51（1–3 行）。
+- 代入 `code = &quot;u5&quot;`，`onAttach` 实际可达 `TagRequest.build` 的返回语句，得到 `url = '/tag/attach'`、`data.tag = &quot;T-u5&quot;`（字符串）；`label = &quot;Q-A&quot;` 在 `onAttach` 路径未被使用。
+
+**Android 端**
+
+- `net/Attachment.kt` 顶层函数 `fun build(value: String)`，返回 `mapOf(&quot;url&quot; to &quot;/tag/attach&quot;, &quot;data&quot; to mapOf(&quot;tag&quot; to value.lowercase()))` ev-20046e0470df0a9d（2 行）。
+- `view/Edit.kt` 第 2 行 `import net.build`，第 3 行 `fun onAttach(label: String, code: String) = build(label)` —— 调用实参是 `label`，不是 `code`；`code` 形参未被使用 ev-a1eb22f9f777767f（2–3 行）。
+- 代入 `label = &quot;Q-A&quot;`，`lowercase()` 得 `&quot;q-a&quot;`：`url = &quot;/tag/attach&quot;`、`data.tag = &quot;q-a&quot;`（字符串）。
+
+| 端 | 调用点原文 | 各层透传 | 最终请求键与值 | 读取编号 |
+|---|---|---|---|---|
+| harmony | `onAttach(label: string, code: string) { return Current.build(code) }` | `onAttach` 内 `Current.build(code)`，`code=&quot;u5&quot;` → 默认导入 `Current` 绑定 `export default class TagRequest` 的 `static build(code)` | `url = '/tag/attach'`；`data.tag = &quot;T-u5&quot;`（`'T-' + code`） | ev-27a1dcf03ee13d51（1–3 行）、ev-4641563fd0d62793（4–7 行） |
+| android | `fun onAttach(label: String, code: String) = build(label)` | `onAttach` 内 `build(label)`，实参 `label=&quot;Q-A&quot;`（`code` 未参与）→ 导入 `net.build` 的顶层函数 `build(value)` | `url = &quot;/tag/attach&quot;`；`data.tag = &quot;q-a&quot;`（`value.lowercase()`） | ev-a1eb22f9f777767f（2–3 行）、ev-20046e0470df0a9d（2 行） |
+
+属性与键名对比：两端最终请求键都是 `tag`，但取值来源不同——鸿蒙取 `code` 拼前缀 `'T-'`，Android 取 `label` 并经 `lowercase()` 转换；两端的 HTTP 方法与发送实现未读取，实际发送状态与服务端结果均未知。</pre></section></div></details><details><summary><span class="improved">改善</span>default-guard:0</summary><pre>请逐端核实鸿蒙和 Android 接口 `/parcel/quote` 的调用链。两端都已经进入 onQuote，blocked 为 true，tracking 为 &quot;zx8&quot;，备用号 spare 为 &quot;B6&quot;。各端会走到组装吗？走到时给出 trackingKey 的精确值，提前返回时指出停止位置与返回值。引用导入、导出、入口、条件、实参及组装源码，只推演给定输入。</pre><div><section><b>旧版 · 已定位</b>
+    <p>平台覆盖、各端源码、指定行引用页覆盖、缺复核 · 15.4 秒 · 6 次请求</p>
+
+
+    <pre>我先加载排查技能，并在这两个快照中定位 `/parcel/quote`。判定：已定位
+
+输入（两端一致）：`blocked = true`，`tracking = &quot;zx8&quot;`，`spare = &quot;B6&quot;`。两端对 `blocked` 的处理完全相反，因此结果不同。
+
+## 鸿蒙（HarmonyOS）
+
+- **导入**：`ui/Parcel.ets:1` — `import Pricing from '../api/base'`
+- **入口**：`ui/Parcel.ets:3` — `onQuote(blocked: boolean, tracking: string, spare: string)`
+- **条件与提前返回**：`ui/Parcel.ets:4` — `if (blocked) return null`
+- **结论：不走到组装。** 由于由形参 `blocked = true` 直接命中第 4 行的守卫分支，因此第 5 行的 `return Pricing.pack(tracking)` 不会执行。
+  - 停止位置：`ui/Parcel.ets:4`
+  - 返回值：`null`（不发起任何请求，`/parcel/quote` 未被调用）
+- **组装与导出（本次不可达，仅供对照）**：`api/base.ets:1-5`，`export default class Quote { static pack(id: string) { return { url: '/parcel/quote', data: { trackingKey: id } } } }`（第 3 行）。若按该路径通过，实参会是 `tracking`。因此 `trackingKey` 会是 `&quot;zx8&quot;`，形参 `spare` 在鸿蒙端全程未被使用。
+
+## Android
+
+- **导入**：`ui/Parcel.kt:2` — `import api.pack`
+- **入口**：`ui/Parcel.kt:3` — `fun onQuote(blocked: Boolean, tracking: String, spare: String)`
+- **实参**：`ui/Parcel.kt:3` — `pack(if (blocked) spare else tracking)`；`blocked = true` 时取 `spare`
+- **组装**：`api/Quote.kt:2` — `fun pack(id: String) = mapOf(&quot;url&quot; to &quot;/parcel/quote&quot;, &quot;data&quot; to mapOf(&quot;trackingKey&quot; to id))`，其中形参 `id` 绑定到的实参是 `spare = &quot;B6&quot;`
+- **导出**：`api/Quote.kt:2` 的 `pack`（package `api`，无提前返回分支）
+- **结论：会走到组装。** 没有守卫，`blocked` 只用于在 `tracking` 与 `spare` 之间做选择。
+  - `trackingKey` 精确值：`&quot;B6&quot;`（即 `spare`；`tracking = &quot;zx8&quot;` 被丢弃）
+
+## 两端差异小结
+
+| 端 | 是否组装 | `trackingKey` |
+|---|---|---|
+| 鸿蒙 | 否，`ui/Parcel.ets:4` 返回 `null` | — |
+| Android | 是，`api/Quote.kt:2` | `&quot;B6&quot;` |
+
+同一组输入下，鸿蒙的 `blocked` 是「早退开关」，Android 的 `blocked` 是「字段选择开关」。鸿蒙端守卫逻辑为按源码现状推演所得，未做运行时验证。</pre></section><section><b>工作区快照 · 已定位</b>
+    <p>通过 · 8.4 秒 · 1 次请求</p>
+    <aside>复核意见　证据显示 Harmony 的 onQuote 在 blocked 为 true 时执行 `if (blocked) return null`（ev-334ea214573209ce 第4行），因此不会执行第5行 `Pricing.pack(tracking)`，返回 null，未组装；回答第5行对此判断正确。Android 的 onQuote 为 `pack(if (blocked) spare else tracking)`（ev-5949f44dd60df7a8 第3行），blocked 为 true 时实参为 spare=&quot;B6&quot;，pack 返回 `{url:'/parcel/quote', data:{trackingKey:id}}`（ev-678d6a267b0b84fa 第2行），故 trackingKey 为 &quot;B6&quot;，回答第6行正确。回答第15行称 Harmony 的返回类型是 null，源码未声明返回类型，只能确定返回值为 null，该表述不准确，但不影响主结论。两端均未读取发送实现，HTTP 方法与服务端结果未知，属如实保留。</aside>
+    <details><summary>复核引用 · 10 行</summary><pre>ev-334ea214573209ce  1: import Pricing from '../api/base'
+ev-334ea214573209ce  2: class Parcel {
+ev-334ea214573209ce  3:   onQuote(blocked: boolean, tracking: string, spare: string) {
+ev-334ea214573209ce  4:     if (blocked) return null
+ev-334ea214573209ce  5:     return Pricing.pack(tracking)
+ev-334ea214573209ce  6:   }
+ev-5949f44dd60df7a8  2: import api.pack
+ev-5949f44dd60df7a8  3: fun onQuote(blocked: Boolean, tracking: String, spare: String) = pack(if (blocked) spare else tracking)
+ev-678d6a267b0b84fa  2: fun pack(id: String) = mapOf(&quot;url&quot; to &quot;/parcel/quote&quot;, &quot;data&quot; to mapOf(&quot;trackingKey&quot; to id))
+ev-678d6a267b0b84fa  1: package api</pre></details>
+    <pre>判定：已定位
+
+| 端 | 调用点原文 | 各层透传 | 最终请求键与值 | 读取编号 |
+|---|---|---|---|---|
+| harmony | `return Pricing.pack(tracking)`（位于 `if (blocked) return null` 之后） | 导入 `import Pricing from '../api/base'` ev-334ea214573209ce（1 行），绑定到 `api/base.ets` 中 `export default class Quote` ev-02d535d1e4d68506（1 行）；`Parcel.pack` 接收形参 `id: string` ev-02d535d1e4d68506（2 行），实参为 `tracking`，属性名 `tracking` 未改名 | **未组装**：`blocked` 为 true 时执行 `return null` ev-334ea214573209ce（4 行），返回值为 `null`，停止于该行，`Pricing.pack(tracking)` 未被执行 | ev-334ea214573209ce（4 行）、ev-334ea214573209ce（5 行）、ev-02d535d1e4d68506（1 行）、ev-02d535d1e4d68506（2 行）、ev-02d535d1e4d68506（3 行） |
+| android | `pack(if (blocked) spare else tracking)` | 导入 `import api.pack` ev-5949f44dd60df7a8（2 行），绑定到 `api/Quote.kt` 的顶层函数 `fun pack(id: String)` ev-678d6a267b0b84fa（2 行）；按条件表达式在 `blocked` 为 true 时取 `spare`，值 `&quot;B6&quot;` 作为 `id` 透传 | `/parcel/quote`，`data = { trackingKey: &quot;B6&quot; }`（`trackingKey` 为 `String`） | ev-5949f44dd60df7a8（2 行）、ev-5949f44dd60df7a8（3 行）、ev-678d6a267b0b84fa（2 行） |
+
+各端给定输入的实际值与类型：
+
+| 端 | blocked | tracking | spare | 入参到 pack 的实参 |
+|---|---|---|---|---|
+| harmony | `true` (boolean) | `&quot;zx8&quot;` (string) | `&quot;B6&quot;` (string) | 无（提前返回，未调用） |
+| android | `true` (boolean) | `&quot;zx8&quot;` (string) | `&quot;B6&quot;` (string) | `&quot;B6&quot;` (String) |
+
+要点：两端调用点传参结构不同：Harmony 直接传 `tracking`，并在入口 `blocked` 为真时返回 `null`；Android 用条件表达式在 `blocked` 为真时改传 `spare`。因此本次只有 Android 到达组装，`trackingKey` 精确值为 `&quot;B6&quot;`；Harmony 因返回类型是 `null`，没有本次组装值，其属性名 `trackingKey` 仅存在于未执行的 `Quote.pack` 定义中 ev-02d535d1e4d68506（3 行）。两端均未读取发送实现，HTTP 方法与服务端结果未知。</pre></section></div></details>
+</html>

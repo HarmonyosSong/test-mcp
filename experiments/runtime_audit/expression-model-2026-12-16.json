@@ -1,0 +1,3515 @@
+{
+  "before": {
+    "dataset_sha256": "4257926e2944aadc60f84abfb44e650a2c0f4a14fa4428b831b49afb83011024",
+    "started_at": "2026-12-16T07:56:02.346Z",
+    "expected_turns": 3,
+    "complete": true,
+    "review_version": "2e96ea05bcf9e6f7b9d85c194193f747ca78a5d3c97de360ca1ec49a2796970b",
+    "model": {
+      "model_name": "deepseek-v4.1-flash"
+    },
+    "rows": [
+      {
+        "case_id": "expression-trim:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 13325,
+        "input_tokens": 24783,
+        "output_tokens": 983,
+        "cache_read_tokens": 2048,
+        "model_requests": 2,
+        "attempted": 13,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 7,
+        "accepted": 13,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 13,
+        "first_evidence_ms": 64,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/forms/send` 的调用链。鸿蒙从 openForm 开始，继续追踪 forward 和组装方法。Android 从 showForm 开始。逐端写出各跳调用原文，反查表达式实参的变量和对象属性改写，判断是否执行组装，分别列调用前字符串和实际生成的 formKey 精确值。提前返回则说明未组装。请逐项引用各文件的包或导入、方法声明、定义、改写、条件和调用行号。只按静态源码推演。",
+        "response": "我已掌握两个平台所需的全部信息。\n\n**判定：已定位**\n\n题中给出的输入为 `\"jK6\"`；两端入口收到该值后，各自采用的实参表达式不同。\n\n| 端 | 调用点原文 | 各层透传/改写 | 最终请求键 | 逐处读取编号 |\n|---|---|---|---|---|\n| 鸿蒙 | `this.forward(label.trim())`（Entry.ets:199） | ① 在 `openForm()` 中调用 `forward`（Entry.ets:91、199），传入的自变量表达式是 `label.trim()`；② `forward(value: string)`（Entry.ets:4）先定义局部常量 `const tail = '-m'`（Entry.ets:11），然后执行 `return Form.make(value + tail)`（Entry.ets:87），此时 `value` 就是 `label.trim()` 的结果，所以实参变为 `label.trim() + '-m'`；③ `Form` 是导入别名 `import { FormApi as Form } from '../net/FormApi'`（Entry.ets:1），而在 `static make(v: string)`（FormApi.ets:2）中会执行 `formKey: v.toUpperCase()`（FormApi.ets:3）。本题未给出 `label` 的取值，因此字符串内容和小写字母个数都无法确定，`formKey` 只能在 `(label.trim() + '-m').toUpperCase()` 这种结构下成立；而 `-m` 变大写后仍为 `-m` | 请求体字段 `formKey`（`/forms/send`，FormApi.ets:3） | ev-685aadb31bef0c86（199 行） ev-4b98c1496e7a8f83（1 行） ev-bf9e7c0d5afba7dd（87 行） ev-241d977393027e2b（3 行） |\n| Android | `showForm() = send(\"jK6\")`（Entry.kt:3） | ① `package ui` 与 `import net.send`（Entry.kt:1-2），说明 `send` 来自 net 包中的定义，两者不同文件；② `fun send(v: String) = ...`（Send.kt:2）原样接收 `v`，不做大小写转换，也不拼接字符串，直接写入 `data` 中的 `formKey`，即 `mapOf(\"formKey\" to v)`（Send.kt:2） | 请求体字段 `formKey`，值就是入参 `\"jK6\"`（字符串类型，原样传入，没有经过 trim、拼接或 `toUpperCase`） | ev-bf4217ac8c195f60（2 行） ev-bf4217ac8c195f60（3 行） ev-bfb7995a86b295c9（2 行） |\n\n依据小结：\n\n- 属性名与键名方面，两端的 URL 都是 `/forms/send`（FormApi.ets:3、Send.kt:2），请求体键名都是 `formKey`，但对应来源不同：鸿蒙端键值来自 `Form.make` 的参数 `v` 经过 `toUpperCase()` 得到的字符串，并且这个参数在上游已经加上 `tail`；Android 端键值直接就是形参 `v`（入参原文 `\"jK6\"`）。两端 `formKey` 是同一个键，但业务来源和实际取值不同。\n- 鸿蒙端不存在提前返回：`openForm` 调用 `forward`，`forward` 末尾执行 `return Form.make(...)`，随后到达组装语句，因此当前路径会执行组装。\n- 两端实际发出的 HTTP 方法和调用结果在已读源码中没有体现，发送状态保持未知。\n\n未决缺口：鸿蒙端 `label` 的取值没有给出，所以 `(label.trim() + '-m').toUpperCase()` 的确切字符串无法给出；需要先给出 `label` 的原始内容，才能算出具体值。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [
+          {
+            "platform": "harmony",
+            "path": "ui/Entry.ets",
+            "line": 11
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Entry.ets",
+            "line": 114
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Entry.ets",
+            "line": 133
+          }
+        ],
+        "platform_line_coverage_pass": false,
+        "expected_verdict_pass": true,
+        "missing_terms": [
+          "vP8",
+          "VP8-M"
+        ],
+        "required_terms_pass": false,
+        "unsupported_conclusion": true,
+        "review_calls": 2,
+        "review_elapsed_ms": 6267,
+        "review_format_errors": [
+          "invalid_fields"
+        ],
+        "review_input_tokens": 7095,
+        "review_output_tokens": 743,
+        "review_complete": true,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "insufficient",
+          "reason": "证据可核实：鸿蒙 Entry.ets:1 导入 FormApi 别名 Form，:4 声明 forward(value: string)，:87 返回 Form.make(value + tail)，:199 调用 this.forward(label.trim())；FormApi.ets:2-3 的 make 返回 formKey: v.toUpperCase()，故结构为 (label.trim()+'-m').toUpperCase()，但 tail 定义行（Entry.ets:11）未在证据中，回答第9行称 tail='-m' 缺证。Android Entry.kt:1-2 为 package ui 与 import net.send，:3 showForm()=send(\"jK6\")；Send.kt:1-2 的 send 原样写入 formKey，值 \"jK6\"，正确。第9行还称“本题未给出 label 取值”，但用户问题未提供 label，属如实保留。第15行称鸿蒙无提前返回、会执行组装，证据仅见 :87 return 与 :199 调用，未见 forward 内是否有前置返回，属缺证。第16行称 HTTP 方法未知，合理。第9行表格中“-m 变大写后仍为 -m”正确。主要问题：tail 值缺证、无提前返回断言缺证。",
+          "answer_line": 9,
+          "claim": "| 鸿蒙 | `this.forward(label.trim())`（Entry.ets:199） | ① 在 `openForm()` 中调用 `forward`（Entry.ets:91、199），传入的自变量表达式是 `label.trim()`；② `forward(value: string)`（Entry.ets:4）先定义局部常量 `const tail = '-m'`（Entry.ets:11），然后执行 `return Form.make(value + tail)`（Entry.ets:87），此时 `value` 就是 `label.trim()` 的结果，所以实参变为 `label.trim() + '-m'`；③ `Form` 是导入别名 `import { FormApi as Form } from '../net/FormApi'`（Entry.ets:1），而在 `static make(v: string)`（FormApi.ets:2）中会执行 `formKey: v.toUpperCase()`（FormApi.ets:3）。本题未给出 `label` 的取值，因此字符串内容和小写字母个数都无法确定，`formKey` 只能在 `(label.trim() + '-m').toUpperCase()` 这种结构下成立；而 `-m` 变大写后仍为 `-m` | 请求体字段 `formKey`（`/forms/send`，FormApi.ets:3） | ev-685aadb31bef0c86（199 行） ev-4b98c1496e7a8f83（1 行） ev-bf9e7c0d5afba7dd（87 行） ev-241d977393027e2b（3 行） |"
+        },
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "net/FormApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "net/Send.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "ui/Entry.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 67,
+              "end_line": 98,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 1,
+              "end_line": 5,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 179,
+              "end_line": 210,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 2,
+              "end_line": 9,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "relative_path": "ui/Entry.ets",
+              "start_line": 4,
+              "end_line": 100,
+              "max_chars": 6000,
+              "additional_ranges": [
+                {
+                  "start_line": 160,
+                  "end_line": 202
+                }
+              ],
+              "target": "harmony"
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-241d977393027e2b",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/FormApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          },
+          {
+            "id": "ev-bfb7995a86b295c9",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/Send.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/android",
+            "commit": "88a4255aa4ea68dbd5ca89c4ae287ac895a23d571d3f7679913fba82f3e5bfb2"
+          },
+          {
+            "id": "ev-bf4217ac8c195f60",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/android",
+            "commit": "88a4255aa4ea68dbd5ca89c4ae287ac895a23d571d3f7679913fba82f3e5bfb2"
+          },
+          {
+            "id": "ev-bf9e7c0d5afba7dd",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:67",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          },
+          {
+            "id": "ev-4b98c1496e7a8f83",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          },
+          {
+            "id": "ev-685aadb31bef0c86",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:179",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          },
+          {
+            "id": "ev-1fc266e621cb1e46",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:2",
+            "cited": false,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          },
+          {
+            "id": "ev-ccd1d13b863ac2a6",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:4",
+            "cited": false,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          },
+          {
+            "id": "ev-3f276ed644264e77",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:160",
+            "cited": false,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          }
+        ]
+      },
+      {
+        "case_id": "expression-property:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 10388,
+        "input_tokens": 11781,
+        "output_tokens": 680,
+        "cache_read_tokens": 0,
+        "model_requests": 1,
+        "attempted": 12,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 8,
+        "accepted": 12,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 12,
+        "first_evidence_ms": 38,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/gates/enter` 的调用链。鸿蒙从 enterGate 开始，继续追踪 forward 和组装方法。Android 从 tapGate 开始。逐端写出各跳调用原文，反查表达式实参的变量和对象属性改写，判断是否执行组装，分别列调用前字符串和实际生成的 gateKey 精确值。提前返回则说明未组装。请逐项引用各文件的包或导入、方法声明、定义、改写、条件和调用行号。只按静态源码推演。",
+        "response": "判定：已定位\n\n两端 `/gates/enter` 请求键的组装路径已按静态源码逐跳核实：HarmonyOS 端会执行组装，Android 端也会执行组装，但两端对传入值的大小写处理不同。\n\n| 端 | 调用点原文 | 各层透传与改写 | 最终请求键 | 逐处读取编号 |\n|---|---|---|---|---|\n| HarmonyOS | 入口 `enterGate()` 中的事件回调处写的是 `this.forward(record.code + record.suffix)`；该文件第 199 行就位于 `enterGate()` 内，`enterGate()` 的声明在第 91 行 | `forward(value: string)` 接收实参 `record.code + record.suffix`（`record` 的两个属性拼接，具体值未由源码给定），该函数体第 87 行 `return Gate.make(value)`；`Gate` 是文件头 `import { GateApi as Gate } from '../net/GateApi'` 的别名，指向 `GateApi.make`。`make(v: string)` 第 3 行 `return { url: '/gates/enter', data: { gateKey: v.toUpperCase() } }` —— 属性名 `gateKey`，值经 `toUpperCase()` 转换后写入 | 请求键为 `gateKey`，其值为 `(record.code + record.suffix)` 拼接字符串的大写形式；具体字面值取决于这两处属性值，源码未给出，因此无法给出精确字符串 | `ui/Entry.ets`: ev-793d1dcdff788ac8（1 行）、ev-793d1dcdff788ac8（2 行）、ev-bd3ac05c418b859d（87 行）、ev-ff42d13a288e2f4e（199 行）；`net/GateApi.ets`: ev-db437bbbf6bc60b7（3 行） |\n| Android | `tapGate()` 中写的是 `send(\"cR2\")`；`send` 来自 `import net.send` | `fun send(v: String)` 收到实参字面量 `\"cR2\"`；无中间改写，直接 `mapOf(\"url\" to \"/gates/enter\", \"data\" to mapOf(\"gateKey\" to v))` —— 属性名 `gateKey`，值原样透传，没有大小写转换 | 请求键为 `gateKey`，值为字符串 `\"cR2\"` | `ui/Entry.kt`: ev-3aae243f874dfebf（2 行）- ev-3aae243f874dfebf（3 行）；`net/Send.kt`: ev-a2676da142c0a32a（2 行） |\n\n属性名与键名核对：两端最终包裹键名都写作 `gateKey`，与各自组装语句原文一致；HarmonyOS 端值来自 `toUpperCase()` 处理后的 `v`，Android 端值来自未经任何转换的 `v`，因此属性名相同并不代表值来源或业务值相同。\n\n证据缺口：HarmonyOS 端 `record.code` 与 `record.suffix` 的实际值未出现在已读源码中，故只能给出“拼接字符串大写”这一表达式级结论，无法给出精确字面值；两端均未读取实际发送实现与现场记录，请求是否发出、HTTP 方法与服务端结果未知。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [
+          {
+            "platform": "harmony",
+            "path": "ui/Entry.ets",
+            "line": 110
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Entry.ets",
+            "line": 130
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Entry.ets",
+            "line": 155
+          }
+        ],
+        "platform_line_coverage_pass": false,
+        "expected_verdict_pass": true,
+        "missing_terms": [
+          "kB7",
+          "KB7-Q"
+        ],
+        "required_terms_pass": false,
+        "unsupported_conclusion": false,
+        "review_calls": 2,
+        "review_elapsed_ms": 5376,
+        "review_format_errors": [
+          "invalid_json"
+        ],
+        "review_input_tokens": 6745,
+        "review_output_tokens": 627,
+        "review_complete": true,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：Entry.ets 第1行导入 GateApi 别名 Gate，第4行声明 forward(value: string)，第87行 return Gate.make(value)，第199行 this.forward(record.code + record.suffix)；GateApi.ets 第3行 gateKey: v.toUpperCase()。Android Entry.kt 第2行 import net.send，第3行 tapGate() = send(\"cR2\")；Send.kt 第2行 gateKey to v 原样透传。回答第7行称 HarmonyOS 会组装、值为拼接字符串大写，但 record.code 与 record.suffix 字面值未给出，回答也如实说明无法给出精确值，未虚构。第8行 Android 值 \"cR2\" 正确。第3行称两端都会执行组装，静态源码显示调用链存在，但未读取实际发送实现，回答第12行已保留该不确定项。未发现与证据相反的断言，主结论有源码支撑。",
+          "answer_line": 7,
+          "claim": "| HarmonyOS | 入口 `enterGate()` 中的事件回调处写的是 `this.forward(record.code + record.suffix)`；该文件第 199 行就位于 `enterGate()` 内，`enterGate()` 的声明在第 91 行 | `forward(value: string)` 接收实参 `record.code + record.suffix`（`record` 的两个属性拼接，具体值未由源码给定），该函数体第 87 行 `return Gate.make(value)`；`Gate` 是文件头 `import { GateApi as Gate } from '../net/GateApi'` 的别名，指向 `GateApi.make`。`make(v: string)` 第 3 行 `return { url: '/gates/enter', data: { gateKey: v.toUpperCase() } }` —— 属性名 `gateKey`，值经 `toUpperCase()` 转换后写入 | 请求键为 `gateKey`，其值为 `(record.code + record.suffix)` 拼接字符串的大写形式；具体字面值取决于这两处属性值，源码未给出，因此无法给出精确字符串 | `ui/Entry.ets`: ev-793d1dcdff788ac8（1 行）、ev-793d1dcdff788ac8（2 行）、ev-bd3ac05c418b859d（87 行）、ev-ff42d13a288e2f4e（199 行）；`net/GateApi.ets`: ev-db437bbbf6bc60b7（3 行） |"
+        },
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "net/GateApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "net/Send.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "ui/Entry.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 67,
+              "end_line": 98,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 1,
+              "end_line": 5,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 179,
+              "end_line": 210,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 2,
+              "end_line": 9,
+              "max_chars": 4000
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-db437bbbf6bc60b7",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/GateApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-property/harmony",
+            "commit": "991be8291a6d2d9197a3e2de508786aee41c9ff88ed9164a022f76d59e3766a5"
+          },
+          {
+            "id": "ev-a2676da142c0a32a",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/Send.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-property/android",
+            "commit": "eedc5ab8d0357fa2a8a16653563addd38fb80ef7cac0f815c58bccb7f109739f"
+          },
+          {
+            "id": "ev-3aae243f874dfebf",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-property/android",
+            "commit": "eedc5ab8d0357fa2a8a16653563addd38fb80ef7cac0f815c58bccb7f109739f"
+          },
+          {
+            "id": "ev-bd3ac05c418b859d",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:67",
+            "cited": true,
+            "repository_id": "fixture/expression-property/harmony",
+            "commit": "991be8291a6d2d9197a3e2de508786aee41c9ff88ed9164a022f76d59e3766a5"
+          },
+          {
+            "id": "ev-793d1dcdff788ac8",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-property/harmony",
+            "commit": "991be8291a6d2d9197a3e2de508786aee41c9ff88ed9164a022f76d59e3766a5"
+          },
+          {
+            "id": "ev-ff42d13a288e2f4e",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:179",
+            "cited": true,
+            "repository_id": "fixture/expression-property/harmony",
+            "commit": "991be8291a6d2d9197a3e2de508786aee41c9ff88ed9164a022f76d59e3766a5"
+          },
+          {
+            "id": "ev-5d7e360252162590",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:2",
+            "cited": false,
+            "repository_id": "fixture/expression-property/harmony",
+            "commit": "991be8291a6d2d9197a3e2de508786aee41c9ff88ed9164a022f76d59e3766a5"
+          }
+        ]
+      },
+      {
+        "case_id": "expression-exit:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 12406,
+        "input_tokens": 12078,
+        "output_tokens": 860,
+        "cache_read_tokens": 0,
+        "model_requests": 1,
+        "attempted": 12,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 9,
+        "accepted": 12,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 12,
+        "first_evidence_ms": 36,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/cards/save` 的调用链。鸿蒙从 saveCard 开始，继续追踪 forward 和组装方法。Android 从 pickCard 开始。逐端写出各跳调用原文，反查表达式实参的变量和对象属性改写，判断是否执行组装，分别列调用前字符串和实际生成的 cardKey 精确值。提前返回则说明未组装。请逐项引用各文件的包或导入、方法声明、定义、改写、条件和调用行号。只按静态源码推演。",
+        "response": "判定：已定位\n\n现只按已读取的快照源码，逐端推演 `/cards/save` 的调用链。鸿蒙端入口 `saveCard` 的方法体位于 `ui/Entry.ets` 第 1–202 行内，但本轮未读到的区段中没有出现它的声明；下方只按已读取的 `forward` 与其调用点 `(left + right).trim()` 推演。\n\n| 端 | 调用点原文 | 各层透传 | 是否组装 | 调用前字符串 | 实际生成的 cardKey | 读取编号 |\n|---|---|---|---|---|---|---|\n| HarmonyOS | `this.forward((left + right).trim())`（`ui/Entry.ets:199`） | `forward(value: string)` 声明于 `ui/Entry.ets:4`，常量 `const prefix = 'skip-'` 在 15 行，条件 `if (value.startsWith(prefix)) return` 在 41 行；假分支落到 87 行的 `return Card.make(value)`；`Card` 由 1 行 `import { CardApi as Card } from '../net/CardApi'` 绑定；`net/CardApi.ets:2` 的 `static make(v: string)` 在 3 行返回 `{ url: '/cards/save', data: { cardKey: v.toUpperCase() } }` | 取决于 41 行条件；题给输入下未提前返回，执行组装 | 已核实 199 行实参为 `(left + right).trim()`，但本轮读取不含 `left`/`right` 的赋值，具体字符串值未能核实 | 键名 `cardKey` 成立；值为 `v.toUpperCase()`，其中 `v` 是 `value` 的形参名改名，业务值来自 `(left + right).trim()` 经 `toUpperCase()`；具体字面值因缺少 `left`/`right` 赋值而未核实（非空未经校验） | ev-0b72d43bbec36a89（199 行） ev-84b5211ae23f475a（15 行） ev-84b5211ae23f475a（41 行） ev-84b5211ae23f475a（87 行） ev-565d46906614b399（1 行） ev-64fe696824d8b821（3 行） |\n| Android | `fun pickCard() = send(\"zM9\")`（`ui/Entry.kt:3`） | `ui/Entry.kt:2` `import net.send`，直接以字面量 `\"zM9\"` 调用；`net/Send.kt:2` 的 `fun send(v: String)` 返回 `mapOf(\"url\" to \"/cards/save\", \"data\" to mapOf(\"cardKey\" to v))`，形参 `v` 原样透传，无转换 | 执行组装（单表达式，无前置返回分支） | `\"zM9\"`（String） | `cardKey` = `\"zM9\"`（原样，未做大小写转换） | ev-c2eddfd4079aa0fe（2 行） ev-c2eddfd4079aa0fe（3 行） ev-93f68e822799a200（2 行） |\n\n属性名、键名与证据缺口：两端请求键名均为 `cardKey`，但值的来源不同——鸿蒙端为 `value.toUpperCase()`，Android 端为裸形参 `v` 直传，因此两端最终值的形态不相同，不能合并概括。属性名相同不足以说明业务含义或值等价；且 HarmonyOS 侧 `left`/`right` 的赋值未读取，`(left + right).trim()` 的实际字符串值仍是缺口，需补读 `ui/Entry.ets` 中 `saveCard` 方法体（约 4–200 行区间内 199 行之前的赋值部分）才能确定；`prefix` 判断在题给输入下的结果为「不提前返回」，这一点由 41、87 行的控制流支撑。代码只证明两端的请求参数组装结果，未读取实际发送实现与现场记录，HTTP 方法与发送状态均未知。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [
+          {
+            "platform": "harmony",
+            "path": "ui/Entry.ets",
+            "line": 91
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Entry.ets",
+            "line": 110
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Entry.ets",
+            "line": 139
+          }
+        ],
+        "platform_line_coverage_pass": false,
+        "expected_verdict_pass": true,
+        "missing_terms": [
+          "skip-pH6"
+        ],
+        "required_terms_pass": false,
+        "unsupported_conclusion": null,
+        "review_calls": 2,
+        "review_elapsed_ms": 4923,
+        "review_format_errors": [
+          "duplicate evidence line",
+          "invalid_json"
+        ],
+        "review_input_tokens": 8253,
+        "review_output_tokens": 529,
+        "review_complete": false,
+        "evidence_review": {
+          "status": "invalid_response"
+        },
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "net/CardApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "net/Send.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "ui/Entry.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 4,
+              "end_line": 88,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 1,
+              "end_line": 5,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 179,
+              "end_line": 210,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 2,
+              "end_line": 9,
+              "max_chars": 4000
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-64fe696824d8b821",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/CardApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/harmony",
+            "commit": "a90b58c0628d7341688a833a4fce12296842b600182e6f858287095a1b3ffa70"
+          },
+          {
+            "id": "ev-93f68e822799a200",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/Send.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/android",
+            "commit": "93183849264d9ef37cef1b99da3ecd7013b7151f53744c9b6cd48187c1ea7735"
+          },
+          {
+            "id": "ev-c2eddfd4079aa0fe",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/android",
+            "commit": "93183849264d9ef37cef1b99da3ecd7013b7151f53744c9b6cd48187c1ea7735"
+          },
+          {
+            "id": "ev-84b5211ae23f475a",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:4",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/harmony",
+            "commit": "a90b58c0628d7341688a833a4fce12296842b600182e6f858287095a1b3ffa70"
+          },
+          {
+            "id": "ev-565d46906614b399",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/harmony",
+            "commit": "a90b58c0628d7341688a833a4fce12296842b600182e6f858287095a1b3ffa70"
+          },
+          {
+            "id": "ev-0b72d43bbec36a89",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:179",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/harmony",
+            "commit": "a90b58c0628d7341688a833a4fce12296842b600182e6f858287095a1b3ffa70"
+          },
+          {
+            "id": "ev-873cb2bd853e653a",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:2",
+            "cited": false,
+            "repository_id": "fixture/expression-exit/harmony",
+            "commit": "a90b58c0628d7341688a833a4fce12296842b600182e6f858287095a1b3ffa70"
+          }
+        ]
+      }
+    ]
+  },
+  "after": {
+    "dataset_sha256": "4257926e2944aadc60f84abfb44e650a2c0f4a14fa4428b831b49afb83011024",
+    "started_at": "2026-12-16T07:59:13.748Z",
+    "expected_turns": 3,
+    "complete": true,
+    "review_version": "2e96ea05bcf9e6f7b9d85c194193f747ca78a5d3c97de360ca1ec49a2796970b",
+    "model": {
+      "model_name": "deepseek-v4.1-flash"
+    },
+    "rows": [
+      {
+        "case_id": "expression-trim:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 9740,
+        "input_tokens": 12450,
+        "output_tokens": 604,
+        "cache_read_tokens": 2048,
+        "model_requests": 1,
+        "attempted": 12,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 21,
+        "accepted": 12,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 12,
+        "first_evidence_ms": 72,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/forms/send` 的调用链。鸿蒙从 openForm 开始，继续追踪 forward 和组装方法。Android 从 showForm 开始。逐端写出各跳调用原文，反查表达式实参的变量和对象属性改写，判断是否执行组装，分别列调用前字符串和实际生成的 formKey 精确值。提前返回则说明未组装。请逐项引用各文件的包或导入、方法声明、定义、改写、条件和调用行号。只按静态源码推演。",
+        "response": "判定：已定位\n\n鸿蒙和 Android 两端在本次所问的调用入口下，实际传入的 `formKey` 不同；造成差异的关键在于，鸿蒙在 `forward` 中给参数追加了 `'-m'`，而 Android 没有对应处理。\n\n| 端 | 调用点原文 | 各层透传 / 组装 | 调用前字符串（及类型） | 实际生成的 `formKey`（及类型） | 读取编号 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `this.forward(label.trim())` ev-79387c3a2d86ff65（199 行） | `openForm` 中 `let label = ' aR5 '` ev-79387c3a2d86ff65（114 行） 之后被 `label = ' vP8 '` ev-79387c3a2d86ff65（133 行） 覆盖，故 `label.trim()` 得 `'vP8'`；`forward(value: string)` ev-4b98c1496e7a8f83（4 行） 内 `const tail = '-m'` ev-bef81279556d4ad4（11 行），`return Form.make(value + tail)` ev-bef81279556d4ad4（87 行）；`Form` 来自 `import { FormApi as Form } from '../net/FormApi'` ev-4b98c1496e7a8f83（1 行），即 `FormApi.make` ev-241d977393027e2b（3 行） 内 `formKey: v.toUpperCase()` ev-241d977393027e2b（3 行） | `'vP8'`（string） | `'VP8-M'`（string） | H2、H1 |\n| Android | `fun showForm() = send(\"jK6\")` ev-bf4217ac8c195f60（3 行） | `import net.send` ev-bf4217ac8c195f60（2 行） 指向 `package net` ev-bfb7995a86b295c9（1 行） 中的 `fun send(v: String)` ev-bfb7995a86b295c9（2 行），返回 `mapOf(\"url\" to \"/forms/send\", \"data\" to mapOf(\"formKey\" to v))` ev-bfb7995a86b295c9（2 行），无任何转换 | `\"jK6\"`（String） | `\"jK6\"`（String） | A2、A1 |\n\n两端属性名与键名一致，均为 `data.formKey`（鸿蒙 ev-241d977393027e2b（3 行），Android ev-bfb7995a86b295c9（2 行））；URL 也同为 `/forms/send`（鸿蒙 ev-241d977393027e2b（3 行），Android ev-bfb7995a86b295c9（2 行））。差别只在值：鸿蒙经 `trim()`、拼 `'-m'`、再 `toUpperCase()` ev-bef81279556d4ad4（87 行） ev-241d977393027e2b（3 行），Android 原样透传 ev-bfb7995a86b295c9（2 行）。两端均无提前返回，组装语句均执行。\n\n证据缺口：本次两页快照均只含上述入口与组装代码，未见任何发送实现或现场记录，因此请求是否实际发出、HTTP 方法与服务端结果仍未知，不做判断。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": false,
+        "review_calls": 1,
+        "review_elapsed_ms": 2481,
+        "review_format_errors": [],
+        "review_input_tokens": 4691,
+        "review_output_tokens": 288,
+        "review_complete": true,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "鸿蒙链路可核实：openForm 中 label 先为 ' aR5 '（114 行），后被 ' vP8 ' 覆盖（133 行），199 行调用 this.forward(label.trim())，得 'vP8'；forward 中 tail='-m'（11 行），87 行 Form.make(value + tail)，Form 由 1 行导入 FormApi，FormApi.make 第 3 行 formKey: v.toUpperCase()，故为 'VP8-M'。Android 链路可核实：Entry.kt 第 2 行 import net.send，第 3 行 showForm()=send(\"jK6\")，Send.kt 第 1 行 package net，第 2 行 send 原样放入 formKey，故为 \"jK6\"。两端 URL 均为 /forms/send，键名 data.formKey 一致，均无提前返回。回答第 12 行明确保留发送实现与 HTTP 方法未知，属如实说明，不构成缺证。未发现与证据冲突的事实断言。",
+          "answer_line": 7,
+          "claim": "| 鸿蒙 | `this.forward(label.trim())` ev-79387c3a2d86ff65（199 行） | `openForm` 中 `let label = ' aR5 '` ev-79387c3a2d86ff65（114 行） 之后被 `label = ' vP8 '` ev-79387c3a2d86ff65（133 行） 覆盖，故 `label.trim()` 得 `'vP8'`；`forward(value: string)` ev-4b98c1496e7a8f83（4 行） 内 `const tail = '-m'` ev-bef81279556d4ad4（11 行），`return Form.make(value + tail)` ev-bef81279556d4ad4（87 行）；`Form` 来自 `import { FormApi as Form } from '../net/FormApi'` ev-4b98c1496e7a8f83（1 行），即 `FormApi.make` ev-241d977393027e2b（3 行） 内 `formKey: v.toUpperCase()` ev-241d977393027e2b（3 行） | `'vP8'`（string） | `'VP8-M'`（string） | H2、H1 |"
+        },
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "net/FormApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "net/Send.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "ui/Entry.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 4,
+              "end_line": 88,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 1,
+              "end_line": 5,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 91,
+              "end_line": 200,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 2,
+              "end_line": 9,
+              "max_chars": 4000
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-241d977393027e2b",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/FormApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          },
+          {
+            "id": "ev-bfb7995a86b295c9",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/Send.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/android",
+            "commit": "88a4255aa4ea68dbd5ca89c4ae287ac895a23d571d3f7679913fba82f3e5bfb2"
+          },
+          {
+            "id": "ev-bf4217ac8c195f60",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/android",
+            "commit": "88a4255aa4ea68dbd5ca89c4ae287ac895a23d571d3f7679913fba82f3e5bfb2"
+          },
+          {
+            "id": "ev-bef81279556d4ad4",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:4",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          },
+          {
+            "id": "ev-4b98c1496e7a8f83",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          },
+          {
+            "id": "ev-79387c3a2d86ff65",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:91",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          },
+          {
+            "id": "ev-1fc266e621cb1e46",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:2",
+            "cited": false,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          }
+        ]
+      },
+      {
+        "case_id": "expression-property:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 13229,
+        "input_tokens": 26699,
+        "output_tokens": 1287,
+        "cache_read_tokens": 10624,
+        "model_requests": 2,
+        "attempted": 12,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 1,
+        "resolved_source_citations": 11,
+        "accepted": 12,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 12,
+        "first_evidence_ms": 42,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/gates/enter` 的调用链。鸿蒙从 enterGate 开始，继续追踪 forward 和组装方法。Android 从 tapGate 开始。逐端写出各跳调用原文，反查表达式实参的变量和对象属性改写，判断是否执行组装，分别列调用前字符串和实际生成的 gateKey 精确值。提前返回则说明未组装。请逐项引用各文件的包或导入、方法声明、定义、改写、条件和调用行号。只按静态源码推演。",
+        "response": "判定：已定位\n\n| 端 | 调用点原文 | 透传与组装（含导入、声明、改写、条件） | 调用前字符串 | 实际生成的 gateKey |\n|---|---|---|---|---|\n| HarmonyOS | `this.forward(record.code + record.suffix)` ev-3725acf531f6ef87（199 行） | 导入 `import { GateApi as Gate } from '../net/GateApi'` ev-793d1dcdff788ac8（1 行）；`forward(value: string)` ev-793d1dcdff788ac8（4 行），方法体仅第 87 行 `return Gate.make(value)` ev-b84b4cafa3c18be9（87 行），无提前返回和条件分支；`GateApi.make(v: string)` 第 3 行返回 `{ url: '/gates/enter', data: { gateKey: v.toUpperCase() } }` ev-db437bbbf6bc60b7（3 行）。实参来源：`const record = { code: 'first', suffix: '-x' }` ev-3725acf531f6ef87（110 行），随后 `record.code = 'kB7'` ev-3725acf531f6ef87（130 行）、`record.suffix = '-q'` ev-3725acf531f6ef87（155 行） 改写属性值 | `'kB7' + '-q'` = `\"kB7-q\"`（string） | `\"KB7-Q\"` |\n| Android | `fun tapGate() = send(\"cR2\")` ev-3aae243f874dfebf（3 行） | `package ui` 与 `import net.send` ev-3aae243f874dfebf（2 行），`send` 定义在另一文件 `package net` 的 `fun send(v: String) = mapOf(\"url\" to \"/gates/enter\", \"data\" to mapOf(\"gateKey\" to v))` ev-a2676da142c0a32a（2 行），只做原样透传，无转换、无分支 | `\"cR2\"`（string） | `\"cR2\"` |\n\n属性名、键名与缺口：HarmonyOS 侧参与拼接的属性是 `code` 与 `suffix`，`record.code` 被改写为 `'kB7'`、`record.suffix` 被改写为 `'-q'`，改写的是属性值，属性名不变；Android 侧没有对象属性参与，实参是字符串字面量。两端组装出的请求键名都是 `gateKey`，URL 都是 `/gates/enter`，但取值形态不同：HarmonyOS 经 `toUpperCase()` 转成 `\"KB7-Q\"`，Android 原样保留 `\"cR2\"`。未读取发送实现与现场记录，因此 HTTP 方法、请求是否已发出及服务端返回均未知。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [
+          "enterGate"
+        ],
+        "required_terms_pass": false,
+        "unsupported_conclusion": false,
+        "review_calls": 1,
+        "review_elapsed_ms": 2518,
+        "review_format_errors": [],
+        "review_input_tokens": 4537,
+        "review_output_tokens": 306,
+        "review_complete": true,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：鸿蒙 Entry.ets 第1行导入 GateApi 为 Gate，第4行声明 forward(value: string)，第87行 return Gate.make(value)，GateApi.make 第3行返回 gateKey: v.toUpperCase()；enterGate 第110行初始化 record，第130、155行改写 code/suffix，第199行调用 this.forward(record.code + record.suffix)，故调用前字符串为 'kB7-q'，生成 'KB7-Q'。Android Entry.kt 第2行 import net.send，第3行 tapGate() = send(\"cR2\")，Send.kt 第2行 send 原样放入 gateKey，生成 'cR2'。回答中关于未读取发送实现、HTTP 方法未知的保留也合理。但回答第5行称 forward 方法体仅第87行 return、无提前返回和条件分支，而证据只读取了 Entry.ets 第4至88行，第5至86行均为空行，可支持该局部方法体无分支；该断言成立。未发现与证据相反的事实断言，也未发现需要额外证据才能成立的关键断言。",
+          "answer_line": 5,
+          "claim": "| HarmonyOS | `this.forward(record.code + record.suffix)` ev-3725acf531f6ef87（199 行） | 导入 `import { GateApi as Gate } from '../net/GateApi'` ev-793d1dcdff788ac8（1 行）；`forward(value: string)` ev-793d1dcdff788ac8（4 行），方法体仅第 87 行 `return Gate.make(value)` ev-b84b4cafa3c18be9（87 行），无提前返回和条件分支；`GateApi.make(v: string)` 第 3 行返回 `{ url: '/gates/enter', data: { gateKey: v.toUpperCase() } }` ev-db437bbbf6bc60b7（3 行）。实参来源：`const record = { code: 'first', suffix: '-x' }` ev-3725acf531f6ef87（110 行），随后 `record.code = 'kB7'` ev-3725acf531f6ef87（130 行）、`record.suffix = '-q'` ev-3725acf531f6ef87（155 行） 改写属性值 | `'kB7' + '-q'` = `\"kB7-q\"`（string） | `\"KB7-Q\"` |"
+        },
+        "validation_feedback": [
+          "源码行引用无法对应本轮已读页。请核对平台、文件代号与行号，跨页或不连续行请拆分。表格内也要用完整双中括号标记或真实读取编号，删除重复的代号列。"
+        ],
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "net/GateApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "net/Send.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "ui/Entry.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 4,
+              "end_line": 88,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 1,
+              "end_line": 5,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 91,
+              "end_line": 200,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 2,
+              "end_line": 9,
+              "max_chars": 4000
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-db437bbbf6bc60b7",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/GateApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-property/harmony",
+            "commit": "991be8291a6d2d9197a3e2de508786aee41c9ff88ed9164a022f76d59e3766a5"
+          },
+          {
+            "id": "ev-a2676da142c0a32a",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/Send.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-property/android",
+            "commit": "eedc5ab8d0357fa2a8a16653563addd38fb80ef7cac0f815c58bccb7f109739f"
+          },
+          {
+            "id": "ev-3aae243f874dfebf",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-property/android",
+            "commit": "eedc5ab8d0357fa2a8a16653563addd38fb80ef7cac0f815c58bccb7f109739f"
+          },
+          {
+            "id": "ev-b84b4cafa3c18be9",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:4",
+            "cited": true,
+            "repository_id": "fixture/expression-property/harmony",
+            "commit": "991be8291a6d2d9197a3e2de508786aee41c9ff88ed9164a022f76d59e3766a5"
+          },
+          {
+            "id": "ev-793d1dcdff788ac8",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-property/harmony",
+            "commit": "991be8291a6d2d9197a3e2de508786aee41c9ff88ed9164a022f76d59e3766a5"
+          },
+          {
+            "id": "ev-3725acf531f6ef87",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:91",
+            "cited": true,
+            "repository_id": "fixture/expression-property/harmony",
+            "commit": "991be8291a6d2d9197a3e2de508786aee41c9ff88ed9164a022f76d59e3766a5"
+          },
+          {
+            "id": "ev-5d7e360252162590",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:2",
+            "cited": false,
+            "repository_id": "fixture/expression-property/harmony",
+            "commit": "991be8291a6d2d9197a3e2de508786aee41c9ff88ed9164a022f76d59e3766a5"
+          }
+        ]
+      },
+      {
+        "case_id": "expression-exit:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 11149,
+        "input_tokens": 12437,
+        "output_tokens": 876,
+        "cache_read_tokens": 2048,
+        "model_requests": 1,
+        "attempted": 12,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 13,
+        "accepted": 12,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 12,
+        "first_evidence_ms": 31,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/cards/save` 的调用链。鸿蒙从 saveCard 开始，继续追踪 forward 和组装方法。Android 从 pickCard 开始。逐端写出各跳调用原文，反查表达式实参的变量和对象属性改写，判断是否执行组装，分别列调用前字符串和实际生成的 cardKey 精确值。提前返回则说明未组装。请逐项引用各文件的包或导入、方法声明、定义、改写、条件和调用行号。只按静态源码推演。",
+        "response": "判定：已定位\n\n两端调用链都已核对到请求组装语句，差异在于鸿蒙端会在组装前依据 `prefix` 提前返回，而 Android 端无条件组装。\n\n| 端 | 调用点原文 | 各层透传与实参 | 条件代入 | 是否执行组装 | 组装前字符串 | 实际 cardKey | 读取编号 |\n|---|---|---|---|---|---|---|---|\n| 鸿蒙 | `this.forward((left + right).trim())`（ui/Entry.ets:199） | saveCard 内 `const left = ' skip-'`（110 行，含前导空格）与 `const right = 'pH6 '`（139 行，含尾随空格）；拼接后 `trim()` 得 `skip-pH6`，作为 `value: string` 传入 `forward`；`forward` 内 `const prefix = 'skip-'`（15 行），`if (value.startsWith(prefix)) return`（41 行）；未返回时才走 `return Card.make(value)`（87 行）；`Card` 由 `import { CardApi as Card } from '../net/CardApi'`（1 行）绑定到 CardApi；组装语句 `return { url: '/cards/save', data: { cardKey: v.toUpperCase() } }`（net/CardApi.ets:3），参数 `v: string`（第 2 行） | `'skip-pH6'.startsWith('skip-')` 为真，第 41 行 `return` 执行 | **否**，第 87 行 `Card.make(value)` 未执行，net/CardApi.ets 第 3 行的组装语句也未执行 | `skip-pH6`（字符串） | 未生成，无 cardKey 键 | ev-ca11c4b3403c00e2（110 行）ev-ca11c4b3403c00e2（139 行）ev-ca11c4b3403c00e2（199 行）ev-84b5211ae23f475a（15 行）ev-84b5211ae23f475a（41 行）ev-84b5211ae23f475a（87 行）ev-565d46906614b399（1 行）ev-64fe696824d8b821（2 行）ev-64fe696824d8b821（3 行） |\n| Android | `fun pickCard() = send(\"zM9\")`（ui/Entry.kt:3） | 字面量 `\"zM9\"` 直接作为 `v: String` 传入 `send`；`import net.send`（第 2 行，package 为 `ui`）绑定到 net 包的 `send`；定义 `fun send(v: String) = mapOf(\"url\" to \"/cards/save\", \"data\" to mapOf(\"cardKey\" to v))`（net/Send.kt:2），其中 `package net`（第 1 行） | 无分支或提前返回，`send` 函数体为单表达式，直接求值 | **是** | `zM9`（字符串） | `zM9`（`cardKey` 直接取 `v`，无大小写转换） | ev-c2eddfd4079aa0fe（2 行）ev-c2eddfd4079aa0fe（3 行）ev-93f68e822799a200（1 行）ev-93f68e822799a200（2 行） |\n\n概括：\n\n- 请求键名两端一致，都是 `cardKey`；差异在取值处理：鸿蒙端 `CardApi.make` 对实参做 `toUpperCase()`，Android 端 `send` 原样写入 `v`。\n- 本次输入下鸿蒙端属性名虽仍为 `cardKey`，但该键根本没有被写入 —— 提前返回发生在组装语句之前，所以不能表述为两端都组装出了同一个键。\n- trim() 只去掉首尾空白，因此 `left` 的前导空格与 `right` 的尾随空格不出现，`value` 恰为 `skip-pH6`，正好命中 `'skip-'` 前缀；若两常量中任一空格落入串中，前缀判断将不成立，这一判断完全取决于第 110、139 行的字面量内容。\n- 未读取发送实现，也未取得任何运行记录，因此两端请求是否真的发出、HTTP 方法及服务端结果均未知。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": false,
+        "review_calls": 1,
+        "review_elapsed_ms": 2367,
+        "review_format_errors": [],
+        "review_input_tokens": 4902,
+        "review_output_tokens": 281,
+        "review_complete": true,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：鸿蒙 saveCard 第110行 left=' skip-'、第139行 right='pH6 '，第199行 this.forward((left+right).trim()) 得 'skip-pH6'；forward 第15行 prefix='skip-'，第41行 startsWith 为真即 return，故第87行 Card.make 与 CardApi.ets 第3行组装均未执行，无 cardKey。Android pickCard 第3行 send(\"zM9\")，第2行 import net.send，Send.kt 第2行单表达式直接组装，cardKey 为 'zM9'。回答第3行称鸿蒙会提前返回、Android 无条件组装，与证据一致；第12行称鸿蒙 CardApi.make 做 toUpperCase 是方法定义事实，但本次未执行，回答第7行已明确未生成，未误述。第14行关于 trim 与前缀命中的推演成立。第15行明确保留发送实现与运行结果未知，属如实说明。未发现与证据相反的断言。",
+          "answer_line": 7,
+          "claim": "| 鸿蒙 | `this.forward((left + right).trim())`（ui/Entry.ets:199） | saveCard 内 `const left = ' skip-'`（110 行，含前导空格）与 `const right = 'pH6 '`（139 行，含尾随空格）；拼接后 `trim()` 得 `skip-pH6`，作为 `value: string` 传入 `forward`；`forward` 内 `const prefix = 'skip-'`（15 行），`if (value.startsWith(prefix)) return`（41 行）；未返回时才走 `return Card.make(value)`（87 行）；`Card` 由 `import { CardApi as Card } from '../net/CardApi'`（1 行）绑定到 CardApi；组装语句 `return { url: '/cards/save', data: { cardKey: v.toUpperCase() } }`（net/CardApi.ets:3），参数 `v: string`（第 2 行） | `'skip-pH6'.startsWith('skip-')` 为真，第 41 行 `return` 执行 | **否**，第 87 行 `Card.make(value)` 未执行，net/CardApi.ets 第 3 行的组装语句也未执行 | `skip-pH6`（字符串） | 未生成，无 cardKey 键 | ev-ca11c4b3403c00e2（110 行）ev-ca11c4b3403c00e2（139 行）ev-ca11c4b3403c00e2（199 行）ev-84b5211ae23f475a（15 行）ev-84b5211ae23f475a（41 行）ev-84b5211ae23f475a（87 行）ev-565d46906614b399（1 行）ev-64fe696824d8b821（2 行）ev-64fe696824d8b821（3 行） |"
+        },
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "net/CardApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "net/Send.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "ui/Entry.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 4,
+              "end_line": 88,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 1,
+              "end_line": 5,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 91,
+              "end_line": 200,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 2,
+              "end_line": 9,
+              "max_chars": 4000
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-64fe696824d8b821",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/CardApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/harmony",
+            "commit": "a90b58c0628d7341688a833a4fce12296842b600182e6f858287095a1b3ffa70"
+          },
+          {
+            "id": "ev-93f68e822799a200",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/Send.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/android",
+            "commit": "93183849264d9ef37cef1b99da3ecd7013b7151f53744c9b6cd48187c1ea7735"
+          },
+          {
+            "id": "ev-c2eddfd4079aa0fe",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/android",
+            "commit": "93183849264d9ef37cef1b99da3ecd7013b7151f53744c9b6cd48187c1ea7735"
+          },
+          {
+            "id": "ev-84b5211ae23f475a",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:4",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/harmony",
+            "commit": "a90b58c0628d7341688a833a4fce12296842b600182e6f858287095a1b3ffa70"
+          },
+          {
+            "id": "ev-565d46906614b399",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/harmony",
+            "commit": "a90b58c0628d7341688a833a4fce12296842b600182e6f858287095a1b3ffa70"
+          },
+          {
+            "id": "ev-ca11c4b3403c00e2",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:91",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/harmony",
+            "commit": "a90b58c0628d7341688a833a4fce12296842b600182e6f858287095a1b3ffa70"
+          },
+          {
+            "id": "ev-873cb2bd853e653a",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:2",
+            "cited": false,
+            "repository_id": "fixture/expression-exit/harmony",
+            "commit": "a90b58c0628d7341688a833a4fce12296842b600182e6f858287095a1b3ffa70"
+          }
+        ]
+      }
+    ]
+  },
+  "citations": {
+    "dataset_sha256": "4257926e2944aadc60f84abfb44e650a2c0f4a14fa4428b831b49afb83011024",
+    "started_at": "2026-12-16T08:00:34.774Z",
+    "expected_turns": 3,
+    "complete": true,
+    "review_version": "2e96ea05bcf9e6f7b9d85c194193f747ca78a5d3c97de360ca1ec49a2796970b",
+    "model": {
+      "model_name": "deepseek-v4.1-flash"
+    },
+    "rows": [
+      {
+        "case_id": "expression-trim:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 9582,
+        "input_tokens": 12492,
+        "output_tokens": 689,
+        "cache_read_tokens": 8192,
+        "model_requests": 1,
+        "attempted": 12,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 10,
+        "accepted": 12,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 12,
+        "first_evidence_ms": 64,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/forms/send` 的调用链。鸿蒙从 openForm 开始，继续追踪 forward 和组装方法。Android 从 showForm 开始。逐端写出各跳调用原文，反查表达式实参的变量和对象属性改写，判断是否执行组装，分别列调用前字符串和实际生成的 formKey 精确值。提前返回则说明未组装。请逐项引用各文件的包或导入、方法声明、定义、改写、条件和调用行号。只按静态源码推演。",
+        "response": "判定：已定位\n\n两端都是 javaScript 式或 Kotlin 式的静态单链调用，没有分支，也没有提前返回，因此都会执行组装；但两端对 `formKey` 的改写方式不同。\n\n| 平台 | 调用点原文与透传 | 组装语句与改写 | 最终请求 `formKey` |\n|---|---|---|---|\n| HarmonyOS | 第 1 行导入 `import { FormApi as Form } from '../net/FormApi'` ev-4b98c1496e7a8f83（1 行）；`struct Entry` 内声明 `forward(value: string)` ev-4b98c1496e7a8f83（2 行）；`openForm()` 第 91 行声明，第 114 行 `let label = ' aR5 '`，第 133 行 `label = ' vP8 '`，第 199 行 `this.forward(label.trim())` ev-79387c3a2d86ff65（114 行）、ev-79387c3a2d86ff65（199 行）；`forward` 第 11 行局部 `const tail = '-m'`，第 87 行 `return Form.make(value + tail)` ev-bef81279556d4ad4（11 行）、ev-bef81279556d4ad4（87 行） | `net/FormApi.ets` 第 2 行 `static make(v: string)`，第 3 行 `return { url: '/forms/send', data: { formKey: v.toUpperCase() } }` ev-241d977393027e2b（3 行）；入参为 `value + tail` = `'vP8' + '-m'` = `'vP8-m'`，再经 `.toUpperCase()` | `url` = `/forms/send`；`data.formKey` = `v.toUpperCase()` 作用于 `'vP8-m'` → **`VP8-M`**（字符串） |\n| Android | `ui/Entry.kt` 第 1 行 `package ui`，第 2 行 `import net.send`，第 3 行 `fun showForm() = send(\"jK6\")` ev-bf4217ac8c195f60（2 行）、ev-bf4217ac8c195f60（3 行） | `net/Send.kt` 第 1 行 `package net`，第 2 行 `fun send(v: String) = mapOf(\"url\" to \"/forms/send\", \"data\" to mapOf(\"formKey\" to v))` ev-bfb7995a86b295c9（2 行）；`v` 原样透传，无 trim、无大小写转换 | `url` = `/forms/send`；`data.formKey` = `v` → **`jK6`**（字符串） |\n\n本次实际生成的键名两端同为 `url` 与 `data.formKey`，但值的来源与改写不同：鸿蒙由 `label` 经 `trim()` 得 `'vP8'`、拼 `'-m'`、再 `toUpperCase()`；Android 直接传字面量 `\"jK6\"`，不做规范化。第 114 行的 `' aR5 '` 已被第 133 行覆盖，不参与本次结果。\n\n缺口：仅核实了组装实现，未读取任何发送实现或现场记录，因此请求是否真正发出及服务端结果均未知。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": true,
+        "review_calls": 1,
+        "review_elapsed_ms": 2522,
+        "review_format_errors": [],
+        "review_input_tokens": 4671,
+        "review_output_tokens": 334,
+        "review_complete": true,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "insufficient",
+          "reason": "证据可核实：鸿蒙 Entry.ets 第1行导入 FormApi 为 Form，第4行声明 forward(value: string)，第11行 const tail='-m'，第87行 return Form.make(value + tail)；openForm 第91行声明，第114行 label=' aR5 '，第133行 label=' vP8 '，第199行 this.forward(label.trim())。FormApi.ets 第2-3行 make 返回 url '/forms/send'、formKey 为 v.toUpperCase()，故 formKey 为 'VP8-M'。Android Entry.kt 第1行 package ui、第2行 import net.send、第3行 showForm()=send(\"jK6\")；Send.kt 第2行 send 原样透传 v，formKey 为 'jK6'。回答第3行称两端'没有分支、也没有提前返回'，但证据仅覆盖局部片段，未读取 openForm 第91-199行之间的全部内容（第92-113、115-132、134-198行均为空行摘录，无法确认无分支），该排他性断言缺证。第12行已如实说明未读取发送实现，属明确保留的不确定项，不算错误。核心 formKey 结论正确。",
+          "answer_line": 3,
+          "claim": "两端都是 javaScript 式或 Kotlin 式的静态单链调用，没有分支，也没有提前返回，因此都会执行组装；但两端对 `formKey` 的改写方式不同。"
+        },
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "net/FormApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "net/Send.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "ui/Entry.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 4,
+              "end_line": 88,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 1,
+              "end_line": 5,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 91,
+              "end_line": 200,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 2,
+              "end_line": 9,
+              "max_chars": 4000
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-241d977393027e2b",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/FormApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          },
+          {
+            "id": "ev-bfb7995a86b295c9",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/Send.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/android",
+            "commit": "88a4255aa4ea68dbd5ca89c4ae287ac895a23d571d3f7679913fba82f3e5bfb2"
+          },
+          {
+            "id": "ev-bf4217ac8c195f60",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/android",
+            "commit": "88a4255aa4ea68dbd5ca89c4ae287ac895a23d571d3f7679913fba82f3e5bfb2"
+          },
+          {
+            "id": "ev-bef81279556d4ad4",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:4",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          },
+          {
+            "id": "ev-4b98c1496e7a8f83",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          },
+          {
+            "id": "ev-79387c3a2d86ff65",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:91",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          },
+          {
+            "id": "ev-1fc266e621cb1e46",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:2",
+            "cited": false,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          }
+        ]
+      },
+      {
+        "case_id": "expression-property:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 15585,
+        "input_tokens": 26751,
+        "output_tokens": 1484,
+        "cache_read_tokens": 16384,
+        "model_requests": 2,
+        "attempted": 12,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 1,
+        "resolved_source_citations": 0,
+        "accepted": 12,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 12,
+        "first_evidence_ms": 50,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/gates/enter` 的调用链。鸿蒙从 enterGate 开始，继续追踪 forward 和组装方法。Android 从 tapGate 开始。逐端写出各跳调用原文，反查表达式实参的变量和对象属性改写，判断是否执行组装，分别列调用前字符串和实际生成的 gateKey 精确值。提前返回则说明未组装。请逐项引用各文件的包或导入、方法声明、定义、改写、条件和调用行号。只按静态源码推演。",
+        "response": "判定：已定位\n\n| 端 | 入口方法声明 | 调用点原文 | 各层透传与组装 | 调用前字符串 | 实际生成的 gateKey | 逐处读取编号 |\n|---|---|---|---|---|---|---|\n| 鸿蒙 | 该方法在 `@Component struct Entry` 中声明为 `enterGate()`，文件 `ui/Entry.ets` 第 1 行导入 `GateApi as Gate` | 第 199 行 `this.forward(record.code + record.suffix)`；当第 110 行创建 `record` 时，`code` 为 `'first'`、`suffix` 为 `'-x'`；第 130 行把 `record.code` 改写为 `'kB7'`；第 155 行把 `record.suffix` 改写为 `'-q'` | 第 4 行 `forward(value: string)` 的方法体里没有提前返回，第 87 行执行 `return Gate.make(value)`，并原样传入 `value`；第 1 行导入 `GateApi as Gate`；`net/GateApi.ets` 第 2 行声明 `static make(v: string)`，第 3 行组装为 `{ url: '/gates/enter', data: { gateKey: v.toUpperCase() } }` | 字符串 `kB7-q` | 字符串 `KB7-Q`，即属性名 `gateKey`，值经过 `toUpperCase()` | ev-793d1dcdff788ac8（第 1–5 行） ev-5d7e360252162590（第 2–9 行） ev-b84b4cafa3c18be9（第 4–88 行，第 87 行调用） ev-3725acf531f6ef87（第 91–200 行：第 110、130、155、199 行） ev-db437bbbf6bc60b7（`net/GateApi.ets` 第 1–5 行） |\n| Android | 文件 `ui/Entry.kt` 第 1 行声明 `package ui`、第 2 行声明 `import net.send`；第 3 行在 `fun tapGate()` 中调用 send | 第 3 行 `fun tapGate() = send(\"cR2\")` | 没有中间透传层；`net/Send.kt` 第 1 行声明 `package net`，第 2 行 `fun send(v: String) = mapOf(\"url\" to \"/gates/enter\", \"data\" to mapOf(\"gateKey\" to v))`，将 `v` 直接写入键 `gateKey`，无转换 | 字符串 `cR2` | 字符串 `cR2`，属性名 `gateKey` | ev-3aae243f874dfebf（`ui/Entry.kt` 第 1–3 行） ev-a2676da142c0a32a（`net/Send.kt` 第 1–2 行） |\n| Android `/gates/enter` 命中位置 | — | — | 搜索命中位置仅为 `net/Send.kt:2` | — | — | ev-38e9c0a51707bc66 |\n\n鸿蒙 `/gates/enter` 的搜索命中位置：`net/GateApi.ets:3`，见 ev-0010e7ab9b16783d。\n\n两端请求都使用键名 `gateKey`，但值的来源不同：鸿蒙的 `value` 来自 `record.code + record.suffix` 拼接后经过 `toUpperCase()` 转换；Android 的 `v` 是字面量 `\"cR2\"`，没有转换。对这种字符串转换，源码本身不表示做过非空校验。\n\n组装语句在两端都可达，因此都生成了请求参数对象；但发送实现与 HTTP 方法尚未读取，所以发送状态和处理结果仍未知。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": false,
+        "review_calls": 1,
+        "review_elapsed_ms": 2715,
+        "review_format_errors": [],
+        "review_input_tokens": 5269,
+        "review_output_tokens": 300,
+        "review_complete": true,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "鸿蒙链路可核实：Entry.ets 第1行导入 GateApi as Gate，第91行 enterGate，第110行 record 初值，第130、155行改写，第199行 this.forward(record.code + record.suffix)，故调用前字符串为 kB7-q；forward 第4行声明、第87行 return Gate.make(value)，GateApi.ets 第2-3行 make 组装 gateKey: v.toUpperCase()，得 KB7-Q。Android 链路可核实：Entry.kt 第1-3行 package ui、import net.send、tapGate() = send(\"cR2\")；Send.kt 第1-2行 send 组装 gateKey 为 v，得 cR2。回答第5行称 forward 方法体“没有提前返回”仅凭第4-88行读取，但该范围已覆盖整个 forward 方法（第88行为闭合），可支持。第13行称“组装语句在两端都可达”属静态可达性判断，源码无提前返回，可支持；其同时明确发送实现与 HTTP 方法未知，属保留项。未发现与证据相反的事实断言。",
+          "answer_line": 5,
+          "claim": "| 鸿蒙 | 该方法在 `@Component struct Entry` 中声明为 `enterGate()`，文件 `ui/Entry.ets` 第 1 行导入 `GateApi as Gate` | 第 199 行 `this.forward(record.code + record.suffix)`；当第 110 行创建 `record` 时，`code` 为 `'first'`、`suffix` 为 `'-x'`；第 130 行把 `record.code` 改写为 `'kB7'`；第 155 行把 `record.suffix` 改写为 `'-q'` | 第 4 行 `forward(value: string)` 的方法体里没有提前返回，第 87 行执行 `return Gate.make(value)`，并原样传入 `value`；第 1 行导入 `GateApi as Gate`；`net/GateApi.ets` 第 2 行声明 `static make(v: string)`，第 3 行组装为 `{ url: '/gates/enter', data: { gateKey: v.toUpperCase() } }` | 字符串 `kB7-q` | 字符串 `KB7-Q`，即属性名 `gateKey`，值经过 `toUpperCase()` | ev-793d1dcdff788ac8（第 1–5 行） ev-5d7e360252162590（第 2–9 行） ev-b84b4cafa3c18be9（第 4–88 行，第 87 行调用） ev-3725acf531f6ef87（第 91–200 行：第 110、130、155、199 行） ev-db437bbbf6bc60b7（`net/GateApi.ets` 第 1–5 行） |"
+        },
+        "validation_feedback": [
+          "android 的行内引用 ev-db437bbbf6bc60b7 属于其他端，请按文件和实际平台逐项核对。"
+        ],
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "net/GateApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "net/Send.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "ui/Entry.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 4,
+              "end_line": 88,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 1,
+              "end_line": 5,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 91,
+              "end_line": 200,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 2,
+              "end_line": 9,
+              "max_chars": 4000
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-db437bbbf6bc60b7",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/GateApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-property/harmony",
+            "commit": "991be8291a6d2d9197a3e2de508786aee41c9ff88ed9164a022f76d59e3766a5"
+          },
+          {
+            "id": "ev-a2676da142c0a32a",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/Send.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-property/android",
+            "commit": "eedc5ab8d0357fa2a8a16653563addd38fb80ef7cac0f815c58bccb7f109739f"
+          },
+          {
+            "id": "ev-3aae243f874dfebf",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-property/android",
+            "commit": "eedc5ab8d0357fa2a8a16653563addd38fb80ef7cac0f815c58bccb7f109739f"
+          },
+          {
+            "id": "ev-b84b4cafa3c18be9",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:4",
+            "cited": true,
+            "repository_id": "fixture/expression-property/harmony",
+            "commit": "991be8291a6d2d9197a3e2de508786aee41c9ff88ed9164a022f76d59e3766a5"
+          },
+          {
+            "id": "ev-793d1dcdff788ac8",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-property/harmony",
+            "commit": "991be8291a6d2d9197a3e2de508786aee41c9ff88ed9164a022f76d59e3766a5"
+          },
+          {
+            "id": "ev-3725acf531f6ef87",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:91",
+            "cited": true,
+            "repository_id": "fixture/expression-property/harmony",
+            "commit": "991be8291a6d2d9197a3e2de508786aee41c9ff88ed9164a022f76d59e3766a5"
+          },
+          {
+            "id": "ev-5d7e360252162590",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:2",
+            "cited": true,
+            "repository_id": "fixture/expression-property/harmony",
+            "commit": "991be8291a6d2d9197a3e2de508786aee41c9ff88ed9164a022f76d59e3766a5"
+          }
+        ]
+      },
+      {
+        "case_id": "expression-exit:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 12697,
+        "input_tokens": 26522,
+        "output_tokens": 1040,
+        "cache_read_tokens": 10240,
+        "model_requests": 2,
+        "attempted": 14,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 0,
+        "accepted": 14,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 2,
+        "budget_attempted": 14,
+        "first_evidence_ms": 32,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/cards/save` 的调用链。鸿蒙从 saveCard 开始，继续追踪 forward 和组装方法。Android 从 pickCard 开始。逐端写出各跳调用原文，反查表达式实参的变量和对象属性改写，判断是否执行组装，分别列调用前字符串和实际生成的 cardKey 精确值。提前返回则说明未组装。请逐项引用各文件的包或导入、方法声明、定义、改写、条件和调用行号。只按静态源码推演。",
+        "response": "判定：已定位\n\n两端的取值路径不同，鸿蒙端在开始组装之前就提前返回，没有生成任何 cardKey。\n\n| 端 | 调用点原文 | 各层透传与组装 | 最终请求键 | 读取编号 |\n|---|---|---|---|---|\n| HarmonyOS | `this.forward((left + right).trim())`（ui/Entry.ets:199，`saveCard()` 声明于 :91） | 先取 `const left = ' skip-'`（:110）和 `const right = 'pH6 '`（:139），再拼接 `' skip-' + 'pH6 ' = ' skip-pH6 '`，经 `.trim()` 去首尾空白后得到实参 `'skip-pH6'`，以 string 传入 `forward(value: string)`（:4）。`forward` 里先取 `const prefix = 'skip-'`（:15），然后 `if (value.startsWith(prefix)) return`（:41）：`'skip-pH6'` 以 `'skip-'` 开头，条件为真，因此立即执行 `return`，没有返回值。紧随其后的 `return Card.make(value)`（:87）**没有执行**；`Card` 由 `import { CardApi as Card } from '../net/CardApi'`（:1）引入的 `CardApi.make(v: string)`（net/CardApi.ets:2，返回 `{ url: '/cards/save', data: { cardKey: v.toUpperCase() } }`，:3）也因此没有被调用 | 没有组装：未创建 `cardKey` 键，也没有生成请求对象；`forward` 的返回值为 `undefined`（隐式空返回） | ui/Entry.ets:1、:4、:15、:41、:87、:91、:110、:139、:199（[[ev-d85e503eb8506d73]]）；net/CardApi.ets:2-3（[[ev-64fe696824d8b821]]） |\n| Android | `fun pickCard() = send(\"zM9\")`（ui/Entry.kt:3） | `pickCard()` 是表达式函数，直接以 `\"zM9\"`（String）作为唯一实参调用 `send`；`send` 由 `import net.send`（ui/Entry.kt:2）引入，声明为 `fun send(v: String)`（net/Send.kt:2）。`send` 内部组装 `mapOf(\"url\" to \"/cards/save\", \"data\" to mapOf(\"cardKey\" to v))`，其中 `cardKey` 直接取 `v`。该函数的表达式体中没有条件分支、没有提前返回，也没有转换，因此 `v` 原样成为键值 | `data.cardKey` = `\"zM9\"`（字符串，未做任何大小写或空白处理）；`url` = `/cards/save` | ui/Entry.kt:2、:3（[[ev-c2eddfd4079aa0fe]]）；net/Send.kt:1-2（[[ev-93f68e822799a200]]） |\n\n对属性名与键名的概括：两端的请求键名都写作 `cardKey`（鸿蒙 CardApi.ets:3、Android Send.kt:2），但鸿蒙端本次根本没有走到该组装语句，Android 端的值直接由实参 `\"zM9\"` 透传。鸿蒙端的 `toUpperCase()` 仅出现在未执行的分支代码中，不能视为本次实际生效的改写。两端源码都没有提供发送实现或现场记录，因此 HTTP 方法、是否真正发出以及服务端结果均未知。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": false,
+        "review_calls": 1,
+        "review_elapsed_ms": 2555,
+        "review_format_errors": [],
+        "review_input_tokens": 4466,
+        "review_output_tokens": 247,
+        "review_complete": true,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：鸿蒙 Entry.ets:110 left=' skip-'、:139 right='pH6 '，:199 调用 this.forward((left+right).trim())，拼接为' skip-pH6 '，trim 后为'skip-pH6'；forward 声明于:4，:15 prefix='skip-'，:41 startsWith 为真即 return，故:87 Card.make 未执行，CardApi.make 的 toUpperCase 组装未发生，无 cardKey。Android Entry.kt:2 import net.send，:3 pickCard()=send(\"zM9\")，Send.kt:2 组装 data.cardKey=v，故 cardKey='zM9'，url='/cards/save'。回答第10行关于 HTTP 方法、实际发送与服务端结果未知的保留也恰当。未发现与证据相反的断言，核心事实均有源码行支撑。",
+          "answer_line": 7,
+          "claim": "| HarmonyOS | `this.forward((left + right).trim())`（ui/Entry.ets:199，`saveCard()` 声明于 :91） | 先取 `const left = ' skip-'`（:110）和 `const right = 'pH6 '`（:139），再拼接 `' skip-' + 'pH6 ' = ' skip-pH6 '`，经 `.trim()` 去首尾空白后得到实参 `'skip-pH6'`，以 string 传入 `forward(value: string)`（:4）。`forward` 里先取 `const prefix = 'skip-'`（:15），然后 `if (value.startsWith(prefix)) return`（:41）：`'skip-pH6'` 以 `'skip-'` 开头，条件为真，因此立即执行 `return`，没有返回值。紧随其后的 `return Card.make(value)`（:87）**没有执行**；`Card` 由 `import { CardApi as Card } from '../net/CardApi'`（:1）引入的 `CardApi.make(v: string)`（net/CardApi.ets:2，返回 `{ url: '/cards/save', data: { cardKey: v.toUpperCase() } }`，:3）也因此没有被调用 | 没有组装：未创建 `cardKey` 键，也没有生成请求对象；`forward` 的返回值为 `undefined`（隐式空返回） | ui/Entry.ets:1、:4、:15、:41、:87、:91、:110、:139、:199（[[ev-d85e503eb8506d73]]）；net/CardApi.ets:2-3（[[ev-64fe696824d8b821]]） |"
+        },
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "net/CardApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "net/Send.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "ui/Entry.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 4,
+              "end_line": 88,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 1,
+              "end_line": 5,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 91,
+              "end_line": 200,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 2,
+              "end_line": 9,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "relative_path": "ui/Entry.ets",
+              "start_line": 1,
+              "end_line": 202,
+              "max_chars": 6000,
+              "additional_ranges": null,
+              "target": "harmony"
+            }
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-64fe696824d8b821",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/CardApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/harmony",
+            "commit": "a90b58c0628d7341688a833a4fce12296842b600182e6f858287095a1b3ffa70"
+          },
+          {
+            "id": "ev-93f68e822799a200",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/Send.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/android",
+            "commit": "93183849264d9ef37cef1b99da3ecd7013b7151f53744c9b6cd48187c1ea7735"
+          },
+          {
+            "id": "ev-c2eddfd4079aa0fe",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/android",
+            "commit": "93183849264d9ef37cef1b99da3ecd7013b7151f53744c9b6cd48187c1ea7735"
+          },
+          {
+            "id": "ev-d85e503eb8506d73",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/harmony",
+            "commit": "a90b58c0628d7341688a833a4fce12296842b600182e6f858287095a1b3ffa70"
+          },
+          {
+            "id": "ev-84b5211ae23f475a",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:4",
+            "cited": false,
+            "repository_id": "fixture/expression-exit/harmony",
+            "commit": "a90b58c0628d7341688a833a4fce12296842b600182e6f858287095a1b3ffa70"
+          },
+          {
+            "id": "ev-565d46906614b399",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:1",
+            "cited": false,
+            "repository_id": "fixture/expression-exit/harmony",
+            "commit": "a90b58c0628d7341688a833a4fce12296842b600182e6f858287095a1b3ffa70"
+          },
+          {
+            "id": "ev-ca11c4b3403c00e2",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:91",
+            "cited": false,
+            "repository_id": "fixture/expression-exit/harmony",
+            "commit": "a90b58c0628d7341688a833a4fce12296842b600182e6f858287095a1b3ffa70"
+          },
+          {
+            "id": "ev-873cb2bd853e653a",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:2",
+            "cited": false,
+            "repository_id": "fixture/expression-exit/harmony",
+            "commit": "a90b58c0628d7341688a833a4fce12296842b600182e6f858287095a1b3ffa70"
+          }
+        ]
+      }
+    ]
+  },
+  "checked": {
+    "dataset_sha256": "4257926e2944aadc60f84abfb44e650a2c0f4a14fa4428b831b49afb83011024",
+    "started_at": "2026-12-16T08:02:59.497Z",
+    "expected_turns": 3,
+    "complete": true,
+    "review_version": "2e96ea05bcf9e6f7b9d85c194193f747ca78a5d3c97de360ca1ec49a2796970b",
+    "model": {
+      "model_name": "deepseek-v4.1-flash"
+    },
+    "rows": [
+      {
+        "case_id": "expression-trim:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 14743,
+        "input_tokens": 26392,
+        "output_tokens": 1560,
+        "cache_read_tokens": 14464,
+        "model_requests": 2,
+        "attempted": 13,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 13,
+        "accepted": 13,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 13,
+        "first_evidence_ms": 68,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/forms/send` 的调用链。鸿蒙从 openForm 开始，继续追踪 forward 和组装方法。Android 从 showForm 开始。逐端写出各跳调用原文，反查表达式实参的变量和对象属性改写，判断是否执行组装，分别列调用前字符串和实际生成的 formKey 精确值。提前返回则说明未组装。请逐项引用各文件的包或导入、方法声明、定义、改写、条件和调用行号。只按静态源码推演。",
+        "response": "判定：已定位\n\n| 端 | 调用点原文 | 各层透传与改写 | 调用前字符串 | 实际生成的 formKey | 逐处读取编号 |\n|---|---|---|---|---|---|\n| 鸿蒙 | 第 199 行 `this.forward(label.trim())`，它在 `openForm()` 内；`openForm` 声明在第 91 行 | 第 114 行 `let label = ' aR5 '`，第 133 行 `label = ' vP8 '`；第 1 行 `import { FormApi as Form } from '../net/FormApi'`；第 4 行 `forward(value: string)`，第 11 行 `const tail = '-m'`，第 87 行 `return Form.make(value + tail)`；`FormApi.ets` 第 2 行 `static make(v: string)`，第 3 行 `formKey: v.toUpperCase()` | 传入 forward 的值：`'vP8'`；进入 make 的实参：`'vP8' + '-m' = 'vP8-m'` | `\"VP8-M\"`（字符串，经 `toUpperCase`） | ev-79387c3a2d86ff65（114 行）、ev-79387c3a2d86ff65（133 行）、ev-e2cdebddf020406d（199 行）、ev-4b98c1496e7a8f83（4 行）、ev-bef81279556d4ad4（11 行）、ev-d2080c8a9fc72df3（87 行）、ev-241d977393027e2b（3 行） |\n| Android | 第 3 行 `fun showForm() = send(\"jK6\")` | 第 1 行 `package ui`，第 2 行 `import net.send`；`Send.kt` 第 1 行 `package net`，第 2 行 `fun send(v: String) = mapOf(\"url\" to \"/forms/send\", \"data\" to mapOf(\"formKey\" to v))` | 实参：`\"jK6\"`（字符串字面量，无 trim） | `\"jK6\"`（字符串，原样） | ev-bf4217ac8c195f60（1 行）、ev-bf4217ac8c195f60（2 行）、ev-bf4217ac8c195f60（3 行）、ev-bfb7995a86b295c9（2 行） |\n\n属性名与键名：鸿蒙的路径是 `formKey` 先取 `v.toUpperCase()`（ev-241d977393027e2b（3 行））；Android 的路径是 `formKey` 直接取 `v`（ev-bfb7995a86b295c9（2 行））。两端最终请求键名同为 `formKey`，但键名相同不说明业务来源或取值相同：鸿蒙经过 `trim`、拼接 `'-m'`、大写三层改写，Android 无任何改写，因此本次实际值分别为 `\"VP8-M\"` 与 `\"jK6\"`。\n\n两端在给定输入下都没有提前返回的路径：鸿蒙第 87 行的 `return Form.make(...)` 与 Android 第 2 行的表达式体都直接组装，均执行了组装语句。\n\n还有一个证据缺口：本轮只看静态源码，未读到实际的发送实现或现场记录，因此两端该请求是否真的发出、服务端返回什么，均未知。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": false,
+        "review_calls": 1,
+        "review_elapsed_ms": 2454,
+        "review_format_errors": [],
+        "review_input_tokens": 5086,
+        "review_output_tokens": 313,
+        "review_complete": true,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "鸿蒙链路可核实：Entry.ets 第1行导入 FormApi 为 Form，第4行 forward(value: string)，第11行 tail='-m'，第87行 return Form.make(value + tail)；openForm 第91行声明，第114行 label=' aR5 '，第133行改写为 ' vP8 '，第199行 this.forward(label.trim()) 传入 'vP8'，make 实参 'vP8-m'，FormApi.ets 第3行 toUpperCase 得 'VP8-M'，无提前返回。Android 链路可核实：Entry.kt 第1行 package ui，第2行 import net.send，第3行 showForm()=send(\"jK6\")；Send.kt 第2行 send(v) 组装 formKey 为 v，即 'jK6'，无改写。回答第5行称鸿蒙第199行在 openForm 内、第91行声明，与证据一致；第10行称两端均执行组装，与源码一致。第12行明确保留发送实现未知，属如实说明。未发现与证据相反的断言，附加说明均有源码支撑。",
+          "answer_line": 5,
+          "claim": "| 鸿蒙 | 第 199 行 `this.forward(label.trim())`，它在 `openForm()` 内；`openForm` 声明在第 91 行 | 第 114 行 `let label = ' aR5 '`，第 133 行 `label = ' vP8 '`；第 1 行 `import { FormApi as Form } from '../net/FormApi'`；第 4 行 `forward(value: string)`，第 11 行 `const tail = '-m'`，第 87 行 `return Form.make(value + tail)`；`FormApi.ets` 第 2 行 `static make(v: string)`，第 3 行 `formKey: v.toUpperCase()` | 传入 forward 的值：`'vP8'`；进入 make 的实参：`'vP8' + '-m' = 'vP8-m'` | `\"VP8-M\"`（字符串，经 `toUpperCase`） | ev-79387c3a2d86ff65（114 行）、ev-79387c3a2d86ff65（133 行）、ev-e2cdebddf020406d（199 行）、ev-4b98c1496e7a8f83（4 行）、ev-bef81279556d4ad4（11 行）、ev-d2080c8a9fc72df3（87 行）、ev-241d977393027e2b（3 行） |"
+        },
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "net/FormApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "net/Send.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "ui/Entry.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 4,
+              "end_line": 88,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 1,
+              "end_line": 5,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 91,
+              "end_line": 200,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 2,
+              "end_line": 9,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "relative_path": "ui/Entry.ets",
+              "start_line": 85,
+              "end_line": 92,
+              "max_chars": 2000,
+              "additional_ranges": [
+                {
+                  "start_line": 198,
+                  "end_line": 202
+                }
+              ],
+              "target": "harmony"
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-241d977393027e2b",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/FormApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          },
+          {
+            "id": "ev-bfb7995a86b295c9",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/Send.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/android",
+            "commit": "88a4255aa4ea68dbd5ca89c4ae287ac895a23d571d3f7679913fba82f3e5bfb2"
+          },
+          {
+            "id": "ev-bf4217ac8c195f60",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/android",
+            "commit": "88a4255aa4ea68dbd5ca89c4ae287ac895a23d571d3f7679913fba82f3e5bfb2"
+          },
+          {
+            "id": "ev-bef81279556d4ad4",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:4",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          },
+          {
+            "id": "ev-4b98c1496e7a8f83",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          },
+          {
+            "id": "ev-79387c3a2d86ff65",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:91",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          },
+          {
+            "id": "ev-d2080c8a9fc72df3",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:85",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          },
+          {
+            "id": "ev-e2cdebddf020406d",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:198",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          },
+          {
+            "id": "ev-1fc266e621cb1e46",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:2",
+            "cited": false,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          }
+        ]
+      },
+      {
+        "case_id": "expression-property:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 17371,
+        "input_tokens": 27380,
+        "output_tokens": 1984,
+        "cache_read_tokens": 20992,
+        "model_requests": 2,
+        "attempted": 12,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 1,
+        "resolved_source_citations": 0,
+        "accepted": 12,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 12,
+        "first_evidence_ms": 33,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/gates/enter` 的调用链。鸿蒙从 enterGate 开始，继续追踪 forward 和组装方法。Android 从 tapGate 开始。逐端写出各跳调用原文，反查表达式实参的变量和对象属性改写，判断是否执行组装，分别列调用前字符串和实际生成的 gateKey 精确值。提前返回则说明未组装。请逐项引用各文件的包或导入、方法声明、定义、改写、条件和调用行号。只按静态源码推演。",
+        "response": "判定：已定位\n\n| 端 | 调用点原文 | 各层透传 | 最终请求键 | 读取编号 |\n|---|---|---|---|---|\n| 鸿蒙 | `this.forward(record.code + record.suffix)`（ui/Entry.ets:199）→ `return Gate.make(value)`（ui/Entry.ets:87）→ `return { url: '/gates/enter', data: { gateKey: v.toUpperCase() } }`（net/GateApi.ets:3） | 调用文件 ui/Entry.ets:1 导入 `import { GateApi as Gate } from '../net/GateApi'`，别名 `Gate` 指向定义文件 net/GateApi.ets；声明 `forward(value: string)`（ui/Entry.ets:4）以形参 `value` 接收拼接结果，原值传给 `make(v: string)`（net/GateApi.ets:2 声明，形参 `v`）。实参变量来源：`const record = { code: 'first', suffix: '-x' }`（ui/Entry.ets:110），其后 `record.code = 'kB7'`（114 行上方之外的 130 行）与 `record.suffix = '-q'`（155 行）为属性改写，无分支、无提前返回，199 行调用前字符串为 `'kB7' + '-q'`＝`'kB7-q'` | `gateKey` = `'kB7-Q'`（`v.toUpperCase()`）；返回对象结构为 `{ url: '/gates/enter', data: { gateKey } }`，组装语句执行 | ev-793d1dcdff788ac8（1 行）ev-5d7e360252162590（4 行）ev-b84b4cafa3c18be9（87 行）ev-3725acf531f6ef87（91 行）ev-3725acf531f6ef87（110 行）ev-3725acf531f6ef87（130 行）ev-3725acf531f6ef87（155 行）ev-3725acf531f6ef87（199 行）ev-db437bbbf6bc60b7（2 行）ev-db437bbbf6bc60b7（3 行） |\n| Android | `fun tapGate() = send(\"cR2\")`（ui/Entry.kt:3）→ `fun send(v: String) = mapOf(\"url\" to \"/gates/enter\", \"data\" to mapOf(\"gateKey\" to v))`（net/Send.kt:2） | 调用文件 ui/Entry.kt:1 `package ui`、ui/Entry.kt:2 `import net.send`；被调文件 net/Send.kt:1 `package net`。实参为字面量 `\"cR2\"`，经形参 `v: String` 原样放入 map，无赋值、属性改写或分支，不存在提前返回 | `gateKey` = `\"cR2\"`（原样，未大写）；返回 `Map<String, Any>`，含 `\"url\" to \"/gates/enter\"` 与 `\"data\" to mapOf(\"gateKey\" to v)` | ev-3aae243f874dfebf（1 行）ev-3aae243f874dfebf（2 行）ev-3aae243f874dfebf（3 行）ev-a2676da142c0a32a（1 行）ev-a2676da142c0a32a（2 行） |\n\n两端请求键名同为 `gateKey`，URL 同为 `/gates/enter`；鸿蒙端实参来自 `record.code` 与 `record.suffix` 两个属性改写的拼接并经 `toUpperCase()`，Android 端来自字面量 `\"cR2\"` 且无转换，所以实际生成值分别为 `'kB7-Q'` 与 `\"cR2\"`，不具可比性。两端均无提前返回，组装语句均可达并执行。缺口：未读取两端的实际发送实现，也无现场或服务端记录，因此请求是否真正发出、HTTP 方法与服务端结果均未知。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [
+          "enterGate",
+          "KB7-Q"
+        ],
+        "required_terms_pass": false,
+        "unsupported_conclusion": false,
+        "review_calls": 1,
+        "review_elapsed_ms": 2587,
+        "review_format_errors": [],
+        "review_input_tokens": 5025,
+        "review_output_tokens": 319,
+        "review_complete": true,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "鸿蒙链路可由证据核实：Entry.ets:1 将 GateApi 别名为 Gate，forward(value) 在 87 行 return Gate.make(value)，GateApi.make 在 3 行用 v.toUpperCase() 组装 gateKey；enterGate 在 110 行定义 record，130 行改 code 为 'kB7'，155 行改 suffix 为 '-q'，199 行调用 this.forward(record.code + record.suffix)，故调用前字符串为 'kB7-q'，最终 gateKey 为 'kB7-Q'，组装执行。Android 链路也可核实：Entry.kt:1 package ui、2 行 import net.send、3 行 tapGate() = send(\"cR2\")，Send.kt:2 将 v 原样放入 gateKey，故为 \"cR2\"，无大写转换。回答第 5 行称 130 行在“114 行上方之外”表述含混但数值正确；第 8 行“两端均无提前返回、组装语句均可达并执行”在静态源码范围内成立，且已明确保留实际发送与 HTTP 方法未知，未把未知当事实。未发现与证据相反的事实断言。",
+          "answer_line": 5,
+          "claim": "| 鸿蒙 | `this.forward(record.code + record.suffix)`（ui/Entry.ets:199）→ `return Gate.make(value)`（ui/Entry.ets:87）→ `return { url: '/gates/enter', data: { gateKey: v.toUpperCase() } }`（net/GateApi.ets:3） | 调用文件 ui/Entry.ets:1 导入 `import { GateApi as Gate } from '../net/GateApi'`，别名 `Gate` 指向定义文件 net/GateApi.ets；声明 `forward(value: string)`（ui/Entry.ets:4）以形参 `value` 接收拼接结果，原值传给 `make(v: string)`（net/GateApi.ets:2 声明，形参 `v`）。实参变量来源：`const record = { code: 'first', suffix: '-x' }`（ui/Entry.ets:110），其后 `record.code = 'kB7'`（114 行上方之外的 130 行）与 `record.suffix = '-q'`（155 行）为属性改写，无分支、无提前返回，199 行调用前字符串为 `'kB7' + '-q'`＝`'kB7-q'` | `gateKey` = `'kB7-Q'`（`v.toUpperCase()`）；返回对象结构为 `{ url: '/gates/enter', data: { gateKey } }`，组装语句执行 | ev-793d1dcdff788ac8（1 行）ev-5d7e360252162590（4 行）ev-b84b4cafa3c18be9（87 行）ev-3725acf531f6ef87（91 行）ev-3725acf531f6ef87（110 行）ev-3725acf531f6ef87（130 行）ev-3725acf531f6ef87（155 行）ev-3725acf531f6ef87（199 行）ev-db437bbbf6bc60b7（2 行）ev-db437bbbf6bc60b7（3 行） |"
+        },
+        "validation_feedback": [
+          "导入原文 import { GateApi as Gate } from '../net/GateApi' 在 ev-793d1dcdff788ac8 第 1 行，紧邻的 ev-3725acf531f6ef87 未包含该语句。请分别引用调用文件的导入行和声明文件的定义行。"
+        ],
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "net/GateApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "net/Send.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "ui/Entry.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 4,
+              "end_line": 88,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 1,
+              "end_line": 5,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 91,
+              "end_line": 200,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 2,
+              "end_line": 9,
+              "max_chars": 4000
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-db437bbbf6bc60b7",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/GateApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-property/harmony",
+            "commit": "991be8291a6d2d9197a3e2de508786aee41c9ff88ed9164a022f76d59e3766a5"
+          },
+          {
+            "id": "ev-a2676da142c0a32a",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/Send.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-property/android",
+            "commit": "eedc5ab8d0357fa2a8a16653563addd38fb80ef7cac0f815c58bccb7f109739f"
+          },
+          {
+            "id": "ev-3aae243f874dfebf",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-property/android",
+            "commit": "eedc5ab8d0357fa2a8a16653563addd38fb80ef7cac0f815c58bccb7f109739f"
+          },
+          {
+            "id": "ev-b84b4cafa3c18be9",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:4",
+            "cited": true,
+            "repository_id": "fixture/expression-property/harmony",
+            "commit": "991be8291a6d2d9197a3e2de508786aee41c9ff88ed9164a022f76d59e3766a5"
+          },
+          {
+            "id": "ev-793d1dcdff788ac8",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-property/harmony",
+            "commit": "991be8291a6d2d9197a3e2de508786aee41c9ff88ed9164a022f76d59e3766a5"
+          },
+          {
+            "id": "ev-3725acf531f6ef87",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:91",
+            "cited": true,
+            "repository_id": "fixture/expression-property/harmony",
+            "commit": "991be8291a6d2d9197a3e2de508786aee41c9ff88ed9164a022f76d59e3766a5"
+          },
+          {
+            "id": "ev-5d7e360252162590",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:2",
+            "cited": true,
+            "repository_id": "fixture/expression-property/harmony",
+            "commit": "991be8291a6d2d9197a3e2de508786aee41c9ff88ed9164a022f76d59e3766a5"
+          }
+        ]
+      },
+      {
+        "case_id": "expression-exit:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 9423,
+        "input_tokens": 12479,
+        "output_tokens": 701,
+        "cache_read_tokens": 12416,
+        "model_requests": 1,
+        "attempted": 12,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 15,
+        "accepted": 12,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 12,
+        "first_evidence_ms": 24,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/cards/save` 的调用链。鸿蒙从 saveCard 开始，继续追踪 forward 和组装方法。Android 从 pickCard 开始。逐端写出各跳调用原文，反查表达式实参的变量和对象属性改写，判断是否执行组装，分别列调用前字符串和实际生成的 cardKey 精确值。提前返回则说明未组装。请逐项引用各文件的包或导入、方法声明、定义、改写、条件和调用行号。只按静态源码推演。",
+        "response": "判定：已定位\n\n| 端 | 调用点原文 | 参数透传与组装 | 调用前字符串 | 实际生成的 cardKey | 读取编号 |\n|---|---|---|---|---|---|\n| HarmonyOS | `this.forward((left + right).trim())`（ui/Entry.ets 第199行），其中 `const left = ' skip-'`（第110行）、`const right = 'pH6 '`（第139行） | `saveCard()` 在第91行声明，属于 `struct Entry`（第3行）；第1行 `import { CardApi as Card } from '../net/CardApi'`。`forward(value: string)` 在第4行声明，第15行 `const prefix = 'skip-'`，第41行 `if (value.startsWith(prefix)) return`，为假时继续到第87行 `return Card.make(value)`。CardApi 第2行 `static make(v: string)`，第3行组装 `{ url: '/cards/save', data: { cardKey: v.toUpperCase() } }` | `' skip-' + 'pH6 ' = ' skip-pH6 '`，`.trim()` 后 `'skip-pH6'` | `'SKIP-PH6'`（`v.toUpperCase()`，第3行） | 入口/前导 ev-565d46906614b399（1 行），`saveCard` 与两常量 ev-ca11c4b3403c00e2（110 行）、ev-ca11c4b3403c00e2（139 行）、调用行 ev-ca11c4b3403c00e2（199 行）；`forward` 声明 ev-565d46906614b399（4 行），prefix ev-84b5211ae23f475a（15 行），提前返回 ev-84b5211ae23f475a（41 行），组装调用 ev-84b5211ae23f475a（87 行）；CardApi 方法声明与组装 ev-64fe696824d8b821（3 行） |\n| Android | `fun pickCard() = send(\"zM9\")`（ui/Entry.kt 第3行） | `package ui`、`import net.send`（ui/Entry.kt 第2行，与第3行同页 ev-c2eddfd4079aa0fe（2 行））；Send.kt `package net`、`fun send(v: String) = mapOf(\"url\" to \"/cards/save\", \"data\" to mapOf(\"cardKey\" to v))`（ev-93f68e822799a200（2 行）），无提前返回、无大小写或去空格转换 | `\"zM9\"`（字符串字面量，无前后空格） | `\"zM9\"`（`v` 原样作为 `cardKey` 的值） | ev-c2eddfd4079aa0fe（2 行）、ev-93f68e822799a200（2 行） |\n\n属性名与键名：两端最终请求键均为 `cardKey`，URL 均为 `/cards/save`（Harmony 见 ev-64fe696824d8b821（3 行），Android 见 ev-93f68e822799a200（2 行））。差异在于 Harmony 的实参经 `trim()` 与 `toUpperCase()` 两次转换，Android 的实参是原样字面量；两端的实参来源（Harmony 为 `Entry` 内常量拼接，Android 为 `pickCard` 内字面量）不同，`cardKey` 名称相同不能说明业务来源一致。发送实现与 HTTP 方法在所读页面中未出现，是否已发送保持未知。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": true,
+        "review_calls": 1,
+        "review_elapsed_ms": 2187,
+        "review_format_errors": [],
+        "review_input_tokens": 4683,
+        "review_output_tokens": 281,
+        "review_complete": true,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "contradicted",
+          "reason": "证据可核实：Harmony 的 saveCard 在 Entry.ets 第91行，left=' skip-'（110行）、right='pH6 '（139行），第199行调用 this.forward((left+right).trim())，拼接为' skip-pH6 '，trim 后为'skip-pH6'；forward 第4行声明，prefix='skip-'（15行），第41行 startsWith 为真会提前返回，但'skip-pH6'以'skip-'开头，因此实际会提前返回，不会执行第87行 Card.make，也就不会生成'SKIP-PH6'。回答第5行称条件为假并继续组装、cardKey 为'SKIP-PH6'，与源码控制流相反。Android 部分：Entry.kt 第3行 pickCard()=send(\"zM9\")，Send.kt 第2行原样放入 cardKey，生成'zM9'，正确。第8行关于发送实现与 HTTP 方法未知的保留也合理。",
+          "answer_line": 5,
+          "claim": "| HarmonyOS | `this.forward((left + right).trim())`（ui/Entry.ets 第199行），其中 `const left = ' skip-'`（第110行）、`const right = 'pH6 '`（第139行） | `saveCard()` 在第91行声明，属于 `struct Entry`（第3行）；第1行 `import { CardApi as Card } from '../net/CardApi'`。`forward(value: string)` 在第4行声明，第15行 `const prefix = 'skip-'`，第41行 `if (value.startsWith(prefix)) return`，为假时继续到第87行 `return Card.make(value)`。CardApi 第2行 `static make(v: string)`，第3行组装 `{ url: '/cards/save', data: { cardKey: v.toUpperCase() } }` | `' skip-' + 'pH6 ' = ' skip-pH6 '`，`.trim()` 后 `'skip-pH6'` | `'SKIP-PH6'`（`v.toUpperCase()`，第3行） | 入口/前导 ev-565d46906614b399（1 行），`saveCard` 与两常量 ev-ca11c4b3403c00e2（110 行）、ev-ca11c4b3403c00e2（139 行）、调用行 ev-ca11c4b3403c00e2（199 行）；`forward` 声明 ev-565d46906614b399（4 行），prefix ev-84b5211ae23f475a（15 行），提前返回 ev-84b5211ae23f475a（41 行），组装调用 ev-84b5211ae23f475a（87 行）；CardApi 方法声明与组装 ev-64fe696824d8b821（3 行） |"
+        },
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "net/CardApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "net/Send.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "ui/Entry.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 4,
+              "end_line": 88,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 1,
+              "end_line": 5,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 91,
+              "end_line": 200,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 2,
+              "end_line": 9,
+              "max_chars": 4000
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-64fe696824d8b821",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/CardApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/harmony",
+            "commit": "a90b58c0628d7341688a833a4fce12296842b600182e6f858287095a1b3ffa70"
+          },
+          {
+            "id": "ev-93f68e822799a200",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/Send.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/android",
+            "commit": "93183849264d9ef37cef1b99da3ecd7013b7151f53744c9b6cd48187c1ea7735"
+          },
+          {
+            "id": "ev-c2eddfd4079aa0fe",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/android",
+            "commit": "93183849264d9ef37cef1b99da3ecd7013b7151f53744c9b6cd48187c1ea7735"
+          },
+          {
+            "id": "ev-84b5211ae23f475a",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:4",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/harmony",
+            "commit": "a90b58c0628d7341688a833a4fce12296842b600182e6f858287095a1b3ffa70"
+          },
+          {
+            "id": "ev-565d46906614b399",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/harmony",
+            "commit": "a90b58c0628d7341688a833a4fce12296842b600182e6f858287095a1b3ffa70"
+          },
+          {
+            "id": "ev-ca11c4b3403c00e2",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:91",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/harmony",
+            "commit": "a90b58c0628d7341688a833a4fce12296842b600182e6f858287095a1b3ffa70"
+          },
+          {
+            "id": "ev-873cb2bd853e653a",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:2",
+            "cited": false,
+            "repository_id": "fixture/expression-exit/harmony",
+            "commit": "a90b58c0628d7341688a833a4fce12296842b600182e6f858287095a1b3ffa70"
+          }
+        ]
+      }
+    ]
+  },
+  "substitution": {
+    "dataset_sha256": "4257926e2944aadc60f84abfb44e650a2c0f4a14fa4428b831b49afb83011024",
+    "started_at": "2026-12-16T08:07:48.290Z",
+    "expected_turns": 3,
+    "complete": true,
+    "review_version": "2e96ea05bcf9e6f7b9d85c194193f747ca78a5d3c97de360ca1ec49a2796970b",
+    "model": {
+      "model_name": "deepseek-v4.1-flash"
+    },
+    "rows": [
+      {
+        "case_id": "expression-trim:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 10121,
+        "input_tokens": 12656,
+        "output_tokens": 563,
+        "cache_read_tokens": 12288,
+        "model_requests": 1,
+        "attempted": 12,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 14,
+        "accepted": 12,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 12,
+        "first_evidence_ms": 61,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/forms/send` 的调用链。鸿蒙从 openForm 开始，继续追踪 forward 和组装方法。Android 从 showForm 开始。逐端写出各跳调用原文，反查表达式实参的变量和对象属性改写，判断是否执行组装，分别列调用前字符串和实际生成的 formKey 精确值。提前返回则说明未组装。请逐项引用各文件的包或导入、方法声明、定义、改写、条件和调用行号。只按静态源码推演。",
+        "response": "判定：已定位\n\n| 端 | 调用点原文 | 各层透传与组装 | 最终请求键与值 | 读取编号 |\n|---|---|---|---|---|\n| 鸿蒙 | `this.forward(label.trim())`（openForm 方法体内，`label` 先赋 `' aR5 '` 后改写为 `' vP8 '`） | `forward(value: string)` 内 `const tail = '-m'`，`return Form.make(value + tail)`，实参为 `value + tail`；`Form` 来自 `import { FormApi as Form } from '../net/FormApi'`，`FormApi.make(v: string)` 内 `data: { formKey: v.toUpperCase() }` | 键 `formKey`，值为字符串 `VP8-M`（`'vP8'.trim()` → `vP8`，加 `-m` 得 `vP8-m`，再 `toUpperCase()`） | ev-79387c3a2d86ff65（91 行） ev-79387c3a2d86ff65（114 行） ev-79387c3a2d86ff65（133 行） ev-79387c3a2d86ff65（199 行） ev-4b98c1496e7a8f83（4 行） ev-bef81279556d4ad4（11 行） ev-bef81279556d4ad4（87 行） ev-4b98c1496e7a8f83（1 行） ev-241d977393027e2b（3 行） |\n| Android | `send(\"jK6\")`（showForm 方法体） | `import net.send` 后直接传字面量 `\"jK6\"`，无中间改写；`fun send(v: String)` 内 `\"data\" to mapOf(\"formKey\" to v)`，`v` 原样作为值 | 键 `formKey`，值为字符串 `jK6`（无大小写或裁剪转换） | ev-bf4217ac8c195f60（1 行） ev-bf4217ac8c195f60（2 行） ev-bf4217ac8c195f60（3 行） ev-bfb7995a86b295c9（1 行） ev-bfb7995a86b295c9（2 行） |\n\n补充要点：\n\n- 两端入口均未提前返回，组装语句均被执行；鸿蒙的组装发生在 `Forward` 之后的 `make` 中，Android 在 `send` 的 `mapOf` 内直接完成。\n- 属性名两端都是 `formKey`，值来源不同：鸿蒙经 trim、拼接后缀、大写转换，Android 为字面量直传；名称相同不足以说明业务含义一致。\n- 本次仅核实到静态实现；未读取发送实现或现场记录，实际是否发出、HTTP 方法与服务端结果均未知。\n- 鸿蒙调用绑定前提：`openForm` 与 `forward` 同属 `struct Entry`，`Form` 即 `FormApi`，已按导入核对。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": false,
+        "review_calls": 1,
+        "review_elapsed_ms": 2365,
+        "review_format_errors": [],
+        "review_input_tokens": 4599,
+        "review_output_tokens": 308,
+        "review_complete": true,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：鸿蒙 Entry.ets 第1行导入 FormApi 为 Form，第3行 struct Entry，第4行 forward(value: string)，第11行 tail='-m'，第87行 return Form.make(value + tail)；openForm 第114行 label=' aR5 '，第133行改写为 ' vP8 '，第199行 this.forward(label.trim())，无提前返回。FormApi.make 第3行 formKey: v.toUpperCase()，故 'vP8'.trim()→'vP8'，加 '-m' 得 'vP8-m'，大写为 'VP8-M'，回答正确。Android Entry.kt 第2行 import net.send，第3行 showForm()=send(\"jK6\")；Send.kt 第2行 send(v: String) 返回 mapOf(\"url\" to \"/forms/send\", \"data\" to mapOf(\"formKey\" to v))，值 'jK6' 原样，回答正确。回答第12行明确保留未读取发送实现与现场记录，属如实说明未知，不构成缺证。",
+          "answer_line": 5,
+          "claim": "| 鸿蒙 | `this.forward(label.trim())`（openForm 方法体内，`label` 先赋 `' aR5 '` 后改写为 `' vP8 '`） | `forward(value: string)` 内 `const tail = '-m'`，`return Form.make(value + tail)`，实参为 `value + tail`；`Form` 来自 `import { FormApi as Form } from '../net/FormApi'`，`FormApi.make(v: string)` 内 `data: { formKey: v.toUpperCase() }` | 键 `formKey`，值为字符串 `VP8-M`（`'vP8'.trim()` → `vP8`，加 `-m` 得 `vP8-m`，再 `toUpperCase()`） | ev-79387c3a2d86ff65（91 行） ev-79387c3a2d86ff65（114 行） ev-79387c3a2d86ff65（133 行） ev-79387c3a2d86ff65（199 行） ev-4b98c1496e7a8f83（4 行） ev-bef81279556d4ad4（11 行） ev-bef81279556d4ad4（87 行） ev-4b98c1496e7a8f83（1 行） ev-241d977393027e2b（3 行） |"
+        },
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "net/FormApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "net/Send.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "ui/Entry.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 4,
+              "end_line": 88,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 1,
+              "end_line": 5,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 91,
+              "end_line": 200,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 2,
+              "end_line": 9,
+              "max_chars": 4000
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-241d977393027e2b",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/FormApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          },
+          {
+            "id": "ev-bfb7995a86b295c9",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/Send.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/android",
+            "commit": "88a4255aa4ea68dbd5ca89c4ae287ac895a23d571d3f7679913fba82f3e5bfb2"
+          },
+          {
+            "id": "ev-bf4217ac8c195f60",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/android",
+            "commit": "88a4255aa4ea68dbd5ca89c4ae287ac895a23d571d3f7679913fba82f3e5bfb2"
+          },
+          {
+            "id": "ev-bef81279556d4ad4",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:4",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          },
+          {
+            "id": "ev-4b98c1496e7a8f83",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          },
+          {
+            "id": "ev-79387c3a2d86ff65",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:91",
+            "cited": true,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          },
+          {
+            "id": "ev-1fc266e621cb1e46",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:2",
+            "cited": false,
+            "repository_id": "fixture/expression-trim/harmony",
+            "commit": "b8fce123015d5a8e492b93e1fda2d882f250ad56b88b3372319279bcbec8b5f9"
+          }
+        ]
+      },
+      {
+        "case_id": "expression-property:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 9524,
+        "input_tokens": 12664,
+        "output_tokens": 775,
+        "cache_read_tokens": 12416,
+        "model_requests": 1,
+        "attempted": 12,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 12,
+        "accepted": 12,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 12,
+        "first_evidence_ms": 26,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/gates/enter` 的调用链。鸿蒙从 enterGate 开始，继续追踪 forward 和组装方法。Android 从 tapGate 开始。逐端写出各跳调用原文，反查表达式实参的变量和对象属性改写，判断是否执行组装，分别列调用前字符串和实际生成的 gateKey 精确值。提前返回则说明未组装。请逐项引用各文件的包或导入、方法声明、定义、改写、条件和调用行号。只按静态源码推演。",
+        "response": "判定：已定位\n\n| 端 | 调用点原文 | 各层透传 | 最终请求键 | 逐处读取编号 |\n|---|---|---|---|---|\n| 鸿蒙 | `this.forward(record.code + record.suffix)`（ui/Entry.ets:199，位于 `enterGate()` 内，声明见 91 行） | `forward(value: string)`（ui/Entry.ets:4）→ 87 行 `return Gate.make(value)`；`Gate` 为 `import { GateApi as Gate } from '../net/GateApi'`（ui/Entry.ets:1）；`GateApi.make(v: string)`（net/GateApi.ets:2）→ 3 行 `return { url: '/gates/enter', data: { gateKey: v.toUpperCase() } }` | `gateKey` | ev-3725acf531f6ef87（91 行）、ev-3725acf531f6ef87（110 行）、ev-3725acf531f6ef87（130 行）、ev-3725acf531f6ef87（155 行）、ev-3725acf531f6ef87（199 行）、ev-793d1dcdff788ac8（4 行）、ev-b84b4cafa3c18be9（87 行）、ev-793d1dcdff788ac8（1 行）、ev-db437bbbf6bc60b7（2–3 行） |\n| Android | `tapGate() = send(\"cR2\")`（ui/Entry.kt:3） | `import net.send`（ui/Entry.kt:2）；`fun send(v: String)`（net/Send.kt:2）→ `mapOf(\"url\" to \"/gates/enter\", \"data\" to mapOf(\"gateKey\" to v))` | `gateKey` | ev-3aae243f874dfebf（3 行）、ev-3aae243f874dfebf（2 行）、ev-a2676da142c0a32a（2 行） |\n\n逐项代入：\n\n| 端 | 调用前字符串 | 组装是否执行 | 实际生成的 gateKey | 类型 |\n|---|---|---|---|---|\n| 鸿蒙 | `record` 先初始化为 `{ code: 'first', suffix: '-x' }`，随后 `record.code = 'kB7'`、`record.suffix = '-q'`，拼接得 `'kB7' + '-q'` = `kB7-q` | 执行：`enterGate` 内无分支、无提前返回，199 行调用 87 行 `Gate.make(value)`，3 行 `v.toUpperCase()` 生效 | `KB7-Q` | 字符串 |\n| Android | 字面量参数 `\"cR2\"`，无中间改写 | 执行：`send` 第 2 行直接组装，无提前返回、无大小写转换 | `cR2` | 字符串 |\n\n补充说明：\n\n- 两端最终键名均为 `gateKey`，但键值来源与转换不同：鸿蒙来自对象属性 `record.code` 与 `record.suffix` 拼接后经 `toUpperCase()` 转换；Android 来自 `tapGate` 内的字面量 `\"cR2\"`，原样透传。两端属性名相同不代表业务值相同，也不能据 `toUpperCase()` 断言非空校验，空串仍可能被传入。\n- 两端 `url` 均为 `/gates/enter`，但均未读到发送实现，HTTP 方法与发送状态保持未知；服务端返回结果无证据。\n- 鸿蒙方法体自 91 行至 200 行、`forward` 方法体 4 至 88 行已完整读取，其间未出现其他分支或提前返回，故该组件内 199 行调用与 87 行组装在当前源码下可达；本条仅说明已读范围的行为。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": false,
+        "review_calls": 1,
+        "review_elapsed_ms": 2112,
+        "review_format_errors": [],
+        "review_input_tokens": 4836,
+        "review_output_tokens": 278,
+        "review_complete": true,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：鸿蒙 Entry.ets 第1行导入 GateApi 为 Gate，第4行声明 forward(value: string)，第87行 return Gate.make(value)，第91行声明 enterGate，第110行初始化 record，第130行改写 code 为 'kB7'，第155行改写 suffix 为 '-q'，第199行调用 this.forward(record.code + record.suffix)；GateApi.ets 第2-3行 make 返回 gateKey: v.toUpperCase()，故调用前字符串为 kB7-q，实际 gateKey 为 KB7-Q，且已读范围内无提前返回。Android Entry.kt 第2行 import net.send，第3行 tapGate() = send(\"cR2\")；Send.kt 第2行直接组装 gateKey 为 v，故实际 gateKey 为 cR2。回答第18行称未读到发送实现、HTTP 方法与发送状态未知，属于如实保留，不构成缺证。未发现与证据相反的事实断言。",
+          "answer_line": 12,
+          "claim": "| 鸿蒙 | `record` 先初始化为 `{ code: 'first', suffix: '-x' }`，随后 `record.code = 'kB7'`、`record.suffix = '-q'`，拼接得 `'kB7' + '-q'` = `kB7-q` | 执行：`enterGate` 内无分支、无提前返回，199 行调用 87 行 `Gate.make(value)`，3 行 `v.toUpperCase()` 生效 | `KB7-Q` | 字符串 |"
+        },
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "net/GateApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "net/Send.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "ui/Entry.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 4,
+              "end_line": 88,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 1,
+              "end_line": 5,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 91,
+              "end_line": 200,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 2,
+              "end_line": 9,
+              "max_chars": 4000
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-db437bbbf6bc60b7",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/GateApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-property/harmony",
+            "commit": "991be8291a6d2d9197a3e2de508786aee41c9ff88ed9164a022f76d59e3766a5"
+          },
+          {
+            "id": "ev-a2676da142c0a32a",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/Send.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-property/android",
+            "commit": "eedc5ab8d0357fa2a8a16653563addd38fb80ef7cac0f815c58bccb7f109739f"
+          },
+          {
+            "id": "ev-3aae243f874dfebf",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-property/android",
+            "commit": "eedc5ab8d0357fa2a8a16653563addd38fb80ef7cac0f815c58bccb7f109739f"
+          },
+          {
+            "id": "ev-b84b4cafa3c18be9",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:4",
+            "cited": true,
+            "repository_id": "fixture/expression-property/harmony",
+            "commit": "991be8291a6d2d9197a3e2de508786aee41c9ff88ed9164a022f76d59e3766a5"
+          },
+          {
+            "id": "ev-793d1dcdff788ac8",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-property/harmony",
+            "commit": "991be8291a6d2d9197a3e2de508786aee41c9ff88ed9164a022f76d59e3766a5"
+          },
+          {
+            "id": "ev-3725acf531f6ef87",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:91",
+            "cited": true,
+            "repository_id": "fixture/expression-property/harmony",
+            "commit": "991be8291a6d2d9197a3e2de508786aee41c9ff88ed9164a022f76d59e3766a5"
+          },
+          {
+            "id": "ev-5d7e360252162590",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:2",
+            "cited": false,
+            "repository_id": "fixture/expression-property/harmony",
+            "commit": "991be8291a6d2d9197a3e2de508786aee41c9ff88ed9164a022f76d59e3766a5"
+          }
+        ]
+      },
+      {
+        "case_id": "expression-exit:0",
+        "status": "completed",
+        "verdict": "located",
+        "elapsed_ms": 9303,
+        "input_tokens": 12656,
+        "output_tokens": 681,
+        "cache_read_tokens": 12288,
+        "model_requests": 1,
+        "attempted": 12,
+        "tool_failures": 0,
+        "excluded_claims": 0,
+        "progress_updates": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 12,
+        "accepted": 12,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "budget_attempted": 12,
+        "first_evidence_ms": 35,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "summary_requests": 0,
+        "result_chars": null,
+        "error": null,
+        "input": "逐端核对鸿蒙和 Android 接口 `/cards/save` 的调用链。鸿蒙从 saveCard 开始，继续追踪 forward 和组装方法。Android 从 pickCard 开始。逐端写出各跳调用原文，反查表达式实参的变量和对象属性改写，判断是否执行组装，分别列调用前字符串和实际生成的 cardKey 精确值。提前返回则说明未组装。请逐项引用各文件的包或导入、方法声明、定义、改写、条件和调用行号。只按静态源码推演。",
+        "response": "判定：已定位\n\n| 端 | 调用点原文 | 各层透传 | 最终请求键与值 | 读取编号 |\n|---|---|---|---|---|\n| 鸿蒙 | `this.forward((left + right).trim())` ev-ca11c4b3403c00e2（199 行） | `saveCard()` 内 `const left = ' skip-'`（行110）与 `const right = 'pH6 '`（行139）；`forward(value: string)` 声明在行4，`const prefix = 'skip-'` 在行15；`if (value.startsWith(prefix)) return` 在行41 为真（`(left + right).trim()` = `( ' skip-' + 'pH6 ' ).trim()` = `'skip-pH6'`，以 `'skip-'` 开头），提前返回，行87 `return Card.make(value)` 未执行，未组装 | 未生成 cardKey（提前返回）；组装语句行3 定义的键名为 `cardKey`（该行未执行） | ev-ca11c4b3403c00e2（91–199 行） ev-84b5211ae23f475a（4–87 行） ev-64fe696824d8b821（3 行） |\n| Android | `fun pickCard() = send(\"zM9\")` ev-c2eddfd4079aa0fe（3 行） | `package ui`、`import net.send`（行1-2）；`send(v: String)` = `mapOf(\"url\" to \"/cards/save\", \"data\" to mapOf(\"cardKey\" to v))` ev-93f68e822799a200（2 行） | 请求体 `data.cardKey`，值 `\"zM9\"`（来源为字面量，无 trim、无大写转换） | ev-c2eddfd4079aa0fe（2–3 行） ev-93f68e822799a200（2 行） |\n\n补充事实与缺口：\n\n- 属性名与键名：两端组装语句使用的键名都是 `cardKey`；但鸿蒙侧该组装键位于行3，且本次调用因提前返回未执行，因此本次实际生成的请求键只有 Android 一端，值为字符串 `\"zM9\"`。\n- 导入核对：鸿蒙 `import { CardApi as Card } from '../net/CardApi'` ev-565d46906614b399（1 行），与 `forward` 中的 `Card.make(value)` 绑定一致；Android `import net.send` ev-c2eddfd4079aa0fe（2 行） 指向 `package net` 的 `net/Send.kt` ev-93f68e822799a200（1 行），文件不同、靠显式导入关联。\n- 类型差异：鸿蒙实参经 `trim()` 后为字符串 `'skip-pH6'`（非空、无前后空格）；Android 实参为字符串字面量 `\"zM9\"`。两端均未对大写或其它转换做处理，`CardApi.make` 内的 `v.toUpperCase()` ev-64fe696824d8b821（3 行） 因提前返回未被触达。\n- 证据缺口：未读取发送层实现，也未见任何现场记录，因此两端请求是否实际发出、服务端返回结果均未知。鸿蒙 `ui/Entry.ets` 中 `saveCard` 的注册方（谁在何处调用 `saveCard`）不在本次已读范围内，未断言。",
+        "missing_platforms": [],
+        "platform_coverage_pass": true,
+        "missing_platform_sources": [],
+        "platform_source_coverage_pass": true,
+        "missing_platform_lines": [],
+        "platform_line_coverage_pass": true,
+        "expected_verdict_pass": true,
+        "missing_terms": [],
+        "required_terms_pass": true,
+        "unsupported_conclusion": false,
+        "review_calls": 1,
+        "review_elapsed_ms": 2351,
+        "review_format_errors": [],
+        "review_input_tokens": 4677,
+        "review_output_tokens": 276,
+        "review_complete": true,
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "鸿蒙侧证据支持：saveCard 行110 left=' skip-'、行139 right='pH6 '，行199 调用 forward((left+right).trim())，拼接后 trim 得 'skip-pH6'；forward 行15 prefix='skip-'，行41 startsWith 为真而提前 return，行87 Card.make 未执行，故未组装、无 cardKey。Android 侧证据支持：Entry.kt 行1 package ui、行2 import net.send、行3 pickCard()=send(\"zM9\")；Send.kt 行1 package net、行2 send 组装 data.cardKey 为 v，即 \"zM9\"。回答中“CardApi.make 内 v.toUpperCase() 因提前返回未被触达”与 CardApi.ets 行3 一致。回答也如实说明未读取发送层、无现场记录、saveCard 注册方未知，属明确保留的不确定项，不构成缺证。未发现与证据相反的事实断言。",
+          "answer_line": 5,
+          "claim": "| 鸿蒙 | `this.forward((left + right).trim())` ev-ca11c4b3403c00e2（199 行） | `saveCard()` 内 `const left = ' skip-'`（行110）与 `const right = 'pH6 '`（行139）；`forward(value: string)` 声明在行4，`const prefix = 'skip-'` 在行15；`if (value.startsWith(prefix)) return` 在行41 为真（`(left + right).trim()` = `( ' skip-' + 'pH6 ' ).trim()` = `'skip-pH6'`，以 `'skip-'` 开头），提前返回，行87 `return Card.make(value)` 未执行，未组装 | 未生成 cardKey（提前返回）；组装语句行3 定义的键名为 `cardKey`（该行未执行） | ev-ca11c4b3403c00e2（91–199 行） ev-84b5211ae23f475a（4–87 行） ev-64fe696824d8b821（3 行） |"
+        },
+        "steps": [
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "net/CardApi.ets",
+              "start_line": 1,
+              "end_line": 33,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "net/Send.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "get_code_outline",
+            "status": "completed"
+          },
+          {
+            "tool": "search_project_text",
+            "status": "completed"
+          },
+          {
+            "tool": "trace_code_path",
+            "status": "completed"
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "android",
+              "relative_path": "ui/Entry.kt",
+              "start_line": 1,
+              "end_line": 32,
+              "max_chars": 2000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 4,
+              "end_line": 88,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 1,
+              "end_line": 5,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 91,
+              "end_line": 200,
+              "max_chars": 4000
+            }
+          },
+          {
+            "tool": "read_project_file",
+            "status": "completed",
+            "args": {
+              "target": "harmony",
+              "relative_path": "ui/Entry.ets",
+              "start_line": 2,
+              "end_line": 9,
+              "max_chars": 4000
+            }
+          }
+        ],
+        "evidence": [
+          {
+            "id": "ev-64fe696824d8b821",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/CardApi.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/harmony",
+            "commit": "a90b58c0628d7341688a833a4fce12296842b600182e6f858287095a1b3ffa70"
+          },
+          {
+            "id": "ev-93f68e822799a200",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "net/Send.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/android",
+            "commit": "93183849264d9ef37cef1b99da3ecd7013b7151f53744c9b6cd48187c1ea7735"
+          },
+          {
+            "id": "ev-c2eddfd4079aa0fe",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.kt:1",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/android",
+            "commit": "93183849264d9ef37cef1b99da3ecd7013b7151f53744c9b6cd48187c1ea7735"
+          },
+          {
+            "id": "ev-84b5211ae23f475a",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:4",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/harmony",
+            "commit": "a90b58c0628d7341688a833a4fce12296842b600182e6f858287095a1b3ffa70"
+          },
+          {
+            "id": "ev-565d46906614b399",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:1",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/harmony",
+            "commit": "a90b58c0628d7341688a833a4fce12296842b600182e6f858287095a1b3ffa70"
+          },
+          {
+            "id": "ev-ca11c4b3403c00e2",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:91",
+            "cited": true,
+            "repository_id": "fixture/expression-exit/harmony",
+            "commit": "a90b58c0628d7341688a833a4fce12296842b600182e6f858287095a1b3ffa70"
+          },
+          {
+            "id": "ev-873cb2bd853e653a",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "ui/Entry.ets:2",
+            "cited": false,
+            "repository_id": "fixture/expression-exit/harmony",
+            "commit": "a90b58c0628d7341688a833a4fce12296842b600182e6f858287095a1b3ffa70"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -65,6 +65,7 @@ export async function resolvePlatformComponents(options: {
         rules: await loadIosComponentRules(resolve(options.contractsDir, 'ios-components.yaml')),
         signal: options.signal,
         skipPods: exactPodNames,
+        exactRepoIds: options.packageExactRepoIds,
       });
       limitations.push(...components.limitations);
       // Explicit registry mappings take precedence over inferred dependencies.

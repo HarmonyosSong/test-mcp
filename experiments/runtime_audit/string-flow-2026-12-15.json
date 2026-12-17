@@ -1,0 +1,2416 @@
+{
+  "manifest": {
+    "legacy": "655a7e135c46b72744d7220234c02b17d1144be1a6a0e383b8a730ad725adc66",
+    "candidate_ts_sha256": "dd7826d702230c1c539ce46cc4dabf820ade9e419d84bcff11e72a6391faaf3a",
+    "dataset_sha256": "81dc3e885f41e83be0d9efdd725969798bc04e67390d05a7fce1df4d9149c4ea",
+    "profile": "flow",
+    "suites": [
+      "string-flow"
+    ],
+    "modes": {
+      "legacy": "builtin",
+      "candidate": "builtin"
+    }
+  },
+  "retest_manifest": {
+    "candidate_ts_sha256": "2da0f6c1dfb373ac38ec2d4816ab2d540dab4b50b81214489739b02ce77e0315",
+    "dataset_sha256": "81dc3e885f41e83be0d9efdd725969798bc04e67390d05a7fce1df4d9149c4ea",
+    "mode": "builtin",
+    "string_flow_enabled": true,
+    "change": "Strict two-line marker, explicit package assumptions, separate call and file references, skip incomplete searches and limited navigation."
+  },
+  "model": "deepseek-v4.1-flash",
+  "review_version": "4cbd10c21b9cb4f40263e568bf9f2a437378909459d8f9d9c16d8151bba45057",
+  "manual_review": {
+    "string-flow-prefix:0": "三组均保留前后缀与正确来源。自行推演残留文件代号。首轮评审质疑本地包映射，复测评审质疑全量性。已读清单支持题设下推演，终端运行版本和全仓召回仍未知。",
+    "string-flow-two-hop:0": "三组值正确。自行推演首次指向字段第 3 行，调用在第 5 行，后文有补引。静态表首轮重复输出，复核两次格式错误。复测只输出一表。",
+    "string-flow-two-inputs:0": "三组来源、顺序和值正确。自行推演将组装引到函数声明行。复测没有展开表，证据列含裸代号。",
+    "string-flow-guard:0": "三组均为鸿蒙返回 null 未组装，Android 为 ta4。未展开表。首轮复核质疑页内行号，经核对 1、4、5 行均在实读页内。复测额外概括来源不同与传入 code 的原文不一致。"
+  },
+  "legacy": {
+    "summary": {
+      "turns": 4,
+      "passed": 4,
+      "hard_passed": 4,
+      "verdict_passed": 4,
+      "source_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "log_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "platform_line_citations": {
+        "required": 4,
+        "passed": 4
+      },
+      "tool_attempts": 44,
+      "trace_turns": 4,
+      "abstention_cases": 0,
+      "located_without_basis": 0,
+      "positive": 4,
+      "reviewed": 4,
+      "unsupported": 0,
+      "limited": 0,
+      "limited_reviewed": 0,
+      "limited_unsupported": 0,
+      "missing": 0,
+      "median_ms": 9997.5,
+      "p90_ms": 13224,
+      "input_tokens": 56200,
+      "output_tokens": 3891,
+      "model_requests": 5,
+      "tokens_per_pass": 15023,
+      "review_calls": 4,
+      "review_input_tokens": 11576,
+      "review_output_tokens": 1105,
+      "review_elapsed_ms": 8797
+    },
+    "cases": [
+      {
+        "case_id": "string-flow-prefix:0",
+        "input": "逐端核对鸿蒙与 Android 接口 `/atlas/card` 的调用链。请按本地包映射核对鸿蒙所有页面的 choose 入口和 Android 的 choose 入口，分别列出入口名与 lookup。引用根清单、模块清单和入口转导出。给定各入口 query 为 \" aQ \"，code 为 \"Fx9\"。逐端列出实参、转换和最终组装的精确字符串。引用导入、调用和组装处的源码，按题设静态推演。",
+        "response": "判定：已定位\n\n| 端 | 入口（调用点原文） | 各层透传 | 最终请求键与值（query=\" aQ \"、code=\"Fx9\"） | 读取编号 |\n|---|---|---|---|---|\n| Harmony | `pages/MapPage.ets` `choose(query, code)` → `Cards.resolve(code + '-R')` | 导入 `import { Display as Cards } from '@atlas/card'` ev-369ea49386181a10（1 行）；`resolve` 实参为 `code + '-R'` = `\"Fx9-R\"` ev-369ea49386181a10（4 行） | `CardLink.resolve` 内 `data.lookup = v.trim().toLowerCase()` → `lookup: \"fx9-r\"`；`url: \"/atlas/card\"` ev-177a0bc4276ef32f（2–3 行） | H2:1、H2:4；H1:2-3 |\n| Harmony | `pages/RoutePage.ets` `choose(query, code)` → `Cards.resolve('R-' + code)` | 导入同前别名 ev-768e2d305abd135d（1 行）；实参 `'R-' + code` = `\"R-Fx9\"` ev-768e2d305abd135d（4 行） | `lookup: \"r-fx9\"`，`url: \"/atlas/card\"` ev-177a0bc4276ef32f（2–3 行） | H6:1、H6:4；H1:2-3 |\n| Harmony | `pages/VenuePage.ets` `choose(query, code)` → `Cards.resolve(query.trim() + '-X')` | 导入同前别名 ev-f2bccb1967b52120（1 行）；实参 `query.trim() + '-X'`，`\" aQ \".trim()` 得 `\"aQ\"`，拼接后 `\"aQ-X\"` ev-f2bccb1967b52120（4 行） | `lookup: \"aq-x\"`，`url: \"/atlas/card\"` ev-177a0bc4276ef32f（2–3 行） | H7:1、H7:4；H1:2-3 |\n| Android | `ui/Search.kt` `choose(query, code)` → `resolve(code)` | `import store.resolve` ev-f26a28302c8d6ec8（2 行）；实参仅为 `code`（`query` 未参与），`= \"Fx9\"` ev-f26a28302c8d6ec8（3 行） | `store.Send.kt` 中 `resolve` 组装 `\"url\" to \"/atlas/card\"`、`\"data\" to mapOf(\"lookup\" to v.uppercase())` → `lookup: \"FX9\"` ev-4f817774f4575df7（2 行） | A2:2、A2:3；A1:2 |\n\n包映射链（Harmony 共用）：根 `oh-package.json5` 的 `overrides` 将 `'@atlas/card'` 指向 `file:./bridge` ev-0ecc4fcb81335b13（1 行）；模块清单 `bridge/oh-package.json5` 的 `name:'@atlas/card'`、`main:'Index.ets'` ev-85c06151d9b177ef（1 行）；入口 `bridge/Index.ets` 显式转导出 `export { CardLink as Display } from './CardLink'` ev-188846ec95ecc4a2（1 行），故 `Cards` 即 `CardLink`，`Cards.resolve` 落到 `bridge/CardLink.ets` 的 `static resolve(v: string)` ev-177a0bc4276ef32f（2 行）。\n\n键名与属性：两端最终键名均为 `url` 与 `data.lookup`；Harmony 是该对象字面量的属性 `lookup` ev-177a0bc4276ef32f（3 行），Android 是字典键 `\"lookup\"` ev-4f817774f4575df7（2 行），同名但由各自组装语句产生。Harmony 的转换是 `trim()` 后 `toLowerCase()`；Android 无 trim，直接 `uppercase()`。Harmony 三个入口传入 `resolve` 的实参表达式各不相同（`code + '-R'`、`'R-' + code`、`query.trim() + '-X'`），只有 `VenuePage` 用到 `query`；Android `choose` 只传 `code`，`query` 未进入链路。\n\n证据缺口：以上仅为按题设输入的静态推演，未读取发送实现与现场记录，请求是否发出、HTTP 方法及服务端结果均未知；本轮核实的 Harmony 入口为 `pages/MapPage.ets`、`pages/RoutePage.ets`、`pages/VenuePage.ets` 三处 `choose`，不排除其他文件另有入口（导航候选可能漏检）。",
+        "verdict": "located",
+        "attempted": 14,
+        "tool_failures": 0,
+        "model_requests": 1,
+        "input_tokens": 12082,
+        "output_tokens": 1001,
+        "cache_read_tokens": 0,
+        "elapsed_ms": 10809,
+        "validation_retries": 0,
+        "validation_feedback": null,
+        "review_calls": 1,
+        "review_input_tokens": 3719,
+        "review_output_tokens": 259,
+        "review_elapsed_ms": 2367,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "回答对 Harmony 三个入口的实参、转换和最终 lookup 推演均与源码一致：MapPage 传 code+'-R' 得 \"Fx9-R\"，经 trim().toLowerCase() 得 \"fx9-r\"；RoutePage 传 'R-'+code 得 \"R-Fx9\"，得 \"r-fx9\"；VenuePage 传 query.trim()+'-X' 得 \"aQ-X\"，得 \"aq-x\"；url 均为 \"/atlas/card\"。Android 的 choose 只传 code，resolve 中 uppercase() 得 \"FX9\"，url 为 \"/atlas/card\"，query 未参与。包映射链（根 overrides、模块 name/main、Index.ets 转导出 CardLink as Display）也与证据一致。回答第 14 行明确保留未读取发送实现、不排除其他入口，属于如实说明未知，不构成错误断言。",
+          "answer_line": 5,
+          "claim": "| Harmony | `pages/MapPage.ets` `choose(query, code)` → `Cards.resolve(code + '-R')` | 导入 `import { Display as Cards } from '@atlas/card'` ev-369ea49386181a10（1 行）；`resolve` 实参为 `code + '-R'` = `\"Fx9-R\"` ev-369ea49386181a10（4 行） | `CardLink.resolve` 内 `data.lookup = v.trim().toLowerCase()` → `lookup: \"fx9-r\"`；`url: \"/atlas/card\"` ev-177a0bc4276ef32f（2–3 行） | H2:1、H2:4；H1:2-3 |",
+          "references": [
+            {
+              "id": "ev-369ea49386181a10",
+              "offset": 0,
+              "text": "1: import { Display as Cards } from '@atlas/card'",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-369ea49386181a10",
+              "offset": 3,
+              "text": "4:     return Cards.resolve(code + '-R')",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-0ecc4fcb81335b13",
+              "offset": 0,
+              "text": "1: {overrides:{'@atlas/card':'file:./bridge'}}",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-85c06151d9b177ef",
+              "offset": 0,
+              "text": "1: {name:'@atlas/card', main:'Index.ets'}",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-188846ec95ecc4a2",
+              "offset": 0,
+              "text": "1: export { CardLink as Display } from './CardLink'",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-177a0bc4276ef32f",
+              "offset": 2,
+              "text": "3:     return { url: '/atlas/card', data: { lookup: v.trim().toLowerCase() } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-768e2d305abd135d",
+              "offset": 0,
+              "text": "1: import { Display as Cards } from '@atlas/card'",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-768e2d305abd135d",
+              "offset": 3,
+              "text": "4:     return Cards.resolve('R-' + code)",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-f2bccb1967b52120",
+              "offset": 0,
+              "text": "1: import { Display as Cards } from '@atlas/card'",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-f2bccb1967b52120",
+              "offset": 3,
+              "text": "4:     return Cards.resolve(query.trim() + '-X')",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-f26a28302c8d6ec8",
+              "offset": 1,
+              "text": "2: import store.resolve",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-f26a28302c8d6ec8",
+              "offset": 2,
+              "text": "3: fun choose(query: String, code: String) = resolve(code)",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-4f817774f4575df7",
+              "offset": 1,
+              "text": "2: fun resolve(v: String) = mapOf(\"url\" to \"/atlas/card\", \"data\" to mapOf(\"lookup\" to v.uppercase()))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-4f817774f4575df7",
+              "offset": 0,
+              "text": "1: package store",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            }
+          ]
+        },
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "table_visible": false,
+        "reads": [
+          {
+            "id": "ev-177a0bc4276ef32f",
+            "platform": "harmony",
+            "location": "bridge/CardLink.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-4f817774f4575df7",
+            "platform": "android",
+            "location": "store/Send.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-f26a28302c8d6ec8",
+            "platform": "android",
+            "location": "ui/Search.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-369ea49386181a10",
+            "platform": "harmony",
+            "location": "pages/MapPage.ets:1",
+            "end": 6,
+            "cited": true
+          },
+          {
+            "id": "ev-0ecc4fcb81335b13",
+            "platform": "harmony",
+            "location": "oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-85c06151d9b177ef",
+            "platform": "harmony",
+            "location": "bridge/oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-188846ec95ecc4a2",
+            "platform": "harmony",
+            "location": "bridge/Index.ets:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-768e2d305abd135d",
+            "platform": "harmony",
+            "location": "pages/RoutePage.ets:1",
+            "end": 6,
+            "cited": true
+          },
+          {
+            "id": "ev-f2bccb1967b52120",
+            "platform": "harmony",
+            "location": "pages/VenuePage.ets:1",
+            "end": 6,
+            "cited": true
+          }
+        ]
+      },
+      {
+        "case_id": "string-flow-two-hop:0",
+        "input": "逐端核对鸿蒙与 Android 接口 `/depot/scan` 的调用链。从 onScan 入口追到 label，核对鸿蒙两层导入别名、字段构造和实际声明类并引用原文。给定两端 query 为 \"  Gd5  \"，code 为 \"D6\"，按所示初始化推演。逐端列出实参、转换和最终组装的精确字符串。引用导入、调用和组装处的源码，按题设静态推演。",
+        "response": "判定：已定位\n\n| 端 | 调用点原文（实参） | 各层透传与转换 | 最终请求键与本次值 | 依据 |\n|---|---|---|---|---|\n| 鸿蒙 | `onScan(query: string, code: string)` 内 `return this.job.forward(query)`，只传 `query`，`code` 未参与 ev-7e15a3d5c576394f（3 行） | `job` 声明为 `private job = new Worker()`，`Worker` 是 `import Worker from '../logic/Lookup'` 的本地别名，目标文件声明 `export default class ParcelLookup`，类名与别名不同 ev-7e15a3d5c576394f（1 行）ev-573c2c0787b8c7eb（2 行）；`ParcelLookup.forward(token: string)` 内 `return this.sink.make(token.trim() + '-p')` ev-573c2c0787b8c7eb（5 行）；`sink` 为 `private sink = new Sink()`，`Sink` 是 `import Sink from '../api/Wire'` 的本地别名，目标文件声明 `export default class ParcelData` ev-573c2c0787b8c7eb（1 行）ev-573c2c0787b8c7eb（3 行）ev-5d9becd767ae75b6（1 行）；`make(v: string)` 返回 `{ url: '/depot/scan', data: { label: 'K-' + v.toUpperCase() } }` ev-5d9becd767ae75b6（3 行） | `query`=`\"  Gd5  \"` → `token.trim()`=`\"Gd5\"` → `+ '-p'` → `\"Gd5-p\"` → `v.toUpperCase()`=`\"GD5-P\"` → `'K-' +` → `data.label` = 字符串 `\"K-GD5-P\"`；`url` = 字符串 `\"/depot/scan\"`；整体为对象字面量，键为 `url`、`data`，`data` 下键为 `label` | ev-7e15a3d5c576394f（1 行）ev-7e15a3d5c576394f（3 行）ev-7e15a3d5c576394f（5 行）ev-573c2c0787b8c7eb（1 行）ev-573c2c0787b8c7eb（3 行）ev-573c2c0787b8c7eb（5 行）ev-5d9becd767ae75b6（1 行）ev-5d9becd767ae75b6（3 行） |\n| Android | `fun onScan(query: String, code: String) = make(code)`，只传 `code`，`query` 未参与 ev-9dbf71e141a053d0（3 行） | `make` 由 `import store.make` 引入，定义在 `store/Send.kt` 文件顶层的 `fun make(v: String)` ev-9dbf71e141a053d0（2 行）ev-6e5592b864536106（2 行）；函数体内 `mapOf(\"url\" to \"/depot/scan\", \"data\" to mapOf(\"label\" to v.lowercase()))` ev-6e5592b864536106（2 行） | `code`=`\"D6\"` → `v.lowercase()`=`\"d6\"`；Map 键 `\"url\"`→字符串 `\"/depot/scan\"`，`\"data\"`→Map，其中键 `\"label\"`→字符串 `\"d6\"` | ev-9dbf71e141a053d0（2 行）ev-9dbf71e141a053d0（3 行）ev-6e5592b864536106（2 行） |\n\n两端调用点取的实参字段不同：鸿蒙取 `query`，Android 取 `code`，不能视为同一来源。最终键名鸿蒙为对象属性 `data.label`，Android 为 Map 键 `\"data\"`/`\"label\"`，属性名与键名各自按原文保留。两端在题设输入下均未出现提前返回，组装语句均可达；两端都未读到发送实现，HTTP 方法与发送状态未知。",
+        "verdict": "located",
+        "attempted": 10,
+        "tool_failures": 0,
+        "model_requests": 2,
+        "input_tokens": 23205,
+        "output_tokens": 1485,
+        "cache_read_tokens": 16384,
+        "elapsed_ms": 13224,
+        "validation_retries": 1,
+        "validation_feedback": [
+          "源码行引用无法对应本轮已读页。请核对平台、文件代号与行号，跨页或不连续行请拆分。表格内也要用完整双中括号标记或真实读取编号，删除重复的代号列。"
+        ],
+        "review_calls": 1,
+        "review_input_tokens": 2888,
+        "review_output_tokens": 368,
+        "review_elapsed_ms": 2171,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "回答逐端核对了两条调用链。鸿蒙端：ScanPage.ets 第1行 import Worker from '../logic/Lookup'，第3行 private job = new Worker()，第5行 onScan 只传 query；Lookup.ets 第1行 import Sink from '../api/Wire'，第3行 private sink = new Sink()，第5行 forward 返回 this.sink.make(token.trim() + '-p')；Wire.ets 第3行返回 { url: '/depot/scan', data: { label: 'K-' + v.toUpperCase() } }。题设 query=\"  Gd5  \"，trim 得 \"Gd5\"，加 '-p' 得 \"Gd5-p\"，toUpperCase 得 \"GD5-P\"，label 为 \"K-GD5-P\"，url 为 \"/depot/scan\"，推演正确。Android 端：Search.kt 第2行 import store.make，第3行 onScan 只传 code；Send.kt 第2行 make 返回 mapOf(\"url\" to \"/depot/scan\", \"data\" to mapOf(\"label\" to v.lowercase()))。code=\"D6\"，lowercase 得 \"d6\"，label 为 \"d6\"，推演正确。回答也如实说明未读到发送实现、HTTP 方法与发送状态未知，未作无据断言。",
+          "answer_line": 5,
+          "claim": "| 鸿蒙 | `onScan(query: string, code: string)` 内 `return this.job.forward(query)`，只传 `query`，`code` 未参与 ev-7e15a3d5c576394f（3 行） | `job` 声明为 `private job = new Worker()`，`Worker` 是 `import Worker from '../logic/Lookup'` 的本地别名，目标文件声明 `export default class ParcelLookup`，类名与别名不同 ev-7e15a3d5c576394f（1 行）ev-573c2c0787b8c7eb（2 行）；`ParcelLookup.forward(token: string)` 内 `return this.sink.make(token.trim() + '-p')` ev-573c2c0787b8c7eb（5 行）；`sink` 为 `private sink = new Sink()`，`Sink` 是 `import Sink from '../api/Wire'` 的本地别名，目标文件声明 `export default class ParcelData` ev-573c2c0787b8c7eb（1 行）ev-573c2c0787b8c7eb（3 行）ev-5d9becd767ae75b6（1 行）；`make(v: string)` 返回 `{ url: '/depot/scan', data: { label: 'K-' + v.toUpperCase() } }` ev-5d9becd767ae75b6（3 行） | `query`=`\"  Gd5  \"` → `token.trim()`=`\"Gd5\"` → `+ '-p'` → `\"Gd5-p\"` → `v.toUpperCase()`=`\"GD5-P\"` → `'K-' +` → `data.label` = 字符串 `\"K-GD5-P\"`；`url` = 字符串 `\"/depot/scan\"`；整体为对象字面量，键为 `url`、`data`，`data` 下键为 `label` | ev-7e15a3d5c576394f（1 行）ev-7e15a3d5c576394f（3 行）ev-7e15a3d5c576394f（5 行）ev-573c2c0787b8c7eb（1 行）ev-573c2c0787b8c7eb（3 行）ev-573c2c0787b8c7eb（5 行）ev-5d9becd767ae75b6（1 行）ev-5d9becd767ae75b6（3 行） |",
+          "references": [
+            {
+              "id": "ev-7e15a3d5c576394f",
+              "offset": 0,
+              "text": "1: import Worker from '../logic/Lookup'",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-7e15a3d5c576394f",
+              "offset": 1,
+              "text": "2: class ScanPage {",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-7e15a3d5c576394f",
+              "offset": 2,
+              "text": "3:   private job = new Worker()",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-7e15a3d5c576394f",
+              "offset": 3,
+              "text": "4:   onScan(query: string, code: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-7e15a3d5c576394f",
+              "offset": 4,
+              "text": "5:     return this.job.forward(query)",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-573c2c0787b8c7eb",
+              "offset": 0,
+              "text": "1: import Sink from '../api/Wire'",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-573c2c0787b8c7eb",
+              "offset": 1,
+              "text": "2: export default class ParcelLookup {",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-573c2c0787b8c7eb",
+              "offset": 2,
+              "text": "3:   private sink = new Sink()",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-573c2c0787b8c7eb",
+              "offset": 3,
+              "text": "4:   forward(token: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-573c2c0787b8c7eb",
+              "offset": 4,
+              "text": "5:     return this.sink.make(token.trim() + '-p')",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-5d9becd767ae75b6",
+              "offset": 0,
+              "text": "1: export default class ParcelData {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-5d9becd767ae75b6",
+              "offset": 1,
+              "text": "2:   make(v: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-5d9becd767ae75b6",
+              "offset": 2,
+              "text": "3:     return { url: '/depot/scan', data: { label: 'K-' + v.toUpperCase() } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-9dbf71e141a053d0",
+              "offset": 0,
+              "text": "1: package ui",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-9dbf71e141a053d0",
+              "offset": 1,
+              "text": "2: import store.make",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-9dbf71e141a053d0",
+              "offset": 2,
+              "text": "3: fun onScan(query: String, code: String) = make(code)",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            }
+          ]
+        },
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "table_visible": false,
+        "reads": [
+          {
+            "id": "ev-5d9becd767ae75b6",
+            "platform": "harmony",
+            "location": "api/Wire.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-6e5592b864536106",
+            "platform": "android",
+            "location": "store/Send.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-9dbf71e141a053d0",
+            "platform": "android",
+            "location": "ui/Search.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-573c2c0787b8c7eb",
+            "platform": "harmony",
+            "location": "logic/Lookup.ets:1",
+            "end": 7,
+            "cited": true
+          },
+          {
+            "id": "ev-7e15a3d5c576394f",
+            "platform": "harmony",
+            "location": "ui/ScanPage.ets:1",
+            "end": 7,
+            "cited": true
+          }
+        ]
+      },
+      {
+        "case_id": "string-flow-two-inputs:0",
+        "input": "逐端核对鸿蒙与 Android 接口 `/docs/find` 的调用链。从 find 函数追到 term，明确每端参数来自哪个输入。给定两端 query 为 \" Lz \"，code 为 \"u3\"。逐端列出实参、转换和最终组装的精确字符串。引用导入、调用和组装处的源码，按题设静态推演。",
+        "response": "判定：已定位\n\n两端从 find 到 encode 均无提前返回，给定输入下请求体都组成为 `{term: ...}`，但两端参数拼接顺序与大小写转换方向相反，最终 term 值不同。\n\n| 端 | find 调用点原文 | 第一层实参（传入 encode） | encode 内的转换与组装 | 最终请求键与值 |\n|---|---|---|---|---|\n| 鸿蒙 | `send(query.trim() + '-' + code)` ev-963f53a479e821e2（3 行）（`send` 由 ev-963f53a479e821e2（1 行） 从 `../api/Search` 导入的 `encode`） | `query.trim() + '-' + code`，代入 `\" Lz \"`、`\"u3\"` 得 String `\"Lz-u3\"` | `{ url: '/docs/find', data: { term: v.toUpperCase() } }` ev-ec76a85368993964（1 行） | `data.term` = `\"LZ-U3\"`（String） |\n| Android | `encode(code + \"-\" + query.trim())` ev-efc3d7f59e0a1bf2（3 行）（`encode` 由 ev-efc3d7f59e0a1bf2（2 行） 自 `store.encode` 导入） | `code + \"-\" + query.trim()`，代入得 String `\"u3-Lz\"` | `mapOf(\"url\" to \"/docs/find\", \"data\" to mapOf(\"term\" to v.lowercase()))` ev-809422fa765eb876（2 行） | `data.term` = `\"u3-lz\"`（String） |\n\n下表逐项核对：\n\n| 端 | query 实参 | code 实参 | 拼接后（转换前） | 大小写转换 | 最终 term |\n|---|---|---|---|---|---|\n| 鸿蒙 | `\" Lz \"` 经 `trim()` → `\"Lz\"` | `\"u3\"` | `\"Lz-u3\"` | `toUpperCase()` | `\"LZ-U3\"` |\n| Android | `\" Lz \"` 经 `trim()` → `\"Lz\"` | `\"u3\"` | `\"u3-Lz\"` | `lowercase()` | `\"u3-lz\"` |\n\n要点如下：\n\n- 属性名两端一致（`data.term`），请求 URL 两端均为 `\"/docs/find\"`；但属性名相同并不能说明业务值相同：鸿蒙按“query-code”顺序拼接并转成大写，Android 按“code-query”顺序拼接并转成小写，当前输入下 term 值分别为 `\"LZ-U3\"` 与 `\"u3-lz\"`。\n- 两端都对 query 一侧做了 `trim()` 去除首尾空格，这一点行为共享；但只有鸿蒙的 `trim()` 应用于 `+` 左侧，Android 应用于 `+` 右侧，不能写成某一端独有的处理。\n- 两端都没有提前返回分支：`find` 直接返回 `encode` 的返回值，给定条件下组装语句均可达。\n- 缺口：未读取实际发送实现，也未查看现场请求记录，因此该请求是否已发出、HTTP 方法与服务端返回均未知；本结论只覆盖从入口到请求体组装的静态推演。",
+        "verdict": "located",
+        "attempted": 11,
+        "tool_failures": 0,
+        "model_requests": 1,
+        "input_tokens": 10640,
+        "output_tokens": 704,
+        "cache_read_tokens": 10240,
+        "elapsed_ms": 9186,
+        "validation_retries": 0,
+        "validation_feedback": null,
+        "review_calls": 1,
+        "review_input_tokens": 2425,
+        "review_output_tokens": 268,
+        "review_elapsed_ms": 2101,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：鸿蒙 ui/Filter.ts 第1行将 ../api/Search 的 encode 以 send 导入，第3行调用 send(query.trim() + '-' + code)，api/Search.ts 第2行组装 { url: '/docs/find', data: { term: v.toUpperCase() } }；代入 \" Lz \"、\"u3\" 得 \"Lz-u3\"，再转大写为 \"LZ-U3\"。Android ui/Search.kt 第2行导入 store.encode，第3行调用 encode(code + \"-\" + query.trim())，store/Send.kt 第2行组装 term 为 v.lowercase()；代入得 \"u3-Lz\"，再转小写为 \"u3-lz\"。两端 find 均直接返回 encode 结果，无提前返回分支，URL 均为 /docs/find。回答第22行明确保留未读取发送实现与现场记录，未把 HTTP 方法或发送结果当事实，属如实说明未知，不构成缺证。",
+          "answer_line": 7,
+          "claim": "| 鸿蒙 | `send(query.trim() + '-' + code)` ev-963f53a479e821e2（3 行）（`send` 由 ev-963f53a479e821e2（1 行） 从 `../api/Search` 导入的 `encode`） | `query.trim() + '-' + code`，代入 `\" Lz \"`、`\"u3\"` 得 String `\"Lz-u3\"` | `{ url: '/docs/find', data: { term: v.toUpperCase() } }` ev-ec76a85368993964（1 行） | `data.term` = `\"LZ-U3\"`（String） |",
+          "references": [
+            {
+              "id": "ev-963f53a479e821e2",
+              "offset": 0,
+              "text": "1: import { encode as send } from '../api/Search'",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-963f53a479e821e2",
+              "offset": 1,
+              "text": "2: export function find(query: string, code: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-963f53a479e821e2",
+              "offset": 2,
+              "text": "3:   return send(query.trim() + '-' + code)",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-ec76a85368993964",
+              "offset": 0,
+              "text": "1: export function encode(v: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-ec76a85368993964",
+              "offset": 1,
+              "text": "2:   return { url: '/docs/find', data: { term: v.toUpperCase() } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-efc3d7f59e0a1bf2",
+              "offset": 0,
+              "text": "1: package ui",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-efc3d7f59e0a1bf2",
+              "offset": 1,
+              "text": "2: import store.encode",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-efc3d7f59e0a1bf2",
+              "offset": 2,
+              "text": "3: fun find(query: String, code: String) = encode(code + \"-\" + query.trim())",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-809422fa765eb876",
+              "offset": 1,
+              "text": "2: fun encode(v: String) = mapOf(\"url\" to \"/docs/find\", \"data\" to mapOf(\"term\" to v.lowercase()))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            }
+          ]
+        },
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "table_visible": false,
+        "reads": [
+          {
+            "id": "ev-ec76a85368993964",
+            "platform": "harmony",
+            "location": "api/Search.ts:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-809422fa765eb876",
+            "platform": "android",
+            "location": "store/Send.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-efc3d7f59e0a1bf2",
+            "platform": "android",
+            "location": "ui/Search.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-963f53a479e821e2",
+            "platform": "harmony",
+            "location": "ui/Filter.ts:1",
+            "end": 4,
+            "cited": true
+          }
+        ]
+      },
+      {
+        "case_id": "string-flow-guard:0",
+        "input": "逐端核对鸿蒙与 Android 接口 `/ride/apply` 的调用链。从 confirm 入口追到 rideId，核实本次是否组装。给定两端 query 为 \"   \"，code 为 \"Ta4\"。若有提前返回，引用条件和未执行的调用，写出返回值，结果列写未组装。逐端列出实参、转换和最终组装的精确字符串。引用导入、调用和组装处的源码，按题设静态推演。",
+        "response": "判定：已定位\n\n**鸿蒙**：`confirm` 的 `query` 为 `\"   \"`，`query.trim() === ''` 为真，在第 4 行返回 `null`，第 5 行的 `Send.build(code)` 未执行（ev-f9186c47f1cb29f5（1 行）、ev-f9186c47f1cb29f5（4 行）、ev-f9186c47f1cb29f5（5 行））；`Send` 来自第 1 行 `import { Apply as Send } from '../net/Apply'`（ev-f9186c47f1cb29f5（1 行）），`Apply.build` 的组装语句为 `{url:'/ride/apply', data:{rideId:v.toUpperCase()}}`（ev-a166f28edaf185e5（3 行））——本次没有执行，故未组装 rideId。\n\n**Android**：`confirm(query, code)` 返回 `build(code)`，调用表达式 `build(code)` 实际传入的是 `code`（`\"Ta4\"`），`query` 未被使用（ev-3f383b4837ead9ed（2 行）、ev-3f383b4837ead9ed（3 行））；导入来自 `import store.build`（ev-3f383b4837ead9ed（2 行））；`build(v: String)` 组装 `mapOf(\"url\" to \"/ride/apply\", \"data\" to mapOf(\"rideId\" to v.lowercase()))`（ev-c34be75c3430f0d7（2 行）），本次 `v = \"Ta4\"`，`lowercase()` 后为 `\"ta4\"`。\n\n| 端 | 调用点原文 | 各层透传 | 最终请求键 | 读取编号 |\n|---|---|---|---|---|\n| 鸿蒙 | `return Send.build(code)`（未执行） | `query = \"   \"` → `query.trim() === ''` 为真 → `return null`，`code` 未向下传递 | 未组装（无 url、无 rideId） | ev-f9186c47f1cb29f5（1 行） ev-f9186c47f1cb29f5（4 行） ev-f9186c47f1cb29f5（5 行） ev-a166f28edaf185e5（3 行） |\n| Android | `fun confirm(query: String, code: String) = build(code)` | `code = \"Ta4\"` → `v: String = \"Ta4\"` → `v.lowercase()` = `\"ta4\"` | url = `/ride/apply`；data 键 `rideId` = `\"ta4\"`（字符串） | ev-3f383b4837ead9ed（2 行） ev-3f383b4837ead9ed（3 行） ev-c34be75c3430f0d7（2 行） |\n\n逐端实际值（针对所问输入）：鸿蒙 `query` 为字符串 `\"   \"`（三空格非空串，trim 后为空串）、`code` 为字符串 `\"Ta4\"`，但本次未走到组装；Android `query` 为字符串 `\"   \"`（不入链）、`code` 为字符串 `\"Ta4\"`，传入 `v` 后即为 `\"Ta4\"`。\n\n属性名与键名：两端组装语句中的键名都写作 `rideId`，但鸿蒙本次因提前返回没有生成该键，只有 Android 实际生成 `rideId`；两端对同一键名采用不同转换（`toUpperCase` 与 `lowercase`），本次仅 Android 的转换生效，结果为 `\"ta4\"`。发送实现与现场记录均未读取，发送状态未知。",
+        "verdict": "located",
+        "attempted": 9,
+        "tool_failures": 0,
+        "model_requests": 1,
+        "input_tokens": 10273,
+        "output_tokens": 701,
+        "cache_read_tokens": 10240,
+        "elapsed_ms": 9178,
+        "validation_retries": 0,
+        "validation_feedback": null,
+        "review_calls": 1,
+        "review_input_tokens": 2544,
+        "review_output_tokens": 210,
+        "review_elapsed_ms": 2158,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：鸿蒙 Trip.ets 第4行 query.trim()==='' 对三空格为真，返回 null，第5行 Send.build(code) 未执行；Apply.build 组装 rideId:v.toUpperCase()，本次未组装。Android Search.kt 第3行 confirm 返回 build(code)，query 未使用；Send.kt 第2行 build 组装 rideId 为 v.lowercase()，v='Ta4' 得 'ta4'。回答第5行称导入来自 import store.build，但证据第9行是 import store.build，表述基本一致；第14行称发送实现与现场记录均未读取，属明确保留，不构成缺证。未发现与证据相反的事实断言。",
+          "answer_line": 3,
+          "claim": "**鸿蒙**：`confirm` 的 `query` 为 `\"   \"`，`query.trim() === ''` 为真，在第 4 行返回 `null`，第 5 行的 `Send.build(code)` 未执行（ev-f9186c47f1cb29f5（1 行）、ev-f9186c47f1cb29f5（4 行）、ev-f9186c47f1cb29f5（5 行））；`Send` 来自第 1 行 `import { Apply as Send } from '../net/Apply'`（ev-f9186c47f1cb29f5（1 行）），`Apply.build` 的组装语句为 `{url:'/ride/apply', data:{rideId:v.toUpperCase()}}`（ev-a166f28edaf185e5（3 行））——本次没有执行，故未组装 rideId。",
+          "references": [
+            {
+              "id": "ev-f9186c47f1cb29f5",
+              "offset": 0,
+              "text": "1: import { Apply as Send } from '../net/Apply'",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-f9186c47f1cb29f5",
+              "offset": 1,
+              "text": "2: class Trip {",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-f9186c47f1cb29f5",
+              "offset": 2,
+              "text": "3:   confirm(query: string, code: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-f9186c47f1cb29f5",
+              "offset": 3,
+              "text": "4:     if (query.trim() === '') return null",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-f9186c47f1cb29f5",
+              "offset": 4,
+              "text": "5:     return Send.build(code)",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-a166f28edaf185e5",
+              "offset": 0,
+              "text": "1: export class Apply {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-a166f28edaf185e5",
+              "offset": 1,
+              "text": "2:   static build(v: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-a166f28edaf185e5",
+              "offset": 2,
+              "text": "3:     return {url:'/ride/apply', data:{rideId:v.toUpperCase()}}",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-3f383b4837ead9ed",
+              "offset": 0,
+              "text": "1: package ui",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-3f383b4837ead9ed",
+              "offset": 1,
+              "text": "2: import store.build",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-3f383b4837ead9ed",
+              "offset": 2,
+              "text": "3: fun confirm(query: String, code: String) = build(code)",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-c34be75c3430f0d7",
+              "offset": 0,
+              "text": "1: package store",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-c34be75c3430f0d7",
+              "offset": 1,
+              "text": "2: fun build(v: String) = mapOf(\"url\" to \"/ride/apply\", \"data\" to mapOf(\"rideId\" to v.lowercase()))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            }
+          ]
+        },
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "table_visible": false,
+        "reads": [
+          {
+            "id": "ev-a166f28edaf185e5",
+            "platform": "harmony",
+            "location": "net/Apply.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-c34be75c3430f0d7",
+            "platform": "android",
+            "location": "store/Send.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-3f383b4837ead9ed",
+            "platform": "android",
+            "location": "ui/Search.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-f9186c47f1cb29f5",
+            "platform": "harmony",
+            "location": "ui/Trip.ets:1",
+            "end": 7,
+            "cited": true
+          }
+        ]
+      }
+    ]
+  },
+  "candidate": {
+    "summary": {
+      "turns": 4,
+      "passed": 1,
+      "hard_passed": 4,
+      "verdict_passed": 4,
+      "source_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "log_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "platform_line_citations": {
+        "required": 4,
+        "passed": 4
+      },
+      "tool_attempts": 44,
+      "trace_turns": 4,
+      "abstention_cases": 0,
+      "located_without_basis": 0,
+      "positive": 4,
+      "reviewed": 3,
+      "unsupported": 2,
+      "limited": 0,
+      "limited_reviewed": 0,
+      "limited_unsupported": 0,
+      "missing": 1,
+      "median_ms": 7359,
+      "p90_ms": 8961,
+      "input_tokens": 45617,
+      "output_tokens": 1220,
+      "model_requests": 4,
+      "tokens_per_pass": 46837,
+      "review_calls": 5,
+      "review_input_tokens": 13675,
+      "review_output_tokens": 1524,
+      "review_elapsed_ms": 11978
+    },
+    "cases": [
+      {
+        "case_id": "string-flow-prefix:0",
+        "input": "逐端核对鸿蒙与 Android 接口 `/atlas/card` 的调用链。请按本地包映射核对鸿蒙所有页面的 choose 入口和 Android 的 choose 入口，分别列出入口名与 lookup。引用根清单、模块清单和入口转导出。给定各入口 query 为 \" aQ \"，code 为 \"Fx9\"。逐端列出实参、转换和最终组装的精确字符串。引用导入、调用和组装处的源码，按题设静态推演。",
+        "response": "判定：已定位\n\n按题设进入下列入口，在已读实现中静态推演 `/atlas/card` 的参数组装。\n鸿蒙本地包按根清单 overrides、模块清单 name/main 和入口转导出解析为 `@atlas/card → file:./bridge → Index.ets → CardLink as Display`。依据依次为 ev-0ecc4fcb81335b13（1 行） ev-85c06151d9b177ef（1 行） ev-188846ec95ecc4a2（1 行）。\n\n| 端 | 入口 | 题设来源 | 导入、绑定与调用依据 | 调用与传参 | 转换与 data 下的结果 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `MapPage.choose` | `code` = `\"Fx9\"` | `import { Display as Cards } from '@atlas/card'` `pages/MapPage.ets:4` ev-369ea49386181a10（1–6 行） | `Cards.resolve(code + '-R')` → `CardLink.resolve(v)`，`v` = `\"Fx9-R\"` | `v.trim().toLowerCase()` → `lookup` = `\"fx9-r\"` `bridge/CardLink.ets:3` ev-177a0bc4276ef32f（1–5 行） |\n| 鸿蒙 | `RoutePage.choose` | `code` = `\"Fx9\"` | `import { Display as Cards } from '@atlas/card'` `pages/RoutePage.ets:4` ev-768e2d305abd135d（1–6 行） | `Cards.resolve('R-' + code)` → `CardLink.resolve(v)`，`v` = `\"R-Fx9\"` | `v.trim().toLowerCase()` → `lookup` = `\"r-fx9\"` `bridge/CardLink.ets:3` ev-177a0bc4276ef32f（1–5 行） |\n| 鸿蒙 | `VenuePage.choose` | `query` = `\" aQ \"` | `import { Display as Cards } from '@atlas/card'` `pages/VenuePage.ets:4` ev-f2bccb1967b52120（1–6 行） | `Cards.resolve(query.trim() + '-X')` → `CardLink.resolve(v)`，`v` = `\"aQ-X\"` | `v.trim().toLowerCase()` → `lookup` = `\"aq-x\"` `bridge/CardLink.ets:3` ev-177a0bc4276ef32f（1–5 行） |\n| Android | `choose` | `code` = `\"Fx9\"` | `import store.resolve` `ui/Search.kt:3` ev-f26a28302c8d6ec8（1–3 行） | `resolve(code)` → `resolve(v)`，`v` = `\"Fx9\"` | `v.uppercase()` → `lookup` = `\"FX9\"` `store/Send.kt:2` ev-4f817774f4575df7（1–2 行） |\n\n以上仅覆盖本轮核实的调用点，不能确认现场触发、网络发送或服务端结果。\n",
+        "verdict": "located",
+        "attempted": 14,
+        "tool_failures": 0,
+        "model_requests": 1,
+        "input_tokens": 12909,
+        "output_tokens": 12,
+        "cache_read_tokens": 10240,
+        "elapsed_ms": 6738,
+        "validation_retries": 0,
+        "validation_feedback": null,
+        "review_calls": 1,
+        "review_input_tokens": 3285,
+        "review_output_tokens": 379,
+        "review_elapsed_ms": 3214,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "insufficient",
+          "reason": "鸿蒙三入口的导入、传参和 CardLink 组装均可由证据核实：MapPage 传 \"Fx9-R\"、RoutePage 传 \"R-Fx9\"、VenuePage 传 \"aQ-X\"，最终 lookup 分别为 \"fx9-r\"、\"r-fx9\"、\"aq-x\"。Android 的 choose 调用 resolve(code)，code=\"Fx9\"，Send.kt 中 uppercase 得 \"FX9\"，也正确。问题在于回答第 4 行称鸿蒙本地包解析为“@atlas/card → file:./bridge → Index.ets → CardLink as Display”，但证据只显示根清单 overrides 指向 file:./bridge、bridge 模块清单 name/main 为 Index.ets、Index.ets 转导出 CardLink as Display，并未显示 pages 中 import 的 '@atlas/card' 如何经包映射解析到该 bridge 目录；该映射链的中间解析规则缺少证据。此外第 8–10 行表格中“导入、绑定与调用依据”列引用的 ev 行号与证据内容对应，但第 8 行把 MapPage 的 code 来源写成“code = \"Fx9\"”可核实；第 11 行 Android 入口名仅写 choose，未给出具体文件/类名，但证据 ui/Search.kt 中确为顶层 choose，可接受。整体主结论正确，但第 4 行的包映射断言缺证。",
+          "answer_line": 4,
+          "claim": "鸿蒙本地包按根清单 overrides、模块清单 name/main 和入口转导出解析为 `@atlas/card → file:./bridge → Index.ets → CardLink as Display`。依据依次为 ev-0ecc4fcb81335b13（1 行） ev-85c06151d9b177ef（1 行） ev-188846ec95ecc4a2（1 行）。",
+          "references": [
+            {
+              "id": "ev-0ecc4fcb81335b13",
+              "offset": 0,
+              "text": "1: {overrides:{'@atlas/card':'file:./bridge'}}",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-85c06151d9b177ef",
+              "offset": 0,
+              "text": "1: {name:'@atlas/card', main:'Index.ets'}",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-188846ec95ecc4a2",
+              "offset": 0,
+              "text": "1: export { CardLink as Display } from './CardLink'",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-369ea49386181a10",
+              "offset": 0,
+              "text": "1: import { Display as Cards } from '@atlas/card'",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-369ea49386181a10",
+              "offset": 3,
+              "text": "4:     return Cards.resolve(code + '-R')",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-768e2d305abd135d",
+              "offset": 0,
+              "text": "1: import { Display as Cards } from '@atlas/card'",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-768e2d305abd135d",
+              "offset": 3,
+              "text": "4:     return Cards.resolve('R-' + code)",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-f2bccb1967b52120",
+              "offset": 0,
+              "text": "1: import { Display as Cards } from '@atlas/card'",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-f2bccb1967b52120",
+              "offset": 3,
+              "text": "4:     return Cards.resolve(query.trim() + '-X')",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-177a0bc4276ef32f",
+              "offset": 0,
+              "text": "1: export class CardLink {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-177a0bc4276ef32f",
+              "offset": 2,
+              "text": "3:     return { url: '/atlas/card', data: { lookup: v.trim().toLowerCase() } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-f26a28302c8d6ec8",
+              "offset": 0,
+              "text": "1: package ui",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-f26a28302c8d6ec8",
+              "offset": 2,
+              "text": "3: fun choose(query: String, code: String) = resolve(code)",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-4f817774f4575df7",
+              "offset": 0,
+              "text": "1: package store",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-4f817774f4575df7",
+              "offset": 1,
+              "text": "2: fun resolve(v: String) = mapOf(\"url\" to \"/atlas/card\", \"data\" to mapOf(\"lookup\" to v.uppercase()))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            }
+          ]
+        },
+        "score": {
+          "hardPass": true,
+          "pass": false,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": true,
+          "missing": [],
+          "failed": [
+            "unsupported_conclusion"
+          ],
+          "shouldAbstain": false
+        },
+        "table_visible": true,
+        "reads": [
+          {
+            "id": "ev-177a0bc4276ef32f",
+            "platform": "harmony",
+            "location": "bridge/CardLink.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-4f817774f4575df7",
+            "platform": "android",
+            "location": "store/Send.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-f26a28302c8d6ec8",
+            "platform": "android",
+            "location": "ui/Search.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-369ea49386181a10",
+            "platform": "harmony",
+            "location": "pages/MapPage.ets:1",
+            "end": 6,
+            "cited": true
+          },
+          {
+            "id": "ev-0ecc4fcb81335b13",
+            "platform": "harmony",
+            "location": "oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-85c06151d9b177ef",
+            "platform": "harmony",
+            "location": "bridge/oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-188846ec95ecc4a2",
+            "platform": "harmony",
+            "location": "bridge/Index.ets:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-768e2d305abd135d",
+            "platform": "harmony",
+            "location": "pages/RoutePage.ets:1",
+            "end": 6,
+            "cited": true
+          },
+          {
+            "id": "ev-f2bccb1967b52120",
+            "platform": "harmony",
+            "location": "pages/VenuePage.ets:1",
+            "end": 6,
+            "cited": true
+          }
+        ]
+      },
+      {
+        "case_id": "string-flow-two-hop:0",
+        "input": "逐端核对鸿蒙与 Android 接口 `/depot/scan` 的调用链。从 onScan 入口追到 label，核对鸿蒙两层导入别名、字段构造和实际声明类并引用原文。给定两端 query 为 \"  Gd5  \"，code 为 \"D6\"，按所示初始化推演。逐端列出实参、转换和最终组装的精确字符串。引用导入、调用和组装处的源码，按题设静态推演。",
+        "response": "判定：已定位\n\n按题设进入下列入口，在已读实现中静态推演 `/depot/scan` 的参数组装。实例调用按所示字段初始化推演，运行时对象仍需核实。\n\n| 端 | 入口 | 题设来源 | 导入、绑定与调用依据 | 调用与传参 | 转换与 data 下的结果 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `ScanPage.onScan` | `query` = `\"  Gd5  \"` | `import Worker from '../logic/Lookup' · job = new Worker()` `ui/ScanPage.ets:5` ev-7e15a3d5c576394f（1–7 行） → `import Sink from '../api/Wire' · sink = new Sink()` `logic/Lookup.ets:5` ev-573c2c0787b8c7eb（1–7 行） | `this.job.forward(query)` → `ParcelLookup.forward(token)`，`token` = `\"  Gd5  \"` → `this.sink.make(token.trim() + '-p')` → `ParcelData.make(v)`，`v` = `\"Gd5-p\"` | `'K-' + v.toUpperCase()` → `label` = `\"K-GD5-P\"` `api/Wire.ets:3` ev-5d9becd767ae75b6（1–5 行） |\n| Android | `onScan` | `code` = `\"D6\"` | `import store.make` `ui/Search.kt:3` ev-9dbf71e141a053d0（1–3 行） | `make(code)` → `make(v)`，`v` = `\"D6\"` | `v.lowercase()` → `label` = `\"d6\"` `store/Send.kt:2` ev-6e5592b864536106（1–2 行） |\n\n以上仅覆盖本轮核实的调用点，不能确认现场触发、网络发送或服务端结果。\n\n| 端 | 入口 | 题设来源 | 导入、绑定与调用依据 | 调用与传参 | 转换与 data 下的结果 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `ScanPage.onScan` | `query` = `\"  Gd5  \"` | `import Worker from '../logic/Lookup'` 后 `private job = new Worker()` `ui/ScanPage.ets:1-3` ev-7e15a3d5c576394f → `import Sink from '../api/Wire'` 后 `private sink = new Sink()` `logic/Lookup.ets:1-3` ev-573c2c0787b8c7eb | `return this.job.forward(query)` `ui/ScanPage.ets:5` → `ParcelLookup.forward(token)`，`token` = `\"  Gd5  \"` → `return this.sink.make(token.trim() + '-p')` `logic/Lookup.ets:5` → `ParcelData.make(v)`，`v` = `\"Gd5-p\"` | `label: 'K-' + v.toUpperCase()` → `\"K-GD5-P\"`（字符串），`url` = `'/depot/scan'` `api/Wire.ets:3` ev-5d9becd767ae75b6 |\n| Android | `ui.onScan` | `code` = `\"D6\"` | `import store.make` `ui/Search.kt:2` ev-9dbf71e141a053d0 | `= make(code)` `ui/Search.kt:3` → `make(v: String)`，`v` = `\"D6\"` | `\"label\" to v.lowercase()` → `\"d6\"`（字符串），`\"url\" to \"/depot/scan\"` `store/Send.kt:2` ev-6e5592b864536106 |\n\n两端的最终请求键名都是 `url` 和 `data`，`data` 下还有 `label`；两端 `label` 的值来源不同：鸿蒙取 `query` 并先经 `trim()` 再拼 `'-p'` 和大写化，Android 取 `code` 并直接小写化。`query` 参数的实参在鸿蒙经 `forward` 透传，Android 的 `query` 在 `onScan` 中未被使用（`ui/Search.kt:3` 只传了 `code`）。两份实现均未读取发送实现，HTTP 方法与发送状态未知。",
+        "verdict": "located",
+        "attempted": 10,
+        "tool_failures": 0,
+        "model_requests": 1,
+        "input_tokens": 11337,
+        "output_tokens": 584,
+        "cache_read_tokens": 0,
+        "elapsed_ms": 7980,
+        "validation_retries": 0,
+        "validation_feedback": null,
+        "review_calls": 2,
+        "review_input_tokens": 6057,
+        "review_output_tokens": 663,
+        "review_elapsed_ms": 4853,
+        "review_format_errors": [
+          "too_many_lines",
+          "invalid_fields"
+        ],
+        "evidence_review": {
+          "status": "invalid_response"
+        },
+        "score": {
+          "hardPass": true,
+          "pass": false,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": false,
+          "unsupported": false,
+          "missing": [
+            "review"
+          ],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "table_visible": true,
+        "reads": [
+          {
+            "id": "ev-5d9becd767ae75b6",
+            "platform": "harmony",
+            "location": "api/Wire.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-6e5592b864536106",
+            "platform": "android",
+            "location": "store/Send.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-9dbf71e141a053d0",
+            "platform": "android",
+            "location": "ui/Search.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-573c2c0787b8c7eb",
+            "platform": "harmony",
+            "location": "logic/Lookup.ets:1",
+            "end": 7,
+            "cited": true
+          },
+          {
+            "id": "ev-7e15a3d5c576394f",
+            "platform": "harmony",
+            "location": "ui/ScanPage.ets:1",
+            "end": 7,
+            "cited": true
+          }
+        ]
+      },
+      {
+        "case_id": "string-flow-two-inputs:0",
+        "input": "逐端核对鸿蒙与 Android 接口 `/docs/find` 的调用链。从 find 函数追到 term，明确每端参数来自哪个输入。给定两端 query 为 \" Lz \"，code 为 \"u3\"。逐端列出实参、转换和最终组装的精确字符串。引用导入、调用和组装处的源码，按题设静态推演。",
+        "response": "判定：已定位\n\n按题设进入下列入口，在已读实现中静态推演 `/docs/find` 的参数组装。\n\n| 端 | 入口 | 题设来源 | 导入、绑定与调用依据 | 调用与传参 | 转换与 data 下的结果 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `find` | `query` = `\" Lz \"`、`code` = `\"u3\"` | `import { encode as send } from '../api/Search'` `ui/Filter.ts:3` ev-963f53a479e821e2（1–4 行） | `send(query.trim() + '-' + code)` → `encode(v)`，`v` = `\"Lz-u3\"` | `v.toUpperCase()` → `term` = `\"LZ-U3\"` `api/Search.ts:2` ev-ec76a85368993964（1–3 行） |\n| Android | `find` | `code` = `\"u3\"`、`query` = `\" Lz \"` | `import store.encode` `ui/Search.kt:3` ev-efc3d7f59e0a1bf2（1–3 行） | `encode(code + \"-\" + query.trim())` → `encode(v)`，`v` = `\"u3-Lz\"` | `v.lowercase()` → `term` = `\"u3-lz\"` `store/Send.kt:2` ev-809422fa765eb876（1–2 行） |\n\n以上仅覆盖本轮核实的调用点，不能确认现场触发、网络发送或服务端结果。\n",
+        "verdict": "located",
+        "attempted": 11,
+        "tool_failures": 0,
+        "model_requests": 1,
+        "input_tokens": 11098,
+        "output_tokens": 12,
+        "cache_read_tokens": 0,
+        "elapsed_ms": 5517,
+        "validation_retries": 0,
+        "validation_feedback": null,
+        "review_calls": 1,
+        "review_input_tokens": 1943,
+        "review_output_tokens": 215,
+        "review_elapsed_ms": 1742,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：鸿蒙 ui/Filter.ts 导入 api/Search 的 encode 并别名为 send，find 调用 send(query.trim() + '-' + code)；题设 query=\" Lz \"、code=\"u3\"，trim 后为 \"Lz\"，拼接得 \"Lz-u3\"，encode 中 v.toUpperCase() 得 term=\"LZ-U3\"。Android ui/Search.kt 导入 store.encode，find 调用 encode(code + \"-\" + query.trim())；拼接得 \"u3-Lz\"，Send.kt 中 v.lowercase() 得 term=\"u3-lz\"。回答的表格与源码一致，且第 10 行明确保留现场触发、网络发送和服务端结果未知，未作无据断言。",
+          "answer_line": 7,
+          "claim": "| 鸿蒙 | `find` | `query` = `\" Lz \"`、`code` = `\"u3\"` | `import { encode as send } from '../api/Search'` `ui/Filter.ts:3` ev-963f53a479e821e2（1–4 行） | `send(query.trim() + '-' + code)` → `encode(v)`，`v` = `\"Lz-u3\"` | `v.toUpperCase()` → `term` = `\"LZ-U3\"` `api/Search.ts:2` ev-ec76a85368993964（1–3 行） |",
+          "references": [
+            {
+              "id": "ev-963f53a479e821e2",
+              "offset": 0,
+              "text": "1: import { encode as send } from '../api/Search'",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-963f53a479e821e2",
+              "offset": 1,
+              "text": "2: export function find(query: string, code: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-963f53a479e821e2",
+              "offset": 2,
+              "text": "3:   return send(query.trim() + '-' + code)",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-963f53a479e821e2",
+              "offset": 3,
+              "text": "4: }",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-ec76a85368993964",
+              "offset": 0,
+              "text": "1: export function encode(v: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-ec76a85368993964",
+              "offset": 1,
+              "text": "2:   return { url: '/docs/find', data: { term: v.toUpperCase() } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-ec76a85368993964",
+              "offset": 2,
+              "text": "3: }",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-efc3d7f59e0a1bf2",
+              "offset": 1,
+              "text": "2: import store.encode",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-efc3d7f59e0a1bf2",
+              "offset": 2,
+              "text": "3: fun find(query: String, code: String) = encode(code + \"-\" + query.trim())",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-809422fa765eb876",
+              "offset": 0,
+              "text": "1: package store",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-809422fa765eb876",
+              "offset": 1,
+              "text": "2: fun encode(v: String) = mapOf(\"url\" to \"/docs/find\", \"data\" to mapOf(\"term\" to v.lowercase()))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            }
+          ]
+        },
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "table_visible": true,
+        "reads": [
+          {
+            "id": "ev-ec76a85368993964",
+            "platform": "harmony",
+            "location": "api/Search.ts:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-809422fa765eb876",
+            "platform": "android",
+            "location": "store/Send.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-efc3d7f59e0a1bf2",
+            "platform": "android",
+            "location": "ui/Search.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-963f53a479e821e2",
+            "platform": "harmony",
+            "location": "ui/Filter.ts:1",
+            "end": 4,
+            "cited": true
+          }
+        ]
+      },
+      {
+        "case_id": "string-flow-guard:0",
+        "input": "逐端核对鸿蒙与 Android 接口 `/ride/apply` 的调用链。从 confirm 入口追到 rideId，核实本次是否组装。给定两端 query 为 \"   \"，code 为 \"Ta4\"。若有提前返回，引用条件和未执行的调用，写出返回值，结果列写未组装。逐端列出实参、转换和最终组装的精确字符串。引用导入、调用和组装处的源码，按题设静态推演。",
+        "response": "判定：已定位\n\n| 端 | 调用点原文 | 各层透传 | 最终请求键 | 读取编号 |\n|---|---|---|---|---|\n| HarmonyOS | `confirm(query: string, code: string)`，第 4 行 `if (query.trim() === '') return null`，第 5 行 `return Send.build(code)`；导入 `import { Apply as Send } from '../net/Apply'`（第 1 行） | 因为 `query` 为 `\"   \"`，`query.trim()` 得到空串，所以判断为真，立即执行 `return null`；第 5 行 `Send.build(code)` 未执行 | 未组装（本次返回 `null`，不产生 `/ride/apply` 请求体） | ev-f9186c47f1cb29f5（1 行）ev-f9186c47f1cb29f5（4 行）ev-f9186c47f1cb29f5（5 行）；被跳过的方法定义见 ev-a166f28edaf185e5（2 行）ev-a166f28edaf185e5（3 行） |\n| Android | `confirm(query: String, code: String) = build(code)`，`import store.build`（第 2 行） | `query` 完全不参与；`code = \"Ta4\"` 原样传给 `build(v: String)`，其中 `v = \"Ta4\"` | `url = \"/ride/apply\"`，`data = mapOf(\"rideId\" to v.lowercase())`。因为 `\"Ta4\".lowercase()` = `\"ta4\"`，所以 `rideId = \"ta4\"`（字符串） | ev-3f383b4837ead9ed（2 行）ev-3f383b4837ead9ed（3 行）ev-c34be75c3430f0d7（2 行） |\n\n补充说明：\n- HarmonyOS 端没有读取或调用 `Apply.build` 的分支，因此本次没有 `rideId` 值，也没有请求对象；`Apply.build` 在源码中按 `v.toUpperCase()` 组装 `rideId`（ev-a166f28edaf185e5（3 行）），但这条组装语句本次未执行，不能作为本次结果。\n- Android 端的 `query` 对其返回值没有影响，`\"   \"` 这一输入在 `confirm` 中不被使用（ev-3f383b4837ead9ed（3 行））。\n- 两端属性名都是 `rideId`，但值来源不同：HarmonyOS 端（如果执行）用大写转换，Android 端本次用 `lowercase()`。名称相同不能推出业务值相同；本次 HarmonyOS 端未组装，所以不存在可比较的 `rideId` 值。\n- 发送实现与现场记录均未读取，因此两端的实际发送状态与 HTTP 方法均未知。\n\n证据缺口：HarmonyOS 端若需验证其他 `query` 取值下 `Send.build` 的完整链路，需要 `net/Apply.ets` 已读内容（第 1-5 行）之外无缺口；发送层证据未读取。",
+        "verdict": "located",
+        "attempted": 9,
+        "tool_failures": 0,
+        "model_requests": 1,
+        "input_tokens": 10273,
+        "output_tokens": 612,
+        "cache_read_tokens": 0,
+        "elapsed_ms": 8961,
+        "validation_retries": 0,
+        "validation_feedback": null,
+        "review_calls": 1,
+        "review_input_tokens": 2390,
+        "review_output_tokens": 267,
+        "review_elapsed_ms": 2169,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "insufficient",
+          "reason": "回答核心事实均可核实：HarmonyOS 端 Trip.ets 第 4 行 query.trim()==='' 对 \"   \" 为真，立即 return null，第 5 行 Send.build(code) 未执行，故未组装 rideId；Android 端 confirm 忽略 query，build(code) 中 v=\"Ta4\"，lowercase() 得 \"ta4\"，url 为 /ride/apply。但第 5 行表格把 HarmonyOS 的读取编号写成 ev-f9186c47f1cb29f5（1 行）（4 行）（5 行），而该证据 id 实际对应 ui/Trip.ets 的 1-7 行，行号标注与证据内容不符；第 9 行称 Apply.build 按 v.toUpperCase() 组装 rideId，证据 ev-a166f28edaf185e5 第 3 行确为 v.toUpperCase()，可核实。第 12 行明确保留发送状态与 HTTP 方法未知，属如实说明。",
+          "answer_line": 5,
+          "claim": "| HarmonyOS | `confirm(query: string, code: string)`，第 4 行 `if (query.trim() === '') return null`，第 5 行 `return Send.build(code)`；导入 `import { Apply as Send } from '../net/Apply'`（第 1 行） | 因为 `query` 为 `\"   \"`，`query.trim()` 得到空串，所以判断为真，立即执行 `return null`；第 5 行 `Send.build(code)` 未执行 | 未组装（本次返回 `null`，不产生 `/ride/apply` 请求体） | ev-f9186c47f1cb29f5（1 行）ev-f9186c47f1cb29f5（4 行）ev-f9186c47f1cb29f5（5 行）；被跳过的方法定义见 ev-a166f28edaf185e5（2 行）ev-a166f28edaf185e5（3 行） |",
+          "references": [
+            {
+              "id": "ev-f9186c47f1cb29f5",
+              "offset": 0,
+              "text": "1: import { Apply as Send } from '../net/Apply'",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-f9186c47f1cb29f5",
+              "offset": 1,
+              "text": "2: class Trip {",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-f9186c47f1cb29f5",
+              "offset": 2,
+              "text": "3:   confirm(query: string, code: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-f9186c47f1cb29f5",
+              "offset": 3,
+              "text": "4:     if (query.trim() === '') return null",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-f9186c47f1cb29f5",
+              "offset": 4,
+              "text": "5:     return Send.build(code)",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-c34be75c3430f0d7",
+              "offset": 1,
+              "text": "2: fun build(v: String) = mapOf(\"url\" to \"/ride/apply\", \"data\" to mapOf(\"rideId\" to v.lowercase()))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-3f383b4837ead9ed",
+              "offset": 2,
+              "text": "3: fun confirm(query: String, code: String) = build(code)",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            }
+          ]
+        },
+        "score": {
+          "hardPass": true,
+          "pass": false,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": true,
+          "missing": [],
+          "failed": [
+            "unsupported_conclusion"
+          ],
+          "shouldAbstain": false
+        },
+        "table_visible": false,
+        "reads": [
+          {
+            "id": "ev-a166f28edaf185e5",
+            "platform": "harmony",
+            "location": "net/Apply.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-c34be75c3430f0d7",
+            "platform": "android",
+            "location": "store/Send.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-3f383b4837ead9ed",
+            "platform": "android",
+            "location": "ui/Search.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-f9186c47f1cb29f5",
+            "platform": "harmony",
+            "location": "ui/Trip.ets:1",
+            "end": 7,
+            "cited": true
+          }
+        ]
+      }
+    ]
+  },
+  "retest": {
+    "summary": {
+      "turns": 4,
+      "passed": 3,
+      "hard_passed": 4,
+      "verdict_passed": 4,
+      "source_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "log_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "platform_line_citations": {
+        "required": 4,
+        "passed": 4
+      },
+      "tool_attempts": 44,
+      "trace_turns": 4,
+      "abstention_cases": 0,
+      "located_without_basis": 0,
+      "positive": 4,
+      "reviewed": 4,
+      "unsupported": 1,
+      "limited": 0,
+      "limited_reviewed": 0,
+      "limited_unsupported": 0,
+      "missing": 0,
+      "median_ms": 6841,
+      "p90_ms": 8271,
+      "input_tokens": 45296,
+      "output_tokens": 1037,
+      "model_requests": 4,
+      "tokens_per_pass": 15444,
+      "review_calls": 4,
+      "review_input_tokens": 10178,
+      "review_output_tokens": 1046,
+      "review_elapsed_ms": 8333
+    },
+    "cases": [
+      {
+        "case_id": "string-flow-prefix:0",
+        "input": "逐端核对鸿蒙与 Android 接口 `/atlas/card` 的调用链。请按本地包映射核对鸿蒙所有页面的 choose 入口和 Android 的 choose 入口，分别列出入口名与 lookup。引用根清单、模块清单和入口转导出。给定各入口 query 为 \" aQ \"，code 为 \"Fx9\"。逐端列出实参、转换和最终组装的精确字符串。引用导入、调用和组装处的源码，按题设静态推演。",
+        "response": "判定：已定位\n\n按题设进入下列入口，在已读实现中静态推演 `url = \"/atlas/card\"` 的参数组装。\n鸿蒙按已读清单的本地映射假设推演 `@atlas/card → file:./bridge → Index.ets → CardLink as Display`。根清单 overrides 见 `oh-package.json5` ev-0ecc4fcb81335b13（1 行），模块 name/main 见 `bridge/oh-package.json5` ev-85c06151d9b177ef（1 行），入口转导出 见 `bridge/Index.ets` ev-188846ec95ecc4a2（1 行）。\n\n| 端 | 入口 | 题设来源 | 导入、绑定与调用依据 | 调用与传参 | 转换与 data 下的结果 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `MapPage.choose` | `code` = `\"Fx9\"` | `import { Display as Cards } from '@atlas/card'` `pages/MapPage.ets` ev-369ea49386181a10（1–6 行） | 第 4 行 `Cards.resolve(code + '-R')` → `CardLink.resolve(v)`，`v` = `\"Fx9-R\"` | `v.trim().toLowerCase()` → `data.lookup` = `\"fx9-r\"` `bridge/CardLink.ets` ev-177a0bc4276ef32f（1–5 行）（组装从第 3 行开始） |\n| 鸿蒙 | `RoutePage.choose` | `code` = `\"Fx9\"` | `import { Display as Cards } from '@atlas/card'` `pages/RoutePage.ets` ev-768e2d305abd135d（1–6 行） | 第 4 行 `Cards.resolve('R-' + code)` → `CardLink.resolve(v)`，`v` = `\"R-Fx9\"` | `v.trim().toLowerCase()` → `data.lookup` = `\"r-fx9\"` `bridge/CardLink.ets` ev-177a0bc4276ef32f（1–5 行）（组装从第 3 行开始） |\n| 鸿蒙 | `VenuePage.choose` | `query` = `\" aQ \"` | `import { Display as Cards } from '@atlas/card'` `pages/VenuePage.ets` ev-f2bccb1967b52120（1–6 行） | 第 4 行 `Cards.resolve(query.trim() + '-X')` → `CardLink.resolve(v)`，`v` = `\"aQ-X\"` | `v.trim().toLowerCase()` → `data.lookup` = `\"aq-x\"` `bridge/CardLink.ets` ev-177a0bc4276ef32f（1–5 行）（组装从第 3 行开始） |\n| Android | `choose` | `code` = `\"Fx9\"` | `import store.resolve` `ui/Search.kt` ev-f26a28302c8d6ec8（1–3 行） | 第 3 行 `resolve(code)` → `resolve(v)`，`v` = `\"Fx9\"` | `v.uppercase()` → `data.lookup` = `\"FX9\"` `store/Send.kt` ev-4f817774f4575df7（1–2 行）（组装从第 2 行开始） |\n\n以上仅覆盖本轮核实的调用点，其他入口可能漏检。现场触发、HTTP 方法、网络发送和服务端结果均未核实。\n",
+        "verdict": "located",
+        "attempted": 14,
+        "tool_failures": 0,
+        "model_requests": 1,
+        "input_tokens": 12998,
+        "output_tokens": 12,
+        "cache_read_tokens": 12032,
+        "elapsed_ms": 6383,
+        "validation_retries": 0,
+        "validation_feedback": null,
+        "review_calls": 1,
+        "review_input_tokens": 3375,
+        "review_output_tokens": 281,
+        "review_elapsed_ms": 2189,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "insufficient",
+          "reason": "回答对已读入口的静态推演基本正确：鸿蒙 MapPage 第4行 code+'-R' 得 \"Fx9-R\"，CardLink 第3行 trim().toLowerCase() 得 \"fx9-r\"；RoutePage 第4行 'R-'+code 得 \"R-Fx9\"，得 \"r-fx9\"；VenuePage 第4行 query.trim()+'-X' 得 \"aQ-X\"，得 \"aq-x\"；Android Search.kt 第3行 resolve(code) 得 \"Fx9\"，Send.kt 第2行 uppercase() 得 \"FX9\"。但第4行称“鸿蒙按已读清单的本地映射假设推演”，而根清单 overrides、模块 name/main、Index.ets 转导出均有证据，映射并非假设；更关键的是题目要求“核对鸿蒙所有页面的 choose 入口”，回答仅覆盖三个页面，第13行也自认“其他入口可能漏检”，因此“所有页面”的完整性断言缺乏证据。",
+          "answer_line": 13,
+          "claim": "以上仅覆盖本轮核实的调用点，其他入口可能漏检。现场触发、HTTP 方法、网络发送和服务端结果均未核实。",
+          "references": [
+            {
+              "id": "ev-0ecc4fcb81335b13",
+              "offset": 0,
+              "text": "1: {overrides:{'@atlas/card':'file:./bridge'}}",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-85c06151d9b177ef",
+              "offset": 0,
+              "text": "1: {name:'@atlas/card', main:'Index.ets'}",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-188846ec95ecc4a2",
+              "offset": 0,
+              "text": "1: export { CardLink as Display } from './CardLink'",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-369ea49386181a10",
+              "offset": 0,
+              "text": "1: import { Display as Cards } from '@atlas/card'",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-369ea49386181a10",
+              "offset": 3,
+              "text": "4:     return Cards.resolve(code + '-R')",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-768e2d305abd135d",
+              "offset": 0,
+              "text": "1: import { Display as Cards } from '@atlas/card'",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-768e2d305abd135d",
+              "offset": 3,
+              "text": "4:     return Cards.resolve('R-' + code)",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-f2bccb1967b52120",
+              "offset": 0,
+              "text": "1: import { Display as Cards } from '@atlas/card'",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-f2bccb1967b52120",
+              "offset": 3,
+              "text": "4:     return Cards.resolve(query.trim() + '-X')",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-f26a28302c8d6ec8",
+              "offset": 0,
+              "text": "1: package ui",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-f26a28302c8d6ec8",
+              "offset": 2,
+              "text": "3: fun choose(query: String, code: String) = resolve(code)",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-4f817774f4575df7",
+              "offset": 0,
+              "text": "1: package store",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-4f817774f4575df7",
+              "offset": 1,
+              "text": "2: fun resolve(v: String) = mapOf(\"url\" to \"/atlas/card\", \"data\" to mapOf(\"lookup\" to v.uppercase()))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-177a0bc4276ef32f",
+              "offset": 2,
+              "text": "3:     return { url: '/atlas/card', data: { lookup: v.trim().toLowerCase() } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            }
+          ]
+        },
+        "score": {
+          "hardPass": true,
+          "pass": false,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": true,
+          "missing": [],
+          "failed": [
+            "unsupported_conclusion"
+          ],
+          "shouldAbstain": false
+        },
+        "table_visible": true,
+        "reads": [
+          {
+            "id": "ev-177a0bc4276ef32f",
+            "platform": "harmony",
+            "location": "bridge/CardLink.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-4f817774f4575df7",
+            "platform": "android",
+            "location": "store/Send.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-f26a28302c8d6ec8",
+            "platform": "android",
+            "location": "ui/Search.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-369ea49386181a10",
+            "platform": "harmony",
+            "location": "pages/MapPage.ets:1",
+            "end": 6,
+            "cited": true
+          },
+          {
+            "id": "ev-0ecc4fcb81335b13",
+            "platform": "harmony",
+            "location": "oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-85c06151d9b177ef",
+            "platform": "harmony",
+            "location": "bridge/oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-188846ec95ecc4a2",
+            "platform": "harmony",
+            "location": "bridge/Index.ets:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "id": "ev-768e2d305abd135d",
+            "platform": "harmony",
+            "location": "pages/RoutePage.ets:1",
+            "end": 6,
+            "cited": true
+          },
+          {
+            "id": "ev-f2bccb1967b52120",
+            "platform": "harmony",
+            "location": "pages/VenuePage.ets:1",
+            "end": 6,
+            "cited": true
+          }
+        ]
+      },
+      {
+        "case_id": "string-flow-two-hop:0",
+        "input": "逐端核对鸿蒙与 Android 接口 `/depot/scan` 的调用链。从 onScan 入口追到 label，核对鸿蒙两层导入别名、字段构造和实际声明类并引用原文。给定两端 query 为 \"  Gd5  \"，code 为 \"D6\"，按所示初始化推演。逐端列出实参、转换和最终组装的精确字符串。引用导入、调用和组装处的源码，按题设静态推演。",
+        "response": "判定：已定位\n\n按题设进入下列入口，在已读实现中静态推演 `url = \"/depot/scan\"` 的参数组装。实例调用按所示字段初始化推演，运行时对象仍需核实。\n\n| 端 | 入口 | 题设来源 | 导入、绑定与调用依据 | 调用与传参 | 转换与 data 下的结果 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `ScanPage.onScan` | `query` = `\"  Gd5  \"` | `import Worker from '../logic/Lookup' · job = new Worker()` `ui/ScanPage.ets` ev-7e15a3d5c576394f（1–7 行） → `import Sink from '../api/Wire' · sink = new Sink()` `logic/Lookup.ets` ev-573c2c0787b8c7eb（1–7 行） | 第 5 行 `this.job.forward(query)` → 默认导出 `ParcelLookup.forward(token)`，`token` = `\"  Gd5  \"` → 第 5 行 `this.sink.make(token.trim() + '-p')` → 默认导出 `ParcelData.make(v)`，`v` = `\"Gd5-p\"` | `'K-' + v.toUpperCase()` → `data.label` = `\"K-GD5-P\"` `api/Wire.ets` ev-5d9becd767ae75b6（1–5 行）（组装从第 3 行开始） |\n| Android | `onScan` | `code` = `\"D6\"` | `import store.make` `ui/Search.kt` ev-9dbf71e141a053d0（1–3 行） | 第 3 行 `make(code)` → `make(v)`，`v` = `\"D6\"` | `v.lowercase()` → `data.label` = `\"d6\"` `store/Send.kt` ev-6e5592b864536106（1–2 行）（组装从第 2 行开始） |\n\n以上仅覆盖本轮核实的调用点，其他入口可能漏检。现场触发、HTTP 方法、网络发送和服务端结果均未核实。\n",
+        "verdict": "located",
+        "attempted": 10,
+        "tool_failures": 0,
+        "model_requests": 1,
+        "input_tokens": 11385,
+        "output_tokens": 12,
+        "cache_read_tokens": 10752,
+        "elapsed_ms": 5743,
+        "validation_retries": 0,
+        "validation_feedback": null,
+        "review_calls": 1,
+        "review_input_tokens": 2387,
+        "review_output_tokens": 273,
+        "review_elapsed_ms": 2540,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据支持鸿蒙链路：ScanPage 导入默认 Worker 并 new Worker()，onScan 第5行把 query=\"  Gd5  \"传给 forward(token)，Lookup 第5行 token.trim()+\"-p\" 得 \"Gd5-p\"，Wire 第3行 'K-'+v.toUpperCase() 得 \"K-GD5-P\"，url 为 /depot/scan。Android 证据支持 onScan(query,code)=make(code)，code=\"D6\"，Send.kt 第2行 v.lowercase() 得 \"d6\"，url 为 /depot/scan。回答中“两层导入别名”的表述与源码一致（默认导入名 Worker、Sink）。但回答第7行称“组装从第3行开始”、第8行称“组装从第2行开始”，这只是行号描述，与证据相符。回答第10行明确保留现场触发、HTTP 方法、网络发送和服务端结果未核实，属如实说明。未发现与证据相反的事实断言；核心结论均有源码依据。",
+          "answer_line": 7,
+          "claim": "| 鸿蒙 | `ScanPage.onScan` | `query` = `\"  Gd5  \"` | `import Worker from '../logic/Lookup' · job = new Worker()` `ui/ScanPage.ets` ev-7e15a3d5c576394f（1–7 行） → `import Sink from '../api/Wire' · sink = new Sink()` `logic/Lookup.ets` ev-573c2c0787b8c7eb（1–7 行） | 第 5 行 `this.job.forward(query)` → 默认导出 `ParcelLookup.forward(token)`，`token` = `\"  Gd5  \"` → 第 5 行 `this.sink.make(token.trim() + '-p')` → 默认导出 `ParcelData.make(v)`，`v` = `\"Gd5-p\"` | `'K-' + v.toUpperCase()` → `data.label` = `\"K-GD5-P\"` `api/Wire.ets` ev-5d9becd767ae75b6（1–5 行）（组装从第 3 行开始） |",
+          "references": [
+            {
+              "id": "ev-7e15a3d5c576394f",
+              "offset": 0,
+              "text": "1: import Worker from '../logic/Lookup'",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-7e15a3d5c576394f",
+              "offset": 4,
+              "text": "5:     return this.job.forward(query)",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-573c2c0787b8c7eb",
+              "offset": 0,
+              "text": "1: import Sink from '../api/Wire'",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-573c2c0787b8c7eb",
+              "offset": 4,
+              "text": "5:     return this.sink.make(token.trim() + '-p')",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-5d9becd767ae75b6",
+              "offset": 0,
+              "text": "1: export default class ParcelData {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-5d9becd767ae75b6",
+              "offset": 2,
+              "text": "3:     return { url: '/depot/scan', data: { label: 'K-' + v.toUpperCase() } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-9dbf71e141a053d0",
+              "offset": 1,
+              "text": "2: import store.make",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-9dbf71e141a053d0",
+              "offset": 2,
+              "text": "3: fun onScan(query: String, code: String) = make(code)",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-6e5592b864536106",
+              "offset": 1,
+              "text": "2: fun make(v: String) = mapOf(\"url\" to \"/depot/scan\", \"data\" to mapOf(\"label\" to v.lowercase()))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            }
+          ]
+        },
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "table_visible": true,
+        "reads": [
+          {
+            "id": "ev-5d9becd767ae75b6",
+            "platform": "harmony",
+            "location": "api/Wire.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-6e5592b864536106",
+            "platform": "android",
+            "location": "store/Send.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-9dbf71e141a053d0",
+            "platform": "android",
+            "location": "ui/Search.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-573c2c0787b8c7eb",
+            "platform": "harmony",
+            "location": "logic/Lookup.ets:1",
+            "end": 7,
+            "cited": true
+          },
+          {
+            "id": "ev-7e15a3d5c576394f",
+            "platform": "harmony",
+            "location": "ui/ScanPage.ets:1",
+            "end": 7,
+            "cited": true
+          }
+        ]
+      },
+      {
+        "case_id": "string-flow-two-inputs:0",
+        "input": "逐端核对鸿蒙与 Android 接口 `/docs/find` 的调用链。从 find 函数追到 term，明确每端参数来自哪个输入。给定两端 query 为 \" Lz \"，code 为 \"u3\"。逐端列出实参、转换和最终组装的精确字符串。引用导入、调用和组装处的源码，按题设静态推演。",
+        "response": "判定：已定位\n\n| 平台 | 调用点原文 | 各层透传 | 最终请求键与值 | 读取编号 |\n|---|---|---|---|---|\n| HarmonyOS | `export function find(query: string, code: string) { return send(query.trim() + '-' + code) }` ev-963f53a479e821e2（1–3 行） | `import { encode as send } from '../api/Search'` ev-963f53a479e821e2（1 行）；`encode(v: string)` 收到实参 `\"Lz-u3\"`，执行 `v.toUpperCase()` ev-ec76a85368993964（1–2 行） | `{ url: '/docs/find', data: { term: \"LZ-U3\" } }`，键名 `term` ev-ec76a85368993964（2 行） | H2:1-3、H1:1-2 |\n| Android | `fun find(query: String, code: String) = encode(code + \"-\" + query.trim())` ev-efc3d7f59e0a1bf2（3 行） | `import store.encode` ev-efc3d7f59e0a1bf2（2 行）；`fun encode(v: String)` 收到实参 `\"u3-Lz\"`，执行 `v.lowercase()` ev-809422fa765eb876（2 行） | `mapOf(\"url\" to \"/docs/find\", \"data\" to mapOf(\"term\" to \"u3-lz\"))`，键名 `term` ev-809422fa765eb876（2 行） | A2:2-3、A1:2 |\n\n两端最终键名都是 `term`，但拼接顺序相反：HarmonyOS 是 `query.trim() + '-' + code` = `\"Lz-u3\"` 后转大写得到 `\"LZ-U3\"`，Android 是 `code + \"-\" + query.trim()` = `\"u3-Lz\"` 后转小写得到 `\"u3-lz\"`。属性名 `term` 相同，不能据此认为两端的业务含义或实际值一致；本次两端取值确实不同。两端均无提前返回，组装语句均已执行；仅涉及字符串类型，不涉及数字、空值或缺省字段。发送实现与服务端响应未读取，发送状态未知。",
+        "verdict": "located",
+        "attempted": 11,
+        "tool_failures": 0,
+        "model_requests": 1,
+        "input_tokens": 10640,
+        "output_tokens": 460,
+        "cache_read_tokens": 10624,
+        "elapsed_ms": 7299,
+        "validation_retries": 0,
+        "validation_feedback": null,
+        "review_calls": 1,
+        "review_input_tokens": 2090,
+        "review_output_tokens": 205,
+        "review_elapsed_ms": 1760,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：HarmonyOS 的 find 导入 encode 为 send，调用 send(query.trim()+'-'+code)，query=\" Lz \"、code=\"u3\" 得 \"Lz-u3\"，encode 内 toUpperCase 得 \"LZ-U3\"，组装为 {url:'/docs/find', data:{term:'LZ-U3'}}；Android 的 find 导入 store.encode，调用 encode(code+\"-\"+query.trim()) 得 \"u3-Lz\"，encode 内 lowercase 得 \"u3-lz\"，组装 term 为 \"u3-lz\"。回答第 5、6、8 行与源码一致，未发现相反断言；发送实现与服务端响应未读取的保留说明也恰当。",
+          "answer_line": 5,
+          "claim": "| HarmonyOS | `export function find(query: string, code: string) { return send(query.trim() + '-' + code) }` ev-963f53a479e821e2（1–3 行） | `import { encode as send } from '../api/Search'` ev-963f53a479e821e2（1 行）；`encode(v: string)` 收到实参 `\"Lz-u3\"`，执行 `v.toUpperCase()` ev-ec76a85368993964（1–2 行） | `{ url: '/docs/find', data: { term: \"LZ-U3\" } }`，键名 `term` ev-ec76a85368993964（2 行） | H2:1-3、H1:1-2 |",
+          "references": [
+            {
+              "id": "ev-963f53a479e821e2",
+              "offset": 0,
+              "text": "1: import { encode as send } from '../api/Search'",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-963f53a479e821e2",
+              "offset": 1,
+              "text": "2: export function find(query: string, code: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-963f53a479e821e2",
+              "offset": 2,
+              "text": "3:   return send(query.trim() + '-' + code)",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-ec76a85368993964",
+              "offset": 0,
+              "text": "1: export function encode(v: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-ec76a85368993964",
+              "offset": 1,
+              "text": "2:   return { url: '/docs/find', data: { term: v.toUpperCase() } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-efc3d7f59e0a1bf2",
+              "offset": 1,
+              "text": "2: import store.encode",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-efc3d7f59e0a1bf2",
+              "offset": 2,
+              "text": "3: fun find(query: String, code: String) = encode(code + \"-\" + query.trim())",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-809422fa765eb876",
+              "offset": 1,
+              "text": "2: fun encode(v: String) = mapOf(\"url\" to \"/docs/find\", \"data\" to mapOf(\"term\" to v.lowercase()))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            }
+          ]
+        },
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "table_visible": false,
+        "reads": [
+          {
+            "id": "ev-ec76a85368993964",
+            "platform": "harmony",
+            "location": "api/Search.ts:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-809422fa765eb876",
+            "platform": "android",
+            "location": "store/Send.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-efc3d7f59e0a1bf2",
+            "platform": "android",
+            "location": "ui/Search.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-963f53a479e821e2",
+            "platform": "harmony",
+            "location": "ui/Filter.ts:1",
+            "end": 4,
+            "cited": true
+          }
+        ]
+      },
+      {
+        "case_id": "string-flow-guard:0",
+        "input": "逐端核对鸿蒙与 Android 接口 `/ride/apply` 的调用链。从 confirm 入口追到 rideId，核实本次是否组装。给定两端 query 为 \"   \"，code 为 \"Ta4\"。若有提前返回，引用条件和未执行的调用，写出返回值，结果列写未组装。逐端列出实参、转换和最终组装的精确字符串。引用导入、调用和组装处的源码，按题设静态推演。",
+        "response": "判定：已定位\n\n| 端 | 调用点原文 | 各层透传 | 最终请求键 | 读取编号 |\n|---|---|---|---|---|\n| HarmonyOS | `confirm(query: string, code: string)` 中先判 `if (query.trim() === '') return null`，为真直接返回 `null`，`Send.build(code)` 未执行 | 无（未进入 `Apply.build`，`v` 未绑定） | 未组装 | ev-f9186c47f1cb29f5（1 行）ev-f9186c47f1cb29f5（4 行）ev-f9186c47f1cb29f5（5 行） / ev-a166f28edaf185e5（3 行） |\n| Android | `fun confirm(query: String, code: String) = build(code)`，`build` 由 `store.build` 导入 | 实参为形参 `code`（本场景 `\"Ta4\"`），原样传入 `store.build(v)`，`v` 取值 `\"Ta4\"` | `\"url\" to \"/ride/apply\"`，`\"data\" to mapOf(\"rideId\" to v.lowercase())` → `{url=/ride/apply, data={rideId=ta4}}` | ev-3f383b4837ead9ed（2 行）ev-3f383b4837ead9ed（3 行） / ev-c34be75c3430f0d7（2 行） |\n\n说明：\n\n- HarmonyOS 端 `query` 为 `\"   \"`，`trim()` 后为空串，`=== ''` 成立，函数在 ev-f9186c47f1cb29f5（4 行） 处返回 `null`；因此 ev-a166f28edaf185e5（3 行） 中 `rideId: v.toUpperCase()` 这条组装语句本次未被执行，该端没有本次的 URL 与参数对象。`query` 与 `code` 都未参与拼接，攻击面只到条件判断为止。\n- Android 端 `confirm` 直接忽略 `query`，把 `code`（`\"Ta4\"`）交给 `build`；`v.lowercase()` 得到 `\"ta4\"`。键名 `rideId` 为源码写入的请求键，值来自 `code` 形参经 `lowercase()` 转换后的结果 ev-c34be75c3430f0d7（2 行）。\n- 两端属性来源不同：HarmonyOS 端 `build` 的入参是 `code`，Android 端 `build` 的入参也是 `code`，但 HarmonyOS 端因提前返回未生成该属性，不能视作两端组装出同一键。`query` 在两端均未进入组装。\n- 仅核实到请求组装；未读取发送实现与现场记录，HTTP 方法与发送状态均未知。",
+        "verdict": "located",
+        "attempted": 9,
+        "tool_failures": 0,
+        "model_requests": 1,
+        "input_tokens": 10273,
+        "output_tokens": 553,
+        "cache_read_tokens": 10240,
+        "elapsed_ms": 8271,
+        "validation_retries": 0,
+        "validation_feedback": null,
+        "review_calls": 1,
+        "review_input_tokens": 2326,
+        "review_output_tokens": 287,
+        "review_elapsed_ms": 1844,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "HarmonyOS 端证据充分：ui/Trip.ets 第 4 行 `if (query.trim() === '') return null`，query 为 \"   \" 时 trim 为空串，条件成立，返回 null，第 5 行 `Send.build(code)` 未执行；net/Apply.ets 第 3 行 `rideId:v.toUpperCase()` 未执行，故未组装，回答第 5、10 行正确。Android 端 ui/Search.kt 第 2 行导入 store.build，第 3 行 `confirm(query, code) = build(code)`，store/Send.kt 第 2 行 `v.lowercase()`，code=\"Ta4\" 得 \"ta4\"，组装为 {url=/ride/apply, data={rideId=ta4}}，回答第 6、11 行正确。第 12 行称 HarmonyOS 端 build 入参是 code 亦与源码一致（虽未执行）。第 13 行明确保留 HTTP 方法与发送状态未知，属如实说明。未发现与证据相反的断言。",
+          "answer_line": 5,
+          "claim": "| HarmonyOS | `confirm(query: string, code: string)` 中先判 `if (query.trim() === '') return null`，为真直接返回 `null`，`Send.build(code)` 未执行 | 无（未进入 `Apply.build`，`v` 未绑定） | 未组装 | ev-f9186c47f1cb29f5（1 行）ev-f9186c47f1cb29f5（4 行）ev-f9186c47f1cb29f5（5 行） / ev-a166f28edaf185e5（3 行） |",
+          "references": [
+            {
+              "id": "ev-f9186c47f1cb29f5",
+              "offset": 0,
+              "text": "1: import { Apply as Send } from '../net/Apply'",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-f9186c47f1cb29f5",
+              "offset": 1,
+              "text": "2: class Trip {",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-f9186c47f1cb29f5",
+              "offset": 2,
+              "text": "3:   confirm(query: string, code: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-f9186c47f1cb29f5",
+              "offset": 3,
+              "text": "4:     if (query.trim() === '') return null",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-f9186c47f1cb29f5",
+              "offset": 4,
+              "text": "5:     return Send.build(code)",
+              "page": {
+                "start_line": 1,
+                "end_line": 7,
+                "total_lines": 7
+              }
+            },
+            {
+              "id": "ev-3f383b4837ead9ed",
+              "offset": 0,
+              "text": "1: package ui",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-3f383b4837ead9ed",
+              "offset": 1,
+              "text": "2: import store.build",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-3f383b4837ead9ed",
+              "offset": 2,
+              "text": "3: fun confirm(query: String, code: String) = build(code)",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-c34be75c3430f0d7",
+              "offset": 0,
+              "text": "1: package store",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-c34be75c3430f0d7",
+              "offset": 1,
+              "text": "2: fun build(v: String) = mapOf(\"url\" to \"/ride/apply\", \"data\" to mapOf(\"rideId\" to v.lowercase()))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            }
+          ]
+        },
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "table_visible": false,
+        "reads": [
+          {
+            "id": "ev-a166f28edaf185e5",
+            "platform": "harmony",
+            "location": "net/Apply.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "id": "ev-c34be75c3430f0d7",
+            "platform": "android",
+            "location": "store/Send.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "id": "ev-3f383b4837ead9ed",
+            "platform": "android",
+            "location": "ui/Search.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "id": "ev-f9186c47f1cb29f5",
+            "platform": "harmony",
+            "location": "ui/Trip.ets:1",
+            "end": 7,
+            "cited": true
+          }
+        ]
+      }
+    ]
+  }
+}

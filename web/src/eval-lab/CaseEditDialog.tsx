@@ -11,6 +11,7 @@ import './styles.css';
 
 export type CaseEditDialogProps = {
   title: string;
+  review?: { archived?: boolean; note: string; cause?: string; trace: string[] };
   form: CaseForm;
   onChange: (form: CaseForm) => void;
   onSave: () => void;
@@ -32,6 +33,7 @@ export type CaseEditDialogProps = {
 
 export function CaseEditDialog({
   title,
+  review,
   form,
   onChange,
   onSave,
@@ -61,6 +63,26 @@ export function CaseEditDialog({
     <div className="eval-lab-dialog-backdrop" onClick={onClose}>
       <div className="eval-lab-dialog" onClick={(event) => event.stopPropagation()}>
         <h3>{title}</h3>
+        {review && (
+          <section className="eval-lab-review">
+            <p>{review.note}</p>
+            {review.cause && <>
+              <p><strong>{review.archived ? '案例复核结论' : '反馈中的实际根因'}</strong>　{review.cause}</p>
+              <button type="button" className="secondary-button"
+                onClick={() => onChange({ ...form, root_cause: review.cause! })}>{review.archived ? '采用复核根因' : '采用反馈根因'}</button>
+            </>}
+            {review.trace.length > 0 && (
+              <details>
+                <summary>原排查记录 · {review.trace.length} 步</summary>
+                <ol>{review.trace.map((step, index) => <li key={index}>{step}</li>)}</ol>
+                <button type="button" className="secondary-button"
+                  onClick={() => onChange({ ...form, trace_text: review.trace.join('\n') })}>
+                  已核实，填入正确链路
+                </button>
+              </details>
+            )}
+          </section>
+        )}
         {(
           [
             ['id', '题 id（字母数字 ._-）', 'input'],
@@ -71,6 +93,7 @@ export function CaseEditDialog({
             ['root_cause', 'gold 根因', 'textarea'],
             ['key_facts_text', 'gold 关键事实（每行一条）', 'textarea'],
             ['trace_text', 'gold 正确链路参考（每行一步，可空；可从 run 明细「存为 gold.trace」）', 'textarea'],
+            ['evidence_conflicts_text', 'gold 冲突证据（JSON 数组，可空，字段为 id/description/observation_a/observation_b）', 'textarea'],
             ['evidence_valid_until', '证据有效期（如 2026-03-01，可空）', 'input'],
           ] as Array<[keyof CaseForm, string, 'input' | 'textarea']>
         ).map(([field, label, kind]) => (
@@ -78,12 +101,13 @@ export function CaseEditDialog({
             {label}
             {kind === 'input' ? (
               <input
+                readOnly={field === 'id' && review?.archived}
                 value={form[field]}
                 onChange={(event) => onChange({ ...form, [field]: event.target.value })}
               />
             ) : (
               <textarea
-                rows={field === 'question' ? 3 : 4}
+                rows={field === 'question' ? 3 : field === 'evidence_conflicts_text' ? 8 : 4}
                 value={form[field]}
                 onChange={(event) => onChange({ ...form, [field]: event.target.value })}
               />
@@ -120,7 +144,8 @@ export function CaseEditDialog({
         <div className="eval-lab-dialog-actions">
           <button type="button" className="secondary-button" onClick={onClose}>取消</button>
           <button type="button" className="secondary-button" disabled={saving === true} onClick={onSave}>
-            {saving === true ? '保存中…' : '保存'}
+            {saving === true ? '保存中…' : !review ? '保存'
+              : form.root_cause.trim().startsWith('（待人工补') ? '保存草稿' : '确认并保存题目'}
           </button>
         </div>
       </div>

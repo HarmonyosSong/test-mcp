@@ -175,6 +175,26 @@ test('evidenceListOf：evidence_state 缺失/畸形 → 空数组不抛错', () 
   assert.deepEqual(evidenceListOf(malformed), []);
 });
 
+test('调查记录存在时，评测证据仅包含本轮已归档观测且绑定本轮范围', () => {
+  const conversation = ConversationRecordSchema.parse({
+    id: 'conv-scoped', platform: 'ios', version: '10.0',
+    evidence_state: { registry_version: 1, entries: [
+      { id: 'ev-aaaaaaaaaaaaaaaa', kind: 'source', source: 'mcp:read_project_file', location: 'old.ts:1', source_context: { repository_id: 'app', resolved_commit: 'a'.repeat(40), path: 'old.ts' } },
+      { id: 'ev-bbbbbbbbbbbbbbbb', kind: 'source', source: 'mcp:read_project_file', location: 'new.ts:1', source_context: { repository_id: 'app', resolved_commit: 'b'.repeat(40), path: 'new.ts' } },
+    ] },
+    messages: [
+      { id: 'q', role: 'user', content: 'question' },
+      { id: 'a', role: 'assistant', content: '判定：已定位\n见 ev-bbbbbbbbbbbbbbbb', status: 'completed', investigation: {
+        question_id: 'q', scope: { platform: 'android', version: '11.0', build: null }, verdict: 'located', validation: 'accepted',
+        evidence: [{ id: 'ev-bbbbbbbbbbbbbbbb', kind: 'source', source: 'mcp:read_project_file', location: 'new.ts:1', cited: true }],
+        gaps: [], facts: [], fact_evidence: [], hypotheses: [], next_checks: [], scope_changed: true,
+      } },
+    ],
+  });
+  assert.deepEqual(evidenceListOf(conversation).map(item => item.id), ['ev-bbbbbbbbbbbbbbbb']);
+  assert.deepEqual(extractRunOutcome('case-scoped', conversation, 1).binding, { platform: 'android', version: '11.0' });
+});
+
 test('missingEvidenceCitations：引用存在→空；引用不存在→列出；ev-user- 不在快照内跳过；去重', () => {
   const known = ['ev-aaaaaaaaaaaaaaaa', 'ev-bbbbbbbbbbbbbbbb'];
   assert.deepEqual(missingEvidenceCitations('结论见 ev-aaaaaaaaaaaaaaaa 与 ev-bbbbbbbbbbbbbbbb', known), []);
@@ -332,7 +352,13 @@ test('runSingleDiagnosis：mkdtemp 失败时不抛出、不泄漏信号量 permi
   // 否则 permit 泄漏，累计 maxConcurrency 次后整套评测死锁。
   const directory = await mkdtemp(join(tmpdir(), 'eval-harness-'));
   const semaphore = createSemaphore(1);
-  const evalCase: EvalCase = { id: 'case-a', question: '问题', gold: { root_cause: '根因', key_facts: [] } };
+  const evalCase: EvalCase = {
+    id: 'case-a', question: '问题',
+    gold: {
+      root_cause: '根因', key_facts: [],
+      evidence_conflicts: [{ id: 'version-drift', description: '版本来源不同', observation_a: '发布为 7.1', observation_b: '日志为 7.0' }],
+    },
+  };
   try {
     const result = await runSingleDiagnosis(evalCase, {
       config: { publicBaseUrl: 'http://localhost' } as RuntimeConfig,
@@ -396,7 +422,13 @@ test('runSingleDiagnosis：RUN_FINISHED 后流保持开启（等协查 settle）
 
 test('metadata：judge 理由与错误详情透传（judge_reason / judge_error）', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'eval-harness-'));
-  const evalCase: EvalCase = { id: 'case-a', question: '问题', gold: { root_cause: '根因', key_facts: [] } };
+  const evalCase: EvalCase = {
+    id: 'case-a', question: '问题',
+    gold: {
+      root_cause: '根因', key_facts: [],
+      evidence_conflicts: [{ id: 'version-drift', description: '版本来源不同', observation_a: '发布为 7.1', observation_b: '日志为 7.0' }],
+    },
+  };
   const stubApp = {
     app: {
       request: async (url: string) => url.endsWith('/messages')
@@ -415,6 +447,7 @@ test('metadata：judge 理由与错误详情透传（judge_reason / judge_error�
     success: false,
     success_reason: '遗漏关键事实点',
     unsupported_claims: [{ claim: '编造约定值', why: 'gold 无此约定' }],
+    evidence_conflicts: [{ conflict_id: 'version-drift', preserved: false, reason: '报告只保留了日志版本' }],
     notes: '',
   });
   try {
@@ -427,6 +460,8 @@ test('metadata：judge 理由与错误详情透传（judge_reason / judge_error�
     }, async () => stubApp as never);
     assert.equal(okRun.metadata.judge_reason, '遗漏关键事实点');
     assert.equal(okRun.metadata.judge_error, null);
+    assert.deepEqual(okRun.metadata.evidence_conflict_ids, ['version-drift']);
+    assert.deepEqual(okRun.metadata.evidence_conflicts, [{ conflict_id: 'version-drift', preserved: false, reason: '报告只保留了日志版本' }]);
 
     const errorRun = await runSingleDiagnosis(evalCase, {
       ...baseEnv,
@@ -742,4 +777,26 @@ test('runSingleDiagnosis：诊断轮 RUN_ERROR 时 mock 仍被关闭、log_fixtu
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test('同名文件的判分证据带平台和版本，代码块里的示例编号不当正文引用', () => {
+  const source = 'mcp:read_project_file';
+  const evidence = ['a','b'].map(char => ({
+    id: 'ev-' + char.repeat(16), source, kind:'source', location:'Route.ts:1', cited:true,
+  }));
+  const conversation = ConversationRecordSchema.parse({
+    evidence_state:{ entries:evidence },
+    messages:[{ id:'a', role:'assistant', content:'判定：信息查询', status:'completed', investigation:{
+      question_id:'q', validation:'accepted', verdict:'info_lookup', scope_changed:false,
+      scope:{ platform:'android', version:'1', build:null }, evidence,
+      platforms:['android','ios'].map((platform, i) => ({
+        platform, version:String(i + 1), build:null, evidence_ids:[evidence[i].id],
+      })),
+      gaps:[], facts:[], fact_evidence:[], hypotheses:[], next_checks:[],
+    } }],
+  });
+  const items = evidenceListOf(conversation);
+  assert.match(items[0].summary, /android\/1.*Route.ts/);
+  assert.match(items[1].summary, /ios\/2.*Route.ts/);
+  assert.deepEqual(missingEvidenceCitations('```\nev-ffffffffffffffff\n```', []), []);
 });

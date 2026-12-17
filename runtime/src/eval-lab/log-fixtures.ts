@@ -15,6 +15,7 @@ export type LogFixtureEntry = {
   tool: string;
   args: Record<string, unknown>;
   result_text: string;
+  is_error?: true;
   /** full＝结果完整可参与回放；truncated＝preview 截断，仅计数展示、不参与回放匹配。 */
   fidelity: 'full' | 'truncated';
 };
@@ -23,6 +24,7 @@ export type LogFixtureEntry = {
 export type LogFixtureFile = {
   case_id: string;
   source_conversation: string;
+  source_message?: string;
   captured_at: string;
   /** 捕获时从真 log-mcp tools/list 抓取的 inputSchema 快照，mock 原样服务防 schema 漂移。 */
   tool_schemas: Record<string, unknown>;
@@ -125,7 +127,7 @@ function argsPrefixCompatible(argsJson: string, argsSummary: string): boolean {
  * （稀疏与写满默认值的观测视为同键）；条目存储的 args 保持原样（审计）。
  */
 export function captureLogFixtures(input: {
-  traceTools: Array<{ name: string; input_preview?: string; output_preview?: string; started_at?: string }>;
+  traceTools: Array<{ name: string; success?: boolean | null; input_preview?: string; output_preview?: string; started_at?: string }>;
   offloadEntries: Array<{ tool: string; args_summary: string; result_text: string; stored_at: string }>;
   logToolNames: readonly string[];
   /** 可选 inputSchema 快照（与 fixture.tool_schemas 同源）；缺省不做默认值规范化（向后兼容）。 */
@@ -183,15 +185,19 @@ export function captureLogFixtures(input: {
     // 同键去重：full 优先——已有 truncated 而新条 full 时替换；其余（都 full/都 truncated/新条更差）保持首条。
     // 键用规范化后 args 计算（与回放匹配同口径）；存储的 args 保持原样（审计）。
     const key = fixtureMatchKey(tool.name, normalizeArgsWithDefaults(args, input.toolSchemas?.[tool.name]));
+    const entry: LogFixtureEntry = {
+      tool: tool.name, args, result_text: finalResult, fidelity,
+      ...(tool.success === false ? { is_error: true } : {}),
+    };
     const existingIndex = seenKeys.get(key);
     if (existingIndex !== undefined) {
       if (entries[existingIndex]!.fidelity === 'truncated' && fidelity === 'full') {
-        entries[existingIndex] = { tool: tool.name, args, result_text: finalResult, fidelity };
+        entries[existingIndex] = entry;
       }
       continue;
     }
     seenKeys.set(key, entries.length);
-    entries.push({ tool: tool.name, args, result_text: finalResult, fidelity });
+    entries.push(entry);
   }
 
   return { entries, dropped };

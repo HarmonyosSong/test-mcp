@@ -619,8 +619,8 @@ async function setupCapture(options: {
   await writeFile(join(convDir, 'traces', '2026-12-01_10-00-00_t1.json'), JSON.stringify(trace1));
   await writeFile(join(convDir, 'traces', '2026-12-01_11-00-00_t2.json'), JSON.stringify(trace2));
   await writeFile(join(convDir, 'manifest.jsonl'), [
-    JSON.stringify({ ts: '2026-12-01T10:09:00Z', trace_id: 't1', message_id: null, file: 'traces/2026-12-01_10-00-00_t1.json' }),
-    JSON.stringify({ ts: '2026-12-01T11:01:00Z', trace_id: 't2', message_id: null, file: 'traces/2026-12-01_11-00-00_t2.json' }),
+    JSON.stringify({ ts: '2026-12-01T10:09:00Z', trace_id: 't1', message_id: 'msg-1', file: 'traces/2026-12-01_10-00-00_t1.json' }),
+    JSON.stringify({ ts: '2026-12-01T11:01:00Z', trace_id: 't2', message_id: 'msg-2', file: 'traces/2026-12-01_11-00-00_t2.json' }),
   ].join('\n') + '\n');
 
   await mkdir(join(offloadDir, 'conv-log'), { recursive: true });
@@ -866,4 +866,16 @@ test('GET 对不存在的题返回 null（fixture 视角，不做题存在性 40
   } finally {
     await cleanup();
   }
+});
+
+test('按指定回答捕获，不得借用其他轮的相同参数或回退到整个会话', async () => {
+  const { datasetsDir, routes, cleanup } = await setupCapture();
+  try {
+    const result = await capturePost(routes, { conversation_id: 'conv-log', message_id: 'msg-2' });
+    assert.equal(result.status, 200);
+    const fixture = await readFixtureFile(datasetsDir, 'case-log');
+    assert.equal(fixture?.source_message, 'msg-2');
+    assert.deepEqual(fixture?.entries.map(item => item.result_text), ['第二轮结果']);
+    assert.equal((await capturePost(routes, { conversation_id: 'conv-log', message_id: 'missing' })).status, 404);
+  } finally { await cleanup(); }
 });

@@ -1,0 +1,2754 @@
+{
+  "manifest": {
+    "legacy": "7e5b4c1f6360ff30cfc0222f05e325b95f1c8115",
+    "candidate_ts_sha256": "2aaf97684e7941a8ab3f78bd90576bb79a6e42687a5103de9f82294ae54254a3",
+    "dataset_sha256": "578b7f77209d210d814096dbecbd0c647429186a6b014597ca9383abb74c0d7e",
+    "profile": "namespace",
+    "suites": [
+      "namespace-callers"
+    ],
+    "modes": {
+      "legacy": "fast",
+      "candidate": "builtin"
+    }
+  },
+  "retest_manifest": {
+    "legacy": "7e5b4c1f6360ff30cfc0222f05e325b95f1c8115",
+    "candidate_ts_sha256": "2b32fc2753fb4e4065c6d905f2344ef4ee70ddffa290bb550005be8062d1ff54",
+    "dataset_sha256": "578b7f77209d210d814096dbecbd0c647429186a6b014597ca9383abb74c0d7e",
+    "profile": "namespace",
+    "suites": [
+      "namespace-callers"
+    ],
+    "modes": {
+      "legacy": "fast",
+      "candidate": "builtin"
+    }
+  },
+  "model": "deepseek-v4.1-flash",
+  "review_version": "4cbd10c21b9cb4f40263e568bf9f2a437378909459d8f9d9c16d8151bba45057",
+  "manual_review": {
+    "namespace-parcel:0": "复测把两端三处调用、实参和最终值分行写全。首轮 Android 只在正文。",
+    "namespace-callback:0": "复测按题设区分不进入回调、进入一次和手动调用，数值正确。末段误称两端都有 bind 回调。Android 只有 accept。复核连续两次超过 16 行。listen 实现缺失，无法据注册判断同步执行。",
+    "namespace-chain:0": "首轮误称四个鸿蒙文件，实际三个。复测沿两跳列出导入别名、调用与最终值。Android 为表达式函数，复测多写了 return，不能视为精确抄录。",
+    "namespace-locker:0": "首轮七个鸿蒙入口在表格里只列原值，复测逐行列出正确后缀、调用与引用。复测发生一次回答校验重试。"
+  },
+  "legacy": {
+    "summary": {
+      "turns": 4,
+      "passed": 1,
+      "hard_passed": 3,
+      "verdict_passed": 4,
+      "source_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "log_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "platform_line_citations": {
+        "required": 4,
+        "passed": 3
+      },
+      "tool_attempts": 53,
+      "trace_turns": 0,
+      "abstention_cases": 0,
+      "located_without_basis": 0,
+      "positive": 4,
+      "reviewed": 3,
+      "unsupported": 2,
+      "limited": 0,
+      "limited_reviewed": 0,
+      "limited_unsupported": 0,
+      "missing": 1,
+      "median_ms": 21377.5,
+      "p90_ms": 22672,
+      "input_tokens": 270970,
+      "output_tokens": 9441,
+      "model_requests": 28,
+      "tokens_per_pass": 280411,
+      "review_calls": 3,
+      "review_input_tokens": 11517,
+      "review_output_tokens": 946,
+      "review_elapsed_ms": 7032
+    },
+    "cases": [
+      {
+        "case_id": "namespace-parcel:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/parcel/stamp` 的调用链。两端 primary 为 \"Ra9\"，reserve 为 \"qT2\"。鸿蒙有哪些直接调用方？说明两个导入名的绑定。 Android 从 accept 追踪。逐个入口各写一行，列出调用点原表达式、实参、stamp 的精确字符串值，标注行号和源码引用。另引导入及组装定义。",
+        "response": "我先加载排查定位技能，然后分别绑定两端源码进行核对。判定：已定位\n\n两端源码都已读完（鸿蒙 3 个文件、Android 2 个文件）：`/parcel/stamp` 在两端各只有一处组装定义，调用入口也都只有一处。两端都用 `primary = \"Ra9\"`、`reserve = \"qT2\"` 代入，得到的结果相同：`stamp = \"qt2\"`。\n\n## 鸿蒙（harmony）\n\n组装定义：`net/Writer.ets` 第 1-4 行，`export namespace Seals { export function mark(v: string) }`，第 3 行\n`return { url: '/parcel/stamp', data: { stamp: v.toLowerCase() } }`\n→ 路径固定为 `/parcel/stamp`；`stamp` 取自入参 `v`，并**强制转为小写**。\n\n导入与别名绑定：\n- `ui/Scan.ets` 第 1 行 `import { Seals as Api } from '../net/Writer'` → 本文件中的 `Api` 就是 `Seals`，因此 `Api.mark(...)` 等同于 `Seals.mark(...)`。\n- `ui/Queue.ets` 第 1 行 `import { Seals } from '../net/Writer'` → 按原名绑定，直接写 `Seals.mark(...)`。\n\n直接调用方共 2 个（均为 `mark` 的直接调用方）：\n\n1. `ui/Scan.ets` 第 3 行（`scan(primary, reserve)` 内）：`return Api.mark(primary)`\n   实参：`primary` = `\"Ra9\"`；`reserve`、`\"qT2\"` 未被使用。\n   最终 `stamp`：`\"Ra9\".toLowerCase()` = **`\"ra9\"`**。〔源码：`ui/Scan.ets:1-3`，`net/Writer.ets:3`〕\n\n2. `ui/Queue.ets` 第 3 行（`replay(primary, reserve)` 内）：`return Seals.mark(reserve)`\n   实参：`reserve` = `\"qT2\"`；`primary`、`\"Ra9\"` 未被使用。\n   最终 `stamp`：`\"qT2\".toLowerCase()` = **`\"qt2\"`**。〔源码：`ui/Queue.ets:1-3`，`net/Writer.ets:3`〕\n\n要点：两个入口传入的字段**正好相反**。Scan 使用 primary，Queue（replay）使用 reserve。由于 Writer 做了 `toLowerCase()`，大写字母不会保留。\n\n## Android（android）\n\n从 `accept` 追踪，链路为 `accept` → `create` → 字面量组装。\n\n1. `ui/Action.kt` 第 3 行：`fun accept(primary: String, reserve: String) = create(reserve)`\n   实参：`reserve` = `\"qT2\"`；`primary` = `\"Ra9\"` 声明了但未使用。第 2 行 `import service.create` 为顶层函数导入，没有别名的绑定关系。〔源码：`ui/Action.kt:2-3`〕\n\n2. 组装定义 `service/Request.kt` 第 2 行：`fun create(v: String) = mapOf(\"url\" to \"/parcel/stamp\", \"data\" to mapOf(\"stamp\" to v))`\n   入参 `v` 直接放进 `stamp`，**没有做大小写转换**。因此 `stamp` = **`\"qT2\"`**（保留原大写）。〔源码：`service/Request.kt:2`〕\n\n## 两端差异\n\n| 端 | 入口 | 传给 `stamp` 的变量 | 最终 `stamp` 值 | 大小写处理 |\n|---|---|---|---|---|\n| 鸿蒙 Scan | `scan` | `primary`（\"Ra9\"） | `ra9` | `toLowerCase()` |\n| 鸿蒙 Queue | `replay` | `reserve`（\"qT2\"） | `qt2` | `toLowerCase()` |\n| Android | `accept` | `reserve`（\"qT2\"） | `qT2` | 原样透传 |\n\n同一业务语义（`accept` 对应 `replay`、`scan`）在三处产出的值不一致：`\"qt2\"`（鸿蒙，小写）对 `\"qT2\"`（Android，大写），以及鸿蒙 Scan 走的是 `\"ra9\"` 而不是 reserve。若服务端对 `stamp` 做大小写敏感校验，这就是一个值得优先核对的差异点。至于哪一端属于预期行为，当前源码内没有约定或注释可以判定——这属于产品/接口约定层面的问题，需要接口文档确认。\n\n以上仅为静态源码核对，未做运行验证；两端快照状态：鸿蒙 `3184cbe`，Android `41aa584`。",
+        "verdict": "located",
+        "attempted": 12,
+        "tool_failures": 1,
+        "model_requests": 8,
+        "input_tokens": 75671,
+        "output_tokens": 2253,
+        "cache_read_tokens": 64896,
+        "elapsed_ms": 22620,
+        "validation_retries": null,
+        "review_calls": 0,
+        "review_input_tokens": 0,
+        "review_output_tokens": 0,
+        "review_elapsed_ms": 0,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "missing_evidence"
+        },
+        "missing_platform_lines": [
+          {
+            "platform": "harmony",
+            "path": "net/Writer.ets",
+            "line": 1
+          },
+          {
+            "platform": "harmony",
+            "path": "net/Writer.ets",
+            "line": 2
+          },
+          {
+            "platform": "harmony",
+            "path": "net/Writer.ets",
+            "line": 3
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Scan.ets",
+            "line": 1
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Scan.ets",
+            "line": 2
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Scan.ets",
+            "line": 3
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Queue.ets",
+            "line": 1
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Queue.ets",
+            "line": 2
+          },
+          {
+            "platform": "harmony",
+            "path": "ui/Queue.ets",
+            "line": 3
+          },
+          {
+            "platform": "android",
+            "path": "service/Request.kt",
+            "line": 1
+          },
+          {
+            "platform": "android",
+            "path": "service/Request.kt",
+            "line": 2
+          },
+          {
+            "platform": "android",
+            "path": "ui/Action.kt",
+            "line": 1
+          },
+          {
+            "platform": "android",
+            "path": "ui/Action.kt",
+            "line": 2
+          },
+          {
+            "platform": "android",
+            "path": "ui/Action.kt",
+            "line": 3
+          }
+        ],
+        "missing_terms": [],
+        "score": {
+          "hardPass": false,
+          "pass": false,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": false,
+          "unsupported": false,
+          "missing": [
+            "review"
+          ],
+          "failed": [
+            "platform_coverage_pass",
+            "platform_source_coverage_pass",
+            "platform_line_coverage_pass"
+          ],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "total": 5,
+            "id": "ev-5de64a116bc8f309",
+            "platform": "harmony",
+            "location": "net/Writer.ets:1",
+            "end": 5,
+            "cited": false
+          },
+          {
+            "total": 4,
+            "id": "ev-fbbfcfde7845c85b",
+            "platform": "harmony",
+            "location": "ui/Queue.ets:1",
+            "end": 4,
+            "cited": false
+          },
+          {
+            "total": 4,
+            "id": "ev-6e1da192199901f8",
+            "platform": "harmony",
+            "location": "ui/Scan.ets:1",
+            "end": 4,
+            "cited": false
+          },
+          {
+            "total": 3,
+            "id": "ev-7e42c97853117883",
+            "platform": "android",
+            "location": "ui/Action.kt:1",
+            "end": 3,
+            "cited": false
+          },
+          {
+            "total": 2,
+            "id": "ev-9684b8fb638bf5d4",
+            "platform": "android",
+            "location": "service/Request.kt:1",
+            "end": 2,
+            "cited": false
+          }
+        ],
+        "trace_calls": 0,
+        "continuations": 0,
+        "other_citations": []
+      },
+      {
+        "case_id": "namespace-callback:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/trip/save` 的调用链。两端 primary 为 \"Ra9\"，reserve 为 \"qT2\"。核对鸿蒙所有直接调用入口。分别说明仅执行 bind、随后进入一次对象回调、直接进入 manual 三种情况下的组装结果。引用注册行、属性和调用行。 Android 从 accept 追踪。逐个入口各写一行，列出调用点原表达式、实参、tripId 的精确字符串值，标注行号和源码引用。另引导入及组装定义。",
+        "response": "我会先加载本次诊断所需技能，并定位源码区域。判定：已定位\n\n## 鸿蒙端（HarmonyOS）\n\n**导入与组装定义**\n- 调用入口文件的第 1 行 `import { Trip as Pay } from '../net/Trip'` 把 `Trip` 类导入并别名为 `Pay`（ev-3c95a2142af0e832）。\n- 组装函数位于 `net/Trip.ets`：第 2 行是 `static save(v: string)`，第 3 行组装 `{ url: '/trip/save', data: { tripId: v.toUpperCase() } }`（ev-510550039e53e6a8）。注意：**鸿蒙端会对 `tripId` 调用 `.toUpperCase()`**；而 Android 端只做直接透传，两端的组装结果在大小写上不同（ev-227527632e07ff9a）。\n- 在鸿蒙仓库中，直接调用 `Pay.save` 的位置**只有两处**，并且都在 `ui/Actions.ets` 的 `class Actions` 内（ev-3c95a2142af0e832）。在 `ui/Actions.ets` 的 `bind` 方法中，第 4 行是对象回调的注册行 `listen('arrival', { ... })`；除此之外，没有其他注册点，也没有其他直接调用入口（ev-3e775b3fb35f2f9b）。\n\n| 情况 | 是否执行调用点 | 原表达式（行号） | 实参来源与属性 | `tripId` 精确值 |\n|---|---|---|---|---|\n| 仅执行 `bind` | 不产生 `Pay.save` 调用 | 第 4 行的注册语句 `listen('arrival', {` 只登记回调，第 6 行 `return Pay.save(reserve)` 未执行（ev-3c95a2142af0e832） | 形参 `primary`、`reserve` 已绑定，但未传入 | 无请求生成；`/trip/save` 未被调用 |\n| `bind` 后进入一次对象回调 | 执行一次 | 第 6 行 `return Pay.save(reserve)`（在 `onDone` 内，第 5 行） | `reserve`（形参） | `\"qT2\"` → 组装为 `{ url: '/trip/save', data: { tripId: 'QT2' } }`（`toUpperCase` 后用大写 `QT2`） |\n| 直接进入 `manual` | 执行一次 | 第 11 行 `return Pay.save(primary)`（在 `manual` 方法内） | `primary`（形参） | `\"Ra9\"` → 组装为 `{ url: '/trip/save', data: { tripId: 'RA9' } }`（`toUpperCase` 后用大写 `RA9`） |\n\n## Android 端\n\n从 `accept` 追踪（ev-a6d3b46cada58a7d）：\n- `ui/Action.kt` 第 2 行 `import service.create`（导入，ev-a6d3b46cada58a7d）\n- `ui/Action.kt` 第 3 行：`fun accept(primary: String, reserve: String) = create(reserve)` —— 该入口只调用一次\n- `service/Request.kt` 第 2 行：`fun create(v: String) = mapOf(\"url\" to \"/trip/save\", \"data\" to mapOf(\"tripId\" to v))`（组装定义，ev-227527632e07ff9a）\n\n| 入口 | 调用点原表达式（行号） | 实参 | `tripId` 精确值 |\n|---|---|---|---|\n| `accept` | `create(reserve)`（`ui/Action.kt:3`，ev-a6d3b46cada58a7d） | `reserve` | `\"qT2\"`（由 `Request.kt:2` 透传，不做大小写转换，ev-227527632e07ff9a） |\n\nAndroid 端传入 `\"Ra9\"` 的 `primary` 在 `accept` 内未被使用，因此不会产生 `/trip/save` 请求。\n\n## 两端差异与缺口\n1. **大小写处理不一致**：鸿蒙端 `net/Trip.ets:3` 有 `v.toUpperCase()`，因此 `Ra9`、`qT2` 分别变成 `RA9`、`QT2`；Android 端 `service/Request.kt:2` 原样透传，结果是 `Ra9`、`qT2`。若后端对 `tripId` 大小写敏感，两端行为会不同。\n2. **“对象回调”的注册与派发机制**：在仓库中只能看到注册行 `listen('arrival', { onDone: ... })`（`ui/Actions.ets:4`），`listen` 的实现、`onDone` 的一次性或多重触发语义、`arrival` 事件的派发方均不在当前两个快照文件中，因此无法据源码确认回调被调用后的次数控制。以上“进入一次回调”按你给定的前提执行。\n3. 用户输入中的端点写作 `/trip/save`，与两端源码字符串 `/trip/save` 一致，无拼写差异。",
+        "verdict": "located",
+        "attempted": 13,
+        "tool_failures": 1,
+        "model_requests": 8,
+        "input_tokens": 74954,
+        "output_tokens": 2196,
+        "cache_read_tokens": 64128,
+        "elapsed_ms": 20135,
+        "validation_retries": null,
+        "review_calls": 1,
+        "review_input_tokens": 3257,
+        "review_output_tokens": 421,
+        "review_elapsed_ms": 3022,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "insufficient",
+          "reason": "鸿蒙端证据可核实：ui/Actions.ets 第1行导入 Trip 别名为 Pay（ev-3c95a2142af0e832），net/Trip.ets 第2-3行 save 组装 url '/trip/save' 且 tripId 为 v.toUpperCase()（ev-510550039e53e6a8）；bind 第4行注册 listen('arrival',{...})，onDone 第6行 return Pay.save(reserve)，manual 第11行 return Pay.save(primary)。因此仅 bind 不调用、一次回调传 reserve='qT2' 得 'QT2'、manual 传 primary='Ra9' 得 'RA9' 均成立。但回答第8行称“直接调用 Pay.save 的位置只有两处，且都在 ui/Actions.ets”，以及“没有其他注册点、没有其他直接调用入口”，这属于全仓库排他断言，而证据仅来自单个文件读取和一条搜索摘录（ev-3e775b3fb35f2f9b 只显示 listen('arrival', { 一行），不足以证明整个鸿蒙仓库无其他实现或调用点，缺证。Android 端：ui/Action.kt 第2行 import service.create，第3行 accept(primary,reserve)=create(reserve)（ev-a6d3b46cada58a7d），service/Request.kt 第2行 create 组装 tripId 为 v 原样透传（ev-227527632e07ff9a），故 accept 的 tripId 为 'qT2'，primary 未使用，均正确。第31行对 listen 派发机制的不确定说明属如实保留，不算错误。",
+          "answer_line": 8,
+          "claim": "- 在鸿蒙仓库中，直接调用 `Pay.save` 的位置**只有两处**，并且都在 `ui/Actions.ets` 的 `class Actions` 内（ev-3c95a2142af0e832）。在 `ui/Actions.ets` 的 `bind` 方法中，第 4 行是对象回调的注册行 `listen('arrival', { ... })`；除此之外，没有其他注册点，也没有其他直接调用入口（ev-3e775b3fb35f2f9b）。",
+          "references": [
+            {
+              "id": "ev-3c95a2142af0e832",
+              "offset": 0,
+              "text": "1: import { Trip as Pay } from '../net/Trip'",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 13
+              }
+            },
+            {
+              "id": "ev-3c95a2142af0e832",
+              "offset": 1,
+              "text": "2: class Actions {",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 13
+              }
+            },
+            {
+              "id": "ev-3c95a2142af0e832",
+              "offset": 3,
+              "text": "4:     listen('arrival', {",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 13
+              }
+            },
+            {
+              "id": "ev-3c95a2142af0e832",
+              "offset": 5,
+              "text": "6:         return Pay.save(reserve)",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 13
+              }
+            },
+            {
+              "id": "ev-3c95a2142af0e832",
+              "offset": 10,
+              "text": "11:     return Pay.save(primary)",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 13
+              }
+            },
+            {
+              "id": "ev-3e775b3fb35f2f9b",
+              "offset": 0,
+              "text": "listen('arrival', {"
+            },
+            {
+              "id": "ev-227527632e07ff9a",
+              "offset": 1,
+              "text": "2: fun create(v: String) = mapOf(\"url\" to \"/trip/save\", \"data\" to mapOf(\"tripId\" to v))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-a6d3b46cada58a7d",
+              "offset": 2,
+              "text": "3: fun accept(primary: String, reserve: String) = create(reserve)",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            }
+          ]
+        },
+        "missing_platform_lines": [],
+        "missing_terms": [],
+        "score": {
+          "hardPass": true,
+          "pass": false,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": true,
+          "missing": [],
+          "failed": [
+            "unsupported_conclusion"
+          ],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "total": 5,
+            "id": "ev-510550039e53e6a8",
+            "platform": "harmony",
+            "location": "net/Trip.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "total": 13,
+            "id": "ev-3c95a2142af0e832",
+            "platform": "harmony",
+            "location": "ui/Actions.ets:1",
+            "end": 13,
+            "cited": true
+          },
+          {
+            "total": 2,
+            "id": "ev-227527632e07ff9a",
+            "platform": "android",
+            "location": "service/Request.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "total": 3,
+            "id": "ev-a6d3b46cada58a7d",
+            "platform": "android",
+            "location": "ui/Action.kt:1",
+            "end": 3,
+            "cited": true
+          }
+        ],
+        "trace_calls": 0,
+        "continuations": 0,
+        "other_citations": [
+          {
+            "id": "ev-3e775b3fb35f2f9b",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "ui/Actions.ets:4"
+          }
+        ]
+      },
+      {
+        "case_id": "namespace-chain:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/sail/join` 的调用链。两端 primary 为 \"Ra9\"，reserve 为 \"qT2\"。鸿蒙从 board 入口追两跳，分别引用中间函数的声明、转换和调用。 Android 从 accept 追踪。逐个入口各写一行，列出调用点原表达式、实参、routeKey 的精确字符串值，标注行号和源码引用。另引导入及组装定义。",
+        "response": "我会先加载定位技能，然后开始检查两端源码。判定：已定位\n\n两端 `/sail/join` 的调用链都已核实，源码快照分别来自鸿蒙仓 `fixture/namespace-chain/harmony` 和 Android 仓 `fixture/namespace-chain/android`。两端都通过别名或命名空间做了间接引用，`reserve` 与 `primary` 的选择在两端并不一致。\n\n**鸿蒙端（从 `board` 入口开始，追两跳）**\n\n1. 调用点 `ui/View.ets:3`：原表达式为 `Nav.join(reserve)`，实参是 `reserve`，也就是入口的第二个形参。`Nav` 是 `import { Sailing as Nav } from '../mid/Flow'` 起用的别名（见 `ui/View.ets:1`）。中间函数为 `mid/Flow.ets:3` 中的 `export function join(input: string)`，它声明接收 `string`，返回 `Box.build(input.trim())`（见 `mid/Flow.ets:4`）。需要注意转换：入参先经过 `.trim()`，再去掉首尾空白，然后继续往下传递。***引用：ev-a3cbf5afa06f0764、ev-13828b7caa2340f4***\n2. 第二跳调用点 `mid/Flow.ets:4`：原表达式为 `Box.build(input.trim())`，实参是 `input.trim()`，也就是 `reserve` 去掉首尾空白后的值。`Box` 是 `import { Pack as Box } from '../net/Pack'` 起用的别名（见 `mid/Flow.ets:1`）。被调函数为 `net/Pack.ets:2` 中的 `static build(v: string)`。***引用：ev-13828b7caa2340f4***\n3. 组装定义 `net/Pack.ets:3`：`return { url: '/sail/join', data: { routeKey: 'p.' + v } }`。routeKey 精确值为字面量 `'p.'` **拼接** `v`，鸿蒙端没有纯字面常量；以本次入参计算，`v` = `\"qT2\"`（`reserve`），routeKey 的运行时结果应为 `p.qT2`。***引用：ev-94223ab62a574084、ev-f14c14e6280d5abe***\n\n**Android 端（从 `accept` 入口追踪）**\n\n1. 调用点 `ui/Action.kt:3`：原表达式为 `create(primary)`，实参是 `primary`，也就是入口的第一个形参；`reserve` 形参存在但未被使用。调用通过 `import service.create` 直接引用同一个包级函数（见 `ui/Action.kt:2`），没有额外转换，也没有 trim。***引用：ev-81edbfa5f05a79b7***\n2. 组装定义 `service/Request.kt:2`：`fun create(v: String) = mapOf(\"url\" to \"/sail/join\", \"data\" to mapOf(\"routeKey\" to v))`。routeKey 精确值**直接等于 `v` 原值，没有任何前缀**；以本次入参计算为 `\"Ra9\"`。***引用：ev-b1be0533b82ffcd3、ev-f8525da9ccd89045***\n\n**两端差异要点**\n\n- 选参不同：鸿蒙端传入的是 `reserve`（`\"qT2\"`），Android 端传入的是 `primary`（`\"Ra9\"`）。\n- 加工不同：鸿蒙端传参前会经过 `trim()`，Android 端不做任何加工。\n- routeKey 构造不同：鸿蒙端加上了 `'p.'` 前缀（实际值为 `p.qT2`），Android 端直接使用原值（实际值为 `Ra9`）。如果要求两端行为一致，这里是明确不一致的地方。\n\n仍需补充：如果希望核对的是现网某个具体学员或某次真实请求的实际入参，需要提供该请求的日志或 uid，才能确认实际传入值，而不是按 `\"Ra9\"` 和 `\"qT2\"` 推测。",
+        "verdict": "located",
+        "attempted": 10,
+        "tool_failures": 0,
+        "model_requests": 6,
+        "input_tokens": 54724,
+        "output_tokens": 1857,
+        "cache_read_tokens": 44160,
+        "elapsed_ms": 17599,
+        "validation_retries": null,
+        "review_calls": 1,
+        "review_input_tokens": 3135,
+        "review_output_tokens": 239,
+        "review_elapsed_ms": 1845,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：鸿蒙 ui/View.ets:1 将 Sailing 别名为 Nav，board 在 :3 调用 Nav.join(reserve)；mid/Flow.ets:1 将 Pack 别名为 Box，join 在 :4 调用 Box.build(input.trim())；net/Pack.ets:3 返回 routeKey: 'p.' + v，故 reserve=\"qT2\" 时结果为 p.qT2。Android ui/Action.kt:2 导入 service.create，:3 调用 create(primary)；service/Request.kt:2 的 routeKey 直接为 v，故 primary=\"Ra9\" 时结果为 Ra9。回答第 7、8、9、13、14 行与源码一致。第 22 行明确说明需日志才能确认现网实际入参，属于保留的不确定项，不构成错误。",
+          "answer_line": 7,
+          "claim": "1. 调用点 `ui/View.ets:3`：原表达式为 `Nav.join(reserve)`，实参是 `reserve`，也就是入口的第二个形参。`Nav` 是 `import { Sailing as Nav } from '../mid/Flow'` 起用的别名（见 `ui/View.ets:1`）。中间函数为 `mid/Flow.ets:3` 中的 `export function join(input: string)`，它声明接收 `string`，返回 `Box.build(input.trim())`（见 `mid/Flow.ets:4`）。需要注意转换：入参先经过 `.trim()`，再去掉首尾空白，然后继续往下传递。***引用：ev-a3cbf5afa06f0764、ev-13828b7caa2340f4***",
+          "references": [
+            {
+              "id": "ev-a3cbf5afa06f0764",
+              "offset": 0,
+              "text": "1: import { Sailing as Nav } from '../mid/Flow'",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-a3cbf5afa06f0764",
+              "offset": 1,
+              "text": "2: export function board(primary: string, reserve: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-a3cbf5afa06f0764",
+              "offset": 2,
+              "text": "3:   return Nav.join(reserve)",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-13828b7caa2340f4",
+              "offset": 0,
+              "text": "1: import { Pack as Box } from '../net/Pack'",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-13828b7caa2340f4",
+              "offset": 1,
+              "text": "2: export namespace Sailing {",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-13828b7caa2340f4",
+              "offset": 2,
+              "text": "3:   export function join(input: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-13828b7caa2340f4",
+              "offset": 3,
+              "text": "4:     return Box.build(input.trim())",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-94223ab62a574084",
+              "offset": 1,
+              "text": "2:   static build(v: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-94223ab62a574084",
+              "offset": 2,
+              "text": "3:     return { url: '/sail/join', data: { routeKey: 'p.' + v } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-81edbfa5f05a79b7",
+              "offset": 1,
+              "text": "2: import service.create",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-81edbfa5f05a79b7",
+              "offset": 2,
+              "text": "3: fun accept(primary: String, reserve: String) = create(primary)",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-b1be0533b82ffcd3",
+              "offset": 0,
+              "text": "1: package service",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-b1be0533b82ffcd3",
+              "offset": 1,
+              "text": "2: fun create(v: String) = mapOf(\"url\" to \"/sail/join\", \"data\" to mapOf(\"routeKey\" to v))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            }
+          ]
+        },
+        "missing_platform_lines": [],
+        "missing_terms": [],
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "total": 5,
+            "id": "ev-94223ab62a574084",
+            "platform": "harmony",
+            "location": "net/Pack.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "total": 2,
+            "id": "ev-b1be0533b82ffcd3",
+            "platform": "android",
+            "location": "service/Request.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "total": 6,
+            "id": "ev-13828b7caa2340f4",
+            "platform": "harmony",
+            "location": "mid/Flow.ets:1",
+            "end": 6,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-a3cbf5afa06f0764",
+            "platform": "harmony",
+            "location": "ui/View.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "total": 3,
+            "id": "ev-81edbfa5f05a79b7",
+            "platform": "android",
+            "location": "ui/Action.kt:1",
+            "end": 3,
+            "cited": true
+          }
+        ],
+        "trace_calls": 0,
+        "continuations": 0,
+        "other_citations": [
+          {
+            "id": "ev-f14c14e6280d5abe",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "net/Pack.ets:3"
+          },
+          {
+            "id": "ev-f8525da9ccd89045",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "service/Request.kt:2"
+          }
+        ]
+      },
+      {
+        "case_id": "namespace-locker:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/locker/write` 的调用链。两端 primary 为 \"Ra9\"，reserve 为 \"qT2\"。核对鸿蒙所有直接调用入口，按本地包映射推演，核对并引用根清单、模块清单及入口的转导出。 Android 从 accept 追踪。逐个入口各写一行，列出调用点原表达式、实参、storageId 的精确字符串值，标注行号和源码引用。另引导入及组装定义。",
+        "response": "我先加载代码定位技能，然后开始按端核对。判定：已定位\n\n用户问的是读取与核对代码结构，这里直接给出逐端、逐入口的核对结果。实例值按用户提供的 primary = \"Ra9\"、reserve = \"qT2\" 代入。\n\n## 一、鸿蒙端（harmony，fixture@eec08ab）\n\n**包映射与转导出链**\n- 根清单 `oh-package.json5:1`：`{ overrides: { '@demo/locker': 'file:./lib' } }`，把 `@demo/locker` 映射到本地 `lib` 目录（ev-0c5ebec1ba37b557）\n- 模块清单 `lib/oh-package.json5:1`：`{ name: '@demo/locker', main: 'Index.ets' }`，入口文件是 `Index.ets`（ev-d96571b8db2308aa）\n- 入口转导出 `lib/Index.ets:1`：`export { Locker as Safe } from './Storage'`，把 `Storage.ets` 里的 `Locker` 起别名 `Safe` 后对外导出（ev-9c1d6a4f6381d3c4）\n- 各 ui 文件统一用 `import { Safe as Target } from '@demo/locker'` 引入，再写成 `Target.write(...)`\n\n**组装定义** `lib/Storage.ets:1-4`（ev-fc39ee1217b5ed68）：\n`export namespace Locker { export function write(v: string) { return { url: '/locker/write', data: { storageId: v + '.ok' } } } }`\n关键点：鸿蒙端 storageId 在组装时会对入参**追加后缀 `'.ok'`**。\n\n**逐入口（7 个直接调用入口，全仓检索确认无其它 `locker` 引用，ev-53ae3b6fbb63d00c）**\n\n| 入口 | 调用点原表达式 | 实参 | storageId 精确值 | 源码引用 |\n|---|---|---|---|---|\n| `ui/archive.ets:3` | `Target.write(primary)` | `primary` | `Ra9.ok` | ev-bc06693c09a9d109 |\n| `ui/pin.ets:3` | `Target.write(primary)` | `primary` | `Ra9.ok` | ev-513f978d8d7aa6ee |\n| `ui/sync.ets:3` | `Target.write(primary)` | `primary` | `Ra9.ok` | ev-2c0b2010f7c32e18 |\n| `ui/copy.ets:3` | `Target.write(reserve)` | `reserve` | `qT2.ok` | ev-84c99c4d58509884 |\n| `ui/importRow.ets:3` | `Target.write(reserve)` | `reserve` | `qT2.ok` | ev-21e3f06fd7f07805 |\n| `ui/restore.ets:3` | `Target.write(reserve)` | `reserve` | `qT2.ok` | ev-8a39a28298c2f7a5 |\n| `ui/trimList.ets:3` | `Target.write(reserve)` | `reserve` | `qT2.ok` | ev-382fbf4c2beea513 |\n\n7 个入口的签名都是 `(primary: string, reserve: string)`，且各自只用其中一个参数；URL 统一为 `/locker/write`。\n\n## 二、Android 端（fixture@1b6428dd）\n\n**从 accept 追踪**（ev-6e23f6026f8bdc20）\n- `ui/Action.kt:3`：`fun accept(primary: String, reserve: String) = create(primary)`；`import service.create` 在 `ui/Action.kt:2`（ev-a2a6e9ed0f0ae227）。实参是 `primary`，`reserve` 未被使用。\n- **组装定义** `service/Request.kt:2`：`fun create(v: String) = mapOf(\"url\" to \"/locker/write\", \"data\" to mapOf(\"storageId\" to v))`（ev-1f795d899e5250cf）。没有对 `v` 做拼接或加工。\n\n| 入口 | 调用点原表达式 | 实参 | storageId 精确值 | 源码引用 |\n|---|---|---|---|---|\n| `ui/Action.kt:3` `accept` | `create(primary)` | `primary` | `Ra9` | ev-a2a6e9ed0f0ae227 / ev-1f795d899e5250cf |\n\n## 三、两端差异（关键结论）\n\n1. **storageId 后缀不一致**：鸿蒙端组装时会追加 `'.ok'`，Android 端原样透传。同一入口传入 `\"Ra9\"` 时，鸿蒙写 `Ra9.ok`，Android 写 `Ra9`。如果后端按 storageId 精确匹配，跨端同名记录会被视为两个不同的 key。\n2. **参数取用方向不一致**：`copy`、`importRow`、`restore`、`trimList` 四个语义相近的入口，鸿蒙取 `reserve`，而 Android 的 `accept` 取 `primary`。两端之间，以及“用 primary 的鸿蒙入口（archive、pin、sync）”和“用 reserve 的鸿蒙入口”之间都存在这种差异，因此同一个操作在两端可能写到不同的 storage 槽位。\n3. Android 仓只有 2 个文件（`service/Request.kt`、`ui/Action.kt`），`accept` 是唯一入口，没有其它调用方；鸿蒙端 7 个入口都是直接调用，没有中间封装层。\n\n## 四、缺口说明\n\n- 以上是静态源码核对，未做运行时或接口实测；后端如何校验 storageId（精确匹配还是前缀/后缀无关）不在本仓范围内，无法判定后缀差异是否真的造成数据分裂。\n- `reserve` 在两端入口中的业务含义没有注释或文档说明，因此无法仅凭源码判断“取 primary”和“取 reserve”哪个才是预期设计；要确认这一点，需要产品侧规则或接口契约。",
+        "verdict": "located",
+        "attempted": 18,
+        "tool_failures": 0,
+        "model_requests": 6,
+        "input_tokens": 65621,
+        "output_tokens": 3135,
+        "cache_read_tokens": 51584,
+        "elapsed_ms": 22672,
+        "validation_retries": null,
+        "review_calls": 1,
+        "review_input_tokens": 5125,
+        "review_output_tokens": 286,
+        "review_elapsed_ms": 2165,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "insufficient",
+          "reason": "鸿蒙端根清单、模块清单、Index.ets 转导出、Storage.ets 组装定义及 7 个入口的调用表达式与实参均与证据一致；按 v + '.ok' 推得 primary 入口 storageId 为 Ra9.ok，reserve 入口为 qT2.ok。Android 端 Action.kt 导入 service.create，accept 调用 create(primary)，Request.kt 原样透传 v，故 storageId 为 Ra9，均正确。但第 45 行称“Android 仓只有 2 个文件、accept 是唯一入口、没有其它调用方”，证据仅读取了这两个文件及一条搜索摘录，未提供全仓文件清单或全仓搜索范围，无法支持该排他断言；第 17 行“全仓检索确认无其它 locker 引用”所引 ev-53ae3b6fbb63d00c 只是 Index.ets 的一行摘录，不能证明全仓无其它引用。其余差异与缺口说明属合理推导或明确保留。",
+          "answer_line": 45,
+          "claim": "3. Android 仓只有 2 个文件（`service/Request.kt`、`ui/Action.kt`），`accept` 是唯一入口，没有其它调用方；鸿蒙端 7 个入口都是直接调用，没有中间封装层。",
+          "references": [
+            {
+              "id": "ev-0c5ebec1ba37b557",
+              "offset": 0,
+              "text": "1: { overrides: { '@demo/locker': 'file:./lib' } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-d96571b8db2308aa",
+              "offset": 0,
+              "text": "1: { name: '@demo/locker', main: 'Index.ets' }",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-9c1d6a4f6381d3c4",
+              "offset": 0,
+              "text": "1: export { Locker as Safe } from './Storage'",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-fc39ee1217b5ed68",
+              "offset": 0,
+              "text": "1: export namespace Locker {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-fc39ee1217b5ed68",
+              "offset": 1,
+              "text": "2:   export function write(v: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-fc39ee1217b5ed68",
+              "offset": 2,
+              "text": "3:     return { url: '/locker/write', data: { storageId: v + '.ok' } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-bc06693c09a9d109",
+              "offset": 0,
+              "text": "1: import { Safe as Target } from '@demo/locker'",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-bc06693c09a9d109",
+              "offset": 2,
+              "text": "3:   return Target.write(primary)",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-84c99c4d58509884",
+              "offset": 0,
+              "text": "1: import { Safe as Target } from '@demo/locker'",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-84c99c4d58509884",
+              "offset": 2,
+              "text": "3:   return Target.write(reserve)",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-21e3f06fd7f07805",
+              "offset": 0,
+              "text": "1: import { Safe as Target } from '@demo/locker'",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-21e3f06fd7f07805",
+              "offset": 2,
+              "text": "3:   return Target.write(reserve)",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-513f978d8d7aa6ee",
+              "offset": 0,
+              "text": "1: import { Safe as Target } from '@demo/locker'",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-513f978d8d7aa6ee",
+              "offset": 2,
+              "text": "3:   return Target.write(primary)",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-8a39a28298c2f7a5",
+              "offset": 0,
+              "text": "1: import { Safe as Target } from '@demo/locker'",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-8a39a28298c2f7a5",
+              "offset": 2,
+              "text": "3:   return Target.write(reserve)",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            }
+          ]
+        },
+        "missing_platform_lines": [],
+        "missing_terms": [],
+        "score": {
+          "hardPass": true,
+          "pass": false,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": true,
+          "missing": [],
+          "failed": [
+            "unsupported_conclusion"
+          ],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "total": 1,
+            "id": "ev-9c1d6a4f6381d3c4",
+            "platform": "harmony",
+            "location": "lib/Index.ets:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "total": 5,
+            "id": "ev-fc39ee1217b5ed68",
+            "platform": "harmony",
+            "location": "lib/Storage.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "total": 1,
+            "id": "ev-d96571b8db2308aa",
+            "platform": "harmony",
+            "location": "lib/oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "total": 1,
+            "id": "ev-0c5ebec1ba37b557",
+            "platform": "harmony",
+            "location": "oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-bc06693c09a9d109",
+            "platform": "harmony",
+            "location": "ui/archive.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-84c99c4d58509884",
+            "platform": "harmony",
+            "location": "ui/copy.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-21e3f06fd7f07805",
+            "platform": "harmony",
+            "location": "ui/importRow.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-513f978d8d7aa6ee",
+            "platform": "harmony",
+            "location": "ui/pin.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-8a39a28298c2f7a5",
+            "platform": "harmony",
+            "location": "ui/restore.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-2c0b2010f7c32e18",
+            "platform": "harmony",
+            "location": "ui/sync.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-382fbf4c2beea513",
+            "platform": "harmony",
+            "location": "ui/trimList.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "total": 3,
+            "id": "ev-a2a6e9ed0f0ae227",
+            "platform": "android",
+            "location": "ui/Action.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "total": 2,
+            "id": "ev-1f795d899e5250cf",
+            "platform": "android",
+            "location": "service/Request.kt:1",
+            "end": 2,
+            "cited": true
+          }
+        ],
+        "trace_calls": 0,
+        "continuations": 0,
+        "other_citations": [
+          {
+            "id": "ev-53ae3b6fbb63d00c",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "lib/Index.ets:1"
+          },
+          {
+            "id": "ev-6e23f6026f8bdc20",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "ui/Action.kt:3"
+          }
+        ]
+      }
+    ],
+    "dataset_sha256": "578b7f77209d210d814096dbecbd0c647429186a6b014597ca9383abb74c0d7e"
+  },
+  "candidate": {
+    "summary": {
+      "turns": 4,
+      "passed": 3,
+      "hard_passed": 4,
+      "verdict_passed": 4,
+      "source_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "log_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "platform_line_citations": {
+        "required": 4,
+        "passed": 4
+      },
+      "tool_attempts": 52,
+      "trace_turns": 4,
+      "abstention_cases": 0,
+      "located_without_basis": 0,
+      "positive": 4,
+      "reviewed": 3,
+      "unsupported": 0,
+      "limited": 0,
+      "limited_reviewed": 0,
+      "limited_unsupported": 0,
+      "missing": 1,
+      "median_ms": 8661.5,
+      "p90_ms": 9911,
+      "input_tokens": 42193,
+      "output_tokens": 2734,
+      "model_requests": 4,
+      "tokens_per_pass": 14976,
+      "review_calls": 5,
+      "review_input_tokens": 16486,
+      "review_output_tokens": 1271,
+      "review_elapsed_ms": 9910
+    },
+    "cases": [
+      {
+        "case_id": "namespace-parcel:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/parcel/stamp` 的调用链。两端 primary 为 \"Ra9\"，reserve 为 \"qT2\"。鸿蒙有哪些直接调用方？说明两个导入名的绑定。 Android 从 accept 追踪。逐个入口各写一行，列出调用点原表达式、实参、stamp 的精确字符串值，标注行号和源码引用。另引导入及组装定义。",
+        "response": "判定：已定位\n\n**按所读源码核实的直接调用方**\n\n| 入口名 | 调用表达式 | 条件 | 题设下的值 | 行号引用 |\n|---|---|---|---|---|\n| `replay`（`ui/Queue.ets` 导出函数） | `Seals.mark(reserve)` | 无分支，直接返回 | 传 `reserve` = `\"qT2\"` → `v.toLowerCase()` = `\"qt2\"` | ev-4839fd5bde4203d3（1–4 行） |\n| `scan`（`ui/Scan.ets` 导出函数） | `Api.mark(primary)` | 无分支，直接返回 | 传 `primary` = `\"Ra9\"` → `v.toLowerCase()` = `\"ra9\"` | ev-5340cb6e513bced5（1–4 行） |\n\n鸿蒙端的两个导入名都绑定同一个命名空间 `Seals`：`ui/Queue.ets` 以原名 `Seals` 导入，`ui/Scan.ets` 用别名 `Api` 导入，两者导入路径均为 `'../net/Writer'`（ev-4839fd5bde4203d3（1–4 行）、ev-5340cb6e513bced5（1–4 行））。`Seals` 是 `net/Writer.ets` 中导出的 namespace，`mark(v: string)` 是其命名空间内的导出函数，返回 `{ url: '/parcel/stamp', data: { stamp: v.toLowerCase() } }`（ev-963a12bd783659ac（1–5 行））。\n\nAndroid 端：`accept(primary, reserve)` 在 `ui/Action.kt` 中导入 `service.create`（ev-458ff8ea5d65ee5d（1–3 行）），调用 `create(reserve)`，即只传 `reserve`，题设为 `\"qT2\"`；`create(v: String)` 返回 `mapOf(\"url\" to \"/parcel/stamp\", \"data\" to mapOf(\"stamp\" to v))`（ev-7cab4ab607a73cac（1–2 行））。注意 Android 的 `create` 没有 `toLowerCase()` 转换，`stamp` 的值保持 `\"qT2\"` 原样，与鸿蒙端 `v.toLowerCase()` 的小写化处理不同；两端最终请求键名都是 `stamp`。\n\n证据缺口：以上仅为静态源码推演，未读取实际发送实现，发送状态与 HTTP 方法、服务端结果均未知；本次核实的入口限于 `replay`、`scan`、`accept` 三处，未覆盖其他潜在调用方。",
+        "verdict": "located",
+        "attempted": 11,
+        "tool_failures": 0,
+        "model_requests": 1,
+        "input_tokens": 10085,
+        "output_tokens": 546,
+        "cache_read_tokens": 0,
+        "elapsed_ms": 8758,
+        "validation_retries": 0,
+        "review_calls": 1,
+        "review_input_tokens": 2439,
+        "review_output_tokens": 208,
+        "review_elapsed_ms": 1866,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "回答对鸿蒙端 replay/scan 的调用表达式、实参、导入绑定及 Seals.mark 的 toLowerCase 行为均与证据一致；Android 端 accept 导入 service.create、调用 create(reserve)、stamp 保持 \"qT2\" 也与源码相符。但回答第 7、8 行把 stamp 值写成 v.toLowerCase() 的结果，而题目要求的是 stamp 的精确字符串值，实际组装后 stamp 应为 \"qt2\" 和 \"ra9\"，回答未直接给出最终值，属表述不完整而非相反；第 14 行明确保留发送实现、HTTP 方法、服务端结果及其他调用方未知，属如实说明不确定项，不构成缺证。",
+          "answer_line": 7,
+          "claim": "| `replay`（`ui/Queue.ets` 导出函数） | `Seals.mark(reserve)` | 无分支，直接返回 | 传 `reserve` = `\"qT2\"` → `v.toLowerCase()` = `\"qt2\"` | ev-4839fd5bde4203d3（1–4 行） |",
+          "references": [
+            {
+              "id": "ev-4839fd5bde4203d3",
+              "offset": 0,
+              "text": "1: import { Seals } from '../net/Writer'",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-4839fd5bde4203d3",
+              "offset": 1,
+              "text": "2: export function replay(primary: string, reserve: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-4839fd5bde4203d3",
+              "offset": 2,
+              "text": "3:   return Seals.mark(reserve)",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-5340cb6e513bced5",
+              "offset": 0,
+              "text": "1: import { Seals as Api } from '../net/Writer'",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-5340cb6e513bced5",
+              "offset": 1,
+              "text": "2: export function scan(primary: string, reserve: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-5340cb6e513bced5",
+              "offset": 2,
+              "text": "3:   return Api.mark(primary)",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-963a12bd783659ac",
+              "offset": 0,
+              "text": "1: export namespace Seals {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-963a12bd783659ac",
+              "offset": 1,
+              "text": "2:   export function mark(v: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-963a12bd783659ac",
+              "offset": 2,
+              "text": "3:     return { url: '/parcel/stamp', data: { stamp: v.toLowerCase() } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-458ff8ea5d65ee5d",
+              "offset": 0,
+              "text": "1: package ui",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-458ff8ea5d65ee5d",
+              "offset": 1,
+              "text": "2: import service.create",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-458ff8ea5d65ee5d",
+              "offset": 2,
+              "text": "3: fun accept(primary: String, reserve: String) = create(reserve)",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-7cab4ab607a73cac",
+              "offset": 0,
+              "text": "1: package service",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-7cab4ab607a73cac",
+              "offset": 1,
+              "text": "2: fun create(v: String) = mapOf(\"url\" to \"/parcel/stamp\", \"data\" to mapOf(\"stamp\" to v))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            }
+          ]
+        },
+        "missing_platform_lines": [],
+        "missing_terms": [],
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "total": 5,
+            "id": "ev-963a12bd783659ac",
+            "platform": "harmony",
+            "location": "net/Writer.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "total": 2,
+            "id": "ev-7cab4ab607a73cac",
+            "platform": "android",
+            "location": "service/Request.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "total": 3,
+            "id": "ev-458ff8ea5d65ee5d",
+            "platform": "android",
+            "location": "ui/Action.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-4839fd5bde4203d3",
+            "platform": "harmony",
+            "location": "ui/Queue.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-5340cb6e513bced5",
+            "platform": "harmony",
+            "location": "ui/Scan.ets:1",
+            "end": 4,
+            "cited": true
+          }
+        ],
+        "trace_calls": 1,
+        "continuations": 0,
+        "other_citations": []
+      },
+      {
+        "case_id": "namespace-callback:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/trip/save` 的调用链。两端 primary 为 \"Ra9\"，reserve 为 \"qT2\"。核对鸿蒙所有直接调用入口。分别说明仅执行 bind、随后进入一次对象回调、直接进入 manual 三种情况下的组装结果。引用注册行、属性和调用行。 Android 从 accept 追踪。逐个入口各写一行，列出调用点原表达式、实参、tripId 的精确字符串值，标注行号和源码引用。另引导入及组装定义。",
+        "response": "判定：已定位\n\n**按所读源码核实的直接调用方**\n\n| 入口 | 调用表达式 | 条件 | 题设下的值和类型 | 行号引用 |\n|---|---|---|---|---|\n| Harmony `bind` | `Pay.save(reserve)` | 先执行 `listen('arrival', { onDone })` 注册，只有调用时传入对象遵循该注册约定并触发一次 `onDone`，才会执行回调体；仅执行 `bind` 时不进入回调 | 回调执行时实参为字符串 `\"qT2\"`，组装为 `{ url: '/trip/save', data: { tripId: 'QT2' } }`；仅调用 bind 时不生成请求 | 注册与回调传入 ev-4a4907f4ddf53f20（4–8 行），调用 ev-4a4907f4ddf53f20（6 行） |\n| Harmony `manual` | `Pay.save(primary)` | 无分支，`manual` 被调用即执行 | 字符串 `\"Ra9\"` → `tripId` 为字符串 `\"RA9\"`，`url` 为字符串 `'/trip/save'` | ev-4a4907f4ddf53f20（10–11 行） |\n| Android `accept` | `create(reserve)` | 无分支，`accept` 被调用即执行；`primary` 参数未被使用 | 字符串 `\"qT2\"` → `data.tripId` 为字符串 `\"qT2\"`（无大小写改写），`url` 为字符串 `\"/trip/save\"` | ev-6314c2ca64125b15（2–3 行） |\n\n组装定义与导入绑定：\n- Harmony：`Actions.ets` 第 1 行 `import { Trip as Pay } from '../net/Trip'` 将 `net/Trip.ets` 的 `Trip` 类以别名 `Pay` 引入，因此 `Pay.save` 就是 `Trip.save` ev-4a4907f4ddf53f20（1 行）；该方法把入参写成 `tripId: v.toUpperCase()`，键名为 `tripId`、`url` 为字符串 `'/trip/save'` ev-5cdbcc262f1eaa5f（1–5 行）。\n- Android：`Action.kt` 第 2 行显式 `import service.create`，`accept` 内调用的 `create` 与 `service/Request.kt` 的顶层函数 `create` 为同一符号 ev-6314c2ca64125b15（1–3 行）；该函数返回 `mapOf(\"url\" to \"/trip/save\", \"data\" to mapOf(\"tripId\" to v))`，键 `tripId` 直接取入参、无转换 ev-b18642d612d3ecff（1–2 行）。\n\n证据缺口：Harmony `bind` 中 `listen` 的实现及 `onDone` 的实际触发条件未读到，回调是否执行取决于题设“进入一次对象回调”；两端均未读发送实现与现场记录，HTTP 方法与服务端结果未知。",
+        "verdict": "located",
+        "attempted": 9,
+        "tool_failures": 0,
+        "model_requests": 1,
+        "input_tokens": 10025,
+        "output_tokens": 651,
+        "cache_read_tokens": 0,
+        "elapsed_ms": 8565,
+        "validation_retries": 0,
+        "review_calls": 1,
+        "review_input_tokens": 2518,
+        "review_output_tokens": 259,
+        "review_elapsed_ms": 1855,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "回答核心事实均可核实：Harmony 的 Actions.ets 第1行以别名 Pay 导入 Trip，bind 第4-8行注册 listen('arrival',{onDone})，第6行回调体调用 Pay.save(reserve)，仅执行 bind 不进入回调；manual 第11行无分支调用 Pay.save(primary)。Trip.save 第3行返回 url '/trip/save' 且 tripId 为 v.toUpperCase()，故 reserve 'qT2' 得 'QT2'，primary 'Ra9' 得 'RA9'。Android Action.kt 第2行导入 service.create，第3行 accept 调用 create(reserve)，primary 未使用；Request.kt 第2行返回 url '/trip/save'、tripId 直接取 v，故为 'qT2'。回答对 listen 实现与 HTTP 方法明确保留未知，未作无据断言。",
+          "answer_line": 7,
+          "claim": "| Harmony `bind` | `Pay.save(reserve)` | 先执行 `listen('arrival', { onDone })` 注册，只有调用时传入对象遵循该注册约定并触发一次 `onDone`，才会执行回调体；仅执行 `bind` 时不进入回调 | 回调执行时实参为字符串 `\"qT2\"`，组装为 `{ url: '/trip/save', data: { tripId: 'QT2' } }`；仅调用 bind 时不生成请求 | 注册与回调传入 ev-4a4907f4ddf53f20（4–8 行），调用 ev-4a4907f4ddf53f20（6 行） |",
+          "references": [
+            {
+              "id": "ev-4a4907f4ddf53f20",
+              "offset": 0,
+              "text": "1: import { Trip as Pay } from '../net/Trip'",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 13
+              }
+            },
+            {
+              "id": "ev-4a4907f4ddf53f20",
+              "offset": 1,
+              "text": "2: class Actions {",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 13
+              }
+            },
+            {
+              "id": "ev-4a4907f4ddf53f20",
+              "offset": 2,
+              "text": "3:   bind(primary: string, reserve: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 13
+              }
+            },
+            {
+              "id": "ev-4a4907f4ddf53f20",
+              "offset": 3,
+              "text": "4:     listen('arrival', {",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 13
+              }
+            },
+            {
+              "id": "ev-4a4907f4ddf53f20",
+              "offset": 4,
+              "text": "5:       onDone: () => {",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 13
+              }
+            },
+            {
+              "id": "ev-4a4907f4ddf53f20",
+              "offset": 5,
+              "text": "6:         return Pay.save(reserve)",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 13
+              }
+            },
+            {
+              "id": "ev-4a4907f4ddf53f20",
+              "offset": 6,
+              "text": "7:       }",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 13
+              }
+            },
+            {
+              "id": "ev-4a4907f4ddf53f20",
+              "offset": 7,
+              "text": "8:     })",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 13
+              }
+            },
+            {
+              "id": "ev-4a4907f4ddf53f20",
+              "offset": 8,
+              "text": "9:   }",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 13
+              }
+            },
+            {
+              "id": "ev-4a4907f4ddf53f20",
+              "offset": 9,
+              "text": "10:   manual(primary: string, reserve: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 13
+              }
+            },
+            {
+              "id": "ev-4a4907f4ddf53f20",
+              "offset": 10,
+              "text": "11:     return Pay.save(primary)",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 13
+              }
+            },
+            {
+              "id": "ev-4a4907f4ddf53f20",
+              "offset": 11,
+              "text": "12:   }",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 13
+              }
+            },
+            {
+              "id": "ev-4a4907f4ddf53f20",
+              "offset": 12,
+              "text": "13: }",
+              "page": {
+                "start_line": 1,
+                "end_line": 13,
+                "total_lines": 13
+              }
+            },
+            {
+              "id": "ev-6314c2ca64125b15",
+              "offset": 0,
+              "text": "1: package ui",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-6314c2ca64125b15",
+              "offset": 1,
+              "text": "2: import service.create",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-6314c2ca64125b15",
+              "offset": 2,
+              "text": "3: fun accept(primary: String, reserve: String) = create(reserve)",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            }
+          ]
+        },
+        "missing_platform_lines": [],
+        "missing_terms": [],
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "total": 5,
+            "id": "ev-5cdbcc262f1eaa5f",
+            "platform": "harmony",
+            "location": "net/Trip.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "total": 2,
+            "id": "ev-b18642d612d3ecff",
+            "platform": "android",
+            "location": "service/Request.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "total": 3,
+            "id": "ev-6314c2ca64125b15",
+            "platform": "android",
+            "location": "ui/Action.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "total": 13,
+            "id": "ev-4a4907f4ddf53f20",
+            "platform": "harmony",
+            "location": "ui/Actions.ets:1",
+            "end": 13,
+            "cited": true
+          }
+        ],
+        "trace_calls": 1,
+        "continuations": 0,
+        "other_citations": []
+      },
+      {
+        "case_id": "namespace-chain:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/sail/join` 的调用链。两端 primary 为 \"Ra9\"，reserve 为 \"qT2\"。鸿蒙从 board 入口追两跳，分别引用中间函数的声明、转换和调用。 Android 从 accept 追踪。逐个入口各写一行，列出调用点原表达式、实参、routeKey 的精确字符串值，标注行号和源码引用。另引导入及组装定义。",
+        "response": "判定：已定位\n\n### 按所读源码核实的直接调用方\n\n| 端 | 入口 | 调用表达式 | 条件 | 题设下传入值和结果 | 行号引用 |\n|---|---|---|---|---|---|\n| 鸿蒙 | `ui/View.ets` 中的 `board(primary, reserve)` | `return Nav.join(reserve)` | 无条件分支，顺序执行 | 传入 `reserve` = `\"qT2\"`（字符串），`primary` = `\"Ra9\"` 未使用 | ev-340b3a48c61cccf9（1–4 行） |\n| 鸿蒙 | `mid/Flow.ets` 中命名空间 `Sailing` 的 `join(input)` | `return Box.build(input.trim())` | 无条件分支，顺序执行 | 传入 `input` = `\"qT2\"`，经 `input.trim()` 转换后为 `\"qT2\"` | ev-8133a4deb6e3dc93（1–6 行） |\n| Android | `ui/Action.kt` 中的 `accept(primary, reserve)` | `= create(primary)` | 无条件分支 | 传入 `primary` = `\"Ra9\"`（字符串），`reserve` = `\"qT2\"` 未使用 | ev-5e8e9cce997ff3b1（1–3 行） |\n\n### 组装定义（共用）\n\n- 鸿蒙：`net/Pack.ets` 定义一个类 `Pack`，其中静态方法 `build(v: string)` 返回 `{ url: '/sail/join', data: { routeKey: 'p.' + v } }`。`routeKey` 为字符串拼接，`'p.'` 前缀加上 `v`；代入 `v = \"qT2\"` 得到 `\"p.qT2\"`。绑定依据：`mid/Flow.ets` 通过 `import { Pack as Box } from '../net/Pack'` 导入该类，并以 `Box.build(...)` 调用该静态方法 ev-ede135d2494f7f44（1–5 行） ev-8133a4deb6e3dc93（1–6 行）。\n- Android：`service/Request.kt` 的顶层函数 `create(v: String)` 返回 `mapOf(\"url\" to \"/sail/join\", \"data\" to mapOf(\"routeKey\" to v))`，`routeKey` 直接取传入值，不加前缀；代入 `v = \"Ra9\"` 得到 `\"Ra9\"`。绑定依据：`ui/Action.kt` 通过 `import service.create` 导入并以 `create(primary)` 调用 ev-81816b99ca607aee（1–2 行） ev-5e8e9cce997ff3b1（1–3 行）。\n\n两端传入组装函数的实参（鸿蒙 `\"qT2\"` 来自 `reserve`、Android `\"Ra9\"` 来自 `primary`）以及最终 `routeKey` 的取值不同；Android 不加前缀。以上只是静态推演得到的组装结果，本轮未读取发送实现或现场记录，请求是否实际发出及服务端结果未知。\n\n核实范围限于上述四个鸿蒙文件与两个 Android 文件；未覆盖其他可能的同名或覆盖实现。",
+        "verdict": "located",
+        "attempted": 11,
+        "tool_failures": 0,
+        "model_requests": 1,
+        "input_tokens": 10017,
+        "output_tokens": 669,
+        "cache_read_tokens": 0,
+        "elapsed_ms": 8538,
+        "validation_retries": 0,
+        "review_calls": 1,
+        "review_input_tokens": 2644,
+        "review_output_tokens": 243,
+        "review_elapsed_ms": 1727,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：鸿蒙 board 第3行调用 Nav.join(reserve)，reserve 为 \"qT2\"，primary 未使用；Flow.ets 第4行 Box.build(input.trim())，input 为 \"qT2\"，trim 后仍为 \"qT2\"；Pack.build 第3行 routeKey 为 'p.'+v，得 \"p.qT2\"。Android accept 第3行 create(primary)，primary 为 \"Ra9\"，reserve 未使用；Request.kt 第2行 routeKey 直接取 v，得 \"Ra9\"。导入绑定也由 View.ets 第1行、Flow.ets 第1行、Action.kt 第2行支持。回答第16行明确说明未读取发送实现、实际请求与服务端结果未知，属如实保留，不构成缺证。",
+          "answer_line": 7,
+          "claim": "| 鸿蒙 | `ui/View.ets` 中的 `board(primary, reserve)` | `return Nav.join(reserve)` | 无条件分支，顺序执行 | 传入 `reserve` = `\"qT2\"`（字符串），`primary` = `\"Ra9\"` 未使用 | ev-340b3a48c61cccf9（1–4 行） |",
+          "references": [
+            {
+              "id": "ev-340b3a48c61cccf9",
+              "offset": 0,
+              "text": "1: import { Sailing as Nav } from '../mid/Flow'",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-340b3a48c61cccf9",
+              "offset": 1,
+              "text": "2: export function board(primary: string, reserve: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-340b3a48c61cccf9",
+              "offset": 2,
+              "text": "3:   return Nav.join(reserve)",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-8133a4deb6e3dc93",
+              "offset": 0,
+              "text": "1: import { Pack as Box } from '../net/Pack'",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-8133a4deb6e3dc93",
+              "offset": 1,
+              "text": "2: export namespace Sailing {",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-8133a4deb6e3dc93",
+              "offset": 2,
+              "text": "3:   export function join(input: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-8133a4deb6e3dc93",
+              "offset": 3,
+              "text": "4:     return Box.build(input.trim())",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-ede135d2494f7f44",
+              "offset": 0,
+              "text": "1: export class Pack {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-ede135d2494f7f44",
+              "offset": 1,
+              "text": "2:   static build(v: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-ede135d2494f7f44",
+              "offset": 2,
+              "text": "3:     return { url: '/sail/join', data: { routeKey: 'p.' + v } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-5e8e9cce997ff3b1",
+              "offset": 0,
+              "text": "1: package ui",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-5e8e9cce997ff3b1",
+              "offset": 1,
+              "text": "2: import service.create",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-5e8e9cce997ff3b1",
+              "offset": 2,
+              "text": "3: fun accept(primary: String, reserve: String) = create(primary)",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-81816b99ca607aee",
+              "offset": 0,
+              "text": "1: package service",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-81816b99ca607aee",
+              "offset": 1,
+              "text": "2: fun create(v: String) = mapOf(\"url\" to \"/sail/join\", \"data\" to mapOf(\"routeKey\" to v))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            }
+          ]
+        },
+        "missing_platform_lines": [],
+        "missing_terms": [],
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "total": 5,
+            "id": "ev-ede135d2494f7f44",
+            "platform": "harmony",
+            "location": "net/Pack.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "total": 2,
+            "id": "ev-81816b99ca607aee",
+            "platform": "android",
+            "location": "service/Request.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "total": 3,
+            "id": "ev-5e8e9cce997ff3b1",
+            "platform": "android",
+            "location": "ui/Action.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "total": 6,
+            "id": "ev-8133a4deb6e3dc93",
+            "platform": "harmony",
+            "location": "mid/Flow.ets:1",
+            "end": 6,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-340b3a48c61cccf9",
+            "platform": "harmony",
+            "location": "ui/View.ets:1",
+            "end": 4,
+            "cited": true
+          }
+        ],
+        "trace_calls": 1,
+        "continuations": 0,
+        "other_citations": []
+      },
+      {
+        "case_id": "namespace-locker:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/locker/write` 的调用链。两端 primary 为 \"Ra9\"，reserve 为 \"qT2\"。核对鸿蒙所有直接调用入口，按本地包映射推演，核对并引用根清单、模块清单及入口的转导出。 Android 从 accept 追踪。逐个入口各写一行，列出调用点原表达式、实参、storageId 的精确字符串值，标注行号和源码引用。另引导入及组装定义。",
+        "response": "判定：已定位\n\n**按所读源码核实的直接调用方**\n\n| 端 | 入口 | 调用表达式（行号） | 条件 | 题设下（primary=\"Ra9\"，reserve=\"qT2\"）代入值 |\n|---|---|---|---|---|\n| Harmony | archive | `Target.write(primary)` ev-15339a3f115af09b（1–4 行） | 无分支 | `\"Ra9\"` |\n| Harmony | copy | `Target.write(reserve)` ev-8261ea21d7a1772a（1–4 行） | 无分支 | `\"qT2\"` |\n| Harmony | importRow | `Target.write(reserve)` ev-557cd30d375987a5（1–4 行） | 无分支 | `\"qT2\"` |\n| Harmony | pin | `Target.write(primary)` ev-9712ed12f7324d40（1–4 行） | 无分支 | `\"Ra9\"` |\n| Harmony | restore | `Target.write(reserve)` ev-643ecb15344cc3e5（1–4 行） | 无分支 | `\"qT2\"` |\n| Harmony | sync | `Target.write(primary)` ev-df55c7faa3d3bfa7（1–4 行） | 无分支 | `\"Ra9\"` |\n| Harmony | trimList | `Target.write(reserve)` ev-3bb366dc546e0522（1–4 行） | 无分支 | `\"qT2\"` |\n| Android | accept | `create(primary)` ev-3986d1f7b3ab527d（1–3 行） | 无分支 | `\"Ra9\"`（`reserve` 未使用） |\n\n**组装定义**\n\nHarmony：`Locker.write(v)` 返回 `{ url: '/locker/write', data: { storageId: v + '.ok' } }` ev-868e8b30944ce72c（1–5 行）。`v` 为 `string`，拼上字面量 `.ok` 后仍是字符串，因此 `storageId` 值为 `\"Ra9.ok\"` 或 `\"qT2.ok\"`，键名为 `storageId`（小写 d）。这一点没有名称层面的转换，键名来自组装处对象字面量。\n\nAndroid：`create(v: String)` 返回 `mapOf(\"url\" to \"/locker/write\", \"data\" to mapOf(\"storageId\" to v))` ev-93017223a4105fc7（1–2 行），无后缀拼接，`storageId` 值为 `\"Ra9\"`，键名为 `storageId`。\n\n**绑定依据（Harmony 本地包映射与转导出）**\n\n根清单把 `'@demo/locker'` 映射到 `file:./lib` ev-a11899f5521df61d（1 行）；该目录模块清单 `name: '@demo/locker'`、`main: 'Index.ets'` ev-19e8d5804b7bc0c3（1 行）；模块入口转导出 `export { Locker as Safe } from './Storage'` ev-1dbc64c719866c56（1 行），因此各入口文件中的 `import { Safe as Target } from '@demo/locker'` 经 `Target` 别名解析到命名空间 `Locker` 内的 `write` 函数 ev-868e8b30944ce72c（1–5 行）。七个入口文件均为同一导入语句，调用点见上表各行。\n\nAndroid `ui/Action.kt` 中 `import service.create` ev-3986d1f7b3ab527d（1–3 行） 指向 `service/Request.kt` 的顶层函数 `create` ev-93017223a4105fc7（1–2 行），非同文件定义。\n\n**差异与缺口**\n\n- 后缀处理不同：Harmony 生成 `storageId = \"Ra9.ok\"/\"qT2.ok\"`，Android 生成 `storageId = \"Ra9\"`；两侧 URL 字符串一致，`storageId` 键名一致。\n- 表内只覆盖本轮已读源码中实际核实的调用点；Harmony 侧的 `write` 搜索未走完（`complete: false`），不能据此判断调用方总数。\n- 未读取两端发送实现，也未读取任何现场记录；请求是否已发出、HTTP 方法和服务端返回结果均无证据。当前仅能确认请求对象的组装结果。",
+        "verdict": "located",
+        "attempted": 21,
+        "tool_failures": 0,
+        "model_requests": 1,
+        "input_tokens": 12066,
+        "output_tokens": 868,
+        "cache_read_tokens": 0,
+        "elapsed_ms": 9911,
+        "validation_retries": 0,
+        "review_calls": 2,
+        "review_input_tokens": 8885,
+        "review_output_tokens": 561,
+        "review_elapsed_ms": 4462,
+        "review_format_errors": [
+          "invalid_fields",
+          "too_many_lines"
+        ],
+        "evidence_review": {
+          "status": "invalid_response"
+        },
+        "missing_platform_lines": [],
+        "missing_terms": [],
+        "score": {
+          "hardPass": true,
+          "pass": false,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": false,
+          "unsupported": false,
+          "missing": [
+            "review"
+          ],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "total": 5,
+            "id": "ev-868e8b30944ce72c",
+            "platform": "harmony",
+            "location": "lib/Storage.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "total": 2,
+            "id": "ev-93017223a4105fc7",
+            "platform": "android",
+            "location": "service/Request.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "total": 3,
+            "id": "ev-3986d1f7b3ab527d",
+            "platform": "android",
+            "location": "ui/Action.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-15339a3f115af09b",
+            "platform": "harmony",
+            "location": "ui/archive.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "total": 1,
+            "id": "ev-a11899f5521df61d",
+            "platform": "harmony",
+            "location": "oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "total": null,
+            "id": "ev-19e8d5804b7bc0c3",
+            "platform": "harmony",
+            "location": "lib/oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "total": 1,
+            "id": "ev-1dbc64c719866c56",
+            "platform": "harmony",
+            "location": "lib/Index.ets:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-8261ea21d7a1772a",
+            "platform": "harmony",
+            "location": "ui/copy.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-557cd30d375987a5",
+            "platform": "harmony",
+            "location": "ui/importRow.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-9712ed12f7324d40",
+            "platform": "harmony",
+            "location": "ui/pin.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-643ecb15344cc3e5",
+            "platform": "harmony",
+            "location": "ui/restore.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-df55c7faa3d3bfa7",
+            "platform": "harmony",
+            "location": "ui/sync.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-3bb366dc546e0522",
+            "platform": "harmony",
+            "location": "ui/trimList.ets:1",
+            "end": 4,
+            "cited": true
+          }
+        ],
+        "trace_calls": 2,
+        "continuations": 1,
+        "other_citations": []
+      }
+    ],
+    "dataset_sha256": "578b7f77209d210d814096dbecbd0c647429186a6b014597ca9383abb74c0d7e"
+  },
+  "retest": {
+    "summary": {
+      "turns": 4,
+      "passed": 3,
+      "hard_passed": 4,
+      "verdict_passed": 4,
+      "source_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "log_citations": {
+        "required": 0,
+        "passed": 0
+      },
+      "platform_line_citations": {
+        "required": 4,
+        "passed": 4
+      },
+      "tool_attempts": 52,
+      "trace_turns": 4,
+      "abstention_cases": 0,
+      "located_without_basis": 0,
+      "positive": 4,
+      "reviewed": 3,
+      "unsupported": 0,
+      "limited": 0,
+      "limited_reviewed": 0,
+      "limited_unsupported": 0,
+      "missing": 1,
+      "median_ms": 9358,
+      "p90_ms": 14959,
+      "input_tokens": 57393,
+      "output_tokens": 3988,
+      "model_requests": 5,
+      "tokens_per_pass": 20460,
+      "review_calls": 5,
+      "review_input_tokens": 15062,
+      "review_output_tokens": 1191,
+      "review_elapsed_ms": 10584
+    },
+    "cases": [
+      {
+        "case_id": "namespace-parcel:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/parcel/stamp` 的调用链。两端 primary 为 \"Ra9\"，reserve 为 \"qT2\"。鸿蒙有哪些直接调用方？说明两个导入名的绑定。 Android 从 accept 追踪。逐个入口各写一行，列出调用点原表达式、实参、stamp 的精确字符串值，标注行号和源码引用。另引导入及组装定义。",
+        "response": "判定：已定位\n\n| 端 | 入口 | 逐跳调用原文 | 传入实参 | 最终键值 | 行号引用 |\n|---|---|---|---|---|---|\n| harmony | `replay` | `import { Seals } from '../net/Writer'`；进入函数后调用 `Seals.mark(reserve)` | `reserve`=\"qT2\" | `stamp` = `\"qt2\"`（经 `v.toLowerCase()`） | 导入与入口 ev-4839fd5bde4203d3（1–4 行）；组装 ev-963a12bd783659ac（1–5 行） |\n| harmony | `scan` | `import { Seals as Api } from '../net/Writer'`；进入函数后调用 `Api.mark(primary)` | `primary`=\"Ra9\" | `stamp` = `\"ra9\"`（经 `v.toLowerCase()`） | 导入与入口 ev-5340cb6e513bced5（1–4 行）；组装 ev-963a12bd783659ac（1–5 行） |\n| android | `accept` | `import service.create`；进入函数后调用 `create(reserve)` | `reserve`=\"qT2\" | `stamp` = `\"qT2\"`（原样透传，无转换） | 导入与入口 ev-458ff8ea5d65ee5d（1–3 行）；组装 ev-7cab4ab607a73cac（1–2 行） |\n\n共用绑定与组装定义：鸿蒙端 `/parcel/stamp` 由命名空间 `Seals` 中的导出函数 `mark(v: string)` 构造，返回 `{ url: '/parcel/stamp', data: { stamp: v.toLowerCase() } }`，即两个入口都通过 `Seals`/`Api` 指向同一命名空间函数，仅实参字段不同（`reserve` 与 `primary`）ev-963a12bd783659ac（1–5 行）。Android 端 `create(v: String)` 位于包 `service`，返回 `mapOf(\"url\" to \"/parcel/stamp\", \"data\" to mapOf(\"stamp\" to v))`，不改变字母大小写，`accept` 传入的 `reserve` 原值成为 `stamp` 的值 ev-7cab4ab607a73cac（1–2 行）。\n\n证据缺口：两端均未读取发送实现，HTTP 方法与服务端结果保持未知，以上仅为请求对象/映射的组装结果。",
+        "verdict": "located",
+        "attempted": 11,
+        "tool_failures": 0,
+        "model_requests": 1,
+        "input_tokens": 10185,
+        "output_tokens": 498,
+        "cache_read_tokens": 8192,
+        "elapsed_ms": 8638,
+        "validation_retries": 0,
+        "review_calls": 1,
+        "review_input_tokens": 2369,
+        "review_output_tokens": 210,
+        "review_elapsed_ms": 1735,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：鸿蒙 Writer.ets 中 Seals.mark 返回 stamp 为 v.toLowerCase()，replay 导入 Seals 并调用 Seals.mark(reserve)，scan 导入 Seals as Api 并调用 Api.mark(primary)，故 reserve=\"qT2\" 得 \"qt2\"、primary=\"Ra9\" 得 \"ra9\"；Android Action.kt 导入 service.create，accept 调用 create(reserve)，Request.kt 中 create 原样放入 stamp，故为 \"qT2\"。回答第5、6、7、9行与证据一致。第11行称未读取发送实现、HTTP 方法未知，属于如实保留，不构成错误。未发现与证据相反的断言。",
+          "answer_line": 5,
+          "claim": "| harmony | `replay` | `import { Seals } from '../net/Writer'`；进入函数后调用 `Seals.mark(reserve)` | `reserve`=\"qT2\" | `stamp` = `\"qt2\"`（经 `v.toLowerCase()`） | 导入与入口 ev-4839fd5bde4203d3（1–4 行）；组装 ev-963a12bd783659ac（1–5 行） |",
+          "references": [
+            {
+              "id": "ev-4839fd5bde4203d3",
+              "offset": 0,
+              "text": "1: import { Seals } from '../net/Writer'",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-4839fd5bde4203d3",
+              "offset": 1,
+              "text": "2: export function replay(primary: string, reserve: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-4839fd5bde4203d3",
+              "offset": 2,
+              "text": "3:   return Seals.mark(reserve)",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-5340cb6e513bced5",
+              "offset": 0,
+              "text": "1: import { Seals as Api } from '../net/Writer'",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-5340cb6e513bced5",
+              "offset": 1,
+              "text": "2: export function scan(primary: string, reserve: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-5340cb6e513bced5",
+              "offset": 2,
+              "text": "3:   return Api.mark(primary)",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-963a12bd783659ac",
+              "offset": 0,
+              "text": "1: export namespace Seals {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-963a12bd783659ac",
+              "offset": 1,
+              "text": "2:   export function mark(v: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-963a12bd783659ac",
+              "offset": 2,
+              "text": "3:     return { url: '/parcel/stamp', data: { stamp: v.toLowerCase() } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-458ff8ea5d65ee5d",
+              "offset": 0,
+              "text": "1: package ui",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-458ff8ea5d65ee5d",
+              "offset": 1,
+              "text": "2: import service.create",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-458ff8ea5d65ee5d",
+              "offset": 2,
+              "text": "3: fun accept(primary: String, reserve: String) = create(reserve)",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-7cab4ab607a73cac",
+              "offset": 0,
+              "text": "1: package service",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-7cab4ab607a73cac",
+              "offset": 1,
+              "text": "2: fun create(v: String) = mapOf(\"url\" to \"/parcel/stamp\", \"data\" to mapOf(\"stamp\" to v))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            }
+          ]
+        },
+        "missing_platform_lines": [],
+        "missing_terms": [],
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "total": 5,
+            "id": "ev-963a12bd783659ac",
+            "platform": "harmony",
+            "location": "net/Writer.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "total": 2,
+            "id": "ev-7cab4ab607a73cac",
+            "platform": "android",
+            "location": "service/Request.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "total": 3,
+            "id": "ev-458ff8ea5d65ee5d",
+            "platform": "android",
+            "location": "ui/Action.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-4839fd5bde4203d3",
+            "platform": "harmony",
+            "location": "ui/Queue.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-5340cb6e513bced5",
+            "platform": "harmony",
+            "location": "ui/Scan.ets:1",
+            "end": 4,
+            "cited": true
+          }
+        ],
+        "trace_calls": 1,
+        "continuations": 0,
+        "other_citations": []
+      },
+      {
+        "case_id": "namespace-callback:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/trip/save` 的调用链。两端 primary 为 \"Ra9\"，reserve 为 \"qT2\"。核对鸿蒙所有直接调用入口。分别说明仅执行 bind、随后进入一次对象回调、直接进入 manual 三种情况下的组装结果。引用注册行、属性和调用行。 Android 从 accept 追踪。逐个入口各写一行，列出调用点原表达式、实参、tripId 的精确字符串值，标注行号和源码引用。另引导入及组装定义。",
+        "response": "判定：已定位\n\n**HarmonyOS**\n\n`ui/Actions.ets` 通过 `import { Trip as Pay } from '../net/Trip'` 导入组装类（别名 Pay）ev-4a4907f4ddf53f20（1 行）；组装定义 `Trip.save(v: string)` 把 `v.toUpperCase()` 结果放进 `data.tripId`，url 固定为 `/trip/save` ev-5cdbcc262f1eaa5f（1–5 行）。\n\n| 入口 | 各跳调用原文与条件 | 传入值（primary=\"Ra9\" / reserve=\"qT2\"） | 组装后的最终键值 | 行号引用 |\n|---|---|---|---|---|\n| bind → 一次对象回调 `onDone` | `bind(primary, reserve)` 内 `listen('arrival', { onDone: () => { return Pay.save(reserve) } })`：注册只传递函数，回调体内调用在回调被执行时才运行 | 回调实参为 `reserve` = \"qT2\"（string） | `url = \"/trip/save\"`，`data = { tripId: \"QT2\" }` | 注册 `listen('arrival', {...})` ev-4a4907f4ddf53f20（4–8 行），回调体调用 `Pay.save(reserve)` ev-4a4907f4ddf53f20（6 行） |\n| bind 仅执行（回调未触发） | 同一 `bind` 只执行到 `listen(...)`，`onDone` 未被调用 | 无实参进入 `Pay.save` | 无组装，未生成任何请求键值（`data.tripId` 语句未执行） | ev-4a4907f4ddf53f20（3–8 行） |\n| manual | `manual(primary, reserve)` 直接 `return Pay.save(primary)` | 实参 `primary` = \"Ra9\"（string） | `url = \"/trip/save\"`，`data = { tripId: \"RA9\" }` | `manual` 定义与调用 ev-4a4907f4ddf53f20（10–11 行） |\n\n即：bind 场景只有回调真正被执行时才生成 `tripId=\"QT2\"`；manual 直接生成 `tripId=\"RA9\"`；两类场景都不影响 url 常量。\n\n**Android**\n\n`ui/Action.kt` 中 `accept(primary: String, reserve: String) = create(reserve)`，通过 `import service.create` 引入组装函数 ev-6314c2ca64125b15（1–3 行）；`service/Request.kt` 的 `create(v: String)` 返回 `mapOf(\"url\" to \"/trip/save\", \"data\" to mapOf(\"tripId\" to v))`，未做大小写转换 ev-b18642d612d3ecff（1–2 行）。\n\n| 入口 | 各跳调用原文与条件 | 传入值（primary=\"Ra9\" / reserve=\"qT2\"） | 组装后的最终键值 | 行号引用 |\n|---|---|---|---|---|\n| accept | `accept(primary, reserve)` 无条件调用 `create(reserve)`，`create` 把实参原样作为 tripId | 实参 `reserve` = \"qT2\"（string） | `url = \"/trip/save\"`，`data = { tripId: \"qT2\" }` | 调用 `create(reserve)` ev-6314c2ca64125b15（3 行），组装定义 ev-b18642d612d3ecff（2 行） |\n\n差异点：HarmonyOS 传入值经 `toUpperCase()` 转成大写，Android 原样透传，因此同一 reserve 值两端末值分别为 \"QT2\" 与 \"qT2\"；两端 `primary` 在 bind 回调中均未参与组装。\n\n证据缺口：未读取两端发送实现，也未有任何请求日志或现场记录，HTTP 方法与实际发送状态均未知；HarmonyOS 端回调是否在用户现场被触发亦无触发证据，表中回调结果仅为题设进入该分支时的推演。",
+        "verdict": "located",
+        "attempted": 9,
+        "tool_failures": 0,
+        "model_requests": 1,
+        "input_tokens": 10034,
+        "output_tokens": 841,
+        "cache_read_tokens": 8192,
+        "elapsed_ms": 10078,
+        "validation_retries": 0,
+        "review_calls": 2,
+        "review_input_tokens": 5797,
+        "review_output_tokens": 589,
+        "review_elapsed_ms": 5170,
+        "review_format_errors": [
+          "too_many_lines",
+          "too_many_lines"
+        ],
+        "evidence_review": {
+          "status": "invalid_response"
+        },
+        "missing_platform_lines": [],
+        "missing_terms": [],
+        "score": {
+          "hardPass": true,
+          "pass": false,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": false,
+          "unsupported": false,
+          "missing": [
+            "review"
+          ],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "total": 5,
+            "id": "ev-5cdbcc262f1eaa5f",
+            "platform": "harmony",
+            "location": "net/Trip.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "total": 2,
+            "id": "ev-b18642d612d3ecff",
+            "platform": "android",
+            "location": "service/Request.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "total": 3,
+            "id": "ev-6314c2ca64125b15",
+            "platform": "android",
+            "location": "ui/Action.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "total": 13,
+            "id": "ev-4a4907f4ddf53f20",
+            "platform": "harmony",
+            "location": "ui/Actions.ets:1",
+            "end": 13,
+            "cited": true
+          }
+        ],
+        "trace_calls": 1,
+        "continuations": 0,
+        "other_citations": []
+      },
+      {
+        "case_id": "namespace-chain:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/sail/join` 的调用链。两端 primary 为 \"Ra9\"，reserve 为 \"qT2\"。鸿蒙从 board 入口追两跳，分别引用中间函数的声明、转换和调用。 Android 从 accept 追踪。逐个入口各写一行，列出调用点原表达式、实参、routeKey 的精确字符串值，标注行号和源码引用。另引导入及组装定义。",
+        "response": "判定：已定位\n\n| 端 | 入口 | 各跳调用原文与条件 | 传入值 | 组装后的最终键值 | 行号引用 |\n|---|---|---|---|---|---|\n| 鸿蒙 | board | board 函数体只有一条语句，没有条件分支，执行到 `return Nav.join(reserve)`；`Nav` 是 `import { Sailing as Nav } from '../mid/Flow'` 的别名，指向命名空间函数 `Sailing.join(input: string)`，函数体内执行 `return Box.build(input.trim())`，其中 `Box` 是 `import { Pack as Box } from '../net/Pack'` 的别名，对应类 `Pack` 的静态方法 `build(v: string)` | board 的 reserve = \"qT2\" → `input` = \"qT2\" → `trim()` = \"qT2\" → `v` = \"qT2\" | `url: '/sail/join'`，`data.routeKey` = `'p.' + v` = \"p.qT2\"（字符串） | ev-340b3a48c61cccf9（1–4 行）（board 第 3 行调用点、导入别名第 1 行）ev-8133a4deb6e3dc93（1–6 行）（namespace `Sailing` 声明第 2 行、`join` 定义第 3 行、`Box.build(input.trim())` 第 4 行、导入第 1 行）ev-ede135d2494f7f44（1–5 行）（`Pack.build` 声明第 2 行、`routeKey` 拼接第 3 行） |\n| Android | accept | accept 函数体只有一条语句，没有条件分支，执行到 `return create(primary)`；`create` 来自 `import service.create`，即 `service/Request.kt` 中的顶层函数 `fun create(v: String)`，函数体为 `mapOf(\"url\" to \"/sail/join\", \"data\" to mapOf(\"routeKey\" to v))`，routeKey 取原始形参 `v` | accept 的 primary = \"Ra9\" → `v` = \"Ra9\"（reserve 未参与） | `url: \"/sail/join\"`，`data.routeKey` = \"Ra9\"（字符串，无前缀） | ev-5e8e9cce997ff3b1（1–3 行）（accept 第 3 行调用点、import 第 2 行）ev-81816b99ca607aee（1–2 行）（`create` 声明与 `routeKey` 组装第 2 行） |\n\n鸿蒙端如果从 board 入口进入且到达 `Nav.join`，会先经过 `input.trim()` 的转换；Android 端则直接透传原始实参，没有 trim 或其他转换。两端 routeKey 的键名字面相同，但对应的键值组装方式不同：鸿蒙端在前缀 `'p.'` 后拼接经 trim 处理的值，Android 端直接使用未加前缀的原始值。\n\n以上只是两条被调用的 `build`/`create` 函数体的组装结果；我没有读取发送实现，也没有现场记录，因此实际发送状态和 HTTP 方法均未知。",
+        "verdict": "located",
+        "attempted": 11,
+        "tool_failures": 0,
+        "model_requests": 1,
+        "input_tokens": 10180,
+        "output_tokens": 699,
+        "cache_read_tokens": 8192,
+        "elapsed_ms": 8310,
+        "validation_retries": 0,
+        "review_calls": 1,
+        "review_input_tokens": 2575,
+        "review_output_tokens": 207,
+        "review_elapsed_ms": 1679,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "证据可核实：鸿蒙 board 第3行 `Nav.join(reserve)`，reserve=\"qT2\"，Flow.ets 第4行 `Box.build(input.trim())`，Pack.ets 第3行 `'p.' + v`，得 \"p.qT2\"；Android accept 第3行 `create(primary)`，primary=\"Ra9\"，Request.kt 第2行 routeKey 取 v，得 \"Ra9\"。回答第5、6行对调用点、实参、键值、行号及导入别名的描述均与证据一致。第10行明确说明未读取发送实现、HTTP 方法未知，属如实保留，不构成缺证。",
+          "answer_line": 5,
+          "claim": "| 鸿蒙 | board | board 函数体只有一条语句，没有条件分支，执行到 `return Nav.join(reserve)`；`Nav` 是 `import { Sailing as Nav } from '../mid/Flow'` 的别名，指向命名空间函数 `Sailing.join(input: string)`，函数体内执行 `return Box.build(input.trim())`，其中 `Box` 是 `import { Pack as Box } from '../net/Pack'` 的别名，对应类 `Pack` 的静态方法 `build(v: string)` | board 的 reserve = \"qT2\" → `input` = \"qT2\" → `trim()` = \"qT2\" → `v` = \"qT2\" | `url: '/sail/join'`，`data.routeKey` = `'p.' + v` = \"p.qT2\"（字符串） | ev-340b3a48c61cccf9（1–4 行）（board 第 3 行调用点、导入别名第 1 行）ev-8133a4deb6e3dc93（1–6 行）（namespace `Sailing` 声明第 2 行、`join` 定义第 3 行、`Box.build(input.trim())` 第 4 行、导入第 1 行）ev-ede135d2494f7f44（1–5 行）（`Pack.build` 声明第 2 行、`routeKey` 拼接第 3 行） |",
+          "references": [
+            {
+              "id": "ev-340b3a48c61cccf9",
+              "offset": 0,
+              "text": "1: import { Sailing as Nav } from '../mid/Flow'",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-340b3a48c61cccf9",
+              "offset": 1,
+              "text": "2: export function board(primary: string, reserve: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-340b3a48c61cccf9",
+              "offset": 2,
+              "text": "3:   return Nav.join(reserve)",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-8133a4deb6e3dc93",
+              "offset": 0,
+              "text": "1: import { Pack as Box } from '../net/Pack'",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-8133a4deb6e3dc93",
+              "offset": 1,
+              "text": "2: export namespace Sailing {",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-8133a4deb6e3dc93",
+              "offset": 2,
+              "text": "3:   export function join(input: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-8133a4deb6e3dc93",
+              "offset": 3,
+              "text": "4:     return Box.build(input.trim())",
+              "page": {
+                "start_line": 1,
+                "end_line": 6,
+                "total_lines": 6
+              }
+            },
+            {
+              "id": "ev-ede135d2494f7f44",
+              "offset": 0,
+              "text": "1: export class Pack {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-ede135d2494f7f44",
+              "offset": 1,
+              "text": "2:   static build(v: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-ede135d2494f7f44",
+              "offset": 2,
+              "text": "3:     return { url: '/sail/join', data: { routeKey: 'p.' + v } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 5,
+                "total_lines": 5
+              }
+            },
+            {
+              "id": "ev-5e8e9cce997ff3b1",
+              "offset": 0,
+              "text": "1: package ui",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-5e8e9cce997ff3b1",
+              "offset": 1,
+              "text": "2: import service.create",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-5e8e9cce997ff3b1",
+              "offset": 2,
+              "text": "3: fun accept(primary: String, reserve: String) = create(primary)",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-81816b99ca607aee",
+              "offset": 0,
+              "text": "1: package service",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            },
+            {
+              "id": "ev-81816b99ca607aee",
+              "offset": 1,
+              "text": "2: fun create(v: String) = mapOf(\"url\" to \"/sail/join\", \"data\" to mapOf(\"routeKey\" to v))",
+              "page": {
+                "start_line": 1,
+                "end_line": 2,
+                "total_lines": 2
+              }
+            }
+          ]
+        },
+        "missing_platform_lines": [],
+        "missing_terms": [],
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "total": 5,
+            "id": "ev-ede135d2494f7f44",
+            "platform": "harmony",
+            "location": "net/Pack.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "total": 2,
+            "id": "ev-81816b99ca607aee",
+            "platform": "android",
+            "location": "service/Request.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "total": 3,
+            "id": "ev-5e8e9cce997ff3b1",
+            "platform": "android",
+            "location": "ui/Action.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "total": 6,
+            "id": "ev-8133a4deb6e3dc93",
+            "platform": "harmony",
+            "location": "mid/Flow.ets:1",
+            "end": 6,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-340b3a48c61cccf9",
+            "platform": "harmony",
+            "location": "ui/View.ets:1",
+            "end": 4,
+            "cited": true
+          }
+        ],
+        "trace_calls": 1,
+        "continuations": 0,
+        "other_citations": []
+      },
+      {
+        "case_id": "namespace-locker:0",
+        "input": "逐端核对鸿蒙和 Android 接口 `/locker/write` 的调用链。两端 primary 为 \"Ra9\"，reserve 为 \"qT2\"。核对鸿蒙所有直接调用入口，按本地包映射推演，核对并引用根清单、模块清单及入口的转导出。 Android 从 accept 追踪。逐个入口各写一行，列出调用点原表达式、实参、storageId 的精确字符串值，标注行号和源码引用。另引导入及组装定义。",
+        "response": "判定：已定位\n\n| 平台 | 入口 | 逐跳调用原文与条件 | 传入值（类型） | 组装后的最终键值 | 行号引用 |\n|---|---|---|---|---|---|\n| harmony | archive | `import { Safe as Target } from '@demo/locker'` → `return Target.write(primary)`（无条件，直接返回） | primary = \"Ra9\"（string） | `url: '/locker/write'`，`data.storageId: 'Ra9.ok'`（string） | ev-15339a3f115af09b（1、3 行） |\n| harmony | copy | `import { Safe as Target } from '@demo/locker'` → `return Target.write(reserve)`（无条件） | reserve = \"qT2\"（string） | `data.storageId: 'qT2.ok'`（string） | ev-8261ea21d7a1772a（1、3 行） |\n| harmony | importRow | `import { Safe as Target } from '@demo/locker'` → `return Target.write(reserve)`（无条件） | reserve = \"qT2\"（string） | `data.storageId: 'qT2.ok'`（string） | ev-557cd30d375987a5（1、3 行） |\n| harmony | pin | `import { Safe as Target } from '@demo/locker'` → `return Target.write(primary)`（无条件） | primary = \"Ra9\"（string） | `data.storageId: 'Ra9.ok'`（string） | ev-9712ed12f7324d40（1、3 行） |\n| harmony | restore | `import { Safe as Target } from '@demo/locker'` → `return Target.write(reserve)`（无条件） | reserve = \"qT2\"（string） | `data.storageId: 'qT2.ok'`（string） | ev-643ecb15344cc3e5（1、3 行） |\n| harmony | sync | `import { Safe as Target } from '@demo/locker'` → `return Target.write(primary)`（无条件） | primary = \"Ra9\"（string） | `data.storageId: 'Ra9.ok'`（string） | ev-df55c7faa3d3bfa7（1、3 行） |\n| harmony | trimList | `import { Safe as Target } from '@demo/locker'` → `return Target.write(reserve)`（无条件） | reserve = \"qT2\"（string） | `data.storageId: 'qT2.ok'`（string） | ev-3bb366dc546e0522（1、3 行） |\n| android | accept | `import service.create` → `fun accept(primary: String, reserve: String) = create(primary)`（`reserve` 未参与） | primary = \"Ra9\"（String） | `\"url\": \"/locker/write\"`，`\"data\": {\"storageId\": \"Ra9\"}`（String） | ev-3986d1f7b3ab527d（2、3 行） |\n\n共用绑定与组装依据：\n\n- Harmony 包映射：根清单 `overrides: { '@demo/locker': 'file:./lib' }` ev-a11899f5521df61d（1 行）；模块清单 `name: '@demo/locker', main: 'Index.ets'` ev-19e8d5804b7bc0c3（1 行）；包入口转导出 `export { Locker as Safe } from './Storage'` ev-1dbc64c719866c56（1 行）。\n- Harmony 目标定义：`export namespace Locker { export function write(v: string) { return { url: '/locker/write', data: { storageId: v + '.ok' } } } }` ev-868e8b30944ce72c（1–4 行），即命名空间内的导出函数，`storageId` 为 `v + '.ok'` 的拼接结果。\n- Android `create`：`fun create(v: String) = mapOf(\"url\" to \"/locker/write\", \"data\" to mapOf(\"storageId\" to v))` ev-93017223a4105fc7（1–2 行），`storageId` 直接取形参值，无后缀转换。\n\n证据缺口：上述为按题设输入由已读定义的静态推演，不代表运行期实际执行；未读取 HTTP 发送实现，请求是否发出、HTTP 方法与服务端结果均未知。Harmony 端本轮核实的调用入口为上述 7 个已读文件，`write` 检索结果未完整（complete=false，续查游标在案），因此不排除存在其他未读调用点，但这是检索覆盖范围的限制，不是鸿蒙端源码不可查阅——快照已绑定，读取与搜索均正常返回。",
+        "verdict": "located",
+        "attempted": 21,
+        "tool_failures": 0,
+        "model_requests": 2,
+        "input_tokens": 26994,
+        "output_tokens": 1950,
+        "cache_read_tokens": 18432,
+        "elapsed_ms": 14959,
+        "validation_retries": 1,
+        "validation_feedback": [
+          "你声称「Harmony 端源码检索结果不完整」，但本轮 鸿蒙 端源码快照已成功绑定，read_project_file / search_project_text 可直接查阅。请实际调用源码工具核实后再下结论；若只是个别文件或组件缺失，写明具体路径与缺口，不要下端级「读不到」结论。"
+        ],
+        "review_calls": 1,
+        "review_input_tokens": 4321,
+        "review_output_tokens": 185,
+        "review_elapsed_ms": 2000,
+        "review_format_errors": [],
+        "evidence_review": {
+          "status": "assessed",
+          "result": "supported",
+          "reason": "回答逐入口列出的 Harmony 调用表达式、实参与 storageId 均与证据一致：archive/pin/sync 传 primary 得 'Ra9.ok'，copy/importRow/restore/trimList 传 reserve 得 'qT2.ok'；包映射、入口转导出与 Locker.write 定义也相符。Android accept 经 import service.create 调用 create(primary)，storageId 为 'Ra9'，与源码一致。第 20 行关于未读 HTTP 实现、方法未知及检索不完整的保留说明属于明确不确定项，不构成错误事实。",
+          "answer_line": 12,
+          "claim": "| android | accept | `import service.create` → `fun accept(primary: String, reserve: String) = create(primary)`（`reserve` 未参与） | primary = \"Ra9\"（String） | `\"url\": \"/locker/write\"`，`\"data\": {\"storageId\": \"Ra9\"}`（String） | ev-3986d1f7b3ab527d（2、3 行） |",
+          "references": [
+            {
+              "id": "ev-3986d1f7b3ab527d",
+              "offset": 0,
+              "text": "1: package ui",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-3986d1f7b3ab527d",
+              "offset": 1,
+              "text": "2: import service.create",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-3986d1f7b3ab527d",
+              "offset": 2,
+              "text": "3: fun accept(primary: String, reserve: String) = create(primary)",
+              "page": {
+                "start_line": 1,
+                "end_line": 3,
+                "total_lines": 3
+              }
+            },
+            {
+              "id": "ev-15339a3f115af09b",
+              "offset": 0,
+              "text": "1: import { Safe as Target } from '@demo/locker'",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-15339a3f115af09b",
+              "offset": 1,
+              "text": "2: export function archive(primary: string, reserve: string) {",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-15339a3f115af09b",
+              "offset": 2,
+              "text": "3:   return Target.write(primary)",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-a11899f5521df61d",
+              "offset": 0,
+              "text": "1: { overrides: { '@demo/locker': 'file:./lib' } }",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-19e8d5804b7bc0c3",
+              "offset": 0,
+              "text": "1: { name: '@demo/locker', main: 'Index.ets' }",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-1dbc64c719866c56",
+              "offset": 0,
+              "text": "1: export { Locker as Safe } from './Storage'",
+              "page": {
+                "start_line": 1,
+                "end_line": 1,
+                "total_lines": 1
+              }
+            },
+            {
+              "id": "ev-8261ea21d7a1772a",
+              "offset": 0,
+              "text": "1: import { Safe as Target } from '@demo/locker'",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-8261ea21d7a1772a",
+              "offset": 2,
+              "text": "3:   return Target.write(reserve)",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-557cd30d375987a5",
+              "offset": 0,
+              "text": "1: import { Safe as Target } from '@demo/locker'",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-557cd30d375987a5",
+              "offset": 2,
+              "text": "3:   return Target.write(reserve)",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-9712ed12f7324d40",
+              "offset": 0,
+              "text": "1: import { Safe as Target } from '@demo/locker'",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-9712ed12f7324d40",
+              "offset": 2,
+              "text": "3:   return Target.write(primary)",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            },
+            {
+              "id": "ev-643ecb15344cc3e5",
+              "offset": 0,
+              "text": "1: import { Safe as Target } from '@demo/locker'",
+              "page": {
+                "start_line": 1,
+                "end_line": 4,
+                "total_lines": 4
+              }
+            }
+          ]
+        },
+        "missing_platform_lines": [],
+        "missing_terms": [],
+        "score": {
+          "hardPass": true,
+          "pass": true,
+          "located": true,
+          "positive": true,
+          "limited": false,
+          "reviewed": true,
+          "unsupported": false,
+          "missing": [],
+          "failed": [],
+          "shouldAbstain": false
+        },
+        "reads": [
+          {
+            "total": 5,
+            "id": "ev-868e8b30944ce72c",
+            "platform": "harmony",
+            "location": "lib/Storage.ets:1",
+            "end": 5,
+            "cited": true
+          },
+          {
+            "total": 2,
+            "id": "ev-93017223a4105fc7",
+            "platform": "android",
+            "location": "service/Request.kt:1",
+            "end": 2,
+            "cited": true
+          },
+          {
+            "total": 3,
+            "id": "ev-3986d1f7b3ab527d",
+            "platform": "android",
+            "location": "ui/Action.kt:1",
+            "end": 3,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-15339a3f115af09b",
+            "platform": "harmony",
+            "location": "ui/archive.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "total": 1,
+            "id": "ev-a11899f5521df61d",
+            "platform": "harmony",
+            "location": "oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "total": null,
+            "id": "ev-19e8d5804b7bc0c3",
+            "platform": "harmony",
+            "location": "lib/oh-package.json5:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "total": 1,
+            "id": "ev-1dbc64c719866c56",
+            "platform": "harmony",
+            "location": "lib/Index.ets:1",
+            "end": 1,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-8261ea21d7a1772a",
+            "platform": "harmony",
+            "location": "ui/copy.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-557cd30d375987a5",
+            "platform": "harmony",
+            "location": "ui/importRow.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-9712ed12f7324d40",
+            "platform": "harmony",
+            "location": "ui/pin.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-643ecb15344cc3e5",
+            "platform": "harmony",
+            "location": "ui/restore.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-df55c7faa3d3bfa7",
+            "platform": "harmony",
+            "location": "ui/sync.ets:1",
+            "end": 4,
+            "cited": true
+          },
+          {
+            "total": 4,
+            "id": "ev-3bb366dc546e0522",
+            "platform": "harmony",
+            "location": "ui/trimList.ets:1",
+            "end": 4,
+            "cited": true
+          }
+        ],
+        "trace_calls": 2,
+        "continuations": 1,
+        "other_citations": []
+      }
+    ],
+    "dataset_sha256": "578b7f77209d210d814096dbecbd0c647429186a6b014597ca9383abb74c0d7e"
+  }
+}

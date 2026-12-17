@@ -1,7 +1,7 @@
 type Locator = { path: string; line: number | null };
 
 const backtick = /`([^`\s]+)`/g;
-const pathPattern = /^([\w./-]+\.(?:ets|ts|json5?))(?::(\d+))?(?:-\d+)?$/;
+const pathPattern = /^([\w./-]+\.(?:ets|ts|json5?|swift|m|mm|kt|java))(?::(\d+))?(?:-\d+)?$/;
 const symbolPattern = /^(?=.*[A-Z_])[A-Za-z_$][\w$]{3,40}$/;
 
 export class CodeLocatorRegistry {
@@ -9,7 +9,15 @@ export class CodeLocatorRegistry {
   private readonly readRanges = new Map<string, Array<[number, number]>>();
 
   register(value: unknown): void {
-    const text = typeof value === 'string' ? value : JSON.stringify(value) ?? '';
+    // 逐条知识、逐行匹配，表格中的符号只和本行路径关联。
+    if (typeof value === 'string') {
+      for (const line of value.split(/\r?\n/)) this.registerLine(line);
+    } else if (value && typeof value === 'object') {
+      for (const child of Object.values(value)) this.register(child);
+    }
+  }
+
+  private registerLine(text: string): void {
     const paths: Locator[] = [];
     const symbols: string[] = [];
     for (const [, token] of text.matchAll(backtick)) {
@@ -39,11 +47,11 @@ export class CodeLocatorRegistry {
       for (const locator of locators) {
         const covered = (this.readRanges.get(locator.path) ?? []).some(([start, end]) =>
           locator.line === null || (start <= locator.line && locator.line <= end));
-        if (!covered) hits.push(`\`${symbol}\` 已索引于 ${locator.path}${locator.line ? `:${locator.line}` : ''}`);
+        if (!covered) hits.push(`\`${symbol}\` 可能位于 ${locator.path}${locator.line ? `:${locator.line}` : ''}`);
       }
     }
     return hits.length
-      ? `知识索引已给出位置:${hits.slice(0, 3).join(';')}。建议直接 read_project_file 该位置 ±60 行核实，无需重新搜索定位。`
+      ? `知识条目提供的候选位置为 ${hits.slice(0, 3).join(';')}。建议直接 read_project_file 该位置 ±60 行核实，不匹配时继续搜索。`
       : null;
   }
 }

@@ -124,3 +124,14 @@ test('expectedScope.platforms 三端齐绑 → 不多端失败；未传 platform
   });
   assert.equal(legacy.passed, true);
 });
+
+test('已绑定且有观测但没引用，归入证据缺失，范围仍可正确', () => {
+  const gate = evaluateRuleGate({
+    run: baseRun, actualBinding: { platform: 'android', version: null },
+    actualBoundPlatforms: ['android', 'ios'], expectedScope: { platforms: ['android', 'ios'] },
+    missingPlatformCitations: ['ios'],
+  });
+  assert.equal(gate.passed, false);
+  assert.equal(gate.scope_mismatch, false);
+  assert.match(gate.failures.join(' '), /缺少对应平台引用.*ios/);
+});

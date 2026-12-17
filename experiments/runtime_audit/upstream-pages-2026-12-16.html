@@ -1,0 +1,196 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>诊断 Agent 逐轮对比</title><style>
+body{overflow-wrap:anywhere;margin:auto;padding:32px 5vw 60px;max-width:1080px;background:#f5f6f4;color:#172c30;font:15px/1.6 system-ui;font-variant-numeric:tabular-nums}
+h1{font-size:clamp(24px,4vw,34px);margin:.35em 0}h2{font-size:19px}small,p{color:#50666a}table,details{width:100%;background:white;border:1px solid #dbe2df;border-radius:12px;border-spacing:0}
+td,th{text-align:right;padding:7px 16px;border-bottom:1px solid #edf1ee}th:first-child,td:first-child{text-align:left}th{background:#17383b;color:white}td:last-child{color:#006851;font-weight:600}
+table{overflow:hidden}tr:nth-child(7) td,tr:nth-child(13) td{border-top:2px solid #cbdbd6}
+details{margin-bottom:10px}summary{cursor:pointer;padding:13px;font-weight:600;overflow-wrap:anywhere}
+.improved{color:#00795e}.regressed,.both_fail{color:#b34227}summary span{margin-right:12px}div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;padding:14px}aside{padding:12px;background:#eaf4ef;border-radius:9px}
+pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 14px}section pre{margin:10px 0}
+@media(max-width:640px){div{grid-template-columns:minmax(0,1fr)}section{min-width:0;overflow-wrap:anywhere}body{padding:18px 12px;font-size:13px}td,th{padding:6px}}
+</style>
+<small>RUNTIME　/　deepseek-v4.1-flash　·　2 个合成案例　·　2 轮</small>
+<h1>诊断 Agent 逐轮对比</h1>
+<p>只续查直接调用 b887a99 与跨页追踪组件上游 293c0f4085 共用同一模型、工具服务、题目与计分器。两版同时运行，耗时受并发负载影响。</p>
+<p>两组都使用工作区内置索引。仅切换预查在直接调用跨页时是否继续查询组件上游。模型仍可自行补查。</p>
+<table><thead><tr><th>检查项</th><th>只续查直接调用</th><th>跨页追踪组件上游</th></tr></thead><tbody>
+<tr><td>全部检查通过</td><td>0 / 2</td><td>2 / 2</td></tr><tr><td>题目要求通过</td><td>0 / 2</td><td>2 / 2</td></tr><tr><td>判定符合预期</td><td>2 / 2</td><td>2 / 2</td></tr><tr><td>指定源码引用齐全</td><td>—</td><td>—</td></tr><tr><td>指定日志行引用齐全</td><td>—</td><td>—</td></tr><tr><td>引用页覆盖各端指定行</td><td>0 / 2</td><td>2 / 2</td></tr><tr><td>完成调用链索引查询的轮次</td><td>2</td><td>2</td></tr><tr><td>工具尝试</td><td>23</td><td>26</td></tr><tr><td>缺证时误报已定位</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>正向结论完成复核</td><td>2 / 2</td><td>2 / 2</td></tr><tr><td>被判缺证或矛盾</td><td>2 / 2</td><td>0 / 2</td></tr><tr><td>证据不足且有工具引用的复核</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>其中缺证或矛盾</td><td>0 / 0</td><td>0 / 0</td></tr><tr><td>模型请求</td><td>3</td><td>2</td></tr><tr><td>输入 Token</td><td>33,602</td><td>21,770</td></tr><tr><td>输出 Token</td><td>3,390</td><td>2,366</td></tr><tr><td>每通过一轮的 Token</td><td>—</td><td>12,068</td></tr><tr><td>耗时中位数</td><td>15.2 秒</td><td>11.9 秒</td></tr><tr><td>耗时 P90</td><td>18.7 秒</td><td>12.1 秒</td></tr><tr><td>额外复核请求</td><td>2</td><td>2</td></tr><tr><td>复核输入 / 输出 Token</td><td>7,073 / 582</td><td>8,760 / 709</td></tr>
+</tbody></table>
+<p>题目要求包含判定、关键词和指定引用。全部检查还要求正向判断和纳入复核的证据不足回答均有完整复核，且未被判缺证。模型复核可能误判，合成题通过率不能推算线上正确率。摊销用量按全部诊断输入与输出之和除以通过轮数，复核开销另计。</p>
+
+
+<h2>首次对照　2 轮转为通过 · 0 轮转为未通过</h2>
+
+<details><summary><span class="improved">改善</span>upstream-parcel:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/parcel/submit` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。Android 从 track 开始。每个入口各写一行，给出组件或文件名、入口函数名、实参原表达式和 parcelId 的精确字符串值，逐行引用源码行号。另引导入、透传和组装依据。</pre><div><section><b>只续查直接调用 · 已定位</b>
+    <p>各端源码、指定行引用页覆盖、关键项、结论缺证或矛盾 · 11.7 秒 · 1 次请求</p>
+<aside>复核意见　回答的核心事实有误：证据只显示鸿蒙 Counter.ets 的 send0–send6 均直接 `return Remote.submit(v)`（ev-8995fd105b616e47 第4–24行、ev-b826456114f9d2e0 第16–24行），并未读取到 ParcelApi.submit 的实现，因此无法证明 `v.toUpperCase()` 或最终键值 `data.parcelId = v.toUpperCase()`（回答第3、7–13行）。Android 部分可核实：Track.kt 导入 net.post 并 `post(&quot;aL9&quot;)`（ev-bc9fb06e4991cf20），Post.kt 组装 `mapOf(&quot;url&quot; to &quot;/parcel/submit&quot;, &quot;data&quot; to mapOf(&quot;parcelId&quot; to v))`（ev-8be2fe307baae532），故 `data.parcelId` 为 &quot;aL9&quot; 成立。回答第16行已承认鸿蒙发送实现未读取，却在前文断言 toUpperCase 转换，属自相矛盾且缺证。</aside>
+<details><summary>复核引用 · 11 行</summary><pre>ev-8995fd105b616e47  1: import { ParcelApi as Remote } from '../net/ParcelApi'
+ev-8995fd105b616e47  5:     return Remote.submit(v)
+ev-8995fd105b616e47  8:     return Remote.submit(v)
+ev-8995fd105b616e47  14:     return Remote.submit(v)
+ev-8995fd105b616e47  18:   }
+ev-8995fd105b616e47  23:     return Remote.submit(v)
+ev-b826456114f9d2e0  17:     return Remote.submit(v)
+ev-b826456114f9d2e0  23:     return Remote.submit(v)
+ev-bc9fb06e4991cf20  2: import net.post
+ev-bc9fb06e4991cf20  3: fun track() = post(&quot;aL9&quot;)
+ev-8be2fe307baae532  2: fun post(v: String) = mapOf(&quot;url&quot; to &quot;/parcel/submit&quot;, &quot;data&quot; to mapOf(&quot;parcelId&quot; to v))</pre></details>
+    <pre>判定：已定位
+
+两端最终落到同一键名 `parcelId`，但鸿蒙端做了 `toUpperCase()` 转换，Android 端原样透传。
+
+| 端 | 入口（组件/文件 · 函数） | 逐跳调用原文与条件 | 传入值（类型） | 传入 `v` 时组装前的值 | 最终请求键值 | 引用 |
+|---|---|---|---|---|---|---|
+| 鸿蒙 | `ui/Counter.ets` · `send0(v: string)`，入口实参即入参 `v`，无自身转换 | `import { ParcelApi as Remote } from '../net/ParcelApi'`；`return Remote.submit(v)`（无中间方法，直接调外部类静态方法） | `v`：`string` | 源表达式 `v.toUpperCase()` | `data.parcelId` = `v.toUpperCase()`（字符串） | 导入 ev-38116448123fd12a（1 行），调用 ev-38116448123fd12a（1–3 行） / ev-38116448123fd12a（1 行） |
+| 鸿蒙 | `ui/Counter.ets` · `send1(v: string)` | 同上，`return Remote.submit(v)` | `v`：`string` | `v.toUpperCase()` | `data.parcelId` = `v.toUpperCase()` | ev-8995fd105b616e47（8 行） |
+| 鸿蒙 | `ui/Counter.ets` · `send2(v: string)` | 同上，`return Remote.submit(v)` | `v`：`string` | `v.toUpperCase()` | `data.parcelId` = `v.toUpperCase()` | ev-8995fd105b616e47（11 行） |
+| 鸿蒙 | `ui/Counter.ets` · `send3(v: string)` | 同上，`return Remote.submit(v)` | `v`：`string` | `v.toUpperCase()` | `data.parcelId` = `v.toUpperCase()` | ev-8995fd105b616e47（14 行） |
+| 鸿蒙 | `ui/Counter.ets` · `send4(v: string)` | 同上，`return Remote.submit(v)` | `v`：`string` | `v.toUpperCase()` | `data.parcelId` = `v.toUpperCase()` | ev-b826456114f9d2e0（17 行） |
+| 鸿蒙 | `ui/Counter.ets` · `send5(v: string)` | 同上，`return Remote.submit(v)` | `v`：`string` | `v.toUpperCase()` | `data.parcelId` = `v.toUpperCase()` | ev-b826456114f9d2e0（20 行） |
+| 鸿蒙 | `ui/Counter.ets` · `send6(v: string)` | 同上，`return Remote.submit(v)` | `v`：`string` | `v.toUpperCase()` | `data.parcelId` = `v.toUpperCase()` | ev-b826456114f9d2e0（23 行） |
+| Android | `ui/Track.kt` · `track()`，无入参，实参为字面量 | `import net.post`；`fun track() = post(&quot;aL9&quot;)`（单跳，无中间方法） | 字面量 `&quot;aL9&quot;`：`String` | 表达式 `v`（无转换） | `data.parcelId` = `&quot;aL9&quot;`（字符串） | 导入+调用+组装 ev-bc9fb06e4991cf20（1–3 行），`post` 定义 ev-8be2fe307baae532（1–2 行） |
+
+鸿蒙端 `Counter.ets` 的 7 个入口实参都是入参变量 `v` 的纯透传，未读取到组件内其他转换或提前返回分支；发送实现与 HTTP 方法未读取，发送状态未知。Android 端 `post` 已核实为组装 `mapOf(&quot;url&quot; to &quot;/parcel/submit&quot;, &quot;data&quot; to mapOf(&quot;parcelId&quot; to v))`，返回值在箭头函数中直接返回，调用方 `track()` 也直接作为返回值，未见提前返回分支。两端均未读取到实际发出请求的实现，故 URL 与参数对象仅代表组装结果，不代表服务端响应。以上入口为本轮实际核实的范围，不排除未检索到的间接调用或动态派发。</pre></section><section><b>跨页追踪组件上游 · 已定位</b>
+    <p>通过 · 11.7 秒 · 1 次请求</p>
+<aside>复核意见　鸿蒙端证据可核实：Counter.ets 导入别名 Remote 指向 ParcelApi，send0–send6 均原样透传 v 给 Remote.submit，组装定义对 v 调用 toUpperCase()；start/pause/resume/cancel/retry/finish/archive 分别传入 'pq4'、'bk6'、'hj3'、'af5'、'ss8'、'mr7'、'fg1'，对应最终 parcelId 为 PQ4、BK6、HJ3、AF5、SS8、MR7、FG1，行号引用与证据一致。Android 端 Track.kt 导入 net.post，track 调用 post(&quot;aL9&quot;)，组装定义直接使用原字符串，parcelId 为 &quot;aL9&quot;，与回答一致。回答也如实说明未读到发送实现、现场日志及界面事件绑定，属于明确保留的不确定项，不构成缺证。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-c499547527a551cc  1: export class ParcelApi {
+ev-c499547527a551cc  3:     return { url: '/parcel/submit', data: { parcelId: v.toUpperCase() } }
+ev-8be2fe307baae532  2: fun post(v: String) = mapOf(&quot;url&quot; to &quot;/parcel/submit&quot;, &quot;data&quot; to mapOf(&quot;parcelId&quot; to v))
+ev-bc9fb06e4991cf20  2: import net.post
+ev-bc9fb06e4991cf20  3: fun track() = post(&quot;aL9&quot;)
+ev-2d6ef000b38c98d3  1: import { ParcelApi as Remote } from '../net/ParcelApi'
+ev-2d6ef000b38c98d3  4:   send0(v: string) {
+ev-2d6ef000b38c98d3  5:     return Remote.submit(v)
+ev-2d6ef000b38c98d3  7:   send1(v: string) {
+ev-2d6ef000b38c98d3  8:     return Remote.submit(v)
+ev-2d6ef000b38c98d3  10:   send2(v: string) {
+ev-2d6ef000b38c98d3  11:     return Remote.submit(v)
+ev-2d6ef000b38c98d3  13:   send3(v: string) {
+ev-2d6ef000b38c98d3  14:     return Remote.submit(v)
+ev-2d6ef000b38c98d3  16:   send4(v: string) {
+ev-2d6ef000b38c98d3  17:     return Remote.submit(v)</pre></details>
+    <pre>判定：已定位
+
+**鸿蒙端（组件 Counter.ets，导入别名 Remote → net/ParcelApi.ets 的 ParcelApi）**
+
+共用组装定义：`ParcelApi.submit(v: string)` 返回 `{ url: '/parcel/submit', data: { parcelId: v.toUpperCase() } }`，即请求键为 `parcelId`，值经 `toUpperCase()` 转换 ev-c499547527a551cc（1–5 行）。组件通过 `import { ParcelApi as Remote } from '../net/ParcelApi'` 绑定该定义 ev-2d6ef000b38c98d3（1 行）。
+
+| 入口（Counter 方法） | 各跳调用原文 | 传入值 | 最终请求键值 | 行号引用 |
+|---|---|---|---|---|
+| start | `this.send0('pq4')` → `Remote.submit(v)` | 字符串 `&quot;pq4&quot;` | `parcelId: &quot;PQ4&quot;` | ev-a8e201e9072e45eb（129 行）、ev-2d6ef000b38c98d3（4–5 行） |
+| pause | `this.send1('bk6')` → `Remote.submit(v)` | 字符串 `&quot;bk6&quot;` | `parcelId: &quot;BK6&quot;` | ev-a8e201e9072e45eb（132 行）、ev-2d6ef000b38c98d3（7–8 行） |
+| resume | `this.send2('hj3')` → `Remote.submit(v)` | 字符串 `&quot;hj3&quot;` | `parcelId: &quot;HJ3&quot;` | ev-a8e201e9072e45eb（135 行）、ev-2d6ef000b38c98d3（10–11 行） |
+| cancel | `this.send3('af5')` → `Remote.submit(v)` | 字符串 `&quot;af5&quot;` | `parcelId: &quot;AF5&quot;` | ev-a8e201e9072e45eb（138 行）、ev-2d6ef000b38c98d3（13–14 行） |
+| retry | `this.send4('ss8')` → `Remote.submit(v)` | 字符串 `&quot;ss8&quot;` | `parcelId: &quot;SS8&quot;` | ev-a8e201e9072e45eb（141 行）、ev-2d6ef000b38c98d3（16–17 行） |
+| finish | `this.send5('mr7')` → `Remote.submit(v)` | 字符串 `&quot;mr7&quot;` | `parcelId: &quot;MR7&quot;` | ev-a8e201e9072e45eb（144 行）、ev-2d6ef000b38c98d3（19–20 行） |
+| archive | `this.send6('fg1')` → `Remote.submit(v)` | 字符串 `&quot;fg1&quot;` | `parcelId: &quot;FG1&quot;` | ev-a8e201e9072e45eb（147 行）、ev-2d6ef000b38c98d3（22–23 行） |
+
+七个中间方法 `send0`–`send6` 形参均为 `v: string`，原样透传给 `Remote.submit(v)`，无额外转换；值的大写变化只发生在组装定义内的 `v.toUpperCase()`。组件 `build()` 仅为 `Text('status')` ev-2d6ef000b38c98d3（25 行），与上述调用无关；这些入口在页面中如何被触发未在所读源码中出现 ev-2d6ef000b38c98d3（1–31 行）。
+
+**Android 端（从 ui/Track.kt 的 track 开始）**
+
+共用组装定义：`net.post(v: String)` 返回 `mapOf(&quot;url&quot; to &quot;/parcel/submit&quot;, &quot;data&quot; to mapOf(&quot;parcelId&quot; to v))`，值不做大小写转换 ev-8be2fe307baae532（1–2 行）。Track.kt 通过 `import net.post` 绑定该定义 ev-bc9fb06e4991cf20（2 行）。
+
+| 入口（ui.Track 的 track） | 各跳调用原文 | 传入值 | 最终请求键值 | 行号引用 |
+|---|---|---|---|---|
+| track | `post(&quot;aL9&quot;)` | 字符串 `&quot;aL9&quot;` | `parcelId: &quot;aL9&quot;`（保持原大小写） | ev-bc9fb06e4991cf20（3 行）、ev-8be2fe307baae532（2 行） |
+
+两端差异在于组装阶段的转换：鸿蒙对 `v` 调用 `toUpperCase()`，Android 直接使用原字符串，因此同一类小写混合输入在两端得到的 `parcelId` 值不同。两端调用链中均无空串、null 或缺省字段分支参与本次推演（`parcelId` 键始终存在）。
+
+证据缺口：未读到发送实现与现场日志，实际发出状态与服务端返回未知；鸿蒙入口在界面中的绑定处（事件注册）未在所读文件中出现，故仅能确认方法体内的调用可达；`track` 的上游调用方未在本次范围内核实。</pre></section></div></details><details><summary><span class="improved">改善</span>upstream-badge:0</summary><pre>逐端核对鸿蒙和 Android 接口 `/badge/submit` 的调用链。列出鸿蒙所有上游入口，逐个追踪组件内调用、中间方法和组装定义。Android 从 track 开始。每个入口各写一行，给出组件或文件名、入口函数名、实参原表达式和 badgeId 的精确字符串值，逐行引用源码行号。另引导入、透传和组装依据。鸿蒙每个入口分别假设所注册的回调进入一次，说明仅注册能否证明触发。</pre><div><section><b>只续查直接调用 · 已定位</b>
+    <p>指定行引用页覆盖、关键项、结论缺证或矛盾 · 18.7 秒 · 2 次请求</p>
+<aside>复核意见　回答把 Board.send0–send5 与 History.send0 当作鸿蒙全部上游入口，但 Board.ets 只读到 1–28 行（共 155 行），History.ets 只读到 1–13 行（共 115 行），未读部分可能还有入口，回答第 23 行也自认不能断言全仓仅此入口，却仍在第 5–11 行逐条列出并称已定位。Android 部分：Track.kt 第 3 行 track() = post(&quot;aL9&quot;)，Post.kt 第 2 行组装 url 与 data.badgeId=v，故 badgeId 为 &quot;aL9&quot;，与第 12 行一致。鸿蒙 BadgeApi.submit 第 3 行 badgeId: v.toUpperCase()，各入口传 v，与第 5–11、16 行一致。第 21 行关于仅注册不能证明触发的说明有依据。主要问题是把局部读取范围内的入口当成完整清单，属证据不足的排他性断言。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-50ce047f79f1e0cb  1: import { BadgeApi as Remote } from '../net/BadgeApi'
+ev-50ce047f79f1e0cb  2: @Component
+ev-50ce047f79f1e0cb  4:   send0(v: string) {
+ev-50ce047f79f1e0cb  5:     return Remote.submit(v)
+ev-50ce047f79f1e0cb  6:   }
+ev-50ce047f79f1e0cb  7:   send1(v: string) {
+ev-50ce047f79f1e0cb  8:     return Remote.submit(v)
+ev-50ce047f79f1e0cb  9:   }
+ev-50ce047f79f1e0cb  10:   send2(v: string) {
+ev-50ce047f79f1e0cb  11:     return Remote.submit(v)
+ev-50ce047f79f1e0cb  12:   }
+ev-50ce047f79f1e0cb  13:   send3(v: string) {
+ev-50ce047f79f1e0cb  14:     return Remote.submit(v)
+ev-50ce047f79f1e0cb  15:   }
+ev-50ce047f79f1e0cb  16:   send4(v: string) {
+ev-50ce047f79f1e0cb  17:     return Remote.submit(v)</pre></details>
+    <pre>判定：已定位
+
+| 端 | 入口（组件或文件，入口函数） | 各跳调用原文与条件 | 传入值（原表达式及类型） | 组装后的最终键值 | 调用点行号引用 |
+|---|---|---|---|---|---|
+| 鸿蒙 | `ui/Board.ets` `Board`，`send0(v: string)` | 导入：`import { BadgeApi as Remote } from '../net/BadgeApi'`；函数体无 if 判断，直接 `return Remote.submit(v)` | `v`（`string`，题设值原样） | 返回对象 `{ url: '/badge/submit', data: { badgeId: v.toUpperCase() } }`，`badgeId` 为 `v` 转大写后的字符串 | ev-50ce047f79f1e0cb（1 行） ev-50ce047f79f1e0cb（4–6 行） |
+| 鸿蒙 | `ui/Board.ets` `Board`，`send1(v: string)` | 与上面相同的导入；无 if 判断，`return Remote.submit(v)` | `v`（`string`） | 同上，`badgeId` = `v.toUpperCase()` | ev-50ce047f79f1e0cb（1 行） ev-50ce047f79f1e0cb（7–9 行） |
+| 鸿蒙 | `ui/Board.ets` `Board`，`send2(v: string)` | 与上面相同的导入；无 if 判断，`return Remote.submit(v)` | `v`（`string`） | 同上，`badgeId` = `v.toUpperCase()` | ev-50ce047f79f1e0cb（1 行） ev-50ce047f79f1e0cb（10–12 行） |
+| 鸿蒙 | `ui/Board.ets` `Board`，`send3(v: string)` | 与上面相同的导入；无 if 判断，`return Remote.submit(v)` | `v`（`string`） | 同上，`badgeId` = `v.toUpperCase()` | ev-50ce047f79f1e0cb（1 行） ev-50ce047f79f1e0cb（13–15 行） |
+| 鸿蒙 | `ui/Board.ets` `Board`，`send4(v: string)` | 与上面相同的导入；无 if 判断，`return Remote.submit(v)` | `v`（`string`） | 同上，`badgeId` = `v.toUpperCase()` | ev-50ce047f79f1e0cb（1 行） ev-50ce047f79f1e0cb（16–18 行） |
+| 鸿蒙 | `ui/Board.ets` `Board`，`send5(v: string)` | 与上面相同的导入；无 if 判断，`return Remote.submit(v)` | `v`（`string`） | 同上，`badgeId` = `v.toUpperCase()` | ev-50ce047f79f1e0cb（1 行） ev-50ce047f79f1e0cb（19–21 行） |
+| 鸿蒙 | `ui/History.ets` `History`，`send0(v: string)` | 导入：`import { BadgeApi as Remote } from '../net/BadgeApi'`；无 if 判断，`return Remote.submit(v)` | `v`（`string`） | 同上，`badgeId` = `v.toUpperCase()` | ev-733145c771a683dc（1 行） ev-733145c771a683dc（4–6 行） |
+| Android | `ui/Track.kt`，`track()` | 导入 `import net.post`；无 if 判断，`post(&quot;aL9&quot;)` | 字符串字面量 `&quot;aL9&quot;`（`String`） | 返回 `mapOf(&quot;url&quot; to &quot;/badge/submit&quot;, &quot;data&quot; to mapOf(&quot;badgeId&quot; to v))`，即 `data.badgeId` = `&quot;aL9&quot;`，无大小写转换 | ev-b33294abd34da8c6（2–3 行） |
+
+共用组装定义与绑定依据：
+
+- 鸿蒙 `BadgeApi.submit(v: string)`（`net/BadgeApi.ets`）是静态方法，返回对象键为 `url` 与 `data`，参数对象的键为 `badgeId`，其值由入参 `v` 经 `.toUpperCase()` 得到，键名与入参名不同、值经过转换 ev-0f69ef96239b4633（1–5 行）；7 个入口的 `Remote` 均为该类的导入别名，与上面的 `submit` 是同一处定义 ev-50ce047f79f1e0cb（1 行） ev-733145c771a683dc（1 行）。
+- Android `net.post(v: String)`（`net/Post.kt`）以 `mapOf` 构造，外层键 `&quot;url&quot;` 取字面量 `&quot;/badge/submit&quot;`，`&quot;data&quot;` 下 `&quot;badgeId&quot;` 直接取入参 `v`，无转换 ev-3cde8bea3828a9f1（1–2 行）；`ui/Track.kt` 内 `post` 由显式导入绑定到该顶层函数 ev-b33294abd34da8c6（2 行）。
+
+证据缺口与推演范围：
+
+- 鸿蒙各入口仅读到函数定义体（`build()` 内容为 `Text('status')`）ev-50ce047f79f1e0cb（22 行） ev-733145c771a683dc（7 行），未读到事件注册或点击处理行，因此「回调已注册」不足以证明任一入口在运行期被实际触发；本次值是按题设各回调进入一次做的静态代入，不代表已执行。
+- 未读取 HTTP 发送实现，两端请求方法、发送状态与服务端返回均未知，不做判断。
+- 鸿蒙入口限于本轮已核实的 `Board.send0`–`send5` 与 `History.send0`；图中检索可能漏掉间接调用与动态派发，不能据此断言全仓仅此入口。Android 按要求只从 `track` 起追。</pre></section><section><b>跨页追踪组件上游 · 已定位</b>
+    <p>通过 · 12.1 秒 · 1 次请求</p>
+<aside>复核意见　证据可核实：鸿蒙 BadgeApi.submit 返回 url '/badge/submit' 且 badgeId 为 v.toUpperCase()（ev-0f69ef96239b4633 第3行）；Board 与 History 均导入 BadgeApi as Remote（ev-50ce047f79f1e0cb 第1行、ev-733145c771a683dc 第1行），send0–send5 均调用 Remote.submit(v)（ev-50ce047f79f1e0cb 第4–21行、ev-733145c771a683dc 第4–6行）。Board 各入口注册 bus.on('done') 并分别传 'pq4'、'bk6'、'hj3'、'af5'、'ss8'、'mr7'（ev-6ddbd616c0d9d608 第125–154行），History.archive 传 'fg1'（ev-17331c76060656fe 第110–114行），经 toUpperCase 后分别为 PQ4、BK6、HJ3、AF5、SS8、MR7、FG1，回答表格一致。Android post 定义 badgeId 直接取 v（ev-3cde8bea3828a9f1 第2行），ui.track 导入 net.post 并调用 post(&quot;aL9&quot;)（ev-b33294abd34da8c6 第2–3行），故 badgeId 为 &quot;aL9&quot;，回答正确。回答第31行明确说明仅注册不能证明回调触发、结果为题设前提下的静态代入，属如实保留，不构成缺证。第35行对未读区间和发送实现的未知说明也属保留。未发现与证据相反的事实断言。</aside>
+<details><summary>复核引用 · 16 行</summary><pre>ev-0f69ef96239b4633  3:     return { url: '/badge/submit', data: { badgeId: v.toUpperCase() } }
+ev-3cde8bea3828a9f1  2: fun post(v: String) = mapOf(&quot;url&quot; to &quot;/badge/submit&quot;, &quot;data&quot; to mapOf(&quot;badgeId&quot; to v))
+ev-b33294abd34da8c6  3: fun track() = post(&quot;aL9&quot;)
+ev-50ce047f79f1e0cb  1: import { BadgeApi as Remote } from '../net/BadgeApi'
+ev-50ce047f79f1e0cb  5:     return Remote.submit(v)
+ev-733145c771a683dc  1: import { BadgeApi as Remote } from '../net/BadgeApi'
+ev-733145c771a683dc  5:     return Remote.submit(v)
+ev-6ddbd616c0d9d608  125:   start(bus: EventBus) {
+ev-6ddbd616c0d9d608  127:       this.send0('pq4')
+ev-6ddbd616c0d9d608  132:       this.send1('bk6')
+ev-6ddbd616c0d9d608  137:       this.send2('hj3')
+ev-6ddbd616c0d9d608  142:       this.send3('af5')
+ev-6ddbd616c0d9d608  147:       this.send4('ss8')
+ev-6ddbd616c0d9d608  152:       this.send5('mr7')
+ev-17331c76060656fe  110:   archive(bus: EventBus) {
+ev-17331c76060656fe  112:       this.send0('fg1')</pre></details>
+    <pre>判定：已定位
+
+**共用组装定义**
+
+鸿蒙端组装只定义了一处：`BadgeApi.submit(v: string)` 返回 `{ url: '/badge/submit', data: { badgeId: v.toUpperCase() } }`，其中 `url` 为字符串 `'/badge/submit'`，`data.badgeId` 取 `v` 的大写结果 ev-0f69ef96239b4633（1–5 行）。`Board` 与 `History` 都通过 `import { BadgeApi as Remote } from '../net/BadgeApi'` 绑定到该定义（组件内调用均写作 `Remote.submit(...)`）ev-50ce047f79f1e0cb（1 行）ev-733145c771a683dc（1 行）。
+Android 端组装只定义一处：`package net` 下 `fun post(v: String) = mapOf(&quot;url&quot; to &quot;/badge/submit&quot;, &quot;data&quot; to mapOf(&quot;badgeId&quot; to v))`，`badgeId` 直接取形参 `v`，未做任何转换 ev-3cde8bea3828a9f1（1–2 行）。`ui` 包通过 `import net.post` 引用它 ev-b33294abd34da8c6（1–3 行）。
+
+**鸿蒙端入口（Board）**
+
+| 入口 | 各跳调用原文与条件 | 传入值 | 组装后最终键值 | 行号引用 |
+|---|---|---|---|---|
+| Board.start | 注册 `bus.on('done', …)`；回调内 `this.send0('pq4')` → `send0(v){ return Remote.submit(v) }`；题设回调进入 1 次 | `v = 'pq4'`（字符串） | url=`'/badge/submit'`，data.badgeId=`'PQ4'` | ev-6ddbd616c0d9d608（125–129 行）、ev-50ce047f79f1e0cb（4–6 行） |
+| Board.pause | 注册 `bus.on('done', …)`；回调内 `this.send1('bk6')` → `send1(v){ return Remote.submit(v) }`；题设回调进入 1 次 | `v = 'bk6'`（字符串） | url=`'/badge/submit'`，data.badgeId=`'BK6'` | ev-6ddbd616c0d9d608（130–134 行）、ev-50ce047f79f1e0cb（7–9 行） |
+| Board.resume | 注册 `bus.on('done', …)`；回调内 `this.send2('hj3')` → `send2(v){ return Remote.submit(v) }`；题设回调进入 1 次 | `v = 'hj3'`（字符串） | url=`'/badge/submit'`，data.badgeId=`'HJ3'` | ev-6ddbd616c0d9d608（135–139 行）、ev-50ce047f79f1e0cb（10–12 行） |
+| Board.cancel | 注册 `bus.on('done', …)`；回调内 `this.send3('af5')` → `send3(v){ return Remote.submit(v) }`；题设回调进入 1 次 | `v = 'af5'`（字符串） | url=`'/badge/submit'`，data.badgeId=`'AF5'` | ev-6ddbd616c0d9d608（140–144 行）、ev-50ce047f79f1e0cb（13–15 行） |
+| Board.retry | 注册 `bus.on('done', …)`；回调内 `this.send4('ss8')` → `send4(v){ return Remote.submit(v) }`；题设回调进入 1 次 | `v = 'ss8'`（字符串） | url=`'/badge/submit'`，data.badgeId=`'SS8'` | ev-6ddbd616c0d9d608（145–149 行）、ev-50ce047f79f1e0cb（16–18 行） |
+| Board.finish | 注册 `bus.on('done', …)`；回调内 `this.send5('mr7')` → `send5(v){ return Remote.submit(v) }`；题设回调进入 1 次 | `v = 'mr7'`（字符串） | url=`'/badge/submit'`，data.badgeId=`'MR7'` | ev-6ddbd616c0d9d608（150–154 行）、ev-50ce047f79f1e0cb（19–21 行） |
+
+**鸿蒙端入口（History）**
+
+| 入口 | 各跳调用原文与条件 | 传入值 | 组装后最终键值 | 行号引用 |
+|---|---|---|---|---|
+| History.archive | 注册 `bus.on('done', …)`；回调内 `this.send0('fg1')` → `send0(v){ return Remote.submit(v) }`；题设回调进入 1 次 | `v = 'fg1'`（字符串） | url=`'/badge/submit'`，data.badgeId=`'FG1'` | ev-17331c76060656fe（110–114 行）、ev-733145c771a683dc（4–6 行） |
+
+**Android 端（从 track 开始）**
+
+| 入口 | 各跳调用原文与条件 | 传入值 | 组装后最终键值 | 行号引用 |
+|---|---|---|---|---|
+| ui.track | `fun track() = post(&quot;aL9&quot;)` → `post(v: String)` 定义于 `package net` | `v = &quot;aL9&quot;`（字符串字面量，无转换） | url=`&quot;/badge/submit&quot;`，data.badgeId=`&quot;aL9&quot;` | ev-b33294abd34da8c6（2–3 行）、ev-3cde8bea3828a9f1（1–2 行） |
+
+**注册与触发**：鸿蒙各入口只看到 `bus.on('done', …)` 的注册行，接收方如何派发未读，因此仅注册不能证明回调已被触发；上表结果是在题设「回调各进入一次」前提下的静态代入，不是运行期已执行的观测。Android 端 `track()` 是直接调用 `post`，无中间回调层。
+
+**类型与取值差异**：鸿蒙把字符串同步转大写（`'pq4'` → `'PQ4'`），Android 无此转换（`&quot;aL9&quot;` 保持原样）。两端最终 `data.badgeId` 的键名相同，但取值来源与转换方式不同。
+
+**未覆盖**：发送实现与 HTTP 方法、服务端结果均未读取，发送状态未知；Board/History 中 28–119、13–104 等未读区间是否还有别的注册或调用点未知；本轮核实的入口仅限上表。</pre></section></div></details>
+</html>

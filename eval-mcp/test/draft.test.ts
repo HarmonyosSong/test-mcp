@@ -165,7 +165,7 @@ describe('autoDraft 编排（注入 stub client）', () => {
       }),
       getBadcase: async (id) => {
         calls.details.push(id);
-        return { ...DETAIL, conversation_id: id };
+        return { ...DETAIL, conversation_id: id, feedback_at: [NEW, DUP, OLD].find(item => item.conversation_id === id)!.feedback_at };
       },
       upsertCase: async (file, body, ifMatch) => {
         calls.upserts.push({ file, body, ifMatch });
@@ -193,7 +193,8 @@ describe('autoDraft 编排（注入 stub client）', () => {
     assert.equal(body.question, FULL_QUESTION); // 详情全文，不是清单 500 展示值
     assert.equal(body.gold.root_cause, '（待人工补）线上 badcase conv-new');
     assert.deepEqual(body.gold.key_facts, []);
-    assert.deepEqual(body.gold.trace, DETAIL.trace);
+    assert.equal(body.gold.trace, undefined);
+    assert.deepEqual((body as { draft_source?: { trace: string[] } }).draft_source?.trace, DETAIL.trace);
     assert.equal('verdict' in body.gold, false);
     // 详情只取新 badcase 的
     assert.deepEqual(calls.details, ['conv-new']);
@@ -391,4 +392,80 @@ describe('autoDraft 失败分流（永久 400 隔离 vs 瞬时停止）', () => 
     assert.deepEqual(result.skipped_permanent, []);
     assert.equal(result.drafts.length, 2);
   });
+});
+
+it('自动草稿记录来源，反馈原文不写入 gold，反馈变化时不写题也不推进水位', async () => {
+  const watermarkFile = join(await makeTmpDir(), 'wm.txt');
+  const source = makeBadcase({ conversation_id: 'conv-review', message_id: 'msg-two' });
+  const posted: unknown[] = [];
+  let detail = { ...source, trace: ['read_file'], actual_cause: '仅在复核时展示', message_id: 'msg-three' };
+  const client = stubClient({
+    listDatasets: async () => ({ datasets: [] }),
+    listBadcases: async () => [source],
+    getBadcase: async () => detail,
+    upsertCase: async (_, body) => posted.push(body),
+  });
+  await assert.rejects(autoDraft(client, { watermarkFile }), /反馈已更新/);
+  await assert.rejects(readFile(watermarkFile), { code: 'ENOENT' });
+  assert.equal(posted.length, 0);
+  detail = { ...detail, message_id: 'msg-two' };
+  await autoDraft(client, { watermarkFile });
+  assert.deepEqual((posted[0] as {draft_source: unknown}).draft_source, {
+    conversation_id: 'conv-review', message_id: 'msg-two', feedback_at: source.feedback_at, trace: ['read_file'],
+  });
+  assert.doesNotMatch(JSON.stringify(posted), /仅在复核时展示/);
+});
+
+it('逐轮补录旧水位之前和同一时间新增的回答，旧草稿按消息去重，修订反馈不重建', async () => {
+  const watermarkFile = join(await makeTmpDir(), 'wm.txt');
+  const previous = '2026-12-05T00:00:00Z';
+  await writeFile(watermarkFile, previous);
+  const turn = (id: string) => makeBadcase({
+    conversation_id: 'conv-one', message_id: id, suggested_case_id: 'badcase-turn-' + id.repeat(24),
+  });
+  const items = [turn('a'), turn('b')];
+  const saved: string[] = [];
+  const client = stubClient({
+    listBadcases: async scope => { assert.equal(scope, 'turn'); return items; },
+    listDatasets: async () => ({ datasets: [{ file: 'old.yaml' }] }),
+    listCases: async () => ({ cases: [], skipped: [{ id: 'badcase-20261201-one' }, ...saved.map(id => ({ id }))] }),
+    getCase: async () => ({ case: { draft_source: { conversation_id: 'conv-one', message_id: 'a' } } }),
+    getBadcase: async (_, id) => ({ ...items.find(item => item.message_id === id)!, trace: [id!] }),
+    upsertCase: async (_, body) => saved.push(body.id!),
+  });
+  const first = await autoDraft(client, { watermarkFile });
+  assert.equal(first.nextWatermark, previous);
+  assert.deepEqual(saved, [turn('b').suggested_case_id]);
+  items.push(turn('c'));
+  items[1].feedback_at = '2026-12-06T00:00:00Z';
+  const second = await autoDraft(client, { watermarkFile });
+  assert.equal(second.nextWatermark, items[1].feedback_at);
+  assert.deepEqual(saved, [turn('b').suggested_case_id, turn('c').suggested_case_id]);
+  assert.deepEqual((await autoDraft(client, { watermarkFile })).drafts, []);
+  assert.doesNotMatch(await readFile(watermarkFile + '.turns.json', 'utf8'), /conv-one|展示值/);
+});
+
+it('逐轮草稿遇到瞬时故障可重试，永久校验失败只隔离当前版本', async () => {
+  const watermarkFile = join(await makeTmpDir(), 'wm.txt');
+  const item = makeBadcase({
+    conversation_id: 'conv-x', message_id: 'msg', suggested_case_id: 'badcase-turn-' + 'd'.repeat(24),
+  });
+  const attempts: string[] = [];
+  const client = stubClient({
+    listBadcases: async () => [item],
+    listDatasets: async () => ({ datasets: [] }),
+    getBadcase: async () => ({ ...item, trace: [] }),
+    upsertCase: async (_, body) => {
+      attempts.push(body.id!);
+      if (attempts.length === 1) throw new EvalHttpError('暂不可用', 503);
+      if (attempts.length === 2) throw new EvalHttpError('题干为空', 400);
+    },
+  });
+  await assert.rejects(autoDraft(client, { watermarkFile }), /暂不可用/);
+  await assert.rejects(readFile(watermarkFile + '.turns.json'), { code: 'ENOENT' });
+  assert.equal((await autoDraft(client, { watermarkFile })).skipped_permanent.length, 1);
+  await autoDraft(client, { watermarkFile });
+  assert.equal(attempts.length, 2);
+  item.feedback_at = '2026-12-03T00:00:00Z';
+  assert.equal((await autoDraft(client, { watermarkFile })).drafts.length, 1);
 });

@@ -17,8 +17,11 @@ export const MCP_TOOL_DISCOVERY_TIMEOUT_MS = 15_000;
  * Keep discovery independently bounded by the 15 second call below.
  */
 export function repositoryMcpTimeoutMs(
-  config: Pick<RuntimeConfig, 'codeIndexCommand' | 'codeIndexTimeoutSeconds'>,
+  config: Pick<RuntimeConfig, 'codeIndexCommand' | 'codeIndexTimeoutSeconds' | 'codeIndexMode'>,
 ): number {
+  if (config.codeIndexMode === 'builtin') {
+    return Math.max(REPOSITORY_MCP_DEFAULT_TIMEOUT_MS, (config.codeIndexTimeoutSeconds + CODE_INDEX_PROCESS_GRACE_SECONDS) * 1_000);
+  }
   if (!config.codeIndexCommand) return REPOSITORY_MCP_DEFAULT_TIMEOUT_MS;
   return (config.codeIndexTimeoutSeconds * 2 + CODE_INDEX_PROCESS_GRACE_SECONDS) * 1_000;
 }
@@ -30,8 +33,9 @@ export function repositoryServerEnvironment(
   return {
     HARMONY_AGENT_MCP_WORKSPACE: resolve(snapshotPath),
     // Explicitly pass an empty command so the child cannot inherit an accidental enablement.
-    HARMONY_AGENT_CODE_INDEX_COMMAND: config.codeIndexCommand,
+    HARMONY_AGENT_CODE_INDEX_COMMAND: config.codeIndexMode==='builtin' ? '' : config.codeIndexCommand,
     HARMONY_AGENT_CODE_INDEX_MODE: config.codeIndexMode,
+    HARMONY_AGENT_CODE_INDEX_TRANSPORT: config.codeIndexTransport,
     HARMONY_AGENT_CODE_INDEX_TIMEOUT_SECONDS: String(config.codeIndexTimeoutSeconds),
     HARMONY_AGENT_CODE_INDEX_CACHE: resolve(
       config.projectRoot,
@@ -88,6 +92,30 @@ export function logRoundHeaders(input: {
   };
 }
 
+// Each local client owns one stdio server. Keep the underlying discovery
+// promise so we can close a connection established after the deadline.
+// Mastra's perServerTimeoutMs races internally and hides this late result.
+export async function discoverLocalTools(client: MCPClient, timeoutMs = MCP_TOOL_DISCOVERY_TIMEOUT_MS) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const pending = client.listToolsetsWithErrors();
+  try {
+    return await Promise.race([
+      pending,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          // The caller disconnects on failure. Mastra can still reconnect
+          // during discovery, so release that late connection as well.
+          const release = () => client.disconnect().catch(() => undefined);
+          void pending.then(release, release);
+          reject(new Error(`Discovery timed out after ${timeoutMs}ms`));
+        }, timeoutMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export class CapabilityMcp {
   constructor(private readonly config: RuntimeConfig) {}
 
@@ -113,11 +141,11 @@ export class CapabilityMcp {
     });
     client.__setLogger(noopLogger);
     try {
-      const discovered = await client.listToolsetsWithErrors({ perServerTimeoutMs: MCP_TOOL_DISCOVERY_TIMEOUT_MS });
+      const discovered = await discoverLocalTools(client);
       if (discovered.errors.knowledge) throw new Error(`knowledge MCP unavailable: ${discovered.errors.knowledge}`);
       return { client, toolsets: discovered.toolsets };
     } catch {
-      await client.disconnect();
+      await client.disconnect().catch(() => undefined);
       return null;
     }
   }
@@ -144,11 +172,11 @@ export class CapabilityMcp {
     });
     client.__setLogger(noopLogger);
     try {
-      const discovered = await client.listToolsetsWithErrors({ perServerTimeoutMs: MCP_TOOL_DISCOVERY_TIMEOUT_MS });
+      const discovered = await discoverLocalTools(client);
       if (discovered.errors.code_index) throw new Error(`code index MCP unavailable: ${discovered.errors.code_index}`);
       return { client, toolsets: discovered.toolsets };
     } catch {
-      await client.disconnect();
+      await client.disconnect().catch(() => undefined);
       return null;
     }
   }
@@ -176,13 +204,16 @@ export class CapabilityMcp {
     });
     client.__setLogger(noopLogger);
     try {
-      const discovered = await client.listToolsetsWithErrors({ perServerTimeoutMs: MCP_TOOL_DISCOVERY_TIMEOUT_MS });
+      const discovered = await discoverLocalTools(client);
       if (discovered.errors.repository) {
         throw new Error(`repository MCP unavailable: ${discovered.errors.repository}`);
       }
       return { client, toolsets: discovered.toolsets };
     } catch (error) {
-      await client.disconnect();
+      await client.disconnect().catch(() => undefined);
+      if (error instanceof Error && error.message.startsWith('Discovery timed out')) {
+        throw new Error('repository MCP unavailable: ' + error.message, {cause:error});
+      }
       throw error;
     }
   }
