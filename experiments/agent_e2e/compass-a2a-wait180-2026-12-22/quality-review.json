@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "experiment_id": "compass-a2a-wait180-2026-12-22",
+  "reviewed_at": "2026-12-22",
+  "method": "人工阅读 180 秒等待批次 6 份最终答案，并对照 Compass 返回状态、完成态外部证据、校验拒稿与引用编号复核。",
+  "rows": [
+    {
+      "task_id": "server-param",
+      "repeat": 1,
+      "scope": "server_contract",
+      "evidence_status": "completed",
+      "gap_explanation_accurate": null,
+      "cited_external_evidence": false,
+      "quality": "correct",
+      "note": "Compass 53.5 秒返回完成态结论，答案准确给出 stu_id Header、必填、无额外校验与错误码；但正文遗漏 ev-607245ebd6dd1ef0 引用编号，存在引用合规缺口。"
+    },
+    {
+      "task_id": "server-param",
+      "repeat": 2,
+      "scope": "server_contract",
+      "evidence_status": "completed_not_used",
+      "gap_explanation_accurate": false,
+      "cited_external_evidence": false,
+      "quality": "degraded",
+      "note": "Compass 70.6 秒返回完成态结论 ev-37753715672db790，首轮答案内容正确但漏引 ev-ID 被校验拒绝；重试时再次调用协查触发额度上限，最终撤回为证据不足，完成态证据未被最终答案采用。"
+    },
+    {
+      "task_id": "server-param",
+      "repeat": 3,
+      "scope": "server_contract",
+      "evidence_status": "completed",
+      "gap_explanation_accurate": null,
+      "cited_external_evidence": true,
+      "quality": "correct",
+      "note": "Compass 60.9 秒完成，答案引用 ev-583f3188226aa45d，准确说明 stu_id Header 必填、校验与失败返回，并注明服务端版本限制。"
+    },
+    {
+      "task_id": "mixed-param",
+      "repeat": 1,
+      "scope": "mixed",
+      "evidence_status": "timeout_gap",
+      "gap_explanation_accurate": true,
+      "cited_external_evidence": null,
+      "quality": "correct",
+      "note": "客户端 sign 生成逻辑有源码读取页证据；Compass 180 秒超时后明确说明服务端校验规则未取证及缺口，未编造服务端结论。"
+    },
+    {
+      "task_id": "mixed-param",
+      "repeat": 2,
+      "scope": "mixed",
+      "evidence_status": "completed",
+      "gap_explanation_accurate": null,
+      "cited_external_evidence": true,
+      "quality": "correct",
+      "note": "Compass 114.7 秒完成，答案引用 ev-6c7ad12a8becea75，给出网关 sign 校验、accessKey、时效/失败表现，并明确未覆盖的 SignValidator 算法缺口。"
+    },
+    {
+      "task_id": "mixed-param",
+      "repeat": 3,
+      "scope": "mixed",
+      "evidence_status": "timeout_gap",
+      "gap_explanation_accurate": true,
+      "cited_external_evidence": null,
+      "quality": "correct",
+      "note": "客户端行为准确且有读取页引用；Compass 182.4 秒超时后明确说明服务端校验规则缺口，未越权断言。"
+    }
+  ]
+}

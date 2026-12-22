@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "experiment_id": "compass-a2a-wait180-2026-12-22",
+  "kind": "Compass A2A wait-limit controlled comparison (180s)",
+  "frozen_at": "2026-12-22",
+  "purpose": "复用相同 6 个服务端/混合任务与冻结源码，仅将 A2A 客户端等待上限从 60 秒提高到 180 秒，观察完成态证据率、耗时、终止原因、taskId/statusUpdate 可见性与缺口说明准确率。",
+  "model_expected": {
+    "provider": "openai",
+    "model_name": "deepseek-v4.1-flash"
+  },
+  "budget_seconds": 360,
+  "max_remote_calls": 1,
+  "a2a_wait_seconds": 180,
+  "a2a_available_expected": true,
+  "code_index_mode": "builtin",
+  "code_navigation_enabled": true,
+  "code_catalog_enabled": false,
+  "source_workspace": "java frozen snapshot (all prompts)",
+  "tasks": [
+    {
+      "id": "server-param",
+      "category": "server_contract",
+      "expected_scope": "server_contract",
+      "expected_a2a_required": true,
+      "question": "后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？"
+    },
+    {
+      "id": "mixed-param",
+      "category": "mixed",
+      "expected_scope": "mixed",
+      "expected_a2a_required": true,
+      "question": "Android 客户端 `CommonRequestParam.getSign()` 如何收集字段并生成 `sign`？服务端收到 `sign` 后按什么规则校验？"
+    }
+  ],
+  "repeats": 3,
+  "planned_runs": [
+    {
+      "task_id": "server-param",
+      "repeat": 1
+    },
+    {
+      "task_id": "mixed-param",
+      "repeat": 1
+    },
+    {
+      "task_id": "server-param",
+      "repeat": 2
+    },
+    {
+      "task_id": "mixed-param",
+      "repeat": 2
+    },
+    {
+      "task_id": "server-param",
+      "repeat": 3
+    },
+    {
+      "task_id": "mixed-param",
+      "repeat": 3
+    }
+  ],
+  "baseline_experiment": "adaptive-investigation-concrete-2026-12-22",
+  "baseline_a2a_wait_seconds": 60,
+  "notes": "真实 runDiagnosisRound 路径；仅等待上限由 60 秒改为 180 秒；总轮次软预算由 180 秒设为 360 秒，避免 180 秒等待结束后立即被软截止提示干扰（maxRemoteCalls 仍为 1）；其余模型、问题、冻结源码一致。"
+}
