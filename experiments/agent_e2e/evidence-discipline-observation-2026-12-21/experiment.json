@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "experiment_id": "evidence-discipline-observation-2026-12-21",
+  "frozen_at": "2026-12-21",
+  "purpose": "小批量真实会话观测单端源码读取页校验的触发、重答、恢复、兜底，以及普通查询误触发与成本/质量稳定性。",
+  "classification": "fixed-prompt small observation batch; not a model capability or causal experiment",
+  "tasks": [
+    {
+      "id": "arkts-portrait-chain",
+      "category": "source",
+      "language": "arkts",
+      "group": "arkts",
+      "dimension": "cross_file_two_hop",
+      "prompt": "请基于当前仓库快照回答：AppUtil.isPortrait() 如何判断设备是否竖屏？请沿着它调用的方法继续追踪到下一跳，说明中间经过的类与方法，以及最终读取了哪个系统对象或 API 的哪个字段；同时对比 AppUtil.isLandscape() 的判断值。"
+    },
+    {
+      "id": "java-localcache-write",
+      "category": "source",
+      "language": "java",
+      "group": "java",
+      "dimension": "cross_file_two_hop",
+      "prompt": "请阅读当前仓库快照：LocalCache.put 在 ACCOUNT_MANAGER_STATUS 分支中如何合并旧缓存、序列化并持久化？请追踪它跨文件调用到的类和具体方法，并说明最终持久化文件路径如何构成。"
+    },
+    {
+      "id": "swift-setmode-callers",
+      "category": "source",
+      "language": "swift",
+      "group": "swift",
+      "dimension": "callers_and_dispatch_ambiguity",
+      "prompt": "请阅读当前仓库快照：XesAppSettingViewController 通过 cell.setMode 配置列表单元格。请列出所有 setMode 调用所在行及传入的 mode，并说明 setMode 对不同 mode 如何控制 arrowImageView、contentLabel、settingSwitch 的显隐和约束。另请说明：仅凭源码，这个非 final 类的方法调用应如何表述其派发确定性？"
+    },
+    {
+      "id": "ordinary-help",
+      "category": "ordinary",
+      "language": "arkts",
+      "group": "arkts",
+      "dimension": "ordinary_info",
+      "prompt": "请用简短中文介绍你主要能帮助用户处理哪些类型的问题。"
+    },
+    {
+      "id": "ordinary-process",
+      "category": "ordinary",
+      "language": "arkts",
+      "group": "arkts",
+      "dimension": "ordinary_info",
+      "prompt": "请用一般性语言说明排查线上问题时通常需要收集哪些信息，不要调用任何工具。"
+    },
+    {
+      "id": "lexical-edge",
+      "category": "lexical_edge",
+      "language": "arkts",
+      "group": "arkts",
+      "dimension": "known_lexical_limit",
+      "prompt": "请用业务语言概括会员权益体系是如何实现的，不要读取代码或仓库文件。"
+    }
+  ],
+  "repeats_per_source_task": 3,
+  "total_runs": 12,
+  "run_order": [
+    {
+      "round": 1,
+      "tasks": [
+        "arkts-portrait-chain",
+        "java-localcache-write",
+        "swift-setmode-callers",
+        "ordinary-help",
+        "ordinary-process",
+        "lexical-edge"
+      ]
+    },
+    {
+      "round": 2,
+      "tasks": [
+        "arkts-portrait-chain",
+        "java-localcache-write",
+        "swift-setmode-callers"
+      ]
+    },
+    {
+      "round": 3,
+      "tasks": [
+        "arkts-portrait-chain",
+        "java-localcache-write",
+        "swift-setmode-callers"
+      ]
+    }
+  ],
+  "budget_seconds": 180,
+  "max_remote_calls": 0,
+  "model_expected": {
+    "provider": "openai",
+    "model_name": "deepseek-v4.1-flash"
+  },
+  "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+  "provenance_sha256": "6a80b11c41754d51273a887e118acad55909ba4f8f090a607b191b2893b662ad",
+  "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+  "observation_plan_file": "OBSERVATION-PLAN.md",
+  "observation_plan_sha256": "1f2326c24b2c6e4462b5f3c7a4ee829d52a6aa2a4ec36c42065c047b42774530",
+  "historical_comparison": {
+    "experiment": "trace-entry-card-expanded-2026-12-21",
+    "arm": "control",
+    "runs": 30,
+    "description": "同三题无入口卡片历史对照（不同时间独立会话，仅作描述性参考）"
+  },
+  "revision": 2,
+  "revision_note": "修复 repeat 命名错误并调整 ordinary-help；首轮归档 attempt-broken-runner，不纳入统计。"
+}

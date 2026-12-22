@@ -1,3 +1,7 @@
+import pytest
+
+from harmony_repo_mcp import ProjectInspector
+from harmony_repo_mcp.code_index import CodeIndexBackend
 from harmony_repo_mcp.java_index import java_calls, java_definitions, java_parser
 
 
@@ -13,6 +17,25 @@ def test_indexes_top_level_methods_and_constructor():
     )
     assert not root.has_error
     assert [symbol["name"] for symbol, _ in definitions] == ["Example", "run"]
+
+
+def test_constructor_is_a_callable_caller():
+    root, definitions = index(
+        "final class Example { Example() { this.target(); } static void target() {} }"
+    )
+    edges = java_calls(root, definitions)
+    assert [(edge[0]["name"], edge[1]["name"], edge[3]["binding"]) for edge in edges] == [
+        ("Example", "target", "java_this")
+    ]
+
+
+def test_static_callers_reject_this_and_instance_targets():
+    root, definitions = index(
+        "final class Example { static void target() {} void instanceTarget() {} "
+        "static void wrongThis() { this.target(); } "
+        "static void wrongInstance() { instanceTarget(); } }"
+    )
+    assert java_calls(root, definitions) == []
 
 
 def test_indexes_and_traces_interface_default_methods():
@@ -321,3 +344,406 @@ def test_inheritance_rejects_even_final_target():
       void caller() { target(); } final void target() {}
     }""")
     assert java_calls(root, definitions) == []
+
+
+async def _symbols(backend, path):
+    rows = (await backend.file_outline(path))["navigation"]["rows"]
+    return {row[0]: row[3] for row in rows}
+
+
+async def _navigation(backend, qn, **kwargs):
+    return (await backend.trace(qn, **kwargs))["navigation"]
+
+
+@pytest.mark.parametrize("package, import_line, invocation, binding", [
+    ("api", "", "Sink.write()", "java_type"),
+    ("app", "import api.Sink;", "Sink.write()", "java_type"),
+    ("app", "import static api.Sink.write;", "write()", "java_static_import"),
+    ("app", "import static api.Sink.*;", "write()", "java_static_import"),
+])
+async def test_java_cross_file_calls_are_bidirectional(
+    tmp_path, monkeypatch, package, import_line, invocation, binding
+):
+    monkeypatch.setenv("HARMONY_AGENT_CODE_INDEX_MODE", "builtin")
+    (tmp_path / "api").mkdir()
+    (tmp_path / "api/Sink.java").write_text(
+        "package api; public final class Sink { public static void write() {} }"
+    )
+    (tmp_path / "Page.java").write_text(
+        f"package {package}; {import_line} public final class Page "
+        f"{{ public void submit() {{ {invocation}; }} }}"
+    )
+    backend = CodeIndexBackend(ProjectInspector(tmp_path))
+    try:
+        target = (await _symbols(backend, "api/Sink.java"))["write"]
+        caller = (await _symbols(backend, "Page.java"))["submit"]
+        inbound = await _navigation(backend, target, direction="inbound")
+        assert [(row["path"], row["name"], row["binding"]) for row in inbound["locations"]] == [
+            ("Page.java", "submit", binding)
+        ]
+        assert "dispatch" not in inbound["locations"][0]
+        outbound = await _navigation(backend, caller, direction="outbound")
+        assert [row["qualified_name"] for row in outbound["callees"]] == [target]
+        assert outbound["callees"][0]["binding"] == binding
+    finally:
+        await backend.aclose()
+
+
+@pytest.mark.parametrize("declaration", [
+    "void submit(Sink sink) { sink.write(); }",
+    "void submit() { Sink sink = new Sink(); sink.write(); }",
+    "void submit() { new Sink().write(); }",
+])
+async def test_java_explicit_receiver_type_is_bidirectional(
+    tmp_path, monkeypatch, declaration
+):
+    monkeypatch.setenv("HARMONY_AGENT_CODE_INDEX_MODE", "builtin")
+    (tmp_path / "Sink.java").write_text(
+        "package api; public final class Sink { public void write() {} }"
+    )
+    (tmp_path / "Page.java").write_text(
+        f"package app; import api.Sink; public final class Page {{ {declaration} }}"
+    )
+    backend = CodeIndexBackend(ProjectInspector(tmp_path))
+    try:
+        target = (await _symbols(backend, "Sink.java"))["write"]
+        caller = (await _symbols(backend, "Page.java"))["submit"]
+        inbound = await _navigation(backend, target, direction="inbound")
+        assert [(row["path"], row["binding"]) for row in inbound["locations"]] == [
+            ("Page.java", "java_typed_receiver")
+        ]
+        assert "dispatch" not in inbound["locations"][0]
+        outbound = await _navigation(backend, caller, direction="outbound")
+        assert [row["qualified_name"] for row in outbound["callees"]] == [target]
+    finally:
+        await backend.aclose()
+
+
+async def test_java_catch_and_enhanced_for_receivers_are_not_type_names(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("HARMONY_AGENT_CODE_INDEX_MODE", "builtin")
+    (tmp_path / "api").mkdir()
+    (tmp_path / "app").mkdir()
+    (tmp_path / "api/Helper.java").write_text(
+        "package api; public class Helper extends RuntimeException { public void write() {} }"
+    )
+    (tmp_path / "app/helper.java").write_text(
+        "package app; public final class helper { public static void write() {} }"
+    )
+    (tmp_path / "app/Page.java").write_text("""package app;
+import api.Helper;
+public final class Page {
+  void submit(Helper[] helpers) {
+    try { throw new Helper(); } catch (Helper helper) { helper.write(); }
+    for (Helper item : helpers) {
+      item.write();
+    }
+  }
+}
+""")
+    backend = CodeIndexBackend(ProjectInspector(tmp_path))
+    try:
+        target = (await _symbols(backend, "api/Helper.java"))["write"]
+        shadow = (await _symbols(backend, "app/helper.java"))["write"]
+        caller = (await _symbols(backend, "app/Page.java"))["submit"]
+        outbound = await _navigation(backend, caller, direction="outbound")
+        assert [
+            (row["qualified_name"], row["call_line"], row.get("dispatch"))
+            for row in outbound["callees"]
+        ] == [(target, 5, "virtual_candidate"), (target, 7, "virtual_candidate")]
+        inbound = await _navigation(backend, target, direction="inbound")
+        assert [row["call_line"] for row in inbound["locations"]] == [5, 7]
+        shadow_inbound = await _navigation(backend, shadow, direction="inbound")
+        assert shadow_inbound["locations"] == []
+    finally:
+        await backend.aclose()
+
+
+@pytest.mark.parametrize("declaration", [
+    "static class Helper { static void write() {} } void submit() { Helper.write(); }",
+    "void submit() { class Helper { static void write() {} } Helper.write(); }",
+    (
+        "static class Helper { static void write() {} } "
+        "void submit(Helper helper) { helper.write(); }"
+    ),
+    (
+        "static class Helper { static void write() {} } "
+        "void submit() { new Helper().write(); }"
+    ),
+    (
+        "static class Helper { static Helper getInstance() { return null; } "
+        "static void write() {} } void submit() { Helper.getInstance().write(); }"
+    ),
+])
+async def test_java_nested_or_local_type_shadows_import(tmp_path, monkeypatch, declaration):
+    monkeypatch.setenv("HARMONY_AGENT_CODE_INDEX_MODE", "builtin")
+    (tmp_path / "Helper.java").write_text(
+        "package api; public final class Helper { public static Helper getInstance() "
+        "{ return null; } public static void write() {} }"
+    )
+    (tmp_path / "Page.java").write_text(
+        f"package app; import api.Helper; public final class Page {{ {declaration} }}"
+    )
+    backend = CodeIndexBackend(ProjectInspector(tmp_path))
+    try:
+        target = (await _symbols(backend, "Helper.java"))["write"]
+        caller = (await _symbols(backend, "Page.java"))["submit"]
+        outbound = await _navigation(backend, caller, direction="outbound")
+        assert outbound["callees"] == []
+        inbound = await _navigation(backend, target, direction="inbound")
+        assert inbound["locations"] == []
+    finally:
+        await backend.aclose()
+
+
+async def test_java_singleton_return_type_supports_virtual_candidate(tmp_path, monkeypatch):
+    monkeypatch.setenv("HARMONY_AGENT_CODE_INDEX_MODE", "builtin")
+    (tmp_path / "Sink.java").write_text(
+        "package api; public class Sink { private static final Sink INSTANCE = new Sink(); "
+        "public static Sink getInstance() { return INSTANCE; } public void write() {} }"
+    )
+    (tmp_path / "Page.java").write_text(
+        "package app; import api.Sink; public final class Page { "
+        "void submit() { Sink.getInstance().write(); } }"
+    )
+    backend = CodeIndexBackend(ProjectInspector(tmp_path))
+    try:
+        symbols = await _symbols(backend, "Sink.java")
+        inbound = await _navigation(backend, symbols["write"], direction="inbound")
+        assert [(row["path"], row["binding"], row["dispatch"]) for row in inbound["locations"]] == [
+            ("Page.java", "java_return_receiver", "virtual_candidate")
+        ]
+        factory = await _navigation(backend, symbols["getInstance"], direction="inbound")
+        assert [(row["path"], row["binding"]) for row in factory["locations"]] == [
+            ("Page.java", "java_type")
+        ]
+    finally:
+        await backend.aclose()
+
+
+async def test_java_cross_file_edges_share_bidirectional_two_hop_graph(tmp_path, monkeypatch):
+    monkeypatch.setenv("HARMONY_AGENT_CODE_INDEX_MODE", "builtin")
+    for path, source in {
+        "First.java": "package api; public final class First { public static void send() {} }",
+        "Second.java": (
+            "package app; import api.First; public final class Second { "
+            "public static void submit() { First.send(); } }"
+        ),
+        "Third.java": (
+            "package app; public final class Third { "
+            "public static void run() { Second.submit(); } }"
+        ),
+    }.items():
+        (tmp_path / path).write_text(source)
+    backend = CodeIndexBackend(ProjectInspector(tmp_path))
+    try:
+        first = (await _symbols(backend, "First.java"))["send"]
+        second = (await _symbols(backend, "Second.java"))["submit"]
+        third = (await _symbols(backend, "Third.java"))["run"]
+        inbound = await _navigation(backend, first, direction="inbound", depth=2)
+        assert [(row["name"], row["path"], row["hop"]) for row in inbound["locations"]] == [
+            ("submit", "Second.java", 1),
+            ("run", "Third.java", 2),
+        ]
+        outbound = await _navigation(backend, third, direction="outbound", depth=2)
+        assert [(row["name"], row["caller_path"], row["hop"]) for row in outbound["callees"]] == [
+            ("submit", "Third.java", 1),
+            ("send", "Second.java", 2),
+        ]
+        direct = await _navigation(backend, second, direction="both", depth=1)
+        assert len(direct["locations"]) == len(direct["callees"]) == 1
+    finally:
+        await backend.aclose()
+
+
+@pytest.mark.parametrize("caller_source, target_source", [
+    ("class Page { void submit(Object Sink) { Sink.write(); } }", None),
+    ("class Page { void submit() { Object Sink = null; Sink.write(); } }", None),
+    ("class Page { Object Sink; void submit() { Sink.write(); } }", None),
+    ("class Page extends Base { void submit() { Sink.write(); } }", None),
+    ("class Page { void submit() { Sink.write(); } }", "private static void write() {}"),
+    ("class Page { void submit() { Sink.write(); } }", "static void write(int value) {}"),
+    ("class Page { void submit() { Sink.write(); } }", "static void write(String... values) {}"),
+    ("class Page { void submit() { Sink.write(); } }", "void write() {}"),
+])
+async def test_java_cross_file_rejects_shadowing_inheritance_visibility_and_arity(
+    tmp_path, monkeypatch, caller_source, target_source
+):
+    monkeypatch.setenv("HARMONY_AGENT_CODE_INDEX_MODE", "builtin")
+    (tmp_path / "Sink.java").write_text(
+        "package api; public class Sink { "
+        + (target_source or "public static void write() {}")
+        + " }"
+    )
+    (tmp_path / "Page.java").write_text("package api; import api.Sink; " + caller_source)
+    backend = CodeIndexBackend(ProjectInspector(tmp_path))
+    try:
+        caller = (await _symbols(backend, "Page.java"))["submit"]
+        nav = await _navigation(backend, caller, direction="outbound")
+        assert nav["callees"] == []
+    finally:
+        await backend.aclose()
+
+
+async def test_java_cross_file_rejects_duplicate_type_and_overloads(tmp_path, monkeypatch):
+    monkeypatch.setenv("HARMONY_AGENT_CODE_INDEX_MODE", "builtin")
+    (tmp_path / "one").mkdir()
+    (tmp_path / "two").mkdir()
+    for directory in ("one", "two"):
+        (tmp_path / directory / "Sink.java").write_text(
+            "package api; public class Sink { public static void write() {} }"
+        )
+    (tmp_path / "Page.java").write_text(
+        "package app; import api.Sink; class Page { void submit() { Sink.write(); } }"
+    )
+    (tmp_path / "Overloaded.java").write_text(
+        "package api; public class Overloaded { public static void send() {} "
+        "public static void send(int value) {} }"
+    )
+    (tmp_path / "Other.java").write_text(
+        "package app; import api.Overloaded; class Other { "
+        "void submit() { Overloaded.send(); } }"
+    )
+    backend = CodeIndexBackend(ProjectInspector(tmp_path))
+    try:
+        for path in ("Page.java", "Other.java"):
+            caller = (await _symbols(backend, path))["submit"]
+            assert (await _navigation(backend, caller, direction="outbound"))["callees"] == []
+    finally:
+        await backend.aclose()
+
+
+async def test_java_cross_file_visibility_requires_accessible_owner_and_member(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("HARMONY_AGENT_CODE_INDEX_MODE", "builtin")
+    (tmp_path / "Sink.java").write_text(
+        "package api; class Sink { protected static void write() {} }"
+    )
+    (tmp_path / "Page.java").write_text(
+        "package app; import api.Sink; class Page { void submit() { Sink.write(); } }"
+    )
+    backend = CodeIndexBackend(ProjectInspector(tmp_path))
+    try:
+        caller = (await _symbols(backend, "Page.java"))["submit"]
+        assert (await _navigation(backend, caller, direction="outbound"))["callees"] == []
+    finally:
+        await backend.aclose()
+
+
+async def test_java_parse_failure_and_budget_exhaustion_are_incomplete(tmp_path, monkeypatch):
+    monkeypatch.setenv("HARMONY_AGENT_CODE_INDEX_MODE", "builtin")
+    (tmp_path / "Sink.java").write_text(
+        "package api; public class Sink { public static void write() {} }"
+    )
+    for path in ("A.java", "B.java", "C.java"):
+        (tmp_path / path).write_text(
+            "package app; import api.Sink; class " + path[:-5] + " { "
+            "void submit() { Sink.write(); } }"
+        )
+    (tmp_path / "Broken.java").write_text(
+        "package app; import api.Sink; class Broken { void submit() { Sink.write( } }"
+    )
+    backend = CodeIndexBackend(ProjectInspector(tmp_path))
+    try:
+        target = (await _symbols(backend, "Sink.java"))["write"]
+        failed = await _navigation(backend, target, direction="inbound")
+        assert failed["scan"]["parse_errors"] == 1
+        assert not any(row["path"] == "Broken.java" for row in failed["locations"])
+        import harmony_repo_mcp.import_callers as callers
+        monkeypatch.setattr(callers, "MAX_FILES", 3)
+        await backend.aclose()
+        backend = CodeIndexBackend(ProjectInspector(tmp_path))
+        target = (await _symbols(backend, "Sink.java"))["write"]
+        limited = await _navigation(backend, target, direction="inbound")
+        assert limited["scan"]["limited"]
+        assert len(limited["locations"]) < 3
+    finally:
+        await backend.aclose()
+
+
+async def test_java_unrelated_files_do_not_exhaust_candidate_budget(tmp_path, monkeypatch):
+    monkeypatch.setenv("HARMONY_AGENT_CODE_INDEX_MODE", "builtin")
+    for number in range(90):
+        (tmp_path / f"Noise{number:02}.java").write_text(
+            f"class Noise{number:02} {{ void helper() {{}} }}"
+        )
+    (tmp_path / "Sink.java").write_text(
+        "package api; public class Sink { public static void write() {} }"
+    )
+    (tmp_path / "Page.java").write_text(
+        "package app; import api.Sink; class Page { void submit() { Sink.write(); } }"
+    )
+    backend = CodeIndexBackend(ProjectInspector(tmp_path))
+    try:
+        target = (await _symbols(backend, "Sink.java"))["write"]
+        nav = await _navigation(backend, target, direction="inbound")
+        assert [(row["path"], row["name"]) for row in nav["locations"]] == [
+            ("Page.java", "submit")
+        ]
+        assert not nav["scan"]["limited"]
+        assert nav["scan"]["parsed_files"] < 10
+    finally:
+        await backend.aclose()
+
+
+async def test_java_interface_static_member_is_implicitly_public(tmp_path, monkeypatch):
+    monkeypatch.setenv("HARMONY_AGENT_CODE_INDEX_MODE", "builtin")
+    (tmp_path / "Sink.java").write_text(
+        "package api; public interface Sink { static void write() {} }"
+    )
+    (tmp_path / "Page.java").write_text(
+        "package app; import static api.Sink.write; class Page { void submit() { write(); } }"
+    )
+    backend = CodeIndexBackend(ProjectInspector(tmp_path))
+    try:
+        target = (await _symbols(backend, "Sink.java"))["write"]
+        nav = await _navigation(backend, target, direction="inbound")
+        assert [(row["path"], row["name"]) for row in nav["locations"]] == [
+            ("Page.java", "submit")
+        ]
+    finally:
+        await backend.aclose()
+
+
+async def test_java_static_import_keeps_unknown_supertype_barrier(tmp_path, monkeypatch):
+    monkeypatch.setenv("HARMONY_AGENT_CODE_INDEX_MODE", "builtin")
+    (tmp_path / "Sink.java").write_text(
+        "package api; public class Sink { public static void write() {} }"
+    )
+    (tmp_path / "Page.java").write_text(
+        "package app; import static api.Sink.write; class Page extends Base { "
+        "void submit() { write(); } }"
+    )
+    backend = CodeIndexBackend(ProjectInspector(tmp_path))
+    try:
+        caller = (await _symbols(backend, "Page.java"))["submit"]
+        assert (await _navigation(backend, caller, direction="outbound"))["callees"] == []
+    finally:
+        await backend.aclose()
+
+
+async def test_java_static_star_does_not_ignore_unresolved_competing_owner(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("HARMONY_AGENT_CODE_INDEX_MODE", "builtin")
+    (tmp_path / "one").mkdir()
+    (tmp_path / "two").mkdir()
+    for directory in ("one", "two"):
+        (tmp_path / directory / "Sink.java").write_text(
+            "package api; public class Sink { public static void write() {} }"
+        )
+    (tmp_path / "Other.java").write_text(
+        "package other; public class Other { public static void write() {} }"
+    )
+    (tmp_path / "Page.java").write_text(
+        "package app; import static api.Sink.*; import static other.Other.*; "
+        "class Page { void submit() { write(); } }"
+    )
+    backend = CodeIndexBackend(ProjectInspector(tmp_path))
+    try:
+        caller = (await _symbols(backend, "Page.java"))["submit"]
+        assert (await _navigation(backend, caller, direction="outbound"))["callees"] == []
+    finally:
+        await backend.aclose()

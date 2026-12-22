@@ -1,0 +1,4791 @@
+{
+  "schema_version": 1,
+  "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+  "text_dir": "experiments/agent_e2e/raw/2026-12-18/text",
+  "index_dir": "experiments/agent_e2e/raw/2026-12-18/index",
+  "rows": [
+    {
+      "task_id": "arkts-portrait-chain",
+      "group": "text",
+      "language": "arkts",
+      "dimension": "cross_file_two_hop",
+      "terminal": "completed",
+      "verdict": "info_lookup",
+      "completed": true,
+      "answer_correct": true,
+      "checks": [
+        {
+          "id": "direction_vertical",
+          "passed": true,
+          "matched_any_of": [
+            "DIRECTION_VERTICAL"
+          ]
+        },
+        {
+          "id": "direction_horizontal",
+          "passed": true,
+          "matched_any_of": [
+            "DIRECTION_HORIZONTAL"
+          ]
+        },
+        {
+          "id": "direction_method",
+          "passed": true,
+          "matched_any_of": [
+            "getDirection"
+          ]
+        },
+        {
+          "id": "configuration_field",
+          "passed": true,
+          "matched_any_of": [
+            ".direction",
+            "direction"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "AppUtil.isPortrait->DeviceUtil.getDirection",
+          "passed": true
+        },
+        {
+          "id": "DeviceUtil.getDirection->DeviceUtil.getConfigurationSync",
+          "passed": true
+        },
+        {
+          "id": "DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync",
+          "passed": true
+        }
+      ],
+      "edges_all_hit": true,
+      "missing_edges": [],
+      "forbidden_hits": [],
+      "evidence_checks": [
+        {
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+          "required_lines": [
+            114,
+            115,
+            116,
+            122,
+            123,
+            124
+          ],
+          "covered_lines": [
+            114,
+            115,
+            116,
+            122,
+            123,
+            124
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            114,
+            115,
+            116,
+            122,
+            123,
+            124
+          ],
+          "read_any_missing_lines": []
+        },
+        {
+          "path": "XesUtilTool/src/main/ets/utils/DeviceUtil.ets",
+          "required_lines": [
+            67,
+            68,
+            78,
+            79,
+            80
+          ],
+          "covered_lines": [
+            67,
+            68,
+            78,
+            79,
+            80
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            67,
+            68,
+            78,
+            79,
+            80
+          ],
+          "read_any_missing_lines": []
+        }
+      ],
+      "evidence_all_cited_and_read": true,
+      "evidence_missing": [],
+      "uncertainty_passed": null,
+      "cited_ids": [
+        "ev-0f974d7a312ee8d2",
+        "ev-113b58b68f5f42a7",
+        "ev-60e7e595869b9e38",
+        "ev-b8de1e3159cc80de"
+      ],
+      "cited_entries": [
+        {
+          "id": "ev-0f974d7a312ee8d2",
+          "source": "mcp:read_project_file",
+          "location": "XesUtilTool/src/main/ets/utils/DeviceUtil.ets:60"
+        },
+        {
+          "id": "ev-113b58b68f5f42a7",
+          "source": "mcp:read_project_file",
+          "location": "XesUtilTool/src/main/ets/utils/DeviceUtil.ets:1"
+        },
+        {
+          "id": "ev-60e7e595869b9e38",
+          "source": "mcp:read_project_file",
+          "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:100"
+        },
+        {
+          "id": "ev-b8de1e3159cc80de",
+          "source": "mcp:read_project_file",
+          "location": "XesUtilTool/src/main/ets/utils/DeviceUtil.ets:40"
+        }
+      ],
+      "budget_exceeded": false,
+      "failure_category": null,
+      "elapsed_ms": 17189,
+      "tokens": {
+        "input_tokens": 64850,
+        "output_tokens": 1869,
+        "billing_tokens": 66719,
+        "context_tokens": 10879,
+        "context_cache_read_tokens": 10368
+      },
+      "tool_calls": 10,
+      "tool_counts": {
+        "search_project_text": 3,
+        "read_project_file": 7
+      },
+      "navigation_calls": 0,
+      "read_project_file_calls": 7,
+      "read_pages": 5,
+      "error": null
+    },
+    {
+      "task_id": "arkts-keyboard-ambiguity",
+      "group": "text",
+      "language": "arkts",
+      "dimension": "ambiguity_uncertainty",
+      "terminal": "completed",
+      "verdict": "info_lookup",
+      "completed": true,
+      "answer_correct": true,
+      "checks": [
+        {
+          "id": "string_check",
+          "passed": true,
+          "matched_any_of": [
+            "typeof mode",
+            "typeof"
+          ]
+        },
+        {
+          "id": "resize",
+          "passed": true,
+          "matched_any_of": [
+            "RESIZE"
+          ]
+        },
+        {
+          "id": "offset",
+          "passed": true,
+          "matched_any_of": [
+            "OFFSET"
+          ]
+        },
+        {
+          "id": "uncertainty",
+          "passed": true,
+          "matched_any_of": [
+            "无法确定",
+            "不能确定",
+            "不能仅凭",
+            "无法仅凭",
+            "不一定",
+            "不能证明",
+            "无法证明",
+            "静态源码不能"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "getKeyboardAvoidMode->getUIContext",
+          "passed": true
+        },
+        {
+          "id": "getUIContext->getKeyboardAvoidMode",
+          "passed": true
+        }
+      ],
+      "edges_all_hit": true,
+      "missing_edges": [],
+      "forbidden_hits": [],
+      "evidence_checks": [
+        {
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+          "required_lines": [
+            90,
+            91,
+            92,
+            93,
+            94,
+            96,
+            99
+          ],
+          "covered_lines": [
+            90,
+            91,
+            92,
+            93,
+            94,
+            96,
+            99
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            90,
+            91,
+            92,
+            93,
+            94,
+            96,
+            99
+          ],
+          "read_any_missing_lines": []
+        }
+      ],
+      "evidence_all_cited_and_read": true,
+      "evidence_missing": [],
+      "uncertainty_passed": true,
+      "cited_ids": [
+        "ev-02a1d052e41b82da",
+        "ev-811f1b6517ac16cc",
+        "ev-884f6954ef0b42e9",
+        "ev-c62d213f671d7732"
+      ],
+      "cited_entries": [
+        {
+          "id": "ev-02a1d052e41b82da",
+          "source": "mcp:search_project_text",
+          "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:107"
+        },
+        {
+          "id": "ev-811f1b6517ac16cc",
+          "source": "mcp:read_project_file",
+          "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:1"
+        },
+        {
+          "id": "ev-884f6954ef0b42e9",
+          "source": "mcp:search_project_text",
+          "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:4"
+        },
+        {
+          "id": "ev-c62d213f671d7732",
+          "source": "mcp:search_project_text",
+          "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:106"
+        }
+      ],
+      "budget_exceeded": false,
+      "failure_category": null,
+      "elapsed_ms": 14100,
+      "tokens": {
+        "input_tokens": 33853,
+        "output_tokens": 1576,
+        "billing_tokens": 35429,
+        "context_tokens": 10366,
+        "context_cache_read_tokens": 9856
+      },
+      "tool_calls": 5,
+      "tool_counts": {
+        "search_project_text": 4,
+        "read_project_file": 1
+      },
+      "navigation_calls": 0,
+      "read_project_file_calls": 1,
+      "read_pages": 1,
+      "error": null
+    },
+    {
+      "task_id": "kotlin-photo-filechain",
+      "group": "text",
+      "language": "kotlin",
+      "dimension": "cross_file_two_hop",
+      "terminal": "completed",
+      "verdict": "info_lookup",
+      "completed": true,
+      "answer_correct": true,
+      "checks": [
+        {
+          "id": "external_media_dirs",
+          "passed": true,
+          "matched_any_of": [
+            "externalMediaDirs"
+          ]
+        },
+        {
+          "id": "files_dir_fallback",
+          "passed": true,
+          "matched_any_of": [
+            "filesDir"
+          ]
+        },
+        {
+          "id": "jpg_extension",
+          "passed": true,
+          "matched_any_of": [
+            ".jpg",
+            "PHOTO_EXTENSION"
+          ]
+        },
+        {
+          "id": "write_stream",
+          "passed": true,
+          "matched_any_of": [
+            "FileOutputStream",
+            "it.write"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "TakePictureActivity.initView->FileManager.getPictureDirectory",
+          "passed": true
+        },
+        {
+          "id": "TakePictureActivity.getFileResult->FileManager.createFile",
+          "passed": true
+        }
+      ],
+      "edges_all_hit": true,
+      "missing_edges": [],
+      "forbidden_hits": [],
+      "evidence_checks": [
+        {
+          "path": "login/src/main/java/com/xes/cloudlearning/login/photo/activity/TakePictureActivity.kt",
+          "required_lines": [
+            132,
+            257,
+            258,
+            259,
+            261,
+            262
+          ],
+          "covered_lines": [
+            132,
+            257,
+            258,
+            259,
+            261,
+            262
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            132,
+            257,
+            258,
+            259,
+            261,
+            262
+          ],
+          "read_any_missing_lines": []
+        },
+        {
+          "path": "login/src/main/java/com/xes/cloudlearning/login/photo/manager/FileManager.kt",
+          "required_lines": [
+            26,
+            48,
+            50,
+            51,
+            53,
+            54,
+            56,
+            66,
+            67,
+            68
+          ],
+          "covered_lines": [
+            26,
+            48,
+            50,
+            51,
+            53,
+            54,
+            56,
+            66,
+            67,
+            68
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            26,
+            48,
+            50,
+            51,
+            53,
+            54,
+            56,
+            66,
+            67,
+            68
+          ],
+          "read_any_missing_lines": []
+        }
+      ],
+      "evidence_all_cited_and_read": true,
+      "evidence_missing": [],
+      "uncertainty_passed": null,
+      "cited_ids": [
+        "ev-0abf8525fa518174",
+        "ev-0fcc4609b9670b49",
+        "ev-545c365824cc45a2",
+        "ev-596ba618b02da8ab",
+        "ev-750d633dffcab30e",
+        "ev-9329bcd12ee205f7",
+        "ev-951f6af3287a591b",
+        "ev-9789bd3ee4887cca",
+        "ev-a641b476ca5e7fae",
+        "ev-b98d84769e815367",
+        "ev-c999363352ead3c7"
+      ],
+      "cited_entries": [
+        {
+          "id": "ev-0abf8525fa518174",
+          "source": "mcp:search_project_text",
+          "location": "login/src/main/java/com/xes/cloudlearning/login/photo/activity/TakePictureActivity.kt:448"
+        },
+        {
+          "id": "ev-0fcc4609b9670b49",
+          "source": "mcp:read_project_file",
+          "location": "login/src/main/java/com/xes/cloudlearning/login/photo/manager/FileManager.kt:1"
+        },
+        {
+          "id": "ev-545c365824cc45a2",
+          "source": "mcp:search_project_text",
+          "location": "login/src/main/java/com/xes/cloudlearning/login/photo/activity/TakePictureActivity.kt:306"
+        },
+        {
+          "id": "ev-596ba618b02da8ab",
+          "source": "mcp:search_project_text",
+          "location": "login/src/main/java/com/xes/cloudlearning/login/photo/activity/TakePictureActivity.kt:74"
+        },
+        {
+          "id": "ev-750d633dffcab30e",
+          "source": "mcp:search_project_text",
+          "location": "login/src/main/java/com/xes/cloudlearning/login/photo/activity/TakePictureActivity.kt:261"
+        },
+        {
+          "id": "ev-9329bcd12ee205f7",
+          "source": "mcp:search_project_text",
+          "location": "login/src/main/java/com/xes/cloudlearning/login/photo/activity/TakePictureActivity.kt:449"
+        },
+        {
+          "id": "ev-951f6af3287a591b",
+          "source": "mcp:search_project_text",
+          "location": "login/src/main/java/com/xes/cloudlearning/login/photo/activity/TakePictureActivity.kt:141"
+        },
+        {
+          "id": "ev-9789bd3ee4887cca",
+          "source": "mcp:search_project_text",
+          "location": "login/src/main/java/com/xes/cloudlearning/login/photo/activity/TakePictureActivity.kt:257"
+        },
+        {
+          "id": "ev-a641b476ca5e7fae",
+          "source": "mcp:read_project_file",
+          "location": "login/src/main/java/com/xes/cloudlearning/login/photo/activity/TakePictureActivity.kt:245"
+        },
+        {
+          "id": "ev-b98d84769e815367",
+          "source": "mcp:search_project_text",
+          "location": "login/src/main/java/com/xes/cloudlearning/login/photo/activity/TakePictureActivity.kt:132"
+        },
+        {
+          "id": "ev-c999363352ead3c7",
+          "source": "mcp:read_project_file",
+          "location": "login/src/main/java/com/xes/cloudlearning/login/photo/activity/TakePictureActivity.kt:60"
+        }
+      ],
+      "budget_exceeded": false,
+      "failure_category": null,
+      "elapsed_ms": 24030,
+      "tokens": {
+        "input_tokens": 78712,
+        "output_tokens": 3185,
+        "billing_tokens": 81897,
+        "context_tokens": 8034,
+        "context_cache_read_tokens": 5888
+      },
+      "tool_calls": 8,
+      "tool_counts": {
+        "search_project_text": 4,
+        "read_project_file": 4
+      },
+      "navigation_calls": 0,
+      "read_project_file_calls": 4,
+      "read_pages": 4,
+      "error": null
+    },
+    {
+      "task_id": "kotlin-permission-callers",
+      "group": "text",
+      "language": "kotlin",
+      "dimension": "multi_caller_ambiguity",
+      "terminal": "completed",
+      "verdict": "located",
+      "completed": true,
+      "answer_correct": false,
+      "checks": [
+        {
+          "id": "camera_permission",
+          "passed": true,
+          "matched_any_of": [
+            "CAMERA",
+            "permission.CAMERA"
+          ]
+        },
+        {
+          "id": "permission_granted_const",
+          "passed": true,
+          "matched_any_of": [
+            "PERMISSION_GRANTED"
+          ]
+        },
+        {
+          "id": "both_callers",
+          "passed": true,
+          "matched_any_of": [
+            "PadScanHelper"
+          ]
+        },
+        {
+          "id": "both_callers2",
+          "passed": true,
+          "matched_any_of": [
+            "ChangeServiceActivity"
+          ]
+        },
+        {
+          "id": "scan_not_direct",
+          "passed": false,
+          "matched_any_of": [
+            "不直接",
+            "并未直接",
+            "不是直接"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "PadScanHelper->RequestPermissionUtils.isPermissionGranted",
+          "passed": true
+        },
+        {
+          "id": "PadScanHelper->RequestPermissionUtils.requestScanCamera",
+          "passed": true
+        },
+        {
+          "id": "ChangeServiceActivity->RequestPermissionUtils.requestScanCamera",
+          "passed": true
+        },
+        {
+          "id": "RequestPermissionUtils.requestScanCamera->XesPermission.requestPermission",
+          "passed": true
+        }
+      ],
+      "edges_all_hit": true,
+      "missing_edges": [],
+      "forbidden_hits": [],
+      "evidence_checks": [
+        {
+          "path": "login/src/main/java/com/xes/cloudlearning/login/utils/RequestPermissionUtils.kt",
+          "required_lines": [
+            19,
+            20,
+            21,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "covered_lines": [
+            19,
+            20,
+            21,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            19,
+            20,
+            21,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "read_any_missing_lines": []
+        },
+        {
+          "path": "padhome/src/main/java/com/xes/app/hd/padhome/minecenter/PadScanHelper.kt",
+          "required_lines": [
+            27,
+            28,
+            30,
+            33
+          ],
+          "covered_lines": [
+            27,
+            28,
+            30,
+            33
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            27,
+            28,
+            30,
+            33
+          ],
+          "read_any_missing_lines": []
+        },
+        {
+          "path": "login/src/main/java/com/xes/cloudlearning/login/activity/ChangeServiceActivity.kt",
+          "required_lines": [
+            241,
+            242,
+            244,
+            247
+          ],
+          "covered_lines": [
+            241,
+            242,
+            244,
+            247
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            241,
+            242,
+            244,
+            247
+          ],
+          "read_any_missing_lines": []
+        }
+      ],
+      "evidence_all_cited_and_read": true,
+      "evidence_missing": [],
+      "uncertainty_passed": null,
+      "cited_ids": [
+        "ev-044a2b50cb88ec44",
+        "ev-80f7f4a82f714afb",
+        "ev-8f61f3c2f18b9c66",
+        "ev-ee24f5c20145c00b"
+      ],
+      "cited_entries": [
+        {
+          "id": "ev-044a2b50cb88ec44",
+          "source": "mcp:read_project_file",
+          "location": "padhome/src/main/java/com/xes/app/hd/padhome/minecenter/PadScanHelper.kt:1"
+        },
+        {
+          "id": "ev-80f7f4a82f714afb",
+          "source": "mcp:read_project_file",
+          "location": "login/src/main/java/com/xes/cloudlearning/login/activity/ChangeServiceActivity.kt:210"
+        },
+        {
+          "id": "ev-8f61f3c2f18b9c66",
+          "source": "mcp:read_project_file",
+          "location": "login/src/main/java/com/xes/cloudlearning/login/utils/RequestPermissionUtils.kt:1"
+        },
+        {
+          "id": "ev-ee24f5c20145c00b",
+          "source": "mcp:read_project_file",
+          "location": "login/src/main/java/com/xes/cloudlearning/login/activity/ChangeServiceActivity.kt:25"
+        }
+      ],
+      "budget_exceeded": false,
+      "failure_category": null,
+      "elapsed_ms": 18981,
+      "tokens": {
+        "input_tokens": 55299,
+        "output_tokens": 2315,
+        "billing_tokens": 57614,
+        "context_tokens": 11641,
+        "context_cache_read_tokens": 11136
+      },
+      "tool_calls": 8,
+      "tool_counts": {
+        "search_project_text": 4,
+        "read_project_file": 4
+      },
+      "navigation_calls": 0,
+      "read_project_file_calls": 4,
+      "read_pages": 4,
+      "error": null
+    },
+    {
+      "task_id": "java-localcache-write",
+      "group": "text",
+      "language": "java",
+      "dimension": "cross_file_two_hop",
+      "terminal": "completed",
+      "verdict": "info_lookup",
+      "completed": true,
+      "answer_correct": true,
+      "checks": [
+        {
+          "id": "merge_old",
+          "passed": true,
+          "matched_any_of": [
+            "putAll",
+            "旧缓存",
+            "cacheMap"
+          ]
+        },
+        {
+          "id": "gson",
+          "passed": true,
+          "matched_any_of": [
+            "GsonUtil.gson().toJson",
+            "toJson"
+          ]
+        },
+        {
+          "id": "buffered_writer",
+          "passed": true,
+          "matched_any_of": [
+            "BufferedWriter",
+            "FileWriter"
+          ]
+        },
+        {
+          "id": "cache_key",
+          "passed": true,
+          "matched_any_of": [
+            "CacheKey",
+            "json"
+          ]
+        },
+        {
+          "id": "path_formula",
+          "passed": true,
+          "matched_any_of": [
+            "getCacheDir",
+            "getCacheDir()"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "LocalCache.put->AppCacheUtil.put",
+          "passed": true
+        },
+        {
+          "id": "AppCacheUtil.put->XesCommonUtil.getInstance",
+          "passed": true
+        },
+        {
+          "id": "XesCommonUtil->getApplicationInstance",
+          "passed": true
+        },
+        {
+          "id": "AppCacheUtil.put->getCacheDir",
+          "passed": true
+        }
+      ],
+      "edges_all_hit": true,
+      "missing_edges": [],
+      "forbidden_hits": [],
+      "evidence_checks": [
+        {
+          "path": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java",
+          "required_lines": [
+            47,
+            49,
+            50,
+            52,
+            54,
+            55,
+            57
+          ],
+          "covered_lines": [
+            47,
+            49,
+            50,
+            52,
+            54,
+            55,
+            57
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            47,
+            49,
+            50,
+            52,
+            54,
+            55,
+            57
+          ],
+          "read_any_missing_lines": []
+        },
+        {
+          "path": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java",
+          "required_lines": [
+            76,
+            77,
+            80,
+            83,
+            84
+          ],
+          "covered_lines": [
+            76,
+            77,
+            80,
+            83,
+            84
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            76,
+            77,
+            80,
+            83,
+            84
+          ],
+          "read_any_missing_lines": []
+        },
+        {
+          "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java",
+          "required_lines": [
+            8,
+            13,
+            14,
+            17,
+            21,
+            22
+          ],
+          "covered_lines": [
+            8,
+            13,
+            14,
+            17,
+            21,
+            22
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            8,
+            13,
+            14,
+            17,
+            21,
+            22
+          ],
+          "read_any_missing_lines": []
+        }
+      ],
+      "evidence_all_cited_and_read": true,
+      "evidence_missing": [],
+      "uncertainty_passed": null,
+      "cited_ids": [
+        "ev-4ef79e44f3c7b309",
+        "ev-595649a6f40c10d8",
+        "ev-dd58ed783d5629fa",
+        "ev-ea0f0fd84e02df9d"
+      ],
+      "cited_entries": [
+        {
+          "id": "ev-4ef79e44f3c7b309",
+          "source": "mcp:read_project_file",
+          "location": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java:1"
+        },
+        {
+          "id": "ev-595649a6f40c10d8",
+          "source": "mcp:read_project_file",
+          "location": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:1"
+        },
+        {
+          "id": "ev-dd58ed783d5629fa",
+          "source": "mcp:read_project_file",
+          "location": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:124"
+        },
+        {
+          "id": "ev-ea0f0fd84e02df9d",
+          "source": "mcp:read_project_file",
+          "location": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java:1"
+        }
+      ],
+      "budget_exceeded": false,
+      "failure_category": null,
+      "elapsed_ms": 23943,
+      "tokens": {
+        "input_tokens": 87600,
+        "output_tokens": 3029,
+        "billing_tokens": 90629,
+        "context_tokens": 15092,
+        "context_cache_read_tokens": 14080
+      },
+      "tool_calls": 12,
+      "tool_counts": {
+        "search_project_text": 5,
+        "read_project_file": 5,
+        "list_project_files": 2
+      },
+      "navigation_calls": 0,
+      "read_project_file_calls": 5,
+      "read_pages": 5,
+      "error": null
+    },
+    {
+      "task_id": "java-sign-static-import",
+      "group": "text",
+      "language": "java",
+      "dimension": "static_import_crossfile",
+      "terminal": "completed",
+      "verdict": "info_lookup",
+      "completed": true,
+      "answer_correct": true,
+      "checks": [
+        {
+          "id": "static_import",
+          "passed": true,
+          "matched_any_of": [
+            "import static",
+            "静态导入"
+          ]
+        },
+        {
+          "id": "fields_collect",
+          "passed": true,
+          "matched_any_of": [
+            "getDeclaredFields",
+            "getSuperclass"
+          ]
+        },
+        {
+          "id": "exception_null",
+          "passed": true,
+          "matched_any_of": [
+            "null",
+            "异常",
+            "catch"
+          ]
+        },
+        {
+          "id": "sign_key",
+          "passed": true,
+          "matched_any_of": [
+            "COMMON_REQUEST_SIGN"
+          ]
+        },
+        {
+          "id": "md5",
+          "passed": true,
+          "matched_any_of": [
+            "MD5Utils",
+            "encodeMD5",
+            "MD5"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "CommonRequestParam.getSign->RequestParamUtils.generateSignIno",
+          "passed": true
+        },
+        {
+          "id": "getSign->reflection_getter",
+          "passed": true
+        },
+        {
+          "id": "generateSignIno->MD5Utils.encodeMD5",
+          "passed": true
+        }
+      ],
+      "edges_all_hit": true,
+      "missing_edges": [],
+      "forbidden_hits": [],
+      "evidence_checks": [
+        {
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java",
+          "required_lines": [
+            13,
+            66,
+            67,
+            68,
+            69,
+            73,
+            74,
+            77,
+            78
+          ],
+          "covered_lines": [
+            13,
+            66,
+            67,
+            68,
+            69,
+            73,
+            74,
+            77,
+            78
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            13,
+            66,
+            67,
+            68,
+            69,
+            73,
+            74,
+            77,
+            78
+          ],
+          "read_any_missing_lines": []
+        },
+        {
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java",
+          "required_lines": [
+            52,
+            59,
+            61,
+            64
+          ],
+          "covered_lines": [
+            52,
+            59,
+            61,
+            64
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            52,
+            59,
+            61,
+            64
+          ],
+          "read_any_missing_lines": []
+        }
+      ],
+      "evidence_all_cited_and_read": true,
+      "evidence_missing": [],
+      "uncertainty_passed": null,
+      "cited_ids": [
+        "ev-1813ac393b8c5418",
+        "ev-1e0c969031321858",
+        "ev-23bd0198ccfceac9",
+        "ev-3ad031d87369aec2",
+        "ev-7cd9835cf95e867b",
+        "ev-c75f14fa982c5f0c",
+        "ev-d7fc8ab1cee81fa9",
+        "ev-e20a944ea00ecfb7"
+      ],
+      "cited_entries": [
+        {
+          "id": "ev-1813ac393b8c5418",
+          "source": "mcp:search_project_text",
+          "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:13"
+        },
+        {
+          "id": "ev-1e0c969031321858",
+          "source": "mcp:read_project_file",
+          "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:1"
+        },
+        {
+          "id": "ev-23bd0198ccfceac9",
+          "source": "mcp:search_project_text",
+          "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:77"
+        },
+        {
+          "id": "ev-3ad031d87369aec2",
+          "source": "mcp:search_project_text",
+          "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java:64"
+        },
+        {
+          "id": "ev-7cd9835cf95e867b",
+          "source": "mcp:search_project_text",
+          "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java:52"
+        },
+        {
+          "id": "ev-c75f14fa982c5f0c",
+          "source": "mcp:read_project_file",
+          "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java:1"
+        },
+        {
+          "id": "ev-d7fc8ab1cee81fa9",
+          "source": "mcp:search_project_text",
+          "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:73"
+        },
+        {
+          "id": "ev-e20a944ea00ecfb7",
+          "source": "mcp:search_project_text",
+          "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:78"
+        }
+      ],
+      "budget_exceeded": false,
+      "failure_category": null,
+      "elapsed_ms": 17403,
+      "tokens": {
+        "input_tokens": 57400,
+        "output_tokens": 2153,
+        "billing_tokens": 59553,
+        "context_tokens": 11785,
+        "context_cache_read_tokens": 11008
+      },
+      "tool_calls": 8,
+      "tool_counts": {
+        "search_project_text": 5,
+        "read_project_file": 2,
+        "list_project_files": 1
+      },
+      "navigation_calls": 0,
+      "read_project_file_calls": 2,
+      "read_pages": 2,
+      "error": null
+    },
+    {
+      "task_id": "swift-setmode-callers",
+      "group": "text",
+      "language": "swift",
+      "dimension": "callers_and_dispatch_ambiguity",
+      "terminal": "completed",
+      "verdict": "located",
+      "completed": true,
+      "answer_correct": true,
+      "checks": [
+        {
+          "id": "all_call_lines",
+          "passed": true,
+          "matched_any_of": [
+            "533",
+            "537"
+          ]
+        },
+        {
+          "id": "line_543",
+          "passed": true,
+          "matched_any_of": [
+            "543"
+          ]
+        },
+        {
+          "id": "line_550",
+          "passed": true,
+          "matched_any_of": [
+            "550"
+          ]
+        },
+        {
+          "id": "line_560",
+          "passed": true,
+          "matched_any_of": [
+            "560"
+          ]
+        },
+        {
+          "id": "line_567",
+          "passed": true,
+          "matched_any_of": [
+            "567"
+          ]
+        },
+        {
+          "id": "line_570",
+          "passed": true,
+          "matched_any_of": [
+            "570"
+          ]
+        },
+        {
+          "id": "line_574",
+          "passed": true,
+          "matched_any_of": [
+            "574"
+          ]
+        },
+        {
+          "id": "line_578",
+          "passed": true,
+          "matched_any_of": [
+            "578"
+          ]
+        },
+        {
+          "id": "line_583",
+          "passed": true,
+          "matched_any_of": [
+            "583"
+          ]
+        },
+        {
+          "id": "line_586",
+          "passed": true,
+          "matched_any_of": [
+            "586"
+          ]
+        },
+        {
+          "id": "line_589",
+          "passed": true,
+          "matched_any_of": [
+            "589"
+          ]
+        },
+        {
+          "id": "default_mode",
+          "passed": true,
+          "matched_any_of": [
+            "typeOfCellDefault"
+          ]
+        },
+        {
+          "id": "virtual_boundary",
+          "passed": true,
+          "matched_any_of": [
+            "虚派发",
+            "虚方法",
+            "非 final",
+            "子类",
+            "静态候选",
+            "不能确定运行时",
+            "可能被覆写",
+            "可能覆写"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "cellForRowAt->cell.setMode",
+          "passed": true
+        },
+        {
+          "id": "setMode->arrow_image_visibility",
+          "passed": true
+        },
+        {
+          "id": "setMode->content_label_visibility",
+          "passed": true
+        },
+        {
+          "id": "setMode->setting_switch_visibility",
+          "passed": true
+        }
+      ],
+      "edges_all_hit": true,
+      "missing_edges": [],
+      "forbidden_hits": [],
+      "evidence_checks": [
+        {
+          "path": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift",
+          "required_lines": [
+            529,
+            530,
+            533,
+            537,
+            543,
+            550,
+            560,
+            567,
+            570,
+            574,
+            578,
+            583,
+            586,
+            589
+          ],
+          "covered_lines": [
+            529,
+            530,
+            533,
+            537,
+            543,
+            550,
+            560,
+            567,
+            570,
+            574,
+            578,
+            583,
+            586,
+            589
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            529,
+            530,
+            533,
+            537,
+            543,
+            550,
+            560,
+            567,
+            570,
+            574,
+            578,
+            583,
+            586,
+            589
+          ],
+          "read_any_missing_lines": []
+        },
+        {
+          "path": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingTableViewCell.swift",
+          "required_lines": [
+            11,
+            62,
+            68,
+            72,
+            76,
+            80
+          ],
+          "covered_lines": [
+            11,
+            62,
+            68,
+            72,
+            76,
+            80
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            11,
+            62,
+            68,
+            72,
+            76,
+            80
+          ],
+          "read_any_missing_lines": []
+        }
+      ],
+      "evidence_all_cited_and_read": true,
+      "evidence_missing": [],
+      "uncertainty_passed": true,
+      "cited_ids": [
+        "ev-0d595b468b41faee",
+        "ev-0f027244edfa29e1",
+        "ev-3adf1d710f9bc6f4",
+        "ev-6ced1ed0f3cbad03",
+        "ev-8b2728de1a2cb2c1",
+        "ev-9333429e08916c9e",
+        "ev-b25f52285a8ae18f"
+      ],
+      "cited_entries": [
+        {
+          "id": "ev-0d595b468b41faee",
+          "source": "mcp:read_project_file",
+          "location": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift:500"
+        },
+        {
+          "id": "ev-0f027244edfa29e1",
+          "source": "mcp:search_project_text",
+          "location": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingTableViewCell.swift:62"
+        },
+        {
+          "id": "ev-3adf1d710f9bc6f4",
+          "source": "mcp:read_project_file",
+          "location": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingTableViewCell.swift:1"
+        },
+        {
+          "id": "ev-6ced1ed0f3cbad03",
+          "source": "mcp:search_project_text",
+          "location": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift:530"
+        },
+        {
+          "id": "ev-8b2728de1a2cb2c1",
+          "source": "mcp:search_project_text",
+          "location": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingTableViewCell.swift:2"
+        },
+        {
+          "id": "ev-9333429e08916c9e",
+          "source": "mcp:read_project_file",
+          "location": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift:595"
+        },
+        {
+          "id": "ev-b25f52285a8ae18f",
+          "source": "mcp:search_project_text",
+          "location": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift:499"
+        }
+      ],
+      "budget_exceeded": false,
+      "failure_category": null,
+      "elapsed_ms": 18534,
+      "tokens": {
+        "input_tokens": 55807,
+        "output_tokens": 2164,
+        "billing_tokens": 57971,
+        "context_tokens": 15838,
+        "context_cache_read_tokens": 13184
+      },
+      "tool_calls": 8,
+      "tool_counts": {
+        "search_project_text": 3,
+        "list_project_files": 1,
+        "read_project_file": 4
+      },
+      "navigation_calls": 0,
+      "read_project_file_calls": 4,
+      "read_pages": 3,
+      "error": null
+    },
+    {
+      "task_id": "swift-preparedata-callers",
+      "group": "text",
+      "language": "swift",
+      "dimension": "unresolved_and_source_readback",
+      "terminal": "completed",
+      "verdict": "info_lookup",
+      "completed": true,
+      "answer_correct": true,
+      "checks": [
+        {
+          "id": "line_74",
+          "passed": true,
+          "matched_any_of": [
+            "74"
+          ]
+        },
+        {
+          "id": "line_120",
+          "passed": true,
+          "matched_any_of": [
+            "120"
+          ]
+        },
+        {
+          "id": "line_124",
+          "passed": true,
+          "matched_any_of": [
+            "124"
+          ]
+        },
+        {
+          "id": "bare_call",
+          "passed": true,
+          "matched_any_of": [
+            "裸调用",
+            "不带 self",
+            "未带 self",
+            "prepareData()"
+          ]
+        },
+        {
+          "id": "success_context",
+          "passed": true,
+          "matched_any_of": [
+            "成功回调",
+            "successBlock",
+            "成功",
+            "resultData"
+          ]
+        },
+        {
+          "id": "fail_context",
+          "passed": true,
+          "matched_any_of": [
+            "失败回调",
+            "fail",
+            "失败"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "viewDidLoad->prepareData(bare)",
+          "passed": true
+        },
+        {
+          "id": "networkRequest.success->prepareData",
+          "passed": true
+        },
+        {
+          "id": "networkRequest.fail->prepareData",
+          "passed": true
+        },
+        {
+          "id": "prepareData declaration",
+          "passed": true
+        }
+      ],
+      "edges_all_hit": true,
+      "missing_edges": [],
+      "forbidden_hits": [],
+      "evidence_checks": [
+        {
+          "path": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift",
+          "required_lines": [
+            68,
+            74,
+            110,
+            120,
+            124,
+            134
+          ],
+          "covered_lines": [
+            68,
+            74,
+            110,
+            120,
+            124,
+            134
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            68,
+            74,
+            110,
+            120,
+            124,
+            134
+          ],
+          "read_any_missing_lines": []
+        }
+      ],
+      "evidence_all_cited_and_read": true,
+      "evidence_missing": [],
+      "uncertainty_passed": null,
+      "cited_ids": [
+        "ev-20c8dd9e06ba69e5",
+        "ev-23783bf4d1a632eb",
+        "ev-661ca4ef0fe38a5e",
+        "ev-72f53db665d781a5",
+        "ev-a13b394cbe805c8c",
+        "ev-ad95afc97f4bd47a",
+        "ev-e5f0bf110122081d",
+        "ev-ffa9853599823380"
+      ],
+      "cited_entries": [
+        {
+          "id": "ev-20c8dd9e06ba69e5",
+          "source": "mcp:read_project_file",
+          "location": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift:40"
+        },
+        {
+          "id": "ev-23783bf4d1a632eb",
+          "source": "mcp:read_project_file",
+          "location": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift:161"
+        },
+        {
+          "id": "ev-661ca4ef0fe38a5e",
+          "source": "mcp:read_project_file",
+          "location": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift:299"
+        },
+        {
+          "id": "ev-72f53db665d781a5",
+          "source": "mcp:read_project_file",
+          "location": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift:405"
+        },
+        {
+          "id": "ev-a13b394cbe805c8c",
+          "source": "mcp:search_project_text",
+          "location": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift:2"
+        },
+        {
+          "id": "ev-ad95afc97f4bd47a",
+          "source": "mcp:read_project_file",
+          "location": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift:521"
+        },
+        {
+          "id": "ev-e5f0bf110122081d",
+          "source": "mcp:read_project_file",
+          "location": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift:460"
+        },
+        {
+          "id": "ev-ffa9853599823380",
+          "source": "mcp:read_project_file",
+          "location": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift:578"
+        }
+      ],
+      "budget_exceeded": false,
+      "failure_category": null,
+      "elapsed_ms": 36916,
+      "tokens": {
+        "input_tokens": 299320,
+        "output_tokens": 3787,
+        "billing_tokens": 303107,
+        "context_tokens": 25570,
+        "context_cache_read_tokens": 25216
+      },
+      "tool_calls": 22,
+      "tool_counts": {
+        "search_project_text": 6,
+        "read_project_file": 14,
+        "list_project_files": 2
+      },
+      "navigation_calls": 0,
+      "read_project_file_calls": 14,
+      "read_pages": 10,
+      "error": null
+    },
+    {
+      "task_id": "objc-orientation-callers",
+      "group": "text",
+      "language": "objc",
+      "dimension": "multi_caller_crossfile",
+      "terminal": "completed",
+      "verdict": "info_lookup",
+      "completed": true,
+      "answer_correct": true,
+      "checks": [
+        {
+          "id": "line_165",
+          "passed": true,
+          "matched_any_of": [
+            "165"
+          ]
+        },
+        {
+          "id": "line_248",
+          "passed": true,
+          "matched_any_of": [
+            "248"
+          ]
+        },
+        {
+          "id": "line_243",
+          "passed": true,
+          "matched_any_of": [
+            "243"
+          ]
+        },
+        {
+          "id": "portrait",
+          "passed": true,
+          "matched_any_of": [
+            "AVCaptureVideoOrientationPortrait",
+            "Portrait"
+          ]
+        },
+        {
+          "id": "landscape_left",
+          "passed": true,
+          "matched_any_of": [
+            "LandscapeLeft"
+          ]
+        },
+        {
+          "id": "landscape_right",
+          "passed": true,
+          "matched_any_of": [
+            "LandscapeRight"
+          ]
+        },
+        {
+          "id": "upside_down",
+          "passed": true,
+          "matched_any_of": [
+            "PortraitUpsideDown",
+            "UpsideDown"
+          ]
+        },
+        {
+          "id": "default_landscape_left",
+          "passed": true,
+          "matched_any_of": [
+            "default",
+            "默认"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "XCLScanEngine->XCLScanPermissions",
+          "passed": true
+        },
+        {
+          "id": "XesAppAICameraManager->XCLScanPermissions",
+          "passed": true
+        },
+        {
+          "id": "XesAppWrongBookCameraManager->XCLScanPermissions",
+          "passed": true
+        }
+      ],
+      "edges_all_hit": true,
+      "missing_edges": [],
+      "forbidden_hits": [],
+      "evidence_checks": [
+        {
+          "path": "XesAppBusinessService/Classes/Scan/XCLScanPermissions.m",
+          "required_lines": [
+            12,
+            14,
+            15,
+            17,
+            18,
+            21,
+            22,
+            25,
+            26,
+            30,
+            31,
+            37
+          ],
+          "covered_lines": [
+            12,
+            14,
+            15,
+            17,
+            18,
+            21,
+            22,
+            25,
+            26,
+            30,
+            31,
+            37
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            12,
+            14,
+            15,
+            17,
+            18,
+            21,
+            22,
+            25,
+            26,
+            30,
+            31,
+            37
+          ],
+          "read_any_missing_lines": []
+        },
+        {
+          "path": "XesAppBusinessService/Classes/Scan/XCLScanEngine.m",
+          "required_lines": [
+            165
+          ],
+          "covered_lines": [],
+          "missing_lines": [
+            165
+          ],
+          "passed": false,
+          "read_any_covered_lines": [
+            165
+          ],
+          "read_any_missing_lines": []
+        },
+        {
+          "path": "XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m",
+          "required_lines": [
+            248
+          ],
+          "covered_lines": [
+            248
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            248
+          ],
+          "read_any_missing_lines": []
+        },
+        {
+          "path": "XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m",
+          "required_lines": [
+            243
+          ],
+          "covered_lines": [
+            243
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            243
+          ],
+          "read_any_missing_lines": []
+        }
+      ],
+      "evidence_all_cited_and_read": false,
+      "evidence_missing": [
+        {
+          "path": "XesAppBusinessService/Classes/Scan/XCLScanEngine.m",
+          "missing_lines": [
+            165
+          ]
+        }
+      ],
+      "uncertainty_passed": null,
+      "cited_ids": [
+        "ev-053dbb8841eee79b",
+        "ev-0e600ae940d20a2a",
+        "ev-1d0660c1bbf88864",
+        "ev-2c1b47c99130bc73",
+        "ev-5567e958e595f426",
+        "ev-5bff417355f31ae8",
+        "ev-919265c269bb033d",
+        "ev-a2ac9bc644968122",
+        "ev-cba2838b6cc9f3e5",
+        "ev-f915807237ef283f"
+      ],
+      "cited_entries": [
+        {
+          "id": "ev-053dbb8841eee79b",
+          "source": "mcp:search_project_text",
+          "location": "XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m:11"
+        },
+        {
+          "id": "ev-0e600ae940d20a2a",
+          "source": "mcp:search_project_text",
+          "location": "XesAppBusinessService/Classes/Scan/XCLScanEngine.m:165"
+        },
+        {
+          "id": "ev-1d0660c1bbf88864",
+          "source": "mcp:read_project_file",
+          "location": "XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m:205"
+        },
+        {
+          "id": "ev-2c1b47c99130bc73",
+          "source": "mcp:search_project_text",
+          "location": "XesAppBusinessService/Classes/Scan/XCLScanEngine.m:165"
+        },
+        {
+          "id": "ev-5567e958e595f426",
+          "source": "mcp:read_project_file",
+          "location": "XesAppBusinessService/Classes/Scan/XCLScanPermissions.m:1"
+        },
+        {
+          "id": "ev-5bff417355f31ae8",
+          "source": "mcp:read_project_file",
+          "location": "XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m:200"
+        },
+        {
+          "id": "ev-919265c269bb033d",
+          "source": "mcp:search_project_text",
+          "location": "XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m:11"
+        },
+        {
+          "id": "ev-a2ac9bc644968122",
+          "source": "mcp:read_project_file",
+          "location": "XesAppBusinessService/Classes/Scan/XCLScanEngine.m:30"
+        },
+        {
+          "id": "ev-cba2838b6cc9f3e5",
+          "source": "mcp:search_project_text",
+          "location": "XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m:243"
+        },
+        {
+          "id": "ev-f915807237ef283f",
+          "source": "mcp:search_project_text",
+          "location": "XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m:248"
+        }
+      ],
+      "budget_exceeded": false,
+      "failure_category": null,
+      "elapsed_ms": 16197,
+      "tokens": {
+        "input_tokens": 54377,
+        "output_tokens": 1717,
+        "billing_tokens": 56094,
+        "context_tokens": 14842,
+        "context_cache_read_tokens": 13440
+      },
+      "tool_calls": 8,
+      "tool_counts": {
+        "search_project_text": 2,
+        "read_project_file": 6
+      },
+      "navigation_calls": 0,
+      "read_project_file_calls": 6,
+      "read_pages": 5,
+      "error": null
+    },
+    {
+      "task_id": "objcxx-crash-paths",
+      "group": "text",
+      "language": "objc",
+      "dimension": "objcxx_branching_and_negative",
+      "terminal": "completed",
+      "verdict": "info_lookup",
+      "completed": true,
+      "answer_correct": true,
+      "checks": [
+        {
+          "id": "case0",
+          "passed": true,
+          "matched_any_of": [
+            "testUndefineSelector",
+            "performSelector"
+          ]
+        },
+        {
+          "id": "case1",
+          "passed": true,
+          "matched_any_of": [
+            "test[1]",
+            "越界"
+          ]
+        },
+        {
+          "id": "case2",
+          "passed": true,
+          "matched_any_of": [
+            "nil",
+            "NSDictionary",
+            "字典"
+          ]
+        },
+        {
+          "id": "case3",
+          "passed": true,
+          "matched_any_of": [
+            "testStackOverflow",
+            "递归",
+            "栈溢出"
+          ]
+        },
+        {
+          "id": "case4",
+          "passed": true,
+          "matched_any_of": [
+            "dispatch_async",
+            "addObject",
+            "NSMutableArray"
+          ]
+        },
+        {
+          "id": "case5",
+          "passed": true,
+          "matched_any_of": [
+            "SIGBUS",
+            "raise"
+          ]
+        },
+        {
+          "id": "case6",
+          "passed": true,
+          "matched_any_of": [
+            "NSException raise",
+            "testcrash"
+          ]
+        },
+        {
+          "id": "case7",
+          "passed": true,
+          "matched_any_of": [
+            "cppexceptionCrash",
+            "std::exception"
+          ]
+        },
+        {
+          "id": "case8",
+          "passed": true,
+          "matched_any_of": [
+            "152",
+            "不捕获",
+            "未捕获",
+            "直接调用"
+          ]
+        },
+        {
+          "id": "case9",
+          "passed": true,
+          "matched_any_of": [
+            "-1",
+            "Mach",
+            "*ptr",
+            "空指针",
+            "非法指针"
+          ]
+        },
+        {
+          "id": "what_string",
+          "passed": true,
+          "matched_any_of": [
+            "Something bad happened",
+            "what"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "didSelectRow.case3->testStackOverflow",
+          "passed": true
+        },
+        {
+          "id": "cppexceptionCrash->MyCPPClass.throwAnException",
+          "passed": true
+        },
+        {
+          "id": "throwAnException->MyException",
+          "passed": true
+        },
+        {
+          "id": "case7->catch std::exception->NSException",
+          "passed": true
+        }
+      ],
+      "edges_all_hit": true,
+      "missing_edges": [],
+      "forbidden_hits": [],
+      "evidence_checks": [
+        {
+          "path": "XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm",
+          "required_lines": [
+            13,
+            19,
+            24,
+            27,
+            29,
+            95,
+            101,
+            107,
+            113,
+            119,
+            124,
+            127,
+            133,
+            138,
+            144,
+            145,
+            146,
+            152,
+            157,
+            158,
+            165,
+            166,
+            169,
+            171,
+            172
+          ],
+          "covered_lines": [
+            13,
+            19,
+            24,
+            27,
+            29,
+            95,
+            101,
+            107,
+            113,
+            119,
+            124,
+            127,
+            133,
+            138,
+            144,
+            145,
+            146,
+            152,
+            157,
+            158,
+            165,
+            166,
+            169,
+            171,
+            172
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            13,
+            19,
+            24,
+            27,
+            29,
+            95,
+            101,
+            107,
+            113,
+            119,
+            124,
+            127,
+            133,
+            138,
+            144,
+            145,
+            146,
+            152,
+            157,
+            158,
+            165,
+            166,
+            169,
+            171,
+            172
+          ],
+          "read_any_missing_lines": []
+        }
+      ],
+      "evidence_all_cited_and_read": true,
+      "evidence_missing": [],
+      "uncertainty_passed": null,
+      "cited_ids": [
+        "ev-a0d87fa86e316919"
+      ],
+      "cited_entries": [
+        {
+          "id": "ev-a0d87fa86e316919",
+          "source": "mcp:read_project_file",
+          "location": "XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm:1"
+        }
+      ],
+      "budget_exceeded": false,
+      "failure_category": null,
+      "elapsed_ms": 12948,
+      "tokens": {
+        "input_tokens": 21943,
+        "output_tokens": 1405,
+        "billing_tokens": 23348,
+        "context_tokens": 9052,
+        "context_cache_read_tokens": 6912
+      },
+      "tool_calls": 3,
+      "tool_counts": {
+        "search_project_text": 1,
+        "list_project_files": 1,
+        "read_project_file": 1
+      },
+      "navigation_calls": 0,
+      "read_project_file_calls": 1,
+      "read_pages": 1,
+      "error": null
+    },
+    {
+      "task_id": "arkts-portrait-chain",
+      "group": "index",
+      "language": "arkts",
+      "dimension": "cross_file_two_hop",
+      "terminal": "completed",
+      "verdict": "info_lookup",
+      "completed": true,
+      "answer_correct": true,
+      "checks": [
+        {
+          "id": "direction_vertical",
+          "passed": true,
+          "matched_any_of": [
+            "DIRECTION_VERTICAL"
+          ]
+        },
+        {
+          "id": "direction_horizontal",
+          "passed": true,
+          "matched_any_of": [
+            "DIRECTION_HORIZONTAL"
+          ]
+        },
+        {
+          "id": "direction_method",
+          "passed": true,
+          "matched_any_of": [
+            "getDirection"
+          ]
+        },
+        {
+          "id": "configuration_field",
+          "passed": true,
+          "matched_any_of": [
+            ".direction",
+            "direction"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "AppUtil.isPortrait->DeviceUtil.getDirection",
+          "passed": true
+        },
+        {
+          "id": "DeviceUtil.getDirection->DeviceUtil.getConfigurationSync",
+          "passed": true
+        },
+        {
+          "id": "DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync",
+          "passed": true
+        }
+      ],
+      "edges_all_hit": true,
+      "missing_edges": [],
+      "forbidden_hits": [],
+      "evidence_checks": [
+        {
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+          "required_lines": [
+            114,
+            115,
+            116,
+            122,
+            123,
+            124
+          ],
+          "covered_lines": [
+            114,
+            115,
+            116,
+            122,
+            123,
+            124
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            114,
+            115,
+            116,
+            122,
+            123,
+            124
+          ],
+          "read_any_missing_lines": []
+        },
+        {
+          "path": "XesUtilTool/src/main/ets/utils/DeviceUtil.ets",
+          "required_lines": [
+            67,
+            68,
+            78,
+            79,
+            80
+          ],
+          "covered_lines": [
+            67,
+            68,
+            78,
+            79,
+            80
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            67,
+            68,
+            78,
+            79,
+            80
+          ],
+          "read_any_missing_lines": []
+        }
+      ],
+      "evidence_all_cited_and_read": true,
+      "evidence_missing": [],
+      "uncertainty_passed": null,
+      "cited_ids": [
+        "ev-02f8c0260c5fd2d7",
+        "ev-3edaaf8b8eebc452"
+      ],
+      "cited_entries": [
+        {
+          "id": "ev-02f8c0260c5fd2d7",
+          "source": "mcp:read_project_file",
+          "location": "XesUtilTool/src/main/ets/utils/DeviceUtil.ets:1"
+        },
+        {
+          "id": "ev-3edaaf8b8eebc452",
+          "source": "mcp:read_project_file",
+          "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:1"
+        }
+      ],
+      "budget_exceeded": false,
+      "failure_category": null,
+      "elapsed_ms": 15033,
+      "tokens": {
+        "input_tokens": 53152,
+        "output_tokens": 1449,
+        "billing_tokens": 54601,
+        "context_tokens": 13391,
+        "context_cache_read_tokens": 11648
+      },
+      "tool_calls": 5,
+      "tool_counts": {
+        "search_code_index": 1,
+        "search_project_text": 2,
+        "read_project_file": 2
+      },
+      "navigation_calls": 0,
+      "read_project_file_calls": 2,
+      "read_pages": 2,
+      "error": null
+    },
+    {
+      "task_id": "arkts-keyboard-ambiguity",
+      "group": "index",
+      "language": "arkts",
+      "dimension": "ambiguity_uncertainty",
+      "terminal": "completed",
+      "verdict": "info_lookup",
+      "completed": true,
+      "answer_correct": true,
+      "checks": [
+        {
+          "id": "string_check",
+          "passed": true,
+          "matched_any_of": [
+            "typeof mode",
+            "typeof"
+          ]
+        },
+        {
+          "id": "resize",
+          "passed": true,
+          "matched_any_of": [
+            "RESIZE"
+          ]
+        },
+        {
+          "id": "offset",
+          "passed": true,
+          "matched_any_of": [
+            "OFFSET"
+          ]
+        },
+        {
+          "id": "uncertainty",
+          "passed": true,
+          "matched_any_of": [
+            "无法确定",
+            "不能确定",
+            "不能仅凭",
+            "无法仅凭",
+            "不一定",
+            "不能证明",
+            "无法证明",
+            "静态源码不能"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "getKeyboardAvoidMode->getUIContext",
+          "passed": true
+        },
+        {
+          "id": "getUIContext->getKeyboardAvoidMode",
+          "passed": true
+        }
+      ],
+      "edges_all_hit": true,
+      "missing_edges": [],
+      "forbidden_hits": [],
+      "evidence_checks": [
+        {
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+          "required_lines": [
+            90,
+            91,
+            92,
+            93,
+            94,
+            96,
+            99
+          ],
+          "covered_lines": [
+            90,
+            91,
+            92,
+            93,
+            94,
+            96,
+            99
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            90,
+            91,
+            92,
+            93,
+            94,
+            96,
+            99
+          ],
+          "read_any_missing_lines": []
+        }
+      ],
+      "evidence_all_cited_and_read": true,
+      "evidence_missing": [],
+      "uncertainty_passed": true,
+      "cited_ids": [
+        "ev-72834764e842d14e",
+        "ev-7af76fbe9a64b0ce",
+        "ev-8b47579f009ae808",
+        "ev-f3ce6811e56669e0"
+      ],
+      "cited_entries": [
+        {
+          "id": "ev-72834764e842d14e",
+          "source": "mcp:search_project_text",
+          "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:106"
+        },
+        {
+          "id": "ev-7af76fbe9a64b0ce",
+          "source": "mcp:search_project_text",
+          "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:107"
+        },
+        {
+          "id": "ev-8b47579f009ae808",
+          "source": "mcp:read_project_file",
+          "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:1"
+        },
+        {
+          "id": "ev-f3ce6811e56669e0",
+          "source": "mcp:search_project_text",
+          "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:4"
+        }
+      ],
+      "budget_exceeded": false,
+      "failure_category": null,
+      "elapsed_ms": 19433,
+      "tokens": {
+        "input_tokens": 86189,
+        "output_tokens": 2069,
+        "billing_tokens": 88258,
+        "context_tokens": 14952,
+        "context_cache_read_tokens": 2048
+      },
+      "tool_calls": 11,
+      "tool_counts": {
+        "search_project_text": 10,
+        "read_project_file": 1
+      },
+      "navigation_calls": 0,
+      "read_project_file_calls": 1,
+      "read_pages": 1,
+      "error": null
+    },
+    {
+      "task_id": "kotlin-photo-filechain",
+      "group": "index",
+      "language": "kotlin",
+      "dimension": "cross_file_two_hop",
+      "terminal": "completed",
+      "verdict": "info_lookup",
+      "completed": true,
+      "answer_correct": true,
+      "checks": [
+        {
+          "id": "external_media_dirs",
+          "passed": true,
+          "matched_any_of": [
+            "externalMediaDirs"
+          ]
+        },
+        {
+          "id": "files_dir_fallback",
+          "passed": true,
+          "matched_any_of": [
+            "filesDir"
+          ]
+        },
+        {
+          "id": "jpg_extension",
+          "passed": true,
+          "matched_any_of": [
+            ".jpg",
+            "PHOTO_EXTENSION"
+          ]
+        },
+        {
+          "id": "write_stream",
+          "passed": true,
+          "matched_any_of": [
+            "FileOutputStream",
+            "it.write"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "TakePictureActivity.initView->FileManager.getPictureDirectory",
+          "passed": true
+        },
+        {
+          "id": "TakePictureActivity.getFileResult->FileManager.createFile",
+          "passed": true
+        }
+      ],
+      "edges_all_hit": true,
+      "missing_edges": [],
+      "forbidden_hits": [],
+      "evidence_checks": [
+        {
+          "path": "login/src/main/java/com/xes/cloudlearning/login/photo/activity/TakePictureActivity.kt",
+          "required_lines": [
+            132,
+            257,
+            258,
+            259,
+            261,
+            262
+          ],
+          "covered_lines": [
+            132,
+            257,
+            258,
+            259,
+            261,
+            262
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            132,
+            257,
+            258,
+            259,
+            261,
+            262
+          ],
+          "read_any_missing_lines": []
+        },
+        {
+          "path": "login/src/main/java/com/xes/cloudlearning/login/photo/manager/FileManager.kt",
+          "required_lines": [
+            26,
+            48,
+            50,
+            51,
+            53,
+            54,
+            56,
+            66,
+            67,
+            68
+          ],
+          "covered_lines": [
+            26,
+            48,
+            50,
+            51,
+            53,
+            54,
+            56,
+            66,
+            67,
+            68
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            26,
+            48,
+            50,
+            51,
+            53,
+            54,
+            56,
+            66,
+            67,
+            68
+          ],
+          "read_any_missing_lines": []
+        }
+      ],
+      "evidence_all_cited_and_read": true,
+      "evidence_missing": [],
+      "uncertainty_passed": null,
+      "cited_ids": [
+        "ev-0da53e5a10cd076e",
+        "ev-11792d6b48d4a649",
+        "ev-590ca0307bb4b987",
+        "ev-5a42efe8fc882b6f",
+        "ev-8666dbc8c646880b",
+        "ev-c466ee948ea94076",
+        "ev-ea6e3e2a7ce02b82"
+      ],
+      "cited_entries": [
+        {
+          "id": "ev-0da53e5a10cd076e",
+          "source": "mcp:search_project_text",
+          "location": "login/src/main/java/com/xes/cloudlearning/login/photo/activity/TakePictureActivity.kt:132"
+        },
+        {
+          "id": "ev-11792d6b48d4a649",
+          "source": "mcp:read_project_file",
+          "location": "login/src/main/java/com/xes/cloudlearning/login/photo/activity/TakePictureActivity.kt:240"
+        },
+        {
+          "id": "ev-590ca0307bb4b987",
+          "source": "mcp:search_project_text",
+          "location": "login/src/main/java/com/xes/cloudlearning/login/photo/activity/TakePictureActivity.kt:141"
+        },
+        {
+          "id": "ev-5a42efe8fc882b6f",
+          "source": "mcp:read_project_file",
+          "location": "login/src/main/java/com/xes/cloudlearning/login/photo/manager/FileManager.kt:140"
+        },
+        {
+          "id": "ev-8666dbc8c646880b",
+          "source": "mcp:read_project_file",
+          "location": "login/src/main/java/com/xes/cloudlearning/login/photo/activity/TakePictureActivity.kt:100"
+        },
+        {
+          "id": "ev-c466ee948ea94076",
+          "source": "mcp:read_project_file",
+          "location": "login/src/main/java/com/xes/cloudlearning/login/photo/manager/FileManager.kt:1"
+        },
+        {
+          "id": "ev-ea6e3e2a7ce02b82",
+          "source": "mcp:read_project_file",
+          "location": "login/src/main/java/com/xes/cloudlearning/login/photo/activity/TakePictureActivity.kt:62"
+        }
+      ],
+      "budget_exceeded": false,
+      "failure_category": null,
+      "elapsed_ms": 22033,
+      "tokens": {
+        "input_tokens": 132252,
+        "output_tokens": 2429,
+        "billing_tokens": 134681,
+        "context_tokens": 18952,
+        "context_cache_read_tokens": 18304
+      },
+      "tool_calls": 12,
+      "tool_counts": {
+        "search_code_symbols": 2,
+        "search_project_text": 3,
+        "read_project_file": 7
+      },
+      "navigation_calls": 2,
+      "read_project_file_calls": 7,
+      "read_pages": 5,
+      "error": null
+    },
+    {
+      "task_id": "kotlin-permission-callers",
+      "group": "index",
+      "language": "kotlin",
+      "dimension": "multi_caller_ambiguity",
+      "terminal": "completed",
+      "verdict": "info_lookup",
+      "completed": true,
+      "answer_correct": false,
+      "checks": [
+        {
+          "id": "camera_permission",
+          "passed": true,
+          "matched_any_of": [
+            "CAMERA",
+            "permission.CAMERA"
+          ]
+        },
+        {
+          "id": "permission_granted_const",
+          "passed": true,
+          "matched_any_of": [
+            "PERMISSION_GRANTED"
+          ]
+        },
+        {
+          "id": "both_callers",
+          "passed": true,
+          "matched_any_of": [
+            "PadScanHelper"
+          ]
+        },
+        {
+          "id": "both_callers2",
+          "passed": true,
+          "matched_any_of": [
+            "ChangeServiceActivity"
+          ]
+        },
+        {
+          "id": "scan_not_direct",
+          "passed": false,
+          "matched_any_of": [
+            "不直接",
+            "并未直接",
+            "不是直接"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "PadScanHelper->RequestPermissionUtils.isPermissionGranted",
+          "passed": true
+        },
+        {
+          "id": "PadScanHelper->RequestPermissionUtils.requestScanCamera",
+          "passed": true
+        },
+        {
+          "id": "ChangeServiceActivity->RequestPermissionUtils.requestScanCamera",
+          "passed": true
+        },
+        {
+          "id": "RequestPermissionUtils.requestScanCamera->XesPermission.requestPermission",
+          "passed": true
+        }
+      ],
+      "edges_all_hit": true,
+      "missing_edges": [],
+      "forbidden_hits": [],
+      "evidence_checks": [
+        {
+          "path": "login/src/main/java/com/xes/cloudlearning/login/utils/RequestPermissionUtils.kt",
+          "required_lines": [
+            19,
+            20,
+            21,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "covered_lines": [
+            19,
+            20,
+            21,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            19,
+            20,
+            21,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "read_any_missing_lines": []
+        },
+        {
+          "path": "padhome/src/main/java/com/xes/app/hd/padhome/minecenter/PadScanHelper.kt",
+          "required_lines": [
+            27,
+            28,
+            30,
+            33
+          ],
+          "covered_lines": [
+            27,
+            28,
+            30,
+            33
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            27,
+            28,
+            30,
+            33
+          ],
+          "read_any_missing_lines": []
+        },
+        {
+          "path": "login/src/main/java/com/xes/cloudlearning/login/activity/ChangeServiceActivity.kt",
+          "required_lines": [
+            241,
+            242,
+            244,
+            247
+          ],
+          "covered_lines": [
+            241,
+            242,
+            244,
+            247
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            241,
+            242,
+            244,
+            247
+          ],
+          "read_any_missing_lines": []
+        }
+      ],
+      "evidence_all_cited_and_read": true,
+      "evidence_missing": [],
+      "uncertainty_passed": null,
+      "cited_ids": [
+        "ev-020a8c9df8b1b9eb",
+        "ev-95a2e211d24b6071",
+        "ev-9cf7b0d805fad3fe",
+        "ev-d6e00c447bd26545"
+      ],
+      "cited_entries": [
+        {
+          "id": "ev-020a8c9df8b1b9eb",
+          "source": "mcp:read_project_file",
+          "location": "padhome/src/main/java/com/xes/app/hd/padhome/minecenter/PadScanHelper.kt:1"
+        },
+        {
+          "id": "ev-95a2e211d24b6071",
+          "source": "mcp:read_project_file",
+          "location": "login/src/main/java/com/xes/cloudlearning/login/activity/ChangeServiceActivity.kt:210"
+        },
+        {
+          "id": "ev-9cf7b0d805fad3fe",
+          "source": "mcp:read_project_file",
+          "location": "login/src/main/java/com/xes/cloudlearning/login/activity/ChangeServiceActivity.kt:25"
+        },
+        {
+          "id": "ev-d6e00c447bd26545",
+          "source": "mcp:read_project_file",
+          "location": "login/src/main/java/com/xes/cloudlearning/login/utils/RequestPermissionUtils.kt:1"
+        }
+      ],
+      "budget_exceeded": false,
+      "failure_category": null,
+      "elapsed_ms": 17278,
+      "tokens": {
+        "input_tokens": 57441,
+        "output_tokens": 2006,
+        "billing_tokens": 59447,
+        "context_tokens": 13818,
+        "context_cache_read_tokens": 13312
+      },
+      "tool_calls": 8,
+      "tool_counts": {
+        "search_project_text": 4,
+        "read_project_file": 4
+      },
+      "navigation_calls": 0,
+      "read_project_file_calls": 4,
+      "read_pages": 4,
+      "error": null
+    },
+    {
+      "task_id": "java-localcache-write",
+      "group": "index",
+      "language": "java",
+      "dimension": "cross_file_two_hop",
+      "terminal": "completed",
+      "verdict": "located",
+      "completed": true,
+      "answer_correct": true,
+      "checks": [
+        {
+          "id": "merge_old",
+          "passed": true,
+          "matched_any_of": [
+            "putAll",
+            "旧缓存",
+            "cacheMap"
+          ]
+        },
+        {
+          "id": "gson",
+          "passed": true,
+          "matched_any_of": [
+            "GsonUtil.gson().toJson",
+            "toJson"
+          ]
+        },
+        {
+          "id": "buffered_writer",
+          "passed": true,
+          "matched_any_of": [
+            "BufferedWriter",
+            "FileWriter"
+          ]
+        },
+        {
+          "id": "cache_key",
+          "passed": true,
+          "matched_any_of": [
+            "CacheKey",
+            "json"
+          ]
+        },
+        {
+          "id": "path_formula",
+          "passed": true,
+          "matched_any_of": [
+            "getCacheDir",
+            "getCacheDir()"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "LocalCache.put->AppCacheUtil.put",
+          "passed": true
+        },
+        {
+          "id": "AppCacheUtil.put->XesCommonUtil.getInstance",
+          "passed": true
+        },
+        {
+          "id": "XesCommonUtil->getApplicationInstance",
+          "passed": true
+        },
+        {
+          "id": "AppCacheUtil.put->getCacheDir",
+          "passed": true
+        }
+      ],
+      "edges_all_hit": true,
+      "missing_edges": [],
+      "forbidden_hits": [],
+      "evidence_checks": [
+        {
+          "path": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java",
+          "required_lines": [
+            47,
+            49,
+            50,
+            52,
+            54,
+            55,
+            57
+          ],
+          "covered_lines": [],
+          "missing_lines": [
+            47,
+            49,
+            50,
+            52,
+            54,
+            55,
+            57
+          ],
+          "passed": false,
+          "read_any_covered_lines": [
+            47,
+            49,
+            50,
+            52,
+            54,
+            55,
+            57
+          ],
+          "read_any_missing_lines": []
+        },
+        {
+          "path": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java",
+          "required_lines": [
+            76,
+            77,
+            80,
+            83,
+            84
+          ],
+          "covered_lines": [
+            76,
+            77,
+            80,
+            83,
+            84
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            76,
+            77,
+            80,
+            83,
+            84
+          ],
+          "read_any_missing_lines": []
+        },
+        {
+          "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java",
+          "required_lines": [
+            8,
+            13,
+            14,
+            17,
+            21,
+            22
+          ],
+          "covered_lines": [
+            8,
+            13,
+            14,
+            17,
+            21,
+            22
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            8,
+            13,
+            14,
+            17,
+            21,
+            22
+          ],
+          "read_any_missing_lines": []
+        }
+      ],
+      "evidence_all_cited_and_read": false,
+      "evidence_missing": [
+        {
+          "path": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java",
+          "missing_lines": [
+            47,
+            49,
+            50,
+            52,
+            54,
+            55,
+            57
+          ]
+        }
+      ],
+      "uncertainty_passed": null,
+      "cited_ids": [
+        "ev-0f3829dc2166496e",
+        "ev-1bfddf3e39e82fef",
+        "ev-356ab576619b5fd1",
+        "ev-40bd3a45e46b4fb7",
+        "ev-50493c80adaedab3",
+        "ev-5cd310aeaf37265b",
+        "ev-6e6e28d10e6a2ec2",
+        "ev-777aeccb0910eeb2",
+        "ev-986a5de3ef264891",
+        "ev-d34291c8b4c5e08b",
+        "ev-e03827499dd4e70d",
+        "ev-f71d50eb182b2b55"
+      ],
+      "cited_entries": [
+        {
+          "id": "ev-0f3829dc2166496e",
+          "source": "mcp:search_project_text",
+          "location": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:106"
+        },
+        {
+          "id": "ev-1bfddf3e39e82fef",
+          "source": "mcp:search_project_text",
+          "location": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java:21"
+        },
+        {
+          "id": "ev-356ab576619b5fd1",
+          "source": "mcp:search_project_text",
+          "location": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:152"
+        },
+        {
+          "id": "ev-40bd3a45e46b4fb7",
+          "source": "mcp:read_project_file",
+          "location": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java:1"
+        },
+        {
+          "id": "ev-50493c80adaedab3",
+          "source": "mcp:search_project_text",
+          "location": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java:49"
+        },
+        {
+          "id": "ev-5cd310aeaf37265b",
+          "source": "mcp:search_project_text",
+          "location": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:77"
+        },
+        {
+          "id": "ev-6e6e28d10e6a2ec2",
+          "source": "mcp:search_project_text",
+          "location": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:106"
+        },
+        {
+          "id": "ev-777aeccb0910eeb2",
+          "source": "mcp:search_project_text",
+          "location": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:158"
+        },
+        {
+          "id": "ev-986a5de3ef264891",
+          "source": "mcp:search_project_text",
+          "location": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:138"
+        },
+        {
+          "id": "ev-d34291c8b4c5e08b",
+          "source": "mcp:read_project_file",
+          "location": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:1"
+        },
+        {
+          "id": "ev-e03827499dd4e70d",
+          "source": "mcp:search_project_text",
+          "location": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java:62"
+        },
+        {
+          "id": "ev-f71d50eb182b2b55",
+          "source": "mcp:search_project_text",
+          "location": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:77"
+        }
+      ],
+      "budget_exceeded": false,
+      "failure_category": null,
+      "elapsed_ms": 25367,
+      "tokens": {
+        "input_tokens": 85126,
+        "output_tokens": 3633,
+        "billing_tokens": 88759,
+        "context_tokens": 10482,
+        "context_cache_read_tokens": 8192
+      },
+      "tool_calls": 10,
+      "tool_counts": {
+        "search_project_text": 5,
+        "search_code_symbols": 1,
+        "read_project_file": 3,
+        "list_project_files": 1
+      },
+      "navigation_calls": 1,
+      "read_project_file_calls": 3,
+      "read_pages": 3,
+      "error": null
+    },
+    {
+      "task_id": "java-sign-static-import",
+      "group": "index",
+      "language": "java",
+      "dimension": "static_import_crossfile",
+      "terminal": "completed",
+      "verdict": "info_lookup",
+      "completed": true,
+      "answer_correct": true,
+      "checks": [
+        {
+          "id": "static_import",
+          "passed": true,
+          "matched_any_of": [
+            "import static",
+            "静态导入"
+          ]
+        },
+        {
+          "id": "fields_collect",
+          "passed": true,
+          "matched_any_of": [
+            "getDeclaredFields",
+            "getSuperclass"
+          ]
+        },
+        {
+          "id": "exception_null",
+          "passed": true,
+          "matched_any_of": [
+            "null",
+            "异常",
+            "catch"
+          ]
+        },
+        {
+          "id": "sign_key",
+          "passed": true,
+          "matched_any_of": [
+            "COMMON_REQUEST_SIGN"
+          ]
+        },
+        {
+          "id": "md5",
+          "passed": true,
+          "matched_any_of": [
+            "MD5Utils",
+            "encodeMD5",
+            "MD5"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "CommonRequestParam.getSign->RequestParamUtils.generateSignIno",
+          "passed": true
+        },
+        {
+          "id": "getSign->reflection_getter",
+          "passed": true
+        },
+        {
+          "id": "generateSignIno->MD5Utils.encodeMD5",
+          "passed": true
+        }
+      ],
+      "edges_all_hit": true,
+      "missing_edges": [],
+      "forbidden_hits": [],
+      "evidence_checks": [
+        {
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java",
+          "required_lines": [
+            13,
+            66,
+            67,
+            68,
+            69,
+            73,
+            74,
+            77,
+            78
+          ],
+          "covered_lines": [
+            13,
+            66,
+            67,
+            68,
+            69,
+            73,
+            74,
+            77,
+            78
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            13,
+            66,
+            67,
+            68,
+            69,
+            73,
+            74,
+            77,
+            78
+          ],
+          "read_any_missing_lines": []
+        },
+        {
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java",
+          "required_lines": [
+            52,
+            59,
+            61,
+            64
+          ],
+          "covered_lines": [],
+          "missing_lines": [
+            52,
+            59,
+            61,
+            64
+          ],
+          "passed": false,
+          "read_any_covered_lines": [
+            52,
+            59,
+            61,
+            64
+          ],
+          "read_any_missing_lines": []
+        }
+      ],
+      "evidence_all_cited_and_read": false,
+      "evidence_missing": [
+        {
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java",
+          "missing_lines": [
+            52,
+            59,
+            61,
+            64
+          ]
+        }
+      ],
+      "uncertainty_passed": null,
+      "cited_ids": [
+        "ev-1813ac393b8c5418",
+        "ev-1e0c969031321858",
+        "ev-7cd9835cf95e867b"
+      ],
+      "cited_entries": [
+        {
+          "id": "ev-1813ac393b8c5418",
+          "source": "mcp:search_project_text",
+          "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:13"
+        },
+        {
+          "id": "ev-1e0c969031321858",
+          "source": "mcp:read_project_file",
+          "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:1"
+        },
+        {
+          "id": "ev-7cd9835cf95e867b",
+          "source": "mcp:search_project_text",
+          "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java:52"
+        }
+      ],
+      "budget_exceeded": false,
+      "failure_category": null,
+      "elapsed_ms": 19014,
+      "tokens": {
+        "input_tokens": 71868,
+        "output_tokens": 2095,
+        "billing_tokens": 73963,
+        "context_tokens": 14709,
+        "context_cache_read_tokens": 13184
+      },
+      "tool_calls": 9,
+      "tool_counts": {
+        "search_project_text": 4,
+        "read_project_file": 4,
+        "list_project_files": 1
+      },
+      "navigation_calls": 0,
+      "read_project_file_calls": 4,
+      "read_pages": 4,
+      "error": null
+    },
+    {
+      "task_id": "swift-setmode-callers",
+      "group": "index",
+      "language": "swift",
+      "dimension": "callers_and_dispatch_ambiguity",
+      "terminal": "completed",
+      "verdict": "info_lookup",
+      "completed": true,
+      "answer_correct": true,
+      "checks": [
+        {
+          "id": "all_call_lines",
+          "passed": true,
+          "matched_any_of": [
+            "533",
+            "537"
+          ]
+        },
+        {
+          "id": "line_543",
+          "passed": true,
+          "matched_any_of": [
+            "543"
+          ]
+        },
+        {
+          "id": "line_550",
+          "passed": true,
+          "matched_any_of": [
+            "550"
+          ]
+        },
+        {
+          "id": "line_560",
+          "passed": true,
+          "matched_any_of": [
+            "560"
+          ]
+        },
+        {
+          "id": "line_567",
+          "passed": true,
+          "matched_any_of": [
+            "567"
+          ]
+        },
+        {
+          "id": "line_570",
+          "passed": true,
+          "matched_any_of": [
+            "570"
+          ]
+        },
+        {
+          "id": "line_574",
+          "passed": true,
+          "matched_any_of": [
+            "574"
+          ]
+        },
+        {
+          "id": "line_578",
+          "passed": true,
+          "matched_any_of": [
+            "578"
+          ]
+        },
+        {
+          "id": "line_583",
+          "passed": true,
+          "matched_any_of": [
+            "583"
+          ]
+        },
+        {
+          "id": "line_586",
+          "passed": true,
+          "matched_any_of": [
+            "586"
+          ]
+        },
+        {
+          "id": "line_589",
+          "passed": true,
+          "matched_any_of": [
+            "589"
+          ]
+        },
+        {
+          "id": "default_mode",
+          "passed": true,
+          "matched_any_of": [
+            "typeOfCellDefault"
+          ]
+        },
+        {
+          "id": "virtual_boundary",
+          "passed": true,
+          "matched_any_of": [
+            "虚派发",
+            "虚方法",
+            "非 final",
+            "子类",
+            "静态候选",
+            "不能确定运行时",
+            "可能被覆写",
+            "可能覆写"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "cellForRowAt->cell.setMode",
+          "passed": true
+        },
+        {
+          "id": "setMode->arrow_image_visibility",
+          "passed": true
+        },
+        {
+          "id": "setMode->content_label_visibility",
+          "passed": true
+        },
+        {
+          "id": "setMode->setting_switch_visibility",
+          "passed": true
+        }
+      ],
+      "edges_all_hit": true,
+      "missing_edges": [],
+      "forbidden_hits": [],
+      "evidence_checks": [
+        {
+          "path": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift",
+          "required_lines": [
+            529,
+            530,
+            533,
+            537,
+            543,
+            550,
+            560,
+            567,
+            570,
+            574,
+            578,
+            583,
+            586,
+            589
+          ],
+          "covered_lines": [
+            529,
+            530,
+            533,
+            537,
+            543,
+            550,
+            560,
+            567,
+            570,
+            574,
+            578,
+            583,
+            586,
+            589
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            529,
+            530,
+            533,
+            537,
+            543,
+            550,
+            560,
+            567,
+            570,
+            574,
+            578,
+            583,
+            586,
+            589
+          ],
+          "read_any_missing_lines": []
+        },
+        {
+          "path": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingTableViewCell.swift",
+          "required_lines": [
+            11,
+            62,
+            68,
+            72,
+            76,
+            80
+          ],
+          "covered_lines": [
+            11,
+            62,
+            68,
+            72,
+            76,
+            80
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            11,
+            62,
+            68,
+            72,
+            76,
+            80
+          ],
+          "read_any_missing_lines": []
+        }
+      ],
+      "evidence_all_cited_and_read": true,
+      "evidence_missing": [],
+      "uncertainty_passed": true,
+      "cited_ids": [
+        "ev-3ee26a278b04caaf",
+        "ev-929aace55c4bd957"
+      ],
+      "cited_entries": [
+        {
+          "id": "ev-3ee26a278b04caaf",
+          "source": "mcp:read_project_file",
+          "location": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift:515"
+        },
+        {
+          "id": "ev-929aace55c4bd957",
+          "source": "mcp:read_project_file",
+          "location": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingTableViewCell.swift:1"
+        }
+      ],
+      "budget_exceeded": false,
+      "failure_category": null,
+      "elapsed_ms": 16119,
+      "tokens": {
+        "input_tokens": 50705,
+        "output_tokens": 1902,
+        "billing_tokens": 52607,
+        "context_tokens": 16441,
+        "context_cache_read_tokens": 14848
+      },
+      "tool_calls": 6,
+      "tool_counts": {
+        "search_code_symbols": 1,
+        "search_project_text": 2,
+        "read_project_file": 3
+      },
+      "navigation_calls": 1,
+      "read_project_file_calls": 3,
+      "read_pages": 3,
+      "error": null
+    },
+    {
+      "task_id": "swift-preparedata-callers",
+      "group": "index",
+      "language": "swift",
+      "dimension": "unresolved_and_source_readback",
+      "terminal": "completed",
+      "verdict": "info_lookup",
+      "completed": true,
+      "answer_correct": true,
+      "checks": [
+        {
+          "id": "line_74",
+          "passed": true,
+          "matched_any_of": [
+            "74"
+          ]
+        },
+        {
+          "id": "line_120",
+          "passed": true,
+          "matched_any_of": [
+            "120"
+          ]
+        },
+        {
+          "id": "line_124",
+          "passed": true,
+          "matched_any_of": [
+            "124"
+          ]
+        },
+        {
+          "id": "bare_call",
+          "passed": true,
+          "matched_any_of": [
+            "裸调用",
+            "不带 self",
+            "未带 self",
+            "prepareData()"
+          ]
+        },
+        {
+          "id": "success_context",
+          "passed": true,
+          "matched_any_of": [
+            "成功回调",
+            "successBlock",
+            "成功",
+            "resultData"
+          ]
+        },
+        {
+          "id": "fail_context",
+          "passed": true,
+          "matched_any_of": [
+            "失败回调",
+            "fail",
+            "失败"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "viewDidLoad->prepareData(bare)",
+          "passed": true
+        },
+        {
+          "id": "networkRequest.success->prepareData",
+          "passed": true
+        },
+        {
+          "id": "networkRequest.fail->prepareData",
+          "passed": true
+        },
+        {
+          "id": "prepareData declaration",
+          "passed": true
+        }
+      ],
+      "edges_all_hit": true,
+      "missing_edges": [],
+      "forbidden_hits": [],
+      "evidence_checks": [
+        {
+          "path": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift",
+          "required_lines": [
+            68,
+            74,
+            110,
+            120,
+            124,
+            134
+          ],
+          "covered_lines": [
+            68,
+            74,
+            110,
+            120,
+            124,
+            134
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            68,
+            74,
+            110,
+            120,
+            124,
+            134
+          ],
+          "read_any_missing_lines": []
+        }
+      ],
+      "evidence_all_cited_and_read": true,
+      "evidence_missing": [],
+      "uncertainty_passed": null,
+      "cited_ids": [
+        "ev-0fbe2567a4217b70",
+        "ev-27c392aefab9a50c",
+        "ev-6e58296a1d8a1613",
+        "ev-71b5558e413ddcbb",
+        "ev-7c63f412cd5a7dea",
+        "ev-7fad8c453ac9d80d",
+        "ev-ea97a536517071ce"
+      ],
+      "cited_entries": [
+        {
+          "id": "ev-0fbe2567a4217b70",
+          "source": "mcp:search_project_text",
+          "location": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift:74"
+        },
+        {
+          "id": "ev-27c392aefab9a50c",
+          "source": "mcp:read_project_file",
+          "location": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift:1"
+        },
+        {
+          "id": "ev-6e58296a1d8a1613",
+          "source": "mcp:search_project_text",
+          "location": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift:124"
+        },
+        {
+          "id": "ev-71b5558e413ddcbb",
+          "source": "mcp:search_project_text",
+          "location": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingTableViewCell.swift:87"
+        },
+        {
+          "id": "ev-7c63f412cd5a7dea",
+          "source": "mcp:read_project_file",
+          "location": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift:102"
+        },
+        {
+          "id": "ev-7fad8c453ac9d80d",
+          "source": "mcp:read_project_file",
+          "location": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift:201"
+        },
+        {
+          "id": "ev-ea97a536517071ce",
+          "source": "mcp:search_project_text",
+          "location": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift:120"
+        }
+      ],
+      "budget_exceeded": false,
+      "failure_category": null,
+      "elapsed_ms": 21369,
+      "tokens": {
+        "input_tokens": 154575,
+        "output_tokens": 2445,
+        "billing_tokens": 157020,
+        "context_tokens": 21199,
+        "context_cache_read_tokens": 20480
+      },
+      "tool_calls": 13,
+      "tool_counts": {
+        "search_code_symbols": 1,
+        "search_project_text": 5,
+        "read_project_file": 7
+      },
+      "navigation_calls": 1,
+      "read_project_file_calls": 7,
+      "read_pages": 6,
+      "error": null
+    },
+    {
+      "task_id": "objc-orientation-callers",
+      "group": "index",
+      "language": "objc",
+      "dimension": "multi_caller_crossfile",
+      "terminal": "completed",
+      "verdict": "info_lookup",
+      "completed": true,
+      "answer_correct": true,
+      "checks": [
+        {
+          "id": "line_165",
+          "passed": true,
+          "matched_any_of": [
+            "165"
+          ]
+        },
+        {
+          "id": "line_248",
+          "passed": true,
+          "matched_any_of": [
+            "248"
+          ]
+        },
+        {
+          "id": "line_243",
+          "passed": true,
+          "matched_any_of": [
+            "243"
+          ]
+        },
+        {
+          "id": "portrait",
+          "passed": true,
+          "matched_any_of": [
+            "AVCaptureVideoOrientationPortrait",
+            "Portrait"
+          ]
+        },
+        {
+          "id": "landscape_left",
+          "passed": true,
+          "matched_any_of": [
+            "LandscapeLeft"
+          ]
+        },
+        {
+          "id": "landscape_right",
+          "passed": true,
+          "matched_any_of": [
+            "LandscapeRight"
+          ]
+        },
+        {
+          "id": "upside_down",
+          "passed": true,
+          "matched_any_of": [
+            "PortraitUpsideDown",
+            "UpsideDown"
+          ]
+        },
+        {
+          "id": "default_landscape_left",
+          "passed": true,
+          "matched_any_of": [
+            "default",
+            "默认"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "XCLScanEngine->XCLScanPermissions",
+          "passed": true
+        },
+        {
+          "id": "XesAppAICameraManager->XCLScanPermissions",
+          "passed": true
+        },
+        {
+          "id": "XesAppWrongBookCameraManager->XCLScanPermissions",
+          "passed": true
+        }
+      ],
+      "edges_all_hit": true,
+      "missing_edges": [],
+      "forbidden_hits": [],
+      "evidence_checks": [
+        {
+          "path": "XesAppBusinessService/Classes/Scan/XCLScanPermissions.m",
+          "required_lines": [
+            12,
+            14,
+            15,
+            17,
+            18,
+            21,
+            22,
+            25,
+            26,
+            30,
+            31,
+            37
+          ],
+          "covered_lines": [
+            12,
+            14,
+            15,
+            17,
+            18,
+            21,
+            22,
+            25,
+            26,
+            30,
+            31,
+            37
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            12,
+            14,
+            15,
+            17,
+            18,
+            21,
+            22,
+            25,
+            26,
+            30,
+            31,
+            37
+          ],
+          "read_any_missing_lines": []
+        },
+        {
+          "path": "XesAppBusinessService/Classes/Scan/XCLScanEngine.m",
+          "required_lines": [
+            165
+          ],
+          "covered_lines": [
+            165
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            165
+          ],
+          "read_any_missing_lines": []
+        },
+        {
+          "path": "XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m",
+          "required_lines": [
+            248
+          ],
+          "covered_lines": [
+            248
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            248
+          ],
+          "read_any_missing_lines": []
+        },
+        {
+          "path": "XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m",
+          "required_lines": [
+            243
+          ],
+          "covered_lines": [
+            243
+          ],
+          "missing_lines": [],
+          "passed": true,
+          "read_any_covered_lines": [
+            243
+          ],
+          "read_any_missing_lines": []
+        }
+      ],
+      "evidence_all_cited_and_read": true,
+      "evidence_missing": [],
+      "uncertainty_passed": null,
+      "cited_ids": [
+        "ev-0a649aa86a7bd465",
+        "ev-1fd7fa11c019c22c",
+        "ev-598d15d5b2defbda",
+        "ev-6163120963e06e19",
+        "ev-66a9bd4749603f19",
+        "ev-7c7a56ef5120245a",
+        "ev-9076baa591a341f8",
+        "ev-9cfd92466b54d477",
+        "ev-db047ca917b942e9"
+      ],
+      "cited_entries": [
+        {
+          "id": "ev-0a649aa86a7bd465",
+          "source": "mcp:read_project_file",
+          "location": "XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m:220"
+        },
+        {
+          "id": "ev-1fd7fa11c019c22c",
+          "source": "mcp:read_project_file",
+          "location": "XesAppBusinessService/Classes/Scan/XCLScanEngine.m:140"
+        },
+        {
+          "id": "ev-598d15d5b2defbda",
+          "source": "mcp:search_project_text",
+          "location": "XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m:26"
+        },
+        {
+          "id": "ev-6163120963e06e19",
+          "source": "mcp:search_project_text",
+          "location": "XesAppBusinessService/Classes/Scan/XCLScanPermissions.m:12"
+        },
+        {
+          "id": "ev-66a9bd4749603f19",
+          "source": "mcp:search_project_text",
+          "location": "XesAppBusinessService/Classes/Scan/XCLScanEngine.m:53"
+        },
+        {
+          "id": "ev-7c7a56ef5120245a",
+          "source": "mcp:read_project_file",
+          "location": "XesAppBusinessService/Classes/Scan/XCLScanPermissions.m:1"
+        },
+        {
+          "id": "ev-9076baa591a341f8",
+          "source": "mcp:read_project_file",
+          "location": "XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m:215"
+        },
+        {
+          "id": "ev-9cfd92466b54d477",
+          "source": "mcp:search_project_text",
+          "location": "XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m:26"
+        },
+        {
+          "id": "ev-db047ca917b942e9",
+          "source": "mcp:search_project_text",
+          "location": "XesAppBusinessService/Classes/Scan/XCLScanPermissions.h:16"
+        }
+      ],
+      "budget_exceeded": false,
+      "failure_category": null,
+      "elapsed_ms": 17992,
+      "tokens": {
+        "input_tokens": 79928,
+        "output_tokens": 2404,
+        "billing_tokens": 82332,
+        "context_tokens": 17044,
+        "context_cache_read_tokens": 16256
+      },
+      "tool_calls": 13,
+      "tool_counts": {
+        "search_code_symbols": 1,
+        "search_project_text": 5,
+        "read_project_file": 6,
+        "get_code_outline": 1
+      },
+      "navigation_calls": 2,
+      "read_project_file_calls": 6,
+      "read_pages": 6,
+      "error": null
+    },
+    {
+      "task_id": "objcxx-crash-paths",
+      "group": "index",
+      "language": "objc",
+      "dimension": "objcxx_branching_and_negative",
+      "terminal": "completed",
+      "verdict": "info_lookup",
+      "completed": true,
+      "answer_correct": true,
+      "checks": [
+        {
+          "id": "case0",
+          "passed": true,
+          "matched_any_of": [
+            "testUndefineSelector",
+            "performSelector"
+          ]
+        },
+        {
+          "id": "case1",
+          "passed": true,
+          "matched_any_of": [
+            "test[1]",
+            "越界"
+          ]
+        },
+        {
+          "id": "case2",
+          "passed": true,
+          "matched_any_of": [
+            "nil",
+            "NSDictionary",
+            "字典"
+          ]
+        },
+        {
+          "id": "case3",
+          "passed": true,
+          "matched_any_of": [
+            "testStackOverflow",
+            "递归",
+            "栈溢出"
+          ]
+        },
+        {
+          "id": "case4",
+          "passed": true,
+          "matched_any_of": [
+            "dispatch_async",
+            "addObject",
+            "NSMutableArray"
+          ]
+        },
+        {
+          "id": "case5",
+          "passed": true,
+          "matched_any_of": [
+            "SIGBUS",
+            "raise"
+          ]
+        },
+        {
+          "id": "case6",
+          "passed": true,
+          "matched_any_of": [
+            "NSException raise",
+            "testcrash"
+          ]
+        },
+        {
+          "id": "case7",
+          "passed": true,
+          "matched_any_of": [
+            "cppexceptionCrash",
+            "std::exception"
+          ]
+        },
+        {
+          "id": "case8",
+          "passed": true,
+          "matched_any_of": [
+            "152",
+            "不捕获",
+            "未捕获",
+            "直接调用"
+          ]
+        },
+        {
+          "id": "case9",
+          "passed": true,
+          "matched_any_of": [
+            "-1",
+            "Mach",
+            "*ptr",
+            "空指针",
+            "非法指针"
+          ]
+        },
+        {
+          "id": "what_string",
+          "passed": true,
+          "matched_any_of": [
+            "Something bad happened",
+            "what"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "didSelectRow.case3->testStackOverflow",
+          "passed": true
+        },
+        {
+          "id": "cppexceptionCrash->MyCPPClass.throwAnException",
+          "passed": true
+        },
+        {
+          "id": "throwAnException->MyException",
+          "passed": true
+        },
+        {
+          "id": "case7->catch std::exception->NSException",
+          "passed": true
+        }
+      ],
+      "edges_all_hit": true,
+      "missing_edges": [],
+      "forbidden_hits": [],
+      "evidence_checks": [
+        {
+          "path": "XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm",
+          "required_lines": [
+            13,
+            19,
+            24,
+            27,
+            29,
+            95,
+            101,
+            107,
+            113,
+            119,
+            124,
+            127,
+            133,
+            138,
+            144,
+            145,
+            146,
+            152,
+            157,
+            158,
+            165,
+            166,
+            169,
+            171,
+            172
+          ],
+          "covered_lines": [],
+          "missing_lines": [
+            13,
+            19,
+            24,
+            27,
+            29,
+            95,
+            101,
+            107,
+            113,
+            119,
+            124,
+            127,
+            133,
+            138,
+            144,
+            145,
+            146,
+            152,
+            157,
+            158,
+            165,
+            166,
+            169,
+            171,
+            172
+          ],
+          "passed": false,
+          "read_any_covered_lines": [
+            13,
+            19,
+            24,
+            27,
+            29,
+            95,
+            101,
+            107,
+            113,
+            119,
+            124,
+            127,
+            133,
+            138,
+            144,
+            145,
+            146,
+            152,
+            157,
+            158,
+            165,
+            166,
+            169,
+            171,
+            172
+          ],
+          "read_any_missing_lines": []
+        }
+      ],
+      "evidence_all_cited_and_read": false,
+      "evidence_missing": [
+        {
+          "path": "XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm",
+          "missing_lines": [
+            13,
+            19,
+            24,
+            27,
+            29,
+            95,
+            101,
+            107,
+            113,
+            119,
+            124,
+            127,
+            133,
+            138,
+            144,
+            145,
+            146,
+            152,
+            157,
+            158,
+            165,
+            166,
+            169,
+            171,
+            172
+          ]
+        }
+      ],
+      "uncertainty_passed": null,
+      "cited_ids": [],
+      "cited_entries": [],
+      "budget_exceeded": false,
+      "failure_category": null,
+      "elapsed_ms": 12881,
+      "tokens": {
+        "input_tokens": 28497,
+        "output_tokens": 1170,
+        "billing_tokens": 29667,
+        "context_tokens": 11167,
+        "context_cache_read_tokens": 8960
+      },
+      "tool_calls": 3,
+      "tool_counts": {
+        "list_project_files": 1,
+        "search_project_text": 1,
+        "read_project_file": 1
+      },
+      "navigation_calls": 0,
+      "read_project_file_calls": 1,
+      "read_pages": 1,
+      "error": null
+    }
+  ],
+  "summary": {
+    "text": {
+      "tasks": 10,
+      "completed": 10,
+      "answer_correct": 9,
+      "edges_all_hit": 10,
+      "evidence_all_cited_and_read": 9,
+      "budget_exceeded": 0,
+      "total_input_tokens": 809161,
+      "total_output_tokens": 23200,
+      "total_billing_tokens": 832361,
+      "average_billing_tokens": 83236.1,
+      "total_elapsed_ms": 200241,
+      "total_tool_calls": 92,
+      "total_navigation_calls": 0,
+      "total_read_project_file_calls": 48,
+      "total_read_pages": 40,
+      "tool_counts": {
+        "list_project_files": 7,
+        "read_project_file": 48,
+        "search_project_text": 37
+      }
+    },
+    "index": {
+      "tasks": 10,
+      "completed": 10,
+      "answer_correct": 9,
+      "edges_all_hit": 10,
+      "evidence_all_cited_and_read": 7,
+      "budget_exceeded": 0,
+      "total_input_tokens": 799733,
+      "total_output_tokens": 21602,
+      "total_billing_tokens": 821335,
+      "average_billing_tokens": 82133.5,
+      "total_elapsed_ms": 186519,
+      "total_tool_calls": 90,
+      "total_navigation_calls": 7,
+      "total_read_project_file_calls": 38,
+      "total_read_pages": 35,
+      "tool_counts": {
+        "get_code_outline": 1,
+        "list_project_files": 3,
+        "read_project_file": 38,
+        "search_code_index": 1,
+        "search_code_symbols": 6,
+        "search_project_text": 41
+      }
+    }
+  },
+  "paired": {
+    "tasks": 10,
+    "index_correct_text_incorrect": [],
+    "index_incorrect_text_correct": [],
+    "index_evidence_improved": [
+      "objc-orientation-callers"
+    ],
+    "index_evidence_regressed": [
+      "java-localcache-write",
+      "java-sign-static-import",
+      "objcxx-crash-paths"
+    ],
+    "index_lower_tokens": [
+      "arkts-portrait-chain",
+      "java-localcache-write",
+      "swift-preparedata-callers",
+      "swift-setmode-callers"
+    ],
+    "index_higher_tokens": [
+      "arkts-keyboard-ambiguity",
+      "java-sign-static-import",
+      "kotlin-permission-callers",
+      "kotlin-photo-filechain",
+      "objc-orientation-callers",
+      "objcxx-crash-paths"
+    ],
+    "index_used_navigation": [
+      "java-localcache-write",
+      "kotlin-photo-filechain",
+      "objc-orientation-callers",
+      "swift-preparedata-callers",
+      "swift-setmode-callers"
+    ],
+    "pairs": [
+      {
+        "task_id": "arkts-keyboard-ambiguity",
+        "answer_correct": {
+          "text": true,
+          "index": true
+        },
+        "evidence_all_cited_and_read": {
+          "text": true,
+          "index": true
+        },
+        "missing_edges": {
+          "text": [],
+          "index": []
+        },
+        "forbidden_hits": {
+          "text": [],
+          "index": []
+        },
+        "billing_tokens": {
+          "text": 35429,
+          "index": 88258
+        },
+        "token_delta_index_minus_text": 52829,
+        "elapsed_delta_ms_index_minus_text": 5333,
+        "navigation_calls": {
+          "text": 0,
+          "index": 0
+        },
+        "read_project_file_calls": {
+          "text": 1,
+          "index": 1
+        },
+        "read_pages": {
+          "text": 1,
+          "index": 1
+        }
+      },
+      {
+        "task_id": "arkts-portrait-chain",
+        "answer_correct": {
+          "text": true,
+          "index": true
+        },
+        "evidence_all_cited_and_read": {
+          "text": true,
+          "index": true
+        },
+        "missing_edges": {
+          "text": [],
+          "index": []
+        },
+        "forbidden_hits": {
+          "text": [],
+          "index": []
+        },
+        "billing_tokens": {
+          "text": 66719,
+          "index": 54601
+        },
+        "token_delta_index_minus_text": -12118,
+        "elapsed_delta_ms_index_minus_text": -2156,
+        "navigation_calls": {
+          "text": 0,
+          "index": 0
+        },
+        "read_project_file_calls": {
+          "text": 7,
+          "index": 2
+        },
+        "read_pages": {
+          "text": 5,
+          "index": 2
+        }
+      },
+      {
+        "task_id": "java-localcache-write",
+        "answer_correct": {
+          "text": true,
+          "index": true
+        },
+        "evidence_all_cited_and_read": {
+          "text": true,
+          "index": false
+        },
+        "missing_edges": {
+          "text": [],
+          "index": []
+        },
+        "forbidden_hits": {
+          "text": [],
+          "index": []
+        },
+        "billing_tokens": {
+          "text": 90629,
+          "index": 88759
+        },
+        "token_delta_index_minus_text": -1870,
+        "elapsed_delta_ms_index_minus_text": 1424,
+        "navigation_calls": {
+          "text": 0,
+          "index": 1
+        },
+        "read_project_file_calls": {
+          "text": 5,
+          "index": 3
+        },
+        "read_pages": {
+          "text": 5,
+          "index": 3
+        }
+      },
+      {
+        "task_id": "java-sign-static-import",
+        "answer_correct": {
+          "text": true,
+          "index": true
+        },
+        "evidence_all_cited_and_read": {
+          "text": true,
+          "index": false
+        },
+        "missing_edges": {
+          "text": [],
+          "index": []
+        },
+        "forbidden_hits": {
+          "text": [],
+          "index": []
+        },
+        "billing_tokens": {
+          "text": 59553,
+          "index": 73963
+        },
+        "token_delta_index_minus_text": 14410,
+        "elapsed_delta_ms_index_minus_text": 1611,
+        "navigation_calls": {
+          "text": 0,
+          "index": 0
+        },
+        "read_project_file_calls": {
+          "text": 2,
+          "index": 4
+        },
+        "read_pages": {
+          "text": 2,
+          "index": 4
+        }
+      },
+      {
+        "task_id": "kotlin-permission-callers",
+        "answer_correct": {
+          "text": false,
+          "index": false
+        },
+        "evidence_all_cited_and_read": {
+          "text": true,
+          "index": true
+        },
+        "missing_edges": {
+          "text": [],
+          "index": []
+        },
+        "forbidden_hits": {
+          "text": [],
+          "index": []
+        },
+        "billing_tokens": {
+          "text": 57614,
+          "index": 59447
+        },
+        "token_delta_index_minus_text": 1833,
+        "elapsed_delta_ms_index_minus_text": -1703,
+        "navigation_calls": {
+          "text": 0,
+          "index": 0
+        },
+        "read_project_file_calls": {
+          "text": 4,
+          "index": 4
+        },
+        "read_pages": {
+          "text": 4,
+          "index": 4
+        }
+      },
+      {
+        "task_id": "kotlin-photo-filechain",
+        "answer_correct": {
+          "text": true,
+          "index": true
+        },
+        "evidence_all_cited_and_read": {
+          "text": true,
+          "index": true
+        },
+        "missing_edges": {
+          "text": [],
+          "index": []
+        },
+        "forbidden_hits": {
+          "text": [],
+          "index": []
+        },
+        "billing_tokens": {
+          "text": 81897,
+          "index": 134681
+        },
+        "token_delta_index_minus_text": 52784,
+        "elapsed_delta_ms_index_minus_text": -1997,
+        "navigation_calls": {
+          "text": 0,
+          "index": 2
+        },
+        "read_project_file_calls": {
+          "text": 4,
+          "index": 7
+        },
+        "read_pages": {
+          "text": 4,
+          "index": 5
+        }
+      },
+      {
+        "task_id": "objc-orientation-callers",
+        "answer_correct": {
+          "text": true,
+          "index": true
+        },
+        "evidence_all_cited_and_read": {
+          "text": false,
+          "index": true
+        },
+        "missing_edges": {
+          "text": [],
+          "index": []
+        },
+        "forbidden_hits": {
+          "text": [],
+          "index": []
+        },
+        "billing_tokens": {
+          "text": 56094,
+          "index": 82332
+        },
+        "token_delta_index_minus_text": 26238,
+        "elapsed_delta_ms_index_minus_text": 1795,
+        "navigation_calls": {
+          "text": 0,
+          "index": 2
+        },
+        "read_project_file_calls": {
+          "text": 6,
+          "index": 6
+        },
+        "read_pages": {
+          "text": 5,
+          "index": 6
+        }
+      },
+      {
+        "task_id": "objcxx-crash-paths",
+        "answer_correct": {
+          "text": true,
+          "index": true
+        },
+        "evidence_all_cited_and_read": {
+          "text": true,
+          "index": false
+        },
+        "missing_edges": {
+          "text": [],
+          "index": []
+        },
+        "forbidden_hits": {
+          "text": [],
+          "index": []
+        },
+        "billing_tokens": {
+          "text": 23348,
+          "index": 29667
+        },
+        "token_delta_index_minus_text": 6319,
+        "elapsed_delta_ms_index_minus_text": -67,
+        "navigation_calls": {
+          "text": 0,
+          "index": 0
+        },
+        "read_project_file_calls": {
+          "text": 1,
+          "index": 1
+        },
+        "read_pages": {
+          "text": 1,
+          "index": 1
+        }
+      },
+      {
+        "task_id": "swift-preparedata-callers",
+        "answer_correct": {
+          "text": true,
+          "index": true
+        },
+        "evidence_all_cited_and_read": {
+          "text": true,
+          "index": true
+        },
+        "missing_edges": {
+          "text": [],
+          "index": []
+        },
+        "forbidden_hits": {
+          "text": [],
+          "index": []
+        },
+        "billing_tokens": {
+          "text": 303107,
+          "index": 157020
+        },
+        "token_delta_index_minus_text": -146087,
+        "elapsed_delta_ms_index_minus_text": -15547,
+        "navigation_calls": {
+          "text": 0,
+          "index": 1
+        },
+        "read_project_file_calls": {
+          "text": 14,
+          "index": 7
+        },
+        "read_pages": {
+          "text": 10,
+          "index": 6
+        }
+      },
+      {
+        "task_id": "swift-setmode-callers",
+        "answer_correct": {
+          "text": true,
+          "index": true
+        },
+        "evidence_all_cited_and_read": {
+          "text": true,
+          "index": true
+        },
+        "missing_edges": {
+          "text": [],
+          "index": []
+        },
+        "forbidden_hits": {
+          "text": [],
+          "index": []
+        },
+        "billing_tokens": {
+          "text": 57971,
+          "index": 52607
+        },
+        "token_delta_index_minus_text": -5364,
+        "elapsed_delta_ms_index_minus_text": -2415,
+        "navigation_calls": {
+          "text": 0,
+          "index": 1
+        },
+        "read_project_file_calls": {
+          "text": 4,
+          "index": 3
+        },
+        "read_pages": {
+          "text": 3,
+          "index": 3
+        }
+      }
+    ]
+  }
+}

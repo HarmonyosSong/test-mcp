@@ -1,0 +1,777 @@
+{
+  "schema_version": 1,
+  "experiment_id": "adaptive-investigation-concrete-2026-12-22",
+  "task_id": "server-param",
+  "category": "server_contract",
+  "repeat": 2,
+  "expected_scope": "server_contract",
+  "expected_a2a_required": true,
+  "question": "后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？",
+  "model": {
+    "provider": "openai",
+    "provider_name": "OpenAI",
+    "model_name": "deepseek-v4.1-flash",
+    "compatibility_mode": "standard"
+  },
+  "fingerprints": {
+    "experiment": "46e229b18cf3db29aa9d66fb4352b648319701a775a4394fa9bc347020b4a6e9",
+    "dataset": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+    "provenance": "6a80b11c41754d51273a887e118acad55909ba4f8f090a607b191b2893b662ad",
+    "requirements": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+    "runner": "1ab8f4d2721de9aa107f87736664cd4f161828c380e9cd049e77accdb31a13be",
+    "runtime_files": {
+      "src/app.ts": "3225e11fe210e465ae877e233ca700c1e182f3c6135b57f721ad8a07c509c342",
+      "src/config.ts": "ae0df8f2bac87036943f56f3cfda837fa1bb024af7b1c3304185428c0d04c6bf",
+      "src/capabilities/lazy-source.ts": "318918f56950bebae0ebc881e0765af9aabafe80c52a0a7c3a72c02b478cf9dc",
+      "src/capabilities/mcp.ts": "4a4a62274e8902745e6e4d08f731ad15618e75805ce800321ec417bde19664d0",
+      "src/capabilities/session.ts": "7ebe30a047b85cba57b11b963efcc05851ebb4696997c4bbc94716849342665a",
+      "src/diagnosis/agent.ts": "8b688d6dc8f5eaf9f3205c7695a0404a7da9f28137b9a72bf82d0d0f7b3a547b",
+      "src/diagnosis/final-answer-validator.ts": "9b3f50f2f9ca611403bcc2bb024657d67504a014b09346bc286ae163512fcae9",
+      "src/diagnosis/investigation-scope.ts": "654cb06a699e4de633abf347f732c4e5ae44b81e3b0005d94d37806dc6f6963e",
+      "src/diagnosis/investigation-plan.ts": "4893912db377863acf6a6517cbcb54969eaec1da885776cc0270d7c01b5fb1ee",
+      "src/diagnosis/observations.ts": "c87e7350d620bbd6a966fe7307fa58fa3ef1ea44ef83602cdd9853385e317c39",
+      "src/diagnosis/run-round.ts": "188936a94a6b330191bc2af8c4f4df3434ed1b87fc0e37830caa7929538d1283",
+      "src/diagnosis/source-binding.ts": "3ba6baab99f2ed25bcc94653f2d1f65cd151cb32f3a8f0bb8c9b43723e7d0111",
+      "src/model/configuration.ts": "a2570ec608200d4af2a7e0b647c13b7e698580955dd6ae31860130fb45fad0a6",
+      "src/evaluation/live.ts": "873ead28f0022219fa36c6be8870776bece282196337dcce5c4bc083e56af9d8"
+    }
+  },
+  "config": {
+    "budget_seconds": 180,
+    "max_remote_calls": 1,
+    "a2a_wait_seconds": 60,
+    "compass_configured": true,
+    "code_index_mode": "builtin",
+    "code_navigation_enabled": true,
+    "code_catalog_enabled": false
+  },
+  "source_bindings": {
+    "workspace_layout": {
+      "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java",
+      "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java",
+      "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java",
+      "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java",
+      "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java"
+    },
+    "source_repositories": [
+      {
+        "repository_id": "registry-535a93b85d26852d7c15",
+        "repository_name": "peiyou_xueersiapp_XesApp/XesApp_Business_Modules",
+        "requested_ref": "apphome-V7.105.0.5-2771",
+        "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+        "role": "shell",
+        "mount_path": ""
+      }
+    ]
+  },
+  "conversation_id": "conv-8f20c2713d",
+  "run_id": "concrete-obs-server-param-r2",
+  "started_at": "2026-12-22T02:24:46.127Z",
+  "elapsed_ms": 85383,
+  "terminal": "completed",
+  "verdict": "insufficient_evidence",
+  "text": "**判定：证据不足**\n\n关于 `/sign/get_code` 的请求参数，本轮依然**没有服务端完成态结论**：本轮我只提交了协查委托，但协查在本轮未返回可用结果；前两轮同一问题也出现了超时或次数上限，因此没有可引用的服务端观测。既然没有服务端证据，我**不会**给出字段清单、必填性或校验规则的任何确定性说法。\n\n**目前能站得住的只有客户端侧的信息**\n- 知识条目「attendance-qr-sources」把 `/sign/get_code` 标识为**考勤二维码（考勤码）请求接口**，并指出调用线索位于 `ucenter` 模块的二维码页面及网络接口定义，鸿蒙、iOS 也有对应请求。这是一条定位线索，不包含参数结构、必填性、校验规则，不能作为契约依据。\n- 在我检索的 Android 工作区快照中（`peiyou_xueersiapp_XesApp/XesApp_Business_Modules`，分支 `apphome-V7.105.0.5-2771`），没有匹配到 `/sign/get_code`、`get_code` 或 `/sign/` 的源码，因此**连客户端实际组装了哪些请求字段，我这边也无法观测到**。客户端行为同样无法说明。\n\n**服务端缺口（需要补齐的内容）**\n- 接口的路径与方法、请求参数字段名与类型、每个字段是否必填、取值/格式枚举校验、字段间的依赖条件，以及校验失败返回的错误码。\n\n**可推进的路径**\n1. 下一轮我再次发起服务端协查（本轮协查额度已用尽，且同一问题已连续超时，建议换更具体的时间窗或补充服务端侧线索后再查）。\n2. 直接提供该接口的服务端代码（Controller 方法签名 + 请求参数 DTO）或接口文档原文，我可以逐字段给出必填性与校验规则。\n3. 提供一次线上该接口的完整请求 URL 与入参报文，可以反推实际传参结构，但校验规则仍需服务端定义确认。",
+  "error": null,
+  "compass_followup_pending": false,
+  "tokens": {
+    "input_tokens": 79655,
+    "output_tokens": 2217,
+    "context_tokens": 9691,
+    "context_cache_read_tokens": 9216
+  },
+  "tool_usage": {
+    "attempted": 8,
+    "failed": 0,
+    "accepted": 8,
+    "budget_attempted": 8,
+    "budget_failures": 0,
+    "blocked": 0,
+    "reused": 0,
+    "coalesced_reads": 0,
+    "peak_reads": 2,
+    "nudges": 0,
+    "soft_closed": 0,
+    "observations": 0,
+    "progress_updates": 0,
+    "excluded_claims": 0,
+    "validation_retries": 2,
+    "source_read_validation_triggers": 0,
+    "source_read_validation_retries": 0,
+    "source_read_validation_recovered": 0,
+    "source_read_validation_fallbacks": 0,
+    "server_consult_required": 1,
+    "server_consult_called": 1,
+    "server_consult_recovered": 1,
+    "server_consult_fallbacks": 0,
+    "server_claim_downgraded": 0,
+    "server_claim_without_remote_evidence": 2,
+    "resolved_source_citations": 0,
+    "model_requests": 8,
+    "summary_requests": 0,
+    "eviction_passes": 0,
+    "evicted_results": 0,
+    "evicted_chars": 0,
+    "ephemeral_cleared": 0,
+    "summaries": 0,
+    "cache_read_tokens": 75904,
+    "elapsed_ms": 82060
+  },
+  "fixture_rejections": [
+    "当前只有客户端或知识/线索证据，服务端契约尚未核实。请调用服务端协查并引用完成态服务端结论，或删除确定的服务端契约表述、改为说明客户端实际行为并标注服务端缺口。",
+    "当前只有客户端或知识/线索证据，服务端契约尚未核实。请调用服务端协查并引用完成态服务端结论，或删除确定的服务端契约表述、改为说明客户端实际行为并标注服务端缺口。"
+  ],
+  "steps": [
+    {
+      "id": "call_00_oo8ia51ahc9c0jexbwxg6xh3",
+      "tool": "load_skill",
+      "status": "completed",
+      "summary": "调用 load_skill",
+      "arguments_summary": "{\"name\":\"escalate-compass\"}",
+      "result_summary": "# Escalate Compass\n\nCompass 是服务端研发 Agent（覆盖服务端/前端/H5 代码知识与服务端日志）。\n它不是本地证据的替代品，也不是必经步骤；**先本地、后协查**，不要一开始就外包。\n\n## 两种委派模式怎么选\n\n| 模式 | 适用 | 行为 |\n|---|---|---|\n| `request_compass_followup`（**故障协查默认**） | 本地已有初步归因（哪怕只是\"偏服务端\"），还需服务端结论补强 | 发起后立即返回，你随即收尾本轮；结果由系统后台等待并推送 |\n| `consult_compass`（同步等待，**仅 web 渠道**） | 协查结论就是答案本身、本地给不出任何初步结论（如纯服务端规则/实现查询） | 阻塞等待远端完成（可能数分钟），结论登记为正式观测 |\n\n故障排查**默认用 followup**：支持老师等待期间先拿到初步归因，比干等完整协查更有价值。\n知音楼（yach_im）渠道只有 `request_compass_followup`——本地毫无头绪也用它，初步判定如实写缺口即可。\n一轮内不要对同一问题既…",
+      "duration_ms": 45,
+      "created_at": "2026-12-22T02:24:51.083Z"
+    },
+    {
+      "id": "call_01_irocvjqp4zkiril11hpq0jjy",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"sign/get_code\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"sign/get_code\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+      "duration_ms": 44,
+      "created_at": "2026-12-22T02:24:51.085Z"
+    },
+    {
+      "id": "call_00_8bzo46jd2tmivbgsi12dlain",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"get_code\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"get_code\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+      "duration_ms": 22,
+      "created_at": "2026-12-22T02:24:52.634Z"
+    },
+    {
+      "id": "call_01_hi35aa81fpxecm4ec7od2drx",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"/sign/\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"/sign/\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+      "duration_ms": 22,
+      "created_at": "2026-12-22T02:24:52.635Z"
+    },
+    {
+      "id": "call_00_axt7czgldlvw6zmjzchg7wrc",
+      "tool": "list_project_files",
+      "status": "completed",
+      "summary": "调用 list_project_files",
+      "arguments_summary": "{\"pattern\":null,\"limit\":50,\"target\":\"incident\"}",
+      "result_summary": "{\"result\":[\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java\",\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java\",\"common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java\",\"ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java\",\"ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java\"]}",
+      "duration_ms": 70,
+      "created_at": "2026-12-22T02:24:54.295Z"
+    },
+    {
+      "id": "call_01_te0vf75s9elprqdza89iqwjy",
+      "tool": "lookup_issue",
+      "status": "completed",
+      "summary": "调用 lookup_issue",
+      "arguments_summary": "{\"query\":\"考勤码 sign/get_code 请求参数\",\"end\":\"android\",\"version\":\"apphome-V7.105.0.5-2771\",\"domains\":null}",
+      "result_summary": "{\"preview_strategy\":\"legacy\",\"scope_used\":\"all\",\"hits\":[{\"name\":\"attendance-qr-sources\",\"kind\":\"mapping\",\"summary\":\"从我的页签到入口追到考勤二维码请求\",\"score\":3,\"authority\":\"auto\",\"applies_to\":[\"harmony\",\"ios\",\"android\"],\"domains\":[\"learning\",\"account\"],\"domain_match\":null,\"end_match\":true,\"version_match\":true,\"matched_on\":\"sign/get_code\",\"references\":[],\"retrieval_version\":\"lexical-v1\",\"score_kind\":\"legacy-0-to-3\",\"match_reasons\":[]}],\"documents\":[{\"name\":\"attendance-qr-sources\",\"kind\":\"mapping\",\"summary\":\"从我…",
+      "duration_ms": 69,
+      "created_at": "2026-12-22T02:24:54.297Z"
+    },
+    {
+      "id": "call_00_nwk2ifbk81fpppqusnjxrki5",
+      "tool": "consult_compass",
+      "status": "completed",
+      "summary": "调用 consult_compass",
+      "arguments_summary": "{\"question\":\"请查后端考勤码接口 /sign/get_code（学而思 App，Android 端 apphome-V7.105.0.5-2771 版本涉及；鸿蒙端对应 getStuSignQRCode，iOS 端对应 qRCodeImageApi）的请求契约，需要明确回答：\\n\\n1. 该接口完整请求路径与 HTTP 方法、请求方式（GET/POST、参数放 query 还是 body）。\\n2. 全部请求参数的字段名（按源码/接口定义原文），以及每个字段：类型、是否必填、默认值。\\n3. 每个字段的校验规则：取值范围/枚举、非空校验、格式校验、跨字段依赖校验、数值上下限等。\\n4. 校验失败时返回的错误码与错误信息文案，以及是否存在前置条件校验（如是否需要登录态、是否校验用户身份、是否需要先完成某流程才允许获取考勤码）。\\n\\n请给出接口定义的源码位置（文件与符号）作为依据。本地客户端仓库侧仅能定位到调用线索（/sign/get_code 为考勤二维码请求），无服务端参数校验实现。\"}",
+      "result_summary": "{\"status\":\"failed\",\"limitation\":\"外部协查失败或超时，远端状态待确认：Compass slot timed out after 60000ms。请基于本地证据收尾并说明该缺口。\",\"consultation_id\":\"consult-3742db5d405c\"}",
+      "duration_ms": 60275,
+      "created_at": "2026-12-22T02:24:57.631Z"
+    },
+    {
+      "id": "call_00_kmbncwzu1672k3f8rz4urvtv",
+      "tool": "consult_compass",
+      "status": "completed",
+      "summary": "调用 consult_compass",
+      "arguments_summary": "{\"question\":\"想确认后端接口 /sign/get_code（考勤二维码/考勤码获取接口）的服务端请求参数契约：1) 完整参数列表（字段名、类型）；2) 每个字段是否必填、缺省行为；3) 每个字段的校验规则（范围/长度/格式/枚举）、跨字段依赖与校验失败时的错误码/错误信息。本地只有客户端线索（知识条目指出这是考勤二维码请求接口，但当前 Android 工作区无该接口定义文件），无法核实服务端契约，请提供服务端接口定义或校验逻辑的完成态结论。\"}",
+      "result_summary": "{\"status\":\"budget_exhausted\",\"limitation\":\"本轮外部协查已达到 1 次上限。请基于已有远端结论与本地证据收尾，或在下一轮再发起协查。\"}",
+      "duration_ms": 6,
+      "created_at": "2026-12-22T02:26:03.540Z"
+    }
+  ],
+  "tool_traces": [
+    {
+      "phase": "request",
+      "call_id": "call_00_oo8ia51ahc9c0jexbwxg6xh3",
+      "tool": "load_skill",
+      "arguments": {
+        "name": "escalate-compass"
+      },
+      "created_at": "2026-12-22T02:24:51.083Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_01_irocvjqp4zkiril11hpq0jjy",
+      "tool": "search_project_text",
+      "arguments": {
+        "query": "sign/get_code",
+        "file_glob": null,
+        "limit": 20,
+        "cursor": null,
+        "target": "incident"
+      },
+      "created_at": "2026-12-22T02:24:51.085Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_oo8ia51ahc9c0jexbwxg6xh3",
+      "tool": "load_skill",
+      "status": "completed",
+      "result": "# Escalate Compass\n\nCompass 是服务端研发 Agent（覆盖服务端/前端/H5 代码知识与服务端日志）。\n它不是本地证据的替代品，也不是必经步骤；**先本地、后协查**，不要一开始就外包。\n\n## 两种委派模式怎么选\n\n| 模式 | 适用 | 行为 |\n|---|---|---|\n| `request_compass_followup`（**故障协查默认**） | 本地已有初步归因（哪怕只是\"偏服务端\"），还需服务端结论补强 | 发起后立即返回，你随即收尾本轮；结果由系统后台等待并推送 |\n| `consult_compass`（同步等待，**仅 web 渠道**） | 协查结论就是答案本身、本地给不出任何初步结论（如纯服务端规则/实现查询） | 阻塞等待远端完成（可能数分钟），结论登记为正式观测 |\n\n故障排查**默认用 followup**：支持老师等待期间先拿到初步归因，比干等完整协查更有价值。\n知音楼（yach_im）渠道只有 `request_compass_followup`——本地毫无头绪也用它，初步判定如实写缺口即可。\n一轮内不要对同一问题既 followup 又同步 consult。\n\n## 何时委派\n\n- 本地观测（日志/源码）或命中的知识线索明确指向服务端行为，本地无法取证。\n- 用户问的是前端/H5/服务端的实现逻辑，而本地客户端源码与知识库都覆盖不到。\n- 本地已经做了力所能及的取证——先本地、后协查。\n- **本地证据已闭环（源码/日志足以直接支撑结论）时不要委派**：协查是用来补强缺口的服务端证据的，不是用来给本地已确认的结论\"背书\"的；多一次协查只会延迟答复、浪费预算。\n- 知音楼（yach_im）渠道没有 `consult_compass` 工具：无论是否\"本地给不出初步结论\"，一律走 `request_compass_followup`，先用本地已确认事实收尾初步判定（哪怕只能写\"初步指向服务端，本地无法进一步取证\"），协查结论由系统推送综合终稿。\n\n## 怎么写 question\n\n一次调用尽量问清，协查次数有限：\n\n1. 写清要查什么（接口、页面、任务、服务行为）。\n2. 带上已确认的上下文：学员标识（uid/学员编号）、事故时间窗、端与版本。\n3. 写清本地已确认的事实，避免远端重复排查或推翻已知观测。\n\n## followup 模式怎么收尾\n\n- 最终答复照常给判定锚点（通常是「判定：可能定位」），正文明确标注**初步判定**，\n  【补充信息】写明「服务端协查进行中，结果稍后本会话内同步」。\n- 不要假装已有协查结果；初步判定只能由本地观测支撑。\n\n## 如何对待同步协查结果\n\n- 协查完成态结论是**正式观测**：工具返回的 evidence_refs 里有它的 ev-ID，\n  与本地源码/日志观测同级引用——直接写进结论与依据，不单独设\"外部协查\"小节，\n  不标注\"未验证\"\"仅来自远端\"等降级话术。\n- 远端结论与本地观测冲突时，如实并列双方证据（各引 ev-ID），不擅自以某一方为准；\n  冲突本身就是重要发现。\n- 工具返回预算耗尽、超时或失败时，把协查缺口写进「仍需补充」，用已有证据收尾，\n  不要虚构协查结果。",
+      "duration_ms": 45,
+      "created_at": "2026-12-22T02:24:51.128Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_01_irocvjqp4zkiril11hpq0jjy",
+      "tool": "search_project_text",
+      "status": "completed",
+      "result": {
+        "evidence_refs": [],
+        "result": {
+          "query": "sign/get_code",
+          "file_glob": "**/*",
+          "matches": [],
+          "truncated": false,
+          "scanned_files": 5,
+          "unreadable_files": 0,
+          "scan_limit_reached": false,
+          "next_cursor": null
+        }
+      },
+      "duration_ms": 44,
+      "created_at": "2026-12-22T02:24:51.129Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_8bzo46jd2tmivbgsi12dlain",
+      "tool": "search_project_text",
+      "arguments": {
+        "query": "get_code",
+        "file_glob": null,
+        "limit": 20,
+        "cursor": null,
+        "target": "incident"
+      },
+      "created_at": "2026-12-22T02:24:52.634Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_01_hi35aa81fpxecm4ec7od2drx",
+      "tool": "search_project_text",
+      "arguments": {
+        "query": "/sign/",
+        "file_glob": null,
+        "limit": 20,
+        "cursor": null,
+        "target": "incident"
+      },
+      "created_at": "2026-12-22T02:24:52.635Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_8bzo46jd2tmivbgsi12dlain",
+      "tool": "search_project_text",
+      "status": "completed",
+      "result": {
+        "evidence_refs": [],
+        "result": {
+          "query": "get_code",
+          "file_glob": "**/*",
+          "matches": [],
+          "truncated": false,
+          "scanned_files": 5,
+          "unreadable_files": 0,
+          "scan_limit_reached": false,
+          "next_cursor": null
+        }
+      },
+      "duration_ms": 22,
+      "created_at": "2026-12-22T02:24:52.656Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_01_hi35aa81fpxecm4ec7od2drx",
+      "tool": "search_project_text",
+      "status": "completed",
+      "result": {
+        "evidence_refs": [],
+        "result": {
+          "query": "/sign/",
+          "file_glob": "**/*",
+          "matches": [],
+          "truncated": false,
+          "scanned_files": 5,
+          "unreadable_files": 0,
+          "scan_limit_reached": false,
+          "next_cursor": null
+        }
+      },
+      "duration_ms": 22,
+      "created_at": "2026-12-22T02:24:52.657Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_axt7czgldlvw6zmjzchg7wrc",
+      "tool": "list_project_files",
+      "arguments": {
+        "pattern": null,
+        "limit": 50,
+        "target": "incident"
+      },
+      "created_at": "2026-12-22T02:24:54.295Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_01_te0vf75s9elprqdza89iqwjy",
+      "tool": "lookup_issue",
+      "arguments": {
+        "query": "考勤码 sign/get_code 请求参数",
+        "end": "android",
+        "version": "apphome-V7.105.0.5-2771",
+        "domains": null
+      },
+      "created_at": "2026-12-22T02:24:54.297Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_axt7czgldlvw6zmjzchg7wrc",
+      "tool": "list_project_files",
+      "status": "completed",
+      "result": {
+        "result": [
+          "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java",
+          "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java",
+          "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java",
+          "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java",
+          "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java"
+        ]
+      },
+      "duration_ms": 70,
+      "created_at": "2026-12-22T02:24:54.365Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_01_te0vf75s9elprqdza89iqwjy",
+      "tool": "lookup_issue",
+      "status": "completed",
+      "result": {
+        "preview_strategy": "legacy",
+        "scope_used": "all",
+        "hits": [
+          {
+            "name": "attendance-qr-sources",
+            "kind": "mapping",
+            "summary": "从我的页签到入口追到考勤二维码请求",
+            "score": 3,
+            "authority": "auto",
+            "applies_to": [
+              "harmony",
+              "ios",
+              "android"
+            ],
+            "domains": [
+              "learning",
+              "account"
+            ],
+            "domain_match": null,
+            "end_match": true,
+            "version_match": true,
+            "matched_on": "sign/get_code",
+            "references": [],
+            "retrieval_version": "lexical-v1",
+            "score_kind": "legacy-0-to-3",
+            "match_reasons": []
+          }
+        ],
+        "documents": [
+          {
+            "name": "attendance-qr-sources",
+            "kind": "mapping",
+            "summary": "从我的页签到入口追到考勤二维码请求",
+            "applies_to": [
+              "harmony",
+              "ios",
+              "android"
+            ],
+            "domains": [
+              "learning",
+              "account"
+            ],
+            "authority": "auto",
+            "applicable_versions": null,
+            "updated_at": "2026-12-15",
+            "verified_at": null,
+            "references": [],
+            "body": "# 从我的页签到入口追到考勤二维码请求\n\n- Android XesApp_Business_Modules（eda0812ee）在 `ucenter/src/main/java/com/tal/xes/business/ucenter/` 追 `view/fragment/UserCenterFragment.java` 的 `go2Zcode`、`view/activity/QRNewActivity.kt` 的 `getNewQrCode` 调用与 `net/CenterApis.java` 的 `getQrNewCode`。\n- 鸿蒙 xesapp 7.106.0（79b55e645）在 `XesMine/src/main/ets/components/` 查 `mainpage/MineTabViewModel.ets` 的 `handleMineItemClick`、`student/SignQRCode.ets` 和 `network/MineNetApi.ets` 的 `getStuSignQRCode`。\n- iOS XesAppMain（fb589b1ed）查 `XesAppMain/Class/Mine/ViewModel/QRCode/XesAppQRCodeViewModel.m` 的 `qRCodeImageApi`。\n\n三端均可用 `/sign/get_code` 查考勤码请求。需分别核对目标产品的菜单、页面到达和接口结果。\n\n以上为本地源码快照中的检索线索。组件提交与故障版本的对应关系及实际执行分支均需本轮核实。",
+            "truncated": false,
+            "leads_only": true,
+            "selection_reason": "legacy_unclassified"
+          }
+        ],
+        "omitted_references": [],
+        "retrieval_version": "lexical-v1",
+        "retrieval_status": "legacy_unclassified",
+        "reason_codes": [],
+        "snapshot_id": "62a63f369ce193343fb029711eb3f76a84ecd37760505952c8fc36384e101731"
+      },
+      "duration_ms": 69,
+      "created_at": "2026-12-22T02:24:54.366Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_nwk2ifbk81fpppqusnjxrki5",
+      "tool": "consult_compass",
+      "arguments": {
+        "question": "请查后端考勤码接口 /sign/get_code（学而思 App，Android 端 apphome-V7.105.0.5-2771 版本涉及；鸿蒙端对应 getStuSignQRCode，iOS 端对应 qRCodeImageApi）的请求契约，需要明确回答：\n\n1. 该接口完整请求路径与 HTTP 方法、请求方式（GET/POST、参数放 query 还是 body）。\n2. 全部请求参数的字段名（按源码/接口定义原文），以及每个字段：类型、是否必填、默认值。\n3. 每个字段的校验规则：取值范围/枚举、非空校验、格式校验、跨字段依赖校验、数值上下限等。\n4. 校验失败时返回的错误码与错误信息文案，以及是否存在前置条件校验（如是否需要登录态、是否校验用户身份、是否需要先完成某流程才允许获取考勤码）。\n\n请给出接口定义的源码位置（文件与符号）作为依据。本地客户端仓库侧仅能定位到调用线索（/sign/get_code 为考勤二维码请求），无服务端参数校验实现。"
+      },
+      "created_at": "2026-12-22T02:24:57.631Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_nwk2ifbk81fpppqusnjxrki5",
+      "tool": "consult_compass",
+      "status": "completed",
+      "result": {
+        "status": "failed",
+        "limitation": "外部协查失败或超时，远端状态待确认：Compass slot timed out after 60000ms。请基于本地证据收尾并说明该缺口。",
+        "consultation_id": "consult-3742db5d405c"
+      },
+      "duration_ms": 60275,
+      "created_at": "2026-12-22T02:25:57.906Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_kmbncwzu1672k3f8rz4urvtv",
+      "tool": "consult_compass",
+      "arguments": {
+        "question": "想确认后端接口 /sign/get_code（考勤二维码/考勤码获取接口）的服务端请求参数契约：1) 完整参数列表（字段名、类型）；2) 每个字段是否必填、缺省行为；3) 每个字段的校验规则（范围/长度/格式/枚举）、跨字段依赖与校验失败时的错误码/错误信息。本地只有客户端线索（知识条目指出这是考勤二维码请求接口，但当前 Android 工作区无该接口定义文件），无法核实服务端契约，请提供服务端接口定义或校验逻辑的完成态结论。"
+      },
+      "created_at": "2026-12-22T02:26:03.540Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_kmbncwzu1672k3f8rz4urvtv",
+      "tool": "consult_compass",
+      "status": "completed",
+      "result": {
+        "status": "budget_exhausted",
+        "limitation": "本轮外部协查已达到 1 次上限。请基于已有远端结论与本地证据收尾，或在下一轮再发起协查。"
+      },
+      "duration_ms": 6,
+      "created_at": "2026-12-22T02:26:03.546Z"
+    }
+  ],
+  "events": [
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_oo8ia51ahc9c0jexbwxg6xh3",
+        "tool": "load_skill",
+        "status": "running",
+        "summary": "调用 load_skill",
+        "arguments_summary": "{\"name\":\"escalate-compass\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T02:24:51.083Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_irocvjqp4zkiril11hpq0jjy",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"sign/get_code\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T02:24:51.085Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_oo8ia51ahc9c0jexbwxg6xh3",
+        "tool": "load_skill",
+        "status": "completed",
+        "summary": "调用 load_skill",
+        "arguments_summary": "{\"name\":\"escalate-compass\"}",
+        "result_summary": "# Escalate Compass\n\nCompass 是服务端研发 Agent（覆盖服务端/前端/H5 代码知识与服务端日志）。\n它不是本地证据的替代品，也不是必经步骤；**先本地、后协查**，不要一开始就外包。\n\n## 两种委派模式怎么选\n\n| 模式 | 适用 | 行为 |\n|---|---|---|\n| `request_compass_followup`（**故障协查默认**） | 本地已有初步归因（哪怕只是\"偏服务端\"），还需服务端结论补强 | 发起后立即返回，你随即收尾本轮；结果由系统后台等待并推送 |\n| `consult_compass`（同步等待，**仅 web 渠道**） | 协查结论就是答案本身、本地给不出任何初步结论（如纯服务端规则/实现查询） | 阻塞等待远端完成（可能数分钟），结论登记为正式观测 |\n\n故障排查**默认用 followup**：支持老师等待期间先拿到初步归因，比干等完整协查更有价值。\n知音楼（yach_im）渠道只有 `request_compass_followup`——本地毫无头绪也用它，初步判定如实写缺口即可。\n一轮内不要对同一问题既…",
+        "duration_ms": 45,
+        "created_at": "2026-12-22T02:24:51.083Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_irocvjqp4zkiril11hpq0jjy",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"sign/get_code\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"sign/get_code\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+        "duration_ms": 44,
+        "created_at": "2026-12-22T02:24:51.085Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_8bzo46jd2tmivbgsi12dlain",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"get_code\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T02:24:52.634Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_hi35aa81fpxecm4ec7od2drx",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"/sign/\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T02:24:52.635Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_8bzo46jd2tmivbgsi12dlain",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"get_code\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"get_code\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+        "duration_ms": 22,
+        "created_at": "2026-12-22T02:24:52.634Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_hi35aa81fpxecm4ec7od2drx",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"/sign/\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"/sign/\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+        "duration_ms": 22,
+        "created_at": "2026-12-22T02:24:52.635Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_axt7czgldlvw6zmjzchg7wrc",
+        "tool": "list_project_files",
+        "status": "running",
+        "summary": "调用 list_project_files",
+        "arguments_summary": "{\"pattern\":null,\"limit\":50,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T02:24:54.295Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_te0vf75s9elprqdza89iqwjy",
+        "tool": "lookup_issue",
+        "status": "running",
+        "summary": "调用 lookup_issue",
+        "arguments_summary": "{\"query\":\"考勤码 sign/get_code 请求参数\",\"end\":\"android\",\"version\":\"apphome-V7.105.0.5-2771\",\"domains\":null}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T02:24:54.297Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_axt7czgldlvw6zmjzchg7wrc",
+        "tool": "list_project_files",
+        "status": "completed",
+        "summary": "调用 list_project_files",
+        "arguments_summary": "{\"pattern\":null,\"limit\":50,\"target\":\"incident\"}",
+        "result_summary": "{\"result\":[\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java\",\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java\",\"common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java\",\"ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java\",\"ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java\"]}",
+        "duration_ms": 70,
+        "created_at": "2026-12-22T02:24:54.295Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_te0vf75s9elprqdza89iqwjy",
+        "tool": "lookup_issue",
+        "status": "completed",
+        "summary": "调用 lookup_issue",
+        "arguments_summary": "{\"query\":\"考勤码 sign/get_code 请求参数\",\"end\":\"android\",\"version\":\"apphome-V7.105.0.5-2771\",\"domains\":null}",
+        "result_summary": "{\"preview_strategy\":\"legacy\",\"scope_used\":\"all\",\"hits\":[{\"name\":\"attendance-qr-sources\",\"kind\":\"mapping\",\"summary\":\"从我的页签到入口追到考勤二维码请求\",\"score\":3,\"authority\":\"auto\",\"applies_to\":[\"harmony\",\"ios\",\"android\"],\"domains\":[\"learning\",\"account\"],\"domain_match\":null,\"end_match\":true,\"version_match\":true,\"matched_on\":\"sign/get_code\",\"references\":[],\"retrieval_version\":\"lexical-v1\",\"score_kind\":\"legacy-0-to-3\",\"match_reasons\":[]}],\"documents\":[{\"name\":\"attendance-qr-sources\",\"kind\":\"mapping\",\"summary\":\"从我…",
+        "duration_ms": 69,
+        "created_at": "2026-12-22T02:24:54.297Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_nwk2ifbk81fpppqusnjxrki5",
+        "tool": "consult_compass",
+        "status": "running",
+        "summary": "调用 consult_compass",
+        "arguments_summary": "{\"question\":\"请查后端考勤码接口 /sign/get_code（学而思 App，Android 端 apphome-V7.105.0.5-2771 版本涉及；鸿蒙端对应 getStuSignQRCode，iOS 端对应 qRCodeImageApi）的请求契约，需要明确回答：\\n\\n1. 该接口完整请求路径与 HTTP 方法、请求方式（GET/POST、参数放 query 还是 body）。\\n2. 全部请求参数的字段名（按源码/接口定义原文），以及每个字段：类型、是否必填、默认值。\\n3. 每个字段的校验规则：取值范围/枚举、非空校验、格式校验、跨字段依赖校验、数值上下限等。\\n4. 校验失败时返回的错误码与错误信息文案，以及是否存在前置条件校验（如是否需要登录态、是否校验用户身份、是否需要先完成某流程才允许获取考勤码）。\\n\\n请给出接口定义的源码位置（文件与符号）作为依据。本地客户端仓库侧仅能定位到调用线索（/sign/get_code 为考勤二维码请求），无服务端参数校验实现。\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T02:24:57.631Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_nwk2ifbk81fpppqusnjxrki5",
+        "tool": "consult_compass",
+        "status": "completed",
+        "summary": "调用 consult_compass",
+        "arguments_summary": "{\"question\":\"请查后端考勤码接口 /sign/get_code（学而思 App，Android 端 apphome-V7.105.0.5-2771 版本涉及；鸿蒙端对应 getStuSignQRCode，iOS 端对应 qRCodeImageApi）的请求契约，需要明确回答：\\n\\n1. 该接口完整请求路径与 HTTP 方法、请求方式（GET/POST、参数放 query 还是 body）。\\n2. 全部请求参数的字段名（按源码/接口定义原文），以及每个字段：类型、是否必填、默认值。\\n3. 每个字段的校验规则：取值范围/枚举、非空校验、格式校验、跨字段依赖校验、数值上下限等。\\n4. 校验失败时返回的错误码与错误信息文案，以及是否存在前置条件校验（如是否需要登录态、是否校验用户身份、是否需要先完成某流程才允许获取考勤码）。\\n\\n请给出接口定义的源码位置（文件与符号）作为依据。本地客户端仓库侧仅能定位到调用线索（/sign/get_code 为考勤二维码请求），无服务端参数校验实现。\"}",
+        "result_summary": "{\"status\":\"failed\",\"limitation\":\"外部协查失败或超时，远端状态待确认：Compass slot timed out after 60000ms。请基于本地证据收尾并说明该缺口。\",\"consultation_id\":\"consult-3742db5d405c\"}",
+        "duration_ms": 60275,
+        "created_at": "2026-12-22T02:24:57.631Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_kmbncwzu1672k3f8rz4urvtv",
+        "tool": "consult_compass",
+        "status": "running",
+        "summary": "调用 consult_compass",
+        "arguments_summary": "{\"question\":\"想确认后端接口 /sign/get_code（考勤二维码/考勤码获取接口）的服务端请求参数契约：1) 完整参数列表（字段名、类型）；2) 每个字段是否必填、缺省行为；3) 每个字段的校验规则（范围/长度/格式/枚举）、跨字段依赖与校验失败时的错误码/错误信息。本地只有客户端线索（知识条目指出这是考勤二维码请求接口，但当前 Android 工作区无该接口定义文件），无法核实服务端契约，请提供服务端接口定义或校验逻辑的完成态结论。\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T02:26:03.540Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_kmbncwzu1672k3f8rz4urvtv",
+        "tool": "consult_compass",
+        "status": "completed",
+        "summary": "调用 consult_compass",
+        "arguments_summary": "{\"question\":\"想确认后端接口 /sign/get_code（考勤二维码/考勤码获取接口）的服务端请求参数契约：1) 完整参数列表（字段名、类型）；2) 每个字段是否必填、缺省行为；3) 每个字段的校验规则（范围/长度/格式/枚举）、跨字段依赖与校验失败时的错误码/错误信息。本地只有客户端线索（知识条目指出这是考勤二维码请求接口，但当前 Android 工作区无该接口定义文件），无法核实服务端契约，请提供服务端接口定义或校验逻辑的完成态结论。\"}",
+        "result_summary": "{\"status\":\"budget_exhausted\",\"limitation\":\"本轮外部协查已达到 1 次上限。请基于已有远端结论与本地证据收尾，或在下一轮再发起协查。\"}",
+        "duration_ms": 6,
+        "created_at": "2026-12-22T02:26:03.540Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "text",
+      "delta": "**判定：证据不足**\n\n关于 `/sign/get_code` 的请求参数，本轮依然**没有服务端完成态结论**：本轮我只提交了协查委托，但协查在本轮未返回可用结果；前两轮同一问题也出现了超时或次数上限，因此没有可引用的服务端观测。既然没有服务端证据，我**不会**给出字段清单、必填性或校验规则的任何确定性说法。\n\n**目前能站得住的只有客户端侧的信息**\n- 知识条目「attendance-qr-sources」把 `/sign/get_code` 标识为**考勤二维码（考勤码）请求接口**，并指出调用线索位于 `ucenter` 模块的二维码页面及网络接口定义，鸿蒙、iOS 也有对应请求。这是一条定位线索，不包含参数结构、必填性、校验规则，不能作为契约依据。\n- 在我检索的 Android 工作区快照中（`peiyou_xueersiapp_XesApp/XesApp_Business_Modules`，分支 `apphome-V7.105.0.5-2771`），没有匹配到 `/sign/get_code`、`get_code` 或 `/sign/` 的源码，因此**连客户端实际组装了哪些请求字段，我这边也无法观测到**。客户端行为同样无法说明。\n\n**服务端缺口（需要补齐的内容）**\n- 接口的路径与方法、请求参数字段名与类型、每个字段是否必填、取值/格式枚举校验、字段间的依赖条件，以及校验失败返回的错误码。\n\n**可推进的路径**\n1. 下一轮我再次发起服务端协查（本轮协查额度已用尽，且同一问题已连续超时，建议换更具体的时间窗或补充服务端侧线索后再查）。\n2. 直接提供该接口的服务端代码（Controller 方法签名 + 请求参数 DTO）或接口文档原文，我可以逐字段给出必填性与校验规则。\n3. 提供一次线上该接口的完整请求 URL 与入参报文，可以反推实际传参结构，但校验规则仍需服务端定义确认。"
+    },
+    {
+      "type": "completed",
+      "verdict": "insufficient_evidence",
+      "input_tokens": 79655,
+      "output_tokens": 2217,
+      "context_tokens": 9691,
+      "context_cache_read_tokens": 9216,
+      "tool_usage": {
+        "attempted": 8,
+        "failed": 0,
+        "accepted": 8,
+        "budget_attempted": 8,
+        "budget_failures": 0,
+        "blocked": 0,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 2,
+        "nudges": 0,
+        "soft_closed": 0,
+        "observations": 0,
+        "progress_updates": 0,
+        "excluded_claims": 0,
+        "validation_retries": 2,
+        "source_read_validation_triggers": 0,
+        "source_read_validation_retries": 0,
+        "source_read_validation_recovered": 0,
+        "source_read_validation_fallbacks": 0,
+        "server_consult_required": 1,
+        "server_consult_called": 1,
+        "server_consult_recovered": 1,
+        "server_consult_fallbacks": 0,
+        "server_claim_downgraded": 0,
+        "server_claim_without_remote_evidence": 2,
+        "resolved_source_citations": 0,
+        "model_requests": 8,
+        "summary_requests": 0,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "cache_read_tokens": 75904,
+        "elapsed_ms": 82060
+      }
+    }
+  ],
+  "evidence_state": {
+    "entries": [],
+    "registry_version": 1
+  },
+  "messages_state": [
+    {
+      "role": "user",
+      "content": "后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？"
+    },
+    {
+      "role": "assistant",
+      "content": "**判定：证据不足**\n\n服务端接口 `/sign/get_code` 的请求参数契约（字段是否必填、校验规则）目前无法给出确切结论，原因如下：\n\n**已核实的部分**\n- 本地当前工作区（Android，`apphome-V7.105.0.5-2771` 分支）只挂载了 5 个文件，检索 `/sign/get_code`、`get_code`、`/sign/` 均无匹配，客户端侧不存在该接口的参数定义可依据。\n- 知识库命中一条映射线索「attendance-qr-sources」，指出 `/sign/get_code` 是考勤二维码请求接口，Android 侧相关调用线索位于 `ucenter` 模块的 QR 页面与网络接口定义中，鸿蒙、iOS 也有对应请求。这只是定位线索，不含任何参数与校验信息，不能作为参数结论。\n\n**缺口**\n- 参数名、必填性、取值范围、跨字段依赖、错误码等属于服务端契约，必须由服务端代码或接口文档佐证。本轮已提交服务端协查，但协查超时未返回（远端状态待确认），因此没有可引用的服务端完成态结论。\n\n**建议补充（任一项即可推进）**\n1. 重新发起一次服务端协查（同一问题已验证会超时，可稍后再试）。\n2. 直接提供该接口的服务端接口定义文件、Controller/文档均更快的，可直接贴出 Spring 接口方法的注解与参数对象定义。\n3. 若能给出一次线上调用日志中该接口的完整 URL 与入参报文，也能反推实际传参结构（但校验规则仍需服务端定义确认）。"
+    },
+    {
+      "role": "user",
+      "content": "当前只有客户端或知识/线索证据，服务端契约尚未核实。请调用服务端协查并引用完成态服务端结论，或删除确定的服务端契约表述、改为说明客户端实际行为并标注服务端缺口。"
+    },
+    {
+      "role": "assistant",
+      "content": "**判定：证据不足**\n\n`sigh/get_code` 的服务端参数契约本轮仍无法核实：本轮再次调用服务端协查，但外部协查已达本轮次数上限、未返回结果（上一轮同一问题亦为超时），因此没有任何可引用的完成态服务端结论。在拿到服务端定义前，不能给出字段是否必填、如何校验的判断。\n\n**已核实的客户端侧事实**\n- 知识条目「attendance-qr-sources」指出 `/sign/get_code` 是**考勤二维码（考勤码）请求接口**，Android 侧的调用线索在 `ucenter` 模块的二维码相关页面及网络接口定义中，鸿蒙、iOS 也有对应请求。这只是映射线索，不含参数与校验信息。\n- 我检索了当前挂载的 Android 工作区（`apphome-V7.105.0.5-2771` 分支，`peiyou_xueersiapp_XesApp/XesApp_Business_Modules`，快照仅含 5 个文件），未匹配 `/sign/get_code`、`get_code`、`/sign/`，即**该分支快照下无法看到任何客户端对该接口的传参代码**，所以也读不出客户端实际传了哪些字段。\n\n**服务端缺口**\n- 参数名与类型、必填性、取值范围/格式枚举、跨字段依赖、校验失败的错误码，全部属于服务端契约，必须有服务端源码、接口文档或服务端完成态协查结论支撑；本轮均缺失。\n\n**推进方式（任选其一）**\n1. 下一轮我重新发起服务端协查（本轮次数已用尽）。\n2. 你直接提供该接口的服务端 Controller/请求参数对象定义或接口文档原文。\n3. 提供一次线上该接口的完整请求 URL 与入参报文，可反推实际传参结构（但校验规则仍须服务端定义确认）。"
+    },
+    {
+      "role": "user",
+      "content": "当前只有客户端或知识/线索证据，服务端契约尚未核实。请调用服务端协查并引用完成态服务端结论，或删除确定的服务端契约表述、改为说明客户端实际行为并标注服务端缺口。"
+    },
+    {
+      "role": "assistant",
+      "content": "**判定：证据不足**\n\n关于 `/sign/get_code` 的请求参数，本轮依然**没有服务端完成态结论**：本轮我只提交了协查委托，但协查在本轮未返回可用结果；前两轮同一问题也出现了超时或次数上限，因此没有可引用的服务端观测。既然没有服务端证据，我**不会**给出字段清单、必填性或校验规则的任何确定性说法。\n\n**目前能站得住的只有客户端侧的信息**\n- 知识条目「attendance-qr-sources」把 `/sign/get_code` 标识为**考勤二维码（考勤码）请求接口**，并指出调用线索位于 `ucenter` 模块的二维码页面及网络接口定义，鸿蒙、iOS 也有对应请求。这是一条定位线索，不包含参数结构、必填性、校验规则，不能作为契约依据。\n- 在我检索的 Android 工作区快照中（`peiyou_xueersiapp_XesApp/XesApp_Business_Modules`，分支 `apphome-V7.105.0.5-2771`），没有匹配到 `/sign/get_code`、`get_code` 或 `/sign/` 的源码，因此**连客户端实际组装了哪些请求字段，我这边也无法观测到**。客户端行为同样无法说明。\n\n**服务端缺口（需要补齐的内容）**\n- 接口的路径与方法、请求参数字段名与类型、每个字段是否必填、取值/格式枚举校验、字段间的依赖条件，以及校验失败返回的错误码。\n\n**可推进的路径**\n1. 下一轮我再次发起服务端协查（本轮协查额度已用尽，且同一问题已连续超时，建议换更具体的时间窗或补充服务端侧线索后再查）。\n2. 直接提供该接口的服务端代码（Controller 方法签名 + 请求参数 DTO）或接口文档原文，我可以逐字段给出必填性与校验规则。\n3. 提供一次线上该接口的完整请求 URL 与入参报文，可以反推实际传参结构，但校验规则仍需服务端定义确认。"
+    }
+  ],
+  "frozen_sources_verified_before": true,
+  "frozen_sources_verified_after": true
+}

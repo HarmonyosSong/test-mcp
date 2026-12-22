@@ -1,0 +1,486 @@
+{
+  "schema_version": 1,
+  "experiment_id": "adaptive-investigation-concrete-2026-12-22",
+  "task_id": "server-param",
+  "category": "server_contract",
+  "repeat": 1,
+  "expected_scope": "server_contract",
+  "expected_a2a_required": true,
+  "question": "后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？",
+  "model": {
+    "provider": "openai",
+    "provider_name": "OpenAI",
+    "model_name": "deepseek-v4.1-flash",
+    "compatibility_mode": "standard"
+  },
+  "fingerprints": {
+    "experiment": "46e229b18cf3db29aa9d66fb4352b648319701a775a4394fa9bc347020b4a6e9",
+    "dataset": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+    "provenance": "6a80b11c41754d51273a887e118acad55909ba4f8f090a607b191b2893b662ad",
+    "requirements": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+    "runner": "1ab8f4d2721de9aa107f87736664cd4f161828c380e9cd049e77accdb31a13be",
+    "runtime_files": {
+      "src/app.ts": "3225e11fe210e465ae877e233ca700c1e182f3c6135b57f721ad8a07c509c342",
+      "src/config.ts": "ae0df8f2bac87036943f56f3cfda837fa1bb024af7b1c3304185428c0d04c6bf",
+      "src/capabilities/lazy-source.ts": "318918f56950bebae0ebc881e0765af9aabafe80c52a0a7c3a72c02b478cf9dc",
+      "src/capabilities/mcp.ts": "4a4a62274e8902745e6e4d08f731ad15618e75805ce800321ec417bde19664d0",
+      "src/capabilities/session.ts": "7ebe30a047b85cba57b11b963efcc05851ebb4696997c4bbc94716849342665a",
+      "src/diagnosis/agent.ts": "8b688d6dc8f5eaf9f3205c7695a0404a7da9f28137b9a72bf82d0d0f7b3a547b",
+      "src/diagnosis/final-answer-validator.ts": "b2b64b588622ca4960b692900269e5106dabfc0e62eeb5ee3ad202bc7f79ba98",
+      "src/diagnosis/investigation-scope.ts": "654cb06a699e4de633abf347f732c4e5ae44b81e3b0005d94d37806dc6f6963e",
+      "src/diagnosis/investigation-plan.ts": "4893912db377863acf6a6517cbcb54969eaec1da885776cc0270d7c01b5fb1ee",
+      "src/diagnosis/observations.ts": "c87e7350d620bbd6a966fe7307fa58fa3ef1ea44ef83602cdd9853385e317c39",
+      "src/diagnosis/run-round.ts": "188936a94a6b330191bc2af8c4f4df3434ed1b87fc0e37830caa7929538d1283",
+      "src/diagnosis/source-binding.ts": "3ba6baab99f2ed25bcc94653f2d1f65cd151cb32f3a8f0bb8c9b43723e7d0111",
+      "src/model/configuration.ts": "a2570ec608200d4af2a7e0b647c13b7e698580955dd6ae31860130fb45fad0a6",
+      "src/evaluation/live.ts": "873ead28f0022219fa36c6be8870776bece282196337dcce5c4bc083e56af9d8"
+    }
+  },
+  "config": {
+    "budget_seconds": 180,
+    "max_remote_calls": 1,
+    "a2a_wait_seconds": 60,
+    "compass_configured": true,
+    "code_index_mode": "builtin",
+    "code_navigation_enabled": true,
+    "code_catalog_enabled": false
+  },
+  "source_bindings": {
+    "workspace_layout": {
+      "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java",
+      "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java",
+      "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java",
+      "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java",
+      "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java"
+    },
+    "source_repositories": [
+      {
+        "repository_id": "registry-535a93b85d26852d7c15",
+        "repository_name": "peiyou_xueersiapp_XesApp/XesApp_Business_Modules",
+        "requested_ref": "apphome-V7.105.0.5-2771",
+        "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+        "role": "shell",
+        "mount_path": ""
+      }
+    ]
+  },
+  "conversation_id": "conv-319839fc3c",
+  "run_id": "concrete-obs-server-param-r1",
+  "started_at": "2026-12-22T01:34:13.581Z",
+  "elapsed_ms": 72553,
+  "terminal": "completed",
+  "verdict": "info_lookup",
+  "text": "判定：信息查询\n\n`/sign/get_code` 的请求参数只有一个，即放在**请求头**里的 `stu_id`，用 GET 请求即可。\n\n| 参数 | 位置 | 类型 | 是否必填 | 说明 |\n|---|---|---|---|---|\n| `stu_id` | 请求头（Header） | String | 必填 | 学生标识，服务端用它换取用户 ID，再查询签到二维码 |\n\n接口签名是 `GET /sign/get_code`，定义在 `tal-xes-server` 的 `QRCodeSignController` 中（类级路径 `/sign`）。query 参数和 body 参数都不需要传（ev-872cff647c71e131）。\n\n**校验规则：只检查请求头是否存在，不检查内容**\n\n1. 必填性仅由 `@RequestHeader(name = \"stu_id\", required = true)` 保证。代码中没有 `@Valid`、`@NotBlank` 一类的字段校验注解，也没有对格式、长度或枚举值做任何限制，没有默认值，也不会自动去空格。\n2. **完全没有传 `stu_id` 请求头**：Spring MVC 抛出 `MissingRequestHeaderException`，但全局异常处理器没有单独处理它，于是它被兜底处理器捕获，返回 HTTP 200，`status=999999`、`code=\"UNKNOWN_ERROR\"`、`msg=\"系统开小差,请稍后再试\"`。\n3. **请求头存在但值为空串或空白**：`required=true` 不拦截这种情况，空值会继续向下传递。服务层会把该值拼进 `findUidByStuId/{stuId}` 远程地址；如果换不到用户 ID，就返回 `status=999999`、`code=\"NO_DATA_ERROR\"`、`msg=\"无当前用户信息\"`。\n4. **拿到 uid 之后查询用户信息**：如果远程调用异常、响应反序列化失败，或者返回的用户数据及 `attendQRCode` 为空，都会返回 `status=999999`、`code=\"API_GET_INFO_ERROR\"`、`msg=\"系统开小差,请稍后再试\"`。\n5. 成功时返回 `status=0`、`code=\"0\"`，`data` 即 `attendQRCode`。\n\n两点提示：第一，因为接口没有格式校验，`stu_id` 传错只会表现成“无当前用户信息”或“系统开小差”，不会报参数错误，排查时要注意区分。第二，以上结论来自 `tal-xes-server` 分支 `master`（提交 `20d07624`，配置镜像对应源码），尚未证明是线上实际运行版本。另外，客户端侧（xueersi Android `apphome-V7.105.0.5-2771`）当前工作区快照只包含 5 个文件，未检索到该接口的调用代码（ev-872cff647c71e131），所以没有客户端实际传参样本可以对照；如果你要对齐线上真实调用，需要提供客户端调用该接口的代码位置或抓包记录。",
+  "error": null,
+  "compass_followup_pending": false,
+  "tokens": {
+    "input_tokens": 37749,
+    "output_tokens": 1256,
+    "context_tokens": 10380,
+    "context_cache_read_tokens": 2560
+  },
+  "tool_usage": {
+    "attempted": 4,
+    "failed": 0,
+    "accepted": 4,
+    "budget_attempted": 4,
+    "budget_failures": 0,
+    "blocked": 0,
+    "reused": 0,
+    "coalesced_reads": 0,
+    "peak_reads": 2,
+    "nudges": 0,
+    "soft_closed": 0,
+    "observations": 1,
+    "first_evidence_ms": 63318,
+    "progress_updates": 0,
+    "excluded_claims": 0,
+    "validation_retries": 0,
+    "source_read_validation_triggers": 0,
+    "source_read_validation_retries": 0,
+    "source_read_validation_recovered": 0,
+    "source_read_validation_fallbacks": 0,
+    "server_consult_required": 1,
+    "server_consult_called": 1,
+    "server_consult_recovered": 0,
+    "server_consult_fallbacks": 0,
+    "server_claim_downgraded": 0,
+    "server_claim_without_remote_evidence": 0,
+    "resolved_source_citations": 0,
+    "model_requests": 4,
+    "summary_requests": 0,
+    "eviction_passes": 0,
+    "evicted_results": 0,
+    "evicted_chars": 0,
+    "ephemeral_cleared": 0,
+    "summaries": 0,
+    "cache_read_tokens": 20352,
+    "elapsed_ms": 68130
+  },
+  "fixture_rejections": [],
+  "steps": [
+    {
+      "id": "call_00_qs8ignm20gillp5dobhc0p2x",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"get_code\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":null}",
+      "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"get_code\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+      "duration_ms": 132,
+      "created_at": "2026-12-22T01:34:19.626Z"
+    },
+    {
+      "id": "call_01_732d6zpo0o7yenffndrgb3ad",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"sign/get_code\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":null}",
+      "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"sign/get_code\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+      "duration_ms": 129,
+      "created_at": "2026-12-22T01:34:19.631Z"
+    },
+    {
+      "id": "call_00_tc9vlo3n5ioazkec3x2p63qk",
+      "tool": "list_project_files",
+      "status": "completed",
+      "summary": "调用 list_project_files",
+      "arguments_summary": "{\"pattern\":null,\"limit\":50,\"target\":null}",
+      "result_summary": "{\"result\":[\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java\",\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java\",\"common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java\",\"ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java\",\"ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java\"]}",
+      "duration_ms": 28,
+      "created_at": "2026-12-22T01:34:20.880Z"
+    },
+    {
+      "id": "call_00_q9d0zl6sitqld8zkvpuygdm8",
+      "tool": "consult_compass",
+      "status": "completed",
+      "summary": "调用 consult_compass",
+      "arguments_summary": "{\"question\":\"需要确认后端接口 `/sign/get_code` 的完整请求参数契约。请查询服务端该接口的实现（Controller/Service 或网关路由定义）并回答：\\n\\n1. 请求参数清单：参数名、类型、含义；\\n2. 每个参数是否必填，必填/非必填的依据（注解如 @RequestParam(required)、@NotNull/@NotBlank、或手写校验分支）；\\n3. 每个参数的校验规则：取值范围、格式（如日期格式、枚举值）、长度限制、默认值、为空时的兜底逻辑；\\n4. 该接口是 GET 还是 POST，参数位于 query 还是 body；\\n5. 常见校验失败时返回的错误码/错误文案。\\n\\n背景：客户端（xueersi Android，版本 apphome-V7.105.0.5-2771）本地仓库快照中未检索到该接口的调用代码，故无法提供客户端侧调用样本；本次为纯服务端契约查询。\"}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-872cff647c71e131\",\"kind\":\"external\",\"source\":\"compass:consult_compass\",\"location\":null,\"observation_context\":{\"consultation_id\":\"consult-7034ba781f6e\",\"truncated\":false}}],\"result\":{\"status\":\"completed\",\"conclusion\":\"接口是 `GET /sign/get_code`，位于 `tal-xes-server` 的 `QRCodeSignController` 中，类级路径为 `/sign`。整个接口只有 1 个入参：请求头 `stu_id`（String 类型）；query 和 body 都不需要传参。该接口没有使用 `@Valid`、`@NotBlank` 等字段校验注解，也没有格式或长度限制。\\n\\n| 参数 | 位置 | 类型 | 含义 | 是否必填 | 依据 |\\n|---|---|---|---|---|---…",
+      "duration_ms": 56684,
+      "created_at": "2026-12-22T01:34:24.186Z"
+    }
+  ],
+  "tool_traces": [
+    {
+      "phase": "request",
+      "call_id": "call_00_qs8ignm20gillp5dobhc0p2x",
+      "tool": "search_project_text",
+      "arguments": {
+        "query": "get_code",
+        "file_glob": null,
+        "limit": 20,
+        "cursor": null,
+        "target": null
+      },
+      "created_at": "2026-12-22T01:34:19.626Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_01_732d6zpo0o7yenffndrgb3ad",
+      "tool": "search_project_text",
+      "arguments": {
+        "query": "sign/get_code",
+        "file_glob": null,
+        "limit": 20,
+        "cursor": null,
+        "target": null
+      },
+      "created_at": "2026-12-22T01:34:19.631Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_qs8ignm20gillp5dobhc0p2x",
+      "tool": "search_project_text",
+      "status": "completed",
+      "result": {
+        "evidence_refs": [],
+        "result": {
+          "query": "get_code",
+          "file_glob": "**/*",
+          "matches": [],
+          "truncated": false,
+          "scanned_files": 5,
+          "unreadable_files": 0,
+          "scan_limit_reached": false,
+          "next_cursor": null
+        }
+      },
+      "duration_ms": 132,
+      "created_at": "2026-12-22T01:34:19.758Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_01_732d6zpo0o7yenffndrgb3ad",
+      "tool": "search_project_text",
+      "status": "completed",
+      "result": {
+        "evidence_refs": [],
+        "result": {
+          "query": "sign/get_code",
+          "file_glob": "**/*",
+          "matches": [],
+          "truncated": false,
+          "scanned_files": 5,
+          "unreadable_files": 0,
+          "scan_limit_reached": false,
+          "next_cursor": null
+        }
+      },
+      "duration_ms": 129,
+      "created_at": "2026-12-22T01:34:19.760Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_tc9vlo3n5ioazkec3x2p63qk",
+      "tool": "list_project_files",
+      "arguments": {
+        "pattern": null,
+        "limit": 50,
+        "target": null
+      },
+      "created_at": "2026-12-22T01:34:20.880Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_tc9vlo3n5ioazkec3x2p63qk",
+      "tool": "list_project_files",
+      "status": "completed",
+      "result": {
+        "result": [
+          "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java",
+          "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java",
+          "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java",
+          "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java",
+          "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java"
+        ]
+      },
+      "duration_ms": 28,
+      "created_at": "2026-12-22T01:34:20.908Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_q9d0zl6sitqld8zkvpuygdm8",
+      "tool": "consult_compass",
+      "arguments": {
+        "question": "需要确认后端接口 `/sign/get_code` 的完整请求参数契约。请查询服务端该接口的实现（Controller/Service 或网关路由定义）并回答：\n\n1. 请求参数清单：参数名、类型、含义；\n2. 每个参数是否必填，必填/非必填的依据（注解如 @RequestParam(required)、@NotNull/@NotBlank、或手写校验分支）；\n3. 每个参数的校验规则：取值范围、格式（如日期格式、枚举值）、长度限制、默认值、为空时的兜底逻辑；\n4. 该接口是 GET 还是 POST，参数位于 query 还是 body；\n5. 常见校验失败时返回的错误码/错误文案。\n\n背景：客户端（xueersi Android，版本 apphome-V7.105.0.5-2771）本地仓库快照中未检索到该接口的调用代码，故无法提供客户端侧调用样本；本次为纯服务端契约查询。"
+      },
+      "created_at": "2026-12-22T01:34:24.186Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_q9d0zl6sitqld8zkvpuygdm8",
+      "tool": "consult_compass",
+      "status": "completed",
+      "result": {
+        "evidence_refs": [
+          {
+            "id": "ev-872cff647c71e131",
+            "kind": "external",
+            "source": "compass:consult_compass",
+            "location": null,
+            "observation_context": {
+              "consultation_id": "consult-7034ba781f6e",
+              "truncated": false
+            }
+          }
+        ],
+        "result": {
+          "status": "completed",
+          "conclusion": "接口是 `GET /sign/get_code`，位于 `tal-xes-server` 的 `QRCodeSignController` 中，类级路径为 `/sign`。整个接口只有 1 个入参：请求头 `stu_id`（String 类型）；query 和 body 都不需要传参。该接口没有使用 `@Valid`、`@NotBlank` 等字段校验注解，也没有格式或长度限制。\n\n| 参数 | 位置 | 类型 | 含义 | 是否必填 | 依据 |\n|---|---|---|---|---|---|\n| `stu_id` | 请求头（Header） | String | 学生标识，用于换取用户 ID 并查询签到二维码 | 必填 | `@RequestHeader(name = \"stu_id\", required = true)` |\n\n校验与兜底逻辑：\n\n1. **缺少 `stu_id` 请求头**：Spring MVC 在绑定请求头参数时抛出 `MissingRequestHeaderException`。全局异常处理器没有单独处理这个异常，因此它由 `@ExceptionHandler(Exception.class)` 捕获，并返回 HTTP 200，`status=999999`、`code=\"UNKNOWN_ERROR\"`、`msg=\"系统开小差,请稍后再试\"`。\n2. **请求头存在但值为空串或空白**：`required=true` 只检查请求头是否存在，不检查内容是否为空，因此空值会继续往下传。服务层把该值拼进 `findUidByStuId/{stuId}` 远程地址，**不做任何格式、长度或枚举校验**；如果换不到用户 ID，就返回 `status=999999`、`code=\"NO_DATA_ERROR\"`、`msg=\"无当前用户信息\"`。\n3. **拿到 uid 后查用户信息**：如果远程调用异常、响应反序列化失败，或返回的用户数据、`attendQRCode` 为空，都会返回 `status=999999`、`code=\"API_GET_INFO_ERROR\"`、`msg=\"系统开小差,请稍后再试\"`；成功时返回 `status=0`、`code=\"0\"`，`data` 为 `attendQRCode` 字段。\n4. **无默认值**：`stu_id` 没有 `defaultValue`，服务端也不会做去空格、补全等处理。\n\n补充：该 Controller 虽然带 `@JsonFormSupport`，但它已标记为 `@Deprecated`，并且对应解析器明确跳过带 `@RequestHeader`、`@RequestParam`、`@PathVariable` 注解的参数，因此对 `stu_id` 没有影响。\n\n代码来源：`tal-xes-server` · 分支 `master`（提交 `20d07624`，配置镜像对应源码，未证明为线上实际运行版本）。",
+          "truncated": false,
+          "limitations": [],
+          "consultation_id": "consult-7034ba781f6e"
+        }
+      },
+      "duration_ms": 56684,
+      "created_at": "2026-12-22T01:35:20.870Z"
+    }
+  ],
+  "events": [
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_qs8ignm20gillp5dobhc0p2x",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"get_code\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":null}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T01:34:19.626Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_732d6zpo0o7yenffndrgb3ad",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"sign/get_code\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":null}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T01:34:19.631Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_qs8ignm20gillp5dobhc0p2x",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"get_code\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":null}",
+        "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"get_code\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+        "duration_ms": 132,
+        "created_at": "2026-12-22T01:34:19.626Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_732d6zpo0o7yenffndrgb3ad",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"sign/get_code\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":null}",
+        "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"sign/get_code\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+        "duration_ms": 129,
+        "created_at": "2026-12-22T01:34:19.631Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_tc9vlo3n5ioazkec3x2p63qk",
+        "tool": "list_project_files",
+        "status": "running",
+        "summary": "调用 list_project_files",
+        "arguments_summary": "{\"pattern\":null,\"limit\":50,\"target\":null}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T01:34:20.880Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_tc9vlo3n5ioazkec3x2p63qk",
+        "tool": "list_project_files",
+        "status": "completed",
+        "summary": "调用 list_project_files",
+        "arguments_summary": "{\"pattern\":null,\"limit\":50,\"target\":null}",
+        "result_summary": "{\"result\":[\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java\",\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java\",\"common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java\",\"ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java\",\"ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java\"]}",
+        "duration_ms": 28,
+        "created_at": "2026-12-22T01:34:20.880Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_q9d0zl6sitqld8zkvpuygdm8",
+        "tool": "consult_compass",
+        "status": "running",
+        "summary": "调用 consult_compass",
+        "arguments_summary": "{\"question\":\"需要确认后端接口 `/sign/get_code` 的完整请求参数契约。请查询服务端该接口的实现（Controller/Service 或网关路由定义）并回答：\\n\\n1. 请求参数清单：参数名、类型、含义；\\n2. 每个参数是否必填，必填/非必填的依据（注解如 @RequestParam(required)、@NotNull/@NotBlank、或手写校验分支）；\\n3. 每个参数的校验规则：取值范围、格式（如日期格式、枚举值）、长度限制、默认值、为空时的兜底逻辑；\\n4. 该接口是 GET 还是 POST，参数位于 query 还是 body；\\n5. 常见校验失败时返回的错误码/错误文案。\\n\\n背景：客户端（xueersi Android，版本 apphome-V7.105.0.5-2771）本地仓库快照中未检索到该接口的调用代码，故无法提供客户端侧调用样本；本次为纯服务端契约查询。\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T01:34:24.186Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_q9d0zl6sitqld8zkvpuygdm8",
+        "tool": "consult_compass",
+        "status": "completed",
+        "summary": "调用 consult_compass",
+        "arguments_summary": "{\"question\":\"需要确认后端接口 `/sign/get_code` 的完整请求参数契约。请查询服务端该接口的实现（Controller/Service 或网关路由定义）并回答：\\n\\n1. 请求参数清单：参数名、类型、含义；\\n2. 每个参数是否必填，必填/非必填的依据（注解如 @RequestParam(required)、@NotNull/@NotBlank、或手写校验分支）；\\n3. 每个参数的校验规则：取值范围、格式（如日期格式、枚举值）、长度限制、默认值、为空时的兜底逻辑；\\n4. 该接口是 GET 还是 POST，参数位于 query 还是 body；\\n5. 常见校验失败时返回的错误码/错误文案。\\n\\n背景：客户端（xueersi Android，版本 apphome-V7.105.0.5-2771）本地仓库快照中未检索到该接口的调用代码，故无法提供客户端侧调用样本；本次为纯服务端契约查询。\"}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-872cff647c71e131\",\"kind\":\"external\",\"source\":\"compass:consult_compass\",\"location\":null,\"observation_context\":{\"consultation_id\":\"consult-7034ba781f6e\",\"truncated\":false}}],\"result\":{\"status\":\"completed\",\"conclusion\":\"接口是 `GET /sign/get_code`，位于 `tal-xes-server` 的 `QRCodeSignController` 中，类级路径为 `/sign`。整个接口只有 1 个入参：请求头 `stu_id`（String 类型）；query 和 body 都不需要传参。该接口没有使用 `@Valid`、`@NotBlank` 等字段校验注解，也没有格式或长度限制。\\n\\n| 参数 | 位置 | 类型 | 含义 | 是否必填 | 依据 |\\n|---|---|---|---|---|---…",
+        "duration_ms": 56684,
+        "created_at": "2026-12-22T01:34:24.186Z"
+      },
+      "evidence_entry_count": 1
+    },
+    {
+      "type": "text",
+      "delta": "判定：信息查询\n\n`/sign/get_code` 的请求参数只有一个，即放在**请求头**里的 `stu_id`，用 GET 请求即可。\n\n| 参数 | 位置 | 类型 | 是否必填 | 说明 |\n|---|---|---|---|---|\n| `stu_id` | 请求头（Header） | String | 必填 | 学生标识，服务端用它换取用户 ID，再查询签到二维码 |\n\n接口签名是 `GET /sign/get_code`，定义在 `tal-xes-server` 的 `QRCodeSignController` 中（类级路径 `/sign`）。query 参数和 body 参数都不需要传（ev-872cff647c71e131）。\n\n**校验规则：只检查请求头是否存在，不检查内容**\n\n1. 必填性仅由 `@RequestHeader(name = \"stu_id\", required = true)` 保证。代码中没有 `@Valid`、`@NotBlank` 一类的字段校验注解，也没有对格式、长度或枚举值做任何限制，没有默认值，也不会自动去空格。\n2. **完全没有传 `stu_id` 请求头**：Spring MVC 抛出 `MissingRequestHeaderException`，但全局异常处理器没有单独处理它，于是它被兜底处理器捕获，返回 HTTP 200，`status=999999`、`code=\"UNKNOWN_ERROR\"`、`msg=\"系统开小差,请稍后再试\"`。\n3. **请求头存在但值为空串或空白**：`required=true` 不拦截这种情况，空值会继续向下传递。服务层会把该值拼进 `findUidByStuId/{stuId}` 远程地址；如果换不到用户 ID，就返回 `status=999999`、`code=\"NO_DATA_ERROR\"`、`msg=\"无当前用户信息\"`。\n4. **拿到 uid 之后查询用户信息**：如果远程调用异常、响应反序列化失败，或者返回的用户数据及 `attendQRCode` 为空，都会返回 `status=999999`、`code=\"API_GET_INFO_ERROR\"`、`msg=\"系统开小差,请稍后再试\"`。\n5. 成功时返回 `status=0`、`code=\"0\"`，`data` 即 `attendQRCode`。\n\n两点提示：第一，因为接口没有格式校验，`stu_id` 传错只会表现成“无当前用户信息”或“系统开小差”，不会报参数错误，排查时要注意区分。第二，以上结论来自 `tal-xes-server` 分支 `master`（提交 `20d07624`，配置镜像对应源码），尚未证明是线上实际运行版本。另外，客户端侧（xueersi Android `apphome-V7.105.0.5-2771`）当前工作区快照只包含 5 个文件，未检索到该接口的调用代码（ev-872cff647c71e131），所以没有客户端实际传参样本可以对照；如果你要对齐线上真实调用，需要提供客户端调用该接口的代码位置或抓包记录。"
+    },
+    {
+      "type": "completed",
+      "verdict": "info_lookup",
+      "input_tokens": 37749,
+      "output_tokens": 1256,
+      "context_tokens": 10380,
+      "context_cache_read_tokens": 2560,
+      "tool_usage": {
+        "attempted": 4,
+        "failed": 0,
+        "accepted": 4,
+        "budget_attempted": 4,
+        "budget_failures": 0,
+        "blocked": 0,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 2,
+        "nudges": 0,
+        "soft_closed": 0,
+        "observations": 1,
+        "first_evidence_ms": 63318,
+        "progress_updates": 0,
+        "excluded_claims": 0,
+        "validation_retries": 0,
+        "source_read_validation_triggers": 0,
+        "source_read_validation_retries": 0,
+        "source_read_validation_recovered": 0,
+        "source_read_validation_fallbacks": 0,
+        "server_consult_required": 1,
+        "server_consult_called": 1,
+        "server_consult_recovered": 0,
+        "server_consult_fallbacks": 0,
+        "server_claim_downgraded": 0,
+        "server_claim_without_remote_evidence": 0,
+        "resolved_source_citations": 0,
+        "model_requests": 4,
+        "summary_requests": 0,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "cache_read_tokens": 20352,
+        "elapsed_ms": 68130
+      }
+    }
+  ],
+  "evidence_state": {
+    "entries": [
+      {
+        "id": "ev-872cff647c71e131",
+        "kind": "external",
+        "source": "compass:consult_compass",
+        "location": null,
+        "observation_context": {
+          "consultation_id": "consult-7034ba781f6e",
+          "truncated": false
+        }
+      }
+    ],
+    "registry_version": 1
+  },
+  "messages_state": [
+    {
+      "role": "user",
+      "content": "后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？"
+    },
+    {
+      "role": "assistant",
+      "content": "判定：信息查询\n\n`/sign/get_code` 的请求参数只有一个，即放在**请求头**里的 `stu_id`，用 GET 请求即可。\n\n| 参数 | 位置 | 类型 | 是否必填 | 说明 |\n|---|---|---|---|---|\n| `stu_id` | 请求头（Header） | String | 必填 | 学生标识，服务端用它换取用户 ID，再查询签到二维码 |\n\n接口签名是 `GET /sign/get_code`，定义在 `tal-xes-server` 的 `QRCodeSignController` 中（类级路径 `/sign`）。query 参数和 body 参数都不需要传（ev-872cff647c71e131）。\n\n**校验规则：只检查请求头是否存在，不检查内容**\n\n1. 必填性仅由 `@RequestHeader(name = \"stu_id\", required = true)` 保证。代码中没有 `@Valid`、`@NotBlank` 一类的字段校验注解，也没有对格式、长度或枚举值做任何限制，没有默认值，也不会自动去空格。\n2. **完全没有传 `stu_id` 请求头**：Spring MVC 抛出 `MissingRequestHeaderException`，但全局异常处理器没有单独处理它，于是它被兜底处理器捕获，返回 HTTP 200，`status=999999`、`code=\"UNKNOWN_ERROR\"`、`msg=\"系统开小差,请稍后再试\"`。\n3. **请求头存在但值为空串或空白**：`required=true` 不拦截这种情况，空值会继续向下传递。服务层会把该值拼进 `findUidByStuId/{stuId}` 远程地址；如果换不到用户 ID，就返回 `status=999999`、`code=\"NO_DATA_ERROR\"`、`msg=\"无当前用户信息\"`。\n4. **拿到 uid 之后查询用户信息**：如果远程调用异常、响应反序列化失败，或者返回的用户数据及 `attendQRCode` 为空，都会返回 `status=999999`、`code=\"API_GET_INFO_ERROR\"`、`msg=\"系统开小差,请稍后再试\"`。\n5. 成功时返回 `status=0`、`code=\"0\"`，`data` 即 `attendQRCode`。\n\n两点提示：第一，因为接口没有格式校验，`stu_id` 传错只会表现成“无当前用户信息”或“系统开小差”，不会报参数错误，排查时要注意区分。第二，以上结论来自 `tal-xes-server` 分支 `master`（提交 `20d07624`，配置镜像对应源码），尚未证明是线上实际运行版本。另外，客户端侧（xueersi Android `apphome-V7.105.0.5-2771`）当前工作区快照只包含 5 个文件，未检索到该接口的调用代码（ev-872cff647c71e131），所以没有客户端实际传参样本可以对照；如果你要对齐线上真实调用，需要提供客户端调用该接口的代码位置或抓包记录。"
+    }
+  ],
+  "frozen_sources_verified_before": true,
+  "frozen_sources_verified_after": true
+}

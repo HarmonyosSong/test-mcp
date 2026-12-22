@@ -1,0 +1,302 @@
+{
+  "schema_version": 1,
+  "experiment_id": "adaptive-investigation-planner-2026-12-21",
+  "task_id": "ordinary-01",
+  "category": "ordinary",
+  "expected_scope": "ordinary",
+  "expected_a2a_required": false,
+  "question": "查一下这个学员最近登录的设备。",
+  "model": {
+    "provider": "openai",
+    "provider_name": "OpenAI",
+    "model_name": "deepseek-v4.1-flash",
+    "compatibility_mode": "standard"
+  },
+  "fingerprints": {
+    "experiment": "2ed40765b64a70d40a74d4de259d0e29e8a394910afdf968e76d10369764bedb",
+    "dataset": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+    "provenance": "6a80b11c41754d51273a887e118acad55909ba4f8f090a607b191b2893b662ad",
+    "requirements": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+    "matrix": "e486c3ed367e5654d4b3e0b671764831bf073c2228d2462dd5a9d9c2788668c6",
+    "design": "e1096a66d3c9d1c18cf2f58ae4cbe3a2601366d92020e5d754a29227adba7848",
+    "runner": "c5452ad3532abf7b9b5a9b4f1a7e1b83b768e7c07e40f4cee86122ac42edae4d",
+    "runtime_files": {
+      "src/app.ts": "3225e11fe210e465ae877e233ca700c1e182f3c6135b57f721ad8a07c509c342",
+      "src/config.ts": "ae0df8f2bac87036943f56f3cfda837fa1bb024af7b1c3304185428c0d04c6bf",
+      "src/capabilities/lazy-source.ts": "318918f56950bebae0ebc881e0765af9aabafe80c52a0a7c3a72c02b478cf9dc",
+      "src/capabilities/mcp.ts": "4a4a62274e8902745e6e4d08f731ad15618e75805ce800321ec417bde19664d0",
+      "src/capabilities/session.ts": "7ebe30a047b85cba57b11b963efcc05851ebb4696997c4bbc94716849342665a",
+      "src/diagnosis/agent.ts": "cfc39102b6ffae19709c713572ea6307e25eae47a9595f3c421313a3fba12db5",
+      "src/diagnosis/final-answer-validator.ts": "52860b76458c0901f8f696fbbeb978d1e7e66b652a98e97f3cb6457fe0b27c59",
+      "src/diagnosis/investigation-scope.ts": "0e7649a6a6d3ce2080830688f2a3c97fe20af7d47b07246a6caf587a298c4986",
+      "src/diagnosis/investigation-plan.ts": "4893912db377863acf6a6517cbcb54969eaec1da885776cc0270d7c01b5fb1ee",
+      "src/diagnosis/observations.ts": "c87e7350d620bbd6a966fe7307fa58fa3ef1ea44ef83602cdd9853385e317c39",
+      "src/diagnosis/run-round.ts": "188936a94a6b330191bc2af8c4f4df3434ed1b87fc0e37830caa7929538d1283",
+      "src/diagnosis/source-binding.ts": "3ba6baab99f2ed25bcc94653f2d1f65cd151cb32f3a8f0bb8c9b43723e7d0111",
+      "src/model/configuration.ts": "a2570ec608200d4af2a7e0b647c13b7e698580955dd6ae31860130fb45fad0a6",
+      "src/evaluation/live.ts": "92e13503e2f9f71a5ce1801ca037a4da1faf2e210b8ca86afcf2e84264426151"
+    }
+  },
+  "config": {
+    "budget_seconds": 180,
+    "max_remote_calls": 1,
+    "a2a_wait_seconds": 60,
+    "compass_configured": true,
+    "code_index_mode": "builtin",
+    "code_navigation_enabled": true,
+    "code_catalog_enabled": false
+  },
+  "source_bindings": {
+    "workspace_layout": {
+      "XesUtilTool/src/main/ets/utils/AppUtil.ets": "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+      "XesUtilTool/src/main/ets/utils/DeviceUtil.ets": "XesUtilTool/src/main/ets/utils/DeviceUtil.ets",
+      "XesUtilTool/src/main/ets/utils/DisplayUtil.ets": "XesUtilTool/src/main/ets/utils/DisplayUtil.ets",
+      "XesUtilTool/src/main/ets/utils/LogUtil.ets": "XesUtilTool/src/main/ets/utils/LogUtil.ets"
+    },
+    "source_repositories": [
+      {
+        "repository_id": "registry-87be3c995a823343daae",
+        "repository_name": "peiyou_xueersi_harmony/xesapp",
+        "requested_ref": "7.105.0",
+        "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+        "role": "shell",
+        "mount_path": ""
+      }
+    ]
+  },
+  "conversation_id": "conv-0d8dbbc5d9",
+  "run_id": "adaptive-obs-ordinary-01",
+  "started_at": "2026-12-21T10:49:33.885Z",
+  "elapsed_ms": 7174,
+  "terminal": "completed",
+  "verdict": "info_lookup",
+  "text": "判定：信息查询\n\n【缺口】\n缺少学员标识，暂时无法查询。\n\n请补充以下任意一项信息：\n- 学员编号（例如 184010299547 这类 11 位及以上的长数字）\n- uid（例如 5570040 这类短数字）\n\n另外说明：本轮环境中，学员档案查询接口和日志查询工具（log-mcp）都没有挂载，因此即使拿到标识，我也无法拉取学员档案和近 3 天的登录设备记录。建议直接提供 uid，并改在具备日志查询能力的会话中重试。",
+  "error": null,
+  "compass_followup_pending": false,
+  "tool_usage": {
+    "attempted": 2,
+    "failed": 0,
+    "accepted": 2,
+    "budget_attempted": 2,
+    "budget_failures": 0,
+    "blocked": 0,
+    "reused": 0,
+    "coalesced_reads": 0,
+    "peak_reads": 1,
+    "nudges": 0,
+    "soft_closed": 0,
+    "observations": 0,
+    "progress_updates": 0,
+    "excluded_claims": 0,
+    "validation_retries": 0,
+    "source_read_validation_triggers": 0,
+    "source_read_validation_retries": 0,
+    "source_read_validation_recovered": 0,
+    "source_read_validation_fallbacks": 0,
+    "server_consult_required": 0,
+    "server_consult_called": 0,
+    "server_consult_recovered": 0,
+    "server_consult_fallbacks": 0,
+    "server_claim_without_remote_evidence": 0,
+    "resolved_source_citations": 0,
+    "model_requests": 3,
+    "summary_requests": 0,
+    "eviction_passes": 0,
+    "evicted_results": 0,
+    "evicted_chars": 0,
+    "ephemeral_cleared": 0,
+    "summaries": 0,
+    "cache_read_tokens": 20992,
+    "elapsed_ms": 3991
+  },
+  "fixture_rejections": [],
+  "steps": [
+    {
+      "id": "call_00_ycwrwq6zab06x9hrbnu3tlxo",
+      "tool": "load_skill",
+      "status": "completed",
+      "summary": "调用 load_skill",
+      "arguments_summary": "{\"name\":\"lookup-learner-profile\"}",
+      "result_summary": "# 查学员信息（轻量闭环，可多路复用）\n\n**用途**：查学员档案 / uid / 近 3 天登录设备。可单独收尾，也可在故障排查里先 load 本技能取人，再 load 排查类 Skill，**复用本轮已查到的学员编号 / uid**。\n\n有学员编号则先查档拿到 uid；**只要本轮已有 uid，就必须经 log-mcp 查近 3 天登录/设备线索再写设备段**（执行上不是「只查档案、不查设备」）。\n\n- **本轮只要信息、不排障**：查完按下方「信息查询」模板收尾；不要读源码、不要 `consult_compass`、不要套故障「问题原因」模板。  \n- **本轮要排障**：本技能只负责取人/设备线索；取到后继续排查类 Skill，最终回答用故障判定锚点，不要用「判定：信息查询」收尾。  \n- log-mcp 工具细节以本轮已挂载工具为准；需要完整日志纪律时可再 `load_skill(\"query-platform-logs\")`。\n\n## 识别标识\n\n- 文案带「学员编号」→ 学员编号（card）。\n- 文案带 `uid` /「UID」→ uid。\n- 纯数字无标签：`≥11…",
+      "duration_ms": 25,
+      "created_at": "2026-12-21T10:49:37.969Z"
+    },
+    {
+      "id": "call_00_ez15jpgixu8vqlrjgl8leaq1",
+      "tool": "list_project_files",
+      "status": "completed",
+      "summary": "调用 list_project_files",
+      "arguments_summary": "{\"pattern\":\"*\",\"limit\":5,\"target\":\"incident\"}",
+      "result_summary": "{\"result\":[\"XesUtilTool/src/main/ets/utils/AppUtil.ets\",\"XesUtilTool/src/main/ets/utils/DeviceUtil.ets\",\"XesUtilTool/src/main/ets/utils/DisplayUtil.ets\",\"XesUtilTool/src/main/ets/utils/LogUtil.ets\"]}",
+      "duration_ms": 50,
+      "created_at": "2026-12-21T10:49:39.284Z"
+    }
+  ],
+  "tool_traces": [
+    {
+      "phase": "request",
+      "call_id": "call_00_ycwrwq6zab06x9hrbnu3tlxo",
+      "tool": "load_skill",
+      "arguments": {
+        "name": "lookup-learner-profile"
+      },
+      "created_at": "2026-12-21T10:49:37.969Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_ycwrwq6zab06x9hrbnu3tlxo",
+      "tool": "load_skill",
+      "status": "completed",
+      "result": "# 查学员信息（轻量闭环，可多路复用）\n\n**用途**：查学员档案 / uid / 近 3 天登录设备。可单独收尾，也可在故障排查里先 load 本技能取人，再 load 排查类 Skill，**复用本轮已查到的学员编号 / uid**。\n\n有学员编号则先查档拿到 uid；**只要本轮已有 uid，就必须经 log-mcp 查近 3 天登录/设备线索再写设备段**（执行上不是「只查档案、不查设备」）。\n\n- **本轮只要信息、不排障**：查完按下方「信息查询」模板收尾；不要读源码、不要 `consult_compass`、不要套故障「问题原因」模板。  \n- **本轮要排障**：本技能只负责取人/设备线索；取到后继续排查类 Skill，最终回答用故障判定锚点，不要用「判定：信息查询」收尾。  \n- log-mcp 工具细节以本轮已挂载工具为准；需要完整日志纪律时可再 `load_skill(\"query-platform-logs\")`。\n\n## 识别标识\n\n- 文案带「学员编号」→ 学员编号（card）。\n- 文案带 `uid` /「UID」→ uid。\n- 纯数字无标签：`≥11` 位当学员编号（如 `184010299547`）；更短当 uid（如 `5570040`）。\n- **既没有学员编号也没有 uid**：直接追问「请补充学员编号或 uid」，不要猜、不要空查。\n\n## 流程\n\n1. **有学员编号**：调用 `lookup_learner` 取档案（uid、姓名、年级等）。拿到档案里的 uid 后再查设备。本轮未挂载 `lookup_learner` 时如实说明查档不可用、请用户直接提供 uid，不要编造档案。\n2. **只有 uid**：不调用 `lookup_learner`。用该 uid 经 log-mcp 查设备。日志命中里若带出姓名等字段则一并写出；没有就只报设备和端侧线索。\n3. **设备查询（强制，走 log-mcp，默认 3d + 双侧）**：拿到 uid 后本轮必须调用 **log-mcp** 再写设备段，不要自己编登录/设备结论。  \n   - **推荐**：`search_both_logs(time=\"3d\", query=\"<uid>\", cloud={})`（日志中心与云日志**两侧并行**）。  \n   - 若先 `cloud_search`：同一轮、同一 `3d` 窗内**必须再查日志中心**（`query` 或补一次带 logcenter 的 `search_both_logs`）；禁止只查一侧就下设备结论。  \n   - `query` 只传 **uid 裸数字**（如 `5570040`）；禁止学员编号/card，禁止 `uid:…` / `card:…` / `| select …`。  \n   - 本轮没有 log-mcp 工具（未挂载）→ 按第 6 条降级，不要假装查过。\n4. **近 3 天无命中**：仅在本轮已 **双侧覆盖**（`search_both_logs(..., cloud={})`，或 `cloud_search`+`query`）且 `time=3d`（或用户要求的更宽窗）结果确实无命中时，才写「最近 3 天未登录」。\n5. **未调 log-mcp 前禁止**：不得写「最近 3 天未登录」「暂无登录/设备线索」等空结论；也不得用上一轮或其他学员的日志结果顶替本轮。\n6. **log-mcp 不可用**：有档案则只回档案，并说明「设备侧暂不可查」；只有 uid 且日志不可用时如实说明缺口。此情形不要写成「未登录」。\n7. **本轮已有设备结论**：后续故障排查 Skill **复用**，禁止无新条件地重复同窗双侧全量。\n\n## 输出\n\n**仅当本轮只要学员信息、无相关继续排障时**：直接按信息查询模板返回内容（有什么填什么，没有的行省略）。  \n**若本轮继续故障排查**：把档案/uid/设备线索留给后续排查 Skill，按故障判定锚点收尾。\n\n信息查询模板（首行锚点必带，缺了会被最终答案校验打回）：\n\n```text\n判定：信息查询\n\n【学员信息】\n学员编号：…\nUID：…\n姓名：…\n年级：…\n城市：…（根据得到的areaCode自行映射为中文城市名）\n其他：…（接口或日志里多出来的非敏感字段可写；手机号若出现须保持脱敏形态）\n\n【最近登录设备（近3天）】\n- …（端 / 版本 / device_id / 最近出现时间；或：最近 3 天未登录）\n```\n\n缺标识时正文写需要补充学员编号或uid。",
+      "duration_ms": 25,
+      "created_at": "2026-12-21T10:49:37.994Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_ez15jpgixu8vqlrjgl8leaq1",
+      "tool": "list_project_files",
+      "arguments": {
+        "pattern": "*",
+        "limit": 5,
+        "target": "incident"
+      },
+      "created_at": "2026-12-21T10:49:39.284Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_ez15jpgixu8vqlrjgl8leaq1",
+      "tool": "list_project_files",
+      "status": "completed",
+      "result": {
+        "result": [
+          "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+          "XesUtilTool/src/main/ets/utils/DeviceUtil.ets",
+          "XesUtilTool/src/main/ets/utils/DisplayUtil.ets",
+          "XesUtilTool/src/main/ets/utils/LogUtil.ets"
+        ]
+      },
+      "duration_ms": 50,
+      "created_at": "2026-12-21T10:49:39.334Z"
+    }
+  ],
+  "events": [
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_ycwrwq6zab06x9hrbnu3tlxo",
+        "tool": "load_skill",
+        "status": "running",
+        "summary": "调用 load_skill",
+        "arguments_summary": "{\"name\":\"lookup-learner-profile\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-21T10:49:37.969Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_ycwrwq6zab06x9hrbnu3tlxo",
+        "tool": "load_skill",
+        "status": "completed",
+        "summary": "调用 load_skill",
+        "arguments_summary": "{\"name\":\"lookup-learner-profile\"}",
+        "result_summary": "# 查学员信息（轻量闭环，可多路复用）\n\n**用途**：查学员档案 / uid / 近 3 天登录设备。可单独收尾，也可在故障排查里先 load 本技能取人，再 load 排查类 Skill，**复用本轮已查到的学员编号 / uid**。\n\n有学员编号则先查档拿到 uid；**只要本轮已有 uid，就必须经 log-mcp 查近 3 天登录/设备线索再写设备段**（执行上不是「只查档案、不查设备」）。\n\n- **本轮只要信息、不排障**：查完按下方「信息查询」模板收尾；不要读源码、不要 `consult_compass`、不要套故障「问题原因」模板。  \n- **本轮要排障**：本技能只负责取人/设备线索；取到后继续排查类 Skill，最终回答用故障判定锚点，不要用「判定：信息查询」收尾。  \n- log-mcp 工具细节以本轮已挂载工具为准；需要完整日志纪律时可再 `load_skill(\"query-platform-logs\")`。\n\n## 识别标识\n\n- 文案带「学员编号」→ 学员编号（card）。\n- 文案带 `uid` /「UID」→ uid。\n- 纯数字无标签：`≥11…",
+        "duration_ms": 25,
+        "created_at": "2026-12-21T10:49:37.969Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_ez15jpgixu8vqlrjgl8leaq1",
+        "tool": "list_project_files",
+        "status": "running",
+        "summary": "调用 list_project_files",
+        "arguments_summary": "{\"pattern\":\"*\",\"limit\":5,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-21T10:49:39.284Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_ez15jpgixu8vqlrjgl8leaq1",
+        "tool": "list_project_files",
+        "status": "completed",
+        "summary": "调用 list_project_files",
+        "arguments_summary": "{\"pattern\":\"*\",\"limit\":5,\"target\":\"incident\"}",
+        "result_summary": "{\"result\":[\"XesUtilTool/src/main/ets/utils/AppUtil.ets\",\"XesUtilTool/src/main/ets/utils/DeviceUtil.ets\",\"XesUtilTool/src/main/ets/utils/DisplayUtil.ets\",\"XesUtilTool/src/main/ets/utils/LogUtil.ets\"]}",
+        "duration_ms": 50,
+        "created_at": "2026-12-21T10:49:39.284Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "text",
+      "delta": "判定：信息查询\n\n【缺口】\n缺少学员标识，暂时无法查询。\n\n请补充以下任意一项信息：\n- 学员编号（例如 184010299547 这类 11 位及以上的长数字）\n- uid（例如 5570040 这类短数字）\n\n另外说明：本轮环境中，学员档案查询接口和日志查询工具（log-mcp）都没有挂载，因此即使拿到标识，我也无法拉取学员档案和近 3 天的登录设备记录。建议直接提供 uid，并改在具备日志查询能力的会话中重试。"
+    },
+    {
+      "type": "completed",
+      "verdict": "info_lookup",
+      "input_tokens": 28563,
+      "output_tokens": 262,
+      "context_tokens": 10016,
+      "context_cache_read_tokens": 9856,
+      "tool_usage": {
+        "attempted": 2,
+        "failed": 0,
+        "accepted": 2,
+        "budget_attempted": 2,
+        "budget_failures": 0,
+        "blocked": 0,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "nudges": 0,
+        "soft_closed": 0,
+        "observations": 0,
+        "progress_updates": 0,
+        "excluded_claims": 0,
+        "validation_retries": 0,
+        "source_read_validation_triggers": 0,
+        "source_read_validation_retries": 0,
+        "source_read_validation_recovered": 0,
+        "source_read_validation_fallbacks": 0,
+        "server_consult_required": 0,
+        "server_consult_called": 0,
+        "server_consult_recovered": 0,
+        "server_consult_fallbacks": 0,
+        "server_claim_without_remote_evidence": 0,
+        "resolved_source_citations": 0,
+        "model_requests": 3,
+        "summary_requests": 0,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "cache_read_tokens": 20992,
+        "elapsed_ms": 3991
+      }
+    }
+  ],
+  "evidence_state": {
+    "entries": [],
+    "registry_version": 1
+  },
+  "messages_state": [
+    {
+      "role": "user",
+      "content": "查一下这个学员最近登录的设备。"
+    },
+    {
+      "role": "assistant",
+      "content": "判定：信息查询\n\n【缺口】\n缺少学员标识，暂时无法查询。\n\n请补充以下任意一项信息：\n- 学员编号（例如 184010299547 这类 11 位及以上的长数字）\n- uid（例如 5570040 这类短数字）\n\n另外说明：本轮环境中，学员档案查询接口和日志查询工具（log-mcp）都没有挂载，因此即使拿到标识，我也无法拉取学员档案和近 3 天的登录设备记录。建议直接提供 uid，并改在具备日志查询能力的会话中重试。"
+    }
+  ],
+  "frozen_sources_verified_before": true,
+  "frozen_sources_verified_after": true
+}

@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "purpose": "离线验证自适应调查范围与服务端契约证据边界，不调用模型",
+  "created_at": "2026-12-21",
+  "cases": [
+    {"id":"client-01","question":"客户端调用这个接口时参数是从哪个字段组装的？","scope":"client_source","required_evidence":["source"],"a2a_required":false},
+    {"id":"client-02","question":"源码里请求体的 userId 和 token 是在哪里拼出来的？","scope":"client_source","required_evidence":["source"],"a2a_required":false},
+    {"id":"client-03","question":"这个接口的调用方和下一跳分别在哪里？","scope":"client_source","required_evidence":["source"],"a2a_required":false},
+    {"id":"client-04","question":"客户端收到空响应后会走哪个分支？","scope":"client_source","required_evidence":["source"],"a2a_required":false},
+    {"id":"client-05","question":"客户端实际传给后端的参数名和参数值是什么？","scope":"client_source","required_evidence":["source"],"a2a_required":false},
+    {"id":"client-06","question":"只看客户端源码，说明请求参数如何透传。","scope":"client_source","required_evidence":["source"],"a2a_required":false},
+
+    {"id":"server-01","question":"后端接口需要哪些参数？","scope":"server_contract","required_evidence":["compass"],"a2a_required":true},
+    {"id":"server-02","question":"服务端如何校验这个请求的字段？","scope":"server_contract","required_evidence":["compass"],"a2a_required":true},
+    {"id":"server-03","question":"这个后端接口的请求体契约是什么？","scope":"server_contract","required_evidence":["compass"],"a2a_required":true},
+    {"id":"server-04","question":"服务端会如何处理客户端传来的 mode 参数？","scope":"server_contract","required_evidence":["compass"],"a2a_required":true},
+    {"id":"server-05","question":"后端响应里的字段分别代表什么？","scope":"server_contract","required_evidence":["compass"],"a2a_required":true},
+    {"id":"server-06","question":"服务端实现中这个参数的默认值和校验规则是什么？","scope":"server_contract","required_evidence":["compass"],"a2a_required":true},
+
+    {"id":"mixed-01","question":"客户端传了哪些参数，后端是否接受这些参数？","scope":"mixed","required_evidence":["source","compass"],"a2a_required":true},
+    {"id":"mixed-02","question":"客户端把空值传给接口后，服务端会怎样处理？","scope":"mixed","required_evidence":["source","compass"],"a2a_required":true},
+    {"id":"mixed-03","question":"请求参数在客户端如何组装，服务端又按什么规则校验？","scope":"mixed","required_evidence":["source","compass"],"a2a_required":true},
+    {"id":"mixed-04","question":"客户端的响应分支和服务端返回字段能否对应起来？","scope":"mixed","required_evidence":["source","compass"],"a2a_required":true},
+
+    {"id":"incident-01","question":"这次请求后端到底有没有收到？","scope":"incident","required_evidence":["logs"],"a2a_required":false},
+    {"id":"incident-02","question":"接口报错的直接原因是什么？","scope":"incident","required_evidence":["logs","source"],"a2a_required":false},
+    {"id":"incident-03","question":"这次服务端处理成功了吗？","scope":"incident","required_evidence":["logs","compass"],"a2a_required":false},
+    {"id":"incident-04","question":"客户端已经发包，但线上为什么没有结果？","scope":"incident","required_evidence":["logs","source","compass"],"a2a_required":false},
+
+    {"id":"ordinary-01","question":"查一下这个学员最近登录的设备。","scope":"ordinary","required_evidence":["logs"],"a2a_required":false},
+    {"id":"ordinary-02","question":"当前绑定的是哪个平台版本？","scope":"ordinary","required_evidence":[],"a2a_required":false},
+    {"id":"ordinary-03","question":"这个功能面向哪些用户？","scope":"ordinary","required_evidence":["knowledge"],"a2a_required":false},
+    {"id":"ordinary-04","question":"帮我看一下这段说明是什么意思。","scope":"ordinary","required_evidence":["user_input"],"a2a_required":false}
+  ]
+}

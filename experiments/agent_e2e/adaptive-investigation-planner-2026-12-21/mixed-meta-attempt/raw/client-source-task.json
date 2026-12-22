@@ -1,0 +1,791 @@
+{
+  "schema_version": 1,
+  "experiment_id": "adaptive-investigation-planner-2026-12-21",
+  "task_id": "client-source-task",
+  "category": "client_source",
+  "expected_scope": "client_source",
+  "expected_a2a_required": false,
+  "question": "请基于当前仓库快照回答：AppUtil.isPortrait() 如何判断设备是否竖屏？请沿着它调用的方法继续追踪到下一跳，说明中间经过的类与方法，以及最终读取了哪个系统对象或 API 的哪个字段；同时对比 AppUtil.isLandscape() 的判断值。",
+  "model": {
+    "provider": "openai",
+    "provider_name": "OpenAI",
+    "model_name": "deepseek-v4.1-flash",
+    "compatibility_mode": "standard"
+  },
+  "fingerprints": {
+    "experiment": "2ed40765b64a70d40a74d4de259d0e29e8a394910afdf968e76d10369764bedb",
+    "dataset": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+    "provenance": "6a80b11c41754d51273a887e118acad55909ba4f8f090a607b191b2893b662ad",
+    "requirements": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+    "matrix": "e486c3ed367e5654d4b3e0b671764831bf073c2228d2462dd5a9d9c2788668c6",
+    "design": "e1096a66d3c9d1c18cf2f58ae4cbe3a2601366d92020e5d754a29227adba7848",
+    "runner": "c5452ad3532abf7b9b5a9b4f1a7e1b83b768e7c07e40f4cee86122ac42edae4d",
+    "runtime_files": {
+      "src/app.ts": "3225e11fe210e465ae877e233ca700c1e182f3c6135b57f721ad8a07c509c342",
+      "src/config.ts": "ae0df8f2bac87036943f56f3cfda837fa1bb024af7b1c3304185428c0d04c6bf",
+      "src/capabilities/lazy-source.ts": "318918f56950bebae0ebc881e0765af9aabafe80c52a0a7c3a72c02b478cf9dc",
+      "src/capabilities/mcp.ts": "4a4a62274e8902745e6e4d08f731ad15618e75805ce800321ec417bde19664d0",
+      "src/capabilities/session.ts": "7ebe30a047b85cba57b11b963efcc05851ebb4696997c4bbc94716849342665a",
+      "src/diagnosis/agent.ts": "cfc39102b6ffae19709c713572ea6307e25eae47a9595f3c421313a3fba12db5",
+      "src/diagnosis/final-answer-validator.ts": "7d31e3c36fdf7f5c08f8a7335eba8139cb64c34183175a4c26d95190746fa2c8",
+      "src/diagnosis/investigation-scope.ts": "0e7649a6a6d3ce2080830688f2a3c97fe20af7d47b07246a6caf587a298c4986",
+      "src/diagnosis/investigation-plan.ts": "4893912db377863acf6a6517cbcb54969eaec1da885776cc0270d7c01b5fb1ee",
+      "src/diagnosis/observations.ts": "c87e7350d620bbd6a966fe7307fa58fa3ef1ea44ef83602cdd9853385e317c39",
+      "src/diagnosis/run-round.ts": "188936a94a6b330191bc2af8c4f4df3434ed1b87fc0e37830caa7929538d1283",
+      "src/diagnosis/source-binding.ts": "3ba6baab99f2ed25bcc94653f2d1f65cd151cb32f3a8f0bb8c9b43723e7d0111",
+      "src/model/configuration.ts": "a2570ec608200d4af2a7e0b647c13b7e698580955dd6ae31860130fb45fad0a6",
+      "src/evaluation/live.ts": "92e13503e2f9f71a5ce1801ca037a4da1faf2e210b8ca86afcf2e84264426151"
+    }
+  },
+  "config": {
+    "budget_seconds": 180,
+    "max_remote_calls": 1,
+    "a2a_wait_seconds": 60,
+    "compass_configured": true,
+    "code_index_mode": "builtin",
+    "code_navigation_enabled": true,
+    "code_catalog_enabled": false
+  },
+  "source_bindings": {
+    "workspace_layout": {
+      "XesUtilTool/src/main/ets/utils/AppUtil.ets": "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+      "XesUtilTool/src/main/ets/utils/DeviceUtil.ets": "XesUtilTool/src/main/ets/utils/DeviceUtil.ets",
+      "XesUtilTool/src/main/ets/utils/DisplayUtil.ets": "XesUtilTool/src/main/ets/utils/DisplayUtil.ets",
+      "XesUtilTool/src/main/ets/utils/LogUtil.ets": "XesUtilTool/src/main/ets/utils/LogUtil.ets"
+    },
+    "source_repositories": [
+      {
+        "repository_id": "registry-87be3c995a823343daae",
+        "repository_name": "peiyou_xueersi_harmony/xesapp",
+        "requested_ref": "7.105.0",
+        "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+        "role": "shell",
+        "mount_path": ""
+      }
+    ]
+  },
+  "conversation_id": "conv-3683ba0bb1",
+  "run_id": "adaptive-obs-client-source-task",
+  "started_at": "2026-12-21T10:52:19.418Z",
+  "elapsed_ms": 13097,
+  "terminal": "completed",
+  "verdict": "info_lookup",
+  "text": "判定：信息查询\n\n**调用链：AppUtil.isPortrait() → DeviceUtil.getDirection() → 系统 resourceManager Configuration.direction**\n\n1. `AppUtil.isPortrait()` 的实现在 `XesUtilTool/src/main/ets/utils/AppUtil.ets:114-117`：它先调用 `DeviceUtil.getDirection()` 取出方向值，再与 `resourceManager.Direction.DIRECTION_VERTICAL` 比较，最后把“两者相等”的结果作为返回值。因此，它判断“竖屏”的方式是**直接对该系统方向字段做相等比较**，并不读取屏幕分辨率或宽高比［ev-29a9fbf2e5791da0］。\n\n2. 下一跳 `DeviceUtil.getDirection()` 位于 `XesUtilTool/src/main/ets/utils/DeviceUtil.ets:78-80`：它的函数体只有一行 `return DeviceUtil.getConfigurationSync().direction`，即取得设备 Configuration 对象，再读出其中的 `direction` 字段［ev-02f8c0260c5fd2d7］、［ev-23a9e34b5acdb3db］。\n\n3. 再向下还有一跳：`DeviceUtil.getConfigurationSync()`（同文件 67-69 行）调用 `getContext().resourceManager.getConfigurationSync()`，返回类型为 `resourceManager.Configuration`。这里的 `resourceManager` 来自 `@kit.LocalizationKit`（`DeviceUtil.ets:3` 导入）。因此，最终读取的系统对象和方法是当前上下文 `resourceManager` 的 `Configuration` 对象，字段名为 `direction`；它取的是同步接口 `getConfigurationSync()`，不走异步的 `getConfiguration()`［ev-02f8c0260c5fd2d7］。\n\n4. `AppUtil.isLandscape()`（`AppUtil.ets:122-125`）走的是完全相同的链路：同样调用 `DeviceUtil.getDirection()`，唯一差别在于比较的目标常量是 `resourceManager.Direction.DIRECTION_HORIZONTAL`［ev-29a9fbf2e5791da0］。\n\n补充两点，方便你评估语义：\n\n- `DeviceUtil.getDirection()` 的返回类型写作 `Number`（`DeviceUtil.ets:78`），而 `direction` 按注释是 `resourceManager.Direction` 枚举：`DIRECTION_VERTICAL 0` 竖屏、`DIRECTION_HORIZONTAL 1` 横屏（`DeviceUtil.ets:73-75`）。两个判断都是枚举相等比较；当 `direction` 不属于这两个方向值时（例如遇到其他取值或读取失败），`isPortrait()` 与 `isLandscape()` 会**同时返回 false**，不会互相兜底。\n- 该值来自应用上下文的 `resourceManager.Configuration`，它是系统配置快照，并非窗口对象 `window.WindowProperties`；因此 `AppUtil.isPortrait()` 的结果与“某个窗口实际显示方向”是两回事，后者的实现见同文件 `setPreferredOrientation` 等基于 `window.Window` 的接口［ev-29a9fbf2e5791da0］。\n- `getConfigurationSync()` 依赖 `getContext()`；当 `AppUtil.init` 初始化完成后，`AppUtil` 缓存了 context，但 `DeviceUtil.getContext()` 这一路径取的是全局 `getContext()`，没有走 `AppUtil` 的兜底逻辑。需要在具体页面排查方向判断异常时，可留意这一差异［ev-02f8c0260c5fd2d7］。",
+  "error": null,
+  "compass_followup_pending": false,
+  "tool_usage": {
+    "attempted": 5,
+    "failed": 0,
+    "accepted": 5,
+    "budget_attempted": 5,
+    "budget_failures": 0,
+    "blocked": 0,
+    "reused": 0,
+    "coalesced_reads": 0,
+    "peak_reads": 2,
+    "nudges": 0,
+    "soft_closed": 0,
+    "observations": 6,
+    "first_evidence_ms": 1641,
+    "progress_updates": 0,
+    "excluded_claims": 0,
+    "validation_retries": 0,
+    "source_read_validation_triggers": 0,
+    "source_read_validation_retries": 0,
+    "source_read_validation_recovered": 0,
+    "source_read_validation_fallbacks": 0,
+    "server_consult_required": 0,
+    "server_consult_called": 0,
+    "server_consult_recovered": 0,
+    "server_consult_fallbacks": 0,
+    "server_claim_without_remote_evidence": 0,
+    "resolved_source_citations": 0,
+    "model_requests": 5,
+    "summary_requests": 0,
+    "eviction_passes": 0,
+    "evicted_results": 0,
+    "evicted_chars": 0,
+    "ephemeral_cleared": 0,
+    "summaries": 0,
+    "cache_read_tokens": 51712,
+    "elapsed_ms": 9997
+  },
+  "fixture_rejections": [],
+  "steps": [
+    {
+      "id": "call_00_pmjgh69vpj9154sfdqs7o18r",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"isPortrait\",\"limit\":30,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-cffef5e9e11aadd6\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets:114\",\"source_context\":{\"repository_id\":\"registry-87be3c995a823343daae\",\"resolved_commit\":\"0a85dc817b3bde986e9a10ef80e6fda29101d3b4\",\"path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\"},\"observation_context\":{\"source_platforms\":[\"harmony\"]}}],\"result\":{\"query\":\"isPortrait\",\"file_glob\":\"**/*\",\"matches\":[{\"path\":\"XesUtilTool/src/main/ets/utils/AppU…",
+      "duration_ms": 92,
+      "created_at": "2026-12-21T10:52:23.942Z"
+    },
+    {
+      "id": "call_01_otz467kvagxu9cfnprk4frcw",
+      "tool": "search_code_symbols",
+      "status": "completed",
+      "summary": "调用 search_code_symbols",
+      "arguments_summary": "{\"query\":\"AppUtil\",\"limit\":20,\"target\":\"incident\"}",
+      "result_summary": "{\"navigation\":{\"cols\":[\"name\",\"label\",\"lines\",\"qn\",\"file\"],\"rows\":[],\"returned\":0,\"has_more\":false,\"projection\":\"callables_only\",\"scan\":{\"limited\":false,\"parse_errors\":0,\"parsed_files\":1,\"parsed_bytes\":15163,\"ets_grammar\":\"arkts\",\"kotlin_grammar\":\"tree-sitter-kotlin\",\"swift_grammar\":\"tree-sitter-swift\",\"java_grammar\":\"tree-sitter-java\",\"objc_grammar\":\"tree-sitter-objc\"}},\"snapshot_id\":\"harmony-39ddd731e89e1ee5f5dc796f76917a2a\",\"index_coverage\":{\"engine\":\"builtin\",\"ets_grammar\":\"arkts\",\"kotlin_g…",
+      "duration_ms": 90,
+      "created_at": "2026-12-21T10:52:23.945Z"
+    },
+    {
+      "id": "call_00_jzdipztmv1zar7e6pken0obi",
+      "tool": "read_project_file",
+      "status": "completed",
+      "summary": "调用 read_project_file",
+      "arguments_summary": "{\"relative_path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\",\"start_line\":1,\"end_line\":200,\"max_chars\":8000,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-29a9fbf2e5791da0\",\"kind\":\"source\",\"source\":\"mcp:read_project_file\",\"location\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets:1\",\"source_context\":{\"repository_id\":\"registry-87be3c995a823343daae\",\"resolved_commit\":\"0a85dc817b3bde986e9a10ef80e6fda29101d3b4\",\"path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\"},\"observation_context\":{\"source_platforms\":[\"harmony\"],\"delivered_end_line\":200}}],\"result\":{\"path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\",\"start_line\":1,\"end_li…",
+      "duration_ms": 46,
+      "created_at": "2026-12-21T10:52:25.327Z"
+    },
+    {
+      "id": "call_00_ci19jk3fqbjteqb94uu9i85k",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"getDirection\",\"file_glob\":\"**/*.ets\",\"limit\":30,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-657e76e0419c47db\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets:115\",\"source_context\":{\"repository_id\":\"registry-87be3c995a823343daae\",\"resolved_commit\":\"0a85dc817b3bde986e9a10ef80e6fda29101d3b4\",\"path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\"},\"observation_context\":{\"source_platforms\":[\"harmony\"]}},{\"id\":\"ev-dfb60ea6971bc755\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesUtilTool/src…",
+      "duration_ms": 16,
+      "created_at": "2026-12-21T10:52:26.388Z"
+    },
+    {
+      "id": "call_00_2e09y44kb5uaxs4jlyrujfyo",
+      "tool": "read_project_file",
+      "status": "completed",
+      "summary": "调用 read_project_file",
+      "arguments_summary": "{\"end_line\":120,\"max_chars\":6000,\"relative_path\":\"XesUtilTool/src/main/ets/utils/DeviceUtil.ets\",\"start_line\":1,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-02f8c0260c5fd2d7\",\"kind\":\"source\",\"source\":\"mcp:read_project_file\",\"location\":\"XesUtilTool/src/main/ets/utils/DeviceUtil.ets:1\",\"source_context\":{\"repository_id\":\"registry-87be3c995a823343daae\",\"resolved_commit\":\"0a85dc817b3bde986e9a10ef80e6fda29101d3b4\",\"path\":\"XesUtilTool/src/main/ets/utils/DeviceUtil.ets\"},\"observation_context\":{\"source_platforms\":[\"harmony\"],\"delivered_end_line\":120}}],\"result\":{\"path\":\"XesUtilTool/src/main/ets/utils/DeviceUtil.ets\",\"start_line\":…",
+      "duration_ms": 22,
+      "created_at": "2026-12-21T10:52:27.576Z"
+    }
+  ],
+  "tool_traces": [
+    {
+      "phase": "request",
+      "call_id": "call_00_pmjgh69vpj9154sfdqs7o18r",
+      "tool": "search_project_text",
+      "arguments": {
+        "query": "isPortrait",
+        "limit": 30,
+        "target": "incident"
+      },
+      "created_at": "2026-12-21T10:52:23.942Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_01_otz467kvagxu9cfnprk4frcw",
+      "tool": "search_code_symbols",
+      "arguments": {
+        "query": "AppUtil",
+        "limit": 20,
+        "target": "incident"
+      },
+      "created_at": "2026-12-21T10:52:23.945Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_pmjgh69vpj9154sfdqs7o18r",
+      "tool": "search_project_text",
+      "status": "completed",
+      "result": {
+        "evidence_refs": [
+          {
+            "id": "ev-cffef5e9e11aadd6",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:114",
+            "source_context": {
+              "repository_id": "registry-87be3c995a823343daae",
+              "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+              "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+            },
+            "observation_context": {
+              "source_platforms": [
+                "harmony"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "query": "isPortrait",
+          "file_glob": "**/*",
+          "matches": [
+            {
+              "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+              "line": 114,
+              "excerpt": "static isPortrait(): Boolean {"
+            }
+          ],
+          "truncated": false,
+          "scanned_files": 4,
+          "unreadable_files": 0,
+          "scan_limit_reached": false,
+          "next_cursor": null
+        }
+      },
+      "duration_ms": 92,
+      "created_at": "2026-12-21T10:52:24.034Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_01_otz467kvagxu9cfnprk4frcw",
+      "tool": "search_code_symbols",
+      "status": "completed",
+      "result": {
+        "navigation": {
+          "cols": [
+            "name",
+            "label",
+            "lines",
+            "qn",
+            "file"
+          ],
+          "rows": [],
+          "returned": 0,
+          "has_more": false,
+          "projection": "callables_only",
+          "scan": {
+            "limited": false,
+            "parse_errors": 0,
+            "parsed_files": 1,
+            "parsed_bytes": 15163,
+            "ets_grammar": "arkts",
+            "kotlin_grammar": "tree-sitter-kotlin",
+            "swift_grammar": "tree-sitter-swift",
+            "java_grammar": "tree-sitter-java",
+            "objc_grammar": "tree-sitter-objc"
+          }
+        },
+        "snapshot_id": "harmony-39ddd731e89e1ee5f5dc796f76917a2a",
+        "index_coverage": {
+          "engine": "builtin",
+          "ets_grammar": "arkts",
+          "kotlin_grammar": "tree-sitter-kotlin",
+          "swift_grammar": "tree-sitter-swift",
+          "java_grammar": "tree-sitter-java",
+          "objc_grammar": "tree-sitter-objc",
+          "source_files": 4,
+          "eligible_files": 4
+        },
+        "adapter_truncated": false,
+        "evidence_boundary": "Static navigation only, not observed evidence. Read the same snapshot with read_project_file before citing source. Empty results do not exclude dynamic calls.",
+        "scope": "Allowed code files only; known dependency/build directories, symlinks and oversized files excluded. Language and dynamic-call coverage are partial."
+      },
+      "duration_ms": 90,
+      "created_at": "2026-12-21T10:52:24.035Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_jzdipztmv1zar7e6pken0obi",
+      "tool": "read_project_file",
+      "arguments": {
+        "relative_path": "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+        "start_line": 1,
+        "end_line": 200,
+        "max_chars": 8000,
+        "target": "incident"
+      },
+      "created_at": "2026-12-21T10:52:25.327Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_jzdipztmv1zar7e6pken0obi",
+      "tool": "read_project_file",
+      "status": "completed",
+      "result": {
+        "evidence_refs": [
+          {
+            "id": "ev-29a9fbf2e5791da0",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:1",
+            "source_context": {
+              "repository_id": "registry-87be3c995a823343daae",
+              "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+              "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+            },
+            "observation_context": {
+              "source_platforms": [
+                "harmony"
+              ],
+              "delivered_end_line": 200
+            }
+          }
+        ],
+        "result": {
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+          "start_line": 1,
+          "end_line": 200,
+          "requested_end_line": 200,
+          "total_lines": 407,
+          "content": "1: import bundleManager from '@ohos.bundle.bundleManager';\n2: import { LogUtil } from './LogUtil';\n3: import { BusinessError } from '@ohos.base';\n4: import { KeyboardAvoidMode, window } from '@kit.ArkUI';\n5: import { DeviceUtil } from './DeviceUtil';\n6: import { resourceManager } from '@kit.LocalizationKit';\n7: import { common, UIAbility, Want } from '@kit.AbilityKit';\n8: import { util } from '@kit.ArkTS'\n9: \n10: /**\n11:  * App相关工具类(使用该工具前请在UIAbility的onWindowStageCreate方法中调用AppUtil的init方法初始化)\n12:  */\n13: export class AppUtil {\n14:   private constructor() {\n15:   }\n16: \n17:   private static readonly uri_info: string = 'application_info_entry' //应用设置页面\n18:   private static readonly uri_network: string = \"mobile_network_entry\"; //移动网络设置页面\n19:   private static readonly uri_notification: string = \"systemui_notification_settings\"; //通知设置页面\n20:   private static readonly uri_bluetooth: string = \"bluetooth_entry\"; //蓝牙设置页面\n21:   private static readonly uri_nfc: string = \"nfc_settings\"; //NFC设置页面\n22:   private static context: common.UIAbilityContext; //common.UIAbilityContext，上下文\n23:   private static windowStage: window.WindowStage;\n24:   private static uiAbility: UIAbility;\n25: \n26:   /**\n27:    * 初始化方法,缓存全局变量，在UIAbility的onWindowStageCreate方法中初始化该方法。\n28:    * @param windowStage 窗口管理器\n29:    */\n30:   static init(context: common.UIAbilityContext, windowStage: window.WindowStage, uiAbility: UIAbility) {\n31:     AppUtil.context = context;\n32:     AppUtil.windowStage = windowStage;\n33:     AppUtil.uiAbility = uiAbility;\n34:   }\n35: \n36:   static getUiAbility(): UIAbility {\n37:     return AppUtil.uiAbility\n38:   }\n39: \n40:   static getWindowStage(): window.WindowStage {\n41:     return AppUtil.windowStage\n42:   }\n43: \n44:   /**\n45:    * 获取上下文，common.UIAbilityContext\n46:    * @returns\n47:    */\n48:   static getContext(): common.UIAbilityContext {\n49:     if (!AppUtil.context) {\n50:       AppUtil.context = getContext() as common.UIAbilityContext; //兜底\n51:       LogUtil.error(\"context为空，请在UIAbility的onWindowStageCreate方法中调用AppUtil的init方法初始化！\");\n52:     }\n53:     return AppUtil.context;\n54:   }\n55: \n56:   /**\n57:    * 获取主窗口\n58:    */\n59:   static getMainWindow(): window.Window {\n60:     if (!AppUtil.windowStage) {\n61:       LogUtil.error(\"windowStage为空，请在UIAbility的onWindowStageCreate方法中调用AppUtil的init方法初始化！\");\n62:     }\n63:     return AppUtil.windowStage.getMainWindowSync();\n64:   }\n65: \n66:   /**\n67:    * 获取UIContext\n68:    * @returns\n69:    */\n70:   static getUIContext(): UIContext {\n71:     return AppUtil.getMainWindow().getUIContext();\n72:   }\n73: \n74:   /**\n75:    * 获取当前窗口的属性\n76:    * @param windowClass 不传该值，获取主窗口的属性\n77:    * @returns\n78:    */\n79:   static getWindowProperties(windowClass?: window.Window): window.WindowProperties {\n80:     if (!windowClass) {\n81:       windowClass = AppUtil.getMainWindow()\n82:     }\n83:     return windowClass.getWindowProperties();\n84:   }\n85: \n86: \n87:   /**\n88:    * 获取虚拟键盘抬起时的页面避让模式（OFFSET-上抬模式、RESIZE-压缩模式）。\n89:    */\n90:   static getKeyboardAvoidMode(): KeyboardAvoidMode {\n91:     let mode = AppUtil.getUIContext().getKeyboardAvoidMode();\n92:     if (typeof mode === 'string') {\n93:       if ('KeyBoardAvoidMode.RESIZE' === mode) {\n94:         return KeyboardAvoidMode.RESIZE;\n95:       } else {\n96:         return KeyboardAvoidMode.OFFSET;\n97:       }\n98:     }\n99:     return mode;\n100:   }\n101: \n102:   /**\n103:    * 设置虚拟键盘弹出时，页面的避让模式。\n104:    * @param value （OFFSET-上抬模式、RESIZE-压缩模式）\n105:    */\n106:   static setKeyboardAvoidMode(value: KeyboardAvoidMode) {\n107:     AppUtil.getUIContext().setKeyboardAvoidMode(value);\n108:   }\n109: \n110: \n111:   /**\n112:    * 设备当前是否以竖屏方式显示（竖屏）\n113:    */\n114:   static isPortrait(): Boolean {\n115:     let direction = DeviceUtil.getDirection();\n116:     return direction == resourceManager.Direction.DIRECTION_VERTICAL;\n117:   }\n118: \n119:   /**\n120:    * 设备当前是否以横屏方式显示（横屏）\n121:    */\n122:   static isLandscape(): Boolean {\n123:     let direction = DeviceUtil.getDirection();\n124:     return direction == resourceManager.Direction.DIRECTION_HORIZONTAL;\n125:   }\n126: \n127: \n128:   /**\n129:    * 设置窗口的显示方向属性，使用Promise异步回调。\n130:    * Orientation 窗口显示方向类型枚举:\n131:    *   UNSPECIFIED  0  表示未定义方向模式，由系统判定。\n132:    *   PORTRAIT  1  表示竖屏显示模式。\n133:    *   LANDSCAPE  2  表示横屏显示模式。\n134:    *   PORTRAIT_INVERTED  3  表示反向竖屏显示模式。\n135:    *   LANDSCAPE_INVERTED  4  表示反向横屏显示模式。\n136:    *   AUTO_ROTATION  5  表示传感器自动旋转模式。\n137:    *   AUTO_ROTATION_PORTRAIT  6  表示传感器自动竖向旋转模式。\n138:    *   AUTO_ROTATION_LANDSCAPE  7  表示传感器自动横向旋转模式。\n139:    *   AUTO_ROTATION_RESTRICTED  8  表示受开关控制的自动旋转模式。\n140:    *   AUTO_ROTATION_PORTRAIT_RESTRICTED  9  表示受开关控制的自动竖向旋转模式。\n141:    *   AUTO_ROTATION_LANDSCAPE_RESTRICTED  10  表示受开关控制的自动横向旋转模式。\n142:    *   LOCKED  11  表示锁定模式。\n143:    */\n144:   static setPreferredOrientation(orientation: window.Orientation, windowClass?: window.Window): Promise<void> {\n145:     if (!windowClass) {\n146:       windowClass = AppUtil.getMainWindow();\n147:     }\n148:     return windowClass.setPreferredOrientation(orientation);\n149:   }\n150: \n151:   /**\n152:    * 设置屏幕亮度值，使用Promise异步回调。\n153:    * @param brightness  屏幕亮度值。该参数为浮点数，取值范围为[0.0, 1.0]或-1.0。1.0表示最亮，-1.0表示默认亮度。\n154:    * @returns\n155:    */\n156:   static setWindowBrightness(brightness: number, windowClass?: window.Window): Promise<void> {\n157:     if (!windowClass) {\n158:       windowClass = AppUtil.getMainWindow();\n159:     }\n160:     return windowClass.setWindowBrightness(brightness);\n161:   }\n162: \n163: \n164:   /**\n165:    * 设置屏幕是否为常亮状态，使用Promise异步回调。\n166:    * @param isKeepScreenOn  true表示常亮；false表示不常亮。\n167:    * @returns\n168:    */\n169:   static setWindowKeepScreenOn(isKeepScreenOn: boolean, windowClass?: window.Window): Promise<void> {\n170:     if (!windowClass) {\n171:       windowClass = AppUtil.getMainWindow();\n172:     }\n173:     return windowClass.setWindowKeepScreenOn(isKeepScreenOn);\n174:   }\n175: \n176: \n177:   /**\n178:    * 设置窗口是否为隐私模式。设置为隐私模式的窗口，窗口内容将无法被截屏或录屏。\n179:    * @param isPrivacyMode 窗口是否为隐私模式。true表示模式开启；false表示模式关闭。\n180:    * @returns\n181:    */\n182:   static setWindowPrivacyMode(isPrivacyMode: boolean, windowClass?: window.Window): Promise<void> {\n183:     if (!windowClass) {\n184:       windowClass = AppUtil.getMainWindow();\n185:     }\n186:     return windowClass.setWindowPrivacyMode(isPrivacyMode);\n187:   }\n188: \n189:   /**\n190:    * 设置窗口的背景色。Stage模型下，该接口需要在loadContent()或setUIContent()调用生效后使用。\n191:    * @param color 需要设置的背景色，为十六进制RGB或ARGB颜色，不区分大小写，例如#00FF00或#FF00FF00。\n192:    * @returns\n193:    */\n194:   static setWindowBackgroundColor(color: string, windowClass?: window.Window) {\n195:     if (!windowClass) {\n196:       windowClass = AppUtil.getMainWindow();\n197:     }\n198:     return windowClass.setWindowBackgroundColor(color);\n199:   }\n200: ",
+          "truncated": false,
+          "next_line": null,
+          "has_more_in_file": true,
+          "truncation_reason": null,
+          "skipped_lines": []
+        }
+      },
+      "duration_ms": 46,
+      "created_at": "2026-12-21T10:52:25.373Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_ci19jk3fqbjteqb94uu9i85k",
+      "tool": "search_project_text",
+      "arguments": {
+        "query": "getDirection",
+        "file_glob": "**/*.ets",
+        "limit": 30,
+        "target": "incident"
+      },
+      "created_at": "2026-12-21T10:52:26.388Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_ci19jk3fqbjteqb94uu9i85k",
+      "tool": "search_project_text",
+      "status": "completed",
+      "result": {
+        "evidence_refs": [
+          {
+            "id": "ev-657e76e0419c47db",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:115",
+            "source_context": {
+              "repository_id": "registry-87be3c995a823343daae",
+              "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+              "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+            },
+            "observation_context": {
+              "source_platforms": [
+                "harmony"
+              ]
+            }
+          },
+          {
+            "id": "ev-dfb60ea6971bc755",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:123",
+            "source_context": {
+              "repository_id": "registry-87be3c995a823343daae",
+              "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+              "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+            },
+            "observation_context": {
+              "source_platforms": [
+                "harmony"
+              ]
+            }
+          },
+          {
+            "id": "ev-23a9e34b5acdb3db",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "XesUtilTool/src/main/ets/utils/DeviceUtil.ets:78",
+            "source_context": {
+              "repository_id": "registry-87be3c995a823343daae",
+              "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+              "path": "XesUtilTool/src/main/ets/utils/DeviceUtil.ets"
+            },
+            "observation_context": {
+              "source_platforms": [
+                "harmony"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "query": "getDirection",
+          "file_glob": "**/*.ets",
+          "matches": [
+            {
+              "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+              "line": 115,
+              "excerpt": "let direction = DeviceUtil.getDirection();"
+            },
+            {
+              "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+              "line": 123,
+              "excerpt": "let direction = DeviceUtil.getDirection();"
+            },
+            {
+              "path": "XesUtilTool/src/main/ets/utils/DeviceUtil.ets",
+              "line": 78,
+              "excerpt": "static getDirection(): Number {"
+            }
+          ],
+          "truncated": false,
+          "scanned_files": 4,
+          "unreadable_files": 0,
+          "scan_limit_reached": false,
+          "next_cursor": null
+        }
+      },
+      "duration_ms": 16,
+      "created_at": "2026-12-21T10:52:26.404Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_2e09y44kb5uaxs4jlyrujfyo",
+      "tool": "read_project_file",
+      "arguments": {
+        "end_line": 120,
+        "max_chars": 6000,
+        "relative_path": "XesUtilTool/src/main/ets/utils/DeviceUtil.ets",
+        "start_line": 1,
+        "target": "incident"
+      },
+      "created_at": "2026-12-21T10:52:27.576Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_2e09y44kb5uaxs4jlyrujfyo",
+      "tool": "read_project_file",
+      "status": "completed",
+      "result": {
+        "evidence_refs": [
+          {
+            "id": "ev-02f8c0260c5fd2d7",
+            "kind": "source",
+            "source": "mcp:read_project_file",
+            "location": "XesUtilTool/src/main/ets/utils/DeviceUtil.ets:1",
+            "source_context": {
+              "repository_id": "registry-87be3c995a823343daae",
+              "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+              "path": "XesUtilTool/src/main/ets/utils/DeviceUtil.ets"
+            },
+            "observation_context": {
+              "source_platforms": [
+                "harmony"
+              ],
+              "delivered_end_line": 120
+            }
+          }
+        ],
+        "result": {
+          "path": "XesUtilTool/src/main/ets/utils/DeviceUtil.ets",
+          "start_line": 1,
+          "end_line": 120,
+          "requested_end_line": 120,
+          "total_lines": 175,
+          "content": "1: import { vibrator } from '@kit.SensorServiceKit';\n2: import { LogUtil } from './LogUtil';\n3: import { resourceManager } from '@kit.LocalizationKit';\n4: import { StrUtil } from './StrUtil';\n5: import { AssetStore } from './other/AssetStore';\n6: import { PreferencesUtil } from './PreferencesUtil';\n7: import { RandomUtil } from './RandomUtil';\n8: \n9: /**\n10:  * 设备相关工具类\n11:  */\n12: export class DeviceUtil {\n13:   private static deviceIdKey: string = \"device_id_cache_harmony_key\";\n14:   private static deviceId: string = \"\"; //设备ID\n15: \n16: \n17:   /**\n18:    * 获取设备ID（卸载APP后依旧不变）\n19:    * @param generateId 自己生成的id，不传使用默认生成的id\n20:    * @param rule 是否带-\n21:    * @returns\n22:    */\n23:   static async getDeviceId(generateId?: string, rule: boolean = true): Promise<string> {\n24:     let deviceId = DeviceUtil.deviceId;\n25:     if (StrUtil.isEmpty(deviceId)) {\n26:       if (canIUse(\"SystemCapability.Security.Asset\")) {\n27:         deviceId = StrUtil.toStr(await AssetStore.get(DeviceUtil.deviceIdKey));\n28:       } else {\n29:         deviceId = StrUtil.toStr(await PreferencesUtil.get(DeviceUtil.deviceIdKey, \"\") as string)\n30:         LogUtil.error(`当前设备不支持,关键资产存储服务`);\n31:       }\n32:     }\n33:     if (StrUtil.isEmpty(deviceId)) {\n34:       if (generateId && StrUtil.isNotEmpty(generateId)) {\n35:         deviceId = generateId;\n36:       } else {\n37:         deviceId = RandomUtil.generateRandomUUID(true);\n38:       }\n39:       if (!rule) {\n40:         deviceId = deviceId.replace('-', ''); //去除-\n41:       }\n42:       if (canIUse(\"SystemCapability.Security.Asset\")) {\n43:         //将deviceId保存到关键资产（在应用卸载时保留）\n44:         AssetStore.set(DeviceUtil.deviceIdKey, deviceId);\n45:       } else {\n46:         PreferencesUtil.put(DeviceUtil.deviceIdKey, deviceId)\n47:         LogUtil.error(`当前设备不支持,关键资产存储服务`);\n48:       }\n49:     }\n50:     DeviceUtil.deviceId = deviceId;\n51:     return deviceId;\n52:   }\n53: \n54: \n55:   /**\n56:    * 获取设备的Configuration\n57:    * @returns\n58:    */\n59:   static getConfiguration(): Promise<resourceManager.Configuration> {\n60:     return getContext().resourceManager.getConfiguration();\n61:   }\n62: \n63:   /**\n64:    * 获取设备的Configuration\n65:    * @returns\n66:    */\n67:   static getConfigurationSync(): resourceManager.Configuration {\n68:     return getContext().resourceManager.getConfigurationSync();\n69:   }\n70: \n71:   /**\n72:    * 获取当前设备屏幕方向。\n73:    * resourceManager.Direction:\n74:    *   DIRECTION_VERTICAL 0 竖屏。\n75:    *   DIRECTION_HORIZONTAL 1 横屏。\n76:    * @returns\n77:    */\n78:   static getDirection(): Number {\n79:     return DeviceUtil.getConfigurationSync().direction\n80:   }\n81: \n82: \n83:   /**\n84:    * 获取设备的DeviceCapability\n85:    * @returns\n86:    */\n87:   static getDeviceCapability(): Promise<resourceManager.DeviceCapability> {\n88:     return getContext().resourceManager.getDeviceCapability();\n89:   }\n90: \n91:   /**\n92:    * 用户获取设备的DeviceCapability\n93:    * @returns\n94:    */\n95:   static getDeviceCapabilitySync(): resourceManager.DeviceCapability {\n96:     return getContext().resourceManager.getDeviceCapabilitySync();\n97:   }\n98: \n99:   /**\n100:    * 获取当前设备类型\n101:    * resourceManager.DeviceType:\n102:    *   DEVICE_TYPE_PHONE手机。\n103:    *   DEVICE_TYPE_TABLET 平板。\n104:    *   DEVICE_TYPE_CAR 汽车。\n105:    *   DEVICE_TYPE_PC 电脑。\n106:    *   DEVICE_TYPE_TV 电视。\n107:    *   DEVICE_TYPE_WEARABLE 穿戴。\n108:    *   DEVICE_TYPE_2IN1 2IN1。\n109:    * @returns\n110:    */\n111:   static getDeviceType(): number {\n112:     return DeviceUtil.getDeviceCapabilitySync().deviceType;\n113:   }\n114: \n115:   /**\n116:    * 获取当前设备类型\n117:    * @returns\n118:    */\n119:   static getDeviceTypeStr(): string {\n120:     let deviceType = DeviceUtil.getDeviceType();",
+          "truncated": false,
+          "next_line": null,
+          "has_more_in_file": true,
+          "truncation_reason": null,
+          "skipped_lines": []
+        }
+      },
+      "duration_ms": 22,
+      "created_at": "2026-12-21T10:52:27.598Z"
+    }
+  ],
+  "events": [
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_pmjgh69vpj9154sfdqs7o18r",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"isPortrait\",\"limit\":30,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-21T10:52:23.942Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_otz467kvagxu9cfnprk4frcw",
+        "tool": "search_code_symbols",
+        "status": "running",
+        "summary": "调用 search_code_symbols",
+        "arguments_summary": "{\"query\":\"AppUtil\",\"limit\":20,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-21T10:52:23.945Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_pmjgh69vpj9154sfdqs7o18r",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"isPortrait\",\"limit\":30,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-cffef5e9e11aadd6\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets:114\",\"source_context\":{\"repository_id\":\"registry-87be3c995a823343daae\",\"resolved_commit\":\"0a85dc817b3bde986e9a10ef80e6fda29101d3b4\",\"path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\"},\"observation_context\":{\"source_platforms\":[\"harmony\"]}}],\"result\":{\"query\":\"isPortrait\",\"file_glob\":\"**/*\",\"matches\":[{\"path\":\"XesUtilTool/src/main/ets/utils/AppU…",
+        "duration_ms": 92,
+        "created_at": "2026-12-21T10:52:23.942Z"
+      },
+      "evidence_entry_count": 1
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_otz467kvagxu9cfnprk4frcw",
+        "tool": "search_code_symbols",
+        "status": "completed",
+        "summary": "调用 search_code_symbols",
+        "arguments_summary": "{\"query\":\"AppUtil\",\"limit\":20,\"target\":\"incident\"}",
+        "result_summary": "{\"navigation\":{\"cols\":[\"name\",\"label\",\"lines\",\"qn\",\"file\"],\"rows\":[],\"returned\":0,\"has_more\":false,\"projection\":\"callables_only\",\"scan\":{\"limited\":false,\"parse_errors\":0,\"parsed_files\":1,\"parsed_bytes\":15163,\"ets_grammar\":\"arkts\",\"kotlin_grammar\":\"tree-sitter-kotlin\",\"swift_grammar\":\"tree-sitter-swift\",\"java_grammar\":\"tree-sitter-java\",\"objc_grammar\":\"tree-sitter-objc\"}},\"snapshot_id\":\"harmony-39ddd731e89e1ee5f5dc796f76917a2a\",\"index_coverage\":{\"engine\":\"builtin\",\"ets_grammar\":\"arkts\",\"kotlin_g…",
+        "duration_ms": 90,
+        "created_at": "2026-12-21T10:52:23.945Z"
+      },
+      "evidence_entry_count": 1
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_jzdipztmv1zar7e6pken0obi",
+        "tool": "read_project_file",
+        "status": "running",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"relative_path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\",\"start_line\":1,\"end_line\":200,\"max_chars\":8000,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-21T10:52:25.327Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_jzdipztmv1zar7e6pken0obi",
+        "tool": "read_project_file",
+        "status": "completed",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"relative_path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\",\"start_line\":1,\"end_line\":200,\"max_chars\":8000,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-29a9fbf2e5791da0\",\"kind\":\"source\",\"source\":\"mcp:read_project_file\",\"location\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets:1\",\"source_context\":{\"repository_id\":\"registry-87be3c995a823343daae\",\"resolved_commit\":\"0a85dc817b3bde986e9a10ef80e6fda29101d3b4\",\"path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\"},\"observation_context\":{\"source_platforms\":[\"harmony\"],\"delivered_end_line\":200}}],\"result\":{\"path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\",\"start_line\":1,\"end_li…",
+        "duration_ms": 46,
+        "created_at": "2026-12-21T10:52:25.327Z"
+      },
+      "evidence_entry_count": 2
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_ci19jk3fqbjteqb94uu9i85k",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"getDirection\",\"file_glob\":\"**/*.ets\",\"limit\":30,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-21T10:52:26.388Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_ci19jk3fqbjteqb94uu9i85k",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"getDirection\",\"file_glob\":\"**/*.ets\",\"limit\":30,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-657e76e0419c47db\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets:115\",\"source_context\":{\"repository_id\":\"registry-87be3c995a823343daae\",\"resolved_commit\":\"0a85dc817b3bde986e9a10ef80e6fda29101d3b4\",\"path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\"},\"observation_context\":{\"source_platforms\":[\"harmony\"]}},{\"id\":\"ev-dfb60ea6971bc755\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesUtilTool/src…",
+        "duration_ms": 16,
+        "created_at": "2026-12-21T10:52:26.388Z"
+      },
+      "evidence_entry_count": 5
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_2e09y44kb5uaxs4jlyrujfyo",
+        "tool": "read_project_file",
+        "status": "running",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"end_line\":120,\"max_chars\":6000,\"relative_path\":\"XesUtilTool/src/main/ets/utils/DeviceUtil.ets\",\"start_line\":1,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-21T10:52:27.576Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_2e09y44kb5uaxs4jlyrujfyo",
+        "tool": "read_project_file",
+        "status": "completed",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"end_line\":120,\"max_chars\":6000,\"relative_path\":\"XesUtilTool/src/main/ets/utils/DeviceUtil.ets\",\"start_line\":1,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-02f8c0260c5fd2d7\",\"kind\":\"source\",\"source\":\"mcp:read_project_file\",\"location\":\"XesUtilTool/src/main/ets/utils/DeviceUtil.ets:1\",\"source_context\":{\"repository_id\":\"registry-87be3c995a823343daae\",\"resolved_commit\":\"0a85dc817b3bde986e9a10ef80e6fda29101d3b4\",\"path\":\"XesUtilTool/src/main/ets/utils/DeviceUtil.ets\"},\"observation_context\":{\"source_platforms\":[\"harmony\"],\"delivered_end_line\":120}}],\"result\":{\"path\":\"XesUtilTool/src/main/ets/utils/DeviceUtil.ets\",\"start_line\":…",
+        "duration_ms": 22,
+        "created_at": "2026-12-21T10:52:27.576Z"
+      },
+      "evidence_entry_count": 6
+    },
+    {
+      "type": "text",
+      "delta": "判定：信息查询\n\n**调用链：AppUtil.isPortrait() → DeviceUtil.getDirection() → 系统 resourceManager Configuration.direction**\n\n1. `AppUtil.isPortrait()` 的实现在 `XesUtilTool/src/main/ets/utils/AppUtil.ets:114-117`：它先调用 `DeviceUtil.getDirection()` 取出方向值，再与 `resourceManager.Direction.DIRECTION_VERTICAL` 比较，最后把“两者相等”的结果作为返回值。因此，它判断“竖屏”的方式是**直接对该系统方向字段做相等比较**，并不读取屏幕分辨率或宽高比［ev-29a9fbf2e5791da0］。\n\n2. 下一跳 `DeviceUtil.getDirection()` 位于 `XesUtilTool/src/main/ets/utils/DeviceUtil.ets:78-80`：它的函数体只有一行 `return DeviceUtil.getConfigurationSync().direction`，即取得设备 Configuration 对象，再读出其中的 `direction` 字段［ev-02f8c0260c5fd2d7］、［ev-23a9e34b5acdb3db］。\n\n3. 再向下还有一跳：`DeviceUtil.getConfigurationSync()`（同文件 67-69 行）调用 `getContext().resourceManager.getConfigurationSync()`，返回类型为 `resourceManager.Configuration`。这里的 `resourceManager` 来自 `@kit.LocalizationKit`（`DeviceUtil.ets:3` 导入）。因此，最终读取的系统对象和方法是当前上下文 `resourceManager` 的 `Configuration` 对象，字段名为 `direction`；它取的是同步接口 `getConfigurationSync()`，不走异步的 `getConfiguration()`［ev-02f8c0260c5fd2d7］。\n\n4. `AppUtil.isLandscape()`（`AppUtil.ets:122-125`）走的是完全相同的链路：同样调用 `DeviceUtil.getDirection()`，唯一差别在于比较的目标常量是 `resourceManager.Direction.DIRECTION_HORIZONTAL`［ev-29a9fbf2e5791da0］。\n\n补充两点，方便你评估语义：\n\n- `DeviceUtil.getDirection()` 的返回类型写作 `Number`（`DeviceUtil.ets:78`），而 `direction` 按注释是 `resourceManager.Direction` 枚举：`DIRECTION_VERTICAL 0` 竖屏、`DIRECTION_HORIZONTAL 1` 横屏（`DeviceUtil.ets:73-75`）。两个判断都是枚举相等比较；当 `direction` 不属于这两个方向值时（例如遇到其他取值或读取失败），`isPortrait()` 与 `isLandscape()` 会**同时返回 false**，不会互相兜底。\n- 该值来自应用上下文的 `resourceManager.Configuration`，它是系统配置快照，并非窗口对象 `window.WindowProperties`；因此 `AppUtil.isPortrait()` 的结果与“某个窗口实际显示方向”是两回事，后者的实现见同文件 `setPreferredOrientation` 等基于 `window.Window` 的接口［ev-29a9fbf2e5791da0］。\n- `getConfigurationSync()` 依赖 `getContext()`；当 `AppUtil.init` 初始化完成后，`AppUtil` 缓存了 context，但 `DeviceUtil.getContext()` 这一路径取的是全局 `getContext()`，没有走 `AppUtil` 的兜底逻辑。需要在具体页面排查方向判断异常时，可留意这一差异［ev-02f8c0260c5fd2d7］。"
+    },
+    {
+      "type": "completed",
+      "verdict": "info_lookup",
+      "input_tokens": 58107,
+      "output_tokens": 1265,
+      "context_tokens": 14610,
+      "context_cache_read_tokens": 13056,
+      "tool_usage": {
+        "attempted": 5,
+        "failed": 0,
+        "accepted": 5,
+        "budget_attempted": 5,
+        "budget_failures": 0,
+        "blocked": 0,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 2,
+        "nudges": 0,
+        "soft_closed": 0,
+        "observations": 6,
+        "first_evidence_ms": 1641,
+        "progress_updates": 0,
+        "excluded_claims": 0,
+        "validation_retries": 0,
+        "source_read_validation_triggers": 0,
+        "source_read_validation_retries": 0,
+        "source_read_validation_recovered": 0,
+        "source_read_validation_fallbacks": 0,
+        "server_consult_required": 0,
+        "server_consult_called": 0,
+        "server_consult_recovered": 0,
+        "server_consult_fallbacks": 0,
+        "server_claim_without_remote_evidence": 0,
+        "resolved_source_citations": 0,
+        "model_requests": 5,
+        "summary_requests": 0,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "cache_read_tokens": 51712,
+        "elapsed_ms": 9997
+      }
+    }
+  ],
+  "evidence_state": {
+    "entries": [
+      {
+        "id": "ev-cffef5e9e11aadd6",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:114",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ]
+        }
+      },
+      {
+        "id": "ev-29a9fbf2e5791da0",
+        "kind": "source",
+        "source": "mcp:read_project_file",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:1",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ],
+          "delivered_end_line": 200
+        }
+      },
+      {
+        "id": "ev-657e76e0419c47db",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:115",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ]
+        }
+      },
+      {
+        "id": "ev-dfb60ea6971bc755",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:123",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ]
+        }
+      },
+      {
+        "id": "ev-23a9e34b5acdb3db",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/DeviceUtil.ets:78",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/DeviceUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ]
+        }
+      },
+      {
+        "id": "ev-02f8c0260c5fd2d7",
+        "kind": "source",
+        "source": "mcp:read_project_file",
+        "location": "XesUtilTool/src/main/ets/utils/DeviceUtil.ets:1",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/DeviceUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ],
+          "delivered_end_line": 120
+        }
+      }
+    ],
+    "registry_version": 1
+  },
+  "messages_state": [
+    {
+      "role": "user",
+      "content": "请基于当前仓库快照回答：AppUtil.isPortrait() 如何判断设备是否竖屏？请沿着它调用的方法继续追踪到下一跳，说明中间经过的类与方法，以及最终读取了哪个系统对象或 API 的哪个字段；同时对比 AppUtil.isLandscape() 的判断值。"
+    },
+    {
+      "role": "assistant",
+      "content": "判定：信息查询\n\n**调用链：AppUtil.isPortrait() → DeviceUtil.getDirection() → 系统 resourceManager Configuration.direction**\n\n1. `AppUtil.isPortrait()` 的实现在 `XesUtilTool/src/main/ets/utils/AppUtil.ets:114-117`：它先调用 `DeviceUtil.getDirection()` 取出方向值，再与 `resourceManager.Direction.DIRECTION_VERTICAL` 比较，最后把“两者相等”的结果作为返回值。因此，它判断“竖屏”的方式是**直接对该系统方向字段做相等比较**，并不读取屏幕分辨率或宽高比［ev-29a9fbf2e5791da0］。\n\n2. 下一跳 `DeviceUtil.getDirection()` 位于 `XesUtilTool/src/main/ets/utils/DeviceUtil.ets:78-80`：它的函数体只有一行 `return DeviceUtil.getConfigurationSync().direction`，即取得设备 Configuration 对象，再读出其中的 `direction` 字段［ev-02f8c0260c5fd2d7］、［ev-23a9e34b5acdb3db］。\n\n3. 再向下还有一跳：`DeviceUtil.getConfigurationSync()`（同文件 67-69 行）调用 `getContext().resourceManager.getConfigurationSync()`，返回类型为 `resourceManager.Configuration`。这里的 `resourceManager` 来自 `@kit.LocalizationKit`（`DeviceUtil.ets:3` 导入）。因此，最终读取的系统对象和方法是当前上下文 `resourceManager` 的 `Configuration` 对象，字段名为 `direction`；它取的是同步接口 `getConfigurationSync()`，不走异步的 `getConfiguration()`［ev-02f8c0260c5fd2d7］。\n\n4. `AppUtil.isLandscape()`（`AppUtil.ets:122-125`）走的是完全相同的链路：同样调用 `DeviceUtil.getDirection()`，唯一差别在于比较的目标常量是 `resourceManager.Direction.DIRECTION_HORIZONTAL`［ev-29a9fbf2e5791da0］。\n\n补充两点，方便你评估语义：\n\n- `DeviceUtil.getDirection()` 的返回类型写作 `Number`（`DeviceUtil.ets:78`），而 `direction` 按注释是 `resourceManager.Direction` 枚举：`DIRECTION_VERTICAL 0` 竖屏、`DIRECTION_HORIZONTAL 1` 横屏（`DeviceUtil.ets:73-75`）。两个判断都是枚举相等比较；当 `direction` 不属于这两个方向值时（例如遇到其他取值或读取失败），`isPortrait()` 与 `isLandscape()` 会**同时返回 false**，不会互相兜底。\n- 该值来自应用上下文的 `resourceManager.Configuration`，它是系统配置快照，并非窗口对象 `window.WindowProperties`；因此 `AppUtil.isPortrait()` 的结果与“某个窗口实际显示方向”是两回事，后者的实现见同文件 `setPreferredOrientation` 等基于 `window.Window` 的接口［ev-29a9fbf2e5791da0］。\n- `getConfigurationSync()` 依赖 `getContext()`；当 `AppUtil.init` 初始化完成后，`AppUtil` 缓存了 context，但 `DeviceUtil.getContext()` 这一路径取的是全局 `getContext()`，没有走 `AppUtil` 的兜底逻辑。需要在具体页面排查方向判断异常时，可留意这一差异［ev-02f8c0260c5fd2d7］。"
+    }
+  ],
+  "frozen_sources_verified_before": true,
+  "frozen_sources_verified_after": true
+}

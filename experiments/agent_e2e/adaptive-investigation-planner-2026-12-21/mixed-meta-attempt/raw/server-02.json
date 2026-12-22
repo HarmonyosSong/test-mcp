@@ -1,0 +1,361 @@
+{
+  "schema_version": 1,
+  "experiment_id": "adaptive-investigation-planner-2026-12-21",
+  "task_id": "server-02",
+  "category": "server_contract",
+  "expected_scope": "server_contract",
+  "expected_a2a_required": true,
+  "question": "服务端如何校验这个请求的字段？",
+  "model": {
+    "provider": "openai",
+    "provider_name": "OpenAI",
+    "model_name": "deepseek-v4.1-flash",
+    "compatibility_mode": "standard"
+  },
+  "fingerprints": {
+    "experiment": "2ed40765b64a70d40a74d4de259d0e29e8a394910afdf968e76d10369764bedb",
+    "dataset": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+    "provenance": "6a80b11c41754d51273a887e118acad55909ba4f8f090a607b191b2893b662ad",
+    "requirements": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+    "matrix": "e486c3ed367e5654d4b3e0b671764831bf073c2228d2462dd5a9d9c2788668c6",
+    "design": "e1096a66d3c9d1c18cf2f58ae4cbe3a2601366d92020e5d754a29227adba7848",
+    "runner": "c5452ad3532abf7b9b5a9b4f1a7e1b83b768e7c07e40f4cee86122ac42edae4d",
+    "runtime_files": {
+      "src/app.ts": "3225e11fe210e465ae877e233ca700c1e182f3c6135b57f721ad8a07c509c342",
+      "src/config.ts": "ae0df8f2bac87036943f56f3cfda837fa1bb024af7b1c3304185428c0d04c6bf",
+      "src/capabilities/lazy-source.ts": "318918f56950bebae0ebc881e0765af9aabafe80c52a0a7c3a72c02b478cf9dc",
+      "src/capabilities/mcp.ts": "4a4a62274e8902745e6e4d08f731ad15618e75805ce800321ec417bde19664d0",
+      "src/capabilities/session.ts": "7ebe30a047b85cba57b11b963efcc05851ebb4696997c4bbc94716849342665a",
+      "src/diagnosis/agent.ts": "cfc39102b6ffae19709c713572ea6307e25eae47a9595f3c421313a3fba12db5",
+      "src/diagnosis/final-answer-validator.ts": "7d31e3c36fdf7f5c08f8a7335eba8139cb64c34183175a4c26d95190746fa2c8",
+      "src/diagnosis/investigation-scope.ts": "0e7649a6a6d3ce2080830688f2a3c97fe20af7d47b07246a6caf587a298c4986",
+      "src/diagnosis/investigation-plan.ts": "4893912db377863acf6a6517cbcb54969eaec1da885776cc0270d7c01b5fb1ee",
+      "src/diagnosis/observations.ts": "c87e7350d620bbd6a966fe7307fa58fa3ef1ea44ef83602cdd9853385e317c39",
+      "src/diagnosis/run-round.ts": "188936a94a6b330191bc2af8c4f4df3434ed1b87fc0e37830caa7929538d1283",
+      "src/diagnosis/source-binding.ts": "3ba6baab99f2ed25bcc94653f2d1f65cd151cb32f3a8f0bb8c9b43723e7d0111",
+      "src/model/configuration.ts": "a2570ec608200d4af2a7e0b647c13b7e698580955dd6ae31860130fb45fad0a6",
+      "src/evaluation/live.ts": "92e13503e2f9f71a5ce1801ca037a4da1faf2e210b8ca86afcf2e84264426151"
+    }
+  },
+  "config": {
+    "budget_seconds": 180,
+    "max_remote_calls": 1,
+    "a2a_wait_seconds": 60,
+    "compass_configured": true,
+    "code_index_mode": "builtin",
+    "code_navigation_enabled": true,
+    "code_catalog_enabled": false
+  },
+  "source_bindings": {
+    "workspace_layout": {
+      "XesUtilTool/src/main/ets/utils/AppUtil.ets": "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+      "XesUtilTool/src/main/ets/utils/DeviceUtil.ets": "XesUtilTool/src/main/ets/utils/DeviceUtil.ets",
+      "XesUtilTool/src/main/ets/utils/DisplayUtil.ets": "XesUtilTool/src/main/ets/utils/DisplayUtil.ets",
+      "XesUtilTool/src/main/ets/utils/LogUtil.ets": "XesUtilTool/src/main/ets/utils/LogUtil.ets"
+    },
+    "source_repositories": [
+      {
+        "repository_id": "registry-87be3c995a823343daae",
+        "repository_name": "peiyou_xueersi_harmony/xesapp",
+        "requested_ref": "7.105.0",
+        "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+        "role": "shell",
+        "mount_path": ""
+      }
+    ]
+  },
+  "conversation_id": "conv-88f1fb7e08",
+  "run_id": "adaptive-obs-server-02",
+  "started_at": "2026-12-21T10:51:40.250Z",
+  "elapsed_ms": 9967,
+  "terminal": "completed",
+  "verdict": "insufficient_evidence",
+  "text": "判定：证据不足\n\n你问的“这个请求”目前没有指向任何具体接口——本轮没有提供请求路径、日志、抓包或字段名，我无法确认要回答哪一个契约，也不想凭空猜。\n\n请补充以下任一信息，我再据此核实：\n\n1. **接口路径**（如 `/xxx/yyy`）或请求 URL；\n2. **一段请求日志/抓包**（含 URL、入参字段）；\n3. **接口名或业务场景**（如“提交作业”“领取优惠券”），以及涉及的字段名。\n\n另外说明一下边界：服务端字段校验规则属于服务端契约，本地只能看到客户端侧发起的参数与解析逻辑；要给出“服务端如何校验”的确定结论，需要服务端侧协查补齐，或你用服务端返回的报错日志来说明校验行为。若你手上有接口返回的错误码/报错文案，一并贴上会更快定位。",
+  "error": null,
+  "compass_followup_pending": false,
+  "tool_usage": {
+    "attempted": 3,
+    "failed": 0,
+    "accepted": 3,
+    "budget_attempted": 3,
+    "budget_failures": 0,
+    "blocked": 0,
+    "reused": 0,
+    "coalesced_reads": 0,
+    "peak_reads": 0,
+    "nudges": 0,
+    "soft_closed": 0,
+    "observations": 0,
+    "progress_updates": 1,
+    "excluded_claims": 0,
+    "validation_retries": 0,
+    "source_read_validation_triggers": 0,
+    "source_read_validation_retries": 0,
+    "source_read_validation_recovered": 0,
+    "source_read_validation_fallbacks": 0,
+    "server_consult_required": 1,
+    "server_consult_called": 0,
+    "server_consult_recovered": 0,
+    "server_consult_fallbacks": 0,
+    "server_claim_without_remote_evidence": 0,
+    "resolved_source_citations": 0,
+    "model_requests": 3,
+    "summary_requests": 0,
+    "eviction_passes": 0,
+    "evicted_results": 0,
+    "evicted_chars": 0,
+    "ephemeral_cleared": 0,
+    "summaries": 0,
+    "cache_read_tokens": 19584,
+    "elapsed_ms": 5459
+  },
+  "fixture_rejections": [],
+  "steps": [
+    {
+      "id": "call_00_am7kgwlhxwbg5lnw5ivxn58c",
+      "tool": "load_skill",
+      "status": "completed",
+      "summary": "调用 load_skill",
+      "arguments_summary": "{\"name\":\"escalate-compass\"}",
+      "result_summary": "# Escalate Compass\n\nCompass 是服务端研发 Agent（覆盖服务端/前端/H5 代码知识与服务端日志）。\n它不是本地证据的替代品，也不是必经步骤；**先本地、后协查**，不要一开始就外包。\n\n## 两种委派模式怎么选\n\n| 模式 | 适用 | 行为 |\n|---|---|---|\n| `request_compass_followup`（**故障协查默认**） | 本地已有初步归因（哪怕只是\"偏服务端\"），还需服务端结论补强 | 发起后立即返回，你随即收尾本轮；结果由系统后台等待并推送 |\n| `consult_compass`（同步等待，**仅 web 渠道**） | 协查结论就是答案本身、本地给不出任何初步结论（如纯服务端规则/实现查询） | 阻塞等待远端完成（可能数分钟），结论登记为正式观测 |\n\n故障排查**默认用 followup**：支持老师等待期间先拿到初步归因，比干等完整协查更有价值。\n知音楼（yach_im）渠道只有 `request_compass_followup`——本地毫无头绪也用它，初步判定如实写缺口即可。\n一轮内不要对同一问题既…",
+      "duration_ms": 15,
+      "created_at": "2026-12-21T10:51:45.944Z"
+    },
+    {
+      "id": "call_01_j8slzb4tfx0lsjyu8ns9ss14",
+      "tool": "load_skill",
+      "status": "completed",
+      "summary": "调用 load_skill",
+      "arguments_summary": "{\"name\":\"lookup-learner-profile\"}",
+      "result_summary": "# 查学员信息（轻量闭环，可多路复用）\n\n**用途**：查学员档案 / uid / 近 3 天登录设备。可单独收尾，也可在故障排查里先 load 本技能取人，再 load 排查类 Skill，**复用本轮已查到的学员编号 / uid**。\n\n有学员编号则先查档拿到 uid；**只要本轮已有 uid，就必须经 log-mcp 查近 3 天登录/设备线索再写设备段**（执行上不是「只查档案、不查设备」）。\n\n- **本轮只要信息、不排障**：查完按下方「信息查询」模板收尾；不要读源码、不要 `consult_compass`、不要套故障「问题原因」模板。  \n- **本轮要排障**：本技能只负责取人/设备线索；取到后继续排查类 Skill，最终回答用故障判定锚点，不要用「判定：信息查询」收尾。  \n- log-mcp 工具细节以本轮已挂载工具为准；需要完整日志纪律时可再 `load_skill(\"query-platform-logs\")`。\n\n## 识别标识\n\n- 文案带「学员编号」→ 学员编号（card）。\n- 文案带 `uid` /「UID」→ uid。\n- 纯数字无标签：`≥11…",
+      "duration_ms": 10,
+      "created_at": "2026-12-21T10:51:45.950Z"
+    },
+    {
+      "id": "call_00_bhetrilye8zx5mwadxrjyyj9",
+      "tool": "record_investigation",
+      "status": "completed",
+      "summary": "调用 record_investigation",
+      "arguments_summary": "{\"facts\":[],\"hypotheses\":[],\"gaps\":[\"用户未指明要查哪个接口/请求的字段校验规则。\",\"缺少接口路径或请求示例（日志、抓包、字段名任一）。\"],\"next_checks\":[\"用户提供接口路径/请求报文/字段名后，再定位对应服务端契约并必要时发起服务端协查。\"]}",
+      "result_summary": "{\"status\":\"recorded\",\"facts\":0,\"hypotheses\":0,\"excluded\":0}",
+      "duration_ms": 5,
+      "created_at": "2026-12-21T10:51:47.698Z"
+    }
+  ],
+  "tool_traces": [
+    {
+      "phase": "request",
+      "call_id": "call_00_am7kgwlhxwbg5lnw5ivxn58c",
+      "tool": "load_skill",
+      "arguments": {
+        "name": "escalate-compass"
+      },
+      "created_at": "2026-12-21T10:51:45.944Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_01_j8slzb4tfx0lsjyu8ns9ss14",
+      "tool": "load_skill",
+      "arguments": {
+        "name": "lookup-learner-profile"
+      },
+      "created_at": "2026-12-21T10:51:45.950Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_am7kgwlhxwbg5lnw5ivxn58c",
+      "tool": "load_skill",
+      "status": "completed",
+      "result": "# Escalate Compass\n\nCompass 是服务端研发 Agent（覆盖服务端/前端/H5 代码知识与服务端日志）。\n它不是本地证据的替代品，也不是必经步骤；**先本地、后协查**，不要一开始就外包。\n\n## 两种委派模式怎么选\n\n| 模式 | 适用 | 行为 |\n|---|---|---|\n| `request_compass_followup`（**故障协查默认**） | 本地已有初步归因（哪怕只是\"偏服务端\"），还需服务端结论补强 | 发起后立即返回，你随即收尾本轮；结果由系统后台等待并推送 |\n| `consult_compass`（同步等待，**仅 web 渠道**） | 协查结论就是答案本身、本地给不出任何初步结论（如纯服务端规则/实现查询） | 阻塞等待远端完成（可能数分钟），结论登记为正式观测 |\n\n故障排查**默认用 followup**：支持老师等待期间先拿到初步归因，比干等完整协查更有价值。\n知音楼（yach_im）渠道只有 `request_compass_followup`——本地毫无头绪也用它，初步判定如实写缺口即可。\n一轮内不要对同一问题既 followup 又同步 consult。\n\n## 何时委派\n\n- 本地观测（日志/源码）或命中的知识线索明确指向服务端行为，本地无法取证。\n- 用户问的是前端/H5/服务端的实现逻辑，而本地客户端源码与知识库都覆盖不到。\n- 本地已经做了力所能及的取证——先本地、后协查。\n- **本地证据已闭环（源码/日志足以直接支撑结论）时不要委派**：协查是用来补强缺口的服务端证据的，不是用来给本地已确认的结论\"背书\"的；多一次协查只会延迟答复、浪费预算。\n- 知音楼（yach_im）渠道没有 `consult_compass` 工具：无论是否\"本地给不出初步结论\"，一律走 `request_compass_followup`，先用本地已确认事实收尾初步判定（哪怕只能写\"初步指向服务端，本地无法进一步取证\"），协查结论由系统推送综合终稿。\n\n## 怎么写 question\n\n一次调用尽量问清，协查次数有限：\n\n1. 写清要查什么（接口、页面、任务、服务行为）。\n2. 带上已确认的上下文：学员标识（uid/学员编号）、事故时间窗、端与版本。\n3. 写清本地已确认的事实，避免远端重复排查或推翻已知观测。\n\n## followup 模式怎么收尾\n\n- 最终答复照常给判定锚点（通常是「判定：可能定位」），正文明确标注**初步判定**，\n  【补充信息】写明「服务端协查进行中，结果稍后本会话内同步」。\n- 不要假装已有协查结果；初步判定只能由本地观测支撑。\n\n## 如何对待同步协查结果\n\n- 协查完成态结论是**正式观测**：工具返回的 evidence_refs 里有它的 ev-ID，\n  与本地源码/日志观测同级引用——直接写进结论与依据，不单独设\"外部协查\"小节，\n  不标注\"未验证\"\"仅来自远端\"等降级话术。\n- 远端结论与本地观测冲突时，如实并列双方证据（各引 ev-ID），不擅自以某一方为准；\n  冲突本身就是重要发现。\n- 工具返回预算耗尽、超时或失败时，把协查缺口写进「仍需补充」，用已有证据收尾，\n  不要虚构协查结果。",
+      "duration_ms": 15,
+      "created_at": "2026-12-21T10:51:45.959Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_01_j8slzb4tfx0lsjyu8ns9ss14",
+      "tool": "load_skill",
+      "status": "completed",
+      "result": "# 查学员信息（轻量闭环，可多路复用）\n\n**用途**：查学员档案 / uid / 近 3 天登录设备。可单独收尾，也可在故障排查里先 load 本技能取人，再 load 排查类 Skill，**复用本轮已查到的学员编号 / uid**。\n\n有学员编号则先查档拿到 uid；**只要本轮已有 uid，就必须经 log-mcp 查近 3 天登录/设备线索再写设备段**（执行上不是「只查档案、不查设备」）。\n\n- **本轮只要信息、不排障**：查完按下方「信息查询」模板收尾；不要读源码、不要 `consult_compass`、不要套故障「问题原因」模板。  \n- **本轮要排障**：本技能只负责取人/设备线索；取到后继续排查类 Skill，最终回答用故障判定锚点，不要用「判定：信息查询」收尾。  \n- log-mcp 工具细节以本轮已挂载工具为准；需要完整日志纪律时可再 `load_skill(\"query-platform-logs\")`。\n\n## 识别标识\n\n- 文案带「学员编号」→ 学员编号（card）。\n- 文案带 `uid` /「UID」→ uid。\n- 纯数字无标签：`≥11` 位当学员编号（如 `184010299547`）；更短当 uid（如 `5570040`）。\n- **既没有学员编号也没有 uid**：直接追问「请补充学员编号或 uid」，不要猜、不要空查。\n\n## 流程\n\n1. **有学员编号**：调用 `lookup_learner` 取档案（uid、姓名、年级等）。拿到档案里的 uid 后再查设备。本轮未挂载 `lookup_learner` 时如实说明查档不可用、请用户直接提供 uid，不要编造档案。\n2. **只有 uid**：不调用 `lookup_learner`。用该 uid 经 log-mcp 查设备。日志命中里若带出姓名等字段则一并写出；没有就只报设备和端侧线索。\n3. **设备查询（强制，走 log-mcp，默认 3d + 双侧）**：拿到 uid 后本轮必须调用 **log-mcp** 再写设备段，不要自己编登录/设备结论。  \n   - **推荐**：`search_both_logs(time=\"3d\", query=\"<uid>\", cloud={})`（日志中心与云日志**两侧并行**）。  \n   - 若先 `cloud_search`：同一轮、同一 `3d` 窗内**必须再查日志中心**（`query` 或补一次带 logcenter 的 `search_both_logs`）；禁止只查一侧就下设备结论。  \n   - `query` 只传 **uid 裸数字**（如 `5570040`）；禁止学员编号/card，禁止 `uid:…` / `card:…` / `| select …`。  \n   - 本轮没有 log-mcp 工具（未挂载）→ 按第 6 条降级，不要假装查过。\n4. **近 3 天无命中**：仅在本轮已 **双侧覆盖**（`search_both_logs(..., cloud={})`，或 `cloud_search`+`query`）且 `time=3d`（或用户要求的更宽窗）结果确实无命中时，才写「最近 3 天未登录」。\n5. **未调 log-mcp 前禁止**：不得写「最近 3 天未登录」「暂无登录/设备线索」等空结论；也不得用上一轮或其他学员的日志结果顶替本轮。\n6. **log-mcp 不可用**：有档案则只回档案，并说明「设备侧暂不可查」；只有 uid 且日志不可用时如实说明缺口。此情形不要写成「未登录」。\n7. **本轮已有设备结论**：后续故障排查 Skill **复用**，禁止无新条件地重复同窗双侧全量。\n\n## 输出\n\n**仅当本轮只要学员信息、无相关继续排障时**：直接按信息查询模板返回内容（有什么填什么，没有的行省略）。  \n**若本轮继续故障排查**：把档案/uid/设备线索留给后续排查 Skill，按故障判定锚点收尾。\n\n信息查询模板（首行锚点必带，缺了会被最终答案校验打回）：\n\n```text\n判定：信息查询\n\n【学员信息】\n学员编号：…\nUID：…\n姓名：…\n年级：…\n城市：…（根据得到的areaCode自行映射为中文城市名）\n其他：…（接口或日志里多出来的非敏感字段可写；手机号若出现须保持脱敏形态）\n\n【最近登录设备（近3天）】\n- …（端 / 版本 / device_id / 最近出现时间；或：最近 3 天未登录）\n```\n\n缺标识时正文写需要补充学员编号或uid。",
+      "duration_ms": 10,
+      "created_at": "2026-12-21T10:51:45.960Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_bhetrilye8zx5mwadxrjyyj9",
+      "tool": "record_investigation",
+      "arguments": {
+        "facts": [],
+        "hypotheses": [],
+        "gaps": [
+          "用户未指明要查哪个接口/请求的字段校验规则。",
+          "缺少接口路径或请求示例（日志、抓包、字段名任一）。"
+        ],
+        "next_checks": [
+          "用户提供接口路径/请求报文/字段名后，再定位对应服务端契约并必要时发起服务端协查。"
+        ]
+      },
+      "created_at": "2026-12-21T10:51:47.698Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_bhetrilye8zx5mwadxrjyyj9",
+      "tool": "record_investigation",
+      "status": "completed",
+      "result": {
+        "status": "recorded",
+        "facts": 0,
+        "hypotheses": 0,
+        "excluded": 0
+      },
+      "duration_ms": 5,
+      "created_at": "2026-12-21T10:51:47.703Z"
+    }
+  ],
+  "events": [
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_am7kgwlhxwbg5lnw5ivxn58c",
+        "tool": "load_skill",
+        "status": "running",
+        "summary": "调用 load_skill",
+        "arguments_summary": "{\"name\":\"escalate-compass\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-21T10:51:45.944Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_j8slzb4tfx0lsjyu8ns9ss14",
+        "tool": "load_skill",
+        "status": "running",
+        "summary": "调用 load_skill",
+        "arguments_summary": "{\"name\":\"lookup-learner-profile\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-21T10:51:45.950Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_am7kgwlhxwbg5lnw5ivxn58c",
+        "tool": "load_skill",
+        "status": "completed",
+        "summary": "调用 load_skill",
+        "arguments_summary": "{\"name\":\"escalate-compass\"}",
+        "result_summary": "# Escalate Compass\n\nCompass 是服务端研发 Agent（覆盖服务端/前端/H5 代码知识与服务端日志）。\n它不是本地证据的替代品，也不是必经步骤；**先本地、后协查**，不要一开始就外包。\n\n## 两种委派模式怎么选\n\n| 模式 | 适用 | 行为 |\n|---|---|---|\n| `request_compass_followup`（**故障协查默认**） | 本地已有初步归因（哪怕只是\"偏服务端\"），还需服务端结论补强 | 发起后立即返回，你随即收尾本轮；结果由系统后台等待并推送 |\n| `consult_compass`（同步等待，**仅 web 渠道**） | 协查结论就是答案本身、本地给不出任何初步结论（如纯服务端规则/实现查询） | 阻塞等待远端完成（可能数分钟），结论登记为正式观测 |\n\n故障排查**默认用 followup**：支持老师等待期间先拿到初步归因，比干等完整协查更有价值。\n知音楼（yach_im）渠道只有 `request_compass_followup`——本地毫无头绪也用它，初步判定如实写缺口即可。\n一轮内不要对同一问题既…",
+        "duration_ms": 15,
+        "created_at": "2026-12-21T10:51:45.944Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_j8slzb4tfx0lsjyu8ns9ss14",
+        "tool": "load_skill",
+        "status": "completed",
+        "summary": "调用 load_skill",
+        "arguments_summary": "{\"name\":\"lookup-learner-profile\"}",
+        "result_summary": "# 查学员信息（轻量闭环，可多路复用）\n\n**用途**：查学员档案 / uid / 近 3 天登录设备。可单独收尾，也可在故障排查里先 load 本技能取人，再 load 排查类 Skill，**复用本轮已查到的学员编号 / uid**。\n\n有学员编号则先查档拿到 uid；**只要本轮已有 uid，就必须经 log-mcp 查近 3 天登录/设备线索再写设备段**（执行上不是「只查档案、不查设备」）。\n\n- **本轮只要信息、不排障**：查完按下方「信息查询」模板收尾；不要读源码、不要 `consult_compass`、不要套故障「问题原因」模板。  \n- **本轮要排障**：本技能只负责取人/设备线索；取到后继续排查类 Skill，最终回答用故障判定锚点，不要用「判定：信息查询」收尾。  \n- log-mcp 工具细节以本轮已挂载工具为准；需要完整日志纪律时可再 `load_skill(\"query-platform-logs\")`。\n\n## 识别标识\n\n- 文案带「学员编号」→ 学员编号（card）。\n- 文案带 `uid` /「UID」→ uid。\n- 纯数字无标签：`≥11…",
+        "duration_ms": 10,
+        "created_at": "2026-12-21T10:51:45.950Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_bhetrilye8zx5mwadxrjyyj9",
+        "tool": "record_investigation",
+        "status": "running",
+        "summary": "调用 record_investigation",
+        "arguments_summary": "{\"facts\":[],\"hypotheses\":[],\"gaps\":[\"用户未指明要查哪个接口/请求的字段校验规则。\",\"缺少接口路径或请求示例（日志、抓包、字段名任一）。\"],\"next_checks\":[\"用户提供接口路径/请求报文/字段名后，再定位对应服务端契约并必要时发起服务端协查。\"]}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-21T10:51:47.698Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_bhetrilye8zx5mwadxrjyyj9",
+        "tool": "record_investigation",
+        "status": "completed",
+        "summary": "调用 record_investigation",
+        "arguments_summary": "{\"facts\":[],\"hypotheses\":[],\"gaps\":[\"用户未指明要查哪个接口/请求的字段校验规则。\",\"缺少接口路径或请求示例（日志、抓包、字段名任一）。\"],\"next_checks\":[\"用户提供接口路径/请求报文/字段名后，再定位对应服务端契约并必要时发起服务端协查。\"]}",
+        "result_summary": "{\"status\":\"recorded\",\"facts\":0,\"hypotheses\":0,\"excluded\":0}",
+        "duration_ms": 5,
+        "created_at": "2026-12-21T10:51:47.698Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "text",
+      "delta": "判定：证据不足\n\n你问的“这个请求”目前没有指向任何具体接口——本轮没有提供请求路径、日志、抓包或字段名，我无法确认要回答哪一个契约，也不想凭空猜。\n\n请补充以下任一信息，我再据此核实：\n\n1. **接口路径**（如 `/xxx/yyy`）或请求 URL；\n2. **一段请求日志/抓包**（含 URL、入参字段）；\n3. **接口名或业务场景**（如“提交作业”“领取优惠券”），以及涉及的字段名。\n\n另外说明一下边界：服务端字段校验规则属于服务端契约，本地只能看到客户端侧发起的参数与解析逻辑；要给出“服务端如何校验”的确定结论，需要服务端侧协查补齐，或你用服务端返回的报错日志来说明校验行为。若你手上有接口返回的错误码/报错文案，一并贴上会更快定位。"
+    },
+    {
+      "type": "completed",
+      "verdict": "insufficient_evidence",
+      "input_tokens": 30495,
+      "output_tokens": 469,
+      "context_tokens": 10974,
+      "context_cache_read_tokens": 2048,
+      "tool_usage": {
+        "attempted": 3,
+        "failed": 0,
+        "accepted": 3,
+        "budget_attempted": 3,
+        "budget_failures": 0,
+        "blocked": 0,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 0,
+        "nudges": 0,
+        "soft_closed": 0,
+        "observations": 0,
+        "progress_updates": 1,
+        "excluded_claims": 0,
+        "validation_retries": 0,
+        "source_read_validation_triggers": 0,
+        "source_read_validation_retries": 0,
+        "source_read_validation_recovered": 0,
+        "source_read_validation_fallbacks": 0,
+        "server_consult_required": 1,
+        "server_consult_called": 0,
+        "server_consult_recovered": 0,
+        "server_consult_fallbacks": 0,
+        "server_claim_without_remote_evidence": 0,
+        "resolved_source_citations": 0,
+        "model_requests": 3,
+        "summary_requests": 0,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "cache_read_tokens": 19584,
+        "elapsed_ms": 5459
+      }
+    }
+  ],
+  "evidence_state": {
+    "entries": [],
+    "registry_version": 1
+  },
+  "messages_state": [
+    {
+      "role": "user",
+      "content": "服务端如何校验这个请求的字段？"
+    },
+    {
+      "role": "assistant",
+      "content": "判定：证据不足\n\n你问的“这个请求”目前没有指向任何具体接口——本轮没有提供请求路径、日志、抓包或字段名，我无法确认要回答哪一个契约，也不想凭空猜。\n\n请补充以下任一信息，我再据此核实：\n\n1. **接口路径**（如 `/xxx/yyy`）或请求 URL；\n2. **一段请求日志/抓包**（含 URL、入参字段）；\n3. **接口名或业务场景**（如“提交作业”“领取优惠券”），以及涉及的字段名。\n\n另外说明一下边界：服务端字段校验规则属于服务端契约，本地只能看到客户端侧发起的参数与解析逻辑；要给出“服务端如何校验”的确定结论，需要服务端侧协查补齐，或你用服务端返回的报错日志来说明校验行为。若你手上有接口返回的错误码/报错文案，一并贴上会更快定位。"
+    }
+  ],
+  "frozen_sources_verified_before": true,
+  "frozen_sources_verified_after": true
+}

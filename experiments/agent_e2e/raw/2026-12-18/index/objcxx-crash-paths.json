@@ -1,0 +1,357 @@
+{
+  "schema_version": 1,
+  "group": "index",
+  "task_id": "objcxx-crash-paths",
+  "language": "objc",
+  "dimension": "objcxx_branching_and_negative",
+  "prompt": "请阅读当前仓库快照中的 Objective-C++ 文件 XesAppCrashTestViewController.mm：tableView:didSelectRowAtIndexPath: 按 indexPath.row 各分支分别做了什么？请逐项说明 0、1、2、3、4、5、6、7、8、9 行索引的行为，重点追踪 case 3、case 7、case 8 与 cppexceptionCrash/MyCPPClass/MyException 的关系，并确认 testStackOverflow 是否被直接调用。",
+  "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+  "source_manifest_sha256": "9d4e92b5b926ab5c56c86c69699bfca9e074342d40c1c71a7972f388bbed277e",
+  "model": {
+    "provider": "openai",
+    "provider_name": "OpenAI",
+    "model_name": "deepseek-v4.1-flash",
+    "compatibility_mode": "standard"
+  },
+  "config": {
+    "code_index_mode": "builtin",
+    "code_navigation_enabled": true,
+    "code_catalog_enabled": true,
+    "budget_seconds": 180,
+    "max_remote_calls": 0,
+    "history_budget_chars": 24000,
+    "context_eviction_enabled": true,
+    "context_eviction_budget_tokens": 70000
+  },
+  "conversation_id": "conv-28fc7995a1",
+  "started_at": "2026-12-18T09:05:32.028Z",
+  "elapsed_ms": 12881,
+  "terminal": "completed",
+  "verdict": "info_lookup",
+  "text": "判定：信息查询\n\n已读取该文件全部 175 行（iOS 侧快照，master 分支 commit bf792161）。`tableView:didSelectRowAtIndexPath:` 先执行 `[tableView deselectRowAtIndexPath:indexPath animated:YES]`，然后按 `indexPath.row` 走 `switch`，各分支如下（`dataSource` 的标题文字来自 `configDataSource`，共 10 条，索引 0–9）：\n\n| row | 列表标题 | 分支行为 |\n|---|---|---|\n| 0 | 方法不存在 | `performSelector:@selector(testUndefineSelector)`，该方法未实现 |\n| 1 | 数组越界 | 建空数组 `@[]` 后取 `test[1]` 并 `XESAPPLOG` |\n| 2 | key-value 参数异常 | `id value = nil;` 字典字面量 `@{@\"key\": value}` 塞 nil 值 |\n| 3 | 死循环 | 直接调用 `[self testStackOverflow]` |\n| 4 | 子线程崩溃 | `dispatch_async` 到全局队列，线程名 `thread.xesApp.yaoyiya.crashTest`，用不可变 `NSArray` 调 `addObject:` |\n| 5 | Signal Exception | `raise(SIGBUS)` |\n| 6 | NSException | `[NSException raise:@\"testcrash\" format:@\"\"]` |\n| 7 | CPP To NSException | `try { [self cppexceptionCrash]; } catch (const std::exception &e) { [NSException raise:@\"testcrash\" format:@\"\"]; }` |\n| 8 | CPP NSException | 直接 `[self cppexceptionCrash]`，无 try/catch |\n| 9 | Mach Exception | `char* ptr = (char*)-1; *ptr = 10;` 写非法地址 |\n\n### 重点三者关系\n\n文件顶部自定义了两个 C++ 类型：`MyException : public std::exception`，其 `what()` 返回 `\"Something bad happened...\"`；以及只有 `throwAnException()` 的 `MyCPPClass`，该方法体为 `throw MyException();`。\n\n`- (void)cppexceptionCrash` 的职责就是构造 `MyCPPClass instance` 并调用 `instance.throwAnException()`，即抛出一个未被捕获的 C++ 异常。\n\n- **case 7**：调用被 `try/catch (const std::exception &e)` 包住。由于 `MyException` 继承自 `std::exception`，这里会被捕获，异常不会逸出，转为抛 Objective-C 的 `NSException`（reason 为 `testcrash`）。这是标签「CPP To NSException」的含义。\n- **case 8**：同一个 `cppexceptionCrash` 调用，但没有 try/catch，C++ 异常直接逸出到 Objective-C++ 边界，由运行时 aborts，对应标签「CPP NSException」。\n- 两者调用路径完全相同（同一个 `cppexceptionCrash` → `MyCPPClass` → `MyException`），唯一差别是 case 7 有 catch 兜住、case 8 没有。\n\n### testStackOverflow 是否被直接调用\n\n是。case 3 分支中明确写了 `[self testStackOverflow];`，因此 row 3 会直接调用它。该方法是纯无限递归（方法体内再次 `[self testStackOverflow]`），不含任何退出条件，用于制造栈溢出；只有 case 3 一处调用点。\n\n以上分支行为与调用关系均有源码支撑（`XesAppCrashTestViewController.mm`，row 0–9 的 switch 分支与 `cppexceptionCrash`、`testStackOverflow` 方法定义均在同一快照中核实）。",
+  "error": null,
+  "failure_category": null,
+  "budget_exceeded": false,
+  "tokens": {
+    "input_tokens": 28497,
+    "output_tokens": 1170,
+    "context_tokens": 11167,
+    "context_cache_read_tokens": 8960
+  },
+  "tool_usage": {
+    "attempted": 3,
+    "failed": 0,
+    "accepted": 3,
+    "budget_attempted": 3,
+    "budget_failures": 0,
+    "blocked": 0,
+    "reused": 0,
+    "coalesced_reads": 0,
+    "peak_reads": 2,
+    "nudges": 0,
+    "soft_closed": 0,
+    "observations": 4,
+    "first_evidence_ms": 1493,
+    "progress_updates": 0,
+    "excluded_claims": 0,
+    "validation_retries": 0,
+    "resolved_source_citations": 0,
+    "model_requests": 3,
+    "summary_requests": 0,
+    "eviction_passes": 0,
+    "evicted_results": 0,
+    "evicted_chars": 0,
+    "ephemeral_cleared": 0,
+    "summaries": 0,
+    "cache_read_tokens": 19200,
+    "elapsed_ms": 9133
+  },
+  "steps": [
+    {
+      "id": "call_00_m0jcivc9uj4nkgojwqr83cjb",
+      "tool": "list_project_files",
+      "status": "completed",
+      "summary": "调用 list_project_files",
+      "arguments_summary": "{\"pattern\":\"XesAppCrashTestViewController.mm\",\"limit\":20,\"target\":\"incident\"}",
+      "result_summary": "{\"result\":[\"XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm\"]}",
+      "duration_ms": 56,
+      "created_at": "2026-12-18T09:05:36.633Z"
+    },
+    {
+      "id": "call_01_4789i3dztpbm1hv41ozvsoel",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"cppexceptionCrash\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-182772f973d1c44d\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm:144\",\"source_context\":{\"repository_id\":\"registry-bf8b8caa96d0fb18775a\",\"resolved_commit\":\"bf792161f46ad05b189f2f7588614be1d6080fe0\",\"path\":\"XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm\"},\"observation_context\":{\"source_platforms\":[\"ios\"]}},{\"id\":\"ev-a9a43198fe4d996c\",\"kind\":\"source\",\"source\"…",
+      "duration_ms": 54,
+      "created_at": "2026-12-18T09:05:36.637Z"
+    },
+    {
+      "id": "call_00_2acjnt8bjpamz6nxac4r6osl",
+      "tool": "read_project_file",
+      "status": "completed",
+      "summary": "调用 read_project_file",
+      "arguments_summary": "{\"relative_path\":\"XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm\",\"start_line\":1,\"end_line\":240,\"max_chars\":12000,\"additional_ranges\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-4d181771286c49fd\",\"kind\":\"source\",\"source\":\"mcp:read_project_file\",\"location\":\"XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm:1\",\"source_context\":{\"repository_id\":\"registry-bf8b8caa96d0fb18775a\",\"resolved_commit\":\"bf792161f46ad05b189f2f7588614be1d6080fe0\",\"path\":\"XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm\"},\"observation_context\":{\"source_platforms\":[\"ios\"],\"delivered_end_line\":175}}],\"result\":{\"path\":\"XesAppConfig…",
+      "duration_ms": 39,
+      "created_at": "2026-12-18T09:05:37.931Z"
+    }
+  ],
+  "events": [
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_m0jcivc9uj4nkgojwqr83cjb",
+        "tool": "list_project_files",
+        "status": "running",
+        "summary": "调用 list_project_files",
+        "arguments_summary": "{\"pattern\":\"XesAppCrashTestViewController.mm\",\"limit\":20,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:05:36.633Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_4789i3dztpbm1hv41ozvsoel",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"cppexceptionCrash\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:05:36.637Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_m0jcivc9uj4nkgojwqr83cjb",
+        "tool": "list_project_files",
+        "status": "completed",
+        "summary": "调用 list_project_files",
+        "arguments_summary": "{\"pattern\":\"XesAppCrashTestViewController.mm\",\"limit\":20,\"target\":\"incident\"}",
+        "result_summary": "{\"result\":[\"XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm\"]}",
+        "duration_ms": 56,
+        "created_at": "2026-12-18T09:05:36.633Z"
+      },
+      "evidence_entry_count": 3
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_4789i3dztpbm1hv41ozvsoel",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"cppexceptionCrash\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-182772f973d1c44d\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm:144\",\"source_context\":{\"repository_id\":\"registry-bf8b8caa96d0fb18775a\",\"resolved_commit\":\"bf792161f46ad05b189f2f7588614be1d6080fe0\",\"path\":\"XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm\"},\"observation_context\":{\"source_platforms\":[\"ios\"]}},{\"id\":\"ev-a9a43198fe4d996c\",\"kind\":\"source\",\"source\"…",
+        "duration_ms": 54,
+        "created_at": "2026-12-18T09:05:36.637Z"
+      },
+      "evidence_entry_count": 3
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_2acjnt8bjpamz6nxac4r6osl",
+        "tool": "read_project_file",
+        "status": "running",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"relative_path\":\"XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm\",\"start_line\":1,\"end_line\":240,\"max_chars\":12000,\"additional_ranges\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:05:37.931Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_2acjnt8bjpamz6nxac4r6osl",
+        "tool": "read_project_file",
+        "status": "completed",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"relative_path\":\"XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm\",\"start_line\":1,\"end_line\":240,\"max_chars\":12000,\"additional_ranges\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-4d181771286c49fd\",\"kind\":\"source\",\"source\":\"mcp:read_project_file\",\"location\":\"XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm:1\",\"source_context\":{\"repository_id\":\"registry-bf8b8caa96d0fb18775a\",\"resolved_commit\":\"bf792161f46ad05b189f2f7588614be1d6080fe0\",\"path\":\"XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm\"},\"observation_context\":{\"source_platforms\":[\"ios\"],\"delivered_end_line\":175}}],\"result\":{\"path\":\"XesAppConfig…",
+        "duration_ms": 39,
+        "created_at": "2026-12-18T09:05:37.931Z"
+      },
+      "evidence_entry_count": 4
+    },
+    {
+      "type": "text",
+      "delta": "判定：信息查询\n\n已读取该文件全部 175 行（iOS 侧快照，master 分支 commit bf792161）。`tableView:didSelectRowAtIndexPath:` 先执行 `[tableView deselectRowAtIndexPath:indexPath animated:YES]`，然后按 `indexPath.row` 走 `switch`，各分支如下（`dataSource` 的标题文字来自 `configDataSource`，共 10 条，索引 0–9）：\n\n| row | 列表标题 | 分支行为 |\n|---|---|---|\n| 0 | 方法不存在 | `performSelector:@selector(testUndefineSelector)`，该方法未实现 |\n| 1 | 数组越界 | 建空数组 `@[]` 后取 `test[1]` 并 `XESAPPLOG` |\n| 2 | key-value 参数异常 | `id value = nil;` 字典字面量 `@{@\"key\": value}` 塞 nil 值 |\n| 3 | 死循环 | 直接调用 `[self testStackOverflow]` |\n| 4 | 子线程崩溃 | `dispatch_async` 到全局队列，线程名 `thread.xesApp.yaoyiya.crashTest`，用不可变 `NSArray` 调 `addObject:` |\n| 5 | Signal Exception | `raise(SIGBUS)` |\n| 6 | NSException | `[NSException raise:@\"testcrash\" format:@\"\"]` |\n| 7 | CPP To NSException | `try { [self cppexceptionCrash]; } catch (const std::exception &e) { [NSException raise:@\"testcrash\" format:@\"\"]; }` |\n| 8 | CPP NSException | 直接 `[self cppexceptionCrash]`，无 try/catch |\n| 9 | Mach Exception | `char* ptr = (char*)-1; *ptr = 10;` 写非法地址 |\n\n### 重点三者关系\n\n文件顶部自定义了两个 C++ 类型：`MyException : public std::exception`，其 `what()` 返回 `\"Something bad happened...\"`；以及只有 `throwAnException()` 的 `MyCPPClass`，该方法体为 `throw MyException();`。\n\n`- (void)cppexceptionCrash` 的职责就是构造 `MyCPPClass instance` 并调用 `instance.throwAnException()`，即抛出一个未被捕获的 C++ 异常。\n\n- **case 7**：调用被 `try/catch (const std::exception &e)` 包住。由于 `MyException` 继承自 `std::exception`，这里会被捕获，异常不会逸出，转为抛 Objective-C 的 `NSException`（reason 为 `testcrash`）。这是标签「CPP To NSException」的含义。\n- **case 8**：同一个 `cppexceptionCrash` 调用，但没有 try/catch，C++ 异常直接逸出到 Objective-C++ 边界，由运行时 aborts，对应标签「CPP NSException」。\n- 两者调用路径完全相同（同一个 `cppexceptionCrash` → `MyCPPClass` → `MyException`），唯一差别是 case 7 有 catch 兜住、case 8 没有。\n\n### testStackOverflow 是否被直接调用\n\n是。case 3 分支中明确写了 `[self testStackOverflow];`，因此 row 3 会直接调用它。该方法是纯无限递归（方法体内再次 `[self testStackOverflow]`），不含任何退出条件，用于制造栈溢出；只有 case 3 一处调用点。\n\n以上分支行为与调用关系均有源码支撑（`XesAppCrashTestViewController.mm`，row 0–9 的 switch 分支与 `cppexceptionCrash`、`testStackOverflow` 方法定义均在同一快照中核实）。"
+    },
+    {
+      "type": "completed",
+      "verdict": "info_lookup",
+      "input_tokens": 28497,
+      "output_tokens": 1170,
+      "context_tokens": 11167,
+      "context_cache_read_tokens": 8960,
+      "tool_usage": {
+        "attempted": 3,
+        "failed": 0,
+        "accepted": 3,
+        "budget_attempted": 3,
+        "budget_failures": 0,
+        "blocked": 0,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 2,
+        "nudges": 0,
+        "soft_closed": 0,
+        "observations": 4,
+        "first_evidence_ms": 1493,
+        "progress_updates": 0,
+        "excluded_claims": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 0,
+        "model_requests": 3,
+        "summary_requests": 0,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "cache_read_tokens": 19200,
+        "elapsed_ms": 9133
+      }
+    }
+  ],
+  "evidence_state": {
+    "entries": [
+      {
+        "id": "ev-182772f973d1c44d",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm:144",
+        "source_context": {
+          "repository_id": "registry-bf8b8caa96d0fb18775a",
+          "resolved_commit": "bf792161f46ad05b189f2f7588614be1d6080fe0",
+          "path": "XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "ios"
+          ]
+        }
+      },
+      {
+        "id": "ev-a9a43198fe4d996c",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm:152",
+        "source_context": {
+          "repository_id": "registry-bf8b8caa96d0fb18775a",
+          "resolved_commit": "bf792161f46ad05b189f2f7588614be1d6080fe0",
+          "path": "XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "ios"
+          ]
+        }
+      },
+      {
+        "id": "ev-ff00b8b15f203e24",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm:169",
+        "source_context": {
+          "repository_id": "registry-bf8b8caa96d0fb18775a",
+          "resolved_commit": "bf792161f46ad05b189f2f7588614be1d6080fe0",
+          "path": "XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "ios"
+          ]
+        }
+      },
+      {
+        "id": "ev-4d181771286c49fd",
+        "kind": "source",
+        "source": "mcp:read_project_file",
+        "location": "XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm:1",
+        "source_context": {
+          "repository_id": "registry-bf8b8caa96d0fb18775a",
+          "resolved_commit": "bf792161f46ad05b189f2f7588614be1d6080fe0",
+          "path": "XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "ios"
+          ],
+          "delivered_end_line": 175
+        }
+      }
+    ],
+    "registry_version": 1
+  },
+  "investigation": {
+    "question_id": "msg-d13faa90e8",
+    "scope": {
+      "platform": "ios",
+      "version": "master",
+      "build": null
+    },
+    "verdict": "info_lookup",
+    "validation": "accepted",
+    "evidence": [
+      {
+        "id": "ev-4d181771286c49fd",
+        "kind": "source",
+        "source": "mcp:read_project_file",
+        "location": "XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm:1",
+        "cited": false,
+        "repository_id": "registry-bf8b8caa96d0fb18775a",
+        "commit": "bf792161f46ad05b189f2f7588614be1d6080fe0"
+      },
+      {
+        "id": "ev-182772f973d1c44d",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm:144",
+        "cited": false,
+        "repository_id": "registry-bf8b8caa96d0fb18775a",
+        "commit": "bf792161f46ad05b189f2f7588614be1d6080fe0"
+      },
+      {
+        "id": "ev-a9a43198fe4d996c",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm:152",
+        "cited": false,
+        "repository_id": "registry-bf8b8caa96d0fb18775a",
+        "commit": "bf792161f46ad05b189f2f7588614be1d6080fe0"
+      },
+      {
+        "id": "ev-ff00b8b15f203e24",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm:169",
+        "cited": false,
+        "repository_id": "registry-bf8b8caa96d0fb18775a",
+        "commit": "bf792161f46ad05b189f2f7588614be1d6080fe0"
+      }
+    ],
+    "scope_changed": false,
+    "facts": [],
+    "fact_evidence": [],
+    "hypotheses": [],
+    "gaps": [],
+    "next_checks": []
+  },
+  "source_root": "sources/objc",
+  "conversation": {
+    "id": "conv-28fc7995a1",
+    "platform": "ios",
+    "workspace_path": "/Users/tal/Desktop/HarmonyOS_Agent/experiments/agent_e2e/dataset/sources/objc",
+    "repository_id": "registry-bf8b8caa96d0fb18775a",
+    "resolved_commit": "bf792161f46ad05b189f2f7588614be1d6080fe0",
+    "messages_count": 2
+  }
+}

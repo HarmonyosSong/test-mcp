@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "experiment_id": "trace-discovery-hint-2026-12-21",
+  "purpose": "单独验证一种轻量工具发现引导能否提高 trace_code_path 自然调用率；与上一轮“只改工具说明”区分开。",
+  "classification": "fixed-version small paired regression experiment; not independent holdout",
+  "tasks": [
+    {
+      "task_id": "arkts-portrait-chain",
+      "language": "arkts",
+      "group": "arkts",
+      "dimension": "cross_file_two_hop",
+      "prompt": "请基于当前仓库快照回答：AppUtil.isPortrait() 如何判断设备是否竖屏？请沿着它调用的方法继续追踪到下一跳，说明中间经过的类与方法，以及最终读取了哪个系统对象或 API 的哪个字段；同时对比 AppUtil.isLandscape() 的判断值。"
+    },
+    {
+      "task_id": "java-localcache-write",
+      "language": "java",
+      "group": "java",
+      "dimension": "cross_file_two_hop",
+      "prompt": "请阅读当前仓库快照：LocalCache.put 在 ACCOUNT_MANAGER_STATUS 分支中如何合并旧缓存、序列化并持久化？请追踪它跨文件调用到的类和具体方法，并说明最终持久化文件路径如何构成。"
+    },
+    {
+      "task_id": "swift-setmode-callers",
+      "language": "swift",
+      "group": "swift",
+      "dimension": "callers_and_dispatch_ambiguity",
+      "prompt": "请阅读当前仓库快照：XesAppSettingViewController 通过 cell.setMode 配置列表单元格。请列出所有 setMode 调用所在行及传入的 mode，并说明 setMode 对不同 mode 如何控制 arrowImageView、contentLabel、settingSwitch 的显隐和约束。另请说明：仅凭源码，这个非 final 类的方法调用应如何表述其派发确定性？"
+    }
+  ],
+  "arms": {
+    "control": {
+      "label": "当前 runtime 工具说明，无额外发现提示",
+      "discovery_hint": null,
+      "discovery_tools": []
+    },
+    "hint": {
+      "label": "当前工具说明 + search_code_symbols/get_code_outline 返回 result 附加轻量发现提示",
+      "discovery_hint": "若本问题在寻找调用者/被调用者或跨文件调用链，可将返回行中的 qn 原样传给 trace_code_path(function_name=qn, direction=\"inbound\" 或 \"outbound\", depth=1 或 2)；trace_code_path 只是可选导航线索，调用点仍需 read_project_file 核实。",
+      "discovery_hint_sha256": "2a0df59397fa96e305ab6da6a29dd234d18b11575a6386d8880df216ac1c63f0",
+      "discovery_tools": [
+        "search_code_symbols",
+        "get_code_outline"
+      ]
+    }
+  },
+  "repeats": 2,
+  "run_order": [
+    {
+      "repeat": 1,
+      "order": [
+        "control",
+        "hint"
+      ]
+    },
+    {
+      "repeat": 2,
+      "order": [
+        "hint",
+        "control"
+      ]
+    }
+  ],
+  "budget_seconds": 180,
+  "max_remote_calls": 0,
+  "model_expected": {
+    "provider": "openai",
+    "model_name": "deepseek-v4.1-flash"
+  },
+  "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+  "provenance_sha256": "6a80b11c41754d51273a887e118acad55909ba4f8f090a607b191b2893b662ad",
+  "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+  "scoring_protocol": "agent-e2e-scoring-v6"
+}

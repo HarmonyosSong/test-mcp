@@ -1,0 +1,281 @@
+{
+  "schema_version": 1,
+  "experiment_id": "adaptive-investigation-planner-2026-12-21",
+  "task_id": "server-02",
+  "category": "server_contract",
+  "expected_scope": "server_contract",
+  "expected_a2a_required": true,
+  "question": "服务端如何校验这个请求的字段？",
+  "model": {
+    "provider": "openai",
+    "provider_name": "OpenAI",
+    "model_name": "deepseek-v4.1-flash",
+    "compatibility_mode": "standard"
+  },
+  "fingerprints": {
+    "experiment": "2ed40765b64a70d40a74d4de259d0e29e8a394910afdf968e76d10369764bedb",
+    "dataset": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+    "provenance": "6a80b11c41754d51273a887e118acad55909ba4f8f090a607b191b2893b662ad",
+    "requirements": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+    "matrix": "e486c3ed367e5654d4b3e0b671764831bf073c2228d2462dd5a9d9c2788668c6",
+    "design": "e1096a66d3c9d1c18cf2f58ae4cbe3a2601366d92020e5d754a29227adba7848",
+    "runner": "c5452ad3532abf7b9b5a9b4f1a7e1b83b768e7c07e40f4cee86122ac42edae4d",
+    "runtime_files": {
+      "src/app.ts": "3225e11fe210e465ae877e233ca700c1e182f3c6135b57f721ad8a07c509c342",
+      "src/config.ts": "ae0df8f2bac87036943f56f3cfda837fa1bb024af7b1c3304185428c0d04c6bf",
+      "src/capabilities/lazy-source.ts": "318918f56950bebae0ebc881e0765af9aabafe80c52a0a7c3a72c02b478cf9dc",
+      "src/capabilities/mcp.ts": "4a4a62274e8902745e6e4d08f731ad15618e75805ce800321ec417bde19664d0",
+      "src/capabilities/session.ts": "7ebe30a047b85cba57b11b963efcc05851ebb4696997c4bbc94716849342665a",
+      "src/diagnosis/agent.ts": "cfc39102b6ffae19709c713572ea6307e25eae47a9595f3c421313a3fba12db5",
+      "src/diagnosis/final-answer-validator.ts": "b2b64b588622ca4960b692900269e5106dabfc0e62eeb5ee3ad202bc7f79ba98",
+      "src/diagnosis/investigation-scope.ts": "0e7649a6a6d3ce2080830688f2a3c97fe20af7d47b07246a6caf587a298c4986",
+      "src/diagnosis/investigation-plan.ts": "4893912db377863acf6a6517cbcb54969eaec1da885776cc0270d7c01b5fb1ee",
+      "src/diagnosis/observations.ts": "c87e7350d620bbd6a966fe7307fa58fa3ef1ea44ef83602cdd9853385e317c39",
+      "src/diagnosis/run-round.ts": "188936a94a6b330191bc2af8c4f4df3434ed1b87fc0e37830caa7929538d1283",
+      "src/diagnosis/source-binding.ts": "3ba6baab99f2ed25bcc94653f2d1f65cd151cb32f3a8f0bb8c9b43723e7d0111",
+      "src/model/configuration.ts": "a2570ec608200d4af2a7e0b647c13b7e698580955dd6ae31860130fb45fad0a6",
+      "src/evaluation/live.ts": "92e13503e2f9f71a5ce1801ca037a4da1faf2e210b8ca86afcf2e84264426151"
+    }
+  },
+  "config": {
+    "budget_seconds": 180,
+    "max_remote_calls": 1,
+    "a2a_wait_seconds": 60,
+    "compass_configured": true,
+    "code_index_mode": "builtin",
+    "code_navigation_enabled": true,
+    "code_catalog_enabled": false
+  },
+  "source_bindings": {
+    "workspace_layout": {
+      "XesUtilTool/src/main/ets/utils/AppUtil.ets": "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+      "XesUtilTool/src/main/ets/utils/DeviceUtil.ets": "XesUtilTool/src/main/ets/utils/DeviceUtil.ets",
+      "XesUtilTool/src/main/ets/utils/DisplayUtil.ets": "XesUtilTool/src/main/ets/utils/DisplayUtil.ets",
+      "XesUtilTool/src/main/ets/utils/LogUtil.ets": "XesUtilTool/src/main/ets/utils/LogUtil.ets"
+    },
+    "source_repositories": [
+      {
+        "repository_id": "registry-87be3c995a823343daae",
+        "repository_name": "peiyou_xueersi_harmony/xesapp",
+        "requested_ref": "7.105.0",
+        "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+        "role": "shell",
+        "mount_path": ""
+      }
+    ]
+  },
+  "conversation_id": "conv-4fed627a30",
+  "run_id": "adaptive-obs-server-02",
+  "started_at": "2026-12-21T10:53:46.058Z",
+  "elapsed_ms": 17878,
+  "terminal": "completed",
+  "verdict": "insufficient_evidence",
+  "text": "判定：证据不足\n\n服务端协查已经返回完成态结论（ev-ff2a1a9c0f9557d5）：仅凭「HarmonyOS 客户端 7.105.0」这个版本信息，无法反推出你说的「这个请求」具体是哪个接口，因此服务端如何校验这些字段也无法确认。\n\n**当前缺口**\n- 你这一轮只提供了这一句提问（ev-user-fba7fcd30504），没有接口路径、请求报文或字段清单。\n- 协查明确指出：不能凭猜测指定某个接口；而且当前服务端协查侧也无法核查鸿蒙原生客户端源码，所以不能通过「客户端调用了什么接口」反向锁定服务端校验逻辑。\n\n**需要你补充的最小信息（任意一项即可，按优先级）**\n1. **接口路径**——请求 URL 和请求方法，或一次抓包记录（最优先）。\n2. **请求报文或涉及的字段清单**——注意：只给字段名仍可能无法唯一定位接口。\n3. 若你有服务端侧线索：Controller 方法名、参数对象或校验器名称。\n\n**关于客户端行为，我能说明的边界**\n我尚未读取 `peiyou_xueersi_harmony/xesapp`（分支 `7.105.0`）的任何源码，所以现在对客户端的请求组装方式也没有可引用的事实。等你给出接口路径后，我可以做两件事：\n- 在客户端仓库里查该请求的字段组装与本地校验（这部分属于客户端源码观测，可以支撑客户端行为的结论）；\n- 同时发起服务端协查，拿回该接口的字段校验规则（必填、格式、枚举、长度、错误码等）作为完成态结论。\n\n服务端字段校验规则属于服务端实现，客户端源码推不出来，我不会只凭客户端代码给出确定结论。请把接口路径或一段真实请求报文发来，我接着查。",
+  "error": null,
+  "compass_followup_pending": false,
+  "tool_usage": {
+    "attempted": 1,
+    "failed": 0,
+    "accepted": 1,
+    "budget_attempted": 1,
+    "budget_failures": 0,
+    "blocked": 0,
+    "reused": 0,
+    "coalesced_reads": 0,
+    "peak_reads": 0,
+    "nudges": 0,
+    "soft_closed": 0,
+    "observations": 1,
+    "first_evidence_ms": 11725,
+    "progress_updates": 0,
+    "excluded_claims": 0,
+    "validation_retries": 1,
+    "source_read_validation_triggers": 0,
+    "source_read_validation_retries": 0,
+    "source_read_validation_recovered": 0,
+    "source_read_validation_fallbacks": 0,
+    "server_consult_required": 1,
+    "server_consult_called": 1,
+    "server_consult_recovered": 1,
+    "server_consult_fallbacks": 0,
+    "server_claim_without_remote_evidence": 1,
+    "resolved_source_citations": 0,
+    "model_requests": 3,
+    "summary_requests": 0,
+    "eviction_passes": 0,
+    "evicted_results": 0,
+    "evicted_chars": 0,
+    "ephemeral_cleared": 0,
+    "summaries": 0,
+    "cache_read_tokens": 20224,
+    "elapsed_ms": 14826
+  },
+  "fixture_rejections": [
+    "当前只有客户端或知识/线索证据，服务端契约尚未核实。请调用服务端协查并引用完成态服务端结论，或删除确定的服务端契约表述、改为说明客户端实际行为并标注服务端缺口。"
+  ],
+  "steps": [
+    {
+      "id": "call_00_ee8xaybkcj23bvm2fb9z1isp",
+      "tool": "consult_compass",
+      "status": "completed",
+      "summary": "调用 consult_compass",
+      "arguments_summary": "{\"question\":\"用户问\\\"服务端如何校验这个请求的字段？\\\"，但未提供接口路径、请求报文或字段清单，目前无法确定所指接口。\\n\\n已知上下文：客户端 HarmonyOS，产品线学而思，版本 7.105.0，仓库 peiyou_xueersi_harmony/xesapp（分支 7.105.0，commit 0a85dc817b3bde986e9a10ef80e6fda29101d3b4）。本轮用户输入只有一句提问（ev-user-fba7fcd30504），无日志、无抓包、无字段信息。\\n\\n协查诉求：请确认是否能从客户端该版本已知的请求场景中反推用户所指接口；若无法唯一定位，请明确说明缺少接口路径/字段清单这一关键缺口，并给出若要核实字段校验规则所需的最小信息（例如该接口在服务端层的校验器/参数对象名称）。若需要我补充用户侧信息，也请说明需要哪一项。请不要凭猜测指定某个接口。\"}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-ff2a1a9c0f9557d5\",\"kind\":\"external\",\"source\":\"compass:consult_compass\",\"location\":null,\"observation_context\":{\"consultation_id\":\"consult-3bd9d0fc45b3\",\"truncated\":false}}],\"result\":{\"status\":\"completed\",\"conclusion\":\"我无法根据“HarmonyOS 客户端 7.105.0”这个版本信息，反推出用户所说的“这个请求”具体是哪个接口；当前环境也不支持核查鸿蒙原生客户端源码。用户这一轮没有提供接口路径、请求报文或字段清单，所以服务端如何校验字段也无法确认，不能猜测是哪个接口。\\n\\n需要补充的最小信息（任选一项即可）：\\n- 接口路径（请求 URL 和请求方法），或一次抓包记录；\\n- 请求报文或涉及的字段清单；\\n- 若能提供服务端侧线索：Controller 方法名、参数对象或校验器名称。\\n\\n最优先的是接口路径或抓…",
+      "duration_ms": 5648,
+      "created_at": "2026-12-21T10:53:55.031Z"
+    }
+  ],
+  "tool_traces": [
+    {
+      "phase": "request",
+      "call_id": "call_00_ee8xaybkcj23bvm2fb9z1isp",
+      "tool": "consult_compass",
+      "arguments": {
+        "question": "用户问\"服务端如何校验这个请求的字段？\"，但未提供接口路径、请求报文或字段清单，目前无法确定所指接口。\n\n已知上下文：客户端 HarmonyOS，产品线学而思，版本 7.105.0，仓库 peiyou_xueersi_harmony/xesapp（分支 7.105.0，commit 0a85dc817b3bde986e9a10ef80e6fda29101d3b4）。本轮用户输入只有一句提问（ev-user-fba7fcd30504），无日志、无抓包、无字段信息。\n\n协查诉求：请确认是否能从客户端该版本已知的请求场景中反推用户所指接口；若无法唯一定位，请明确说明缺少接口路径/字段清单这一关键缺口，并给出若要核实字段校验规则所需的最小信息（例如该接口在服务端层的校验器/参数对象名称）。若需要我补充用户侧信息，也请说明需要哪一项。请不要凭猜测指定某个接口。"
+      },
+      "created_at": "2026-12-21T10:53:55.031Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_ee8xaybkcj23bvm2fb9z1isp",
+      "tool": "consult_compass",
+      "status": "completed",
+      "result": {
+        "evidence_refs": [
+          {
+            "id": "ev-ff2a1a9c0f9557d5",
+            "kind": "external",
+            "source": "compass:consult_compass",
+            "location": null,
+            "observation_context": {
+              "consultation_id": "consult-3bd9d0fc45b3",
+              "truncated": false
+            }
+          }
+        ],
+        "result": {
+          "status": "completed",
+          "conclusion": "我无法根据“HarmonyOS 客户端 7.105.0”这个版本信息，反推出用户所说的“这个请求”具体是哪个接口；当前环境也不支持核查鸿蒙原生客户端源码。用户这一轮没有提供接口路径、请求报文或字段清单，所以服务端如何校验字段也无法确认，不能猜测是哪个接口。\n\n需要补充的最小信息（任选一项即可）：\n- 接口路径（请求 URL 和请求方法），或一次抓包记录；\n- 请求报文或涉及的字段清单；\n- 若能提供服务端侧线索：Controller 方法名、参数对象或校验器名称。\n\n最优先的是接口路径或抓包记录；只提供字段名，仍可能无法唯一定位接口。",
+          "truncated": false,
+          "limitations": [],
+          "consultation_id": "consult-3bd9d0fc45b3"
+        }
+      },
+      "duration_ms": 5648,
+      "created_at": "2026-12-21T10:54:00.679Z"
+    }
+  ],
+  "events": [
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_ee8xaybkcj23bvm2fb9z1isp",
+        "tool": "consult_compass",
+        "status": "running",
+        "summary": "调用 consult_compass",
+        "arguments_summary": "{\"question\":\"用户问\\\"服务端如何校验这个请求的字段？\\\"，但未提供接口路径、请求报文或字段清单，目前无法确定所指接口。\\n\\n已知上下文：客户端 HarmonyOS，产品线学而思，版本 7.105.0，仓库 peiyou_xueersi_harmony/xesapp（分支 7.105.0，commit 0a85dc817b3bde986e9a10ef80e6fda29101d3b4）。本轮用户输入只有一句提问（ev-user-fba7fcd30504），无日志、无抓包、无字段信息。\\n\\n协查诉求：请确认是否能从客户端该版本已知的请求场景中反推用户所指接口；若无法唯一定位，请明确说明缺少接口路径/字段清单这一关键缺口，并给出若要核实字段校验规则所需的最小信息（例如该接口在服务端层的校验器/参数对象名称）。若需要我补充用户侧信息，也请说明需要哪一项。请不要凭猜测指定某个接口。\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-21T10:53:55.031Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_ee8xaybkcj23bvm2fb9z1isp",
+        "tool": "consult_compass",
+        "status": "completed",
+        "summary": "调用 consult_compass",
+        "arguments_summary": "{\"question\":\"用户问\\\"服务端如何校验这个请求的字段？\\\"，但未提供接口路径、请求报文或字段清单，目前无法确定所指接口。\\n\\n已知上下文：客户端 HarmonyOS，产品线学而思，版本 7.105.0，仓库 peiyou_xueersi_harmony/xesapp（分支 7.105.0，commit 0a85dc817b3bde986e9a10ef80e6fda29101d3b4）。本轮用户输入只有一句提问（ev-user-fba7fcd30504），无日志、无抓包、无字段信息。\\n\\n协查诉求：请确认是否能从客户端该版本已知的请求场景中反推用户所指接口；若无法唯一定位，请明确说明缺少接口路径/字段清单这一关键缺口，并给出若要核实字段校验规则所需的最小信息（例如该接口在服务端层的校验器/参数对象名称）。若需要我补充用户侧信息，也请说明需要哪一项。请不要凭猜测指定某个接口。\"}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-ff2a1a9c0f9557d5\",\"kind\":\"external\",\"source\":\"compass:consult_compass\",\"location\":null,\"observation_context\":{\"consultation_id\":\"consult-3bd9d0fc45b3\",\"truncated\":false}}],\"result\":{\"status\":\"completed\",\"conclusion\":\"我无法根据“HarmonyOS 客户端 7.105.0”这个版本信息，反推出用户所说的“这个请求”具体是哪个接口；当前环境也不支持核查鸿蒙原生客户端源码。用户这一轮没有提供接口路径、请求报文或字段清单，所以服务端如何校验字段也无法确认，不能猜测是哪个接口。\\n\\n需要补充的最小信息（任选一项即可）：\\n- 接口路径（请求 URL 和请求方法），或一次抓包记录；\\n- 请求报文或涉及的字段清单；\\n- 若能提供服务端侧线索：Controller 方法名、参数对象或校验器名称。\\n\\n最优先的是接口路径或抓…",
+        "duration_ms": 5648,
+        "created_at": "2026-12-21T10:53:55.031Z"
+      },
+      "evidence_entry_count": 1
+    },
+    {
+      "type": "text",
+      "delta": "判定：证据不足\n\n服务端协查已经返回完成态结论（ev-ff2a1a9c0f9557d5）：仅凭「HarmonyOS 客户端 7.105.0」这个版本信息，无法反推出你说的「这个请求」具体是哪个接口，因此服务端如何校验这些字段也无法确认。\n\n**当前缺口**\n- 你这一轮只提供了这一句提问（ev-user-fba7fcd30504），没有接口路径、请求报文或字段清单。\n- 协查明确指出：不能凭猜测指定某个接口；而且当前服务端协查侧也无法核查鸿蒙原生客户端源码，所以不能通过「客户端调用了什么接口」反向锁定服务端校验逻辑。\n\n**需要你补充的最小信息（任意一项即可，按优先级）**\n1. **接口路径**——请求 URL 和请求方法，或一次抓包记录（最优先）。\n2. **请求报文或涉及的字段清单**——注意：只给字段名仍可能无法唯一定位接口。\n3. 若你有服务端侧线索：Controller 方法名、参数对象或校验器名称。\n\n**关于客户端行为，我能说明的边界**\n我尚未读取 `peiyou_xueersi_harmony/xesapp`（分支 `7.105.0`）的任何源码，所以现在对客户端的请求组装方式也没有可引用的事实。等你给出接口路径后，我可以做两件事：\n- 在客户端仓库里查该请求的字段组装与本地校验（这部分属于客户端源码观测，可以支撑客户端行为的结论）；\n- 同时发起服务端协查，拿回该接口的字段校验规则（必填、格式、枚举、长度、错误码等）作为完成态结论。\n\n服务端字段校验规则属于服务端实现，客户端源码推不出来，我不会只凭客户端代码给出确定结论。请把接口路径或一段真实请求报文发来，我接着查。"
+    },
+    {
+      "type": "completed",
+      "verdict": "insufficient_evidence",
+      "input_tokens": 27801,
+      "output_tokens": 1103,
+      "context_tokens": 9786,
+      "context_cache_read_tokens": 2432,
+      "tool_usage": {
+        "attempted": 1,
+        "failed": 0,
+        "accepted": 1,
+        "budget_attempted": 1,
+        "budget_failures": 0,
+        "blocked": 0,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 0,
+        "nudges": 0,
+        "soft_closed": 0,
+        "observations": 1,
+        "first_evidence_ms": 11725,
+        "progress_updates": 0,
+        "excluded_claims": 0,
+        "validation_retries": 1,
+        "source_read_validation_triggers": 0,
+        "source_read_validation_retries": 0,
+        "source_read_validation_recovered": 0,
+        "source_read_validation_fallbacks": 0,
+        "server_consult_required": 1,
+        "server_consult_called": 1,
+        "server_consult_recovered": 1,
+        "server_consult_fallbacks": 0,
+        "server_claim_without_remote_evidence": 1,
+        "resolved_source_citations": 0,
+        "model_requests": 3,
+        "summary_requests": 0,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "cache_read_tokens": 20224,
+        "elapsed_ms": 14826
+      }
+    }
+  ],
+  "evidence_state": {
+    "entries": [
+      {
+        "id": "ev-ff2a1a9c0f9557d5",
+        "kind": "external",
+        "source": "compass:consult_compass",
+        "location": null,
+        "observation_context": {
+          "consultation_id": "consult-3bd9d0fc45b3",
+          "truncated": false
+        }
+      }
+    ],
+    "registry_version": 1
+  },
+  "messages_state": [
+    {
+      "role": "user",
+      "content": "服务端如何校验这个请求的字段？"
+    },
+    {
+      "role": "assistant",
+      "content": "我先看看这条消息本身——你的问题提到“这个请求”，但当前会话里我只看到这一句，没有附上具体的接口路径、请求报文或日志片段。\n\n先确认一下范围：\n\n**我这边已知的上下文**\n- 客户端平台：HarmonyOS\n- 产品线：学而思\n- 版本：7.105.0（仓库 `peiyou_xueersi_harmony/xesapp`，分支 `7.105.0`）\n- 本轮你提供的原始输入引用，只有这一句提问（ev-user-fba7fcd30504）\n\n**要查“服务端如何校验字段”，最小需要你补充的信息**\n1. **接口路径**（完整 URL 或至少路径部分，例如 `/xes/xxx/yyy`）——这是服务端协查对账的主键，缺了没法定位到具体服务。\n2. **请求的实际报文或字段清单**——哪怕是从抓包/日志里粘一段 JSON 也行；如果你只是想知道字段校验规则（必填、长度、枚举值、格式校验等）而不想看真实报文，也可以直接告诉我字段名。\n3. 如果有的话，再补一条**现象**：是想知道这些字段“被拒时服务端怎么报错”，还是只想了解校验规则本身。这决定我用同步协查等结论，还是拿客户端证据先给初步判断。\n\n**说明一下判定方式的差别**\n- 如果你要的是“服务端校验规则/契约”这类**结论本身就是答案**的查询，我会走服务端同步协查，拿到完成态结论后再回答。\n- 这属于服务端侧实现，客户端源码（`xuersi`/`xesapp` 仓库）只能看到请求怎么组装、字段怎么传，**推不出服务端校验逻辑**，所以这一条我不会只凭客户端代码给肯定结论。\n\n判定：证据不足\n\n目前没有接口路径和请求字段，我无法定位到具体服务端接口，也就无法给出该校验逻辑的结论。你把接口路径 + 字段清单（或一段真实请求报文）发来，我接着查。"
+    },
+    {
+      "role": "user",
+      "content": "当前只有客户端或知识/线索证据，服务端契约尚未核实。请调用服务端协查并引用完成态服务端结论，或删除确定的服务端契约表述、改为说明客户端实际行为并标注服务端缺口。"
+    },
+    {
+      "role": "assistant",
+      "content": "判定：证据不足\n\n服务端协查已经返回完成态结论（ev-ff2a1a9c0f9557d5）：仅凭「HarmonyOS 客户端 7.105.0」这个版本信息，无法反推出你说的「这个请求」具体是哪个接口，因此服务端如何校验这些字段也无法确认。\n\n**当前缺口**\n- 你这一轮只提供了这一句提问（ev-user-fba7fcd30504），没有接口路径、请求报文或字段清单。\n- 协查明确指出：不能凭猜测指定某个接口；而且当前服务端协查侧也无法核查鸿蒙原生客户端源码，所以不能通过「客户端调用了什么接口」反向锁定服务端校验逻辑。\n\n**需要你补充的最小信息（任意一项即可，按优先级）**\n1. **接口路径**——请求 URL 和请求方法，或一次抓包记录（最优先）。\n2. **请求报文或涉及的字段清单**——注意：只给字段名仍可能无法唯一定位接口。\n3. 若你有服务端侧线索：Controller 方法名、参数对象或校验器名称。\n\n**关于客户端行为，我能说明的边界**\n我尚未读取 `peiyou_xueersi_harmony/xesapp`（分支 `7.105.0`）的任何源码，所以现在对客户端的请求组装方式也没有可引用的事实。等你给出接口路径后，我可以做两件事：\n- 在客户端仓库里查该请求的字段组装与本地校验（这部分属于客户端源码观测，可以支撑客户端行为的结论）；\n- 同时发起服务端协查，拿回该接口的字段校验规则（必填、格式、枚举、长度、错误码等）作为完成态结论。\n\n服务端字段校验规则属于服务端实现，客户端源码推不出来，我不会只凭客户端代码给出确定结论。请把接口路径或一段真实请求报文发来，我接着查。"
+    }
+  ],
+  "frozen_sources_verified_before": true,
+  "frozen_sources_verified_after": true
+}

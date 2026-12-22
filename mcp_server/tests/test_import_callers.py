@@ -64,6 +64,34 @@ async def test_relative_index_two_hops_and_different_same_basename():
 
 
 @pytest.mark.asyncio
+async def test_relative_ets_index_resolves_two_hops():
+    result = await trace(
+        "import {enqueue as sendJob} from '../net/Queue';\n"
+        "export function confirm(row: Row) { return sendJob(row.backupKey); }",
+        path="net/Queue/index.ets",
+        extra={
+            "screen/Page.ets": b"import {confirm as commit} from '../ui/Confirm';\n"
+            b"export function press(row: Row) { return commit(row); }",
+        },
+    )
+    assert [(r["path"], r["hop"]) for r in result["locations"]] == [
+        ("ui/Confirm.ets", 1),
+        ("screen/Page.ets", 2),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_relative_ets_index_competing_typescript_index_is_ambiguous():
+    result = await trace(
+        "import {enqueue} from '../net/Queue';\n"
+        "export function confirm(row: Row) { return enqueue(row.backupKey); }",
+        path="net/Queue/index.ets",
+        extra={"net/Queue/index.ts": ORIGIN},
+    )
+    assert result["locations"] == []
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "body",
     [

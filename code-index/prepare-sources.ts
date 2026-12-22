@@ -227,3 +227,4 @@ for (const profile of profiles) {
 
 await writeFile(resolve(outputDir, 'sources.json'), `${JSON.stringify({ sources, failures }, null, 2)}\n`, 'utf8');
 process.stdout.write(`source manifest: ${sources.length} prepared, ${failures.length} unavailable\n`);
+·

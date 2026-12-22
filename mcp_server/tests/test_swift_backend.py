@@ -34,6 +34,36 @@ async def test_swift_tree_sitter_indexes_top_level_functions_and_traces_self_cal
         await backend.aclose()
 
 
+@pytest.mark.parametrize("declaration", ["actor Worker", "enum Worker"])
+async def test_swift_actor_and_enum_self_calls_are_bidirectional(
+    tmp_path, monkeypatch, declaration
+):
+    monkeypatch.setenv("HARMONY_AGENT_CODE_INDEX_MODE", "builtin")
+    (tmp_path / "Worker.swift").write_text(
+        declaration
+        + " {\n"
+        "  func submit() { self.send() }\n"
+        "  func send() {}\n"
+        "}\n"
+    )
+    backend = CodeIndexBackend(ProjectInspector(tmp_path))
+    try:
+        rows = (await backend.file_outline("Worker.swift"))["navigation"]["rows"]
+        assert {row[0] for row in rows} == {"submit", "send"}
+        submit = next(row[3] for row in rows if row[0] == "submit")
+        send = next(row[3] for row in rows if row[0] == "send")
+        outbound = (await backend.trace(submit, direction="outbound"))["navigation"][
+            "callees"
+        ]
+        inbound = (await backend.trace(send, direction="inbound"))["navigation"][
+            "locations"
+        ]
+        assert [(row["call_line"], row["qualified_name"]) for row in outbound] == [(2, send)]
+        assert [(row["call_line"], row["qualified_name"]) for row in inbound] == [(2, submit)]
+    finally:
+        await backend.aclose()
+
+
 @pytest.mark.parametrize(
     "caller",
     [

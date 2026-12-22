@@ -1,0 +1,984 @@
+{
+  "schema_version": 1,
+  "group": "index",
+  "task_id": "objc-orientation-callers",
+  "language": "objc",
+  "dimension": "multi_caller_crossfile",
+  "prompt": "请基于当前仓库快照回答：[XCLScanPermissions videoOrientationFromCurrentDeviceOrientation] 被哪些类在什么方法中调用？请列全调用文件、类/方法和行号，并说明该函数根据 UIApplication.statusBarOrientation 的四种方向分别返回什么，以及 default 分支返回什么。",
+  "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+  "source_manifest_sha256": "9d4e92b5b926ab5c56c86c69699bfca9e074342d40c1c71a7972f388bbed277e",
+  "model": {
+    "provider": "openai",
+    "provider_name": "OpenAI",
+    "model_name": "deepseek-v4.1-flash",
+    "compatibility_mode": "standard"
+  },
+  "config": {
+    "code_index_mode": "builtin",
+    "code_navigation_enabled": true,
+    "code_catalog_enabled": true,
+    "budget_seconds": 180,
+    "max_remote_calls": 0,
+    "history_budget_chars": 24000,
+    "context_eviction_enabled": true,
+    "context_eviction_budget_tokens": 70000
+  },
+  "conversation_id": "conv-f7c13d7889",
+  "started_at": "2026-12-18T09:05:14.034Z",
+  "elapsed_ms": 17992,
+  "terminal": "completed",
+  "verdict": "info_lookup",
+  "text": "判定：信息查询\n\n当前仓库快照（iOS，master @ bf79216）中，`+[XCLScanPermissions videoOrientationFromCurrentDeviceOrientation]` 共有 **3 处调用**；此外，声明和实现各算 1 处（共 1 个 `.h` 声明和 1 个 `.m` 实现），所以下面 3 条就是全部调用点。\n\n## 一、定义与声明位置\n\n- 声明：`XesAppBusinessService/Classes/Scan/XCLScanPermissions.h:16`，`+ (AVCaptureVideoOrientation) videoOrientationFromCurrentDeviceOrientation;`（ev-db047ca917b942e9）\n- 实现：`XesAppBusinessService/Classes/Scan/XCLScanPermissions.m:12`（ev-7c7a56ef5120245a，同时也包含声明行 ev-6163120963e06e19）\n\n## 二、调用点清单\n\n| # | 文件 | 类 | 方法 | 调用行号 |\n|---|---|---|---|---|\n| 1 | `XesAppBusinessService/Classes/Scan/XCLScanEngine.m` | `XCLScanEngine`（ev-66a9bd4749603f19） | `- (void)initParaWithPreView:ObjectType:cropRect:success:`（从 63/71 行的两个 `initWithPreView:...` 构造器调用进入，方法体从第 82 行开始） | 165 |\n| 2 | `XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m` | `XesAppWrongBookCameraManager`（ev-9cfd92466b54d477） | `- (void)addStillImageOutput`（236 行开始） | 243 |\n| 3 | `XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m` | `XesAppAICameraManager`（ev-598d15d5b2defbda） | `- (void)addStillImageOutput`（241 行开始） | 248 |\n\n三处的写法一致：调用的返回值都会被强制转换成 `AVCaptureVideoOrientation`，随后传给 `setVideoOrientation:`。扫描引擎设置的是 `_preview.connection`（ev-1fd7fa11c019c22c），两个相机管理器设置的是 `self.previewLayer.connection`（ev-9076baa591a341f8、ev-0a649aa86a7bd465）。\n\n## 三、函数返回逻辑\n\n依据 `XCLScanPermissions.m:12-38`（ev-7c7a56ef5120245a），函数先取 `[[UIApplication sharedApplication] statusBarOrientation]`，再进入 `switch`：\n\n| statusBarOrientation 取值 | 返回值 |\n|---|---|\n| `UIInterfaceOrientationPortrait` | `AVCaptureVideoOrientationPortrait`（第 18 行） |\n| `UIInterfaceOrientationLandscapeLeft` | `AVCaptureVideoOrientationLandscapeLeft`（第 22 行） |\n| `UIInterfaceOrientationLandscapeRight` | `AVCaptureVideoOrientationLandscapeRight`（第 26 行） |\n| `UIInterfaceOrientationPortraitUpsideDown` | `AVCaptureVideoOrientationPortraitUpsideDown`（第 31 行） |\n| `default` | 分支内只有 `break;`（第 34-35 行），不返回值；函数在第 37 行最后兜底 `return AVCaptureVideoOrientationLandscapeLeft;` |\n\n关键点：`default` 分支返回的并不是某个专属方向常量，而是走到函数末尾的统一收尾，得到与 `LandscapeLeft` 分支相同的结果，即 `AVCaptureVideoOrientationLandscapeLeft`。另外，4 个有效方向的返回值与输入方向常量是一一对应的，没有交叉或修正。\n\n上述结论来自静态读取代码快照，未做运行验证。",
+  "error": null,
+  "failure_category": null,
+  "budget_exceeded": false,
+  "tokens": {
+    "input_tokens": 79928,
+    "output_tokens": 2404,
+    "context_tokens": 17044,
+    "context_cache_read_tokens": 16256
+  },
+  "tool_usage": {
+    "attempted": 13,
+    "failed": 1,
+    "accepted": 12,
+    "budget_attempted": 12,
+    "budget_failures": 0,
+    "blocked": 1,
+    "reused": 0,
+    "coalesced_reads": 0,
+    "peak_reads": 4,
+    "nudges": 0,
+    "soft_closed": 0,
+    "observations": 14,
+    "first_evidence_ms": 1657,
+    "progress_updates": 0,
+    "excluded_claims": 0,
+    "validation_retries": 0,
+    "resolved_source_citations": 0,
+    "model_requests": 6,
+    "summary_requests": 0,
+    "eviction_passes": 0,
+    "evicted_results": 0,
+    "evicted_chars": 0,
+    "ephemeral_cleared": 0,
+    "summaries": 0,
+    "cache_read_tokens": 62720,
+    "elapsed_ms": 14074
+  },
+  "steps": [
+    {
+      "id": "call_00_yu06zr9j7iiewirfqv34t8q5",
+      "tool": "search_code_symbols",
+      "status": "completed",
+      "summary": "调用 search_code_symbols",
+      "arguments_summary": "{\"query\":\"videoOrientationFromCurrentDeviceOrientation\",\"file_pattern\":null,\"limit\":20,\"target\":null}",
+      "result_summary": "{\"navigation\":{\"cols\":[\"name\",\"label\",\"lines\",\"qn\",\"file\"],\"rows\":[[\"+videoOrientationFromCurrentDeviceOrientation\",\"Method\",\"12-38\",\"harmony-c728d3e41e3baba8dd8e2f440145ac6e.bde20c9b08c5233b30be57c3fedcbaf1.XCLScanPermissions.+videoOrientationFromCurrentDeviceOrientation\",\"XesAppBusinessService/Classes/Scan/XCLScanPermissions.m\"]],\"returned\":1,\"has_more\":false,\"projection\":\"callables_only\",\"scan\":{\"limited\":false,\"parse_errors\":1,\"parsed_files\":4,\"parsed_bytes\":41492,\"ets_grammar\":\"arkts\",\"kot…",
+      "duration_ms": 106,
+      "created_at": "2026-12-18T09:05:19.162Z"
+    },
+    {
+      "id": "call_01_jbtpcgxmur4sgr3hg97w307c",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"videoOrientationFromCurrentDeviceOrientation\",\"file_glob\":null,\"limit\":50,\"cursor\":null,\"target\":null}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-82c8267efee43f82\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m:165\",\"source_context\":{\"repository_id\":\"registry-bf8b8caa96d0fb18775a\",\"resolved_commit\":\"bf792161f46ad05b189f2f7588614be1d6080fe0\",\"path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\"},\"observation_context\":{\"source_platforms\":[\"ios\"]}},{\"id\":\"ev-db047ca917b942e9\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"Xes…",
+      "duration_ms": 102,
+      "created_at": "2026-12-18T09:05:19.167Z"
+    },
+    {
+      "id": "call_00_jvr9zl4lgriaku9yj7h92l10",
+      "tool": "read_project_file",
+      "status": "completed",
+      "summary": "调用 read_project_file",
+      "arguments_summary": "{\"relative_path\":\"XesAppBusinessService/Classes/Scan/XCLScanPermissions.m\",\"start_line\":1,\"end_line\":45,\"max_chars\":3000,\"additional_ranges\":null,\"target\":null}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-7c7a56ef5120245a\",\"kind\":\"source\",\"source\":\"mcp:read_project_file\",\"location\":\"XesAppBusinessService/Classes/Scan/XCLScanPermissions.m:1\",\"source_context\":{\"repository_id\":\"registry-bf8b8caa96d0fb18775a\",\"resolved_commit\":\"bf792161f46ad05b189f2f7588614be1d6080fe0\",\"path\":\"XesAppBusinessService/Classes/Scan/XCLScanPermissions.m\"},\"observation_context\":{\"source_platforms\":[\"ios\"],\"delivered_end_line\":45}}],\"result\":{\"path\":\"XesAppBusinessService/Classes/Scan/XCLScanPer…",
+      "duration_ms": 55,
+      "created_at": "2026-12-18T09:05:21.763Z"
+    },
+    {
+      "id": "call_01_dl643xai7i0bihmngfo4sj27",
+      "tool": "read_project_file",
+      "status": "completed",
+      "summary": "调用 read_project_file",
+      "arguments_summary": "{\"relative_path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\",\"start_line\":140,\"end_line\":185,\"max_chars\":3000,\"additional_ranges\":null,\"target\":null}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-1fd7fa11c019c22c\",\"kind\":\"source\",\"source\":\"mcp:read_project_file\",\"location\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m:140\",\"source_context\":{\"repository_id\":\"registry-bf8b8caa96d0fb18775a\",\"resolved_commit\":\"bf792161f46ad05b189f2f7588614be1d6080fe0\",\"path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\"},\"observation_context\":{\"source_platforms\":[\"ios\"],\"delivered_end_line\":185}}],\"result\":{\"path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\",…",
+      "duration_ms": 53,
+      "created_at": "2026-12-18T09:05:21.766Z"
+    },
+    {
+      "id": "call_02_oxq6ca216gz965y8uamm5f2u",
+      "tool": "read_project_file",
+      "status": "completed",
+      "summary": "调用 read_project_file",
+      "arguments_summary": "{\"relative_path\":\"XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m\",\"start_line\":215,\"end_line\":265,\"max_chars\":3000,\"additional_ranges\":null,\"target\":null}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-9076baa591a341f8\",\"kind\":\"source\",\"source\":\"mcp:read_project_file\",\"location\":\"XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m:215\",\"source_context\":{\"repository_id\":\"registry-bf8b8caa96d0fb18775a\",\"resolved_commit\":\"bf792161f46ad05b189f2f7588614be1d6080fe0\",\"path\":\"XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m\"},\"observation_context\":{\"source_platforms\":[\"ios\"],\"delivered_end_line\":265}}],…",
+      "duration_ms": 50,
+      "created_at": "2026-12-18T09:05:21.770Z"
+    },
+    {
+      "id": "call_03_l5vy5gtzr1utpm4ks59pl391",
+      "tool": "read_project_file",
+      "status": "completed",
+      "summary": "调用 read_project_file",
+      "arguments_summary": "{\"relative_path\":\"XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m\",\"start_line\":220,\"end_line\":270,\"max_chars\":3000,\"additional_ranges\":null,\"target\":null}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-0a649aa86a7bd465\",\"kind\":\"source\",\"source\":\"mcp:read_project_file\",\"location\":\"XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m:220\",\"source_context\":{\"repository_id\":\"registry-bf8b8caa96d0fb18775a\",\"resolved_commit\":\"bf792161f46ad05b189f2f7588614be1d6080fe0\",\"path\":\"XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m\"},\"observation_context\":{\"source_platforms\":[\"ios\"],\"delivered_end_line\":270}}],\"result\":{\"path\":\"XesApp…",
+      "duration_ms": 47,
+      "created_at": "2026-12-18T09:05:21.774Z"
+    },
+    {
+      "id": "call_00_wl0h1040gbjd0jjwmmr4og4e",
+      "tool": "search_project_text",
+      "status": "failed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{}",
+      "result_summary": "{\"name\":\"Error\"}",
+      "duration_ms": 32,
+      "created_at": "2026-12-18T09:05:23.917Z"
+    },
+    {
+      "id": "call_01_g3cm3kzv4f45uc7hqil4wb5n",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"@implementation XCLScanEngine\",\"file_glob\":null,\"limit\":10,\"cursor\":null,\"target\":null}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-66a9bd4749603f19\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m:53\",\"source_context\":{\"repository_id\":\"registry-bf8b8caa96d0fb18775a\",\"resolved_commit\":\"bf792161f46ad05b189f2f7588614be1d6080fe0\",\"path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\"},\"observation_context\":{\"source_platforms\":[\"ios\"]}}],\"result\":{\"query\":\"@implementation XCLScanEngine\",\"file_glob\":\"**/*\",\"matches\":[{\"path\":\"XesAp…",
+      "duration_ms": 32,
+      "created_at": "2026-12-18T09:05:23.919Z"
+    },
+    {
+      "id": "call_02_nq8nb41o8k5zg54sknsnp9vn",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"@implementation\",\"file_glob\":\"**/XesAppWrongBookCameraManager.m\",\"limit\":10,\"cursor\":null,\"target\":null}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-9cfd92466b54d477\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m:26\",\"source_context\":{\"repository_id\":\"registry-bf8b8caa96d0fb18775a\",\"resolved_commit\":\"bf792161f46ad05b189f2f7588614be1d6080fe0\",\"path\":\"XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m\"},\"observation_context\":{\"source_platforms\":[\"ios\"]}}],\"result\":{\"query\":\"@impl…",
+      "duration_ms": 33,
+      "created_at": "2026-12-18T09:05:23.920Z"
+    },
+    {
+      "id": "call_03_ootb1et2qsuj3ykhl1l6z2tv",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"@implementation\",\"file_glob\":\"**/XesAppAICameraManager.m\",\"limit\":10,\"cursor\":null,\"target\":null}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-598d15d5b2defbda\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m:26\",\"source_context\":{\"repository_id\":\"registry-bf8b8caa96d0fb18775a\",\"resolved_commit\":\"bf792161f46ad05b189f2f7588614be1d6080fe0\",\"path\":\"XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m\"},\"observation_context\":{\"source_platforms\":[\"ios\"]}}],\"result\":{\"query\":\"@implementation\",\"file_glob\":…",
+      "duration_ms": 34,
+      "created_at": "2026-12-18T09:05:23.921Z"
+    },
+    {
+      "id": "call_00_a18otl1a8ww85rthjntevxij",
+      "tool": "get_code_outline",
+      "status": "completed",
+      "summary": "调用 get_code_outline",
+      "arguments_summary": "{\"relative_path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\",\"limit\":40,\"target\":null}",
+      "result_summary": "{\"navigation\":{\"cols\":[\"name\",\"label\",\"lines\",\"qn\"],\"rows\":[],\"returned\":0,\"has_more\":false,\"projection\":\"callables_only\",\"scan\":{\"limited\":false,\"parse_errors\":1,\"parsed_files\":1,\"parsed_bytes\":16696,\"ets_grammar\":\"arkts\",\"kotlin_grammar\":\"tree-sitter-kotlin\",\"swift_grammar\":\"tree-sitter-swift\",\"java_grammar\":\"tree-sitter-java\",\"objc_grammar\":\"tree-sitter-objc\"},\"file_path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\"},\"snapshot_id\":\"harmony-c728d3e41e3baba8dd8e2f440145ac6e\",\"index_cov…",
+      "duration_ms": 31,
+      "created_at": "2026-12-18T09:05:25.345Z"
+    },
+    {
+      "id": "call_01_o60j4ls4gmg634cvz0vxu3o0",
+      "tool": "read_project_file",
+      "status": "completed",
+      "summary": "调用 read_project_file",
+      "arguments_summary": "{\"additional_ranges\":null,\"end_line\":140,\"max_chars\":3000,\"relative_path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\",\"start_line\":95,\"target\":null}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-05bd994aa9084736\",\"kind\":\"source\",\"source\":\"mcp:read_project_file\",\"location\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m:95\",\"source_context\":{\"repository_id\":\"registry-bf8b8caa96d0fb18775a\",\"resolved_commit\":\"bf792161f46ad05b189f2f7588614be1d6080fe0\",\"path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\"},\"observation_context\":{\"source_platforms\":[\"ios\"],\"delivered_end_line\":140}}],\"result\":{\"path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\",\"…",
+      "duration_ms": 29,
+      "created_at": "2026-12-18T09:05:25.349Z"
+    },
+    {
+      "id": "call_00_0ajiuek0bvr5a0jro4ionffj",
+      "tool": "read_project_file",
+      "status": "completed",
+      "summary": "调用 read_project_file",
+      "arguments_summary": "{\"additional_ranges\":null,\"end_line\":95,\"max_chars\":2500,\"relative_path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\",\"start_line\":55,\"target\":null}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-0af72cc0d0a5e896\",\"kind\":\"source\",\"source\":\"mcp:read_project_file\",\"location\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m:55\",\"source_context\":{\"repository_id\":\"registry-bf8b8caa96d0fb18775a\",\"resolved_commit\":\"bf792161f46ad05b189f2f7588614be1d6080fe0\",\"path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\"},\"observation_context\":{\"source_platforms\":[\"ios\"],\"delivered_end_line\":95}}],\"result\":{\"path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\",\"s…",
+      "duration_ms": 18,
+      "created_at": "2026-12-18T09:05:26.619Z"
+    }
+  ],
+  "events": [
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_yu06zr9j7iiewirfqv34t8q5",
+        "tool": "search_code_symbols",
+        "status": "running",
+        "summary": "调用 search_code_symbols",
+        "arguments_summary": "{\"query\":\"videoOrientationFromCurrentDeviceOrientation\",\"file_pattern\":null,\"limit\":20,\"target\":null}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:05:19.162Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_jbtpcgxmur4sgr3hg97w307c",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"videoOrientationFromCurrentDeviceOrientation\",\"file_glob\":null,\"limit\":50,\"cursor\":null,\"target\":null}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:05:19.167Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_yu06zr9j7iiewirfqv34t8q5",
+        "tool": "search_code_symbols",
+        "status": "completed",
+        "summary": "调用 search_code_symbols",
+        "arguments_summary": "{\"query\":\"videoOrientationFromCurrentDeviceOrientation\",\"file_pattern\":null,\"limit\":20,\"target\":null}",
+        "result_summary": "{\"navigation\":{\"cols\":[\"name\",\"label\",\"lines\",\"qn\",\"file\"],\"rows\":[[\"+videoOrientationFromCurrentDeviceOrientation\",\"Method\",\"12-38\",\"harmony-c728d3e41e3baba8dd8e2f440145ac6e.bde20c9b08c5233b30be57c3fedcbaf1.XCLScanPermissions.+videoOrientationFromCurrentDeviceOrientation\",\"XesAppBusinessService/Classes/Scan/XCLScanPermissions.m\"]],\"returned\":1,\"has_more\":false,\"projection\":\"callables_only\",\"scan\":{\"limited\":false,\"parse_errors\":1,\"parsed_files\":4,\"parsed_bytes\":41492,\"ets_grammar\":\"arkts\",\"kot…",
+        "duration_ms": 106,
+        "created_at": "2026-12-18T09:05:19.162Z"
+      },
+      "evidence_entry_count": 5
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_jbtpcgxmur4sgr3hg97w307c",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"videoOrientationFromCurrentDeviceOrientation\",\"file_glob\":null,\"limit\":50,\"cursor\":null,\"target\":null}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-82c8267efee43f82\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m:165\",\"source_context\":{\"repository_id\":\"registry-bf8b8caa96d0fb18775a\",\"resolved_commit\":\"bf792161f46ad05b189f2f7588614be1d6080fe0\",\"path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\"},\"observation_context\":{\"source_platforms\":[\"ios\"]}},{\"id\":\"ev-db047ca917b942e9\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"Xes…",
+        "duration_ms": 102,
+        "created_at": "2026-12-18T09:05:19.167Z"
+      },
+      "evidence_entry_count": 5
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_jvr9zl4lgriaku9yj7h92l10",
+        "tool": "read_project_file",
+        "status": "running",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"relative_path\":\"XesAppBusinessService/Classes/Scan/XCLScanPermissions.m\",\"start_line\":1,\"end_line\":45,\"max_chars\":3000,\"additional_ranges\":null,\"target\":null}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:05:21.763Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_dl643xai7i0bihmngfo4sj27",
+        "tool": "read_project_file",
+        "status": "running",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"relative_path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\",\"start_line\":140,\"end_line\":185,\"max_chars\":3000,\"additional_ranges\":null,\"target\":null}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:05:21.766Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_02_oxq6ca216gz965y8uamm5f2u",
+        "tool": "read_project_file",
+        "status": "running",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"relative_path\":\"XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m\",\"start_line\":215,\"end_line\":265,\"max_chars\":3000,\"additional_ranges\":null,\"target\":null}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:05:21.770Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_03_l5vy5gtzr1utpm4ks59pl391",
+        "tool": "read_project_file",
+        "status": "running",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"relative_path\":\"XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m\",\"start_line\":220,\"end_line\":270,\"max_chars\":3000,\"additional_ranges\":null,\"target\":null}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:05:21.774Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_jvr9zl4lgriaku9yj7h92l10",
+        "tool": "read_project_file",
+        "status": "completed",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"relative_path\":\"XesAppBusinessService/Classes/Scan/XCLScanPermissions.m\",\"start_line\":1,\"end_line\":45,\"max_chars\":3000,\"additional_ranges\":null,\"target\":null}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-7c7a56ef5120245a\",\"kind\":\"source\",\"source\":\"mcp:read_project_file\",\"location\":\"XesAppBusinessService/Classes/Scan/XCLScanPermissions.m:1\",\"source_context\":{\"repository_id\":\"registry-bf8b8caa96d0fb18775a\",\"resolved_commit\":\"bf792161f46ad05b189f2f7588614be1d6080fe0\",\"path\":\"XesAppBusinessService/Classes/Scan/XCLScanPermissions.m\"},\"observation_context\":{\"source_platforms\":[\"ios\"],\"delivered_end_line\":45}}],\"result\":{\"path\":\"XesAppBusinessService/Classes/Scan/XCLScanPer…",
+        "duration_ms": 55,
+        "created_at": "2026-12-18T09:05:21.763Z"
+      },
+      "evidence_entry_count": 9
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_dl643xai7i0bihmngfo4sj27",
+        "tool": "read_project_file",
+        "status": "completed",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"relative_path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\",\"start_line\":140,\"end_line\":185,\"max_chars\":3000,\"additional_ranges\":null,\"target\":null}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-1fd7fa11c019c22c\",\"kind\":\"source\",\"source\":\"mcp:read_project_file\",\"location\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m:140\",\"source_context\":{\"repository_id\":\"registry-bf8b8caa96d0fb18775a\",\"resolved_commit\":\"bf792161f46ad05b189f2f7588614be1d6080fe0\",\"path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\"},\"observation_context\":{\"source_platforms\":[\"ios\"],\"delivered_end_line\":185}}],\"result\":{\"path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\",…",
+        "duration_ms": 53,
+        "created_at": "2026-12-18T09:05:21.766Z"
+      },
+      "evidence_entry_count": 9
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_02_oxq6ca216gz965y8uamm5f2u",
+        "tool": "read_project_file",
+        "status": "completed",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"relative_path\":\"XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m\",\"start_line\":215,\"end_line\":265,\"max_chars\":3000,\"additional_ranges\":null,\"target\":null}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-9076baa591a341f8\",\"kind\":\"source\",\"source\":\"mcp:read_project_file\",\"location\":\"XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m:215\",\"source_context\":{\"repository_id\":\"registry-bf8b8caa96d0fb18775a\",\"resolved_commit\":\"bf792161f46ad05b189f2f7588614be1d6080fe0\",\"path\":\"XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m\"},\"observation_context\":{\"source_platforms\":[\"ios\"],\"delivered_end_line\":265}}],…",
+        "duration_ms": 50,
+        "created_at": "2026-12-18T09:05:21.770Z"
+      },
+      "evidence_entry_count": 9
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_03_l5vy5gtzr1utpm4ks59pl391",
+        "tool": "read_project_file",
+        "status": "completed",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"relative_path\":\"XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m\",\"start_line\":220,\"end_line\":270,\"max_chars\":3000,\"additional_ranges\":null,\"target\":null}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-0a649aa86a7bd465\",\"kind\":\"source\",\"source\":\"mcp:read_project_file\",\"location\":\"XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m:220\",\"source_context\":{\"repository_id\":\"registry-bf8b8caa96d0fb18775a\",\"resolved_commit\":\"bf792161f46ad05b189f2f7588614be1d6080fe0\",\"path\":\"XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m\"},\"observation_context\":{\"source_platforms\":[\"ios\"],\"delivered_end_line\":270}}],\"result\":{\"path\":\"XesApp…",
+        "duration_ms": 47,
+        "created_at": "2026-12-18T09:05:21.774Z"
+      },
+      "evidence_entry_count": 9
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_wl0h1040gbjd0jjwmmr4og4e",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:05:23.917Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_g3cm3kzv4f45uc7hqil4wb5n",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"@implementation XCLScanEngine\",\"file_glob\":null,\"limit\":10,\"cursor\":null,\"target\":null}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:05:23.919Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_02_nq8nb41o8k5zg54sknsnp9vn",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"@implementation\",\"file_glob\":\"**/XesAppWrongBookCameraManager.m\",\"limit\":10,\"cursor\":null,\"target\":null}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:05:23.920Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_03_ootb1et2qsuj3ykhl1l6z2tv",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"@implementation\",\"file_glob\":\"**/XesAppAICameraManager.m\",\"limit\":10,\"cursor\":null,\"target\":null}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:05:23.921Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_wl0h1040gbjd0jjwmmr4og4e",
+        "tool": "search_project_text",
+        "status": "failed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{}",
+        "result_summary": "{\"name\":\"Error\"}",
+        "duration_ms": 32,
+        "created_at": "2026-12-18T09:05:23.917Z"
+      },
+      "evidence_entry_count": 12
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_g3cm3kzv4f45uc7hqil4wb5n",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"@implementation XCLScanEngine\",\"file_glob\":null,\"limit\":10,\"cursor\":null,\"target\":null}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-66a9bd4749603f19\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m:53\",\"source_context\":{\"repository_id\":\"registry-bf8b8caa96d0fb18775a\",\"resolved_commit\":\"bf792161f46ad05b189f2f7588614be1d6080fe0\",\"path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\"},\"observation_context\":{\"source_platforms\":[\"ios\"]}}],\"result\":{\"query\":\"@implementation XCLScanEngine\",\"file_glob\":\"**/*\",\"matches\":[{\"path\":\"XesAp…",
+        "duration_ms": 32,
+        "created_at": "2026-12-18T09:05:23.919Z"
+      },
+      "evidence_entry_count": 12
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_02_nq8nb41o8k5zg54sknsnp9vn",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"@implementation\",\"file_glob\":\"**/XesAppWrongBookCameraManager.m\",\"limit\":10,\"cursor\":null,\"target\":null}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-9cfd92466b54d477\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m:26\",\"source_context\":{\"repository_id\":\"registry-bf8b8caa96d0fb18775a\",\"resolved_commit\":\"bf792161f46ad05b189f2f7588614be1d6080fe0\",\"path\":\"XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m\"},\"observation_context\":{\"source_platforms\":[\"ios\"]}}],\"result\":{\"query\":\"@impl…",
+        "duration_ms": 33,
+        "created_at": "2026-12-18T09:05:23.920Z"
+      },
+      "evidence_entry_count": 12
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_03_ootb1et2qsuj3ykhl1l6z2tv",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"@implementation\",\"file_glob\":\"**/XesAppAICameraManager.m\",\"limit\":10,\"cursor\":null,\"target\":null}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-598d15d5b2defbda\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m:26\",\"source_context\":{\"repository_id\":\"registry-bf8b8caa96d0fb18775a\",\"resolved_commit\":\"bf792161f46ad05b189f2f7588614be1d6080fe0\",\"path\":\"XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m\"},\"observation_context\":{\"source_platforms\":[\"ios\"]}}],\"result\":{\"query\":\"@implementation\",\"file_glob\":…",
+        "duration_ms": 34,
+        "created_at": "2026-12-18T09:05:23.921Z"
+      },
+      "evidence_entry_count": 12
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_a18otl1a8ww85rthjntevxij",
+        "tool": "get_code_outline",
+        "status": "running",
+        "summary": "调用 get_code_outline",
+        "arguments_summary": "{\"relative_path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\",\"limit\":40,\"target\":null}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:05:25.345Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_o60j4ls4gmg634cvz0vxu3o0",
+        "tool": "read_project_file",
+        "status": "running",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"additional_ranges\":null,\"end_line\":140,\"max_chars\":3000,\"relative_path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\",\"start_line\":95,\"target\":null}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:05:25.349Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_a18otl1a8ww85rthjntevxij",
+        "tool": "get_code_outline",
+        "status": "completed",
+        "summary": "调用 get_code_outline",
+        "arguments_summary": "{\"relative_path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\",\"limit\":40,\"target\":null}",
+        "result_summary": "{\"navigation\":{\"cols\":[\"name\",\"label\",\"lines\",\"qn\"],\"rows\":[],\"returned\":0,\"has_more\":false,\"projection\":\"callables_only\",\"scan\":{\"limited\":false,\"parse_errors\":1,\"parsed_files\":1,\"parsed_bytes\":16696,\"ets_grammar\":\"arkts\",\"kotlin_grammar\":\"tree-sitter-kotlin\",\"swift_grammar\":\"tree-sitter-swift\",\"java_grammar\":\"tree-sitter-java\",\"objc_grammar\":\"tree-sitter-objc\"},\"file_path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\"},\"snapshot_id\":\"harmony-c728d3e41e3baba8dd8e2f440145ac6e\",\"index_cov…",
+        "duration_ms": 31,
+        "created_at": "2026-12-18T09:05:25.345Z"
+      },
+      "evidence_entry_count": 13
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_o60j4ls4gmg634cvz0vxu3o0",
+        "tool": "read_project_file",
+        "status": "completed",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"additional_ranges\":null,\"end_line\":140,\"max_chars\":3000,\"relative_path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\",\"start_line\":95,\"target\":null}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-05bd994aa9084736\",\"kind\":\"source\",\"source\":\"mcp:read_project_file\",\"location\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m:95\",\"source_context\":{\"repository_id\":\"registry-bf8b8caa96d0fb18775a\",\"resolved_commit\":\"bf792161f46ad05b189f2f7588614be1d6080fe0\",\"path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\"},\"observation_context\":{\"source_platforms\":[\"ios\"],\"delivered_end_line\":140}}],\"result\":{\"path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\",\"…",
+        "duration_ms": 29,
+        "created_at": "2026-12-18T09:05:25.349Z"
+      },
+      "evidence_entry_count": 13
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_0ajiuek0bvr5a0jro4ionffj",
+        "tool": "read_project_file",
+        "status": "running",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"additional_ranges\":null,\"end_line\":95,\"max_chars\":2500,\"relative_path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\",\"start_line\":55,\"target\":null}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:05:26.619Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_0ajiuek0bvr5a0jro4ionffj",
+        "tool": "read_project_file",
+        "status": "completed",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"additional_ranges\":null,\"end_line\":95,\"max_chars\":2500,\"relative_path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\",\"start_line\":55,\"target\":null}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-0af72cc0d0a5e896\",\"kind\":\"source\",\"source\":\"mcp:read_project_file\",\"location\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m:55\",\"source_context\":{\"repository_id\":\"registry-bf8b8caa96d0fb18775a\",\"resolved_commit\":\"bf792161f46ad05b189f2f7588614be1d6080fe0\",\"path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\"},\"observation_context\":{\"source_platforms\":[\"ios\"],\"delivered_end_line\":95}}],\"result\":{\"path\":\"XesAppBusinessService/Classes/Scan/XCLScanEngine.m\",\"s…",
+        "duration_ms": 18,
+        "created_at": "2026-12-18T09:05:26.619Z"
+      },
+      "evidence_entry_count": 14
+    },
+    {
+      "type": "text",
+      "delta": "判定：信息查询\n\n当前仓库快照（iOS，master @ bf79216）中，`+[XCLScanPermissions videoOrientationFromCurrentDeviceOrientation]` 共有 **3 处调用**；此外，声明和实现各算 1 处（共 1 个 `.h` 声明和 1 个 `.m` 实现），所以下面 3 条就是全部调用点。\n\n## 一、定义与声明位置\n\n- 声明：`XesAppBusinessService/Classes/Scan/XCLScanPermissions.h:16`，`+ (AVCaptureVideoOrientation) videoOrientationFromCurrentDeviceOrientation;`（ev-db047ca917b942e9）\n- 实现：`XesAppBusinessService/Classes/Scan/XCLScanPermissions.m:12`（ev-7c7a56ef5120245a，同时也包含声明行 ev-6163120963e06e19）\n\n## 二、调用点清单\n\n| # | 文件 | 类 | 方法 | 调用行号 |\n|---|---|---|---|---|\n| 1 | `XesAppBusinessService/Classes/Scan/XCLScanEngine.m` | `XCLScanEngine`（ev-66a9bd4749603f19） | `- (void)initParaWithPreView:ObjectType:cropRect:success:`（从 63/71 行的两个 `initWithPreView:...` 构造器调用进入，方法体从第 82 行开始） | 165 |\n| 2 | `XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m` | `XesAppWrongBookCameraManager`（ev-9cfd92466b54d477） | `- (void)addStillImageOutput`（236 行开始） | 243 |\n| 3 | `XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m` | `XesAppAICameraManager`（ev-598d15d5b2defbda） | `- (void)addStillImageOutput`（241 行开始） | 248 |\n\n三处的写法一致：调用的返回值都会被强制转换成 `AVCaptureVideoOrientation`，随后传给 `setVideoOrientation:`。扫描引擎设置的是 `_preview.connection`（ev-1fd7fa11c019c22c），两个相机管理器设置的是 `self.previewLayer.connection`（ev-9076baa591a341f8、ev-0a649aa86a7bd465）。\n\n## 三、函数返回逻辑\n\n依据 `XCLScanPermissions.m:12-38`（ev-7c7a56ef5120245a），函数先取 `[[UIApplication sharedApplication] statusBarOrientation]`，再进入 `switch`：\n\n| statusBarOrientation 取值 | 返回值 |\n|---|---|\n| `UIInterfaceOrientationPortrait` | `AVCaptureVideoOrientationPortrait`（第 18 行） |\n| `UIInterfaceOrientationLandscapeLeft` | `AVCaptureVideoOrientationLandscapeLeft`（第 22 行） |\n| `UIInterfaceOrientationLandscapeRight` | `AVCaptureVideoOrientationLandscapeRight`（第 26 行） |\n| `UIInterfaceOrientationPortraitUpsideDown` | `AVCaptureVideoOrientationPortraitUpsideDown`（第 31 行） |\n| `default` | 分支内只有 `break;`（第 34-35 行），不返回值；函数在第 37 行最后兜底 `return AVCaptureVideoOrientationLandscapeLeft;` |\n\n关键点：`default` 分支返回的并不是某个专属方向常量，而是走到函数末尾的统一收尾，得到与 `LandscapeLeft` 分支相同的结果，即 `AVCaptureVideoOrientationLandscapeLeft`。另外，4 个有效方向的返回值与输入方向常量是一一对应的，没有交叉或修正。\n\n上述结论来自静态读取代码快照，未做运行验证。"
+    },
+    {
+      "type": "completed",
+      "verdict": "info_lookup",
+      "input_tokens": 79928,
+      "output_tokens": 2404,
+      "context_tokens": 17044,
+      "context_cache_read_tokens": 16256,
+      "tool_usage": {
+        "attempted": 13,
+        "failed": 1,
+        "accepted": 12,
+        "budget_attempted": 12,
+        "budget_failures": 0,
+        "blocked": 1,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 4,
+        "nudges": 0,
+        "soft_closed": 0,
+        "observations": 14,
+        "first_evidence_ms": 1657,
+        "progress_updates": 0,
+        "excluded_claims": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 0,
+        "model_requests": 6,
+        "summary_requests": 0,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "cache_read_tokens": 62720,
+        "elapsed_ms": 14074
+      }
+    }
+  ],
+  "evidence_state": {
+    "entries": [
+      {
+        "id": "ev-82c8267efee43f82",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesAppBusinessService/Classes/Scan/XCLScanEngine.m:165",
+        "source_context": {
+          "repository_id": "registry-bf8b8caa96d0fb18775a",
+          "resolved_commit": "bf792161f46ad05b189f2f7588614be1d6080fe0",
+          "path": "XesAppBusinessService/Classes/Scan/XCLScanEngine.m"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "ios"
+          ]
+        }
+      },
+      {
+        "id": "ev-db047ca917b942e9",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesAppBusinessService/Classes/Scan/XCLScanPermissions.h:16",
+        "source_context": {
+          "repository_id": "registry-bf8b8caa96d0fb18775a",
+          "resolved_commit": "bf792161f46ad05b189f2f7588614be1d6080fe0",
+          "path": "XesAppBusinessService/Classes/Scan/XCLScanPermissions.h"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "ios"
+          ]
+        }
+      },
+      {
+        "id": "ev-6163120963e06e19",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesAppBusinessService/Classes/Scan/XCLScanPermissions.m:12",
+        "source_context": {
+          "repository_id": "registry-bf8b8caa96d0fb18775a",
+          "resolved_commit": "bf792161f46ad05b189f2f7588614be1d6080fe0",
+          "path": "XesAppBusinessService/Classes/Scan/XCLScanPermissions.m"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "ios"
+          ]
+        }
+      },
+      {
+        "id": "ev-0ddb816054e06033",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m:243",
+        "source_context": {
+          "repository_id": "registry-bf8b8caa96d0fb18775a",
+          "resolved_commit": "bf792161f46ad05b189f2f7588614be1d6080fe0",
+          "path": "XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "ios"
+          ]
+        }
+      },
+      {
+        "id": "ev-c75f6866c33e01dc",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m:248",
+        "source_context": {
+          "repository_id": "registry-bf8b8caa96d0fb18775a",
+          "resolved_commit": "bf792161f46ad05b189f2f7588614be1d6080fe0",
+          "path": "XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "ios"
+          ]
+        }
+      },
+      {
+        "id": "ev-7c7a56ef5120245a",
+        "kind": "source",
+        "source": "mcp:read_project_file",
+        "location": "XesAppBusinessService/Classes/Scan/XCLScanPermissions.m:1",
+        "source_context": {
+          "repository_id": "registry-bf8b8caa96d0fb18775a",
+          "resolved_commit": "bf792161f46ad05b189f2f7588614be1d6080fe0",
+          "path": "XesAppBusinessService/Classes/Scan/XCLScanPermissions.m"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "ios"
+          ],
+          "delivered_end_line": 45
+        }
+      },
+      {
+        "id": "ev-1fd7fa11c019c22c",
+        "kind": "source",
+        "source": "mcp:read_project_file",
+        "location": "XesAppBusinessService/Classes/Scan/XCLScanEngine.m:140",
+        "source_context": {
+          "repository_id": "registry-bf8b8caa96d0fb18775a",
+          "resolved_commit": "bf792161f46ad05b189f2f7588614be1d6080fe0",
+          "path": "XesAppBusinessService/Classes/Scan/XCLScanEngine.m"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "ios"
+          ],
+          "delivered_end_line": 185
+        }
+      },
+      {
+        "id": "ev-9076baa591a341f8",
+        "kind": "source",
+        "source": "mcp:read_project_file",
+        "location": "XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m:215",
+        "source_context": {
+          "repository_id": "registry-bf8b8caa96d0fb18775a",
+          "resolved_commit": "bf792161f46ad05b189f2f7588614be1d6080fe0",
+          "path": "XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "ios"
+          ],
+          "delivered_end_line": 265
+        }
+      },
+      {
+        "id": "ev-0a649aa86a7bd465",
+        "kind": "source",
+        "source": "mcp:read_project_file",
+        "location": "XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m:220",
+        "source_context": {
+          "repository_id": "registry-bf8b8caa96d0fb18775a",
+          "resolved_commit": "bf792161f46ad05b189f2f7588614be1d6080fe0",
+          "path": "XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "ios"
+          ],
+          "delivered_end_line": 270
+        }
+      },
+      {
+        "id": "ev-9cfd92466b54d477",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m:26",
+        "source_context": {
+          "repository_id": "registry-bf8b8caa96d0fb18775a",
+          "resolved_commit": "bf792161f46ad05b189f2f7588614be1d6080fe0",
+          "path": "XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "ios"
+          ]
+        }
+      },
+      {
+        "id": "ev-598d15d5b2defbda",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m:26",
+        "source_context": {
+          "repository_id": "registry-bf8b8caa96d0fb18775a",
+          "resolved_commit": "bf792161f46ad05b189f2f7588614be1d6080fe0",
+          "path": "XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "ios"
+          ]
+        }
+      },
+      {
+        "id": "ev-66a9bd4749603f19",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesAppBusinessService/Classes/Scan/XCLScanEngine.m:53",
+        "source_context": {
+          "repository_id": "registry-bf8b8caa96d0fb18775a",
+          "resolved_commit": "bf792161f46ad05b189f2f7588614be1d6080fe0",
+          "path": "XesAppBusinessService/Classes/Scan/XCLScanEngine.m"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "ios"
+          ]
+        }
+      },
+      {
+        "id": "ev-05bd994aa9084736",
+        "kind": "source",
+        "source": "mcp:read_project_file",
+        "location": "XesAppBusinessService/Classes/Scan/XCLScanEngine.m:95",
+        "source_context": {
+          "repository_id": "registry-bf8b8caa96d0fb18775a",
+          "resolved_commit": "bf792161f46ad05b189f2f7588614be1d6080fe0",
+          "path": "XesAppBusinessService/Classes/Scan/XCLScanEngine.m"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "ios"
+          ],
+          "delivered_end_line": 140
+        }
+      },
+      {
+        "id": "ev-0af72cc0d0a5e896",
+        "kind": "source",
+        "source": "mcp:read_project_file",
+        "location": "XesAppBusinessService/Classes/Scan/XCLScanEngine.m:55",
+        "source_context": {
+          "repository_id": "registry-bf8b8caa96d0fb18775a",
+          "resolved_commit": "bf792161f46ad05b189f2f7588614be1d6080fe0",
+          "path": "XesAppBusinessService/Classes/Scan/XCLScanEngine.m"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "ios"
+          ],
+          "delivered_end_line": 95
+        }
+      }
+    ],
+    "registry_version": 1
+  },
+  "investigation": {
+    "question_id": "msg-ec304faa08",
+    "scope": {
+      "platform": "ios",
+      "version": "master",
+      "build": null
+    },
+    "verdict": "info_lookup",
+    "validation": "accepted",
+    "evidence": [
+      {
+        "id": "ev-db047ca917b942e9",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesAppBusinessService/Classes/Scan/XCLScanPermissions.h:16",
+        "cited": true,
+        "repository_id": "registry-bf8b8caa96d0fb18775a",
+        "commit": "bf792161f46ad05b189f2f7588614be1d6080fe0"
+      },
+      {
+        "id": "ev-6163120963e06e19",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesAppBusinessService/Classes/Scan/XCLScanPermissions.m:12",
+        "cited": true,
+        "repository_id": "registry-bf8b8caa96d0fb18775a",
+        "commit": "bf792161f46ad05b189f2f7588614be1d6080fe0"
+      },
+      {
+        "id": "ev-7c7a56ef5120245a",
+        "kind": "source",
+        "source": "mcp:read_project_file",
+        "location": "XesAppBusinessService/Classes/Scan/XCLScanPermissions.m:1",
+        "cited": true,
+        "repository_id": "registry-bf8b8caa96d0fb18775a",
+        "commit": "bf792161f46ad05b189f2f7588614be1d6080fe0"
+      },
+      {
+        "id": "ev-1fd7fa11c019c22c",
+        "kind": "source",
+        "source": "mcp:read_project_file",
+        "location": "XesAppBusinessService/Classes/Scan/XCLScanEngine.m:140",
+        "cited": true,
+        "repository_id": "registry-bf8b8caa96d0fb18775a",
+        "commit": "bf792161f46ad05b189f2f7588614be1d6080fe0"
+      },
+      {
+        "id": "ev-9076baa591a341f8",
+        "kind": "source",
+        "source": "mcp:read_project_file",
+        "location": "XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m:215",
+        "cited": true,
+        "repository_id": "registry-bf8b8caa96d0fb18775a",
+        "commit": "bf792161f46ad05b189f2f7588614be1d6080fe0"
+      },
+      {
+        "id": "ev-0a649aa86a7bd465",
+        "kind": "source",
+        "source": "mcp:read_project_file",
+        "location": "XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m:220",
+        "cited": true,
+        "repository_id": "registry-bf8b8caa96d0fb18775a",
+        "commit": "bf792161f46ad05b189f2f7588614be1d6080fe0"
+      },
+      {
+        "id": "ev-9cfd92466b54d477",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m:26",
+        "cited": true,
+        "repository_id": "registry-bf8b8caa96d0fb18775a",
+        "commit": "bf792161f46ad05b189f2f7588614be1d6080fe0"
+      },
+      {
+        "id": "ev-598d15d5b2defbda",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m:26",
+        "cited": true,
+        "repository_id": "registry-bf8b8caa96d0fb18775a",
+        "commit": "bf792161f46ad05b189f2f7588614be1d6080fe0"
+      },
+      {
+        "id": "ev-66a9bd4749603f19",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesAppBusinessService/Classes/Scan/XCLScanEngine.m:53",
+        "cited": true,
+        "repository_id": "registry-bf8b8caa96d0fb18775a",
+        "commit": "bf792161f46ad05b189f2f7588614be1d6080fe0"
+      },
+      {
+        "id": "ev-82c8267efee43f82",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesAppBusinessService/Classes/Scan/XCLScanEngine.m:165",
+        "cited": false,
+        "repository_id": "registry-bf8b8caa96d0fb18775a",
+        "commit": "bf792161f46ad05b189f2f7588614be1d6080fe0"
+      },
+      {
+        "id": "ev-0ddb816054e06033",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m:243",
+        "cited": false,
+        "repository_id": "registry-bf8b8caa96d0fb18775a",
+        "commit": "bf792161f46ad05b189f2f7588614be1d6080fe0"
+      },
+      {
+        "id": "ev-c75f6866c33e01dc",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m:248",
+        "cited": false,
+        "repository_id": "registry-bf8b8caa96d0fb18775a",
+        "commit": "bf792161f46ad05b189f2f7588614be1d6080fe0"
+      },
+      {
+        "id": "ev-05bd994aa9084736",
+        "kind": "source",
+        "source": "mcp:read_project_file",
+        "location": "XesAppBusinessService/Classes/Scan/XCLScanEngine.m:95",
+        "cited": false,
+        "repository_id": "registry-bf8b8caa96d0fb18775a",
+        "commit": "bf792161f46ad05b189f2f7588614be1d6080fe0"
+      },
+      {
+        "id": "ev-0af72cc0d0a5e896",
+        "kind": "source",
+        "source": "mcp:read_project_file",
+        "location": "XesAppBusinessService/Classes/Scan/XCLScanEngine.m:55",
+        "cited": false,
+        "repository_id": "registry-bf8b8caa96d0fb18775a",
+        "commit": "bf792161f46ad05b189f2f7588614be1d6080fe0"
+      }
+    ],
+    "scope_changed": false,
+    "facts": [],
+    "fact_evidence": [],
+    "hypotheses": [],
+    "gaps": [
+      "search_project_text 未能完成，相关信息有待核实。"
+    ],
+    "next_checks": []
+  },
+  "source_root": "sources/objc",
+  "conversation": {
+    "id": "conv-f7c13d7889",
+    "platform": "ios",
+    "workspace_path": "/Users/tal/Desktop/HarmonyOS_Agent/experiments/agent_e2e/dataset/sources/objc",
+    "repository_id": "registry-bf8b8caa96d0fb18775a",
+    "resolved_commit": "bf792161f46ad05b189f2f7588614be1d6080fe0",
+    "messages_count": 2
+  }
+}

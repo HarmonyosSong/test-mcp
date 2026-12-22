@@ -1,0 +1,718 @@
+{
+  "schema_version": 1,
+  "group": "text",
+  "task_id": "java-sign-static-import",
+  "language": "java",
+  "dimension": "static_import_crossfile",
+  "prompt": "请基于当前仓库快照回答：CommonRequestParam.getSign() 调用的 generateSignIno 实际来自哪个类？请说明它的静态导入来源、getSign() 如何收集字段并处理反射 getter 失败，以及 generateSignIno 最终把签名放到哪个键下并怎样计算。只能依据快照内导入与声明说明绑定是否确定。",
+  "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+  "source_manifest_sha256": "960a1f26b7f1682e309780b866bdbc78e01b6654da80463793c2db38cc1111fb",
+  "model": {
+    "provider": "openai",
+    "provider_name": "OpenAI",
+    "model_name": "deepseek-v4.1-flash",
+    "compatibility_mode": "standard"
+  },
+  "config": {
+    "code_index_mode": "fast",
+    "code_navigation_enabled": false,
+    "code_catalog_enabled": false,
+    "budget_seconds": 180,
+    "max_remote_calls": 0,
+    "history_budget_chars": 24000,
+    "context_eviction_enabled": true,
+    "context_eviction_budget_tokens": 70000
+  },
+  "conversation_id": "conv-e309cb47c1",
+  "started_at": "2026-12-18T09:00:50.216Z",
+  "elapsed_ms": 17403,
+  "terminal": "completed",
+  "verdict": "info_lookup",
+  "text": "判定：信息查询\n\n以下结论仅依据当前快照（apphome-V7.105.0.5-2771，commit 595d4758）中存在的两个文件，均为源码静态观测，未做编译或运行验证。\n\n## 1. `generateSignIno` 的来源类\n\n`CommonRequestParam` 中通过静态导入引入该方法：\n\n- `CommonRequestParam.java:13`：`import static com.xes.jazhanghui.activity.common.http.RequestParamUtils.generateSignIno;`（ev-1813ac393b8c5418）\n- 该方法声明在同一个包 `com.xes.jazhanghui.activity.common.http` 下的 **`RequestParamUtils`** 类中：`public static void generateSignIno(Map<String, String> combineParams)`（`RequestParamUtils.java:52`，ev-7cd9835cf95e867b）。\n\n在 `CommonRequestParam.getSign()` 里调用 `generateSignIno(infoMap)` 位于第 77 行（ev-23bd0198ccfceac9）。由于这是**显式单类型静态导入**，且快照内 `RequestParamUtils` 的声明与该导入的全限定名完全一致、只有这一个同名静态方法，绑定是确定的：`generateSignIno` = `RequestParamUtils.generateSignIno`。\n\n## 2. `getSign()` 如何收集字段\n\n`CommonRequestParam.java:66-79`（ev-1e0c969031321858）：\n\n1. 取 `getClass().getDeclaredFields()`（当前运行时子类的自有字段）与 `getClass().getSuperclass().getDeclaredFields()`（其父类的字段），用 `concat()` 拼成一个数组（第 67-69 行）。\n2. 遍历字段名，**排除** `Constants.COMMON_REQUEST_SIGN` 对应的那个字段（即 `sign`，见第 73 行 ev-d7fc8ab1cee81fa9），其余每个字段都 `infoMap.put(name, (String) getFieldValueByName(name, this))`（第 74 行）。\n3. 调用 `generateSignIno(infoMap)` 就地写入签名，然后 `return infoMap.get(Constants.COMMON_REQUEST_SIGN)`（第 78 行 ev-e20a944ea00ecfb7）。\n\n## 3. 反射 getter 失败时的处理\n\n`getFieldValueByName`（`CommonRequestParam.java:96-106`，ev-1e0c969031321858）：\n\n- 按字段名构造 getter：首字母大写 + `\"get\"` 前缀，用 `o.getClass().getMethod(getter)` 取方法并 `invoke`。\n- **整个 try 块被一个 `catch (Exception e)` 兜住，异常时 `return null`**，不抛出、不记录日志。也就是说字段无 getter、getter 抛异常（含反射调用异常）、或返回值不是 `String` 导致外层 `(String)` 强转失败，都会以 `null` 落进 `infoMap`（强转失败发生在外层 put 时的强制类型转换处，属 `ClassCastException`，该类运行时异常不在 `getFieldValueByName` 的 catch 范围内）。这一点会影响参与签名的参数集合，请注意区分：getter 缺失/抛错 → 值为 `null` 仍参与后续拼接；类型不符 → 直接向外抛出。\n\n## 4. 签名写入的键与计算方式\n\n`generateSignIno`（`RequestParamUtils.java:52-65`，ev-c75f14fa982c5f0c）：\n\n- 收集 map 所有 key → `Collections.sort(keyList)` 按字典序排序（第 59 行）；\n- 依次拼接 `\"&\" + key + \"=\" + value`（第 62 行），注意每个 key 前都带 `&`，因此字符串以 `&` 开头；\n- 将结果 `MD5Utils.encodeMD5(buffer.toString())` 写入 **`Constants.COMMON_REQUEST_SIGN`** 这个键：`combineParams.put(Constants.COMMON_REQUEST_SIGN, ...)`（第 64 行 ev-3ad031d87369aec2）。这正是 `getSign()` 第 78 行 `infoMap.get(Constants.COMMON_REQUEST_SIGN)` 读取的同一个键，键名与 `sign` 字段对应，所以 `getSign()` 返回的就是刚算出的 MD5。\n\n## 5. 快照内无法确定的部分（缺口）\n\n- `Constants.COMMON_REQUEST_SIGN` 的**字面量值**（推测为 `\"sign\"`）在快照中无定义：`com.xes.jazhanghui.activity.app.Constants` 不在当前 5 个文件内（`Constants.java` 检索无命中）。因此只能确定\"写入的键 = `getSign()` 读取的键 = 参与字段排除的同名常量\"，不能断言其字符串内容。\n- `MD5Utils.encodeMD5` 的实现（编码、大小写等）不在快照内，无法说明摘要的具体输出形态；`LatLngEncryptUtil`、`TokenUtil`、`PreferenceUtil`、`PrefKey` 等依赖同样不在快照中，`buildCommonParamsMap()` 的取值行为无法核实。\n- 以上仅覆盖快照内这两个文件；其它调用 `getCombineParamsMap`/`generateSignIno` 的调用方在快照中不可见（本次检索仅扫描了 5 个文件）。",
+  "error": null,
+  "failure_category": null,
+  "budget_exceeded": false,
+  "tokens": {
+    "input_tokens": 57400,
+    "output_tokens": 2153,
+    "context_tokens": 11785,
+    "context_cache_read_tokens": 11008
+  },
+  "tool_usage": {
+    "attempted": 8,
+    "failed": 0,
+    "accepted": 8,
+    "budget_attempted": 8,
+    "budget_failures": 0,
+    "blocked": 0,
+    "reused": 0,
+    "coalesced_reads": 0,
+    "peak_reads": 2,
+    "nudges": 0,
+    "soft_closed": 0,
+    "observations": 11,
+    "first_evidence_ms": 1447,
+    "progress_updates": 0,
+    "excluded_claims": 0,
+    "validation_retries": 0,
+    "resolved_source_citations": 0,
+    "model_requests": 6,
+    "summary_requests": 0,
+    "eviction_passes": 0,
+    "evicted_results": 0,
+    "evicted_chars": 0,
+    "ephemeral_cleared": 0,
+    "summaries": 0,
+    "cache_read_tokens": 46848,
+    "elapsed_ms": 14045
+  },
+  "steps": [
+    {
+      "id": "call_00_0c9seb8h0zj6aunxeppsatwo",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"generateSignIno\",\"file_glob\":null,\"limit\":50,\"cursor\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-1813ac393b8c5418\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:13\",\"source_context\":{\"repository_id\":\"registry-535a93b85d26852d7c15\",\"resolved_commit\":\"595d4758c34fd5aafc915f384aeda9a095f9761a\",\"path\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java\"},\"observation_context\":{\"source_platforms\":[\"android\"]}},{\"id\":\"ev-23bd0198ccf…",
+      "duration_ms": 57,
+      "created_at": "2026-12-18T09:00:54.790Z"
+    },
+    {
+      "id": "call_01_zg5h18f3tp439dgk6zjw37gl",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"CommonRequestParam\",\"file_glob\":null,\"limit\":50,\"cursor\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-2d1b516370d914ab\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:19\",\"source_context\":{\"repository_id\":\"registry-535a93b85d26852d7c15\",\"resolved_commit\":\"595d4758c34fd5aafc915f384aeda9a095f9761a\",\"path\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java\"},\"observation_context\":{\"source_platforms\":[\"android\"]}},{\"id\":\"ev-b593226b372…",
+      "duration_ms": 53,
+      "created_at": "2026-12-18T09:00:54.795Z"
+    },
+    {
+      "id": "call_00_gl8wgc88jt5u29ircqmg1h2r",
+      "tool": "read_project_file",
+      "status": "completed",
+      "summary": "调用 read_project_file",
+      "arguments_summary": "{\"relative_path\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java\",\"start_line\":1,\"end_line\":140,\"max_chars\":6000,\"additional_ranges\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-1e0c969031321858\",\"kind\":\"source\",\"source\":\"mcp:read_project_file\",\"location\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:1\",\"source_context\":{\"repository_id\":\"registry-535a93b85d26852d7c15\",\"resolved_commit\":\"595d4758c34fd5aafc915f384aeda9a095f9761a\",\"path\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java\"},\"observation_context\":{\"source_platforms\":[\"android\"],\"delivered_end_line\":113}}…",
+      "duration_ms": 30,
+      "created_at": "2026-12-18T09:00:56.543Z"
+    },
+    {
+      "id": "call_01_6mid9b4f8vw1cvufkkmnovtl",
+      "tool": "read_project_file",
+      "status": "completed",
+      "summary": "调用 read_project_file",
+      "arguments_summary": "{\"relative_path\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java\",\"start_line\":1,\"end_line\":140,\"max_chars\":6000,\"additional_ranges\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-c75f14fa982c5f0c\",\"kind\":\"source\",\"source\":\"mcp:read_project_file\",\"location\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java:1\",\"source_context\":{\"repository_id\":\"registry-535a93b85d26852d7c15\",\"resolved_commit\":\"595d4758c34fd5aafc915f384aeda9a095f9761a\",\"path\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java\"},\"observation_context\":{\"source_platforms\":[\"android\"],\"delivered_end_line\":104}}],…",
+      "duration_ms": 29,
+      "created_at": "2026-12-18T09:00:56.545Z"
+    },
+    {
+      "id": "call_00_v064p880exwrwg3dd7u2iay2",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"COMMON_REQUEST_SIGN\",\"file_glob\":\"**/Constants.java\",\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"COMMON_REQUEST_SIGN\",\"file_glob\":\"**/Constants.java\",\"matches\":[],\"truncated\":false,\"scanned_files\":0,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+      "duration_ms": 33,
+      "created_at": "2026-12-18T09:00:58.173Z"
+    },
+    {
+      "id": "call_01_n20zjbg14fwafaf63revmowf",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"class MD5Utils\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"class MD5Utils\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+      "duration_ms": 32,
+      "created_at": "2026-12-18T09:00:58.176Z"
+    },
+    {
+      "id": "call_00_iu7n77o1co9pjn5hqat9acdu",
+      "tool": "list_project_files",
+      "status": "completed",
+      "summary": "调用 list_project_files",
+      "arguments_summary": "{\"pattern\":\"**/*\",\"limit\":100,\"target\":\"incident\"}",
+      "result_summary": "{\"result\":[\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java\",\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java\",\"common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java\",\"ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java\",\"ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java\"]}",
+      "duration_ms": 27,
+      "created_at": "2026-12-18T09:00:59.269Z"
+    },
+    {
+      "id": "call_00_ixuudxtzpoe3duqw3j3y7g5g",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"COMMON_REQUEST_SIGN\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-d7fc8ab1cee81fa9\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:73\",\"source_context\":{\"repository_id\":\"registry-535a93b85d26852d7c15\",\"resolved_commit\":\"595d4758c34fd5aafc915f384aeda9a095f9761a\",\"path\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java\"},\"observation_context\":{\"source_platforms\":[\"android\"]}},{\"id\":\"ev-e20a944ea00…",
+      "duration_ms": 17,
+      "created_at": "2026-12-18T09:01:00.243Z"
+    }
+  ],
+  "events": [
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_0c9seb8h0zj6aunxeppsatwo",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"generateSignIno\",\"file_glob\":null,\"limit\":50,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:00:54.790Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_zg5h18f3tp439dgk6zjw37gl",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"CommonRequestParam\",\"file_glob\":null,\"limit\":50,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:00:54.795Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_0c9seb8h0zj6aunxeppsatwo",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"generateSignIno\",\"file_glob\":null,\"limit\":50,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-1813ac393b8c5418\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:13\",\"source_context\":{\"repository_id\":\"registry-535a93b85d26852d7c15\",\"resolved_commit\":\"595d4758c34fd5aafc915f384aeda9a095f9761a\",\"path\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java\"},\"observation_context\":{\"source_platforms\":[\"android\"]}},{\"id\":\"ev-23bd0198ccf…",
+        "duration_ms": 57,
+        "created_at": "2026-12-18T09:00:54.790Z"
+      },
+      "evidence_entry_count": 6
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_zg5h18f3tp439dgk6zjw37gl",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"CommonRequestParam\",\"file_glob\":null,\"limit\":50,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-2d1b516370d914ab\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:19\",\"source_context\":{\"repository_id\":\"registry-535a93b85d26852d7c15\",\"resolved_commit\":\"595d4758c34fd5aafc915f384aeda9a095f9761a\",\"path\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java\"},\"observation_context\":{\"source_platforms\":[\"android\"]}},{\"id\":\"ev-b593226b372…",
+        "duration_ms": 53,
+        "created_at": "2026-12-18T09:00:54.795Z"
+      },
+      "evidence_entry_count": 6
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_gl8wgc88jt5u29ircqmg1h2r",
+        "tool": "read_project_file",
+        "status": "running",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"relative_path\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java\",\"start_line\":1,\"end_line\":140,\"max_chars\":6000,\"additional_ranges\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:00:56.543Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_6mid9b4f8vw1cvufkkmnovtl",
+        "tool": "read_project_file",
+        "status": "running",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"relative_path\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java\",\"start_line\":1,\"end_line\":140,\"max_chars\":6000,\"additional_ranges\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:00:56.545Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_gl8wgc88jt5u29ircqmg1h2r",
+        "tool": "read_project_file",
+        "status": "completed",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"relative_path\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java\",\"start_line\":1,\"end_line\":140,\"max_chars\":6000,\"additional_ranges\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-1e0c969031321858\",\"kind\":\"source\",\"source\":\"mcp:read_project_file\",\"location\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:1\",\"source_context\":{\"repository_id\":\"registry-535a93b85d26852d7c15\",\"resolved_commit\":\"595d4758c34fd5aafc915f384aeda9a095f9761a\",\"path\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java\"},\"observation_context\":{\"source_platforms\":[\"android\"],\"delivered_end_line\":113}}…",
+        "duration_ms": 30,
+        "created_at": "2026-12-18T09:00:56.543Z"
+      },
+      "evidence_entry_count": 8
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_6mid9b4f8vw1cvufkkmnovtl",
+        "tool": "read_project_file",
+        "status": "completed",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"relative_path\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java\",\"start_line\":1,\"end_line\":140,\"max_chars\":6000,\"additional_ranges\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-c75f14fa982c5f0c\",\"kind\":\"source\",\"source\":\"mcp:read_project_file\",\"location\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java:1\",\"source_context\":{\"repository_id\":\"registry-535a93b85d26852d7c15\",\"resolved_commit\":\"595d4758c34fd5aafc915f384aeda9a095f9761a\",\"path\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java\"},\"observation_context\":{\"source_platforms\":[\"android\"],\"delivered_end_line\":104}}],…",
+        "duration_ms": 29,
+        "created_at": "2026-12-18T09:00:56.545Z"
+      },
+      "evidence_entry_count": 8
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_v064p880exwrwg3dd7u2iay2",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"COMMON_REQUEST_SIGN\",\"file_glob\":\"**/Constants.java\",\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:00:58.173Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_n20zjbg14fwafaf63revmowf",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"class MD5Utils\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:00:58.176Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_v064p880exwrwg3dd7u2iay2",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"COMMON_REQUEST_SIGN\",\"file_glob\":\"**/Constants.java\",\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"COMMON_REQUEST_SIGN\",\"file_glob\":\"**/Constants.java\",\"matches\":[],\"truncated\":false,\"scanned_files\":0,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+        "duration_ms": 33,
+        "created_at": "2026-12-18T09:00:58.173Z"
+      },
+      "evidence_entry_count": 8
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_n20zjbg14fwafaf63revmowf",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"class MD5Utils\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"class MD5Utils\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+        "duration_ms": 32,
+        "created_at": "2026-12-18T09:00:58.176Z"
+      },
+      "evidence_entry_count": 8
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_iu7n77o1co9pjn5hqat9acdu",
+        "tool": "list_project_files",
+        "status": "running",
+        "summary": "调用 list_project_files",
+        "arguments_summary": "{\"pattern\":\"**/*\",\"limit\":100,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:00:59.269Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_iu7n77o1co9pjn5hqat9acdu",
+        "tool": "list_project_files",
+        "status": "completed",
+        "summary": "调用 list_project_files",
+        "arguments_summary": "{\"pattern\":\"**/*\",\"limit\":100,\"target\":\"incident\"}",
+        "result_summary": "{\"result\":[\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java\",\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java\",\"common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java\",\"ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java\",\"ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java\"]}",
+        "duration_ms": 27,
+        "created_at": "2026-12-18T09:00:59.269Z"
+      },
+      "evidence_entry_count": 8
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_ixuudxtzpoe3duqw3j3y7g5g",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"COMMON_REQUEST_SIGN\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:01:00.243Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_ixuudxtzpoe3duqw3j3y7g5g",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"COMMON_REQUEST_SIGN\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-d7fc8ab1cee81fa9\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:73\",\"source_context\":{\"repository_id\":\"registry-535a93b85d26852d7c15\",\"resolved_commit\":\"595d4758c34fd5aafc915f384aeda9a095f9761a\",\"path\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java\"},\"observation_context\":{\"source_platforms\":[\"android\"]}},{\"id\":\"ev-e20a944ea00…",
+        "duration_ms": 17,
+        "created_at": "2026-12-18T09:01:00.243Z"
+      },
+      "evidence_entry_count": 11
+    },
+    {
+      "type": "text",
+      "delta": "判定：信息查询\n\n以下结论仅依据当前快照（apphome-V7.105.0.5-2771，commit 595d4758）中存在的两个文件，均为源码静态观测，未做编译或运行验证。\n\n## 1. `generateSignIno` 的来源类\n\n`CommonRequestParam` 中通过静态导入引入该方法：\n\n- `CommonRequestParam.java:13`：`import static com.xes.jazhanghui.activity.common.http.RequestParamUtils.generateSignIno;`（ev-1813ac393b8c5418）\n- 该方法声明在同一个包 `com.xes.jazhanghui.activity.common.http` 下的 **`RequestParamUtils`** 类中：`public static void generateSignIno(Map<String, String> combineParams)`（`RequestParamUtils.java:52`，ev-7cd9835cf95e867b）。\n\n在 `CommonRequestParam.getSign()` 里调用 `generateSignIno(infoMap)` 位于第 77 行（ev-23bd0198ccfceac9）。由于这是**显式单类型静态导入**，且快照内 `RequestParamUtils` 的声明与该导入的全限定名完全一致、只有这一个同名静态方法，绑定是确定的：`generateSignIno` = `RequestParamUtils.generateSignIno`。\n\n## 2. `getSign()` 如何收集字段\n\n`CommonRequestParam.java:66-79`（ev-1e0c969031321858）：\n\n1. 取 `getClass().getDeclaredFields()`（当前运行时子类的自有字段）与 `getClass().getSuperclass().getDeclaredFields()`（其父类的字段），用 `concat()` 拼成一个数组（第 67-69 行）。\n2. 遍历字段名，**排除** `Constants.COMMON_REQUEST_SIGN` 对应的那个字段（即 `sign`，见第 73 行 ev-d7fc8ab1cee81fa9），其余每个字段都 `infoMap.put(name, (String) getFieldValueByName(name, this))`（第 74 行）。\n3. 调用 `generateSignIno(infoMap)` 就地写入签名，然后 `return infoMap.get(Constants.COMMON_REQUEST_SIGN)`（第 78 行 ev-e20a944ea00ecfb7）。\n\n## 3. 反射 getter 失败时的处理\n\n`getFieldValueByName`（`CommonRequestParam.java:96-106`，ev-1e0c969031321858）：\n\n- 按字段名构造 getter：首字母大写 + `\"get\"` 前缀，用 `o.getClass().getMethod(getter)` 取方法并 `invoke`。\n- **整个 try 块被一个 `catch (Exception e)` 兜住，异常时 `return null`**，不抛出、不记录日志。也就是说字段无 getter、getter 抛异常（含反射调用异常）、或返回值不是 `String` 导致外层 `(String)` 强转失败，都会以 `null` 落进 `infoMap`（强转失败发生在外层 put 时的强制类型转换处，属 `ClassCastException`，该类运行时异常不在 `getFieldValueByName` 的 catch 范围内）。这一点会影响参与签名的参数集合，请注意区分：getter 缺失/抛错 → 值为 `null` 仍参与后续拼接；类型不符 → 直接向外抛出。\n\n## 4. 签名写入的键与计算方式\n\n`generateSignIno`（`RequestParamUtils.java:52-65`，ev-c75f14fa982c5f0c）：\n\n- 收集 map 所有 key → `Collections.sort(keyList)` 按字典序排序（第 59 行）；\n- 依次拼接 `\"&\" + key + \"=\" + value`（第 62 行），注意每个 key 前都带 `&`，因此字符串以 `&` 开头；\n- 将结果 `MD5Utils.encodeMD5(buffer.toString())` 写入 **`Constants.COMMON_REQUEST_SIGN`** 这个键：`combineParams.put(Constants.COMMON_REQUEST_SIGN, ...)`（第 64 行 ev-3ad031d87369aec2）。这正是 `getSign()` 第 78 行 `infoMap.get(Constants.COMMON_REQUEST_SIGN)` 读取的同一个键，键名与 `sign` 字段对应，所以 `getSign()` 返回的就是刚算出的 MD5。\n\n## 5. 快照内无法确定的部分（缺口）\n\n- `Constants.COMMON_REQUEST_SIGN` 的**字面量值**（推测为 `\"sign\"`）在快照中无定义：`com.xes.jazhanghui.activity.app.Constants` 不在当前 5 个文件内（`Constants.java` 检索无命中）。因此只能确定\"写入的键 = `getSign()` 读取的键 = 参与字段排除的同名常量\"，不能断言其字符串内容。\n- `MD5Utils.encodeMD5` 的实现（编码、大小写等）不在快照内，无法说明摘要的具体输出形态；`LatLngEncryptUtil`、`TokenUtil`、`PreferenceUtil`、`PrefKey` 等依赖同样不在快照中，`buildCommonParamsMap()` 的取值行为无法核实。\n- 以上仅覆盖快照内这两个文件；其它调用 `getCombineParamsMap`/`generateSignIno` 的调用方在快照中不可见（本次检索仅扫描了 5 个文件）。"
+    },
+    {
+      "type": "completed",
+      "verdict": "info_lookup",
+      "input_tokens": 57400,
+      "output_tokens": 2153,
+      "context_tokens": 11785,
+      "context_cache_read_tokens": 11008,
+      "tool_usage": {
+        "attempted": 8,
+        "failed": 0,
+        "accepted": 8,
+        "budget_attempted": 8,
+        "budget_failures": 0,
+        "blocked": 0,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 2,
+        "nudges": 0,
+        "soft_closed": 0,
+        "observations": 11,
+        "first_evidence_ms": 1447,
+        "progress_updates": 0,
+        "excluded_claims": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 0,
+        "model_requests": 6,
+        "summary_requests": 0,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "cache_read_tokens": 46848,
+        "elapsed_ms": 14045
+      }
+    }
+  ],
+  "evidence_state": {
+    "entries": [
+      {
+        "id": "ev-1813ac393b8c5418",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:13",
+        "source_context": {
+          "repository_id": "registry-535a93b85d26852d7c15",
+          "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "android"
+          ]
+        }
+      },
+      {
+        "id": "ev-23bd0198ccfceac9",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:77",
+        "source_context": {
+          "repository_id": "registry-535a93b85d26852d7c15",
+          "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "android"
+          ]
+        }
+      },
+      {
+        "id": "ev-5393727b735bdaaf",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java:48",
+        "source_context": {
+          "repository_id": "registry-535a93b85d26852d7c15",
+          "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "android"
+          ]
+        }
+      },
+      {
+        "id": "ev-7cd9835cf95e867b",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java:52",
+        "source_context": {
+          "repository_id": "registry-535a93b85d26852d7c15",
+          "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "android"
+          ]
+        }
+      },
+      {
+        "id": "ev-2d1b516370d914ab",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:19",
+        "source_context": {
+          "repository_id": "registry-535a93b85d26852d7c15",
+          "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "android"
+          ]
+        }
+      },
+      {
+        "id": "ev-b593226b37289d77",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java:81",
+        "source_context": {
+          "repository_id": "registry-535a93b85d26852d7c15",
+          "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "android"
+          ]
+        }
+      },
+      {
+        "id": "ev-c75f14fa982c5f0c",
+        "kind": "source",
+        "source": "mcp:read_project_file",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java:1",
+        "source_context": {
+          "repository_id": "registry-535a93b85d26852d7c15",
+          "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "android"
+          ],
+          "delivered_end_line": 104
+        }
+      },
+      {
+        "id": "ev-1e0c969031321858",
+        "kind": "source",
+        "source": "mcp:read_project_file",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:1",
+        "source_context": {
+          "repository_id": "registry-535a93b85d26852d7c15",
+          "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "android"
+          ],
+          "delivered_end_line": 113
+        }
+      },
+      {
+        "id": "ev-d7fc8ab1cee81fa9",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:73",
+        "source_context": {
+          "repository_id": "registry-535a93b85d26852d7c15",
+          "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "android"
+          ]
+        }
+      },
+      {
+        "id": "ev-e20a944ea00ecfb7",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:78",
+        "source_context": {
+          "repository_id": "registry-535a93b85d26852d7c15",
+          "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "android"
+          ]
+        }
+      },
+      {
+        "id": "ev-3ad031d87369aec2",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java:64",
+        "source_context": {
+          "repository_id": "registry-535a93b85d26852d7c15",
+          "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "android"
+          ]
+        }
+      }
+    ],
+    "registry_version": 1
+  },
+  "investigation": {
+    "question_id": "msg-214fde8a5e",
+    "scope": {
+      "platform": "android",
+      "version": "apphome-V7.105.0.5-2771",
+      "build": null
+    },
+    "verdict": "info_lookup",
+    "validation": "accepted",
+    "evidence": [
+      {
+        "id": "ev-1813ac393b8c5418",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:13",
+        "cited": true,
+        "repository_id": "registry-535a93b85d26852d7c15",
+        "commit": "595d4758c34fd5aafc915f384aeda9a095f9761a"
+      },
+      {
+        "id": "ev-23bd0198ccfceac9",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:77",
+        "cited": true,
+        "repository_id": "registry-535a93b85d26852d7c15",
+        "commit": "595d4758c34fd5aafc915f384aeda9a095f9761a"
+      },
+      {
+        "id": "ev-7cd9835cf95e867b",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java:52",
+        "cited": true,
+        "repository_id": "registry-535a93b85d26852d7c15",
+        "commit": "595d4758c34fd5aafc915f384aeda9a095f9761a"
+      },
+      {
+        "id": "ev-c75f14fa982c5f0c",
+        "kind": "source",
+        "source": "mcp:read_project_file",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java:1",
+        "cited": true,
+        "repository_id": "registry-535a93b85d26852d7c15",
+        "commit": "595d4758c34fd5aafc915f384aeda9a095f9761a"
+      },
+      {
+        "id": "ev-1e0c969031321858",
+        "kind": "source",
+        "source": "mcp:read_project_file",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:1",
+        "cited": true,
+        "repository_id": "registry-535a93b85d26852d7c15",
+        "commit": "595d4758c34fd5aafc915f384aeda9a095f9761a"
+      },
+      {
+        "id": "ev-d7fc8ab1cee81fa9",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:73",
+        "cited": true,
+        "repository_id": "registry-535a93b85d26852d7c15",
+        "commit": "595d4758c34fd5aafc915f384aeda9a095f9761a"
+      },
+      {
+        "id": "ev-e20a944ea00ecfb7",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:78",
+        "cited": true,
+        "repository_id": "registry-535a93b85d26852d7c15",
+        "commit": "595d4758c34fd5aafc915f384aeda9a095f9761a"
+      },
+      {
+        "id": "ev-3ad031d87369aec2",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java:64",
+        "cited": true,
+        "repository_id": "registry-535a93b85d26852d7c15",
+        "commit": "595d4758c34fd5aafc915f384aeda9a095f9761a"
+      },
+      {
+        "id": "ev-5393727b735bdaaf",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java:48",
+        "cited": false,
+        "repository_id": "registry-535a93b85d26852d7c15",
+        "commit": "595d4758c34fd5aafc915f384aeda9a095f9761a"
+      },
+      {
+        "id": "ev-2d1b516370d914ab",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:19",
+        "cited": false,
+        "repository_id": "registry-535a93b85d26852d7c15",
+        "commit": "595d4758c34fd5aafc915f384aeda9a095f9761a"
+      },
+      {
+        "id": "ev-b593226b37289d77",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java:81",
+        "cited": false,
+        "repository_id": "registry-535a93b85d26852d7c15",
+        "commit": "595d4758c34fd5aafc915f384aeda9a095f9761a"
+      }
+    ],
+    "scope_changed": false,
+    "facts": [],
+    "fact_evidence": [],
+    "hypotheses": [],
+    "gaps": [],
+    "next_checks": []
+  },
+  "source_root": "sources/java",
+  "conversation": {
+    "id": "conv-e309cb47c1",
+    "platform": "android",
+    "workspace_path": "/Users/tal/Desktop/HarmonyOS_Agent/experiments/agent_e2e/dataset/sources/java",
+    "repository_id": "registry-535a93b85d26852d7c15",
+    "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+    "messages_count": 2
+  }
+}

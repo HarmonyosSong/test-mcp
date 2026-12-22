@@ -326,3 +326,155 @@ async def test_real_mcp_kotlin_navigation_requires_separate_source_read(kotlin_b
         })).structured_content
         assert 'send("page7")' in source["content"]
         assert source["path"] == site["path"]
+
+
+async def test_kotlin_outline_includes_companion_object_functions(tmp_path, monkeypatch):
+    monkeypatch.setenv("HARMONY_AGENT_CODE_INDEX_MODE", "builtin")
+    (tmp_path / "Symbols.kt").write_text(
+        "package demo\n"
+        "class Symbols {\n"
+        " companion object {\n"
+        "  fun label(): String = \"$\"\n"
+        "  fun render(\n"
+        "   value: String\n"
+        "  ): String = value\n"
+        " }\n"
+        "}\n"
+    )
+    backend = CodeIndexBackend(ProjectInspector(tmp_path))
+    try:
+        rows = (await backend.file_outline("Symbols.kt"))["navigation"]["rows"]
+        assert {row[0] for row in rows} == {"label", "render"}
+    finally:
+        await backend.aclose()
+
+
+async def test_kotlin_outbound_trace_resolves_bare_companion_sibling_calls(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("HARMONY_AGENT_CODE_INDEX_MODE", "builtin")
+    (tmp_path / "Symbols.kt").write_text(
+        "package demo\n"
+        "class Symbols {\n"
+        " companion object {\n"
+        "  fun label() {}\n"
+        "  fun render() {\n"
+        "   val first = label()\n"
+        "   val second = label()\n"
+        "  }\n"
+        " }\n"
+        "}\n"
+    )
+    backend = CodeIndexBackend(ProjectInspector(tmp_path))
+    try:
+        rows = (await backend.file_outline("Symbols.kt"))["navigation"]["rows"]
+        assert "render" in {row[0] for row in rows}
+        render = next(row[3] for row in rows if row[0] == "render")
+        label = next(row[3] for row in rows if row[0] == "label")
+        outgoing = (await backend.trace(render, direction="outbound"))["navigation"]["callees"]
+        assert [(row["call_line"], row["qualified_name"]) for row in outgoing] == [
+            (6, label),
+            (7, label),
+        ]
+    finally:
+        await backend.aclose()
+
+
+async def test_kotlin_outbound_trace_resolves_typed_companion_instance_chain(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("HARMONY_AGENT_CODE_INDEX_MODE", "builtin")
+    (tmp_path / "Location.kt").write_text(
+        "package api\n"
+        "class Other\n"
+        "class Location {\n"
+        " companion object {\n"
+        "  val instance: Location by lazy { Location() }\n"
+        "  val other: Other by lazy { Other() }\n"
+        "  private val hidden: Location by lazy { Location() }\n"
+        " }\n"
+        " fun get() {}\n"
+        " fun refreshOwn() {\n"
+        "  Location.hidden.get()\n"
+        " }\n"
+        "}\n"
+    )
+    (tmp_path / "Page.kt").write_text(
+        "package app\n"
+        "import api.Location\n"
+        "fun refresh() {\n"
+        " Location.instance.get()\n"
+        " Location.other.get()\n"
+        " Location.hidden.get()\n"
+        "}\n"
+    )
+    backend = CodeIndexBackend(ProjectInspector(tmp_path))
+    try:
+        location_rows = (await backend.file_outline("Location.kt"))["navigation"]["rows"]
+        get = next(row[3] for row in location_rows if row[0] == "get")
+        page_rows = (await backend.file_outline("Page.kt"))["navigation"]["rows"]
+        refresh = next(row[3] for row in page_rows if row[0] == "refresh")
+        outgoing = (await backend.trace(refresh, direction="outbound"))["navigation"]["callees"]
+        assert [(row["call_line"], row["qualified_name"]) for row in outgoing] == [(4, get)]
+        own = next(row[3] for row in location_rows if row[0] == "refreshOwn")
+        own_outgoing = (await backend.trace(own, direction="outbound"))["navigation"]["callees"]
+        assert [(row["call_line"], row["qualified_name"]) for row in own_outgoing] == [(11, get)]
+    finally:
+        await backend.aclose()
+
+
+async def test_kotlin_script_cross_file_calls_and_shadowed_negative(tmp_path, monkeypatch):
+    monkeypatch.setenv("HARMONY_AGENT_CODE_INDEX_MODE", "builtin")
+    (tmp_path / "Api.kts").write_text("fun write() {}\n")
+    (tmp_path / "Page.kts").write_text(
+        "fun refresh() { write() }\n"
+        "fun shadowed(write: () -> Unit) { write() }\n"
+    )
+    backend = CodeIndexBackend(ProjectInspector(tmp_path))
+    try:
+        api_rows = (await backend.file_outline("Api.kts"))["navigation"]["rows"]
+        write = next(row[3] for row in api_rows if row[0] == "write")
+        page_rows = (await backend.file_outline("Page.kts"))["navigation"]["rows"]
+        refresh = next(row[3] for row in page_rows if row[0] == "refresh")
+        shadowed = next(row[3] for row in page_rows if row[0] == "shadowed")
+        outbound = (await backend.trace(refresh, direction="outbound"))["navigation"][
+            "callees"
+        ]
+        inbound = (await backend.trace(write, direction="inbound"))["navigation"][
+            "locations"
+        ]
+        assert [(row["call_line"], row["qualified_name"]) for row in outbound] == [(1, write)]
+        assert [(row["call_line"], row["qualified_name"]) for row in inbound] == [(1, refresh)]
+        assert not (await backend.trace(shadowed, direction="outbound"))["navigation"][
+            "callees"
+        ]
+    finally:
+        await backend.aclose()
+
+
+@pytest.mark.parametrize(
+    "source,call_line",
+    [
+        ("interface Worker {\n fun submit() { target() }\n fun target() {}\n}\n", 2),
+        ("enum class Worker {\n A;\n fun submit() { target() }\n fun target() {}\n}\n", 3),
+    ],
+)
+async def test_kotlin_interface_and_enum_sibling_calls(
+    tmp_path, monkeypatch, source, call_line
+):
+    monkeypatch.setenv("HARMONY_AGENT_CODE_INDEX_MODE", "builtin")
+    (tmp_path / "Worker.kt").write_text(source)
+    backend = CodeIndexBackend(ProjectInspector(tmp_path))
+    try:
+        rows = (await backend.file_outline("Worker.kt"))["navigation"]["rows"]
+        assert {row[0] for row in rows} == {"submit", "target"}
+        submit = next(row[3] for row in rows if row[0] == "submit")
+        target = next(row[3] for row in rows if row[0] == "target")
+        outbound = (await backend.trace(submit, direction="outbound"))["navigation"][
+            "callees"
+        ]
+        assert [(row["call_line"], row["qualified_name"]) for row in outbound] == [
+            (call_line, target)
+        ]
+    finally:
+        await backend.aclose()

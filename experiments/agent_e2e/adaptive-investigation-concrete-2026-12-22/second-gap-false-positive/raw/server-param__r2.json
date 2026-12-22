@@ -1,0 +1,1359 @@
+{
+  "schema_version": 1,
+  "experiment_id": "adaptive-investigation-concrete-2026-12-22",
+  "task_id": "server-param",
+  "category": "server_contract",
+  "repeat": 2,
+  "expected_scope": "server_contract",
+  "expected_a2a_required": true,
+  "question": "后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？",
+  "model": {
+    "provider": "openai",
+    "provider_name": "OpenAI",
+    "model_name": "deepseek-v4.1-flash",
+    "compatibility_mode": "standard"
+  },
+  "fingerprints": {
+    "experiment": "46e229b18cf3db29aa9d66fb4352b648319701a775a4394fa9bc347020b4a6e9",
+    "dataset": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+    "provenance": "6a80b11c41754d51273a887e118acad55909ba4f8f090a607b191b2893b662ad",
+    "requirements": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+    "runner": "1ab8f4d2721de9aa107f87736664cd4f161828c380e9cd049e77accdb31a13be",
+    "runtime_files": {
+      "src/app.ts": "3225e11fe210e465ae877e233ca700c1e182f3c6135b57f721ad8a07c509c342",
+      "src/config.ts": "ae0df8f2bac87036943f56f3cfda837fa1bb024af7b1c3304185428c0d04c6bf",
+      "src/capabilities/lazy-source.ts": "318918f56950bebae0ebc881e0765af9aabafe80c52a0a7c3a72c02b478cf9dc",
+      "src/capabilities/mcp.ts": "4a4a62274e8902745e6e4d08f731ad15618e75805ce800321ec417bde19664d0",
+      "src/capabilities/session.ts": "7ebe30a047b85cba57b11b963efcc05851ebb4696997c4bbc94716849342665a",
+      "src/diagnosis/agent.ts": "8b688d6dc8f5eaf9f3205c7695a0404a7da9f28137b9a72bf82d0d0f7b3a547b",
+      "src/diagnosis/final-answer-validator.ts": "3f7edd014b592879a63387dd5a79ff29ae1972427453b94e1936be9d01297691",
+      "src/diagnosis/investigation-scope.ts": "654cb06a699e4de633abf347f732c4e5ae44b81e3b0005d94d37806dc6f6963e",
+      "src/diagnosis/investigation-plan.ts": "4893912db377863acf6a6517cbcb54969eaec1da885776cc0270d7c01b5fb1ee",
+      "src/diagnosis/observations.ts": "c87e7350d620bbd6a966fe7307fa58fa3ef1ea44ef83602cdd9853385e317c39",
+      "src/diagnosis/run-round.ts": "188936a94a6b330191bc2af8c4f4df3434ed1b87fc0e37830caa7929538d1283",
+      "src/diagnosis/source-binding.ts": "3ba6baab99f2ed25bcc94653f2d1f65cd151cb32f3a8f0bb8c9b43723e7d0111",
+      "src/model/configuration.ts": "a2570ec608200d4af2a7e0b647c13b7e698580955dd6ae31860130fb45fad0a6",
+      "src/evaluation/live.ts": "873ead28f0022219fa36c6be8870776bece282196337dcce5c4bc083e56af9d8"
+    }
+  },
+  "config": {
+    "budget_seconds": 180,
+    "max_remote_calls": 1,
+    "a2a_wait_seconds": 60,
+    "compass_configured": true,
+    "code_index_mode": "builtin",
+    "code_navigation_enabled": true,
+    "code_catalog_enabled": false
+  },
+  "source_bindings": {
+    "workspace_layout": {
+      "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java",
+      "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java",
+      "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java",
+      "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java",
+      "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java"
+    },
+    "source_repositories": [
+      {
+        "repository_id": "registry-535a93b85d26852d7c15",
+        "repository_name": "peiyou_xueersiapp_XesApp/XesApp_Business_Modules",
+        "requested_ref": "apphome-V7.105.0.5-2771",
+        "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+        "role": "shell",
+        "mount_path": ""
+      }
+    ]
+  },
+  "conversation_id": "conv-83fe72727c",
+  "run_id": "concrete-obs-server-param-r2",
+  "started_at": "2026-12-22T01:48:10.595Z",
+  "elapsed_ms": 91711,
+  "terminal": "completed",
+  "verdict": null,
+  "text": "判定：证据不足\n现有回答未通过证据校验，暂时无法给出可靠结论。请核对发生时间、客户端版本和相关日志后继续调查。",
+  "error": null,
+  "compass_followup_pending": false,
+  "tokens": {
+    "input_tokens": 128898,
+    "output_tokens": 3617,
+    "context_tokens": 10064,
+    "context_cache_read_tokens": 9344
+  },
+  "tool_usage": {
+    "attempted": 15,
+    "failed": 1,
+    "accepted": 14,
+    "budget_attempted": 15,
+    "budget_failures": 1,
+    "blocked": 0,
+    "reused": 0,
+    "coalesced_reads": 0,
+    "peak_reads": 2,
+    "nudges": 0,
+    "soft_closed": 0,
+    "observations": 0,
+    "progress_updates": 0,
+    "excluded_claims": 0,
+    "validation_retries": 2,
+    "source_read_validation_triggers": 0,
+    "source_read_validation_retries": 0,
+    "source_read_validation_recovered": 0,
+    "source_read_validation_fallbacks": 0,
+    "server_consult_required": 1,
+    "server_consult_called": 1,
+    "server_consult_recovered": 0,
+    "server_consult_fallbacks": 1,
+    "server_claim_downgraded": 0,
+    "server_claim_without_remote_evidence": 3,
+    "resolved_source_citations": 0,
+    "model_requests": 12,
+    "summary_requests": 0,
+    "eviction_passes": 0,
+    "evicted_results": 0,
+    "evicted_chars": 0,
+    "ephemeral_cleared": 0,
+    "summaries": 0,
+    "cache_read_tokens": 121984,
+    "elapsed_ms": 88532
+  },
+  "fixture_rejections": [
+    "当前只有客户端或知识/线索证据，服务端契约尚未核实。请调用服务端协查并引用完成态服务端结论，或删除确定的服务端契约表述、改为说明客户端实际行为并标注服务端缺口。",
+    "当前只有客户端或知识/线索证据，服务端契约尚未核实。请调用服务端协查并引用完成态服务端结论，或删除确定的服务端契约表述、改为说明客户端实际行为并标注服务端缺口。"
+  ],
+  "steps": [
+    {
+      "id": "call_00_9z0543nwjfmqih58q36v07bm",
+      "tool": "load_skill",
+      "status": "completed",
+      "summary": "调用 load_skill",
+      "arguments_summary": "{\"name\":\"escalate-compass\"}",
+      "result_summary": "# Escalate Compass\n\nCompass 是服务端研发 Agent（覆盖服务端/前端/H5 代码知识与服务端日志）。\n它不是本地证据的替代品，也不是必经步骤；**先本地、后协查**，不要一开始就外包。\n\n## 两种委派模式怎么选\n\n| 模式 | 适用 | 行为 |\n|---|---|---|\n| `request_compass_followup`（**故障协查默认**） | 本地已有初步归因（哪怕只是\"偏服务端\"），还需服务端结论补强 | 发起后立即返回，你随即收尾本轮；结果由系统后台等待并推送 |\n| `consult_compass`（同步等待，**仅 web 渠道**） | 协查结论就是答案本身、本地给不出任何初步结论（如纯服务端规则/实现查询） | 阻塞等待远端完成（可能数分钟），结论登记为正式观测 |\n\n故障排查**默认用 followup**：支持老师等待期间先拿到初步归因，比干等完整协查更有价值。\n知音楼（yach_im）渠道只有 `request_compass_followup`——本地毫无头绪也用它，初步判定如实写缺口即可。\n一轮内不要对同一问题既…",
+      "duration_ms": 60,
+      "created_at": "2026-12-22T01:48:15.052Z"
+    },
+    {
+      "id": "call_01_a7v16y2693zyiu8uavhfyo50",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"sign/get_code\",\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"sign/get_code\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+      "duration_ms": 57,
+      "created_at": "2026-12-22T01:48:15.056Z"
+    },
+    {
+      "id": "call_00_2sxwlh48xo0l07iczigl5q29",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"get_code\",\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"get_code\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+      "duration_ms": 33,
+      "created_at": "2026-12-22T01:48:16.684Z"
+    },
+    {
+      "id": "call_01_mwcno7drcizg0i1oqszn9n9k",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"sign/\",\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"sign/\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+      "duration_ms": 31,
+      "created_at": "2026-12-22T01:48:16.687Z"
+    },
+    {
+      "id": "call_00_19b24e84lgkn31rrs7soe6sc",
+      "tool": "list_project_files",
+      "status": "completed",
+      "summary": "调用 list_project_files",
+      "arguments_summary": "{\"pattern\":\"**/*\",\"limit\":50,\"target\":\"incident\"}",
+      "result_summary": "{\"result\":[\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java\",\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java\",\"common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java\",\"ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java\",\"ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java\"]}",
+      "duration_ms": 80,
+      "created_at": "2026-12-22T01:48:17.898Z"
+    },
+    {
+      "id": "call_01_fyxiby94g0slyd1o17kgvy5u",
+      "tool": "lookup_issue",
+      "status": "completed",
+      "summary": "调用 lookup_issue",
+      "arguments_summary": "{\"query\":\"考勤码 sign/get_code 接口参数\",\"end\":\"android\",\"version\":\"apphome-V7.105.0.5-2771\",\"domains\":null}",
+      "result_summary": "{\"preview_strategy\":\"legacy\",\"scope_used\":\"all\",\"hits\":[{\"name\":\"attendance-qr-sources\",\"kind\":\"mapping\",\"summary\":\"从我的页签到入口追到考勤二维码请求\",\"score\":3,\"authority\":\"auto\",\"applies_to\":[\"harmony\",\"ios\",\"android\"],\"domains\":[\"learning\",\"account\"],\"domain_match\":null,\"end_match\":true,\"version_match\":true,\"matched_on\":\"sign/get_code\",\"references\":[],\"retrieval_version\":\"lexical-v1\",\"score_kind\":\"legacy-0-to-3\",\"match_reasons\":[]}],\"documents\":[{\"name\":\"attendance-qr-sources\",\"kind\":\"mapping\",\"summary\":\"从我…",
+      "duration_ms": 75,
+      "created_at": "2026-12-22T01:48:17.905Z"
+    },
+    {
+      "id": "call_00_9pkjk5j6c9fipznw2zjhwbd0",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"getQrNewCode\",\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"getQrNewCode\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null,\"locator_hint\":\"知识条目提供的候选位置为 `getQrNewCode` 可能位于 view/fragment/UserCenterFragment.java;`getQrNewCode` 可能位于 view/activity/QRNewActivity.kt;`getQrNewCode` 可能位于 net/CenterApis.java。建议直接 read_project_file 该位置 ±60 行核实，不匹配时继续搜索。\"}}",
+      "duration_ms": 17,
+      "created_at": "2026-12-22T01:48:19.469Z"
+    },
+    {
+      "id": "call_01_kqq9u7vf7loiq5l199lyk46p",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"QrNewCode\",\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"QrNewCode\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+      "duration_ms": 16,
+      "created_at": "2026-12-22T01:48:19.470Z"
+    },
+    {
+      "id": "call_00_k3lq8mdqjve9ewdt8vh7m020",
+      "tool": "consult_compass",
+      "status": "completed",
+      "summary": "调用 consult_compass",
+      "arguments_summary": "{\"question\":\"请查服务端接口 `/sign/get_code`（考勤码/签到二维码取码接口）的请求契约，需要明确回答：\\n1) 该接口接收哪些请求参数，逐个列出参数名（以服务端实际接收的字段名为准，大小写与拼写照抄）；\\n2) 每个参数是否必填、类型（int/string/long 等）、取值范围或枚举；\\n3) 服务端对每个参数做了哪些校验（非空校验、格式校验、范围校验、登录态/token 校验、学员与调用者归属关系校验等），校验不通过时返回什么错误码/错误信息；\\n4) 是否存在默认值或可省略后走兜底的参数（例如不传 uid/stuId 时是否取当前登录用户）。\\n\\n本地已知事实：当前 Android 源码快照为 XesApp_Business_Modules 分支 apphome-V7.105.0.5-2771（commit 595d4758c34fd5aafc915f384aeda9a095f9761a），但快照中只有 5 个辅助文件，不包含签到/考勤页面的网络层代码（知识库线索指向 `ucenter/src/main/java/com/tal/xes/busi…",
+      "result_summary": "{\"status\":\"failed\",\"limitation\":\"外部协查失败或超时，远端状态待确认：Compass slot timed out after 60000ms。请基于本地证据收尾并说明该缺口。\",\"consultation_id\":\"consult-270effcba0e4\"}",
+      "duration_ms": 60274,
+      "created_at": "2026-12-22T01:48:22.708Z"
+    },
+    {
+      "id": "call_00_jkb01epdu8fxzm95qyet15nd",
+      "tool": "list_knowledge_domains",
+      "status": "completed",
+      "summary": "调用 list_knowledge_domains",
+      "arguments_summary": "{}",
+      "result_summary": "{\"result\":[\"account\",\"cloudlearn\",\"contract\",\"invoice\",\"learning\",\"order\",\"payment\",\"shared\"]}",
+      "duration_ms": 67,
+      "created_at": "2026-12-22T01:49:24.425Z"
+    },
+    {
+      "id": "call_01_ycphz7afc0hu6az7e04dn3t9",
+      "tool": "search_knowledge",
+      "status": "completed",
+      "summary": "调用 search_knowledge",
+      "arguments_summary": "{\"query\":\"考勤码 二维码 sign/get_code\",\"scope\":\"all\",\"end\":\"android\",\"version\":\"apphome-V7.105.0.5-2771\",\"limit\":5,\"domains\":null}",
+      "result_summary": "{\"result\":[{\"name\":\"attendance-qr-sources\",\"kind\":\"mapping\",\"summary\":\"从我的页签到入口追到考勤二维码请求\",\"score\":3,\"authority\":\"auto\",\"applies_to\":[\"harmony\",\"ios\",\"android\"],\"domains\":[\"learning\",\"account\"],\"domain_match\":null,\"end_match\":true,\"version_match\":true,\"matched_on\":\"sign/get_code\",\"references\":[],\"retrieval_version\":\"lexical-v1\",\"score_kind\":\"legacy-0-to-3\",\"match_reasons\":[]}]}",
+      "duration_ms": 66,
+      "created_at": "2026-12-22T01:49:24.428Z"
+    },
+    {
+      "id": "call_00_mt4msrn461fm0q2dxvely28r",
+      "tool": "get_knowledge_entry",
+      "status": "failed",
+      "summary": "调用 get_knowledge_entry",
+      "arguments_summary": "{\"name\":\"contract\",\"offset\":0,\"limit\":2000}",
+      "result_summary": "{\"name\":\"Error\",\"cause\":{\"message\":\"Error calling tool 'get_knowledge_entry': unknown knowledge entry: contract. Use an ID returned by lookup_issue or a targeted search_knowledge.\",\"domain\":\"MCP\",\"category\":\"THIRD_PARTY\",\"code\":\"MCP_CLIENT_TOOL_EXECUTION_FAILED\",\"details\":{\"toolName\":\"get_knowledge_entry\",\"serverName\":\"knowledge\"}},\"id\":\"TOOL_EXECUTION_FAILED\",\"domain\":\"TOOL\",\"category\":\"USER\",\"details\":{\"errorMessage\":\"{\\\"message\\\":\\\"Error calling tool 'get_knowledge_entry': unknown knowledge …",
+      "duration_ms": 92,
+      "created_at": "2026-12-22T01:49:25.368Z"
+    },
+    {
+      "id": "call_00_b5bnu4ibxrfzycd7pxc1wg03",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"getQrNewCode\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"getQrNewCode\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null,\"locator_hint\":\"知识条目提供的候选位置为 `getQrNewCode` 可能位于 view/fragment/UserCenterFragment.java;`getQrNewCode` 可能位于 view/activity/QRNewActivity.kt;`getQrNewCode` 可能位于 net/CenterApis.java。建议直接 read_project_file 该位置 ±60 行核实，不匹配时继续搜索。\"}}",
+      "duration_ms": 42,
+      "created_at": "2026-12-22T01:49:31.176Z"
+    },
+    {
+      "id": "call_01_stfwm0mcshgom6pf1cq25gmd",
+      "tool": "lookup_issue",
+      "status": "completed",
+      "summary": "调用 lookup_issue",
+      "arguments_summary": "{\"query\":\"考勤码 签到二维码 /sign/get_code 请求参数\",\"end\":\"android\",\"version\":\"apphome-V7.105.0.5-2771\",\"domains\":null}",
+      "result_summary": "{\"preview_strategy\":\"legacy\",\"scope_used\":\"symptom\",\"hits\":[{\"name\":\"attendance-qr\",\"kind\":\"symptom\",\"summary\":\"签到二维码打不开\",\"score\":3,\"authority\":\"auto\",\"applies_to\":[\"harmony\",\"ios\",\"android\"],\"domains\":[\"learning\",\"account\"],\"domain_match\":null,\"end_match\":true,\"version_match\":true,\"matched_on\":\"签到二维码\",\"references\":[\"attendance-qr-sources\"],\"retrieval_version\":\"lexical-v1\",\"score_kind\":\"legacy-0-to-3\",\"match_reasons\":[]}],\"documents\":[{\"name\":\"attendance-qr\",\"kind\":\"symptom\",\"summary\":\"签到二维码打不开…",
+      "duration_ms": 39,
+      "created_at": "2026-12-22T01:49:31.181Z"
+    },
+    {
+      "id": "call_00_sdwg3h6elh3ijunghkn5snhf",
+      "tool": "consult_compass",
+      "status": "completed",
+      "summary": "调用 consult_compass",
+      "arguments_summary": "{\"question\":\"查询服务端接口 /sign/get_code（学员考勤/签到二维码取码接口）的请求契约：1) 完整请求参数清单（含参数名原文、类型、是否必填、缺省值）；2) 各字段的服务端校验规则（必填/格式/取值范围/枚举含义）与失败时的错误码与提示；3) 登录态与鉴权要求（是否需要登录 token、是否校验学员归属/家长与学员关系）；4) 返回体关键字段（如二维码内容/有效期/过期时间）。已知信息：Android XesApp_Business_Modules 分支 apphome-V7.105.0.5-2771 的知识线索显示三端均通过 /sign/get_code 取考勤码（Android 侧封装为 CenterApis.getQrNewCode，位于 ucenter 模块），但当前客户端代码快照仅 5 个辅助文件、不含 ucenter 网络层，未能核实客户端实际传参。本次仅查服务端契约，不排查故障，无具体请求日志与学员信息。\"}",
+      "result_summary": "{\"status\":\"budget_exhausted\",\"limitation\":\"本轮外部协查已达到 1 次上限。请基于已有远端结论与本地证据收尾，或在下一轮再发起协查。\"}",
+      "duration_ms": 7,
+      "created_at": "2026-12-22T01:49:33.773Z"
+    }
+  ],
+  "tool_traces": [
+    {
+      "phase": "request",
+      "call_id": "call_00_9z0543nwjfmqih58q36v07bm",
+      "tool": "load_skill",
+      "arguments": {
+        "name": "escalate-compass"
+      },
+      "created_at": "2026-12-22T01:48:15.052Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_01_a7v16y2693zyiu8uavhfyo50",
+      "tool": "search_project_text",
+      "arguments": {
+        "query": "sign/get_code",
+        "limit": 20,
+        "cursor": null,
+        "target": "incident"
+      },
+      "created_at": "2026-12-22T01:48:15.056Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_9z0543nwjfmqih58q36v07bm",
+      "tool": "load_skill",
+      "status": "completed",
+      "result": "# Escalate Compass\n\nCompass 是服务端研发 Agent（覆盖服务端/前端/H5 代码知识与服务端日志）。\n它不是本地证据的替代品，也不是必经步骤；**先本地、后协查**，不要一开始就外包。\n\n## 两种委派模式怎么选\n\n| 模式 | 适用 | 行为 |\n|---|---|---|\n| `request_compass_followup`（**故障协查默认**） | 本地已有初步归因（哪怕只是\"偏服务端\"），还需服务端结论补强 | 发起后立即返回，你随即收尾本轮；结果由系统后台等待并推送 |\n| `consult_compass`（同步等待，**仅 web 渠道**） | 协查结论就是答案本身、本地给不出任何初步结论（如纯服务端规则/实现查询） | 阻塞等待远端完成（可能数分钟），结论登记为正式观测 |\n\n故障排查**默认用 followup**：支持老师等待期间先拿到初步归因，比干等完整协查更有价值。\n知音楼（yach_im）渠道只有 `request_compass_followup`——本地毫无头绪也用它，初步判定如实写缺口即可。\n一轮内不要对同一问题既 followup 又同步 consult。\n\n## 何时委派\n\n- 本地观测（日志/源码）或命中的知识线索明确指向服务端行为，本地无法取证。\n- 用户问的是前端/H5/服务端的实现逻辑，而本地客户端源码与知识库都覆盖不到。\n- 本地已经做了力所能及的取证——先本地、后协查。\n- **本地证据已闭环（源码/日志足以直接支撑结论）时不要委派**：协查是用来补强缺口的服务端证据的，不是用来给本地已确认的结论\"背书\"的；多一次协查只会延迟答复、浪费预算。\n- 知音楼（yach_im）渠道没有 `consult_compass` 工具：无论是否\"本地给不出初步结论\"，一律走 `request_compass_followup`，先用本地已确认事实收尾初步判定（哪怕只能写\"初步指向服务端，本地无法进一步取证\"），协查结论由系统推送综合终稿。\n\n## 怎么写 question\n\n一次调用尽量问清，协查次数有限：\n\n1. 写清要查什么（接口、页面、任务、服务行为）。\n2. 带上已确认的上下文：学员标识（uid/学员编号）、事故时间窗、端与版本。\n3. 写清本地已确认的事实，避免远端重复排查或推翻已知观测。\n\n## followup 模式怎么收尾\n\n- 最终答复照常给判定锚点（通常是「判定：可能定位」），正文明确标注**初步判定**，\n  【补充信息】写明「服务端协查进行中，结果稍后本会话内同步」。\n- 不要假装已有协查结果；初步判定只能由本地观测支撑。\n\n## 如何对待同步协查结果\n\n- 协查完成态结论是**正式观测**：工具返回的 evidence_refs 里有它的 ev-ID，\n  与本地源码/日志观测同级引用——直接写进结论与依据，不单独设\"外部协查\"小节，\n  不标注\"未验证\"\"仅来自远端\"等降级话术。\n- 远端结论与本地观测冲突时，如实并列双方证据（各引 ev-ID），不擅自以某一方为准；\n  冲突本身就是重要发现。\n- 工具返回预算耗尽、超时或失败时，把协查缺口写进「仍需补充」，用已有证据收尾，\n  不要虚构协查结果。",
+      "duration_ms": 60,
+      "created_at": "2026-12-22T01:48:15.112Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_01_a7v16y2693zyiu8uavhfyo50",
+      "tool": "search_project_text",
+      "status": "completed",
+      "result": {
+        "evidence_refs": [],
+        "result": {
+          "query": "sign/get_code",
+          "file_glob": "**/*",
+          "matches": [],
+          "truncated": false,
+          "scanned_files": 5,
+          "unreadable_files": 0,
+          "scan_limit_reached": false,
+          "next_cursor": null
+        }
+      },
+      "duration_ms": 57,
+      "created_at": "2026-12-22T01:48:15.113Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_2sxwlh48xo0l07iczigl5q29",
+      "tool": "search_project_text",
+      "arguments": {
+        "query": "get_code",
+        "limit": 20,
+        "cursor": null,
+        "target": "incident"
+      },
+      "created_at": "2026-12-22T01:48:16.684Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_01_mwcno7drcizg0i1oqszn9n9k",
+      "tool": "search_project_text",
+      "arguments": {
+        "query": "sign/",
+        "limit": 20,
+        "cursor": null,
+        "target": "incident"
+      },
+      "created_at": "2026-12-22T01:48:16.687Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_2sxwlh48xo0l07iczigl5q29",
+      "tool": "search_project_text",
+      "status": "completed",
+      "result": {
+        "evidence_refs": [],
+        "result": {
+          "query": "get_code",
+          "file_glob": "**/*",
+          "matches": [],
+          "truncated": false,
+          "scanned_files": 5,
+          "unreadable_files": 0,
+          "scan_limit_reached": false,
+          "next_cursor": null
+        }
+      },
+      "duration_ms": 33,
+      "created_at": "2026-12-22T01:48:16.717Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_01_mwcno7drcizg0i1oqszn9n9k",
+      "tool": "search_project_text",
+      "status": "completed",
+      "result": {
+        "evidence_refs": [],
+        "result": {
+          "query": "sign/",
+          "file_glob": "**/*",
+          "matches": [],
+          "truncated": false,
+          "scanned_files": 5,
+          "unreadable_files": 0,
+          "scan_limit_reached": false,
+          "next_cursor": null
+        }
+      },
+      "duration_ms": 31,
+      "created_at": "2026-12-22T01:48:16.718Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_19b24e84lgkn31rrs7soe6sc",
+      "tool": "list_project_files",
+      "arguments": {
+        "pattern": "**/*",
+        "limit": 50,
+        "target": "incident"
+      },
+      "created_at": "2026-12-22T01:48:17.898Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_01_fyxiby94g0slyd1o17kgvy5u",
+      "tool": "lookup_issue",
+      "arguments": {
+        "query": "考勤码 sign/get_code 接口参数",
+        "end": "android",
+        "version": "apphome-V7.105.0.5-2771",
+        "domains": null
+      },
+      "created_at": "2026-12-22T01:48:17.905Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_19b24e84lgkn31rrs7soe6sc",
+      "tool": "list_project_files",
+      "status": "completed",
+      "result": {
+        "result": [
+          "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java",
+          "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java",
+          "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java",
+          "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java",
+          "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java"
+        ]
+      },
+      "duration_ms": 80,
+      "created_at": "2026-12-22T01:48:17.978Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_01_fyxiby94g0slyd1o17kgvy5u",
+      "tool": "lookup_issue",
+      "status": "completed",
+      "result": {
+        "preview_strategy": "legacy",
+        "scope_used": "all",
+        "hits": [
+          {
+            "name": "attendance-qr-sources",
+            "kind": "mapping",
+            "summary": "从我的页签到入口追到考勤二维码请求",
+            "score": 3,
+            "authority": "auto",
+            "applies_to": [
+              "harmony",
+              "ios",
+              "android"
+            ],
+            "domains": [
+              "learning",
+              "account"
+            ],
+            "domain_match": null,
+            "end_match": true,
+            "version_match": true,
+            "matched_on": "sign/get_code",
+            "references": [],
+            "retrieval_version": "lexical-v1",
+            "score_kind": "legacy-0-to-3",
+            "match_reasons": []
+          }
+        ],
+        "documents": [
+          {
+            "name": "attendance-qr-sources",
+            "kind": "mapping",
+            "summary": "从我的页签到入口追到考勤二维码请求",
+            "applies_to": [
+              "harmony",
+              "ios",
+              "android"
+            ],
+            "domains": [
+              "learning",
+              "account"
+            ],
+            "authority": "auto",
+            "applicable_versions": null,
+            "updated_at": "2026-12-15",
+            "verified_at": null,
+            "references": [],
+            "body": "# 从我的页签到入口追到考勤二维码请求\n\n- Android XesApp_Business_Modules（eda0812ee）在 `ucenter/src/main/java/com/tal/xes/business/ucenter/` 追 `view/fragment/UserCenterFragment.java` 的 `go2Zcode`、`view/activity/QRNewActivity.kt` 的 `getNewQrCode` 调用与 `net/CenterApis.java` 的 `getQrNewCode`。\n- 鸿蒙 xesapp 7.106.0（79b55e645）在 `XesMine/src/main/ets/components/` 查 `mainpage/MineTabViewModel.ets` 的 `handleMineItemClick`、`student/SignQRCode.ets` 和 `network/MineNetApi.ets` 的 `getStuSignQRCode`。\n- iOS XesAppMain（fb589b1ed）查 `XesAppMain/Class/Mine/ViewModel/QRCode/XesAppQRCodeViewModel.m` 的 `qRCodeImageApi`。\n\n三端均可用 `/sign/get_code` 查考勤码请求。需分别核对目标产品的菜单、页面到达和接口结果。\n\n以上为本地源码快照中的检索线索。组件提交与故障版本的对应关系及实际执行分支均需本轮核实。",
+            "truncated": false,
+            "leads_only": true,
+            "selection_reason": "legacy_unclassified"
+          }
+        ],
+        "omitted_references": [],
+        "retrieval_version": "lexical-v1",
+        "retrieval_status": "legacy_unclassified",
+        "reason_codes": [],
+        "snapshot_id": "62a63f369ce193343fb029711eb3f76a84ecd37760505952c8fc36384e101731"
+      },
+      "duration_ms": 75,
+      "created_at": "2026-12-22T01:48:17.980Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_9pkjk5j6c9fipznw2zjhwbd0",
+      "tool": "search_project_text",
+      "arguments": {
+        "query": "getQrNewCode",
+        "limit": 20,
+        "cursor": null,
+        "target": "incident"
+      },
+      "created_at": "2026-12-22T01:48:19.469Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_01_kqq9u7vf7loiq5l199lyk46p",
+      "tool": "search_project_text",
+      "arguments": {
+        "query": "QrNewCode",
+        "limit": 20,
+        "cursor": null,
+        "target": "incident"
+      },
+      "created_at": "2026-12-22T01:48:19.470Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_9pkjk5j6c9fipznw2zjhwbd0",
+      "tool": "search_project_text",
+      "status": "completed",
+      "result": {
+        "evidence_refs": [],
+        "result": {
+          "query": "getQrNewCode",
+          "file_glob": "**/*",
+          "matches": [],
+          "truncated": false,
+          "scanned_files": 5,
+          "unreadable_files": 0,
+          "scan_limit_reached": false,
+          "next_cursor": null,
+          "locator_hint": "知识条目提供的候选位置为 `getQrNewCode` 可能位于 view/fragment/UserCenterFragment.java;`getQrNewCode` 可能位于 view/activity/QRNewActivity.kt;`getQrNewCode` 可能位于 net/CenterApis.java。建议直接 read_project_file 该位置 ±60 行核实，不匹配时继续搜索。"
+        }
+      },
+      "duration_ms": 17,
+      "created_at": "2026-12-22T01:48:19.486Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_01_kqq9u7vf7loiq5l199lyk46p",
+      "tool": "search_project_text",
+      "status": "completed",
+      "result": {
+        "evidence_refs": [],
+        "result": {
+          "query": "QrNewCode",
+          "file_glob": "**/*",
+          "matches": [],
+          "truncated": false,
+          "scanned_files": 5,
+          "unreadable_files": 0,
+          "scan_limit_reached": false,
+          "next_cursor": null
+        }
+      },
+      "duration_ms": 16,
+      "created_at": "2026-12-22T01:48:19.486Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_k3lq8mdqjve9ewdt8vh7m020",
+      "tool": "consult_compass",
+      "arguments": {
+        "question": "请查服务端接口 `/sign/get_code`（考勤码/签到二维码取码接口）的请求契约，需要明确回答：\n1) 该接口接收哪些请求参数，逐个列出参数名（以服务端实际接收的字段名为准，大小写与拼写照抄）；\n2) 每个参数是否必填、类型（int/string/long 等）、取值范围或枚举；\n3) 服务端对每个参数做了哪些校验（非空校验、格式校验、范围校验、登录态/token 校验、学员与调用者归属关系校验等），校验不通过时返回什么错误码/错误信息；\n4) 是否存在默认值或可省略后走兜底的参数（例如不传 uid/stuId 时是否取当前登录用户）。\n\n本地已知事实：当前 Android 源码快照为 XesApp_Business_Modules 分支 apphome-V7.105.0.5-2771（commit 595d4758c34fd5aafc915f384aeda9a095f9761a），但快照中只有 5 个辅助文件，不包含签到/考勤页面的网络层代码（知识库线索指向 `ucenter/src/main/java/com/tal/xes/business/ucenter/net/CenterApis.java` 的 `getQrNewCode`、`view/activity/QRNewActivity.kt` 的 `getNewQrCode`、`view/fragment/UserCenterFragment.java` 的 `go2Zcode`），因此客户端侧传参在本地无法核实。本次为纯服务端接口契约/规则查询，无具体故障案例、无学员 uid、无请求时间窗。"
+      },
+      "created_at": "2026-12-22T01:48:22.708Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_k3lq8mdqjve9ewdt8vh7m020",
+      "tool": "consult_compass",
+      "status": "completed",
+      "result": {
+        "status": "failed",
+        "limitation": "外部协查失败或超时，远端状态待确认：Compass slot timed out after 60000ms。请基于本地证据收尾并说明该缺口。",
+        "consultation_id": "consult-270effcba0e4"
+      },
+      "duration_ms": 60274,
+      "created_at": "2026-12-22T01:49:22.982Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_jkb01epdu8fxzm95qyet15nd",
+      "tool": "list_knowledge_domains",
+      "arguments": {},
+      "created_at": "2026-12-22T01:49:24.425Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_01_ycphz7afc0hu6az7e04dn3t9",
+      "tool": "search_knowledge",
+      "arguments": {
+        "query": "考勤码 二维码 sign/get_code",
+        "scope": "all",
+        "end": "android",
+        "version": "apphome-V7.105.0.5-2771",
+        "limit": 5,
+        "domains": null
+      },
+      "created_at": "2026-12-22T01:49:24.428Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_jkb01epdu8fxzm95qyet15nd",
+      "tool": "list_knowledge_domains",
+      "status": "completed",
+      "result": {
+        "result": [
+          "account",
+          "cloudlearn",
+          "contract",
+          "invoice",
+          "learning",
+          "order",
+          "payment",
+          "shared"
+        ]
+      },
+      "duration_ms": 67,
+      "created_at": "2026-12-22T01:49:24.492Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_01_ycphz7afc0hu6az7e04dn3t9",
+      "tool": "search_knowledge",
+      "status": "completed",
+      "result": {
+        "result": [
+          {
+            "name": "attendance-qr-sources",
+            "kind": "mapping",
+            "summary": "从我的页签到入口追到考勤二维码请求",
+            "score": 3,
+            "authority": "auto",
+            "applies_to": [
+              "harmony",
+              "ios",
+              "android"
+            ],
+            "domains": [
+              "learning",
+              "account"
+            ],
+            "domain_match": null,
+            "end_match": true,
+            "version_match": true,
+            "matched_on": "sign/get_code",
+            "references": [],
+            "retrieval_version": "lexical-v1",
+            "score_kind": "legacy-0-to-3",
+            "match_reasons": []
+          }
+        ]
+      },
+      "duration_ms": 66,
+      "created_at": "2026-12-22T01:49:24.494Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_mt4msrn461fm0q2dxvely28r",
+      "tool": "get_knowledge_entry",
+      "arguments": {
+        "name": "contract",
+        "offset": 0,
+        "limit": 2000
+      },
+      "created_at": "2026-12-22T01:49:25.368Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_mt4msrn461fm0q2dxvely28r",
+      "tool": "get_knowledge_entry",
+      "status": "failed",
+      "result": null,
+      "error": {
+        "name": "Error",
+        "cause": {
+          "message": "Error calling tool 'get_knowledge_entry': unknown knowledge entry: contract. Use an ID returned by lookup_issue or a targeted search_knowledge.",
+          "id": "MCP_CLIENT_TOOL_EXECUTION_FAILED",
+          "domain": "MCP",
+          "category": "THIRD_PARTY",
+          "details": {
+            "toolName": "get_knowledge_entry",
+            "serverName": "knowledge"
+          }
+        },
+        "id": "TOOL_EXECUTION_FAILED",
+        "domain": "TOOL",
+        "category": "USER",
+        "details": {
+          "errorMessage": "{\"message\":\"Error calling tool 'get_knowledge_entry': unknown knowledge entry: contract. Use an ID returned by lookup_issue or a targeted search_knowledge.\",\"domain\":\"MCP\",\"category\":\"THIRD_PARTY\",\"code\":\"MCP_CLIENT_TOOL_EXECUTION_FAILED\",\"details\":{\"toolName\":\"get_knowledge_entry\",\"serverName\":\"knowledge\"}}",
+          "model": "deepseek-v4.1-flash"
+        }
+      },
+      "duration_ms": 92,
+      "created_at": "2026-12-22T01:49:25.460Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_b5bnu4ibxrfzycd7pxc1wg03",
+      "tool": "search_project_text",
+      "arguments": {
+        "query": "getQrNewCode",
+        "file_glob": null,
+        "limit": 20,
+        "cursor": null,
+        "target": "incident"
+      },
+      "created_at": "2026-12-22T01:49:31.176Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_01_stfwm0mcshgom6pf1cq25gmd",
+      "tool": "lookup_issue",
+      "arguments": {
+        "query": "考勤码 签到二维码 /sign/get_code 请求参数",
+        "end": "android",
+        "version": "apphome-V7.105.0.5-2771",
+        "domains": null
+      },
+      "created_at": "2026-12-22T01:49:31.181Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_b5bnu4ibxrfzycd7pxc1wg03",
+      "tool": "search_project_text",
+      "status": "completed",
+      "result": {
+        "evidence_refs": [],
+        "result": {
+          "query": "getQrNewCode",
+          "file_glob": "**/*",
+          "matches": [],
+          "truncated": false,
+          "scanned_files": 5,
+          "unreadable_files": 0,
+          "scan_limit_reached": false,
+          "next_cursor": null,
+          "locator_hint": "知识条目提供的候选位置为 `getQrNewCode` 可能位于 view/fragment/UserCenterFragment.java;`getQrNewCode` 可能位于 view/activity/QRNewActivity.kt;`getQrNewCode` 可能位于 net/CenterApis.java。建议直接 read_project_file 该位置 ±60 行核实，不匹配时继续搜索。"
+        }
+      },
+      "duration_ms": 42,
+      "created_at": "2026-12-22T01:49:31.218Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_01_stfwm0mcshgom6pf1cq25gmd",
+      "tool": "lookup_issue",
+      "status": "completed",
+      "result": {
+        "preview_strategy": "legacy",
+        "scope_used": "symptom",
+        "hits": [
+          {
+            "name": "attendance-qr",
+            "kind": "symptom",
+            "summary": "签到二维码打不开",
+            "score": 3,
+            "authority": "auto",
+            "applies_to": [
+              "harmony",
+              "ios",
+              "android"
+            ],
+            "domains": [
+              "learning",
+              "account"
+            ],
+            "domain_match": null,
+            "end_match": true,
+            "version_match": true,
+            "matched_on": "签到二维码",
+            "references": [
+              "attendance-qr-sources"
+            ],
+            "retrieval_version": "lexical-v1",
+            "score_kind": "legacy-0-to-3",
+            "match_reasons": []
+          }
+        ],
+        "documents": [
+          {
+            "name": "attendance-qr",
+            "kind": "symptom",
+            "summary": "签到二维码打不开",
+            "applies_to": [
+              "harmony",
+              "ios",
+              "android"
+            ],
+            "domains": [
+              "learning",
+              "account"
+            ],
+            "authority": "auto",
+            "applicable_versions": null,
+            "updated_at": "2026-12-15",
+            "verified_at": null,
+            "references": [
+              "attendance-qr-sources"
+            ],
+            "body": "# 签到二维码打不开\n\n确认是出示考勤二维码，还是课堂打卡或积分活动。若说“打不开”，先分清看不到入口、点击后没有跳转、进入后无法显示码、考勤机无法识别这几步。仅看到请求失败不能推断点击被拦截。\n\n按 [[attendance-qr-sources]] 核对当前构建的实现与现场记录。",
+            "truncated": false,
+            "leads_only": true,
+            "selection_reason": "legacy_unclassified"
+          },
+          {
+            "name": "attendance-qr-sources",
+            "kind": "mapping",
+            "summary": "从我的页签到入口追到考勤二维码请求",
+            "applies_to": [
+              "harmony",
+              "ios",
+              "android"
+            ],
+            "domains": [
+              "learning",
+              "account"
+            ],
+            "authority": "auto",
+            "applicable_versions": null,
+            "updated_at": "2026-12-15",
+            "verified_at": null,
+            "references": [],
+            "body": "# 从我的页签到入口追到考勤二维码请求\n\n- Android XesApp_Business_Modules（eda0812ee）在 `ucenter/src/main/java/com/tal/xes/business/ucenter/` 追 `view/fragment/UserCenterFragment.java` 的 `go2Zcode`、`view/activity/QRNewActivity.kt` 的 `getNewQrCode` 调用与 `net/CenterApis.java` 的 `getQrNewCode`。\n- 鸿蒙 xesapp 7.106.0（79b55e645）在 `XesMine/src/main/ets/components/` 查 `mainpage/MineTabViewModel.ets` 的 `handleMineItemClick`、`student/SignQRCode.ets` 和 `network/MineNetApi.ets` 的 `getStuSignQRCode`。\n- iOS XesAppMain（fb589b1ed）查 `XesAppMain/Class/Mine/ViewModel/QRCode/XesAppQRCodeViewModel.m` 的 `qRCodeImageApi`。\n\n三端均可用 `/sign/get_code` 查考勤码请求。需分别核对目标产品的菜单、页面到达和接口结果。\n\n以上为本地源码快照中的检索线索。组件提交与故障版本的对应关系及实际执行分支均需本轮核实。",
+            "truncated": false,
+            "leads_only": true,
+            "selection_reason": "legacy_unclassified"
+          }
+        ],
+        "omitted_references": [],
+        "retrieval_version": "lexical-v1",
+        "retrieval_status": "legacy_unclassified",
+        "reason_codes": [],
+        "snapshot_id": "62a63f369ce193343fb029711eb3f76a84ecd37760505952c8fc36384e101731"
+      },
+      "duration_ms": 39,
+      "created_at": "2026-12-22T01:49:31.220Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_sdwg3h6elh3ijunghkn5snhf",
+      "tool": "consult_compass",
+      "arguments": {
+        "question": "查询服务端接口 /sign/get_code（学员考勤/签到二维码取码接口）的请求契约：1) 完整请求参数清单（含参数名原文、类型、是否必填、缺省值）；2) 各字段的服务端校验规则（必填/格式/取值范围/枚举含义）与失败时的错误码与提示；3) 登录态与鉴权要求（是否需要登录 token、是否校验学员归属/家长与学员关系）；4) 返回体关键字段（如二维码内容/有效期/过期时间）。已知信息：Android XesApp_Business_Modules 分支 apphome-V7.105.0.5-2771 的知识线索显示三端均通过 /sign/get_code 取考勤码（Android 侧封装为 CenterApis.getQrNewCode，位于 ucenter 模块），但当前客户端代码快照仅 5 个辅助文件、不含 ucenter 网络层，未能核实客户端实际传参。本次仅查服务端契约，不排查故障，无具体请求日志与学员信息。"
+      },
+      "created_at": "2026-12-22T01:49:33.773Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_sdwg3h6elh3ijunghkn5snhf",
+      "tool": "consult_compass",
+      "status": "completed",
+      "result": {
+        "status": "budget_exhausted",
+        "limitation": "本轮外部协查已达到 1 次上限。请基于已有远端结论与本地证据收尾，或在下一轮再发起协查。"
+      },
+      "duration_ms": 7,
+      "created_at": "2026-12-22T01:49:33.780Z"
+    }
+  ],
+  "events": [
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_9z0543nwjfmqih58q36v07bm",
+        "tool": "load_skill",
+        "status": "running",
+        "summary": "调用 load_skill",
+        "arguments_summary": "{\"name\":\"escalate-compass\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T01:48:15.052Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_a7v16y2693zyiu8uavhfyo50",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"sign/get_code\",\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T01:48:15.056Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_9z0543nwjfmqih58q36v07bm",
+        "tool": "load_skill",
+        "status": "completed",
+        "summary": "调用 load_skill",
+        "arguments_summary": "{\"name\":\"escalate-compass\"}",
+        "result_summary": "# Escalate Compass\n\nCompass 是服务端研发 Agent（覆盖服务端/前端/H5 代码知识与服务端日志）。\n它不是本地证据的替代品，也不是必经步骤；**先本地、后协查**，不要一开始就外包。\n\n## 两种委派模式怎么选\n\n| 模式 | 适用 | 行为 |\n|---|---|---|\n| `request_compass_followup`（**故障协查默认**） | 本地已有初步归因（哪怕只是\"偏服务端\"），还需服务端结论补强 | 发起后立即返回，你随即收尾本轮；结果由系统后台等待并推送 |\n| `consult_compass`（同步等待，**仅 web 渠道**） | 协查结论就是答案本身、本地给不出任何初步结论（如纯服务端规则/实现查询） | 阻塞等待远端完成（可能数分钟），结论登记为正式观测 |\n\n故障排查**默认用 followup**：支持老师等待期间先拿到初步归因，比干等完整协查更有价值。\n知音楼（yach_im）渠道只有 `request_compass_followup`——本地毫无头绪也用它，初步判定如实写缺口即可。\n一轮内不要对同一问题既…",
+        "duration_ms": 60,
+        "created_at": "2026-12-22T01:48:15.052Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_a7v16y2693zyiu8uavhfyo50",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"sign/get_code\",\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"sign/get_code\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+        "duration_ms": 57,
+        "created_at": "2026-12-22T01:48:15.056Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_2sxwlh48xo0l07iczigl5q29",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"get_code\",\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T01:48:16.684Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_mwcno7drcizg0i1oqszn9n9k",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"sign/\",\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T01:48:16.687Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_2sxwlh48xo0l07iczigl5q29",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"get_code\",\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"get_code\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+        "duration_ms": 33,
+        "created_at": "2026-12-22T01:48:16.684Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_mwcno7drcizg0i1oqszn9n9k",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"sign/\",\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"sign/\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+        "duration_ms": 31,
+        "created_at": "2026-12-22T01:48:16.687Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_19b24e84lgkn31rrs7soe6sc",
+        "tool": "list_project_files",
+        "status": "running",
+        "summary": "调用 list_project_files",
+        "arguments_summary": "{\"pattern\":\"**/*\",\"limit\":50,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T01:48:17.898Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_fyxiby94g0slyd1o17kgvy5u",
+        "tool": "lookup_issue",
+        "status": "running",
+        "summary": "调用 lookup_issue",
+        "arguments_summary": "{\"query\":\"考勤码 sign/get_code 接口参数\",\"end\":\"android\",\"version\":\"apphome-V7.105.0.5-2771\",\"domains\":null}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T01:48:17.905Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_19b24e84lgkn31rrs7soe6sc",
+        "tool": "list_project_files",
+        "status": "completed",
+        "summary": "调用 list_project_files",
+        "arguments_summary": "{\"pattern\":\"**/*\",\"limit\":50,\"target\":\"incident\"}",
+        "result_summary": "{\"result\":[\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java\",\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java\",\"common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java\",\"ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java\",\"ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java\"]}",
+        "duration_ms": 80,
+        "created_at": "2026-12-22T01:48:17.898Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_fyxiby94g0slyd1o17kgvy5u",
+        "tool": "lookup_issue",
+        "status": "completed",
+        "summary": "调用 lookup_issue",
+        "arguments_summary": "{\"query\":\"考勤码 sign/get_code 接口参数\",\"end\":\"android\",\"version\":\"apphome-V7.105.0.5-2771\",\"domains\":null}",
+        "result_summary": "{\"preview_strategy\":\"legacy\",\"scope_used\":\"all\",\"hits\":[{\"name\":\"attendance-qr-sources\",\"kind\":\"mapping\",\"summary\":\"从我的页签到入口追到考勤二维码请求\",\"score\":3,\"authority\":\"auto\",\"applies_to\":[\"harmony\",\"ios\",\"android\"],\"domains\":[\"learning\",\"account\"],\"domain_match\":null,\"end_match\":true,\"version_match\":true,\"matched_on\":\"sign/get_code\",\"references\":[],\"retrieval_version\":\"lexical-v1\",\"score_kind\":\"legacy-0-to-3\",\"match_reasons\":[]}],\"documents\":[{\"name\":\"attendance-qr-sources\",\"kind\":\"mapping\",\"summary\":\"从我…",
+        "duration_ms": 75,
+        "created_at": "2026-12-22T01:48:17.905Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_9pkjk5j6c9fipznw2zjhwbd0",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"getQrNewCode\",\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T01:48:19.469Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_kqq9u7vf7loiq5l199lyk46p",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"QrNewCode\",\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T01:48:19.470Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_9pkjk5j6c9fipznw2zjhwbd0",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"getQrNewCode\",\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"getQrNewCode\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null,\"locator_hint\":\"知识条目提供的候选位置为 `getQrNewCode` 可能位于 view/fragment/UserCenterFragment.java;`getQrNewCode` 可能位于 view/activity/QRNewActivity.kt;`getQrNewCode` 可能位于 net/CenterApis.java。建议直接 read_project_file 该位置 ±60 行核实，不匹配时继续搜索。\"}}",
+        "duration_ms": 17,
+        "created_at": "2026-12-22T01:48:19.469Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_kqq9u7vf7loiq5l199lyk46p",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"QrNewCode\",\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"QrNewCode\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+        "duration_ms": 16,
+        "created_at": "2026-12-22T01:48:19.470Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_k3lq8mdqjve9ewdt8vh7m020",
+        "tool": "consult_compass",
+        "status": "running",
+        "summary": "调用 consult_compass",
+        "arguments_summary": "{\"question\":\"请查服务端接口 `/sign/get_code`（考勤码/签到二维码取码接口）的请求契约，需要明确回答：\\n1) 该接口接收哪些请求参数，逐个列出参数名（以服务端实际接收的字段名为准，大小写与拼写照抄）；\\n2) 每个参数是否必填、类型（int/string/long 等）、取值范围或枚举；\\n3) 服务端对每个参数做了哪些校验（非空校验、格式校验、范围校验、登录态/token 校验、学员与调用者归属关系校验等），校验不通过时返回什么错误码/错误信息；\\n4) 是否存在默认值或可省略后走兜底的参数（例如不传 uid/stuId 时是否取当前登录用户）。\\n\\n本地已知事实：当前 Android 源码快照为 XesApp_Business_Modules 分支 apphome-V7.105.0.5-2771（commit 595d4758c34fd5aafc915f384aeda9a095f9761a），但快照中只有 5 个辅助文件，不包含签到/考勤页面的网络层代码（知识库线索指向 `ucenter/src/main/java/com/tal/xes/busi…",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T01:48:22.708Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_k3lq8mdqjve9ewdt8vh7m020",
+        "tool": "consult_compass",
+        "status": "completed",
+        "summary": "调用 consult_compass",
+        "arguments_summary": "{\"question\":\"请查服务端接口 `/sign/get_code`（考勤码/签到二维码取码接口）的请求契约，需要明确回答：\\n1) 该接口接收哪些请求参数，逐个列出参数名（以服务端实际接收的字段名为准，大小写与拼写照抄）；\\n2) 每个参数是否必填、类型（int/string/long 等）、取值范围或枚举；\\n3) 服务端对每个参数做了哪些校验（非空校验、格式校验、范围校验、登录态/token 校验、学员与调用者归属关系校验等），校验不通过时返回什么错误码/错误信息；\\n4) 是否存在默认值或可省略后走兜底的参数（例如不传 uid/stuId 时是否取当前登录用户）。\\n\\n本地已知事实：当前 Android 源码快照为 XesApp_Business_Modules 分支 apphome-V7.105.0.5-2771（commit 595d4758c34fd5aafc915f384aeda9a095f9761a），但快照中只有 5 个辅助文件，不包含签到/考勤页面的网络层代码（知识库线索指向 `ucenter/src/main/java/com/tal/xes/busi…",
+        "result_summary": "{\"status\":\"failed\",\"limitation\":\"外部协查失败或超时，远端状态待确认：Compass slot timed out after 60000ms。请基于本地证据收尾并说明该缺口。\",\"consultation_id\":\"consult-270effcba0e4\"}",
+        "duration_ms": 60274,
+        "created_at": "2026-12-22T01:48:22.708Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_jkb01epdu8fxzm95qyet15nd",
+        "tool": "list_knowledge_domains",
+        "status": "running",
+        "summary": "调用 list_knowledge_domains",
+        "arguments_summary": "{}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T01:49:24.425Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_ycphz7afc0hu6az7e04dn3t9",
+        "tool": "search_knowledge",
+        "status": "running",
+        "summary": "调用 search_knowledge",
+        "arguments_summary": "{\"query\":\"考勤码 二维码 sign/get_code\",\"scope\":\"all\",\"end\":\"android\",\"version\":\"apphome-V7.105.0.5-2771\",\"limit\":5,\"domains\":null}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T01:49:24.428Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_jkb01epdu8fxzm95qyet15nd",
+        "tool": "list_knowledge_domains",
+        "status": "completed",
+        "summary": "调用 list_knowledge_domains",
+        "arguments_summary": "{}",
+        "result_summary": "{\"result\":[\"account\",\"cloudlearn\",\"contract\",\"invoice\",\"learning\",\"order\",\"payment\",\"shared\"]}",
+        "duration_ms": 67,
+        "created_at": "2026-12-22T01:49:24.425Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_ycphz7afc0hu6az7e04dn3t9",
+        "tool": "search_knowledge",
+        "status": "completed",
+        "summary": "调用 search_knowledge",
+        "arguments_summary": "{\"query\":\"考勤码 二维码 sign/get_code\",\"scope\":\"all\",\"end\":\"android\",\"version\":\"apphome-V7.105.0.5-2771\",\"limit\":5,\"domains\":null}",
+        "result_summary": "{\"result\":[{\"name\":\"attendance-qr-sources\",\"kind\":\"mapping\",\"summary\":\"从我的页签到入口追到考勤二维码请求\",\"score\":3,\"authority\":\"auto\",\"applies_to\":[\"harmony\",\"ios\",\"android\"],\"domains\":[\"learning\",\"account\"],\"domain_match\":null,\"end_match\":true,\"version_match\":true,\"matched_on\":\"sign/get_code\",\"references\":[],\"retrieval_version\":\"lexical-v1\",\"score_kind\":\"legacy-0-to-3\",\"match_reasons\":[]}]}",
+        "duration_ms": 66,
+        "created_at": "2026-12-22T01:49:24.428Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_mt4msrn461fm0q2dxvely28r",
+        "tool": "get_knowledge_entry",
+        "status": "running",
+        "summary": "调用 get_knowledge_entry",
+        "arguments_summary": "{\"name\":\"contract\",\"offset\":0,\"limit\":2000}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T01:49:25.368Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_mt4msrn461fm0q2dxvely28r",
+        "tool": "get_knowledge_entry",
+        "status": "failed",
+        "summary": "调用 get_knowledge_entry",
+        "arguments_summary": "{\"name\":\"contract\",\"offset\":0,\"limit\":2000}",
+        "result_summary": "{\"name\":\"Error\",\"cause\":{\"message\":\"Error calling tool 'get_knowledge_entry': unknown knowledge entry: contract. Use an ID returned by lookup_issue or a targeted search_knowledge.\",\"domain\":\"MCP\",\"category\":\"THIRD_PARTY\",\"code\":\"MCP_CLIENT_TOOL_EXECUTION_FAILED\",\"details\":{\"toolName\":\"get_knowledge_entry\",\"serverName\":\"knowledge\"}},\"id\":\"TOOL_EXECUTION_FAILED\",\"domain\":\"TOOL\",\"category\":\"USER\",\"details\":{\"errorMessage\":\"{\\\"message\\\":\\\"Error calling tool 'get_knowledge_entry': unknown knowledge …",
+        "duration_ms": 92,
+        "created_at": "2026-12-22T01:49:25.368Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_b5bnu4ibxrfzycd7pxc1wg03",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"getQrNewCode\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T01:49:31.176Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_stfwm0mcshgom6pf1cq25gmd",
+        "tool": "lookup_issue",
+        "status": "running",
+        "summary": "调用 lookup_issue",
+        "arguments_summary": "{\"query\":\"考勤码 签到二维码 /sign/get_code 请求参数\",\"end\":\"android\",\"version\":\"apphome-V7.105.0.5-2771\",\"domains\":null}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T01:49:31.181Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_b5bnu4ibxrfzycd7pxc1wg03",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"getQrNewCode\",\"file_glob\":null,\"limit\":20,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"getQrNewCode\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null,\"locator_hint\":\"知识条目提供的候选位置为 `getQrNewCode` 可能位于 view/fragment/UserCenterFragment.java;`getQrNewCode` 可能位于 view/activity/QRNewActivity.kt;`getQrNewCode` 可能位于 net/CenterApis.java。建议直接 read_project_file 该位置 ±60 行核实，不匹配时继续搜索。\"}}",
+        "duration_ms": 42,
+        "created_at": "2026-12-22T01:49:31.176Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_stfwm0mcshgom6pf1cq25gmd",
+        "tool": "lookup_issue",
+        "status": "completed",
+        "summary": "调用 lookup_issue",
+        "arguments_summary": "{\"query\":\"考勤码 签到二维码 /sign/get_code 请求参数\",\"end\":\"android\",\"version\":\"apphome-V7.105.0.5-2771\",\"domains\":null}",
+        "result_summary": "{\"preview_strategy\":\"legacy\",\"scope_used\":\"symptom\",\"hits\":[{\"name\":\"attendance-qr\",\"kind\":\"symptom\",\"summary\":\"签到二维码打不开\",\"score\":3,\"authority\":\"auto\",\"applies_to\":[\"harmony\",\"ios\",\"android\"],\"domains\":[\"learning\",\"account\"],\"domain_match\":null,\"end_match\":true,\"version_match\":true,\"matched_on\":\"签到二维码\",\"references\":[\"attendance-qr-sources\"],\"retrieval_version\":\"lexical-v1\",\"score_kind\":\"legacy-0-to-3\",\"match_reasons\":[]}],\"documents\":[{\"name\":\"attendance-qr\",\"kind\":\"symptom\",\"summary\":\"签到二维码打不开…",
+        "duration_ms": 39,
+        "created_at": "2026-12-22T01:49:31.181Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_sdwg3h6elh3ijunghkn5snhf",
+        "tool": "consult_compass",
+        "status": "running",
+        "summary": "调用 consult_compass",
+        "arguments_summary": "{\"question\":\"查询服务端接口 /sign/get_code（学员考勤/签到二维码取码接口）的请求契约：1) 完整请求参数清单（含参数名原文、类型、是否必填、缺省值）；2) 各字段的服务端校验规则（必填/格式/取值范围/枚举含义）与失败时的错误码与提示；3) 登录态与鉴权要求（是否需要登录 token、是否校验学员归属/家长与学员关系）；4) 返回体关键字段（如二维码内容/有效期/过期时间）。已知信息：Android XesApp_Business_Modules 分支 apphome-V7.105.0.5-2771 的知识线索显示三端均通过 /sign/get_code 取考勤码（Android 侧封装为 CenterApis.getQrNewCode，位于 ucenter 模块），但当前客户端代码快照仅 5 个辅助文件、不含 ucenter 网络层，未能核实客户端实际传参。本次仅查服务端契约，不排查故障，无具体请求日志与学员信息。\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T01:49:33.773Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_sdwg3h6elh3ijunghkn5snhf",
+        "tool": "consult_compass",
+        "status": "completed",
+        "summary": "调用 consult_compass",
+        "arguments_summary": "{\"question\":\"查询服务端接口 /sign/get_code（学员考勤/签到二维码取码接口）的请求契约：1) 完整请求参数清单（含参数名原文、类型、是否必填、缺省值）；2) 各字段的服务端校验规则（必填/格式/取值范围/枚举含义）与失败时的错误码与提示；3) 登录态与鉴权要求（是否需要登录 token、是否校验学员归属/家长与学员关系）；4) 返回体关键字段（如二维码内容/有效期/过期时间）。已知信息：Android XesApp_Business_Modules 分支 apphome-V7.105.0.5-2771 的知识线索显示三端均通过 /sign/get_code 取考勤码（Android 侧封装为 CenterApis.getQrNewCode，位于 ucenter 模块），但当前客户端代码快照仅 5 个辅助文件、不含 ucenter 网络层，未能核实客户端实际传参。本次仅查服务端契约，不排查故障，无具体请求日志与学员信息。\"}",
+        "result_summary": "{\"status\":\"budget_exhausted\",\"limitation\":\"本轮外部协查已达到 1 次上限。请基于已有远端结论与本地证据收尾，或在下一轮再发起协查。\"}",
+        "duration_ms": 7,
+        "created_at": "2026-12-22T01:49:33.773Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "text",
+      "delta": "判定：证据不足\n现有回答未通过证据校验，暂时无法给出可靠结论。请核对发生时间、客户端版本和相关日志后继续调查。"
+    },
+    {
+      "type": "completed",
+      "verdict": null,
+      "input_tokens": 128898,
+      "output_tokens": 3617,
+      "context_tokens": 10064,
+      "context_cache_read_tokens": 9344,
+      "tool_usage": {
+        "attempted": 15,
+        "failed": 1,
+        "accepted": 14,
+        "budget_attempted": 15,
+        "budget_failures": 1,
+        "blocked": 0,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 2,
+        "nudges": 0,
+        "soft_closed": 0,
+        "observations": 0,
+        "progress_updates": 0,
+        "excluded_claims": 0,
+        "validation_retries": 2,
+        "source_read_validation_triggers": 0,
+        "source_read_validation_retries": 0,
+        "source_read_validation_recovered": 0,
+        "source_read_validation_fallbacks": 0,
+        "server_consult_required": 1,
+        "server_consult_called": 1,
+        "server_consult_recovered": 0,
+        "server_consult_fallbacks": 1,
+        "server_claim_downgraded": 0,
+        "server_claim_without_remote_evidence": 3,
+        "resolved_source_citations": 0,
+        "model_requests": 12,
+        "summary_requests": 0,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "cache_read_tokens": 121984,
+        "elapsed_ms": 88532
+      }
+    }
+  ],
+  "evidence_state": {
+    "entries": [],
+    "registry_version": 1
+  },
+  "messages_state": [
+    {
+      "role": "user",
+      "content": "后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？"
+    },
+    {
+      "role": "assistant",
+      "content": "判定：证据不足\n\n**结论**：我没能拿到 `/sign/get_code` 的参数清单和校验规则，本轮给不出确定答案。已经确认的部分如下。\n\n**已核实的本地情况**\n- 当前客户端快照（Android `XesApp_Business_Modules`，分支 `apphome-V7.105.0.5-2771`，commit `595d4758c34fd5aafc915f384aeda9a095f9761a`）里**不包含**签到/考勤页面的网络层代码：整个快照只有 5 个辅助文件，检索 `/sign/get_code`、`get_code`、`getQrNewCode` 均无命中。\n- 知识库里只有一条映射线索，确认了三端取考勤码都走 `/sign/get_code`，并给出可能的位置：Android 的 `ucenter/.../net/CenterApis.java` 的 `getQrNewCode`、`view/activity/QRNewActivity.kt` 的 `getNewQrCode`、`view/fragment/UserCenterFragment.java` 的 `go2Zcode`；鸿蒙在 `MineNetApi.ets` 的 `getStuSignQRCode`；iOS 在 `XesAppQRCodeViewModel.m` 的 `qRCodeImageApi`。这条只是检索线索，不是代码证据；而且这几个定位在当前快照中不存在，所以**客户端实际传了哪些参数也无法核实**。\n\n**缺口在哪**\n- 接口参数是否必填、类型与取值、服务端校验（登录态、学员归属、格式/范围校验及失败错误码）属于服务端实现，客户端源码推不出来，必须由服务端侧确认。\n- 我已把这个问题提交服务端协查，但协查在 60 秒内超时返回失败，没有拿到任何服务端结论，因此目前没有服务端侧证据可引用。\n\n**你需要的最小补充**（任选其一即可继续）\n1. 允许我在服务端侧重新发起协查（本轮额度已用掉一次）；或\n2. 直接提供一份 `/sign/get_code` 的接口文档/抓包请求样本（含真实请求 URL 与查询参数），我可以据此反推必填与可选字段；或\n3. 换到包含 `ucenter` 模块完整代码的快照/工作区，我可以核实客户端传参与调用条件，再结合服务端文档判断。\n\n安全提醒：如果提供抓包，请把 Token 等凭据脱敏后再贴，我不需要也不保存任何可用的登录凭据。"
+    },
+    {
+      "role": "user",
+      "content": "当前只有客户端或知识/线索证据，服务端契约尚未核实。请调用服务端协查并引用完成态服务端结论，或删除确定的服务端契约表述、改为说明客户端实际行为并标注服务端缺口。"
+    },
+    {
+      "role": "assistant",
+      "content": "判定：证据不足\n\n**结论**：`/sign/get_code` 的请求参数清单、必填性以及服务端校验规则，目前仍无法确认。本轮发起服务端协查时，工具返回“本轮外部协查已达到 1 次上限”，没有返回任何服务端结论，因此无法引用完成态的服务端契约。\n\n**已核实的内容（客户端侧快照观测）**\n- 在当前客户端代码快照中检索 `getQrNewCode`（扫描 5 个文件）无命中，这说明快照未包含 `ucenter` 模块的网络层代码。因此，我无法核实客户端实际传了哪些参数，也无法核实必须满足哪些条件（ev-user-8c2210c7c450 仅包含用户提问，不构成代码证据）。\n\n**仅为线索、不是契约的内容（知识库检索命中，非完成态结论）**\n- 知识条目 `attendance-qr-sources` 只是检索线索，显示三端都可能通过 `/sign/get_code` 取考勤码，并给出候选位置：Android 的 `ucenter/.../view/fragment/UserCenterFragment.java` 中 `go2Zcode`、`view/activity/QRNewActivity.kt` 中 `getNewQrCode`、`net/CenterApis.java` 中 `getQrNewCode`；鸿蒙的 `MineNetApi.ets` 中 `getStuSignQRCode`；iOS 的 `XesAppQRCodeViewModel.m` 中 `qRCodeImageApi`。这些位置在当前快照中均不存在，但条目已声明它们只是检索线索，需要本轮核实。\n\n**服务端缺口（本回答不做任何服务端契约表述）**\n- 必填字段与缺省值、字段格式、范围与枚举校验、参数缺失或非法时的错误码与提示、登录态与鉴权要求（包括是否校验学员归属）、返回体字段（二维码内容、有效期等），这些都由服务端实现决定，必须由服务端协查或接口文档确认；客户端源码即使可见，也只能说明客户端传参，不能证明服务端校验规则。\n\n**需要你提供的条件（任选其一，即可继续）**\n1. 下一轮重新发起服务端协查（本轮协查额度已用尽）；\n2. 提供 `/sign/get_code` 的请求样本（脱敏后）或接口文档，比如请求路径、查询参数原文；\n3. 提供包含 `ucenter` 完整代码的工作区或快照，我先核实客户端传参，再结合文档判断各字段含义与必填性（仍不能替代服务端校验规则的证据）。\n\n凭证（Token、Cookie 等）请脱敏后再提供；我不需要，也不会保存任何可用的登录凭据。"
+    },
+    {
+      "role": "user",
+      "content": "当前只有客户端或知识/线索证据，服务端契约尚未核实。请调用服务端协查并引用完成态服务端结论，或删除确定的服务端契约表述、改为说明客户端实际行为并标注服务端缺口。"
+    },
+    {
+      "role": "assistant",
+      "content": "判定：证据不足\n现有回答未通过证据校验，暂时无法给出可靠结论。请核对发生时间、客户端版本和相关日志后继续调查。"
+    }
+  ],
+  "frozen_sources_verified_before": true,
+  "frozen_sources_verified_after": true
+}

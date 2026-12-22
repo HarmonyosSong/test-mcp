@@ -1,0 +1,868 @@
+{
+  "schema_version": 2,
+  "created_at": "2026-12-17T08:27:29Z",
+  "purpose": "限定 15 个 Kotlin 文件内的六个目标源码标注冻结草案：三个外部依赖边界样本与三个项目源码正例样本",
+  "annotation_label": "模型标注，待人工复核",
+  "annotator": {
+    "type": "model",
+    "identity": "Claude Code",
+    "human_verified": false
+  },
+  "human_review": {
+    "status": "pending",
+    "reviewer": null,
+    "reviewed_at": null
+  },
+  "snapshot": {
+    "repository_url": "https://git.100tal.com/peiyou_xueersiapp_XesApp/XesApp_Business_Modules.git",
+    "requested_ref": "apphome-V7.106.0.0-2831",
+    "resolved_commit": "f604488268683e40fbed8d25c697969d6f8af3a2",
+    "workspace_path": "/Users/tal/Desktop/HarmonyOS_Agent/.data/workspaces/registry-535a93b85d26852d7c15/f604488268683e40fbed8d25c697969d6f8af3a2",
+    "source": "gitlab-api-archive"
+  },
+  "scope": {
+    "directory": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils",
+    "file_count": 15,
+    "source_manifest": "experiments/code_index/next-kotlin-source-manifest-2026-12-17.json",
+    "source_manifest_sha256": "c1ea14cb1a5d2a442f7fd451d07f3406aaccd3fa912baea25c7d7655046f9616",
+    "all_candidate_files_read": true,
+    "all_file_hashes_match_manifest": true,
+    "file_hash_algorithm": "SHA-256 over raw file bytes",
+    "line_hash_algorithm": "SHA-256 over UTF-8 line content without the line terminator"
+  },
+  "independence_boundary": {
+    "classification": "参与过开发的快照中的新增样本，不是严格独立 holdout",
+    "basis": "依据现有开发记录排除已知重叠；15 个候选文件均未命中交接清单的记录或相同内容哈希",
+    "historical_use_guarantee": false
+  },
+  "selection": {
+    "rule": "按相对路径和声明行顺序，跳过范围内同名重载，优先选择函数体内存在显式调用的非重载具名函数或方法；达到三个即停止，不根据索引结果选题",
+    "skipped_before_selection": [
+      {
+        "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/AlphaConvertUtil.kt",
+        "name": "colorAlphaConvert",
+        "declaration_lines": [
+          16,
+          27
+        ],
+        "reason": "范围内同名重载"
+      },
+      {
+        "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/CheckPageUtil.kt",
+        "name": null,
+        "declaration_lines": [],
+        "reason": "没有具名函数或方法声明"
+      }
+    ],
+    "selected_count": 3,
+    "navigation_results_used_for_selection": false,
+    "text_or_ast_comparison_executed": false,
+    "diagnostic_model_executed": false,
+    "supplemental_selection": {
+      "rule": "仅从已经阅读的同一 15 文件中补充三个非重载具名函数，分别覆盖跨文件调用、同类重复调用和同类私有函数调用；每个目标至少有一个能在限定范围内确认声明的直接调用；未使用索引结果",
+      "selected_count": 3,
+      "selected_target_ids": [
+        "kotlin-utils-004",
+        "kotlin-utils-005",
+        "kotlin-utils-006"
+      ]
+    }
+  },
+  "source_files": [
+    {
+      "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/AlphaConvertUtil.kt",
+      "sha256": "dbd8a7f150d23c05f90bee1f5946c12e63f58753032223c2a49e3b03ef962b11",
+      "line_count": 35,
+      "matches_manifest": true
+    },
+    {
+      "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/CheckPageUtil.kt",
+      "sha256": "16c7abaa0e6c5c9f1b67fb3617c11c49fbf9ed0f84745ba9e12ce7fa64a3c4f3",
+      "line_count": 6,
+      "matches_manifest": true
+    },
+    {
+      "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/ClipboardUtil.kt",
+      "sha256": "26e0c0ff1cb1d050cc5fc8160e0160bc2be2cf126f6fdf4a9dcf1047f2fc3419",
+      "line_count": 34,
+      "matches_manifest": true
+    },
+    {
+      "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/CommonTrackUtil.kt",
+      "sha256": "537a1ec57f5a73b795674272471dd3cb7c590c40873bdde8d24a55b275985cd1",
+      "line_count": 33,
+      "matches_manifest": true
+    },
+    {
+      "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/FileUtils.kt",
+      "sha256": "ba206b27ae614b33e267dd331f2c5b7edd154531cd9d2655534fc142f5acb460",
+      "line_count": 77,
+      "matches_manifest": true
+    },
+    {
+      "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/FloatWindowUtils.kt",
+      "sha256": "c5277b42f731470dc80a6a39a30a08237b9069012632d42da45c701141727aa9",
+      "line_count": 13,
+      "matches_manifest": true
+    },
+    {
+      "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/HighlightStrUtil.kt",
+      "sha256": "5eacc4abb33c92847c7ebd38e2f528acfcd3994bbc3e94daeb5f35f07101d295",
+      "line_count": 176,
+      "matches_manifest": true
+    },
+    {
+      "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/IChangeStudentHelper.kt",
+      "sha256": "5450a71a48b7e39d9f3637bb9bfd8042c1d45dd8267c0815581a70f4f25ce17f",
+      "line_count": 34,
+      "matches_manifest": true
+    },
+    {
+      "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/IntentMapUtils.kt",
+      "sha256": "d5e9e6439ba7f3602e2bf88acc5a9ec4b0b7783f821ff547c0d3db8e83c85845",
+      "line_count": 17,
+      "matches_manifest": true
+    },
+    {
+      "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/LatLngEncryptUtil.kt",
+      "sha256": "64b0879abc35d0c45cddfd04cf6508afa5bfeddad91399bbd842173da0f50f9a",
+      "line_count": 94,
+      "matches_manifest": true
+    },
+    {
+      "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/LocationManagerUtil.kt",
+      "sha256": "68aff81e773e22208d037b0d81471b97d88269235cd44926898e9b2f193c97f6",
+      "line_count": 240,
+      "matches_manifest": true
+    },
+    {
+      "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/SymbolUtils.kt",
+      "sha256": "532c4d86a055eca6ff5467cf56145141e0b1ec4d7b805b10226ac2426e0140c7",
+      "line_count": 74,
+      "matches_manifest": true
+    },
+    {
+      "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/TalUriParamsUtil.kt",
+      "sha256": "0d30a1b10fbbfc45a8bc6bfa7f73cf4f4c05e0314b23295770b950aacdc75cff",
+      "line_count": 163,
+      "matches_manifest": true
+    },
+    {
+      "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/TeacherImageHelper.kt",
+      "sha256": "5a35a77a38cb08f01c528acc5bf90ba30a9441cda153c0a10f90e506dc379c5c",
+      "line_count": 25,
+      "matches_manifest": true
+    },
+    {
+      "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/WsAccessUtil.kt",
+      "sha256": "587024d8693f93981456fff473ca502a7e49b436bfb469a1247155ed277b419d",
+      "line_count": 8,
+      "matches_manifest": true
+    }
+  ],
+  "targets": [
+    {
+      "target_id": "kotlin-utils-001",
+      "declaration": {
+        "name": "clipboardCopyText",
+        "qualified_name": "com.tal.xes.app.common.ktx.utils.ClipboardUtil.clipboardCopyText",
+        "owner": "ClipboardUtil",
+        "kind": "object_member_function",
+        "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/ClipboardUtil.kt",
+        "line": 8,
+        "line_sha256": "055dafd6efa0b42fff51bc7a1c2600810e97d6d24837b29063ae7ae56a4a7917",
+        "signature": "fun clipboardCopyText(context: Context, text: CharSequence?)",
+        "non_overloaded_in_scope": true
+      },
+      "direct_calls": [
+        {
+          "call_id": "kotlin-utils-001-call-001",
+          "expression": "context.getSystemService(Context.CLIPBOARD_SERVICE)",
+          "line": 9,
+          "line_sha256": "f2c360fc0bc2b6328269485bd96e544f5a48fc08c0fad49b32572104c6ab96e8",
+          "callee_name": "getSystemService",
+          "call_kind": "method_call",
+          "resolution_status": "undetermined_external_declaration",
+          "target_declaration": null,
+          "reason": "Android Context.getSystemService 的声明不在限定的 15 个文件内；仅记录源码调用表达式，不声称范围内已解析",
+          "include_in_project_source_recall": false
+        }
+      ],
+      "non_call_expressions": [
+        {
+          "expression": "cm.text = text",
+          "line": 11,
+          "line_sha256": "b11a8a2980909e2617b08de598de66e4b99254cffb54cd4d9b6c8637ecaab8f3",
+          "reason": "Kotlin 属性赋值，不计为显式函数调用；可能对应外部 setter，但其声明不在限定范围内"
+        }
+      ],
+      "same_name_interference": {
+        "status": "not_found_in_scope",
+        "items": []
+      },
+      "sample_role": "external_dependency_boundary",
+      "include_in_project_source_recall": false
+    },
+    {
+      "target_id": "kotlin-utils-002",
+      "declaration": {
+        "name": "clipboardTextLength",
+        "qualified_name": "com.tal.xes.app.common.ktx.utils.ClipboardUtil.clipboardTextLength",
+        "owner": "ClipboardUtil",
+        "kind": "object_member_function",
+        "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/ClipboardUtil.kt",
+        "line": 15,
+        "line_sha256": "280c1d9f5b0a1ad72a9cccb11a651312a0c5c3480991511d35649f153277b499",
+        "signature": "fun clipboardTextLength(context: Context): Int",
+        "non_overloaded_in_scope": true
+      },
+      "direct_calls": [
+        {
+          "call_id": "kotlin-utils-002-call-001",
+          "expression": "context.getSystemService(Context.CLIPBOARD_SERVICE)",
+          "line": 16,
+          "line_sha256": "f2c360fc0bc2b6328269485bd96e544f5a48fc08c0fad49b32572104c6ab96e8",
+          "callee_name": "getSystemService",
+          "call_kind": "method_call",
+          "resolution_status": "undetermined_external_declaration",
+          "target_declaration": null,
+          "reason": "Android Context.getSystemService 的声明不在限定的 15 个文件内；仅记录源码调用表达式，不声称范围内已解析",
+          "include_in_project_source_recall": false
+        }
+      ],
+      "non_call_expressions": [
+        {
+          "expression": "cm?.text",
+          "line": 17,
+          "line_sha256": "10b733c7cbe1b2059ac79a679c940538bebcef54f5038ce39dbb72b1f7fe1bde",
+          "reason": "安全调用形式的属性读取，不是显式函数调用；外部 getter 声明未核实"
+        },
+        {
+          "expression": "text?.length ?: 0",
+          "line": 18,
+          "line_sha256": "5e6e34d1b592bd733239cd0a1b2a49e6824fc9cee0b73e20f729804ecf480f26",
+          "reason": "属性读取与 Elvis 表达式，不是显式函数调用"
+        }
+      ],
+      "same_name_interference": {
+        "status": "not_found_in_scope",
+        "items": []
+      },
+      "sample_role": "external_dependency_boundary",
+      "include_in_project_source_recall": false
+    },
+    {
+      "target_id": "kotlin-utils-003",
+      "declaration": {
+        "name": "toWX",
+        "qualified_name": "com.tal.xes.app.common.ktx.utils.ClipboardUtil.toWX",
+        "owner": "ClipboardUtil",
+        "kind": "object_member_function",
+        "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/ClipboardUtil.kt",
+        "line": 26,
+        "line_sha256": "d7afb46f99d322a508995eabf90463f02747e84028c6c10424943c6cd9a2856a",
+        "signature": "fun toWX(context: Context)",
+        "non_overloaded_in_scope": true
+      },
+      "direct_calls": [
+        {
+          "call_id": "kotlin-utils-003-call-001",
+          "expression": "context.packageManager.getLaunchIntentForPackage(\"com.tencent.mm\")",
+          "line": 27,
+          "line_sha256": "a34aee613048ccdf0f26e14b8e41d56f15ea5137b189205ac4a8d0a9799b7d68",
+          "callee_name": "getLaunchIntentForPackage",
+          "call_kind": "method_call",
+          "resolution_status": "undetermined_external_declaration",
+          "target_declaration": null,
+          "reason": "Android PackageManager.getLaunchIntentForPackage 的声明不在限定的 15 个文件内",
+          "include_in_project_source_recall": false
+        },
+        {
+          "call_id": "kotlin-utils-003-call-002",
+          "expression": "Intent(Intent.ACTION_MAIN)",
+          "line": 28,
+          "line_sha256": "24d02746359850c245ad307f4f7942d7444cd8a0e84af37e2a571c49cfc57031",
+          "callee_name": "Intent.<init>",
+          "call_kind": "constructor_call",
+          "resolution_status": "undetermined_external_declaration",
+          "target_declaration": null,
+          "reason": "Android Intent 构造器声明不在限定的 15 个文件内",
+          "include_in_project_source_recall": false
+        },
+        {
+          "call_id": "kotlin-utils-003-call-003",
+          "expression": "intent.addCategory(Intent.CATEGORY_LAUNCHER)",
+          "line": 29,
+          "line_sha256": "cc44de8489d3f9da58143f6c6e2d0b83b75add7814319bb8ffd7cec211c1aa85",
+          "callee_name": "addCategory",
+          "call_kind": "method_call",
+          "resolution_status": "undetermined_external_declaration",
+          "target_declaration": null,
+          "reason": "Android Intent.addCategory 的声明不在限定的 15 个文件内",
+          "include_in_project_source_recall": false
+        },
+        {
+          "call_id": "kotlin-utils-003-call-004",
+          "expression": "intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)",
+          "line": 30,
+          "line_sha256": "af1e52c1985ee6fb3222161378547f691f7ba30dbbd6d395d744095ba6ca9850",
+          "callee_name": "addFlags",
+          "call_kind": "method_call",
+          "resolution_status": "undetermined_external_declaration",
+          "target_declaration": null,
+          "reason": "Android Intent.addFlags 的声明不在限定的 15 个文件内",
+          "include_in_project_source_recall": false
+        },
+        {
+          "call_id": "kotlin-utils-003-call-005",
+          "expression": "context.startActivity(intent)",
+          "line": 32,
+          "line_sha256": "4b6e7957cb22dd4ebed758f5f1db17c07f6af3d4094c106b9c6233228326412d",
+          "callee_name": "startActivity",
+          "call_kind": "method_call",
+          "resolution_status": "undetermined_external_declaration",
+          "target_declaration": null,
+          "reason": "Android Context.startActivity 的声明不在限定的 15 个文件内",
+          "include_in_project_source_recall": false
+        }
+      ],
+      "non_call_expressions": [
+        {
+          "expression": "intent.component = lan?.component",
+          "line": 31,
+          "line_sha256": "41eeae9564c1605dce9af8f0080ff9de3c81b7dd3bcfc02f3ddc09d7054c4d2d",
+          "reason": "属性赋值与安全调用形式的属性读取，不计为显式函数调用；相关外部 getter/setter 声明未核实"
+        }
+      ],
+      "same_name_interference": {
+        "status": "not_found_in_scope",
+        "items": []
+      },
+      "sample_role": "external_dependency_boundary",
+      "include_in_project_source_recall": false
+    },
+    {
+      "target_id": "kotlin-utils-004",
+      "sample_role": "project_source_positive",
+      "include_in_project_source_recall": true,
+      "declaration": {
+        "name": "refreshLocation",
+        "qualified_name": "com.tal.xes.app.common.ktx.utils.LatLngEncryptUtil.refreshLocation",
+        "owner": "LatLngEncryptUtil",
+        "kind": "object_member_function",
+        "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/LatLngEncryptUtil.kt",
+        "line": 91,
+        "line_sha256": "88c4fe3f717629fa28e9d191d3c3e546a5df91fad7fae74423c2906991135296",
+        "signature": "fun refreshLocation()",
+        "non_overloaded_in_scope": true,
+        "line_fragment": "fun refreshLocation(){"
+      },
+      "direct_calls": [
+        {
+          "call_id": "kotlin-utils-004-call-001",
+          "expression": "LocationManagerUtil.instance.getLocation(XesApplicationUtil.application,null)",
+          "line": 92,
+          "line_sha256": "10e0447e5f48ce2b8b112fac59ccc3263727521ced037403b9380a71f3affbe0",
+          "callee_name": "getLocation",
+          "call_kind": "method_call",
+          "resolution_status": "resolved_in_scope",
+          "target_declaration": {
+            "name": "getLocation",
+            "qualified_name": "com.tal.xes.app.common.ktx.utils.LocationManagerUtil.getLocation",
+            "owner": "LocationManagerUtil",
+            "kind": "class_member_function",
+            "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/LocationManagerUtil.kt",
+            "line": 97,
+            "line_sha256": "6bb02dea2b4434284a61997f892474ff9a0171f23f6888037e6fd75b6c9de9cc",
+            "signature": "fun getLocation(context: Context?, callback: XesLocateCallback?): Location?",
+            "non_overloaded_in_scope": true
+          },
+          "include_in_project_source_recall": true,
+          "relation": "direct_static_call",
+          "reason": "接收者为 LocationManagerUtil.instance；getLocation 声明位于同一限定范围的 LocationManagerUtil.kt:97，两个实参与 Context?、XesLocateCallback? 形参形状匹配"
+        }
+      ],
+      "non_call_expressions": [],
+      "same_name_interference": {
+        "status": "not_found_in_scope",
+        "items": []
+      }
+    },
+    {
+      "target_id": "kotlin-utils-005",
+      "sample_role": "project_source_positive",
+      "include_in_project_source_recall": true,
+      "declaration": {
+        "name": "priceLable",
+        "qualified_name": "com.tal.xes.app.common.ktx.utils.SymbolUtils.priceLable",
+        "owner": "SymbolUtils",
+        "kind": "companion_object_member_function",
+        "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/SymbolUtils.kt",
+        "line": 42,
+        "line_sha256": "0902d865abd6507c137f7f1b0f0b343167134cf20433f96c80e8f4b08f402a48",
+        "signature": "fun priceLable(content: Context, string: String, labelSize: Float, StringSize: Float, startString: String? = \"\", notHasBlock: Boolean = false): SpannableStringBuilder",
+        "non_overloaded_in_scope": true,
+        "line_fragment": "fun priceLable(",
+        "end_line": 49,
+        "range_sha256": "901d10d6dd4d539a4ff668d9f9d0b25468d9dffa5c178df20e971de6b1fd8678"
+      },
+      "direct_calls": [
+        {
+          "call_id": "kotlin-utils-005-call-001",
+          "expression": "priceLabel()",
+          "line": 52,
+          "line_sha256": "31ad4fbac282d665b1f7c5b752c73fa3ccdbd46dd188d7c575adc74c0dd8d8cf",
+          "callee_name": "priceLabel",
+          "call_kind": "method_call",
+          "resolution_status": "resolved_in_scope",
+          "target_declaration": {
+            "name": "priceLabel",
+            "qualified_name": "com.tal.xes.app.common.ktx.utils.SymbolUtils.priceLabel",
+            "owner": "SymbolUtils",
+            "kind": "companion_object_member_function",
+            "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/SymbolUtils.kt",
+            "line": 23,
+            "line_sha256": "4abc14948ca024e89cc3cfc19344c97ac8ba06bf74247335d716446253d97a8b",
+            "signature": "fun priceLabel(): String",
+            "non_overloaded_in_scope": true
+          },
+          "include_in_project_source_recall": true,
+          "relation": "direct_static_call",
+          "reason": "同一 companion object 内的无接收者调用；priceLabel 声明位于 SymbolUtils.kt:23，无参数且返回 String"
+        },
+        {
+          "call_id": "kotlin-utils-005-call-002",
+          "expression": "priceLabel()",
+          "line": 54,
+          "line_sha256": "345620a6b621ced3557ab212364cc47082e7bd73531f031cb12db0ac6862d792",
+          "callee_name": "priceLabel",
+          "call_kind": "method_call",
+          "resolution_status": "resolved_in_scope",
+          "target_declaration": {
+            "name": "priceLabel",
+            "qualified_name": "com.tal.xes.app.common.ktx.utils.SymbolUtils.priceLabel",
+            "owner": "SymbolUtils",
+            "kind": "companion_object_member_function",
+            "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/SymbolUtils.kt",
+            "line": 23,
+            "line_sha256": "4abc14948ca024e89cc3cfc19344c97ac8ba06bf74247335d716446253d97a8b",
+            "signature": "fun priceLabel(): String",
+            "non_overloaded_in_scope": true
+          },
+          "include_in_project_source_recall": true,
+          "relation": "direct_static_call",
+          "reason": "同一 companion object 内的第二个无接收者调用；目标声明同样为 SymbolUtils.kt:23，两个调用点分别计数"
+        },
+        {
+          "call_id": "kotlin-utils-005-call-003",
+          "expression": "SpannableStringBuilder(stringStr)",
+          "line": 56,
+          "line_sha256": "2b18b0d1cac90372524c4fbd2996c2ade281ce53b26d6aaa44e397ea2e4954f5",
+          "callee_name": "SpannableStringBuilder.<init>",
+          "call_kind": "constructor_call",
+          "resolution_status": "undetermined_external_declaration",
+          "target_declaration": null,
+          "include_in_project_source_recall": false,
+          "reason": "目标声明不在限定的 15 个文件内；保留为外部依赖边界项，不进入项目源码调用边召回率分母"
+        },
+        {
+          "call_id": "kotlin-utils-005-call-004",
+          "expression": "spannableStringBuilder.setSpan(AbsoluteSizeSpan(ScreenUtil.dip2px(content, labelSize)), 0, 1, Spannable.SPAN_EXCLUSIVE_INCLUSIVE)",
+          "line": 58,
+          "line_sha256": "90d811c77888b1b65dd21a8dd564d21e28da3b596444605a15a6e5b624c69c99",
+          "callee_name": "setSpan",
+          "call_kind": "method_call",
+          "resolution_status": "undetermined_external_declaration",
+          "target_declaration": null,
+          "include_in_project_source_recall": false,
+          "reason": "跨第 58–63 行的外部 Android SpannableStringBuilder.setSpan 调用；声明不在限定范围内",
+          "line_fragment": "spannableStringBuilder.setSpan(",
+          "end_line": 63,
+          "range_sha256": "cdb1d96f2c87264d641366bc9e331885ce9791e48b38536d9d0e3fcb377f68a3"
+        },
+        {
+          "call_id": "kotlin-utils-005-call-005",
+          "expression": "AbsoluteSizeSpan(ScreenUtil.dip2px(content, labelSize))",
+          "line": 59,
+          "line_sha256": "65f7389ca7a00590d5938e00c829bff2d5f48f1b1152141fe8d6d8b24e0da366",
+          "callee_name": "AbsoluteSizeSpan.<init>",
+          "call_kind": "constructor_call",
+          "resolution_status": "undetermined_external_declaration",
+          "target_declaration": null,
+          "include_in_project_source_recall": false,
+          "reason": "目标声明不在限定的 15 个文件内；保留为外部依赖边界项，不进入项目源码调用边召回率分母"
+        },
+        {
+          "call_id": "kotlin-utils-005-call-006",
+          "expression": "ScreenUtil.dip2px(content, labelSize)",
+          "line": 59,
+          "line_sha256": "65f7389ca7a00590d5938e00c829bff2d5f48f1b1152141fe8d6d8b24e0da366",
+          "callee_name": "dip2px",
+          "call_kind": "method_call",
+          "resolution_status": "undetermined_external_declaration",
+          "target_declaration": null,
+          "include_in_project_source_recall": false,
+          "reason": "目标声明不在限定的 15 个文件内；保留为外部依赖边界项，不进入项目源码调用边召回率分母"
+        },
+        {
+          "call_id": "kotlin-utils-005-call-007",
+          "expression": "spannableStringBuilder.setSpan(AbsoluteSizeSpan(ScreenUtil.dip2px(content, StringSize)), 1, spannableStringBuilder.length, Spannable.SPAN_EXCLUSIVE_INCLUSIVE)",
+          "line": 64,
+          "line_sha256": "90d811c77888b1b65dd21a8dd564d21e28da3b596444605a15a6e5b624c69c99",
+          "callee_name": "setSpan",
+          "call_kind": "method_call",
+          "resolution_status": "undetermined_external_declaration",
+          "target_declaration": null,
+          "include_in_project_source_recall": false,
+          "reason": "跨第 64–69 行的外部 Android SpannableStringBuilder.setSpan 调用；声明不在限定范围内",
+          "line_fragment": "spannableStringBuilder.setSpan(",
+          "end_line": 69,
+          "range_sha256": "7b806917e8640c43fbbc4ca5b7f5ca772bfbc12644d6171873ca17e6499d3c5d"
+        },
+        {
+          "call_id": "kotlin-utils-005-call-008",
+          "expression": "AbsoluteSizeSpan(ScreenUtil.dip2px(content, StringSize))",
+          "line": 65,
+          "line_sha256": "dc930c3da3e8ed1ee9d0a168d6b93a7d08ddda1480b7f710c980c59b4fa4071f",
+          "callee_name": "AbsoluteSizeSpan.<init>",
+          "call_kind": "constructor_call",
+          "resolution_status": "undetermined_external_declaration",
+          "target_declaration": null,
+          "include_in_project_source_recall": false,
+          "reason": "目标声明不在限定的 15 个文件内；保留为外部依赖边界项，不进入项目源码调用边召回率分母"
+        },
+        {
+          "call_id": "kotlin-utils-005-call-009",
+          "expression": "ScreenUtil.dip2px(content, StringSize)",
+          "line": 65,
+          "line_sha256": "dc930c3da3e8ed1ee9d0a168d6b93a7d08ddda1480b7f710c980c59b4fa4071f",
+          "callee_name": "dip2px",
+          "call_kind": "method_call",
+          "resolution_status": "undetermined_external_declaration",
+          "target_declaration": null,
+          "include_in_project_source_recall": false,
+          "reason": "目标声明不在限定的 15 个文件内；保留为外部依赖边界项，不进入项目源码调用边召回率分母"
+        }
+      ],
+      "non_call_expressions": [],
+      "same_name_interference": {
+        "status": "not_found_in_scope",
+        "items": []
+      },
+      "similar_name_interference": {
+        "status": "found_in_scope",
+        "items": [
+          {
+            "name": "priceLabel",
+            "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/SymbolUtils.kt",
+            "line": 23,
+            "line_sha256": "4abc14948ca024e89cc3cfc19344c97ac8ba06bf74247335d716446253d97a8b",
+            "negative_for": "priceLable_declaration_lookup",
+            "reason": "priceLabel 与 priceLable 仅大小写和词尾不同，不是 priceLable 的声明；但它是 priceLable 第 52、54 行调用边的正例目标，角色按任务区分"
+          }
+        ]
+      }
+    },
+    {
+      "target_id": "kotlin-utils-006",
+      "sample_role": "project_source_positive",
+      "include_in_project_source_recall": true,
+      "declaration": {
+        "name": "urlSplit",
+        "qualified_name": "com.tal.xes.app.common.ktx.utils.TalUriParamsUtil.urlSplit",
+        "owner": "TalUriParamsUtil",
+        "kind": "object_member_function",
+        "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/TalUriParamsUtil.kt",
+        "line": 141,
+        "line_sha256": "763af76477fe68b7f536b117fbe87f49b24be7dfc8b2c430770b765ddccf073d",
+        "signature": "fun urlSplit(URL: String): Map<String, String>",
+        "non_overloaded_in_scope": true
+      },
+      "direct_calls": [
+        {
+          "call_id": "kotlin-utils-006-call-001",
+          "expression": "HashMap()",
+          "line": 143,
+          "line_sha256": "cb4ebdec50bad8f5e355b1a5547eb9fb43d0ea0cfaa61699e396d55dd446e8c1",
+          "callee_name": "HashMap.<init>",
+          "call_kind": "constructor_call",
+          "resolution_status": "undetermined_external_declaration",
+          "target_declaration": null,
+          "include_in_project_source_recall": false,
+          "reason": "目标声明不在限定的 15 个文件内；保留为外部依赖边界项，不进入项目源码调用边召回率分母"
+        },
+        {
+          "call_id": "kotlin-utils-006-call-002",
+          "expression": "TruncateUrlPage(URL)",
+          "line": 145,
+          "line_sha256": "258d56ac85569a2ed19985c11d2754eb93e9c5290183ca61fd1983f962d6a21b",
+          "callee_name": "TruncateUrlPage",
+          "call_kind": "method_call",
+          "resolution_status": "resolved_in_scope",
+          "target_declaration": {
+            "name": "TruncateUrlPage",
+            "qualified_name": "com.tal.xes.app.common.ktx.utils.TalUriParamsUtil.TruncateUrlPage",
+            "owner": "TalUriParamsUtil",
+            "kind": "private_object_member_function",
+            "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/TalUriParamsUtil.kt",
+            "line": 118,
+            "line_sha256": "7aa8cf979383a6e00112b13f33bdb9c3354bf37686c63b2cfa2481e53339dccf",
+            "signature": "private fun TruncateUrlPage(strURL: String): String?",
+            "non_overloaded_in_scope": true
+          },
+          "include_in_project_source_recall": true,
+          "relation": "direct_static_call",
+          "reason": "同一 object 内的无接收者调用；私有 TruncateUrlPage 声明位于 TalUriParamsUtil.kt:118，接收一个 String 参数"
+        },
+        {
+          "call_id": "kotlin-utils-006-call-003",
+          "expression": "strUrlParam.split(\"[&]\".toRegex()).toTypedArray()",
+          "line": 146,
+          "line_sha256": "c266f6956ad640c8592fb53a8fe5bec03b1c39a0f200b8f9bbc8c739e9c5011f",
+          "callee_name": "toTypedArray",
+          "call_kind": "method_call",
+          "resolution_status": "undetermined_external_declaration",
+          "target_declaration": null,
+          "include_in_project_source_recall": false,
+          "reason": "目标声明不在限定的 15 个文件内；保留为外部依赖边界项，不进入项目源码调用边召回率分母"
+        },
+        {
+          "call_id": "kotlin-utils-006-call-004",
+          "expression": "strUrlParam.split(\"[&]\".toRegex())",
+          "line": 146,
+          "line_sha256": "c266f6956ad640c8592fb53a8fe5bec03b1c39a0f200b8f9bbc8c739e9c5011f",
+          "callee_name": "split",
+          "call_kind": "method_call",
+          "resolution_status": "undetermined_external_declaration",
+          "target_declaration": null,
+          "include_in_project_source_recall": false,
+          "reason": "目标声明不在限定的 15 个文件内；保留为外部依赖边界项，不进入项目源码调用边召回率分母"
+        },
+        {
+          "call_id": "kotlin-utils-006-call-005",
+          "expression": "\"[&]\".toRegex()",
+          "line": 146,
+          "line_sha256": "c266f6956ad640c8592fb53a8fe5bec03b1c39a0f200b8f9bbc8c739e9c5011f",
+          "callee_name": "toRegex",
+          "call_kind": "method_call",
+          "resolution_status": "undetermined_external_declaration",
+          "target_declaration": null,
+          "include_in_project_source_recall": false,
+          "reason": "目标声明不在限定的 15 个文件内；保留为外部依赖边界项，不进入项目源码调用边召回率分母"
+        },
+        {
+          "call_id": "kotlin-utils-006-call-006",
+          "expression": "strSplit.split(\"[=]\".toRegex()).toTypedArray()",
+          "line": 149,
+          "line_sha256": "aadad42e029f53c584e843f1647b5c206be17f22a1a97bf7dd3808b9e20cca2a",
+          "callee_name": "toTypedArray",
+          "call_kind": "method_call",
+          "resolution_status": "undetermined_external_declaration",
+          "target_declaration": null,
+          "include_in_project_source_recall": false,
+          "reason": "目标声明不在限定的 15 个文件内；保留为外部依赖边界项，不进入项目源码调用边召回率分母"
+        },
+        {
+          "call_id": "kotlin-utils-006-call-007",
+          "expression": "strSplit.split(\"[=]\".toRegex())",
+          "line": 149,
+          "line_sha256": "aadad42e029f53c584e843f1647b5c206be17f22a1a97bf7dd3808b9e20cca2a",
+          "callee_name": "split",
+          "call_kind": "method_call",
+          "resolution_status": "undetermined_external_declaration",
+          "target_declaration": null,
+          "include_in_project_source_recall": false,
+          "reason": "目标声明不在限定的 15 个文件内；保留为外部依赖边界项，不进入项目源码调用边召回率分母"
+        },
+        {
+          "call_id": "kotlin-utils-006-call-008",
+          "expression": "\"[=]\".toRegex()",
+          "line": 149,
+          "line_sha256": "aadad42e029f53c584e843f1647b5c206be17f22a1a97bf7dd3808b9e20cca2a",
+          "callee_name": "toRegex",
+          "call_kind": "method_call",
+          "resolution_status": "undetermined_external_declaration",
+          "target_declaration": null,
+          "include_in_project_source_recall": false,
+          "reason": "目标声明不在限定的 15 个文件内；保留为外部依赖边界项，不进入项目源码调用边召回率分母"
+        }
+      ],
+      "non_call_expressions": [],
+      "same_name_interference": {
+        "status": "not_found_in_scope",
+        "items": []
+      }
+    }
+  ],
+  "undetermined_call_targets": [
+    {
+      "call_id": "kotlin-utils-001-call-001",
+      "category": "external_dependency",
+      "include_in_project_source_recall": false,
+      "reason": "Android Context.getSystemService 的声明不在限定的 15 个文件内；仅记录源码调用表达式，不声称范围内已解析"
+    },
+    {
+      "call_id": "kotlin-utils-002-call-001",
+      "category": "external_dependency",
+      "include_in_project_source_recall": false,
+      "reason": "Android Context.getSystemService 的声明不在限定的 15 个文件内；仅记录源码调用表达式，不声称范围内已解析"
+    },
+    {
+      "call_id": "kotlin-utils-003-call-001",
+      "category": "external_dependency",
+      "include_in_project_source_recall": false,
+      "reason": "Android PackageManager.getLaunchIntentForPackage 的声明不在限定的 15 个文件内"
+    },
+    {
+      "call_id": "kotlin-utils-003-call-002",
+      "category": "external_dependency",
+      "include_in_project_source_recall": false,
+      "reason": "Android Intent 构造器声明不在限定的 15 个文件内"
+    },
+    {
+      "call_id": "kotlin-utils-003-call-003",
+      "category": "external_dependency",
+      "include_in_project_source_recall": false,
+      "reason": "Android Intent.addCategory 的声明不在限定的 15 个文件内"
+    },
+    {
+      "call_id": "kotlin-utils-003-call-004",
+      "category": "external_dependency",
+      "include_in_project_source_recall": false,
+      "reason": "Android Intent.addFlags 的声明不在限定的 15 个文件内"
+    },
+    {
+      "call_id": "kotlin-utils-003-call-005",
+      "category": "external_dependency",
+      "include_in_project_source_recall": false,
+      "reason": "Android Context.startActivity 的声明不在限定的 15 个文件内"
+    },
+    {
+      "call_id": "kotlin-utils-005-call-003",
+      "category": "external_dependency",
+      "include_in_project_source_recall": false,
+      "reason": "目标声明不在限定的 15 个文件内；保留为外部依赖边界项，不进入项目源码调用边召回率分母"
+    },
+    {
+      "call_id": "kotlin-utils-005-call-004",
+      "category": "external_dependency",
+      "include_in_project_source_recall": false,
+      "reason": "跨第 58–63 行的外部 Android SpannableStringBuilder.setSpan 调用；声明不在限定范围内"
+    },
+    {
+      "call_id": "kotlin-utils-005-call-005",
+      "category": "external_dependency",
+      "include_in_project_source_recall": false,
+      "reason": "目标声明不在限定的 15 个文件内；保留为外部依赖边界项，不进入项目源码调用边召回率分母"
+    },
+    {
+      "call_id": "kotlin-utils-005-call-006",
+      "category": "external_dependency",
+      "include_in_project_source_recall": false,
+      "reason": "目标声明不在限定的 15 个文件内；保留为外部依赖边界项，不进入项目源码调用边召回率分母"
+    },
+    {
+      "call_id": "kotlin-utils-005-call-007",
+      "category": "external_dependency",
+      "include_in_project_source_recall": false,
+      "reason": "跨第 64–69 行的外部 Android SpannableStringBuilder.setSpan 调用；声明不在限定范围内"
+    },
+    {
+      "call_id": "kotlin-utils-005-call-008",
+      "category": "external_dependency",
+      "include_in_project_source_recall": false,
+      "reason": "目标声明不在限定的 15 个文件内；保留为外部依赖边界项，不进入项目源码调用边召回率分母"
+    },
+    {
+      "call_id": "kotlin-utils-005-call-009",
+      "category": "external_dependency",
+      "include_in_project_source_recall": false,
+      "reason": "目标声明不在限定的 15 个文件内；保留为外部依赖边界项，不进入项目源码调用边召回率分母"
+    },
+    {
+      "call_id": "kotlin-utils-006-call-001",
+      "category": "external_dependency",
+      "include_in_project_source_recall": false,
+      "reason": "目标声明不在限定的 15 个文件内；保留为外部依赖边界项，不进入项目源码调用边召回率分母"
+    },
+    {
+      "call_id": "kotlin-utils-006-call-003",
+      "category": "external_dependency",
+      "include_in_project_source_recall": false,
+      "reason": "目标声明不在限定的 15 个文件内；保留为外部依赖边界项，不进入项目源码调用边召回率分母"
+    },
+    {
+      "call_id": "kotlin-utils-006-call-004",
+      "category": "external_dependency",
+      "include_in_project_source_recall": false,
+      "reason": "目标声明不在限定的 15 个文件内；保留为外部依赖边界项，不进入项目源码调用边召回率分母"
+    },
+    {
+      "call_id": "kotlin-utils-006-call-005",
+      "category": "external_dependency",
+      "include_in_project_source_recall": false,
+      "reason": "目标声明不在限定的 15 个文件内；保留为外部依赖边界项，不进入项目源码调用边召回率分母"
+    },
+    {
+      "call_id": "kotlin-utils-006-call-006",
+      "category": "external_dependency",
+      "include_in_project_source_recall": false,
+      "reason": "目标声明不在限定的 15 个文件内；保留为外部依赖边界项，不进入项目源码调用边召回率分母"
+    },
+    {
+      "call_id": "kotlin-utils-006-call-007",
+      "category": "external_dependency",
+      "include_in_project_source_recall": false,
+      "reason": "目标声明不在限定的 15 个文件内；保留为外部依赖边界项，不进入项目源码调用边召回率分母"
+    },
+    {
+      "call_id": "kotlin-utils-006-call-008",
+      "category": "external_dependency",
+      "include_in_project_source_recall": false,
+      "reason": "目标声明不在限定的 15 个文件内；保留为外部依赖边界项，不进入项目源码调用边召回率分母"
+    }
+  ],
+  "summary": {
+    "selected_target_count": 6,
+    "external_dependency_boundary_target_count": 3,
+    "project_source_positive_target_count": 3,
+    "direct_explicit_call_count": 25,
+    "project_source_positive_call_count": 4,
+    "resolved_to_declaration_in_scope_count": 4,
+    "undetermined_external_call_target_count": 21,
+    "dynamic_binding_call_count": 0,
+    "same_name_negative_count": 0,
+    "similar_name_declaration_negative_count": 1,
+    "same_name_negative_note": "六个入选目标名称在限定的 15 个文件中均未找到完全同名干扰；priceLable/priceLabel 的相似名角色另按任务记录",
+    "recall_status": "尚未执行对照，未计算召回率；只有四个 resolved_in_scope 调用可构成后续项目源码边召回率基准",
+    "human_review_status": "pending"
+  },
+  "revised_at": "2026-12-17T08:41:29Z",
+  "freeze_status": "冻结草案：完整性已固定，语义待人工复核",
+  "freeze_semantics": "哈希仅证明文件内容和标注行未变化，不证明标注正确，也不替代人工确认",
+  "revision": {
+    "version": 2,
+    "supersedes_sha256": "8667babf91ec33bb6d4163e7170ffa39dc5a21d82c3f7b348a5155d73b3bfb10",
+    "reason": "r1 的三个目标只有外部依赖调用，无法提供项目源码调用边正例；r2 保留其为边界样本并补充三个含范围内正例的目标",
+    "human_review_status_after_revision": "pending"
+  },
+  "metric_denominators": {
+    "project_source_call_recall": {
+      "status": "benchmark_not_executed",
+      "denominator": 4,
+      "positive_call_ids": [
+        "kotlin-utils-004-call-001",
+        "kotlin-utils-005-call-001",
+        "kotlin-utils-005-call-002",
+        "kotlin-utils-006-call-002"
+      ],
+      "scope": "仅上述四个调用表达式及其在限定 15 文件内确认的目标声明",
+      "excluded": "undetermined_external_declaration 不进入该项目源码调用边召回率分母，单独报告外部依赖边界",
+      "human_review_required_before_use": true
+    },
+    "external_dependency_boundary": {
+      "denominator": 21,
+      "purpose": "保留外部声明未核实项，不用于衡量项目源码调用边是否找对"
+    }
+  }
+}

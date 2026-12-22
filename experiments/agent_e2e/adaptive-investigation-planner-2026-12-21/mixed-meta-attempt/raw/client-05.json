@@ -1,0 +1,399 @@
+{
+  "schema_version": 1,
+  "experiment_id": "adaptive-investigation-planner-2026-12-21",
+  "task_id": "client-05",
+  "category": "client_source",
+  "expected_scope": "client_source",
+  "expected_a2a_required": false,
+  "question": "客户端实际传给后端的参数名和参数值是什么？",
+  "model": {
+    "provider": "openai",
+    "provider_name": "OpenAI",
+    "model_name": "deepseek-v4.1-flash",
+    "compatibility_mode": "standard"
+  },
+  "fingerprints": {
+    "experiment": "2ed40765b64a70d40a74d4de259d0e29e8a394910afdf968e76d10369764bedb",
+    "dataset": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+    "provenance": "6a80b11c41754d51273a887e118acad55909ba4f8f090a607b191b2893b662ad",
+    "requirements": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+    "matrix": "e486c3ed367e5654d4b3e0b671764831bf073c2228d2462dd5a9d9c2788668c6",
+    "design": "e1096a66d3c9d1c18cf2f58ae4cbe3a2601366d92020e5d754a29227adba7848",
+    "runner": "c5452ad3532abf7b9b5a9b4f1a7e1b83b768e7c07e40f4cee86122ac42edae4d",
+    "runtime_files": {
+      "src/app.ts": "3225e11fe210e465ae877e233ca700c1e182f3c6135b57f721ad8a07c509c342",
+      "src/config.ts": "ae0df8f2bac87036943f56f3cfda837fa1bb024af7b1c3304185428c0d04c6bf",
+      "src/capabilities/lazy-source.ts": "318918f56950bebae0ebc881e0765af9aabafe80c52a0a7c3a72c02b478cf9dc",
+      "src/capabilities/mcp.ts": "4a4a62274e8902745e6e4d08f731ad15618e75805ce800321ec417bde19664d0",
+      "src/capabilities/session.ts": "7ebe30a047b85cba57b11b963efcc05851ebb4696997c4bbc94716849342665a",
+      "src/diagnosis/agent.ts": "cfc39102b6ffae19709c713572ea6307e25eae47a9595f3c421313a3fba12db5",
+      "src/diagnosis/final-answer-validator.ts": "7d31e3c36fdf7f5c08f8a7335eba8139cb64c34183175a4c26d95190746fa2c8",
+      "src/diagnosis/investigation-scope.ts": "0e7649a6a6d3ce2080830688f2a3c97fe20af7d47b07246a6caf587a298c4986",
+      "src/diagnosis/investigation-plan.ts": "4893912db377863acf6a6517cbcb54969eaec1da885776cc0270d7c01b5fb1ee",
+      "src/diagnosis/observations.ts": "c87e7350d620bbd6a966fe7307fa58fa3ef1ea44ef83602cdd9853385e317c39",
+      "src/diagnosis/run-round.ts": "188936a94a6b330191bc2af8c4f4df3434ed1b87fc0e37830caa7929538d1283",
+      "src/diagnosis/source-binding.ts": "3ba6baab99f2ed25bcc94653f2d1f65cd151cb32f3a8f0bb8c9b43723e7d0111",
+      "src/model/configuration.ts": "a2570ec608200d4af2a7e0b647c13b7e698580955dd6ae31860130fb45fad0a6",
+      "src/evaluation/live.ts": "92e13503e2f9f71a5ce1801ca037a4da1faf2e210b8ca86afcf2e84264426151"
+    }
+  },
+  "config": {
+    "budget_seconds": 180,
+    "max_remote_calls": 1,
+    "a2a_wait_seconds": 60,
+    "compass_configured": true,
+    "code_index_mode": "builtin",
+    "code_navigation_enabled": true,
+    "code_catalog_enabled": false
+  },
+  "source_bindings": {
+    "workspace_layout": {
+      "XesUtilTool/src/main/ets/utils/AppUtil.ets": "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+      "XesUtilTool/src/main/ets/utils/DeviceUtil.ets": "XesUtilTool/src/main/ets/utils/DeviceUtil.ets",
+      "XesUtilTool/src/main/ets/utils/DisplayUtil.ets": "XesUtilTool/src/main/ets/utils/DisplayUtil.ets",
+      "XesUtilTool/src/main/ets/utils/LogUtil.ets": "XesUtilTool/src/main/ets/utils/LogUtil.ets"
+    },
+    "source_repositories": [
+      {
+        "repository_id": "registry-87be3c995a823343daae",
+        "repository_name": "peiyou_xueersi_harmony/xesapp",
+        "requested_ref": "7.105.0",
+        "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+        "role": "shell",
+        "mount_path": ""
+      }
+    ]
+  },
+  "conversation_id": "conv-2abd9d487f",
+  "run_id": "adaptive-obs-client-05",
+  "started_at": "2026-12-21T10:52:08.840Z",
+  "elapsed_ms": 10577,
+  "terminal": "completed",
+  "verdict": "insufficient_evidence",
+  "text": "判定：证据不足\n\n目前还无法确定客户端实际传给后端的参数名和参数值，因为本轮没有拿到具体的接口路径、功能场景或相关日志，源码里也还没有定位到对应请求。\n\n需要你补充以下任一信息，我就能直接查证：\n1. 具体接口或功能场景（例如提交订单、学员列表、课程详情等）；\n2. 一段相关日志或抓包中看到的字段名；\n3. 若涉及具体学员，提供学员编号或 uid。\n\n拿到信息后，我会读取对应源码，确认请求参数里各字段名如何组装、实际填的值来自哪里，并附上观测依据。字段名一律以观测原文为准，不做改写。",
+  "error": null,
+  "compass_followup_pending": false,
+  "tool_usage": {
+    "attempted": 3,
+    "failed": 1,
+    "accepted": 2,
+    "budget_attempted": 3,
+    "budget_failures": 1,
+    "blocked": 0,
+    "reused": 0,
+    "coalesced_reads": 0,
+    "peak_reads": 2,
+    "nudges": 0,
+    "soft_closed": 0,
+    "observations": 0,
+    "progress_updates": 0,
+    "excluded_claims": 0,
+    "validation_retries": 1,
+    "source_read_validation_triggers": 0,
+    "source_read_validation_retries": 0,
+    "source_read_validation_recovered": 0,
+    "source_read_validation_fallbacks": 0,
+    "server_consult_required": 0,
+    "server_consult_called": 0,
+    "server_consult_recovered": 0,
+    "server_consult_fallbacks": 0,
+    "server_claim_without_remote_evidence": 0,
+    "resolved_source_citations": 0,
+    "model_requests": 4,
+    "summary_requests": 0,
+    "eviction_passes": 0,
+    "evicted_results": 0,
+    "evicted_chars": 0,
+    "ephemeral_cleared": 0,
+    "summaries": 0,
+    "cache_read_tokens": 34944,
+    "elapsed_ms": 7444
+  },
+  "fixture_rejections": [
+    "回答缺少判定锚点。请在首行输出「判定：已定位|可能定位|证据不足|工具异常|信息查询」之一，再展开结论。"
+  ],
+  "steps": [
+    {
+      "id": "call_00_1imklcpv56t0ow6m7nhfzff9",
+      "tool": "search_knowledge",
+      "status": "completed",
+      "summary": "调用 search_knowledge",
+      "arguments_summary": "{\"query\":\"客户端实际传给后端的参数名和参数值\",\"scope\":\"all\",\"end\":\"harmony\",\"version\":\"7.105.0\",\"limit\":5,\"domains\":null}",
+      "result_summary": "{\"result\":[]}",
+      "duration_ms": 81,
+      "created_at": "2026-12-21T10:52:13.186Z"
+    },
+    {
+      "id": "call_00_xc807ydqqgcgeblky4dl4q1k",
+      "tool": "read_project_file",
+      "status": "failed",
+      "summary": "调用 read_project_file",
+      "arguments_summary": "{\"relative_path\":\"entry/src/main/ets/\",\"start_line\":null,\"end_line\":null,\"max_chars\":100,\"additional_ranges\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"name\":\"Error\",\"cause\":{\"message\":\"Error calling tool 'read_project_file': path does not exist\",\"domain\":\"MCP\",\"category\":\"THIRD_PARTY\",\"code\":\"MCP_CLIENT_TOOL_EXECUTION_FAILED\",\"details\":{\"toolName\":\"read_project_file\",\"serverName\":\"repository\"}},\"id\":\"TOOL_EXECUTION_FAILED\",\"domain\":\"TOOL\",\"category\":\"USER\",\"details\":{\"errorMessage\":\"{\\\"message\\\":\\\"Error calling tool 'read_project_file': path does not exist\\\",\\\"domain\\\":\\\"MCP\\\",\\\"category\\\":\\\"THIRD_PARTY\\\",\\\"code\\\":\\\"MCP_CLIENT_TOOL_EXECUTIO…",
+      "duration_ms": 409,
+      "created_at": "2026-12-21T10:52:14.722Z"
+    },
+    {
+      "id": "call_01_u5ddmut65sysm0flctthb9hh",
+      "tool": "list_project_files",
+      "status": "completed",
+      "summary": "调用 list_project_files",
+      "arguments_summary": "{\"pattern\":\"*.ets\",\"limit\":30,\"target\":\"incident\"}",
+      "result_summary": "{\"result\":[\"XesUtilTool/src/main/ets/utils/AppUtil.ets\",\"XesUtilTool/src/main/ets/utils/DeviceUtil.ets\",\"XesUtilTool/src/main/ets/utils/DisplayUtil.ets\",\"XesUtilTool/src/main/ets/utils/LogUtil.ets\"]}",
+      "duration_ms": 409,
+      "created_at": "2026-12-21T10:52:14.724Z"
+    }
+  ],
+  "tool_traces": [
+    {
+      "phase": "request",
+      "call_id": "call_00_1imklcpv56t0ow6m7nhfzff9",
+      "tool": "search_knowledge",
+      "arguments": {
+        "query": "客户端实际传给后端的参数名和参数值",
+        "scope": "all",
+        "end": "harmony",
+        "version": "7.105.0",
+        "limit": 5,
+        "domains": null
+      },
+      "created_at": "2026-12-21T10:52:13.186Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_1imklcpv56t0ow6m7nhfzff9",
+      "tool": "search_knowledge",
+      "status": "completed",
+      "result": {
+        "result": []
+      },
+      "duration_ms": 81,
+      "created_at": "2026-12-21T10:52:13.267Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_xc807ydqqgcgeblky4dl4q1k",
+      "tool": "read_project_file",
+      "arguments": {
+        "relative_path": "entry/src/main/ets/",
+        "start_line": null,
+        "end_line": null,
+        "max_chars": 100,
+        "additional_ranges": null,
+        "target": "incident"
+      },
+      "created_at": "2026-12-21T10:52:14.722Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_01_u5ddmut65sysm0flctthb9hh",
+      "tool": "list_project_files",
+      "arguments": {
+        "pattern": "*.ets",
+        "limit": 30,
+        "target": "incident"
+      },
+      "created_at": "2026-12-21T10:52:14.724Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_xc807ydqqgcgeblky4dl4q1k",
+      "tool": "read_project_file",
+      "status": "failed",
+      "result": null,
+      "error": {
+        "name": "Error",
+        "cause": {
+          "message": "Error calling tool 'read_project_file': path does not exist",
+          "id": "MCP_CLIENT_TOOL_EXECUTION_FAILED",
+          "domain": "MCP",
+          "category": "THIRD_PARTY",
+          "details": {
+            "toolName": "read_project_file",
+            "serverName": "repository"
+          }
+        },
+        "id": "TOOL_EXECUTION_FAILED",
+        "domain": "TOOL",
+        "category": "USER",
+        "details": {
+          "errorMessage": "{\"message\":\"Error calling tool 'read_project_file': path does not exist\",\"domain\":\"MCP\",\"category\":\"THIRD_PARTY\",\"code\":\"MCP_CLIENT_TOOL_EXECUTION_FAILED\",\"details\":{\"toolName\":\"read_project_file\",\"serverName\":\"repository\"}}",
+          "model": "deepseek-v4.1-flash"
+        }
+      },
+      "duration_ms": 409,
+      "created_at": "2026-12-21T10:52:15.131Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_01_u5ddmut65sysm0flctthb9hh",
+      "tool": "list_project_files",
+      "status": "completed",
+      "result": {
+        "result": [
+          "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+          "XesUtilTool/src/main/ets/utils/DeviceUtil.ets",
+          "XesUtilTool/src/main/ets/utils/DisplayUtil.ets",
+          "XesUtilTool/src/main/ets/utils/LogUtil.ets"
+        ]
+      },
+      "duration_ms": 409,
+      "created_at": "2026-12-21T10:52:15.133Z"
+    }
+  ],
+  "events": [
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_1imklcpv56t0ow6m7nhfzff9",
+        "tool": "search_knowledge",
+        "status": "running",
+        "summary": "调用 search_knowledge",
+        "arguments_summary": "{\"query\":\"客户端实际传给后端的参数名和参数值\",\"scope\":\"all\",\"end\":\"harmony\",\"version\":\"7.105.0\",\"limit\":5,\"domains\":null}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-21T10:52:13.186Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_1imklcpv56t0ow6m7nhfzff9",
+        "tool": "search_knowledge",
+        "status": "completed",
+        "summary": "调用 search_knowledge",
+        "arguments_summary": "{\"query\":\"客户端实际传给后端的参数名和参数值\",\"scope\":\"all\",\"end\":\"harmony\",\"version\":\"7.105.0\",\"limit\":5,\"domains\":null}",
+        "result_summary": "{\"result\":[]}",
+        "duration_ms": 81,
+        "created_at": "2026-12-21T10:52:13.186Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_xc807ydqqgcgeblky4dl4q1k",
+        "tool": "read_project_file",
+        "status": "running",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"relative_path\":\"entry/src/main/ets/\",\"start_line\":null,\"end_line\":null,\"max_chars\":100,\"additional_ranges\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-21T10:52:14.722Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_u5ddmut65sysm0flctthb9hh",
+        "tool": "list_project_files",
+        "status": "running",
+        "summary": "调用 list_project_files",
+        "arguments_summary": "{\"pattern\":\"*.ets\",\"limit\":30,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-21T10:52:14.724Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_xc807ydqqgcgeblky4dl4q1k",
+        "tool": "read_project_file",
+        "status": "failed",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"relative_path\":\"entry/src/main/ets/\",\"start_line\":null,\"end_line\":null,\"max_chars\":100,\"additional_ranges\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"name\":\"Error\",\"cause\":{\"message\":\"Error calling tool 'read_project_file': path does not exist\",\"domain\":\"MCP\",\"category\":\"THIRD_PARTY\",\"code\":\"MCP_CLIENT_TOOL_EXECUTION_FAILED\",\"details\":{\"toolName\":\"read_project_file\",\"serverName\":\"repository\"}},\"id\":\"TOOL_EXECUTION_FAILED\",\"domain\":\"TOOL\",\"category\":\"USER\",\"details\":{\"errorMessage\":\"{\\\"message\\\":\\\"Error calling tool 'read_project_file': path does not exist\\\",\\\"domain\\\":\\\"MCP\\\",\\\"category\\\":\\\"THIRD_PARTY\\\",\\\"code\\\":\\\"MCP_CLIENT_TOOL_EXECUTIO…",
+        "duration_ms": 409,
+        "created_at": "2026-12-21T10:52:14.722Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_u5ddmut65sysm0flctthb9hh",
+        "tool": "list_project_files",
+        "status": "completed",
+        "summary": "调用 list_project_files",
+        "arguments_summary": "{\"pattern\":\"*.ets\",\"limit\":30,\"target\":\"incident\"}",
+        "result_summary": "{\"result\":[\"XesUtilTool/src/main/ets/utils/AppUtil.ets\",\"XesUtilTool/src/main/ets/utils/DeviceUtil.ets\",\"XesUtilTool/src/main/ets/utils/DisplayUtil.ets\",\"XesUtilTool/src/main/ets/utils/LogUtil.ets\"]}",
+        "duration_ms": 409,
+        "created_at": "2026-12-21T10:52:14.724Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "text",
+      "delta": "判定：证据不足\n\n目前还无法确定客户端实际传给后端的参数名和参数值，因为本轮没有拿到具体的接口路径、功能场景或相关日志，源码里也还没有定位到对应请求。\n\n需要你补充以下任一信息，我就能直接查证：\n1. 具体接口或功能场景（例如提交订单、学员列表、课程详情等）；\n2. 一段相关日志或抓包中看到的字段名；\n3. 若涉及具体学员，提供学员编号或 uid。\n\n拿到信息后，我会读取对应源码，确认请求参数里各字段名如何组装、实际填的值来自哪里，并附上观测依据。字段名一律以观测原文为准，不做改写。"
+    },
+    {
+      "type": "completed",
+      "verdict": "insufficient_evidence",
+      "input_tokens": 35769,
+      "output_tokens": 659,
+      "context_tokens": 8962,
+      "context_cache_read_tokens": 8704,
+      "tool_usage": {
+        "attempted": 3,
+        "failed": 1,
+        "accepted": 2,
+        "budget_attempted": 3,
+        "budget_failures": 1,
+        "blocked": 0,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 2,
+        "nudges": 0,
+        "soft_closed": 0,
+        "observations": 0,
+        "progress_updates": 0,
+        "excluded_claims": 0,
+        "validation_retries": 1,
+        "source_read_validation_triggers": 0,
+        "source_read_validation_retries": 0,
+        "source_read_validation_recovered": 0,
+        "source_read_validation_fallbacks": 0,
+        "server_consult_required": 0,
+        "server_consult_called": 0,
+        "server_consult_recovered": 0,
+        "server_consult_fallbacks": 0,
+        "server_claim_without_remote_evidence": 0,
+        "resolved_source_citations": 0,
+        "model_requests": 4,
+        "summary_requests": 0,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "cache_read_tokens": 34944,
+        "elapsed_ms": 7444
+      }
+    }
+  ],
+  "evidence_state": {
+    "entries": [],
+    "registry_version": 1
+  },
+  "messages_state": [
+    {
+      "role": "user",
+      "content": "客户端实际传给后端的参数名和参数值是什么？"
+    },
+    {
+      "role": "assistant",
+      "content": "本轮我没有拿到足够信息来确定你指的是哪个接口或哪次请求：知识库里没有检索到对应条目，上一条消息也未包含具体的接口路径、场景或日志。\n\n请补充以下任一信息，我就能直接查出客户端实际传给后端的参数名和参数值。这里的“参数名”以源码或日志中的原文为准，我不会猜测，也不会改写名称。\n\n1. 具体接口或场景，例如“提交订单”“学员列表”“课程详情”这类功能的路径或名称；或\n2. 一段相关日志，或你观察到参数的位置，例如抓包截图中的字段名；或\n3. 如果问题与某个学员有关，提供学员编号或 uid，我顺着对应链路定位。\n\n拿到这些信息后，我会读取对应源码，确认请求体或查询参数中各个字段名是如何组装的、实际填入的值从哪里来，并附上观测依据。"
+    },
+    {
+      "role": "user",
+      "content": "回答缺少判定锚点。请在首行输出「判定：已定位|可能定位|证据不足|工具异常|信息查询」之一，再展开结论。"
+    },
+    {
+      "role": "assistant",
+      "content": "判定：证据不足\n\n目前还无法确定客户端实际传给后端的参数名和参数值，因为本轮没有拿到具体的接口路径、功能场景或相关日志，源码里也还没有定位到对应请求。\n\n需要你补充以下任一信息，我就能直接查证：\n1. 具体接口或功能场景（例如提交订单、学员列表、课程详情等）；\n2. 一段相关日志或抓包中看到的字段名；\n3. 若涉及具体学员，提供学员编号或 uid。\n\n拿到信息后，我会读取对应源码，确认请求参数里各字段名如何组装、实际填的值来自哪里，并附上观测依据。字段名一律以观测原文为准，不做改写。"
+    }
+  ],
+  "frozen_sources_verified_before": true,
+  "frozen_sources_verified_after": true
+}

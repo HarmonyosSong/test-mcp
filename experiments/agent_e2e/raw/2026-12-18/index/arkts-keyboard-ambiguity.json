@@ -1,0 +1,1130 @@
+{
+  "schema_version": 1,
+  "group": "index",
+  "task_id": "arkts-keyboard-ambiguity",
+  "language": "arkts",
+  "dimension": "ambiguity_uncertainty",
+  "prompt": "请阅读源码回答：AppUtil.getKeyboardAvoidMode() 从哪里取得当前模式，源码按什么条件判断并返回什么值？其中字符串比较 'KeyBoardAvoidMode.RESIZE' 是否足以证明运行时一定命中某个分支？请区分源码能确定的分支语义和仅凭静态源码无法确定的运行时事实。",
+  "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+  "source_manifest_sha256": "e3233863cd313b065caa48178239a9cd5e3fb58cf215a5c2123a78640775edab",
+  "model": {
+    "provider": "openai",
+    "provider_name": "OpenAI",
+    "model_name": "deepseek-v4.1-flash",
+    "compatibility_mode": "standard"
+  },
+  "config": {
+    "code_index_mode": "builtin",
+    "code_navigation_enabled": true,
+    "code_catalog_enabled": true,
+    "budget_seconds": 180,
+    "max_remote_calls": 0,
+    "history_budget_chars": 24000,
+    "context_eviction_enabled": true,
+    "context_eviction_budget_tokens": 70000
+  },
+  "conversation_id": "conv-67b4385b6d",
+  "started_at": "2026-12-18T09:02:53.405Z",
+  "elapsed_ms": 19433,
+  "terminal": "completed",
+  "verdict": "info_lookup",
+  "text": "判定：信息查询\n\n**一、取值来源**\n\n`AppUtil.getKeyboardAvoidMode()` 不缓存、不读配置，每次调用都实时向 UIContext 询问：先取 `AppUtil.getUIContext()`，再调它的 `getKeyboardAvoidMode()` 拿到 `mode`（XesUtilTool/src/main/ets/utils/AppUtil.ets:90-91，ev-8b47579f009ae808）。而 `getUIContext()` 的实现是 `AppUtil.getMainWindow().getUIContext()`，主窗口又来自 `AppUtil.windowStage.getMainWindowSync()`（同文件 70-72 行、59-64 行，ev-8b47579f009ae808），所以取值链路是 windowStage → 主窗口 → UIContext → 系统当前避让模式。注意本仓库里 `setKeyboardAvoidMode` 也是透传到同一个 UIContext（106-107 行，ev-7af76fbe9a64b0ce）。\n\n**二、源码的判断分支与返回值**\n\n函数体只有四行逻辑（ev-8b47579f009ae808）：\n\n| 条件 | 返回 |\n|---|---|\n| `typeof mode === 'string'` 且 `'KeyBoardAvoidMode.RESIZE' === mode` | `KeyboardAvoidMode.RESIZE` |\n| `typeof mode === 'string'` 但不等于上面那个字符串 | `KeyboardAvoidMode.OFFSET` |\n| `mode` 不是字符串（含枚举值/数字等） | 原样 `return mode`，不做任何映射 |\n\n也就是说，字符串归一化只发生在「取到的是字符串」这一条路上，且只认 `'KeyBoardAvoidMode.RESIZE'` 这一个字面量，其余一律当 OFFSET；非字符串则完全透传。\n\n**三、字符串比较能否证明运行时一定命中某分支**\n\n不能。这里要拆开两件事：\n\n- 源码能确定的：分支语义如上表——一旦 `mode` 确实是字符串，且与 `'KeyBoardAvoidMode.RESIZE'` 全等，才会返回 RESIZE；字符串但拼写不同（例如 `RESIZE`、`resize`、`KeyBoardAvoidMode.resize`、带空格等）会落到 OFFSET，这个字面量比较其实是脆的，大小写和前缀都不能容忍。\n- 源码不能确定的：运行时 `UIContext.getKeyboardAvoidMode()` 到底返回字符串还是 `KeyboardAvoidMode` 枚举值。这取决于 ArkUI 框架实现与设备/系统版本、以及当前窗口实际生效的避让模式（默认值、是否被业务代码改过）。仓库里只有这一处调用点、且 `KeyBoardAvoidMode` 是从 `@kit.ArkUI` 导入的枚举（第 4 行，ev-f3ce6811e56669e0），框架内部返回值形态不在本次快照内，静态代码无法判定。\n\n由此产生两个实际后果，也都只能在工作台/对象上实测才能确认：如果框架返回的是枚举（非字符串），第 92-98 行的字符串判断整段被跳过，原值直出，那么「RESIZE 分支是否命中」这个问题本身就不成立；如果框架返回字符串，则需要实测该字符串的准确拼写，才能知道是走 RESIZE 还是被误判成 OFFSET（比如拼写与 `'KeyBoardAvoidMode.RESIZE'` 不一致时会静默返回 OFFSET）。\n\n顺带说明一点边界：本次检索命中仅限 AppUtil.ets 这一处定义与调用，仓库中未见其它 `getKeyboardAvoidMode` 调用方，也未见 `AppUtil.init` 在本快照可读文件中的调用位置（ev-72834764e842d14e 等检索为 4 个文件范围），所以「windowStage 是否已初始化」这一前置条件同样无法仅凭静态源码确认。若需要定论，最小补充信息是：运行期 `mode` 的实测类型与取值（打印一次 `typeof mode` 和 `mode` 即可），以及当前设备/系统版本。",
+  "error": null,
+  "failure_category": null,
+  "budget_exceeded": false,
+  "tokens": {
+    "input_tokens": 86189,
+    "output_tokens": 2069,
+    "context_tokens": 14952,
+    "context_cache_read_tokens": 2048
+  },
+  "tool_usage": {
+    "attempted": 11,
+    "failed": 4,
+    "accepted": 7,
+    "budget_attempted": 7,
+    "budget_failures": 0,
+    "blocked": 4,
+    "reused": 0,
+    "coalesced_reads": 0,
+    "peak_reads": 2,
+    "nudges": 1,
+    "soft_closed": 0,
+    "observations": 23,
+    "first_evidence_ms": 1475,
+    "progress_updates": 0,
+    "excluded_claims": 0,
+    "validation_retries": 0,
+    "resolved_source_citations": 0,
+    "model_requests": 7,
+    "summary_requests": 0,
+    "eviction_passes": 0,
+    "evicted_results": 0,
+    "evicted_chars": 0,
+    "ephemeral_cleared": 0,
+    "summaries": 0,
+    "cache_read_tokens": 60928,
+    "elapsed_ms": 15929
+  },
+  "steps": [
+    {
+      "id": "call_00_853qe6pfxf4bliu4fdlul38e",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"getKeyboardAvoidMode\",\"file_glob\":null,\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-54699bcebbf8554d\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets:90\",\"source_context\":{\"repository_id\":\"registry-87be3c995a823343daae\",\"resolved_commit\":\"0a85dc817b3bde986e9a10ef80e6fda29101d3b4\",\"path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\"},\"observation_context\":{\"source_platforms\":[\"harmony\"]}},{\"id\":\"ev-2bc1841a63b6d33b\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesUtilTool/src/…",
+      "duration_ms": 41,
+      "created_at": "2026-12-18T09:02:58.138Z"
+    },
+    {
+      "id": "call_01_jhpkzsuqce4xqp65p88p2wk0",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"KeyBoardAvoidMode\",\"file_glob\":null,\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-f3ce6811e56669e0\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets:4\",\"source_context\":{\"repository_id\":\"registry-87be3c995a823343daae\",\"resolved_commit\":\"0a85dc817b3bde986e9a10ef80e6fda29101d3b4\",\"path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\"},\"observation_context\":{\"source_platforms\":[\"harmony\"]}},{\"id\":\"ev-92323861f2aa1a57\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesUtilTool/src/m…",
+      "duration_ms": 41,
+      "created_at": "2026-12-18T09:02:58.140Z"
+    },
+    {
+      "id": "call_00_9lif4h3n43p5fhqlvcewcj1y",
+      "tool": "read_project_file",
+      "status": "completed",
+      "summary": "调用 read_project_file",
+      "arguments_summary": "{\"relative_path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\",\"start_line\":1,\"end_line\":120,\"max_chars\":6000,\"additional_ranges\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-8b47579f009ae808\",\"kind\":\"source\",\"source\":\"mcp:read_project_file\",\"location\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets:1\",\"source_context\":{\"repository_id\":\"registry-87be3c995a823343daae\",\"resolved_commit\":\"0a85dc817b3bde986e9a10ef80e6fda29101d3b4\",\"path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\"},\"observation_context\":{\"source_platforms\":[\"harmony\"],\"delivered_end_line\":120}}],\"result\":{\"path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\",\"start_line\":1,\"end_li…",
+      "duration_ms": 28,
+      "created_at": "2026-12-18T09:02:59.352Z"
+    },
+    {
+      "id": "call_00_e1ie9ib6ajpmzjzhewzcfjy3",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"getKeyboardAvoidMode\",\"file_glob\":\"**/*\",\"limit\":40,\"cursor\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-f5fae10e4e9a94a5\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets:90\",\"source_context\":{\"repository_id\":\"registry-87be3c995a823343daae\",\"resolved_commit\":\"0a85dc817b3bde986e9a10ef80e6fda29101d3b4\",\"path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\"},\"observation_context\":{\"source_platforms\":[\"harmony\"]}},{\"id\":\"ev-5cb77b601cf59f2e\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesUtilTool/src/…",
+      "duration_ms": 173,
+      "created_at": "2026-12-18T09:03:00.821Z"
+    },
+    {
+      "id": "call_01_zujdg087jcooma9yfzvxaooq",
+      "tool": "search_project_text",
+      "status": "failed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{}",
+      "result_summary": "{\"name\":\"Error\"}",
+      "duration_ms": 163,
+      "created_at": "2026-12-18T09:03:00.829Z"
+    },
+    {
+      "id": "call_00_l04caqyvfkdhzkdxm692sjev",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"KeyBoardAvoidMode\",\"file_glob\":\"**/*\",\"limit\":40,\"cursor\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-0e06f28ee3db7681\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets:4\",\"source_context\":{\"repository_id\":\"registry-87be3c995a823343daae\",\"resolved_commit\":\"0a85dc817b3bde986e9a10ef80e6fda29101d3b4\",\"path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\"},\"observation_context\":{\"source_platforms\":[\"harmony\"]}},{\"id\":\"ev-9abd96f2d65f1373\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesUtilTool/src/m…",
+      "duration_ms": 26,
+      "created_at": "2026-12-18T09:03:02.351Z"
+    },
+    {
+      "id": "call_01_kw01lrcz7vo0e7sq1irxv5kp",
+      "tool": "search_project_text",
+      "status": "failed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{}",
+      "result_summary": "{\"name\":\"Error\"}",
+      "duration_ms": 12,
+      "created_at": "2026-12-18T09:03:02.364Z"
+    },
+    {
+      "id": "call_00_vvb819cxmg5u9ngzgqqynb3f",
+      "tool": "search_project_text",
+      "status": "failed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{}",
+      "result_summary": "{\"name\":\"Error\"}",
+      "duration_ms": 13,
+      "created_at": "2026-12-18T09:03:03.778Z"
+    },
+    {
+      "id": "call_01_xmk635aijr7rlsynvudm8vmt",
+      "tool": "search_project_text",
+      "status": "failed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{}",
+      "result_summary": "{\"name\":\"Error\"}",
+      "duration_ms": 7,
+      "created_at": "2026-12-18T09:03:03.785Z"
+    },
+    {
+      "id": "call_00_s61v3faprwnwh6vzdl3046uu",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"AppUtil.init\",\"file_glob\":\"**/*\",\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"AppUtil.init\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":4,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+      "duration_ms": 36,
+      "created_at": "2026-12-18T09:03:05.102Z"
+    },
+    {
+      "id": "call_01_ghono7t3ltbiyb71didotfou",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"setKeyboardAvoidMode\",\"file_glob\":\"**/*\",\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-72834764e842d14e\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets:106\",\"source_context\":{\"repository_id\":\"registry-87be3c995a823343daae\",\"resolved_commit\":\"0a85dc817b3bde986e9a10ef80e6fda29101d3b4\",\"path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\"},\"observation_context\":{\"source_platforms\":[\"harmony\"]}},{\"id\":\"ev-ea32ff2ea910a7cf\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesUtilTool/src…",
+      "duration_ms": 31,
+      "created_at": "2026-12-18T09:03:05.109Z"
+    }
+  ],
+  "events": [
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_853qe6pfxf4bliu4fdlul38e",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"getKeyboardAvoidMode\",\"file_glob\":null,\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:02:58.138Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_jhpkzsuqce4xqp65p88p2wk0",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"KeyBoardAvoidMode\",\"file_glob\":null,\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:02:58.140Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_853qe6pfxf4bliu4fdlul38e",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"getKeyboardAvoidMode\",\"file_glob\":null,\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-54699bcebbf8554d\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets:90\",\"source_context\":{\"repository_id\":\"registry-87be3c995a823343daae\",\"resolved_commit\":\"0a85dc817b3bde986e9a10ef80e6fda29101d3b4\",\"path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\"},\"observation_context\":{\"source_platforms\":[\"harmony\"]}},{\"id\":\"ev-2bc1841a63b6d33b\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesUtilTool/src/…",
+        "duration_ms": 41,
+        "created_at": "2026-12-18T09:02:58.138Z"
+      },
+      "evidence_entry_count": 10
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_jhpkzsuqce4xqp65p88p2wk0",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"KeyBoardAvoidMode\",\"file_glob\":null,\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-f3ce6811e56669e0\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets:4\",\"source_context\":{\"repository_id\":\"registry-87be3c995a823343daae\",\"resolved_commit\":\"0a85dc817b3bde986e9a10ef80e6fda29101d3b4\",\"path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\"},\"observation_context\":{\"source_platforms\":[\"harmony\"]}},{\"id\":\"ev-92323861f2aa1a57\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesUtilTool/src/m…",
+        "duration_ms": 41,
+        "created_at": "2026-12-18T09:02:58.140Z"
+      },
+      "evidence_entry_count": 10
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_9lif4h3n43p5fhqlvcewcj1y",
+        "tool": "read_project_file",
+        "status": "running",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"relative_path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\",\"start_line\":1,\"end_line\":120,\"max_chars\":6000,\"additional_ranges\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:02:59.352Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_9lif4h3n43p5fhqlvcewcj1y",
+        "tool": "read_project_file",
+        "status": "completed",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"relative_path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\",\"start_line\":1,\"end_line\":120,\"max_chars\":6000,\"additional_ranges\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-8b47579f009ae808\",\"kind\":\"source\",\"source\":\"mcp:read_project_file\",\"location\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets:1\",\"source_context\":{\"repository_id\":\"registry-87be3c995a823343daae\",\"resolved_commit\":\"0a85dc817b3bde986e9a10ef80e6fda29101d3b4\",\"path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\"},\"observation_context\":{\"source_platforms\":[\"harmony\"],\"delivered_end_line\":120}}],\"result\":{\"path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\",\"start_line\":1,\"end_li…",
+        "duration_ms": 28,
+        "created_at": "2026-12-18T09:02:59.352Z"
+      },
+      "evidence_entry_count": 11
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_e1ie9ib6ajpmzjzhewzcfjy3",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"getKeyboardAvoidMode\",\"file_glob\":\"**/*\",\"limit\":40,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:03:00.821Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_zujdg087jcooma9yfzvxaooq",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:03:00.829Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_zujdg087jcooma9yfzvxaooq",
+        "tool": "search_project_text",
+        "status": "failed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{}",
+        "result_summary": "{\"name\":\"Error\"}",
+        "duration_ms": 163,
+        "created_at": "2026-12-18T09:03:00.829Z"
+      },
+      "evidence_entry_count": 13
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_e1ie9ib6ajpmzjzhewzcfjy3",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"getKeyboardAvoidMode\",\"file_glob\":\"**/*\",\"limit\":40,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-f5fae10e4e9a94a5\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets:90\",\"source_context\":{\"repository_id\":\"registry-87be3c995a823343daae\",\"resolved_commit\":\"0a85dc817b3bde986e9a10ef80e6fda29101d3b4\",\"path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\"},\"observation_context\":{\"source_platforms\":[\"harmony\"]}},{\"id\":\"ev-5cb77b601cf59f2e\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesUtilTool/src/…",
+        "duration_ms": 173,
+        "created_at": "2026-12-18T09:03:00.821Z"
+      },
+      "evidence_entry_count": 13
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_l04caqyvfkdhzkdxm692sjev",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"KeyBoardAvoidMode\",\"file_glob\":\"**/*\",\"limit\":40,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:03:02.351Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_kw01lrcz7vo0e7sq1irxv5kp",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:03:02.364Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_kw01lrcz7vo0e7sq1irxv5kp",
+        "tool": "search_project_text",
+        "status": "failed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{}",
+        "result_summary": "{\"name\":\"Error\"}",
+        "duration_ms": 12,
+        "created_at": "2026-12-18T09:03:02.364Z"
+      },
+      "evidence_entry_count": 21
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_l04caqyvfkdhzkdxm692sjev",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"KeyBoardAvoidMode\",\"file_glob\":\"**/*\",\"limit\":40,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-0e06f28ee3db7681\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets:4\",\"source_context\":{\"repository_id\":\"registry-87be3c995a823343daae\",\"resolved_commit\":\"0a85dc817b3bde986e9a10ef80e6fda29101d3b4\",\"path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\"},\"observation_context\":{\"source_platforms\":[\"harmony\"]}},{\"id\":\"ev-9abd96f2d65f1373\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesUtilTool/src/m…",
+        "duration_ms": 26,
+        "created_at": "2026-12-18T09:03:02.351Z"
+      },
+      "evidence_entry_count": 21
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_vvb819cxmg5u9ngzgqqynb3f",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:03:03.778Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_xmk635aijr7rlsynvudm8vmt",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:03:03.785Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_vvb819cxmg5u9ngzgqqynb3f",
+        "tool": "search_project_text",
+        "status": "failed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{}",
+        "result_summary": "{\"name\":\"Error\"}",
+        "duration_ms": 13,
+        "created_at": "2026-12-18T09:03:03.778Z"
+      },
+      "evidence_entry_count": 21
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_xmk635aijr7rlsynvudm8vmt",
+        "tool": "search_project_text",
+        "status": "failed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{}",
+        "result_summary": "{\"name\":\"Error\"}",
+        "duration_ms": 7,
+        "created_at": "2026-12-18T09:03:03.785Z"
+      },
+      "evidence_entry_count": 21
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_s61v3faprwnwh6vzdl3046uu",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"AppUtil.init\",\"file_glob\":\"**/*\",\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:03:05.102Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_ghono7t3ltbiyb71didotfou",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"setKeyboardAvoidMode\",\"file_glob\":\"**/*\",\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-18T09:03:05.109Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_s61v3faprwnwh6vzdl3046uu",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"AppUtil.init\",\"file_glob\":\"**/*\",\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"AppUtil.init\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":4,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+        "duration_ms": 36,
+        "created_at": "2026-12-18T09:03:05.102Z"
+      },
+      "evidence_entry_count": 23
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_ghono7t3ltbiyb71didotfou",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"setKeyboardAvoidMode\",\"file_glob\":\"**/*\",\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-72834764e842d14e\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets:106\",\"source_context\":{\"repository_id\":\"registry-87be3c995a823343daae\",\"resolved_commit\":\"0a85dc817b3bde986e9a10ef80e6fda29101d3b4\",\"path\":\"XesUtilTool/src/main/ets/utils/AppUtil.ets\"},\"observation_context\":{\"source_platforms\":[\"harmony\"]}},{\"id\":\"ev-ea32ff2ea910a7cf\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"XesUtilTool/src…",
+        "duration_ms": 31,
+        "created_at": "2026-12-18T09:03:05.109Z"
+      },
+      "evidence_entry_count": 23
+    },
+    {
+      "type": "text",
+      "delta": "判定：信息查询\n\n**一、取值来源**\n\n`AppUtil.getKeyboardAvoidMode()` 不缓存、不读配置，每次调用都实时向 UIContext 询问：先取 `AppUtil.getUIContext()`，再调它的 `getKeyboardAvoidMode()` 拿到 `mode`（XesUtilTool/src/main/ets/utils/AppUtil.ets:90-91，ev-8b47579f009ae808）。而 `getUIContext()` 的实现是 `AppUtil.getMainWindow().getUIContext()`，主窗口又来自 `AppUtil.windowStage.getMainWindowSync()`（同文件 70-72 行、59-64 行，ev-8b47579f009ae808），所以取值链路是 windowStage → 主窗口 → UIContext → 系统当前避让模式。注意本仓库里 `setKeyboardAvoidMode` 也是透传到同一个 UIContext（106-107 行，ev-7af76fbe9a64b0ce）。\n\n**二、源码的判断分支与返回值**\n\n函数体只有四行逻辑（ev-8b47579f009ae808）：\n\n| 条件 | 返回 |\n|---|---|\n| `typeof mode === 'string'` 且 `'KeyBoardAvoidMode.RESIZE' === mode` | `KeyboardAvoidMode.RESIZE` |\n| `typeof mode === 'string'` 但不等于上面那个字符串 | `KeyboardAvoidMode.OFFSET` |\n| `mode` 不是字符串（含枚举值/数字等） | 原样 `return mode`，不做任何映射 |\n\n也就是说，字符串归一化只发生在「取到的是字符串」这一条路上，且只认 `'KeyBoardAvoidMode.RESIZE'` 这一个字面量，其余一律当 OFFSET；非字符串则完全透传。\n\n**三、字符串比较能否证明运行时一定命中某分支**\n\n不能。这里要拆开两件事：\n\n- 源码能确定的：分支语义如上表——一旦 `mode` 确实是字符串，且与 `'KeyBoardAvoidMode.RESIZE'` 全等，才会返回 RESIZE；字符串但拼写不同（例如 `RESIZE`、`resize`、`KeyBoardAvoidMode.resize`、带空格等）会落到 OFFSET，这个字面量比较其实是脆的，大小写和前缀都不能容忍。\n- 源码不能确定的：运行时 `UIContext.getKeyboardAvoidMode()` 到底返回字符串还是 `KeyboardAvoidMode` 枚举值。这取决于 ArkUI 框架实现与设备/系统版本、以及当前窗口实际生效的避让模式（默认值、是否被业务代码改过）。仓库里只有这一处调用点、且 `KeyBoardAvoidMode` 是从 `@kit.ArkUI` 导入的枚举（第 4 行，ev-f3ce6811e56669e0），框架内部返回值形态不在本次快照内，静态代码无法判定。\n\n由此产生两个实际后果，也都只能在工作台/对象上实测才能确认：如果框架返回的是枚举（非字符串），第 92-98 行的字符串判断整段被跳过，原值直出，那么「RESIZE 分支是否命中」这个问题本身就不成立；如果框架返回字符串，则需要实测该字符串的准确拼写，才能知道是走 RESIZE 还是被误判成 OFFSET（比如拼写与 `'KeyBoardAvoidMode.RESIZE'` 不一致时会静默返回 OFFSET）。\n\n顺带说明一点边界：本次检索命中仅限 AppUtil.ets 这一处定义与调用，仓库中未见其它 `getKeyboardAvoidMode` 调用方，也未见 `AppUtil.init` 在本快照可读文件中的调用位置（ev-72834764e842d14e 等检索为 4 个文件范围），所以「windowStage 是否已初始化」这一前置条件同样无法仅凭静态源码确认。若需要定论，最小补充信息是：运行期 `mode` 的实测类型与取值（打印一次 `typeof mode` 和 `mode` 即可），以及当前设备/系统版本。"
+    },
+    {
+      "type": "completed",
+      "verdict": "info_lookup",
+      "input_tokens": 86189,
+      "output_tokens": 2069,
+      "context_tokens": 14952,
+      "context_cache_read_tokens": 2048,
+      "tool_usage": {
+        "attempted": 11,
+        "failed": 4,
+        "accepted": 7,
+        "budget_attempted": 7,
+        "budget_failures": 0,
+        "blocked": 4,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 2,
+        "nudges": 1,
+        "soft_closed": 0,
+        "observations": 23,
+        "first_evidence_ms": 1475,
+        "progress_updates": 0,
+        "excluded_claims": 0,
+        "validation_retries": 0,
+        "resolved_source_citations": 0,
+        "model_requests": 7,
+        "summary_requests": 0,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "cache_read_tokens": 60928,
+        "elapsed_ms": 15929
+      }
+    }
+  ],
+  "evidence_state": {
+    "entries": [
+      {
+        "id": "ev-f3ce6811e56669e0",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:4",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ]
+        }
+      },
+      {
+        "id": "ev-92323861f2aa1a57",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:90",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ]
+        }
+      },
+      {
+        "id": "ev-9e8895204bdc6c0c",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:91",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ]
+        }
+      },
+      {
+        "id": "ev-d320fc4fa8384015",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:93",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ]
+        }
+      },
+      {
+        "id": "ev-71f426705cefe44b",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:94",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ]
+        }
+      },
+      {
+        "id": "ev-d2a220b618b67278",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:96",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ]
+        }
+      },
+      {
+        "id": "ev-0ccc86cbe6ed4fed",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:106",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ]
+        }
+      },
+      {
+        "id": "ev-2633cfc725965d52",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:107",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ]
+        }
+      },
+      {
+        "id": "ev-54699bcebbf8554d",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:90",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ]
+        }
+      },
+      {
+        "id": "ev-2bc1841a63b6d33b",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:91",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ]
+        }
+      },
+      {
+        "id": "ev-8b47579f009ae808",
+        "kind": "source",
+        "source": "mcp:read_project_file",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:1",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ],
+          "delivered_end_line": 120
+        }
+      },
+      {
+        "id": "ev-f5fae10e4e9a94a5",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:90",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ]
+        }
+      },
+      {
+        "id": "ev-5cb77b601cf59f2e",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:91",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ]
+        }
+      },
+      {
+        "id": "ev-0e06f28ee3db7681",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:4",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ]
+        }
+      },
+      {
+        "id": "ev-9abd96f2d65f1373",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:90",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ]
+        }
+      },
+      {
+        "id": "ev-ef0039f1c68c6dbe",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:91",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ]
+        }
+      },
+      {
+        "id": "ev-22c905aa9b02832d",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:93",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ]
+        }
+      },
+      {
+        "id": "ev-d65e6af73d95ef14",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:94",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ]
+        }
+      },
+      {
+        "id": "ev-95d5f46945fd5ce8",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:96",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ]
+        }
+      },
+      {
+        "id": "ev-1f88ec5dc839db24",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:106",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ]
+        }
+      },
+      {
+        "id": "ev-7af76fbe9a64b0ce",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:107",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ]
+        }
+      },
+      {
+        "id": "ev-72834764e842d14e",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:106",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ]
+        }
+      },
+      {
+        "id": "ev-ea32ff2ea910a7cf",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:107",
+        "source_context": {
+          "repository_id": "registry-87be3c995a823343daae",
+          "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "harmony"
+          ]
+        }
+      }
+    ],
+    "registry_version": 1
+  },
+  "investigation": {
+    "question_id": "msg-55985a8fdd",
+    "scope": {
+      "platform": "harmony",
+      "version": "7.105.0",
+      "build": null
+    },
+    "verdict": "info_lookup",
+    "validation": "accepted",
+    "evidence": [
+      {
+        "id": "ev-f3ce6811e56669e0",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:4",
+        "cited": true,
+        "repository_id": "registry-87be3c995a823343daae",
+        "commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4"
+      },
+      {
+        "id": "ev-8b47579f009ae808",
+        "kind": "source",
+        "source": "mcp:read_project_file",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:1",
+        "cited": true,
+        "repository_id": "registry-87be3c995a823343daae",
+        "commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4"
+      },
+      {
+        "id": "ev-7af76fbe9a64b0ce",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:107",
+        "cited": true,
+        "repository_id": "registry-87be3c995a823343daae",
+        "commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4"
+      },
+      {
+        "id": "ev-72834764e842d14e",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:106",
+        "cited": true,
+        "repository_id": "registry-87be3c995a823343daae",
+        "commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4"
+      },
+      {
+        "id": "ev-92323861f2aa1a57",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:90",
+        "cited": false,
+        "repository_id": "registry-87be3c995a823343daae",
+        "commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4"
+      },
+      {
+        "id": "ev-9e8895204bdc6c0c",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:91",
+        "cited": false,
+        "repository_id": "registry-87be3c995a823343daae",
+        "commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4"
+      },
+      {
+        "id": "ev-d320fc4fa8384015",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:93",
+        "cited": false,
+        "repository_id": "registry-87be3c995a823343daae",
+        "commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4"
+      },
+      {
+        "id": "ev-71f426705cefe44b",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:94",
+        "cited": false,
+        "repository_id": "registry-87be3c995a823343daae",
+        "commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4"
+      },
+      {
+        "id": "ev-d2a220b618b67278",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:96",
+        "cited": false,
+        "repository_id": "registry-87be3c995a823343daae",
+        "commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4"
+      },
+      {
+        "id": "ev-0ccc86cbe6ed4fed",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:106",
+        "cited": false,
+        "repository_id": "registry-87be3c995a823343daae",
+        "commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4"
+      },
+      {
+        "id": "ev-2633cfc725965d52",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:107",
+        "cited": false,
+        "repository_id": "registry-87be3c995a823343daae",
+        "commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4"
+      },
+      {
+        "id": "ev-54699bcebbf8554d",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:90",
+        "cited": false,
+        "repository_id": "registry-87be3c995a823343daae",
+        "commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4"
+      },
+      {
+        "id": "ev-2bc1841a63b6d33b",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:91",
+        "cited": false,
+        "repository_id": "registry-87be3c995a823343daae",
+        "commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4"
+      },
+      {
+        "id": "ev-f5fae10e4e9a94a5",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:90",
+        "cited": false,
+        "repository_id": "registry-87be3c995a823343daae",
+        "commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4"
+      },
+      {
+        "id": "ev-5cb77b601cf59f2e",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:91",
+        "cited": false,
+        "repository_id": "registry-87be3c995a823343daae",
+        "commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4"
+      },
+      {
+        "id": "ev-0e06f28ee3db7681",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:4",
+        "cited": false,
+        "repository_id": "registry-87be3c995a823343daae",
+        "commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4"
+      },
+      {
+        "id": "ev-9abd96f2d65f1373",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:90",
+        "cited": false,
+        "repository_id": "registry-87be3c995a823343daae",
+        "commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4"
+      },
+      {
+        "id": "ev-ef0039f1c68c6dbe",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:91",
+        "cited": false,
+        "repository_id": "registry-87be3c995a823343daae",
+        "commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4"
+      },
+      {
+        "id": "ev-22c905aa9b02832d",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:93",
+        "cited": false,
+        "repository_id": "registry-87be3c995a823343daae",
+        "commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4"
+      },
+      {
+        "id": "ev-d65e6af73d95ef14",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:94",
+        "cited": false,
+        "repository_id": "registry-87be3c995a823343daae",
+        "commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4"
+      },
+      {
+        "id": "ev-95d5f46945fd5ce8",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:96",
+        "cited": false,
+        "repository_id": "registry-87be3c995a823343daae",
+        "commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4"
+      },
+      {
+        "id": "ev-1f88ec5dc839db24",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:106",
+        "cited": false,
+        "repository_id": "registry-87be3c995a823343daae",
+        "commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4"
+      },
+      {
+        "id": "ev-ea32ff2ea910a7cf",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "XesUtilTool/src/main/ets/utils/AppUtil.ets:107",
+        "cited": false,
+        "repository_id": "registry-87be3c995a823343daae",
+        "commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4"
+      }
+    ],
+    "scope_changed": false,
+    "facts": [],
+    "fact_evidence": [],
+    "hypotheses": [],
+    "gaps": [
+      "search_project_text 未能完成，相关信息有待核实。"
+    ],
+    "next_checks": []
+  },
+  "source_root": "sources/arkts",
+  "conversation": {
+    "id": "conv-67b4385b6d",
+    "platform": "harmony",
+    "workspace_path": "/Users/tal/Desktop/HarmonyOS_Agent/experiments/agent_e2e/dataset/sources/arkts",
+    "repository_id": "registry-87be3c995a823343daae",
+    "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+    "messages_count": 2
+  }
+}

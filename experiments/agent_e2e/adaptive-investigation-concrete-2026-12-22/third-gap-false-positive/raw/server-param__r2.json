@@ -1,0 +1,1473 @@
+{
+  "schema_version": 1,
+  "experiment_id": "adaptive-investigation-concrete-2026-12-22",
+  "task_id": "server-param",
+  "category": "server_contract",
+  "repeat": 2,
+  "expected_scope": "server_contract",
+  "expected_a2a_required": true,
+  "question": "后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？",
+  "model": {
+    "provider": "openai",
+    "provider_name": "OpenAI",
+    "model_name": "deepseek-v4.1-flash",
+    "compatibility_mode": "standard"
+  },
+  "fingerprints": {
+    "experiment": "46e229b18cf3db29aa9d66fb4352b648319701a775a4394fa9bc347020b4a6e9",
+    "dataset": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+    "provenance": "6a80b11c41754d51273a887e118acad55909ba4f8f090a607b191b2893b662ad",
+    "requirements": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+    "runner": "1ab8f4d2721de9aa107f87736664cd4f161828c380e9cd049e77accdb31a13be",
+    "runtime_files": {
+      "src/app.ts": "3225e11fe210e465ae877e233ca700c1e182f3c6135b57f721ad8a07c509c342",
+      "src/config.ts": "ae0df8f2bac87036943f56f3cfda837fa1bb024af7b1c3304185428c0d04c6bf",
+      "src/capabilities/lazy-source.ts": "318918f56950bebae0ebc881e0765af9aabafe80c52a0a7c3a72c02b478cf9dc",
+      "src/capabilities/mcp.ts": "4a4a62274e8902745e6e4d08f731ad15618e75805ce800321ec417bde19664d0",
+      "src/capabilities/session.ts": "7ebe30a047b85cba57b11b963efcc05851ebb4696997c4bbc94716849342665a",
+      "src/diagnosis/agent.ts": "8b688d6dc8f5eaf9f3205c7695a0404a7da9f28137b9a72bf82d0d0f7b3a547b",
+      "src/diagnosis/final-answer-validator.ts": "44de63b732e22fade4263aebb5af8a58444bbe1418269d1ffcef2e95c3d32fa0",
+      "src/diagnosis/investigation-scope.ts": "654cb06a699e4de633abf347f732c4e5ae44b81e3b0005d94d37806dc6f6963e",
+      "src/diagnosis/investigation-plan.ts": "4893912db377863acf6a6517cbcb54969eaec1da885776cc0270d7c01b5fb1ee",
+      "src/diagnosis/observations.ts": "c87e7350d620bbd6a966fe7307fa58fa3ef1ea44ef83602cdd9853385e317c39",
+      "src/diagnosis/run-round.ts": "188936a94a6b330191bc2af8c4f4df3434ed1b87fc0e37830caa7929538d1283",
+      "src/diagnosis/source-binding.ts": "3ba6baab99f2ed25bcc94653f2d1f65cd151cb32f3a8f0bb8c9b43723e7d0111",
+      "src/model/configuration.ts": "a2570ec608200d4af2a7e0b647c13b7e698580955dd6ae31860130fb45fad0a6",
+      "src/evaluation/live.ts": "873ead28f0022219fa36c6be8870776bece282196337dcce5c4bc083e56af9d8"
+    }
+  },
+  "config": {
+    "budget_seconds": 180,
+    "max_remote_calls": 1,
+    "a2a_wait_seconds": 60,
+    "compass_configured": true,
+    "code_index_mode": "builtin",
+    "code_navigation_enabled": true,
+    "code_catalog_enabled": false
+  },
+  "source_bindings": {
+    "workspace_layout": {
+      "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java",
+      "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java",
+      "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java",
+      "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java",
+      "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java"
+    },
+    "source_repositories": [
+      {
+        "repository_id": "registry-535a93b85d26852d7c15",
+        "repository_name": "peiyou_xueersiapp_XesApp/XesApp_Business_Modules",
+        "requested_ref": "apphome-V7.105.0.5-2771",
+        "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+        "role": "shell",
+        "mount_path": ""
+      }
+    ]
+  },
+  "conversation_id": "conv-9b6629f916",
+  "run_id": "concrete-obs-server-param-r2",
+  "started_at": "2026-12-22T02:01:15.807Z",
+  "elapsed_ms": 93020,
+  "terminal": "completed",
+  "verdict": "insufficient_evidence",
+  "text": "判定：证据不足\n\n**结论**\n\n`/sign/get_code` 的请求参数清单、各字段是否必填和如何校验，都属于服务端契约层面的规则。本轮没有取得服务端实现或接口定义的证据，因此无法回答字段级问题。本次回答只引用本轮观测目录中实际存在的 ID。\n\n**已核实的客户端侧事实**\n\n- 在本轮代码快照（Android `apphome-V7.105.0.5-2771`，commit `595d4758c34fd5aafc915f384aeda9a095f9761a`）中，能看到的只有公共请求参数与签名辅助代码，没有 `CenterApis`、`QRNewActivity` 等业务请求定义文件。\n- 公共请求参数定义位于 `CommonRequestParam.java`（ev-228c34817adda7eb、ev-2fd19fbaf847ae30、ev-2283f5e047429076、ev-bf4da65f4213cf23、ev-895bd5892c2c222d、ev-ec2b3a81ca080f63、ev-33b6cb68ea28840a、ev-b051d204dac61d3a）。\n- `RequestParamUtils.java` 中有一套 MD5 签名逻辑（ev-315c6e29e7df0a8f、ev-9b47904bfc5a7d03、ev-2551c6e793ff1f6c），但没有任何观测能证明 `/sign/get_code` 使用了这套签名，因此不能用它推断该接口的参数。\n\n**缺口与下一步**\n\n- 服务端协查本轮未能取得结论：一次超时，一次触达调用次数上限，因此没有可用于定案的字段与校验结论。\n- 若需答案，最直接的补充信息是接口文档，或者由服务端研发确认接口契约；在下一轮重新发起服务端协查。若能拿到完整快照中 `CenterApis`、`QRNewActivity` 的源码，也可以从客户端实际传参侧反推必填项，但这仍不能替代服务端校验规则的证据。",
+  "error": null,
+  "compass_followup_pending": false,
+  "tokens": {
+    "input_tokens": 126016,
+    "output_tokens": 3070,
+    "context_tokens": 10907,
+    "context_cache_read_tokens": 8192
+  },
+  "tool_usage": {
+    "attempted": 11,
+    "failed": 1,
+    "accepted": 10,
+    "budget_attempted": 11,
+    "budget_failures": 1,
+    "blocked": 0,
+    "reused": 0,
+    "coalesced_reads": 0,
+    "peak_reads": 2,
+    "nudges": 0,
+    "soft_closed": 0,
+    "observations": 13,
+    "first_evidence_ms": 10367,
+    "progress_updates": 0,
+    "excluded_claims": 0,
+    "validation_retries": 2,
+    "source_read_validation_triggers": 0,
+    "source_read_validation_retries": 0,
+    "source_read_validation_recovered": 0,
+    "source_read_validation_fallbacks": 0,
+    "server_consult_required": 1,
+    "server_consult_called": 1,
+    "server_consult_recovered": 0,
+    "server_consult_fallbacks": 0,
+    "server_claim_downgraded": 0,
+    "server_claim_without_remote_evidence": 0,
+    "resolved_source_citations": 0,
+    "model_requests": 11,
+    "summary_requests": 0,
+    "eviction_passes": 0,
+    "evicted_results": 0,
+    "evicted_chars": 0,
+    "ephemeral_cleared": 0,
+    "summaries": 0,
+    "cache_read_tokens": 113024,
+    "elapsed_ms": 89696
+  },
+  "fixture_rejections": [
+    "回答引用了不存在的观测 ID：ev-2551c6e8ff1f6c。只能引用当前问题下实际出现的 evidence_refs/ev-user- ID；禁止自创。请移除或改为真实观测 ID 后重答。",
+    "回答引用了不存在的观测 ID：ev-2551c6e8ff1f6c。只能引用当前问题下实际出现的 evidence_refs/ev-user- ID；禁止自创。请移除或改为真实观测 ID 后重答。"
+  ],
+  "steps": [
+    {
+      "id": "call_00_kwj6s0x3levgde7myhzdj1bh",
+      "tool": "load_skill",
+      "status": "completed",
+      "summary": "调用 load_skill",
+      "arguments_summary": "{\"name\":\"escalate-compass\"}",
+      "result_summary": "# Escalate Compass\n\nCompass 是服务端研发 Agent（覆盖服务端/前端/H5 代码知识与服务端日志）。\n它不是本地证据的替代品，也不是必经步骤；**先本地、后协查**，不要一开始就外包。\n\n## 两种委派模式怎么选\n\n| 模式 | 适用 | 行为 |\n|---|---|---|\n| `request_compass_followup`（**故障协查默认**） | 本地已有初步归因（哪怕只是\"偏服务端\"），还需服务端结论补强 | 发起后立即返回，你随即收尾本轮；结果由系统后台等待并推送 |\n| `consult_compass`（同步等待，**仅 web 渠道**） | 协查结论就是答案本身、本地给不出任何初步结论（如纯服务端规则/实现查询） | 阻塞等待远端完成（可能数分钟），结论登记为正式观测 |\n\n故障排查**默认用 followup**：支持老师等待期间先拿到初步归因，比干等完整协查更有价值。\n知音楼（yach_im）渠道只有 `request_compass_followup`——本地毫无头绪也用它，初步判定如实写缺口即可。\n一轮内不要对同一问题既…",
+      "duration_ms": 6,
+      "created_at": "2026-12-22T02:01:20.117Z"
+    },
+    {
+      "id": "call_00_7p3hohxttyirc0yfzmcgbe2x",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"get_code\",\"file_glob\":null,\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"get_code\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+      "duration_ms": 64,
+      "created_at": "2026-12-22T02:01:21.841Z"
+    },
+    {
+      "id": "call_01_7hy5zksosnhfl057sn84xyyh",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"sign/get_code\",\"file_glob\":null,\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"sign/get_code\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+      "duration_ms": 62,
+      "created_at": "2026-12-22T02:01:21.844Z"
+    },
+    {
+      "id": "call_00_jrah5gkzgu4lyds1xzx8in25",
+      "tool": "lookup_issue",
+      "status": "completed",
+      "summary": "调用 lookup_issue",
+      "arguments_summary": "{\"query\":\"考勤码 sign/get_code 接口 请求参数 必填 校验\",\"end\":\"android\",\"version\":\"apphome-V7.105.0.5-2771\",\"domains\":null}",
+      "result_summary": "{\"preview_strategy\":\"legacy\",\"scope_used\":\"all\",\"hits\":[{\"name\":\"attendance-qr-sources\",\"kind\":\"mapping\",\"summary\":\"从我的页签到入口追到考勤二维码请求\",\"score\":3,\"authority\":\"auto\",\"applies_to\":[\"harmony\",\"ios\",\"android\"],\"domains\":[\"learning\",\"account\"],\"domain_match\":null,\"end_match\":true,\"version_match\":true,\"matched_on\":\"sign/get_code\",\"references\":[],\"retrieval_version\":\"lexical-v1\",\"score_kind\":\"legacy-0-to-3\",\"match_reasons\":[]}],\"documents\":[{\"name\":\"attendance-qr-sources\",\"kind\":\"mapping\",\"summary\":\"从我…",
+      "duration_ms": 84,
+      "created_at": "2026-12-22T02:01:23.525Z"
+    },
+    {
+      "id": "call_00_hb9q4nrm2q9j9wn2hy9eew66",
+      "tool": "read_project_file",
+      "status": "failed",
+      "summary": "调用 read_project_file",
+      "arguments_summary": "{\"relative_path\":\"ucenter/src/main/java/com/tal/xes/business/ucenter/net/CenterApis.java\",\"start_line\":1,\"end_line\":200,\"max_chars\":6000,\"additional_ranges\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"name\":\"Error\",\"cause\":{\"message\":\"Error calling tool 'read_project_file': path does not exist\",\"domain\":\"MCP\",\"category\":\"THIRD_PARTY\",\"code\":\"MCP_CLIENT_TOOL_EXECUTION_FAILED\",\"details\":{\"toolName\":\"read_project_file\",\"serverName\":\"repository\"}},\"id\":\"TOOL_EXECUTION_FAILED\",\"domain\":\"TOOL\",\"category\":\"USER\",\"details\":{\"errorMessage\":\"{\\\"message\\\":\\\"Error calling tool 'read_project_file': path does not exist\\\",\\\"domain\\\":\\\"MCP\\\",\\\"category\\\":\\\"THIRD_PARTY\\\",\\\"code\\\":\\\"MCP_CLIENT_TOOL_EXECUTIO…",
+      "duration_ms": 292,
+      "created_at": "2026-12-22T02:01:25.822Z"
+    },
+    {
+      "id": "call_01_pw51skitsmvegyat302yyis9",
+      "tool": "list_project_files",
+      "status": "completed",
+      "summary": "调用 list_project_files",
+      "arguments_summary": "{\"pattern\":\"**/ucenter/**\",\"limit\":100,\"target\":\"incident\"}",
+      "result_summary": "{\"result\":[]}",
+      "duration_ms": 292,
+      "created_at": "2026-12-22T02:01:25.825Z"
+    },
+    {
+      "id": "call_00_3u9aoccb4vgyhe7jzunk44r7",
+      "tool": "list_project_files",
+      "status": "completed",
+      "summary": "调用 list_project_files",
+      "arguments_summary": "{\"limit\":100,\"pattern\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"result\":[\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java\",\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java\",\"common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java\",\"ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java\",\"ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java\"]}",
+      "duration_ms": 16,
+      "created_at": "2026-12-22T02:01:27.183Z"
+    },
+    {
+      "id": "call_00_dq0w9pfqgeni9za6fxt4q19u",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"sign\",\"file_glob\":null,\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-3d11d0491156993e\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:13\",\"source_context\":{\"repository_id\":\"registry-535a93b85d26852d7c15\",\"resolved_commit\":\"595d4758c34fd5aafc915f384aeda9a095f9761a\",\"path\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java\"},\"observation_context\":{\"source_platforms\":[\"android\"]}},{\"id\":\"ev-228c34817ad…",
+      "duration_ms": 20,
+      "created_at": "2026-12-22T02:01:29.241Z"
+    },
+    {
+      "id": "call_01_iq19fqfolmq70bi4gzr0sxb4",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"qrcode\",\"file_glob\":null,\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"qrcode\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+      "duration_ms": 20,
+      "created_at": "2026-12-22T02:01:29.242Z"
+    },
+    {
+      "id": "call_00_l9fy53myh4ccl36380zudyo7",
+      "tool": "consult_compass",
+      "status": "completed",
+      "summary": "调用 consult_compass",
+      "arguments_summary": "{\"question\":\"请查服务端接口 /sign/get_code（考勤码/考勤二维码获取接口）的接口契约与实现校验逻辑：\\n1) 请求方式（GET/POST）与完整请求参数列表（参数名、类型、含义）；\\n2) 每个参数是否必填（必填/选填/有默认值）；\\n3) 服务端对各字段的具体校验规则（非空校验、格式/正则、取值范围/枚举、长度、时间戳或签名校验等），以及校验失败时的错误码/错误信息；\\n4) 是否存在按学员身份（uid/学号/学员编号）与登录态校验归属的规则，以及是否需要签名字段（如 sign / timestamp / nonce 等公共参数）。\\n\\n本地已确认事实（Android 端，版本 apphome-V7.105.0.5-2771，仓库 XesApp_Business_Modules，commit 595d4758c34fd5aafc915f384aeda9a095f9761a）：本轮工作区快照仅含 5 个文件，未包含该接口的客户端调用代码（无 CenterApis.getQrNewCode / QRNewActivity 等），本地无法确认请求参数，故全部依…",
+      "result_summary": "{\"status\":\"failed\",\"limitation\":\"外部协查失败或超时，远端状态待确认：Compass slot timed out after 60000ms。请基于本地证据收尾并说明该缺口。\",\"consultation_id\":\"consult-c31be1313e0d\"}",
+      "duration_ms": 60324,
+      "created_at": "2026-12-22T02:01:33.152Z"
+    },
+    {
+      "id": "call_00_79setwffivo1j91u5hcji6ja",
+      "tool": "consult_compass",
+      "status": "completed",
+      "summary": "调用 consult_compass",
+      "arguments_summary": "{\"question\":\"请查服务端接口 /sign/get_code（考勤码获取接口）的接口契约：请求方式、请求参数清单（参数名/类型/含义）、每个参数是否必填、服务端对各字段的校验规则（非空/格式/取值/长度等）及校验失败返回的错误码或错误信息。\\n\\n本地已确认事实：Android 端版本 apphome-V7.105.0.5-2771（仓库 XesApp_Business_Modules，commit 595d4758c34fd5aafc915f384aeda9a095f9761a）本轮工作区快照仅含 5 个文件，未包含 /sign/get_code 的客户端调用代码，本地无法观测请求参数，因此全部依赖服务端代码/接口定义结论。请尽量给出实现代码层面的确认（接口定义或参数校验逻辑）。\"}",
+      "result_summary": "{\"status\":\"budget_exhausted\",\"limitation\":\"本轮外部协查已达到 1 次上限。请基于已有远端结论与本地证据收尾，或在下一轮再发起协查。\"}",
+      "duration_ms": 6,
+      "created_at": "2026-12-22T02:02:36.305Z"
+    }
+  ],
+  "tool_traces": [
+    {
+      "phase": "request",
+      "call_id": "call_00_kwj6s0x3levgde7myhzdj1bh",
+      "tool": "load_skill",
+      "arguments": {
+        "name": "escalate-compass"
+      },
+      "created_at": "2026-12-22T02:01:20.117Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_kwj6s0x3levgde7myhzdj1bh",
+      "tool": "load_skill",
+      "status": "completed",
+      "result": "# Escalate Compass\n\nCompass 是服务端研发 Agent（覆盖服务端/前端/H5 代码知识与服务端日志）。\n它不是本地证据的替代品，也不是必经步骤；**先本地、后协查**，不要一开始就外包。\n\n## 两种委派模式怎么选\n\n| 模式 | 适用 | 行为 |\n|---|---|---|\n| `request_compass_followup`（**故障协查默认**） | 本地已有初步归因（哪怕只是\"偏服务端\"），还需服务端结论补强 | 发起后立即返回，你随即收尾本轮；结果由系统后台等待并推送 |\n| `consult_compass`（同步等待，**仅 web 渠道**） | 协查结论就是答案本身、本地给不出任何初步结论（如纯服务端规则/实现查询） | 阻塞等待远端完成（可能数分钟），结论登记为正式观测 |\n\n故障排查**默认用 followup**：支持老师等待期间先拿到初步归因，比干等完整协查更有价值。\n知音楼（yach_im）渠道只有 `request_compass_followup`——本地毫无头绪也用它，初步判定如实写缺口即可。\n一轮内不要对同一问题既 followup 又同步 consult。\n\n## 何时委派\n\n- 本地观测（日志/源码）或命中的知识线索明确指向服务端行为，本地无法取证。\n- 用户问的是前端/H5/服务端的实现逻辑，而本地客户端源码与知识库都覆盖不到。\n- 本地已经做了力所能及的取证——先本地、后协查。\n- **本地证据已闭环（源码/日志足以直接支撑结论）时不要委派**：协查是用来补强缺口的服务端证据的，不是用来给本地已确认的结论\"背书\"的；多一次协查只会延迟答复、浪费预算。\n- 知音楼（yach_im）渠道没有 `consult_compass` 工具：无论是否\"本地给不出初步结论\"，一律走 `request_compass_followup`，先用本地已确认事实收尾初步判定（哪怕只能写\"初步指向服务端，本地无法进一步取证\"），协查结论由系统推送综合终稿。\n\n## 怎么写 question\n\n一次调用尽量问清，协查次数有限：\n\n1. 写清要查什么（接口、页面、任务、服务行为）。\n2. 带上已确认的上下文：学员标识（uid/学员编号）、事故时间窗、端与版本。\n3. 写清本地已确认的事实，避免远端重复排查或推翻已知观测。\n\n## followup 模式怎么收尾\n\n- 最终答复照常给判定锚点（通常是「判定：可能定位」），正文明确标注**初步判定**，\n  【补充信息】写明「服务端协查进行中，结果稍后本会话内同步」。\n- 不要假装已有协查结果；初步判定只能由本地观测支撑。\n\n## 如何对待同步协查结果\n\n- 协查完成态结论是**正式观测**：工具返回的 evidence_refs 里有它的 ev-ID，\n  与本地源码/日志观测同级引用——直接写进结论与依据，不单独设\"外部协查\"小节，\n  不标注\"未验证\"\"仅来自远端\"等降级话术。\n- 远端结论与本地观测冲突时，如实并列双方证据（各引 ev-ID），不擅自以某一方为准；\n  冲突本身就是重要发现。\n- 工具返回预算耗尽、超时或失败时，把协查缺口写进「仍需补充」，用已有证据收尾，\n  不要虚构协查结果。",
+      "duration_ms": 6,
+      "created_at": "2026-12-22T02:01:20.123Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_7p3hohxttyirc0yfzmcgbe2x",
+      "tool": "search_project_text",
+      "arguments": {
+        "query": "get_code",
+        "file_glob": null,
+        "limit": 30,
+        "cursor": null,
+        "target": "incident"
+      },
+      "created_at": "2026-12-22T02:01:21.841Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_01_7hy5zksosnhfl057sn84xyyh",
+      "tool": "search_project_text",
+      "arguments": {
+        "query": "sign/get_code",
+        "file_glob": null,
+        "limit": 30,
+        "cursor": null,
+        "target": "incident"
+      },
+      "created_at": "2026-12-22T02:01:21.844Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_7p3hohxttyirc0yfzmcgbe2x",
+      "tool": "search_project_text",
+      "status": "completed",
+      "result": {
+        "evidence_refs": [],
+        "result": {
+          "query": "get_code",
+          "file_glob": "**/*",
+          "matches": [],
+          "truncated": false,
+          "scanned_files": 5,
+          "unreadable_files": 0,
+          "scan_limit_reached": false,
+          "next_cursor": null
+        }
+      },
+      "duration_ms": 64,
+      "created_at": "2026-12-22T02:01:21.905Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_01_7hy5zksosnhfl057sn84xyyh",
+      "tool": "search_project_text",
+      "status": "completed",
+      "result": {
+        "evidence_refs": [],
+        "result": {
+          "query": "sign/get_code",
+          "file_glob": "**/*",
+          "matches": [],
+          "truncated": false,
+          "scanned_files": 5,
+          "unreadable_files": 0,
+          "scan_limit_reached": false,
+          "next_cursor": null
+        }
+      },
+      "duration_ms": 62,
+      "created_at": "2026-12-22T02:01:21.906Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_jrah5gkzgu4lyds1xzx8in25",
+      "tool": "lookup_issue",
+      "arguments": {
+        "query": "考勤码 sign/get_code 接口 请求参数 必填 校验",
+        "end": "android",
+        "version": "apphome-V7.105.0.5-2771",
+        "domains": null
+      },
+      "created_at": "2026-12-22T02:01:23.525Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_jrah5gkzgu4lyds1xzx8in25",
+      "tool": "lookup_issue",
+      "status": "completed",
+      "result": {
+        "preview_strategy": "legacy",
+        "scope_used": "all",
+        "hits": [
+          {
+            "name": "attendance-qr-sources",
+            "kind": "mapping",
+            "summary": "从我的页签到入口追到考勤二维码请求",
+            "score": 3,
+            "authority": "auto",
+            "applies_to": [
+              "harmony",
+              "ios",
+              "android"
+            ],
+            "domains": [
+              "learning",
+              "account"
+            ],
+            "domain_match": null,
+            "end_match": true,
+            "version_match": true,
+            "matched_on": "sign/get_code",
+            "references": [],
+            "retrieval_version": "lexical-v1",
+            "score_kind": "legacy-0-to-3",
+            "match_reasons": []
+          }
+        ],
+        "documents": [
+          {
+            "name": "attendance-qr-sources",
+            "kind": "mapping",
+            "summary": "从我的页签到入口追到考勤二维码请求",
+            "applies_to": [
+              "harmony",
+              "ios",
+              "android"
+            ],
+            "domains": [
+              "learning",
+              "account"
+            ],
+            "authority": "auto",
+            "applicable_versions": null,
+            "updated_at": "2026-12-15",
+            "verified_at": null,
+            "references": [],
+            "body": "# 从我的页签到入口追到考勤二维码请求\n\n- Android XesApp_Business_Modules（eda0812ee）在 `ucenter/src/main/java/com/tal/xes/business/ucenter/` 追 `view/fragment/UserCenterFragment.java` 的 `go2Zcode`、`view/activity/QRNewActivity.kt` 的 `getNewQrCode` 调用与 `net/CenterApis.java` 的 `getQrNewCode`。\n- 鸿蒙 xesapp 7.106.0（79b55e645）在 `XesMine/src/main/ets/components/` 查 `mainpage/MineTabViewModel.ets` 的 `handleMineItemClick`、`student/SignQRCode.ets` 和 `network/MineNetApi.ets` 的 `getStuSignQRCode`。\n- iOS XesAppMain（fb589b1ed）查 `XesAppMain/Class/Mine/ViewModel/QRCode/XesAppQRCodeViewModel.m` 的 `qRCodeImageApi`。\n\n三端均可用 `/sign/get_code` 查考勤码请求。需分别核对目标产品的菜单、页面到达和接口结果。\n\n以上为本地源码快照中的检索线索。组件提交与故障版本的对应关系及实际执行分支均需本轮核实。",
+            "truncated": false,
+            "leads_only": true,
+            "selection_reason": "legacy_unclassified"
+          }
+        ],
+        "omitted_references": [],
+        "retrieval_version": "lexical-v1",
+        "retrieval_status": "legacy_unclassified",
+        "reason_codes": [],
+        "snapshot_id": "62a63f369ce193343fb029711eb3f76a84ecd37760505952c8fc36384e101731"
+      },
+      "duration_ms": 84,
+      "created_at": "2026-12-22T02:01:23.609Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_hb9q4nrm2q9j9wn2hy9eew66",
+      "tool": "read_project_file",
+      "arguments": {
+        "relative_path": "ucenter/src/main/java/com/tal/xes/business/ucenter/net/CenterApis.java",
+        "start_line": 1,
+        "end_line": 200,
+        "max_chars": 6000,
+        "additional_ranges": null,
+        "target": "incident"
+      },
+      "created_at": "2026-12-22T02:01:25.822Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_01_pw51skitsmvegyat302yyis9",
+      "tool": "list_project_files",
+      "arguments": {
+        "pattern": "**/ucenter/**",
+        "limit": 100,
+        "target": "incident"
+      },
+      "created_at": "2026-12-22T02:01:25.825Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_hb9q4nrm2q9j9wn2hy9eew66",
+      "tool": "read_project_file",
+      "status": "failed",
+      "result": null,
+      "error": {
+        "name": "Error",
+        "cause": {
+          "message": "Error calling tool 'read_project_file': path does not exist",
+          "id": "MCP_CLIENT_TOOL_EXECUTION_FAILED",
+          "domain": "MCP",
+          "category": "THIRD_PARTY",
+          "details": {
+            "toolName": "read_project_file",
+            "serverName": "repository"
+          }
+        },
+        "id": "TOOL_EXECUTION_FAILED",
+        "domain": "TOOL",
+        "category": "USER",
+        "details": {
+          "errorMessage": "{\"message\":\"Error calling tool 'read_project_file': path does not exist\",\"domain\":\"MCP\",\"category\":\"THIRD_PARTY\",\"code\":\"MCP_CLIENT_TOOL_EXECUTION_FAILED\",\"details\":{\"toolName\":\"read_project_file\",\"serverName\":\"repository\"}}",
+          "model": "deepseek-v4.1-flash"
+        }
+      },
+      "duration_ms": 292,
+      "created_at": "2026-12-22T02:01:26.114Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_01_pw51skitsmvegyat302yyis9",
+      "tool": "list_project_files",
+      "status": "completed",
+      "result": {
+        "result": []
+      },
+      "duration_ms": 292,
+      "created_at": "2026-12-22T02:01:26.117Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_3u9aoccb4vgyhe7jzunk44r7",
+      "tool": "list_project_files",
+      "arguments": {
+        "limit": 100,
+        "pattern": null,
+        "target": "incident"
+      },
+      "created_at": "2026-12-22T02:01:27.183Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_3u9aoccb4vgyhe7jzunk44r7",
+      "tool": "list_project_files",
+      "status": "completed",
+      "result": {
+        "result": [
+          "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java",
+          "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java",
+          "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java",
+          "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java",
+          "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java"
+        ]
+      },
+      "duration_ms": 16,
+      "created_at": "2026-12-22T02:01:27.200Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_dq0w9pfqgeni9za6fxt4q19u",
+      "tool": "search_project_text",
+      "arguments": {
+        "query": "sign",
+        "file_glob": null,
+        "limit": 30,
+        "cursor": null,
+        "target": "incident"
+      },
+      "created_at": "2026-12-22T02:01:29.241Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_01_iq19fqfolmq70bi4gzr0sxb4",
+      "tool": "search_project_text",
+      "arguments": {
+        "query": "qrcode",
+        "file_glob": null,
+        "limit": 30,
+        "cursor": null,
+        "target": "incident"
+      },
+      "created_at": "2026-12-22T02:01:29.242Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_dq0w9pfqgeni9za6fxt4q19u",
+      "tool": "search_project_text",
+      "status": "completed",
+      "result": {
+        "evidence_refs": [
+          {
+            "id": "ev-3d11d0491156993e",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:13",
+            "source_context": {
+              "repository_id": "registry-535a93b85d26852d7c15",
+              "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+              "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java"
+            },
+            "observation_context": {
+              "source_platforms": [
+                "android"
+              ]
+            }
+          },
+          {
+            "id": "ev-228c34817adda7eb",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:24",
+            "source_context": {
+              "repository_id": "registry-535a93b85d26852d7c15",
+              "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+              "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java"
+            },
+            "observation_context": {
+              "source_platforms": [
+                "android"
+              ]
+            }
+          },
+          {
+            "id": "ev-2fd19fbaf847ae30",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:65",
+            "source_context": {
+              "repository_id": "registry-535a93b85d26852d7c15",
+              "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+              "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java"
+            },
+            "observation_context": {
+              "source_platforms": [
+                "android"
+              ]
+            }
+          },
+          {
+            "id": "ev-2283f5e047429076",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:66",
+            "source_context": {
+              "repository_id": "registry-535a93b85d26852d7c15",
+              "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+              "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java"
+            },
+            "observation_context": {
+              "source_platforms": [
+                "android"
+              ]
+            }
+          },
+          {
+            "id": "ev-bf4da65f4213cf23",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:73",
+            "source_context": {
+              "repository_id": "registry-535a93b85d26852d7c15",
+              "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+              "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java"
+            },
+            "observation_context": {
+              "source_platforms": [
+                "android"
+              ]
+            }
+          },
+          {
+            "id": "ev-895bd5892c2c222d",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:77",
+            "source_context": {
+              "repository_id": "registry-535a93b85d26852d7c15",
+              "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+              "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java"
+            },
+            "observation_context": {
+              "source_platforms": [
+                "android"
+              ]
+            }
+          },
+          {
+            "id": "ev-ec2b3a81ca080f63",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:78",
+            "source_context": {
+              "repository_id": "registry-535a93b85d26852d7c15",
+              "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+              "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java"
+            },
+            "observation_context": {
+              "source_platforms": [
+                "android"
+              ]
+            }
+          },
+          {
+            "id": "ev-33b6cb68ea28840a",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:81",
+            "source_context": {
+              "repository_id": "registry-535a93b85d26852d7c15",
+              "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+              "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java"
+            },
+            "observation_context": {
+              "source_platforms": [
+                "android"
+              ]
+            }
+          },
+          {
+            "id": "ev-b051d204dac61d3a",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:82",
+            "source_context": {
+              "repository_id": "registry-535a93b85d26852d7c15",
+              "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+              "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java"
+            },
+            "observation_context": {
+              "source_platforms": [
+                "android"
+              ]
+            }
+          },
+          {
+            "id": "ev-f1631cdd158cee4e",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java:28",
+            "source_context": {
+              "repository_id": "registry-535a93b85d26852d7c15",
+              "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+              "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java"
+            },
+            "observation_context": {
+              "source_platforms": [
+                "android"
+              ]
+            }
+          },
+          {
+            "id": "ev-315c6e29e7df0a8f",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java:48",
+            "source_context": {
+              "repository_id": "registry-535a93b85d26852d7c15",
+              "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+              "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java"
+            },
+            "observation_context": {
+              "source_platforms": [
+                "android"
+              ]
+            }
+          },
+          {
+            "id": "ev-9b47904bfc5a7d03",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java:52",
+            "source_context": {
+              "repository_id": "registry-535a93b85d26852d7c15",
+              "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+              "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java"
+            },
+            "observation_context": {
+              "source_platforms": [
+                "android"
+              ]
+            }
+          },
+          {
+            "id": "ev-2551c6e793ff1f6c",
+            "kind": "source",
+            "source": "mcp:search_project_text",
+            "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java:64",
+            "source_context": {
+              "repository_id": "registry-535a93b85d26852d7c15",
+              "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+              "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java"
+            },
+            "observation_context": {
+              "source_platforms": [
+                "android"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "query": "sign",
+          "file_glob": "**/*",
+          "matches": [
+            {
+              "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java",
+              "line": 13,
+              "excerpt": "import static com.xes.jazhanghui.activity.common.http.RequestParamUtils.generateSignIno;"
+            },
+            {
+              "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java",
+              "line": 24,
+              "excerpt": "private String sign;"
+            },
+            {
+              "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java",
+              "line": 65,
+              "excerpt": "//add by xmren 待测试 生成sign"
+            },
+            {
+              "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java",
+              "line": 66,
+              "excerpt": "public String getSign() {"
+            },
+            {
+              "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java",
+              "line": 73,
+              "excerpt": "if (!Constants.COMMON_REQUEST_SIGN.equals(name)) {"
+            },
+            {
+              "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java",
+              "line": 77,
+              "excerpt": "generateSignIno(infoMap);"
+            },
+            {
+              "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java",
+              "line": 78,
+              "excerpt": "return infoMap.get(Constants.COMMON_REQUEST_SIGN);"
+            },
+            {
+              "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java",
+              "line": 81,
+              "excerpt": "public void setSign(String sign) {"
+            },
+            {
+              "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java",
+              "line": 82,
+              "excerpt": "this.sign = sign;"
+            },
+            {
+              "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java",
+              "line": 28,
+              "excerpt": "System.out.println(userBean.getSign());"
+            },
+            {
+              "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java",
+              "line": 48,
+              "excerpt": "generateSignIno(combineParams);"
+            },
+            {
+              "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java",
+              "line": 52,
+              "excerpt": "public static void generateSignIno(Map<String, String> combineParams) {"
+            },
+            {
+              "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java",
+              "line": 64,
+              "excerpt": "combineParams.put(Constants.COMMON_REQUEST_SIGN, MD5Utils.encodeMD5(buffer.toString()));"
+            }
+          ],
+          "truncated": false,
+          "scanned_files": 5,
+          "unreadable_files": 0,
+          "scan_limit_reached": false,
+          "next_cursor": null
+        }
+      },
+      "duration_ms": 20,
+      "created_at": "2026-12-22T02:01:29.261Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_01_iq19fqfolmq70bi4gzr0sxb4",
+      "tool": "search_project_text",
+      "status": "completed",
+      "result": {
+        "evidence_refs": [],
+        "result": {
+          "query": "qrcode",
+          "file_glob": "**/*",
+          "matches": [],
+          "truncated": false,
+          "scanned_files": 5,
+          "unreadable_files": 0,
+          "scan_limit_reached": false,
+          "next_cursor": null
+        }
+      },
+      "duration_ms": 20,
+      "created_at": "2026-12-22T02:01:29.262Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_l9fy53myh4ccl36380zudyo7",
+      "tool": "consult_compass",
+      "arguments": {
+        "question": "请查服务端接口 /sign/get_code（考勤码/考勤二维码获取接口）的接口契约与实现校验逻辑：\n1) 请求方式（GET/POST）与完整请求参数列表（参数名、类型、含义）；\n2) 每个参数是否必填（必填/选填/有默认值）；\n3) 服务端对各字段的具体校验规则（非空校验、格式/正则、取值范围/枚举、长度、时间戳或签名校验等），以及校验失败时的错误码/错误信息；\n4) 是否存在按学员身份（uid/学号/学员编号）与登录态校验归属的规则，以及是否需要签名字段（如 sign / timestamp / nonce 等公共参数）。\n\n本地已确认事实（Android 端，版本 apphome-V7.105.0.5-2771，仓库 XesApp_Business_Modules，commit 595d4758c34fd5aafc915f384aeda9a095f9761a）：本轮工作区快照仅含 5 个文件，未包含该接口的客户端调用代码（无 CenterApis.getQrNewCode / QRNewActivity 等），本地无法确认请求参数，故全部依赖服务端侧结论。客户端侧存在公共请求参数签名机制（CommonRequestParam / RequestParamUtils.generateSignIno，对参数做 MD5 生成 sign 字段），请一并确认 /sign/get_code 是否走同一套公共签名。"
+      },
+      "created_at": "2026-12-22T02:01:33.152Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_l9fy53myh4ccl36380zudyo7",
+      "tool": "consult_compass",
+      "status": "completed",
+      "result": {
+        "status": "failed",
+        "limitation": "外部协查失败或超时，远端状态待确认：Compass slot timed out after 60000ms。请基于本地证据收尾并说明该缺口。",
+        "consultation_id": "consult-c31be1313e0d"
+      },
+      "duration_ms": 60324,
+      "created_at": "2026-12-22T02:02:33.476Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_79setwffivo1j91u5hcji6ja",
+      "tool": "consult_compass",
+      "arguments": {
+        "question": "请查服务端接口 /sign/get_code（考勤码获取接口）的接口契约：请求方式、请求参数清单（参数名/类型/含义）、每个参数是否必填、服务端对各字段的校验规则（非空/格式/取值/长度等）及校验失败返回的错误码或错误信息。\n\n本地已确认事实：Android 端版本 apphome-V7.105.0.5-2771（仓库 XesApp_Business_Modules，commit 595d4758c34fd5aafc915f384aeda9a095f9761a）本轮工作区快照仅含 5 个文件，未包含 /sign/get_code 的客户端调用代码，本地无法观测请求参数，因此全部依赖服务端代码/接口定义结论。请尽量给出实现代码层面的确认（接口定义或参数校验逻辑）。"
+      },
+      "created_at": "2026-12-22T02:02:36.305Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_79setwffivo1j91u5hcji6ja",
+      "tool": "consult_compass",
+      "status": "completed",
+      "result": {
+        "status": "budget_exhausted",
+        "limitation": "本轮外部协查已达到 1 次上限。请基于已有远端结论与本地证据收尾，或在下一轮再发起协查。"
+      },
+      "duration_ms": 6,
+      "created_at": "2026-12-22T02:02:36.311Z"
+    }
+  ],
+  "events": [
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_kwj6s0x3levgde7myhzdj1bh",
+        "tool": "load_skill",
+        "status": "running",
+        "summary": "调用 load_skill",
+        "arguments_summary": "{\"name\":\"escalate-compass\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T02:01:20.117Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_kwj6s0x3levgde7myhzdj1bh",
+        "tool": "load_skill",
+        "status": "completed",
+        "summary": "调用 load_skill",
+        "arguments_summary": "{\"name\":\"escalate-compass\"}",
+        "result_summary": "# Escalate Compass\n\nCompass 是服务端研发 Agent（覆盖服务端/前端/H5 代码知识与服务端日志）。\n它不是本地证据的替代品，也不是必经步骤；**先本地、后协查**，不要一开始就外包。\n\n## 两种委派模式怎么选\n\n| 模式 | 适用 | 行为 |\n|---|---|---|\n| `request_compass_followup`（**故障协查默认**） | 本地已有初步归因（哪怕只是\"偏服务端\"），还需服务端结论补强 | 发起后立即返回，你随即收尾本轮；结果由系统后台等待并推送 |\n| `consult_compass`（同步等待，**仅 web 渠道**） | 协查结论就是答案本身、本地给不出任何初步结论（如纯服务端规则/实现查询） | 阻塞等待远端完成（可能数分钟），结论登记为正式观测 |\n\n故障排查**默认用 followup**：支持老师等待期间先拿到初步归因，比干等完整协查更有价值。\n知音楼（yach_im）渠道只有 `request_compass_followup`——本地毫无头绪也用它，初步判定如实写缺口即可。\n一轮内不要对同一问题既…",
+        "duration_ms": 6,
+        "created_at": "2026-12-22T02:01:20.117Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_7p3hohxttyirc0yfzmcgbe2x",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"get_code\",\"file_glob\":null,\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T02:01:21.841Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_7hy5zksosnhfl057sn84xyyh",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"sign/get_code\",\"file_glob\":null,\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T02:01:21.844Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_7p3hohxttyirc0yfzmcgbe2x",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"get_code\",\"file_glob\":null,\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"get_code\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+        "duration_ms": 64,
+        "created_at": "2026-12-22T02:01:21.841Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_7hy5zksosnhfl057sn84xyyh",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"sign/get_code\",\"file_glob\":null,\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"sign/get_code\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+        "duration_ms": 62,
+        "created_at": "2026-12-22T02:01:21.844Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_jrah5gkzgu4lyds1xzx8in25",
+        "tool": "lookup_issue",
+        "status": "running",
+        "summary": "调用 lookup_issue",
+        "arguments_summary": "{\"query\":\"考勤码 sign/get_code 接口 请求参数 必填 校验\",\"end\":\"android\",\"version\":\"apphome-V7.105.0.5-2771\",\"domains\":null}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T02:01:23.525Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_jrah5gkzgu4lyds1xzx8in25",
+        "tool": "lookup_issue",
+        "status": "completed",
+        "summary": "调用 lookup_issue",
+        "arguments_summary": "{\"query\":\"考勤码 sign/get_code 接口 请求参数 必填 校验\",\"end\":\"android\",\"version\":\"apphome-V7.105.0.5-2771\",\"domains\":null}",
+        "result_summary": "{\"preview_strategy\":\"legacy\",\"scope_used\":\"all\",\"hits\":[{\"name\":\"attendance-qr-sources\",\"kind\":\"mapping\",\"summary\":\"从我的页签到入口追到考勤二维码请求\",\"score\":3,\"authority\":\"auto\",\"applies_to\":[\"harmony\",\"ios\",\"android\"],\"domains\":[\"learning\",\"account\"],\"domain_match\":null,\"end_match\":true,\"version_match\":true,\"matched_on\":\"sign/get_code\",\"references\":[],\"retrieval_version\":\"lexical-v1\",\"score_kind\":\"legacy-0-to-3\",\"match_reasons\":[]}],\"documents\":[{\"name\":\"attendance-qr-sources\",\"kind\":\"mapping\",\"summary\":\"从我…",
+        "duration_ms": 84,
+        "created_at": "2026-12-22T02:01:23.525Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_hb9q4nrm2q9j9wn2hy9eew66",
+        "tool": "read_project_file",
+        "status": "running",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"relative_path\":\"ucenter/src/main/java/com/tal/xes/business/ucenter/net/CenterApis.java\",\"start_line\":1,\"end_line\":200,\"max_chars\":6000,\"additional_ranges\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T02:01:25.822Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_pw51skitsmvegyat302yyis9",
+        "tool": "list_project_files",
+        "status": "running",
+        "summary": "调用 list_project_files",
+        "arguments_summary": "{\"pattern\":\"**/ucenter/**\",\"limit\":100,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T02:01:25.825Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_hb9q4nrm2q9j9wn2hy9eew66",
+        "tool": "read_project_file",
+        "status": "failed",
+        "summary": "调用 read_project_file",
+        "arguments_summary": "{\"relative_path\":\"ucenter/src/main/java/com/tal/xes/business/ucenter/net/CenterApis.java\",\"start_line\":1,\"end_line\":200,\"max_chars\":6000,\"additional_ranges\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"name\":\"Error\",\"cause\":{\"message\":\"Error calling tool 'read_project_file': path does not exist\",\"domain\":\"MCP\",\"category\":\"THIRD_PARTY\",\"code\":\"MCP_CLIENT_TOOL_EXECUTION_FAILED\",\"details\":{\"toolName\":\"read_project_file\",\"serverName\":\"repository\"}},\"id\":\"TOOL_EXECUTION_FAILED\",\"domain\":\"TOOL\",\"category\":\"USER\",\"details\":{\"errorMessage\":\"{\\\"message\\\":\\\"Error calling tool 'read_project_file': path does not exist\\\",\\\"domain\\\":\\\"MCP\\\",\\\"category\\\":\\\"THIRD_PARTY\\\",\\\"code\\\":\\\"MCP_CLIENT_TOOL_EXECUTIO…",
+        "duration_ms": 292,
+        "created_at": "2026-12-22T02:01:25.822Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_pw51skitsmvegyat302yyis9",
+        "tool": "list_project_files",
+        "status": "completed",
+        "summary": "调用 list_project_files",
+        "arguments_summary": "{\"pattern\":\"**/ucenter/**\",\"limit\":100,\"target\":\"incident\"}",
+        "result_summary": "{\"result\":[]}",
+        "duration_ms": 292,
+        "created_at": "2026-12-22T02:01:25.825Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_3u9aoccb4vgyhe7jzunk44r7",
+        "tool": "list_project_files",
+        "status": "running",
+        "summary": "调用 list_project_files",
+        "arguments_summary": "{\"limit\":100,\"pattern\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T02:01:27.183Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_3u9aoccb4vgyhe7jzunk44r7",
+        "tool": "list_project_files",
+        "status": "completed",
+        "summary": "调用 list_project_files",
+        "arguments_summary": "{\"limit\":100,\"pattern\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"result\":[\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java\",\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java\",\"common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java\",\"ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java\",\"ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java\"]}",
+        "duration_ms": 16,
+        "created_at": "2026-12-22T02:01:27.183Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_dq0w9pfqgeni9za6fxt4q19u",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"sign\",\"file_glob\":null,\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T02:01:29.241Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_iq19fqfolmq70bi4gzr0sxb4",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"qrcode\",\"file_glob\":null,\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T02:01:29.242Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_dq0w9pfqgeni9za6fxt4q19u",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"sign\",\"file_glob\":null,\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-3d11d0491156993e\",\"kind\":\"source\",\"source\":\"mcp:search_project_text\",\"location\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:13\",\"source_context\":{\"repository_id\":\"registry-535a93b85d26852d7c15\",\"resolved_commit\":\"595d4758c34fd5aafc915f384aeda9a095f9761a\",\"path\":\"apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java\"},\"observation_context\":{\"source_platforms\":[\"android\"]}},{\"id\":\"ev-228c34817ad…",
+        "duration_ms": 20,
+        "created_at": "2026-12-22T02:01:29.241Z"
+      },
+      "evidence_entry_count": 13
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_iq19fqfolmq70bi4gzr0sxb4",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"qrcode\",\"file_glob\":null,\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"qrcode\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+        "duration_ms": 20,
+        "created_at": "2026-12-22T02:01:29.242Z"
+      },
+      "evidence_entry_count": 13
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_l9fy53myh4ccl36380zudyo7",
+        "tool": "consult_compass",
+        "status": "running",
+        "summary": "调用 consult_compass",
+        "arguments_summary": "{\"question\":\"请查服务端接口 /sign/get_code（考勤码/考勤二维码获取接口）的接口契约与实现校验逻辑：\\n1) 请求方式（GET/POST）与完整请求参数列表（参数名、类型、含义）；\\n2) 每个参数是否必填（必填/选填/有默认值）；\\n3) 服务端对各字段的具体校验规则（非空校验、格式/正则、取值范围/枚举、长度、时间戳或签名校验等），以及校验失败时的错误码/错误信息；\\n4) 是否存在按学员身份（uid/学号/学员编号）与登录态校验归属的规则，以及是否需要签名字段（如 sign / timestamp / nonce 等公共参数）。\\n\\n本地已确认事实（Android 端，版本 apphome-V7.105.0.5-2771，仓库 XesApp_Business_Modules，commit 595d4758c34fd5aafc915f384aeda9a095f9761a）：本轮工作区快照仅含 5 个文件，未包含该接口的客户端调用代码（无 CenterApis.getQrNewCode / QRNewActivity 等），本地无法确认请求参数，故全部依…",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T02:01:33.152Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_l9fy53myh4ccl36380zudyo7",
+        "tool": "consult_compass",
+        "status": "completed",
+        "summary": "调用 consult_compass",
+        "arguments_summary": "{\"question\":\"请查服务端接口 /sign/get_code（考勤码/考勤二维码获取接口）的接口契约与实现校验逻辑：\\n1) 请求方式（GET/POST）与完整请求参数列表（参数名、类型、含义）；\\n2) 每个参数是否必填（必填/选填/有默认值）；\\n3) 服务端对各字段的具体校验规则（非空校验、格式/正则、取值范围/枚举、长度、时间戳或签名校验等），以及校验失败时的错误码/错误信息；\\n4) 是否存在按学员身份（uid/学号/学员编号）与登录态校验归属的规则，以及是否需要签名字段（如 sign / timestamp / nonce 等公共参数）。\\n\\n本地已确认事实（Android 端，版本 apphome-V7.105.0.5-2771，仓库 XesApp_Business_Modules，commit 595d4758c34fd5aafc915f384aeda9a095f9761a）：本轮工作区快照仅含 5 个文件，未包含该接口的客户端调用代码（无 CenterApis.getQrNewCode / QRNewActivity 等），本地无法确认请求参数，故全部依…",
+        "result_summary": "{\"status\":\"failed\",\"limitation\":\"外部协查失败或超时，远端状态待确认：Compass slot timed out after 60000ms。请基于本地证据收尾并说明该缺口。\",\"consultation_id\":\"consult-c31be1313e0d\"}",
+        "duration_ms": 60324,
+        "created_at": "2026-12-22T02:01:33.152Z"
+      },
+      "evidence_entry_count": 13
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_79setwffivo1j91u5hcji6ja",
+        "tool": "consult_compass",
+        "status": "running",
+        "summary": "调用 consult_compass",
+        "arguments_summary": "{\"question\":\"请查服务端接口 /sign/get_code（考勤码获取接口）的接口契约：请求方式、请求参数清单（参数名/类型/含义）、每个参数是否必填、服务端对各字段的校验规则（非空/格式/取值/长度等）及校验失败返回的错误码或错误信息。\\n\\n本地已确认事实：Android 端版本 apphome-V7.105.0.5-2771（仓库 XesApp_Business_Modules，commit 595d4758c34fd5aafc915f384aeda9a095f9761a）本轮工作区快照仅含 5 个文件，未包含 /sign/get_code 的客户端调用代码，本地无法观测请求参数，因此全部依赖服务端代码/接口定义结论。请尽量给出实现代码层面的确认（接口定义或参数校验逻辑）。\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T02:02:36.305Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_79setwffivo1j91u5hcji6ja",
+        "tool": "consult_compass",
+        "status": "completed",
+        "summary": "调用 consult_compass",
+        "arguments_summary": "{\"question\":\"请查服务端接口 /sign/get_code（考勤码获取接口）的接口契约：请求方式、请求参数清单（参数名/类型/含义）、每个参数是否必填、服务端对各字段的校验规则（非空/格式/取值/长度等）及校验失败返回的错误码或错误信息。\\n\\n本地已确认事实：Android 端版本 apphome-V7.105.0.5-2771（仓库 XesApp_Business_Modules，commit 595d4758c34fd5aafc915f384aeda9a095f9761a）本轮工作区快照仅含 5 个文件，未包含 /sign/get_code 的客户端调用代码，本地无法观测请求参数，因此全部依赖服务端代码/接口定义结论。请尽量给出实现代码层面的确认（接口定义或参数校验逻辑）。\"}",
+        "result_summary": "{\"status\":\"budget_exhausted\",\"limitation\":\"本轮外部协查已达到 1 次上限。请基于已有远端结论与本地证据收尾，或在下一轮再发起协查。\"}",
+        "duration_ms": 6,
+        "created_at": "2026-12-22T02:02:36.305Z"
+      },
+      "evidence_entry_count": 13
+    },
+    {
+      "type": "text",
+      "delta": "判定：证据不足\n\n**结论**\n\n`/sign/get_code` 的请求参数清单、各字段是否必填和如何校验，都属于服务端契约层面的规则。本轮没有取得服务端实现或接口定义的证据，因此无法回答字段级问题。本次回答只引用本轮观测目录中实际存在的 ID。\n\n**已核实的客户端侧事实**\n\n- 在本轮代码快照（Android `apphome-V7.105.0.5-2771`，commit `595d4758c34fd5aafc915f384aeda9a095f9761a`）中，能看到的只有公共请求参数与签名辅助代码，没有 `CenterApis`、`QRNewActivity` 等业务请求定义文件。\n- 公共请求参数定义位于 `CommonRequestParam.java`（ev-228c34817adda7eb、ev-2fd19fbaf847ae30、ev-2283f5e047429076、ev-bf4da65f4213cf23、ev-895bd5892c2c222d、ev-ec2b3a81ca080f63、ev-33b6cb68ea28840a、ev-b051d204dac61d3a）。\n- `RequestParamUtils.java` 中有一套 MD5 签名逻辑（ev-315c6e29e7df0a8f、ev-9b47904bfc5a7d03、ev-2551c6e793ff1f6c），但没有任何观测能证明 `/sign/get_code` 使用了这套签名，因此不能用它推断该接口的参数。\n\n**缺口与下一步**\n\n- 服务端协查本轮未能取得结论：一次超时，一次触达调用次数上限，因此没有可用于定案的字段与校验结论。\n- 若需答案，最直接的补充信息是接口文档，或者由服务端研发确认接口契约；在下一轮重新发起服务端协查。若能拿到完整快照中 `CenterApis`、`QRNewActivity` 的源码，也可以从客户端实际传参侧反推必填项，但这仍不能替代服务端校验规则的证据。"
+    },
+    {
+      "type": "completed",
+      "verdict": "insufficient_evidence",
+      "input_tokens": 126016,
+      "output_tokens": 3070,
+      "context_tokens": 10907,
+      "context_cache_read_tokens": 8192,
+      "tool_usage": {
+        "attempted": 11,
+        "failed": 1,
+        "accepted": 10,
+        "budget_attempted": 11,
+        "budget_failures": 1,
+        "blocked": 0,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 2,
+        "nudges": 0,
+        "soft_closed": 0,
+        "observations": 13,
+        "first_evidence_ms": 10367,
+        "progress_updates": 0,
+        "excluded_claims": 0,
+        "validation_retries": 2,
+        "source_read_validation_triggers": 0,
+        "source_read_validation_retries": 0,
+        "source_read_validation_recovered": 0,
+        "source_read_validation_fallbacks": 0,
+        "server_consult_required": 1,
+        "server_consult_called": 1,
+        "server_consult_recovered": 0,
+        "server_consult_fallbacks": 0,
+        "server_claim_downgraded": 0,
+        "server_claim_without_remote_evidence": 0,
+        "resolved_source_citations": 0,
+        "model_requests": 11,
+        "summary_requests": 0,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "cache_read_tokens": 113024,
+        "elapsed_ms": 89696
+      }
+    }
+  ],
+  "evidence_state": {
+    "entries": [
+      {
+        "id": "ev-3d11d0491156993e",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:13",
+        "source_context": {
+          "repository_id": "registry-535a93b85d26852d7c15",
+          "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "android"
+          ]
+        }
+      },
+      {
+        "id": "ev-228c34817adda7eb",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:24",
+        "source_context": {
+          "repository_id": "registry-535a93b85d26852d7c15",
+          "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "android"
+          ]
+        }
+      },
+      {
+        "id": "ev-2fd19fbaf847ae30",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:65",
+        "source_context": {
+          "repository_id": "registry-535a93b85d26852d7c15",
+          "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "android"
+          ]
+        }
+      },
+      {
+        "id": "ev-2283f5e047429076",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:66",
+        "source_context": {
+          "repository_id": "registry-535a93b85d26852d7c15",
+          "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "android"
+          ]
+        }
+      },
+      {
+        "id": "ev-bf4da65f4213cf23",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:73",
+        "source_context": {
+          "repository_id": "registry-535a93b85d26852d7c15",
+          "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "android"
+          ]
+        }
+      },
+      {
+        "id": "ev-895bd5892c2c222d",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:77",
+        "source_context": {
+          "repository_id": "registry-535a93b85d26852d7c15",
+          "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "android"
+          ]
+        }
+      },
+      {
+        "id": "ev-ec2b3a81ca080f63",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:78",
+        "source_context": {
+          "repository_id": "registry-535a93b85d26852d7c15",
+          "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "android"
+          ]
+        }
+      },
+      {
+        "id": "ev-33b6cb68ea28840a",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:81",
+        "source_context": {
+          "repository_id": "registry-535a93b85d26852d7c15",
+          "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "android"
+          ]
+        }
+      },
+      {
+        "id": "ev-b051d204dac61d3a",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:82",
+        "source_context": {
+          "repository_id": "registry-535a93b85d26852d7c15",
+          "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "android"
+          ]
+        }
+      },
+      {
+        "id": "ev-f1631cdd158cee4e",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java:28",
+        "source_context": {
+          "repository_id": "registry-535a93b85d26852d7c15",
+          "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "android"
+          ]
+        }
+      },
+      {
+        "id": "ev-315c6e29e7df0a8f",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java:48",
+        "source_context": {
+          "repository_id": "registry-535a93b85d26852d7c15",
+          "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "android"
+          ]
+        }
+      },
+      {
+        "id": "ev-9b47904bfc5a7d03",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java:52",
+        "source_context": {
+          "repository_id": "registry-535a93b85d26852d7c15",
+          "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "android"
+          ]
+        }
+      },
+      {
+        "id": "ev-2551c6e793ff1f6c",
+        "kind": "source",
+        "source": "mcp:search_project_text",
+        "location": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java:64",
+        "source_context": {
+          "repository_id": "registry-535a93b85d26852d7c15",
+          "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java"
+        },
+        "observation_context": {
+          "source_platforms": [
+            "android"
+          ]
+        }
+      }
+    ],
+    "registry_version": 1
+  },
+  "messages_state": [
+    {
+      "role": "user",
+      "content": "后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？"
+    },
+    {
+      "role": "assistant",
+      "content": "判定：证据不足\n\n**结论**\n\n`/sign/get_code` 的请求参数与校验规则属于服务端规则，必须由服务端实现或接口定义来确认；本轮未能取得这些证据，因此无法给出字段清单和必填项。\n\n**已核实的部分**\n\n- 知识库中的线索说明，该接口是考勤码（签到二维码）请求接口：Android 端可沿 `ucenter` 模块的 `UserCenterFragment.go2Zcode` → `QRNewActivity.getNewQrCode` → `CenterApis.getQrNewCode` 追踪该请求（ev-3d11d0491156993e 所属的线索文档，仅供定位，非契约结论）。\n- 本轮绑定的代码快照（Android，`apphome-V7.105.0.5-2771`，commit `595d4758c34fd5aafc915f384aeda9a095f9761a`）只包含 5 个文件，其中既没有 `CenterApis.java`，也没有 `QRNewActivity`；全文检索 `sign/get_code`、`get_code`、`qrcode` 均无命中，因此**本地无法读出该接口的请求参数**。\n- 快照中能看到客户端公共请求参数采用 MD5 签名：`RequestParamUtils.generateSignIno` 会把参数拼接后做 MD5 并写入 `sign` 字段（ev-2551c6e8ff1f6c 所在文件的第 64 行、ev-9b47904bfc5a7d03），但**没有证据表明 `/sign/get_code` 使用这套签名**。\n\n**证据缺口与处置**\n\n需要服务端研发协查已发起该问题，但本轮外部协查超时失败（60s 未返回结果），第二次协查又遇到本轮次数上限，因此**本次未取得服务端结论**。\n\n如果要继续，最小的补充信息有两种：\n1. 在下一轮让我重新发起服务端协查，由服务端研发确认接口定义与参数校验逻辑；或\n2. 由你提供该接口的接口文档，或包含 `CenterApis`、`QRNewActivity` 的完整源码快照（当前工作区是精简快照，缺少这些文件），我可以据客户端实际传参反推必填项。"
+    },
+    {
+      "role": "user",
+      "content": "回答引用了不存在的观测 ID：ev-2551c6e8ff1f6c。只能引用当前问题下实际出现的 evidence_refs/ev-user- ID；禁止自创。请移除或改为真实观测 ID 后重答。"
+    },
+    {
+      "role": "assistant",
+      "content": "判定：证据不足\n\n**结论**\n\n`/sign/get_code` 的请求参数清单、必填项和校验规则属于服务端契约，本轮未取得服务端实现或接口定义证据，无法作答。上一次回答中引用的 `ev-2551c6e8ff1f6c` 是错误 ID，现已更正为真实观测 `ev-2551c6e793ff1f6c`。\n\n**已核实的部分**\n\n- 知识库线索显示，该接口是考勤码（签到二维码）请求接口，Android 端可从 `ucenter` 模块的 `UserCenterFragment.go2Zcode` → `QRNewActivity.getNewQrCode` → `CenterApis.getQrNewCode` 追踪。这只是定位线索，不是接口契约结论。\n- 本轮绑定的快照（Android，`apphome-V7.105.0.5-2771`，commit `595d4758c34fd5aafc915f384aeda9a095f9761a`）只有 5 个文件，不包含 `CenterApis.java` 和 `QRNewActivity`；全文检索 `sign/get_code`、`get_code`、`qrcode` 均无命中。因此，本地无法读出该接口的请求参数（ev-2551c6e793ff1f6c、ev-9b47904bfc5a7d03 所在快照范围内无该接口定义）。\n- 客户端公共请求参数采用 MD5 签名：`RequestParamUtils.generateSignIno` 会拼接参数后做 MD5，并写入 `sign` 字段；相关公共参数与签名字段见 `CommonRequestParam.java`（ev-bf4da65f4213cf23、ev-2fd19fbaf847ae30、ev-228c34817adda7eb）。但**没有证据表明 `/sign/get_code` 走这套签名**，不能据此推定该接口的参数。\n\n**缺口与下一步**\n\n本轮向服务端研发发的协查未返回结论（首轮 60s 超时，二次调用触达轮次上限），因此未取得服务端完成态证据。\n\n最小的补充信息有两条路，选其一：\n1. 下一轮我重新发起服务端协查，由服务端研发确认接口参数与校验逻辑；\n2. 你提供该接口文档，或包含 `CenterApis`、`QRNewActivity` 的完整源码快照（当前工作区为精简快照，缺这两个文件），我可据客户端实际传参反推必填项。"
+    },
+    {
+      "role": "user",
+      "content": "回答引用了不存在的观测 ID：ev-2551c6e8ff1f6c。只能引用当前问题下实际出现的 evidence_refs/ev-user- ID；禁止自创。请移除或改为真实观测 ID 后重答。"
+    },
+    {
+      "role": "assistant",
+      "content": "判定：证据不足\n\n**结论**\n\n`/sign/get_code` 的请求参数清单、各字段是否必填和如何校验，都属于服务端契约层面的规则。本轮没有取得服务端实现或接口定义的证据，因此无法回答字段级问题。本次回答只引用本轮观测目录中实际存在的 ID。\n\n**已核实的客户端侧事实**\n\n- 在本轮代码快照（Android `apphome-V7.105.0.5-2771`，commit `595d4758c34fd5aafc915f384aeda9a095f9761a`）中，能看到的只有公共请求参数与签名辅助代码，没有 `CenterApis`、`QRNewActivity` 等业务请求定义文件。\n- 公共请求参数定义位于 `CommonRequestParam.java`（ev-228c34817adda7eb、ev-2fd19fbaf847ae30、ev-2283f5e047429076、ev-bf4da65f4213cf23、ev-895bd5892c2c222d、ev-ec2b3a81ca080f63、ev-33b6cb68ea28840a、ev-b051d204dac61d3a）。\n- `RequestParamUtils.java` 中有一套 MD5 签名逻辑（ev-315c6e29e7df0a8f、ev-9b47904bfc5a7d03、ev-2551c6e793ff1f6c），但没有任何观测能证明 `/sign/get_code` 使用了这套签名，因此不能用它推断该接口的参数。\n\n**缺口与下一步**\n\n- 服务端协查本轮未能取得结论：一次超时，一次触达调用次数上限，因此没有可用于定案的字段与校验结论。\n- 若需答案，最直接的补充信息是接口文档，或者由服务端研发确认接口契约；在下一轮重新发起服务端协查。若能拿到完整快照中 `CenterApis`、`QRNewActivity` 的源码，也可以从客户端实际传参侧反推必填项，但这仍不能替代服务端校验规则的证据。"
+    }
+  ],
+  "frozen_sources_verified_before": true,
+  "frozen_sources_verified_after": true
+}

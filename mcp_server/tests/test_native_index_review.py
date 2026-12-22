@@ -106,6 +106,8 @@ async def test_objcxx_implementation_survives_cpp_syntax(tmp_path, monkeypatch):
     try:
         rows = (await backend.file_outline("Screen.mm"))["navigation"]["rows"]
         assert {row[0] for row in rows} == {"-submit", "-send"}
+        submit = next(row[3] for row in rows if row[0] == "-submit")
+        assert not (await backend.trace(submit, direction="outbound"))["navigation"]["callees"]
     finally:
         await backend.aclose()
 

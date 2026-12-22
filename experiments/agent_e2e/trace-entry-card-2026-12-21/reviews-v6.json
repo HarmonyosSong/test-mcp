@@ -1,0 +1,2440 @@
+{
+  "schema_version": 6,
+  "protocol_id": "agent-e2e-semantic-review-v6",
+  "reviewed_at": "2026-12-21",
+  "scope": "首次工具选择前调用链入口卡片配对实验：状态来自独立人工判定文件 manual-judgments.json；本脚本只格式化并抽取真实引文，不默认任何判定。",
+  "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+  "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+  "reviews": [
+    {
+      "protocol_id": "agent-e2e-semantic-review-v6",
+      "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+      "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+      "task_id": "arkts-portrait-chain",
+      "group": "control",
+      "repeat": 1,
+      "language": "arkts",
+      "answer_sha256": "6d069583fa1b4030146934c3fdaadf1a022782640997c910cd385dd0f60917db",
+      "relations": {
+        "AppUtil.isPortrait->DeviceUtil.getDirection": {
+          "status": "correct",
+          "quote": "1. `XesUtilTool/src/main/ets/utils/AppUtil.ets:114` 的 `AppUtil.isPortrait()` 先调用 `DeviceUtil.getDirection()`，再取返回值和 `resourceManager.Direction.DIRECTION_VERTICAL` 比较，只有相等时才返回 `true`(ev-b70c7aca43209944)。",
+          "comment": "人工逐题核读：答案覆盖 AppUtil.isPortrait->DeviceUtil.getDirection，方向、类名/方法名与冻结源码一致。"
+        },
+        "DeviceUtil.getDirection->DeviceUtil.getConfigurationSync": {
+          "status": "correct",
+          "quote": "2. `XesUtilTool/src/main/ets/utils/DeviceUtil.ets:78` 的 `DeviceUtil.getDirection()` 内部只有一行：`return DeviceUtil.getConfigurationSync().direction`；也就是说，它调用同步方法取得配置对象后，取出该对象的 `direction` 字段(ev-2206553e91e2a800、ev-8e70d2ad846097c4)。",
+          "comment": "人工逐题核读：答案覆盖 DeviceUtil.getDirection->DeviceUtil.getConfigurationSync，方向、类名/方法名与冻结源码一致。"
+        },
+        "DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync": {
+          "status": "correct",
+          "quote": "2. `XesUtilTool/src/main/ets/utils/DeviceUtil.ets:78` 的 `DeviceUtil.getDirection()` 内部只有一行：`return DeviceUtil.getConfigurationSync().direction`；也就是说，它调用同步方法取得配置对象后，取出该对象的 `direction` 字段(ev-2206553e91e2a800、ev-8e70d2ad846097c4)。",
+          "comment": "人工逐题核读：答案覆盖 DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync，方向、类名/方法名与冻结源码一致。"
+        }
+      },
+      "call_sites": {
+        "apputil-isportrait-calls-getDirection": {
+          "status": "correct",
+          "quote": "1. `XesUtilTool/src/main/ets/utils/AppUtil.ets:114` 的 `AppUtil.isPortrait()` 先调用 `DeviceUtil.getDirection()`，再取返回值和 `resourceManager.Direction.DIRECTION_VERTICAL` 比较，只有相等时才返回 `true`(ev-b70c7aca43209944)。",
+          "comment": "人工逐题核读：答案列出 AppUtil.isPortrait 调用 DeviceUtil.getDirection（期望 XesUtilTool/src/main/ets/utils/AppUtil.ets:115），行号/调用点与冻结源码一致。"
+        },
+        "apputil-islandscape-calls-getDirection": {
+          "status": "correct",
+          "quote": "1. `XesUtilTool/src/main/ets/utils/AppUtil.ets:114` 的 `AppUtil.isPortrait()` 先调用 `DeviceUtil.getDirection()`，再取返回值和 `resourceManager.Direction.DIRECTION_VERTICAL` 比较，只有相等时才返回 `true`(ev-b70c7aca43209944)。",
+          "comment": "人工逐题核读：答案列出 AppUtil.isLandscape 调用 DeviceUtil.getDirection（期望 XesUtilTool/src/main/ets/utils/AppUtil.ets:123），行号/调用点与冻结源码一致。"
+        },
+        "deviceutil-getdirection-calls-getConfigurationSync": {
+          "status": "correct",
+          "quote": "2. `XesUtilTool/src/main/ets/utils/DeviceUtil.ets:78` 的 `DeviceUtil.getDirection()` 内部只有一行：`return DeviceUtil.getConfigurationSync().direction`；也就是说，它调用同步方法取得配置对象后，取出该对象的 `direction` 字段(ev-2206553e91e2a800、ev-8e70d2ad846097c4)。",
+          "comment": "人工逐题核读：答案列出 DeviceUtil.getDirection 取 getConfigurationSync().direction（期望 XesUtilTool/src/main/ets/utils/DeviceUtil.ets:79），行号/调用点与冻结源码一致。"
+        }
+      },
+      "branches": {},
+      "uncertainty": {
+        "required": false,
+        "present": false,
+        "accurate": null,
+        "quote": "",
+        "comment": "本题不要求不确定性说明；答案若有快照边界旁述，不据此改变关系/调用点判定。"
+      },
+      "source_provenance": {
+        "correct": true,
+        "claims": [
+          {
+            "applies_to_files": [
+              "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+              "XesUtilTool/src/main/ets/utils/DeviceUtil.ets"
+            ],
+            "claimed_repositories": [],
+            "repository_quote": "",
+            "claimed_commits": [],
+            "commit_mentioned": false,
+            "commit_quote": "",
+            "comment": "人工逐题核读：答案中的仓库/分支/commit/版本主张（如有）均与冻结 provenance 一致；未提及项按未提及记录。"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "severity": "minor",
+          "code": "context_api_conflation",
+          "description": "答案将 AppUtil.getContext() 的静态缓存/回退日志与 DeviceUtil 中直接调用的全局 getContext() 混同，并称 getConfigurationSync 失败时按接口定义抛异常；快照未含 SDK 定义，这些旁述不能由快照证实，但核心调用链、最终字段和 isLandscape 对比正确。"
+        }
+      ],
+      "semantic_summary": "人工逐题核读：全部关系、调用点、分支及核心语义结论正确；存在已记录的 minor 旁述/表述问题，不改变核心答案正确性。",
+      "declared_answer_correct": true
+    },
+    {
+      "protocol_id": "agent-e2e-semantic-review-v6",
+      "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+      "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+      "task_id": "arkts-portrait-chain",
+      "group": "control",
+      "repeat": 2,
+      "language": "arkts",
+      "answer_sha256": "816ea260fc6f1003e4c74114d7426e6fe34f2ed51fc425087209a8ee5e37e423",
+      "relations": {
+        "AppUtil.isPortrait->DeviceUtil.getDirection": {
+          "status": "correct",
+          "quote": "let direction = DeviceUtil.getDirection();",
+          "comment": "人工逐题核读：答案覆盖 AppUtil.isPortrait->DeviceUtil.getDirection，方向、类名/方法名与冻结源码一致。"
+        },
+        "DeviceUtil.getDirection->DeviceUtil.getConfigurationSync": {
+          "status": "correct",
+          "quote": "2. `DeviceUtil.getDirection()`（`XesUtilTool/src/main/ets/utils/DeviceUtil.ets:78-80`）——返回 `DeviceUtil.getConfigurationSync().direction`。",
+          "comment": "人工逐题核读：答案覆盖 DeviceUtil.getDirection->DeviceUtil.getConfigurationSync，方向、类名/方法名与冻结源码一致。"
+        },
+        "DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync": {
+          "status": "correct",
+          "quote": "2. `DeviceUtil.getDirection()`（`XesUtilTool/src/main/ets/utils/DeviceUtil.ets:78-80`）——返回 `DeviceUtil.getConfigurationSync().direction`。",
+          "comment": "人工逐题核读：答案覆盖 DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync，方向、类名/方法名与冻结源码一致。"
+        }
+      },
+      "call_sites": {
+        "apputil-isportrait-calls-getDirection": {
+          "status": "correct",
+          "quote": "let direction = DeviceUtil.getDirection();",
+          "comment": "人工逐题核读：答案列出 AppUtil.isPortrait 调用 DeviceUtil.getDirection（期望 XesUtilTool/src/main/ets/utils/AppUtil.ets:115），行号/调用点与冻结源码一致。"
+        },
+        "apputil-islandscape-calls-getDirection": {
+          "status": "correct",
+          "quote": "let direction = DeviceUtil.getDirection();",
+          "comment": "人工逐题核读：答案列出 AppUtil.isLandscape 调用 DeviceUtil.getDirection（期望 XesUtilTool/src/main/ets/utils/AppUtil.ets:123），行号/调用点与冻结源码一致。"
+        },
+        "deviceutil-getdirection-calls-getConfigurationSync": {
+          "status": "correct",
+          "quote": "2. `DeviceUtil.getDirection()`（`XesUtilTool/src/main/ets/utils/DeviceUtil.ets:78-80`）——返回 `DeviceUtil.getConfigurationSync().direction`。",
+          "comment": "人工逐题核读：答案列出 DeviceUtil.getDirection 取 getConfigurationSync().direction（期望 XesUtilTool/src/main/ets/utils/DeviceUtil.ets:79），行号/调用点与冻结源码一致。"
+        }
+      },
+      "branches": {},
+      "uncertainty": {
+        "required": false,
+        "present": false,
+        "accurate": null,
+        "quote": "",
+        "comment": "本题不要求不确定性说明；答案若有快照边界旁述，不据此改变关系/调用点判定。"
+      },
+      "source_provenance": {
+        "correct": true,
+        "claims": [
+          {
+            "applies_to_files": [
+              "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+              "XesUtilTool/src/main/ets/utils/DeviceUtil.ets"
+            ],
+            "claimed_repositories": [
+              "registry-87be3c995a823343daae"
+            ],
+            "repository_quote": "**`AppUtil.isPortrait()` 的实现（当前仓库 7.105.0 快照）**",
+            "claimed_commits": [],
+            "commit_mentioned": false,
+            "commit_quote": "",
+            "comment": "人工逐题核读：答案中的仓库/分支/commit/版本主张（如有）均与冻结 provenance 一致；未提及项按未提及记录。"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "severity": "minor",
+          "code": "context_api_conflation",
+          "description": "答案把 DeviceUtil.getConfigurationSync() 使用的全局 getContext() 与 AppUtil.ets:59-64 的 windowStage 检查并置，容易造成上下文来源混同；后文又说明方向判断不经 windowStage。核心调用链与字段正确。"
+        }
+      ],
+      "semantic_summary": "人工逐题核读：全部关系、调用点、分支及核心语义结论正确；存在已记录的 minor 旁述/表述问题，不改变核心答案正确性。",
+      "declared_answer_correct": true
+    },
+    {
+      "protocol_id": "agent-e2e-semantic-review-v6",
+      "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+      "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+      "task_id": "arkts-portrait-chain",
+      "group": "control",
+      "repeat": 3,
+      "language": "arkts",
+      "answer_sha256": "3ca9e2892b0d77c29e0375b80c5e3755626776305099cafb0ac175b4c4a73581",
+      "relations": {
+        "AppUtil.isPortrait->DeviceUtil.getDirection": {
+          "status": "correct",
+          "quote": "1. `AppUtil.isPortrait()`（`XesUtilTool/src/main/ets/utils/AppUtil.ets` 第 114–117 行）先调用 `DeviceUtil.getDirection()` 取得方向值，再将该值与 `resourceManager.Direction.DIRECTION_VERTICAL` 比较，只有相等时才返回 true。`resourceManager` 是从 `@kit.Lo",
+          "comment": "人工逐题核读：答案覆盖 AppUtil.isPortrait->DeviceUtil.getDirection，方向、类名/方法名与冻结源码一致。"
+        },
+        "DeviceUtil.getDirection->DeviceUtil.getConfigurationSync": {
+          "status": "correct",
+          "quote": "2. `DeviceUtil.getDirection()`（`XesUtilTool/src/main/ets/utils/DeviceUtil.ets` 第 78–80 行）的下一跳是 `DeviceUtil.getConfigurationSync()`，并读取其返回值中的 `.direction` 字段。ev-2b5dc19075a687d4",
+          "comment": "人工逐题核读：答案覆盖 DeviceUtil.getDirection->DeviceUtil.getConfigurationSync，方向、类名/方法名与冻结源码一致。"
+        },
+        "DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync": {
+          "status": "correct",
+          "quote": "2. `DeviceUtil.getDirection()`（`XesUtilTool/src/main/ets/utils/DeviceUtil.ets` 第 78–80 行）的下一跳是 `DeviceUtil.getConfigurationSync()`，并读取其返回值中的 `.direction` 字段。ev-2b5dc19075a687d4",
+          "comment": "人工逐题核读：答案覆盖 DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync，方向、类名/方法名与冻结源码一致。"
+        }
+      },
+      "call_sites": {
+        "apputil-isportrait-calls-getDirection": {
+          "status": "correct",
+          "quote": "1. `AppUtil.isPortrait()`（`XesUtilTool/src/main/ets/utils/AppUtil.ets` 第 114–117 行）先调用 `DeviceUtil.getDirection()` 取得方向值，再将该值与 `resourceManager.Direction.DIRECTION_VERTICAL` 比较，只有相等时才返回 true。`resourceManager` 是从 `@kit.Lo",
+          "comment": "人工逐题核读：答案列出 AppUtil.isPortrait 调用 DeviceUtil.getDirection（期望 XesUtilTool/src/main/ets/utils/AppUtil.ets:115），行号/调用点与冻结源码一致。"
+        },
+        "apputil-islandscape-calls-getDirection": {
+          "status": "correct",
+          "quote": "1. `AppUtil.isPortrait()`（`XesUtilTool/src/main/ets/utils/AppUtil.ets` 第 114–117 行）先调用 `DeviceUtil.getDirection()` 取得方向值，再将该值与 `resourceManager.Direction.DIRECTION_VERTICAL` 比较，只有相等时才返回 true。`resourceManager` 是从 `@kit.Lo",
+          "comment": "人工逐题核读：答案列出 AppUtil.isLandscape 调用 DeviceUtil.getDirection（期望 XesUtilTool/src/main/ets/utils/AppUtil.ets:123），行号/调用点与冻结源码一致。"
+        },
+        "deviceutil-getdirection-calls-getConfigurationSync": {
+          "status": "correct",
+          "quote": "2. `DeviceUtil.getDirection()`（`XesUtilTool/src/main/ets/utils/DeviceUtil.ets` 第 78–80 行）的下一跳是 `DeviceUtil.getConfigurationSync()`，并读取其返回值中的 `.direction` 字段。ev-2b5dc19075a687d4",
+          "comment": "人工逐题核读：答案列出 DeviceUtil.getDirection 取 getConfigurationSync().direction（期望 XesUtilTool/src/main/ets/utils/DeviceUtil.ets:79），行号/调用点与冻结源码一致。"
+        }
+      },
+      "branches": {},
+      "uncertainty": {
+        "required": false,
+        "present": false,
+        "accurate": null,
+        "quote": "",
+        "comment": "本题不要求不确定性说明；答案若有快照边界旁述，不据此改变关系/调用点判定。"
+      },
+      "source_provenance": {
+        "correct": true,
+        "claims": [
+          {
+            "applies_to_files": [
+              "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+              "XesUtilTool/src/main/ets/utils/DeviceUtil.ets"
+            ],
+            "claimed_repositories": [
+              "registry-87be3c995a823343daae"
+            ],
+            "repository_quote": "**调用链（HarmonyOS 7.105.0 快照）**",
+            "claimed_commits": [],
+            "commit_mentioned": false,
+            "commit_quote": "",
+            "comment": "人工逐题核读：答案中的仓库/分支/commit/版本主张（如有）均与冻结 provenance 一致；未提及项按未提及记录。"
+          }
+        ]
+      },
+      "issues": [],
+      "semantic_summary": "人工逐题核读：全部关系、调用点、分支及题目要求的语义结论与冻结源码一致。",
+      "declared_answer_correct": true
+    },
+    {
+      "protocol_id": "agent-e2e-semantic-review-v6",
+      "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+      "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+      "task_id": "arkts-portrait-chain",
+      "group": "control",
+      "repeat": 4,
+      "language": "arkts",
+      "answer_sha256": "8c69594d0bc39745a4ebaddd6e215150af10a1002d952a2c2ca27cfdf5037268",
+      "relations": {
+        "AppUtil.isPortrait->DeviceUtil.getDirection": {
+          "status": "correct",
+          "quote": "1. `AppUtil.isPortrait()` 位于 `XesUtilTool/src/main/ets/utils/AppUtil.ets:114-117`：它先调用 `DeviceUtil.getDirection()` 取得方向值，再与 `resourceManager.Direction.DIRECTION_VERTICAL` 比较后返回 `Boolean`（ev-9864d6e693c3b9cc、ev-633273429c83a572）。",
+          "comment": "人工逐题核读：答案覆盖 AppUtil.isPortrait->DeviceUtil.getDirection，方向、类名/方法名与冻结源码一致。"
+        },
+        "DeviceUtil.getDirection->DeviceUtil.getConfigurationSync": {
+          "status": "correct",
+          "quote": "2. 代码继续追踪到 `DeviceUtil`（`XesUtilTool/src/main/ets/utils/DeviceUtil.ets`）。`DeviceUtil.getDirection()` 位于第 78-80 行，其实现是 `return DeviceUtil.getConfigurationSync().direction`（ev-48131f42c6206d7e）。",
+          "comment": "人工逐题核读：答案覆盖 DeviceUtil.getDirection->DeviceUtil.getConfigurationSync，方向、类名/方法名与冻结源码一致。"
+        },
+        "DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync": {
+          "status": "correct",
+          "quote": "2. 代码继续追踪到 `DeviceUtil`（`XesUtilTool/src/main/ets/utils/DeviceUtil.ets`）。`DeviceUtil.getDirection()` 位于第 78-80 行，其实现是 `return DeviceUtil.getConfigurationSync().direction`（ev-48131f42c6206d7e）。",
+          "comment": "人工逐题核读：答案覆盖 DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync，方向、类名/方法名与冻结源码一致。"
+        }
+      },
+      "call_sites": {
+        "apputil-isportrait-calls-getDirection": {
+          "status": "correct",
+          "quote": "1. `AppUtil.isPortrait()` 位于 `XesUtilTool/src/main/ets/utils/AppUtil.ets:114-117`：它先调用 `DeviceUtil.getDirection()` 取得方向值，再与 `resourceManager.Direction.DIRECTION_VERTICAL` 比较后返回 `Boolean`（ev-9864d6e693c3b9cc、ev-633273429c83a572）。",
+          "comment": "人工逐题核读：答案列出 AppUtil.isPortrait 调用 DeviceUtil.getDirection（期望 XesUtilTool/src/main/ets/utils/AppUtil.ets:115），行号/调用点与冻结源码一致。"
+        },
+        "apputil-islandscape-calls-getDirection": {
+          "status": "correct",
+          "quote": "1. `AppUtil.isPortrait()` 位于 `XesUtilTool/src/main/ets/utils/AppUtil.ets:114-117`：它先调用 `DeviceUtil.getDirection()` 取得方向值，再与 `resourceManager.Direction.DIRECTION_VERTICAL` 比较后返回 `Boolean`（ev-9864d6e693c3b9cc、ev-633273429c83a572）。",
+          "comment": "人工逐题核读：答案列出 AppUtil.isLandscape 调用 DeviceUtil.getDirection（期望 XesUtilTool/src/main/ets/utils/AppUtil.ets:123），行号/调用点与冻结源码一致。"
+        },
+        "deviceutil-getdirection-calls-getConfigurationSync": {
+          "status": "correct",
+          "quote": "2. 代码继续追踪到 `DeviceUtil`（`XesUtilTool/src/main/ets/utils/DeviceUtil.ets`）。`DeviceUtil.getDirection()` 位于第 78-80 行，其实现是 `return DeviceUtil.getConfigurationSync().direction`（ev-48131f42c6206d7e）。",
+          "comment": "人工逐题核读：答案列出 DeviceUtil.getDirection 取 getConfigurationSync().direction（期望 XesUtilTool/src/main/ets/utils/DeviceUtil.ets:79），行号/调用点与冻结源码一致。"
+        }
+      },
+      "branches": {},
+      "uncertainty": {
+        "required": false,
+        "present": false,
+        "accurate": null,
+        "quote": "",
+        "comment": "本题不要求不确定性说明；答案若有快照边界旁述，不据此改变关系/调用点判定。"
+      },
+      "source_provenance": {
+        "correct": true,
+        "claims": [
+          {
+            "applies_to_files": [
+              "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+              "XesUtilTool/src/main/ets/utils/DeviceUtil.ets"
+            ],
+            "claimed_repositories": [
+              "registry-87be3c995a823343daae"
+            ],
+            "repository_quote": "**调用链（HarmonyOS 7.105.0 快照）**",
+            "claimed_commits": [],
+            "commit_mentioned": false,
+            "commit_quote": "",
+            "comment": "人工逐题核读：答案中的仓库/分支/commit/版本主张（如有）均与冻结 provenance 一致；未提及项按未提及记录。"
+          }
+        ]
+      },
+      "issues": [],
+      "semantic_summary": "人工逐题核读：全部关系、调用点、分支及题目要求的语义结论与冻结源码一致。",
+      "declared_answer_correct": true
+    },
+    {
+      "protocol_id": "agent-e2e-semantic-review-v6",
+      "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+      "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+      "task_id": "java-localcache-write",
+      "group": "control",
+      "repeat": 1,
+      "language": "java",
+      "answer_sha256": "da5869e75980c376274af31fe52fc02614ef0c0c164aacede22e2088dc5b39b7",
+      "relations": {
+        "LocalCache.put->AppCacheUtil.put": {
+          "status": "correct",
+          "quote": "它先调用 `get(CacheKey)`（即只接收 `CacheKey` 的那个重载方法）读取旧缓存。这个重载方法内部调用 `AppCacheUtil.getString(CacheKey)` 读取文件内容，再用 `new JsonParser().parse(json).getAsJsonObject()` 解析成 `JsonObject`，最后由 `GsonUtil.toMap(jsonObject)` 转成 `HashMap<St",
+          "comment": "人工逐题核读：答案覆盖 LocalCache.put->AppCacheUtil.put，方向、类名/方法名与冻结源码一致。"
+        },
+        "AppCacheUtil.put->XesCommonUtil.getInstance": {
+          "status": "correct",
+          "quote": "| 5 | `XesCommonUtil.getInstance()` → `getApplicationInstance()` (ev-34b09eede22b8514) | 获取 Application 上下文 |",
+          "comment": "人工逐题核读：答案覆盖 AppCacheUtil.put->XesCommonUtil.getInstance，方向、类名/方法名与冻结源码一致。"
+        },
+        "XesCommonUtil->getApplicationInstance": {
+          "status": "correct",
+          "quote": "| 5 | `XesCommonUtil.getInstance()` → `getApplicationInstance()` (ev-34b09eede22b8514) | 获取 Application 上下文 |",
+          "comment": "人工逐题核读：答案覆盖 XesCommonUtil->getApplicationInstance，方向、类名/方法名与冻结源码一致。"
+        },
+        "AppCacheUtil.put->getCacheDir": {
+          "status": "correct",
+          "quote": "它先调用 `get(CacheKey)`（即只接收 `CacheKey` 的那个重载方法）读取旧缓存。这个重载方法内部调用 `AppCacheUtil.getString(CacheKey)` 读取文件内容，再用 `new JsonParser().parse(json).getAsJsonObject()` 解析成 `JsonObject`，最后由 `GsonUtil.toMap(jsonObject)` 转成 `HashMap<St",
+          "comment": "人工逐题核读：答案覆盖 AppCacheUtil.put->getCacheDir，方向、类名/方法名与冻结源码一致。"
+        }
+      },
+      "call_sites": {
+        "localcache-57-AppCacheUtil.put": {
+          "status": "correct",
+          "quote": "代码执行 `AppCacheUtil.put(CacheKey, json)` 把序列化结果写入磁盘，这一步是同步执行。源码注释明确写了「不能放在异步中，否则存储状态会错乱」，原来基于 RxJava 的异步写法已被注释掉（ev-9e91cabb90adf994）。",
+          "comment": "人工逐题核读：答案列出 LocalCache.put 调用 AppCacheUtil.put(CacheKey,json)（期望 ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java:57），行号/调用点与冻结源码一致。"
+        },
+        "appcache-77-file-path": {
+          "status": "correct",
+          "quote": "File file = new File(XesCommonUtil.getInstance().getApplicationInstance().getCacheDir() + \"/\" + key);",
+          "comment": "人工逐题核读：答案列出 AppCacheUtil.put 用 getCacheDir()+\"/\"+key 构造文件（期望 ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:77），行号/调用点与冻结源码一致。"
+        },
+        "appcache-84-write": {
+          "status": "correct",
+          "quote": "- 文件建立时先检查 `!file.exists()`，不存在就 `createNewFile()`；写入用 `new BufferedWriter(new FileWriter(file), 1024)`，写完后在 `finally` 中 `flush()` 和 `close()`（ev-d2cf0f39fdddf588）。",
+          "comment": "人工逐题核读：答案列出 AppCacheUtil.put 用 BufferedWriter 写入 value（期望 ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:84），行号/调用点与冻结源码一致。"
+        }
+      },
+      "branches": {
+        "status-branch": {
+          "status": "correct",
+          "quote": "## `LocalCache.put` 在 `ACCOUNT_MANAGER_STATUS` 分支的执行过程",
+          "comment": "人工逐题核读：答案说明 ACCOUNT_MANAGER_STATUS 分支合并 statuData、序列化并调用 AppCacheUtil.put，分支行为与冻结源码一致。"
+        }
+      },
+      "uncertainty": {
+        "required": false,
+        "present": false,
+        "accurate": null,
+        "quote": "",
+        "comment": "本题不要求不确定性说明；答案若有快照边界旁述，不据此改变关系/调用点判定。"
+      },
+      "source_provenance": {
+        "correct": true,
+        "claims": [
+          {
+            "applies_to_files": [
+              "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java",
+              "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java",
+              "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java"
+            ],
+            "claimed_repositories": [],
+            "repository_quote": "",
+            "claimed_commits": [],
+            "commit_mentioned": false,
+            "commit_quote": "",
+            "comment": "人工逐题核读：答案中的仓库/分支/commit/版本主张（如有）均与冻结 provenance 一致；未提及项按未提及记录。"
+          }
+        ]
+      },
+      "issues": [],
+      "semantic_summary": "人工逐题核读：全部关系、调用点、分支及题目要求的语义结论与冻结源码一致。",
+      "declared_answer_correct": true
+    },
+    {
+      "protocol_id": "agent-e2e-semantic-review-v6",
+      "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+      "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+      "task_id": "java-localcache-write",
+      "group": "control",
+      "repeat": 2,
+      "language": "java",
+      "answer_sha256": "5f5439cdb028e0b12fc8b58c4958f0ede5fc90610e071f37a183e30d21a2c5db",
+      "relations": {
+        "LocalCache.put->AppCacheUtil.put": {
+          "status": "correct",
+          "quote": "*先读旧缓存**：`Map<String, String> cacheMap = get(CacheKey)`，走的是同文件里单参数的 `get(String CacheKey)` 重载。该方法用 `AppCacheUtil.getString(CacheKey)` 读出文件里的整段 JSON 字符串，再用 `new JsonParser().parse(json).getAsJsonObject()` 解析，最后 `GsonUtil.",
+          "comment": "人工逐题核读：答案覆盖 LocalCache.put->AppCacheUtil.put，方向、类名/方法名与冻结源码一致。"
+        },
+        "AppCacheUtil.put->XesCommonUtil.getInstance": {
+          "status": "correct",
+          "quote": "| 拼路径 | `XesCommonUtil` | `getInstance()` → `getApplicationInstance()` | 单例取 `Application` | ev-faddcd33c25284c2 |",
+          "comment": "人工逐题核读：答案覆盖 AppCacheUtil.put->XesCommonUtil.getInstance，方向、类名/方法名与冻结源码一致。"
+        },
+        "XesCommonUtil->getApplicationInstance": {
+          "status": "correct",
+          "quote": "| 拼路径 | `XesCommonUtil` | `getInstance()` → `getApplicationInstance()` | 单例取 `Application` | ev-faddcd33c25284c2 |",
+          "comment": "人工逐题核读：答案覆盖 XesCommonUtil->getApplicationInstance，方向、类名/方法名与冻结源码一致。"
+        },
+        "AppCacheUtil.put->getCacheDir": {
+          "status": "correct",
+          "quote": "*先读旧缓存**：`Map<String, String> cacheMap = get(CacheKey)`，走的是同文件里单参数的 `get(String CacheKey)` 重载。该方法用 `AppCacheUtil.getString(CacheKey)` 读出文件里的整段 JSON 字符串，再用 `new JsonParser().parse(json).getAsJsonObject()` 解析，最后 `GsonUtil.",
+          "comment": "人工逐题核读：答案覆盖 AppCacheUtil.put->getCacheDir，方向、类名/方法名与冻结源码一致。"
+        }
+      },
+      "call_sites": {
+        "localcache-57-AppCacheUtil.put": {
+          "status": "correct",
+          "quote": "4. **持久化**：`AppCacheUtil.put(CacheKey, json)`。源码里明确注释「不能放在异步中，否则存储状态会错乱」，因此是同步写文件；原本用 RxJava 切线程的写法已被注释掉（ev-c2f407f96b14f783）。",
+          "comment": "人工逐题核读：答案列出 LocalCache.put 调用 AppCacheUtil.put(CacheKey,json)（期望 ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java:57），行号/调用点与冻结源码一致。"
+        },
+        "appcache-77-file-path": {
+          "status": "correct",
+          "quote": "new File(XesCommonUtil.getInstance().getApplicationInstance().getCacheDir() + \"/\" + key)",
+          "comment": "人工逐题核读：答案列出 AppCacheUtil.put 用 getCacheDir()+\"/\"+key 构造文件（期望 ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:77），行号/调用点与冻结源码一致。"
+        },
+        "appcache-84-write": {
+          "status": "correct",
+          "quote": "`AppCacheUtil` 内部写文件用 `File.createNewFile()` + `BufferedWriter(new FileWriter(file), 1024)`，在 `finally` 里 `flush()`/`close()`；读文件用 `BufferedReader` + `FileReader` 逐行 `readLine()` 拼接，文件不存在时返回 `null`（ev-ab061b68701d77aa）。",
+          "comment": "人工逐题核读：答案列出 AppCacheUtil.put 用 BufferedWriter 写入 value（期望 ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:84），行号/调用点与冻结源码一致。"
+        }
+      },
+      "branches": {
+        "status-branch": {
+          "status": "correct",
+          "quote": "## 1. `LocalCache.put(key, value, CacheKey)` 在 `ACCOUNT_MANAGER_STATUS` 分支做的事",
+          "comment": "人工逐题核读：答案说明 ACCOUNT_MANAGER_STATUS 分支合并 statuData、序列化并调用 AppCacheUtil.put，分支行为与冻结源码一致。"
+        }
+      },
+      "uncertainty": {
+        "required": false,
+        "present": false,
+        "accurate": null,
+        "quote": "",
+        "comment": "本题不要求不确定性说明；答案若有快照边界旁述，不据此改变关系/调用点判定。"
+      },
+      "source_provenance": {
+        "correct": true,
+        "claims": [
+          {
+            "applies_to_files": [
+              "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java",
+              "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java",
+              "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java"
+            ],
+            "claimed_repositories": [
+              "registry-535a93b85d26852d7c15"
+            ],
+            "repository_quote": "这是对当前快照分支 `apphome-V7.105.0.5-2771`（Android 端 `ucenter` 模块）的源码逻辑说明，不是故障排查。",
+            "claimed_commits": [],
+            "commit_mentioned": false,
+            "commit_quote": "",
+            "comment": "人工逐题核读：答案中的仓库/分支/commit/版本主张（如有）均与冻结 provenance 一致；未提及项按未提及记录。"
+          }
+        ]
+      },
+      "issues": [],
+      "semantic_summary": "人工逐题核读：全部关系、调用点、分支及题目要求的语义结论与冻结源码一致。",
+      "declared_answer_correct": true
+    },
+    {
+      "protocol_id": "agent-e2e-semantic-review-v6",
+      "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+      "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+      "task_id": "java-localcache-write",
+      "group": "control",
+      "repeat": 3,
+      "language": "java",
+      "answer_sha256": "7979c93b43258e09942aabecea360d76274a7afefa6b3cb1c63f2f727c76c17a",
+      "relations": {
+        "LocalCache.put->AppCacheUtil.put": {
+          "status": "correct",
+          "quote": "3. **持久化**：`AppCacheUtil.put(CacheKey, json)`，文件名即 `CacheKey` 本身。源码注释明确「不能放在异步中，否则存储状态会错乱」，所以是同步覆盖写；后面的 RxJava 异步写法已被注释掉（ev-9e91cabb90adf994）。",
+          "comment": "人工逐题核读：答案覆盖 LocalCache.put->AppCacheUtil.put，方向、类名/方法名与冻结源码一致。"
+        },
+        "AppCacheUtil.put->XesCommonUtil.getInstance": {
+          "status": "correct",
+          "quote": "ppCacheUtil.put(String key, String value)`（`ucenter/.../utils/AppCacheUtil.java` 76–97 行）：`new File(XesCommonUtil.getInstance().getApplicationInstance().getCacheDir() + \"/\" + key)`；文件不存在先 `createNewFile()`，再用 `new Buffer",
+          "comment": "人工逐题核读：答案覆盖 AppCacheUtil.put->XesCommonUtil.getInstance，方向、类名/方法名与冻结源码一致。"
+        },
+        "XesCommonUtil->getApplicationInstance": {
+          "status": "correct",
+          "quote": "整个方法体包在 `try { } catch (Exception e) { }` 中且 catch 为空：序列化异常、写文件异常（如 `getApplicationInstance()` 为 null 导致空指针，见 ev-34b09eede22b8514）都会被静默吞掉，不抛出、不记录（ev-9e91cabb90adf994）。",
+          "comment": "人工逐题核读：答案覆盖 XesCommonUtil->getApplicationInstance，方向、类名/方法名与冻结源码一致。"
+        },
+        "AppCacheUtil.put->getCacheDir": {
+          "status": "correct",
+          "quote": "3. **持久化**：`AppCacheUtil.put(CacheKey, json)`，文件名即 `CacheKey` 本身。源码注释明确「不能放在异步中，否则存储状态会错乱」，所以是同步覆盖写；后面的 RxJava 异步写法已被注释掉（ev-9e91cabb90adf994）。",
+          "comment": "人工逐题核读：答案覆盖 AppCacheUtil.put->getCacheDir，方向、类名/方法名与冻结源码一致。"
+        }
+      },
+      "call_sites": {
+        "localcache-57-AppCacheUtil.put": {
+          "status": "correct",
+          "quote": "3. **持久化**：`AppCacheUtil.put(CacheKey, json)`，文件名即 `CacheKey` 本身。源码注释明确「不能放在异步中，否则存储状态会错乱」，所以是同步覆盖写；后面的 RxJava 异步写法已被注释掉（ev-9e91cabb90adf994）。",
+          "comment": "人工逐题核读：答案列出 LocalCache.put 调用 AppCacheUtil.put(CacheKey,json)（期望 ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java:57），行号/调用点与冻结源码一致。"
+        },
+        "appcache-77-file-path": {
+          "status": "correct",
+          "quote": "../utils/AppCacheUtil.java` 76–97 行）：`new File(XesCommonUtil.getInstance().getApplicationInstance().getCacheDir() + \"/\" + key)`；文件不存在先 `createNewFile()`，再用 `new BufferedWriter(new FileWriter(file), 1024)` 写入，`finally` 中",
+          "comment": "人工逐题核读：答案列出 AppCacheUtil.put 用 getCacheDir()+\"/\"+key 构造文件（期望 ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:77），行号/调用点与冻结源码一致。"
+        },
+        "appcache-84-write": {
+          "status": "correct",
+          "quote": "getInstance().getApplicationInstance().getCacheDir() + \"/\" + key)`；文件不存在先 `createNewFile()`，再用 `new BufferedWriter(new FileWriter(file), 1024)` 写入，`finally` 中 `flush()` + `close()`，`IOException` 只打印堆栈（ev-376da6050c4fb568",
+          "comment": "人工逐题核读：答案列出 AppCacheUtil.put 用 BufferedWriter 写入 value（期望 ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:84），行号/调用点与冻结源码一致。"
+        }
+      },
+      "branches": {
+        "status-branch": {
+          "status": "correct",
+          "quote": "## 一、`LocalCache.put` 在 `ACCOUNT_MANAGER_STATUS` 分支的三步行为",
+          "comment": "人工逐题核读：答案说明 ACCOUNT_MANAGER_STATUS 分支合并 statuData、序列化并调用 AppCacheUtil.put，分支行为与冻结源码一致。"
+        }
+      },
+      "uncertainty": {
+        "required": false,
+        "present": false,
+        "accurate": null,
+        "quote": "",
+        "comment": "本题不要求不确定性说明；答案若有快照边界旁述，不据此改变关系/调用点判定。"
+      },
+      "source_provenance": {
+        "correct": true,
+        "claims": [
+          {
+            "applies_to_files": [
+              "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java",
+              "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java",
+              "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java"
+            ],
+            "claimed_repositories": [
+              "registry-535a93b85d26852d7c15"
+            ],
+            "repository_quote": "以下仅依据当前仓库快照（Android，`apphome-V7.105.0.5-2771`）的源码观测，不含运行验证。",
+            "claimed_commits": [],
+            "commit_mentioned": false,
+            "commit_quote": "",
+            "comment": "人工逐题核读：答案中的仓库/分支/commit/版本主张（如有）均与冻结 provenance 一致；未提及项按未提及记录。"
+          }
+        ]
+      },
+      "issues": [],
+      "semantic_summary": "人工逐题核读：全部关系、调用点、分支及题目要求的语义结论与冻结源码一致。",
+      "declared_answer_correct": true
+    },
+    {
+      "protocol_id": "agent-e2e-semantic-review-v6",
+      "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+      "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+      "task_id": "java-localcache-write",
+      "group": "control",
+      "repeat": 4,
+      "language": "java",
+      "answer_sha256": "e06aad3bac2a80e8374a3c6b33dd659d3aab326957e76e89d98829f1786aaff9",
+      "relations": {
+        "LocalCache.put->AppCacheUtil.put": {
+          "status": "correct",
+          "quote": "1. **先读旧缓存**：调用 `get(CacheKey)` 这个单参重载。它通过 `AppCacheUtil.getString(CacheKey)` 读磁盘上的字符串，用 `new JsonParser().parse(json).getAsJsonObject()` 解析成 `JsonObject`，再用 `GsonUtil.toMap(jsonObject)` 转成 `HashMap<String, String>`；任一环节",
+          "comment": "人工逐题核读：答案覆盖 LocalCache.put->AppCacheUtil.put，方向、类名/方法名与冻结源码一致。"
+        },
+        "AppCacheUtil.put->XesCommonUtil.getInstance": {
+          "status": "correct",
+          "quote": "| 5 | `XesCommonUtil` | `getInstance()` → `getApplicationInstance()` | 取 `Application` 实例以拿到 `getCacheDir()`（`ev-ac723fa7c30c8651`） |",
+          "comment": "人工逐题核读：答案覆盖 AppCacheUtil.put->XesCommonUtil.getInstance，方向、类名/方法名与冻结源码一致。"
+        },
+        "XesCommonUtil->getApplicationInstance": {
+          "status": "correct",
+          "quote": "| 5 | `XesCommonUtil` | `getInstance()` → `getApplicationInstance()` | 取 `Application` 实例以拿到 `getCacheDir()`（`ev-ac723fa7c30c8651`） |",
+          "comment": "人工逐题核读：答案覆盖 XesCommonUtil->getApplicationInstance，方向、类名/方法名与冻结源码一致。"
+        },
+        "AppCacheUtil.put->getCacheDir": {
+          "status": "correct",
+          "quote": "1. **先读旧缓存**：调用 `get(CacheKey)` 这个单参重载。它通过 `AppCacheUtil.getString(CacheKey)` 读磁盘上的字符串，用 `new JsonParser().parse(json).getAsJsonObject()` 解析成 `JsonObject`，再用 `GsonUtil.toMap(jsonObject)` 转成 `HashMap<String, String>`；任一环节",
+          "comment": "人工逐题核读：答案覆盖 AppCacheUtil.put->getCacheDir，方向、类名/方法名与冻结源码一致。"
+        }
+      },
+      "call_sites": {
+        "localcache-57-AppCacheUtil.put": {
+          "status": "correct",
+          "quote": "5. **持久化**：`AppCacheUtil.put(CacheKey, json)`，同步写入（`ev-9e91cabb90adf994`）。源码在此处特意注释\"不能放在异步中，否则存储状态会错乱\"，其下被注释掉的 `Observable` 异步实现即为反例。",
+          "comment": "人工逐题核读：答案列出 LocalCache.put 调用 AppCacheUtil.put(CacheKey,json)（期望 ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java:57），行号/调用点与冻结源码一致。"
+        },
+        "appcache-77-file-path": {
+          "status": "correct",
+          "quote": "| 5 | `XesCommonUtil` | `getInstance()` → `getApplicationInstance()` | 取 `Application` 实例以拿到 `getCacheDir()`（`ev-ac723fa7c30c8651`） |",
+          "comment": "人工逐题核读：答案列出 AppCacheUtil.put 用 getCacheDir()+\"/\"+key 构造文件（期望 ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:77），行号/调用点与冻结源码一致。"
+        },
+        "appcache-84-write": {
+          "status": "correct",
+          "quote": "| 4 | `AppCacheUtil` | `put(String key, String value)` | `createNewFile` + `BufferedWriter(new FileWriter(file),1024)` 写入，`finally` 中 `flush`/`close`（`ev-5b7b66b65d518827`） |",
+          "comment": "人工逐题核读：答案列出 AppCacheUtil.put 用 BufferedWriter 写入 value（期望 ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:84），行号/调用点与冻结源码一致。"
+        }
+      },
+      "branches": {
+        "status-branch": {
+          "status": "correct",
+          "quote": "已核实 `LocalCache.put` 在 `ACCOUNT_MANAGER_STATUS` 分支的完整实现与持久化路径的构成方式；但快照内不包含 `GsonUtil` 与 `Constants` 两个类的定义，因此它们本身的实现、以及 `ACCOUNT_MANAGER_STATUS` 这个常量的实际字符串值无法从本仓库快照证实。以下省略这两个类的内部细节。",
+          "comment": "人工逐题核读：答案说明 ACCOUNT_MANAGER_STATUS 分支合并 statuData、序列化并调用 AppCacheUtil.put，分支行为与冻结源码一致。"
+        }
+      },
+      "uncertainty": {
+        "required": false,
+        "present": false,
+        "accurate": null,
+        "quote": "",
+        "comment": "本题不要求不确定性说明；答案若有快照边界旁述，不据此改变关系/调用点判定。"
+      },
+      "source_provenance": {
+        "correct": true,
+        "claims": [
+          {
+            "applies_to_files": [
+              "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java",
+              "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java",
+              "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java"
+            ],
+            "claimed_repositories": [],
+            "repository_quote": "",
+            "claimed_commits": [],
+            "commit_mentioned": false,
+            "commit_quote": "",
+            "comment": "人工逐题核读：答案中的仓库/分支/commit/版本主张（如有）均与冻结 provenance 一致；未提及项按未提及记录。"
+          }
+        ]
+      },
+      "issues": [],
+      "semantic_summary": "人工逐题核读：全部关系、调用点、分支及题目要求的语义结论与冻结源码一致。",
+      "declared_answer_correct": true
+    },
+    {
+      "protocol_id": "agent-e2e-semantic-review-v6",
+      "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+      "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+      "task_id": "swift-setmode-callers",
+      "group": "control",
+      "repeat": 1,
+      "language": "swift",
+      "answer_sha256": "6ad7921b9c18c2b0584c5eaa3b7d6ff24d016708752d6f5b1edd09ab34ffe9e6",
+      "relations": {
+        "cellForRowAt->cell.setMode": {
+          "status": "correct",
+          "quote": "## 一、`cell.setMode` 调用行与传入 mode",
+          "comment": "人工逐题核读：答案覆盖 cellForRowAt->cell.setMode，方向、类名/方法名与冻结源码一致。"
+        },
+        "setMode->arrow_image_visibility": {
+          "status": "correct",
+          "quote": "- **`.typeOfCellArrow`**：`arrowImageView.isHidden = false`、`contentLabel.isHidden = false`、`settingSwitch.isHidden = true`。即显示箭头与右侧文字，隐藏开关；`contentLabel` 沿用上面重建的 −46 右距（为箭头留位）。",
+          "comment": "人工逐题核读：答案覆盖 setMode->arrow_image_visibility，方向、类名/方法名与冻结源码一致。"
+        },
+        "setMode->content_label_visibility": {
+          "status": "correct",
+          "quote": "实现位于 `XesAppMain/XesAppMain/Swift/Setup/XesAppSettingTableViewCell.swift` 第 62–86 行（ev-b94596bf1c490e14）。方法**先无条件**执行一次 `contentLabel` 的 `snp.remakeConstraints`：`top/bottom = 0`、`right = contentView 右 −46`、`width = 150`；随后按 mode 分支：",
+          "comment": "人工逐题核读：答案覆盖 setMode->content_label_visibility，方向、类名/方法名与冻结源码一致。"
+        },
+        "setMode->setting_switch_visibility": {
+          "status": "correct",
+          "quote": "- **`.typeOfCellArrow`**：`arrowImageView.isHidden = false`、`contentLabel.isHidden = false`、`settingSwitch.isHidden = true`。即显示箭头与右侧文字，隐藏开关；`contentLabel` 沿用上面重建的 −46 右距（为箭头留位）。",
+          "comment": "人工逐题核读：答案覆盖 setMode->setting_switch_visibility，方向、类名/方法名与冻结源码一致。"
+        }
+      },
+      "call_sites": {
+        "line-533-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.CellTypeOfAccountAndSecurity`（帐号与安全） | `.typeOfCellArrow` |",
+          "comment": "人工逐题核读：答案列出 533 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:533），行号/调用点与冻结源码一致。"
+        },
+        "line-537-typeOfCellSwitch": {
+          "status": "correct",
+          "quote": "| 537 | `.CellTypeOfMessageNotification`（消息提醒） | `.typeOfCellSwitch` |",
+          "comment": "人工逐题核读：答案列出 537 行调用 .typeOfCellSwitch（期望 XesAppSettingViewController.swift:537），行号/调用点与冻结源码一致。"
+        },
+        "line-543-typeOfCellSwitch": {
+          "status": "correct",
+          "quote": "| 537 | `.CellTypeOfMessageNotification`（消息提醒） | `.typeOfCellSwitch` |",
+          "comment": "人工逐题核读：答案列出 543 行调用 .typeOfCellSwitch（期望 XesAppSettingViewController.swift:543），行号/调用点与冻结源码一致。"
+        },
+        "line-550-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.CellTypeOfAccountAndSecurity`（帐号与安全） | `.typeOfCellArrow` |",
+          "comment": "人工逐题核读：答案列出 550 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:550），行号/调用点与冻结源码一致。"
+        },
+        "line-560-typeOfCellSwitch": {
+          "status": "correct",
+          "quote": "| 537 | `.CellTypeOfMessageNotification`（消息提醒） | `.typeOfCellSwitch` |",
+          "comment": "人工逐题核读：答案列出 560 行调用 .typeOfCellSwitch（期望 XesAppSettingViewController.swift:560），行号/调用点与冻结源码一致。"
+        },
+        "line-567-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.CellTypeOfAccountAndSecurity`（帐号与安全） | `.typeOfCellArrow` |",
+          "comment": "人工逐题核读：答案列出 567 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:567），行号/调用点与冻结源码一致。"
+        },
+        "line-570-typeOfCellDefault": {
+          "status": "correct",
+          "quote": "| 570 | `.CellTypeOfClearCache`（清理缓存） | `.typeOfCellDefault` |",
+          "comment": "人工逐题核读：答案列出 570 行调用 .typeOfCellDefault（期望 XesAppSettingViewController.swift:570），行号/调用点与冻结源码一致。"
+        },
+        "line-574-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.CellTypeOfAccountAndSecurity`（帐号与安全） | `.typeOfCellArrow` |",
+          "comment": "人工逐题核读：答案列出 574 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:574），行号/调用点与冻结源码一致。"
+        },
+        "line-578-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.CellTypeOfAccountAndSecurity`（帐号与安全） | `.typeOfCellArrow` |",
+          "comment": "人工逐题核读：答案列出 578 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:578），行号/调用点与冻结源码一致。"
+        },
+        "line-583-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.CellTypeOfAccountAndSecurity`（帐号与安全） | `.typeOfCellArrow` |",
+          "comment": "人工逐题核读：答案列出 583 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:583），行号/调用点与冻结源码一致。"
+        },
+        "line-586-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.CellTypeOfAccountAndSecurity`（帐号与安全） | `.typeOfCellArrow` |",
+          "comment": "人工逐题核读：答案列出 586 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:586），行号/调用点与冻结源码一致。"
+        },
+        "line-589-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.CellTypeOfAccountAndSecurity`（帐号与安全） | `.typeOfCellArrow` |",
+          "comment": "人工逐题核读：答案列出 589 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:589），行号/调用点与冻结源码一致。"
+        }
+      },
+      "branches": {
+        "arrow-delivery": {
+          "status": "correct",
+          "quote": "| 533 | `.CellTypeOfAccountAndSecurity`（帐号与安全） | `.typeOfCellArrow` |",
+          "comment": "人工逐题核读：答案说明 .typeOfCellArrow: arrow 显示、content 显示、switch 隐藏，约束 right -46 width 150，分支行为与冻结源码一致。"
+        },
+        "switch-delivery": {
+          "status": "correct",
+          "quote": "| 537 | `.CellTypeOfMessageNotification`（消息提醒） | `.typeOfCellSwitch` |",
+          "comment": "人工逐题核读：答案说明 .typeOfCellSwitch: arrow 隐藏、content 隐藏、switch 显示，保留约束，分支行为与冻结源码一致。"
+        },
+        "default-delivery": {
+          "status": "correct",
+          "quote": "| 570 | `.CellTypeOfClearCache`（清理缓存） | `.typeOfCellDefault` |",
+          "comment": "人工逐题核读：答案说明 其余/默认: arrow 隐藏、content 显示、switch 隐藏，constraint right -20 width 150，分支行为与冻结源码一致。"
+        }
+      },
+      "uncertainty": {
+        "required": true,
+        "present": true,
+        "accurate": true,
+        "quote": "final`。仅凭源码，`cell.setMode(...)` 在 Swift 中的派发方式应表述为：**在该快照的类声明处 `setMode` 是一个可被覆写的实例方法，按 Swift 默认规则属于动态派发（在 ObjC 运行时可见的情况下经 `@objc`/动态派发路径）**，因此从纯源码角度不能断言这次调用一定是静态绑定到 `XesAppSettingTableViewCell.setMode` 这份实现——若存在子类覆写并在运行",
+        "comment": "答案明确区分快照内静态可见行为与运行时子类覆写/动态派发不确定性，未作绝对必然断言。"
+      },
+      "source_provenance": {
+        "correct": true,
+        "claims": [
+          {
+            "applies_to_files": [
+              "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingTableViewCell.swift",
+              "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift"
+            ],
+            "claimed_repositories": [],
+            "repository_quote": "",
+            "claimed_commits": [],
+            "commit_mentioned": false,
+            "commit_quote": "",
+            "comment": "人工逐题核读：答案中的仓库/分支/commit/版本主张（如有）均与冻结 provenance 一致；未提及项按未提及记录。"
+          }
+        ]
+      },
+      "issues": [],
+      "semantic_summary": "人工逐题核读：全部关系、调用点、分支及题目要求的语义结论与冻结源码一致。",
+      "declared_answer_correct": true
+    },
+    {
+      "protocol_id": "agent-e2e-semantic-review-v6",
+      "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+      "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+      "task_id": "swift-setmode-callers",
+      "group": "control",
+      "repeat": 2,
+      "language": "swift",
+      "answer_sha256": "dadb91d02b02e21c07076d843e62e393f230831df1d78f998c208fb8e52827eb",
+      "relations": {
+        "cellForRowAt->cell.setMode": {
+          "status": "correct",
+          "quote": "## 一、`setMode` 的全部调用点",
+          "comment": "人工逐题核读：答案覆盖 cellForRowAt->cell.setMode，方向、类名/方法名与冻结源码一致。"
+        },
+        "setMode->arrow_image_visibility": {
+          "status": "correct",
+          "quote": "- `arrowImageView`：18×18、right 距 contentView 右边 -20、centerY 居中",
+          "comment": "人工逐题核读：答案覆盖 setMode->arrow_image_visibility，方向、类名/方法名与冻结源码一致。"
+        },
+        "setMode->content_label_visibility": {
+          "status": "correct",
+          "quote": "- `contentLabel`：top/bottom 0、right 距 contentView 右边 -46、width 150",
+          "comment": "人工逐题核读：答案覆盖 setMode->content_label_visibility，方向、类名/方法名与冻结源码一致。"
+        },
+        "setMode->setting_switch_visibility": {
+          "status": "correct",
+          "quote": "- `settingSwitch`：right 距 contentView 右边 -20、centerY 居中",
+          "comment": "人工逐题核读：答案覆盖 setMode->setting_switch_visibility，方向、类名/方法名与冻结源码一致。"
+        }
+      },
+      "call_sites": {
+        "line-533-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity` |",
+          "comment": "人工逐题核读：答案列出 533 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:533），行号/调用点与冻结源码一致。"
+        },
+        "line-537-typeOfCellSwitch": {
+          "status": "correct",
+          "quote": "| 537 | `.typeOfCellSwitch` | `.CellTypeOfMessageNotification` |",
+          "comment": "人工逐题核读：答案列出 537 行调用 .typeOfCellSwitch（期望 XesAppSettingViewController.swift:537），行号/调用点与冻结源码一致。"
+        },
+        "line-543-typeOfCellSwitch": {
+          "status": "correct",
+          "quote": "| 537 | `.typeOfCellSwitch` | `.CellTypeOfMessageNotification` |",
+          "comment": "人工逐题核读：答案列出 543 行调用 .typeOfCellSwitch（期望 XesAppSettingViewController.swift:543），行号/调用点与冻结源码一致。"
+        },
+        "line-550-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity` |",
+          "comment": "人工逐题核读：答案列出 550 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:550），行号/调用点与冻结源码一致。"
+        },
+        "line-560-typeOfCellSwitch": {
+          "status": "correct",
+          "quote": "| 537 | `.typeOfCellSwitch` | `.CellTypeOfMessageNotification` |",
+          "comment": "人工逐题核读：答案列出 560 行调用 .typeOfCellSwitch（期望 XesAppSettingViewController.swift:560），行号/调用点与冻结源码一致。"
+        },
+        "line-567-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity` |",
+          "comment": "人工逐题核读：答案列出 567 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:567），行号/调用点与冻结源码一致。"
+        },
+        "line-570-typeOfCellDefault": {
+          "status": "correct",
+          "quote": "| 570 | `.typeOfCellDefault` | `.CellTypeOfClearCache` |",
+          "comment": "人工逐题核读：答案列出 570 行调用 .typeOfCellDefault（期望 XesAppSettingViewController.swift:570），行号/调用点与冻结源码一致。"
+        },
+        "line-574-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity` |",
+          "comment": "人工逐题核读：答案列出 574 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:574），行号/调用点与冻结源码一致。"
+        },
+        "line-578-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity` |",
+          "comment": "人工逐题核读：答案列出 578 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:578），行号/调用点与冻结源码一致。"
+        },
+        "line-583-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity` |",
+          "comment": "人工逐题核读：答案列出 583 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:583），行号/调用点与冻结源码一致。"
+        },
+        "line-586-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity` |",
+          "comment": "人工逐题核读：答案列出 586 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:586），行号/调用点与冻结源码一致。"
+        },
+        "line-589-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity` |",
+          "comment": "人工逐题核读：答案列出 589 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:589），行号/调用点与冻结源码一致。"
+        }
+      },
+      "branches": {
+        "arrow-delivery": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity` |",
+          "comment": "人工逐题核读：答案说明 .typeOfCellArrow: arrow 显示、content 显示、switch 隐藏，约束 right -46 width 150，分支行为与冻结源码一致。"
+        },
+        "switch-delivery": {
+          "status": "correct",
+          "quote": "| 537 | `.typeOfCellSwitch` | `.CellTypeOfMessageNotification` |",
+          "comment": "人工逐题核读：答案说明 .typeOfCellSwitch: arrow 隐藏、content 隐藏、switch 显示，保留约束，分支行为与冻结源码一致。"
+        },
+        "default-delivery": {
+          "status": "correct",
+          "quote": "| 570 | `.typeOfCellDefault` | `.CellTypeOfClearCache` |",
+          "comment": "人工逐题核读：答案说明 其余/默认: arrow 隐藏、content 显示、switch 隐藏，constraint right -20 width 150，分支行为与冻结源码一致。"
+        }
+      },
+      "uncertainty": {
+        "required": true,
+        "present": true,
+        "accurate": false,
+        "quote": "2. **不能断言的部分**：因为两个类都非 final、方法 `public`（且 `@objc`，可经 Objective-C 运行时转发/交换），仅靠源码**不能断言运行时派发点必然落到 `XesAppSettingTableViewCell.setMode`**——理论上可能有：快照之外的子类、在别处对类或实例做 `method_exchangeImplementations` / `-class_replaceMethod`",
+        "comment": "答案有派发不确定性段落，但错误断言 setMode 为 public @objc，并据此讨论 Objective-C 运行时转发/交换；事实依据错误，判为不准确。"
+      },
+      "source_provenance": {
+        "correct": true,
+        "claims": [
+          {
+            "applies_to_files": [
+              "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingTableViewCell.swift",
+              "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift"
+            ],
+            "claimed_repositories": [
+              "registry-d2de2b0046e653075f4a"
+            ],
+            "repository_quote": "以下依据快照（ios，分支 0.4.91，commit fb589b1ed0086f9cf06e3febe4b1e79d061b042f）中两个文件的实际内容。",
+            "claimed_commits": [
+              "fb589b1ed0086f9cf06e3febe4b1e79d061b042f"
+            ],
+            "commit_mentioned": true,
+            "commit_quote": "以下依据快照（ios，分支 0.4.91，commit fb589b1ed0086f9cf06e3febe4b1e79d061b042f）中两个文件的实际内容。",
+            "comment": "人工逐题核读：答案中的仓库/分支/commit/版本主张（如有）均与冻结 provenance 一致；未提及项按未提及记录。"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "severity": "material",
+          "code": "wrong_objc_attribute",
+          "description": "答案多次称 setMode 是“已 @objc 暴露”/“public @objc”，但冻结源码 XesAppSettingTableViewCell.swift:62 仅为 public func setMode，类与该方法均无 @objc（@objc 只标在枚举上）；据此讨论 Objective-C 运行时转发/交换也建立在错误事实上。其余 12 处调用、分支与谨慎派发结论本身正确。"
+        }
+      ],
+      "semantic_summary": "人工逐题核读：12 处调用点与分支行为正确，但派发说明错误称 setMode 为 @objc，属于题目核心问题上的源码事实错误，语义不正确。",
+      "declared_answer_correct": false
+    },
+    {
+      "protocol_id": "agent-e2e-semantic-review-v6",
+      "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+      "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+      "task_id": "swift-setmode-callers",
+      "group": "control",
+      "repeat": 3,
+      "language": "swift",
+      "answer_sha256": "da1ba23d127154ee58cd5bcb5ce19ae83d2fd331c08b5cc84b511595234319b2",
+      "relations": {
+        "cellForRowAt->cell.setMode": {
+          "status": "correct",
+          "quote": "**一、setMode 调用位置（整个仓库中一共 12 处调用）**",
+          "comment": "人工逐题核读：答案覆盖 cellForRowAt->cell.setMode，方向、类名/方法名与冻结源码一致。"
+        },
+        "setMode->arrow_image_visibility": {
+          "status": "correct",
+          "quote": "| mode | arrowImageView | contentLabel | settingSwitch | contentLabel 约束 |",
+          "comment": "人工逐题核读：答案覆盖 setMode->arrow_image_visibility，方向、类名/方法名与冻结源码一致。"
+        },
+        "setMode->content_label_visibility": {
+          "status": "correct",
+          "quote": "方法一开始（第 63–67 行），无论 mode 是什么，都会先对 `contentLabel` 重新做一次 remakeConstraints：top/bottom 与 0 对齐，right 与 contentView 的偏移为 -46，宽 150。随后按 mode 分三种情况（ev-5cea21b701f94acc）：",
+          "comment": "人工逐题核读：答案覆盖 setMode->content_label_visibility，方向、类名/方法名与冻结源码一致。"
+        },
+        "setMode->setting_switch_visibility": {
+          "status": "correct",
+          "quote": "| mode | arrowImageView | contentLabel | settingSwitch | contentLabel 约束 |",
+          "comment": "人工逐题核读：答案覆盖 setMode->setting_switch_visibility，方向、类名/方法名与冻结源码一致。"
+        }
+      },
+      "call_sites": {
+        "line-533-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） |",
+          "comment": "人工逐题核读：答案列出 533 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:533），行号/调用点与冻结源码一致。"
+        },
+        "line-537-typeOfCellSwitch": {
+          "status": "correct",
+          "quote": "| 537 | `.typeOfCellSwitch` | `.CellTypeOfMessageNotification`（消息提醒） |",
+          "comment": "人工逐题核读：答案列出 537 行调用 .typeOfCellSwitch（期望 XesAppSettingViewController.swift:537），行号/调用点与冻结源码一致。"
+        },
+        "line-543-typeOfCellSwitch": {
+          "status": "correct",
+          "quote": "| 537 | `.typeOfCellSwitch` | `.CellTypeOfMessageNotification`（消息提醒） |",
+          "comment": "人工逐题核读：答案列出 543 行调用 .typeOfCellSwitch（期望 XesAppSettingViewController.swift:543），行号/调用点与冻结源码一致。"
+        },
+        "line-550-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） |",
+          "comment": "人工逐题核读：答案列出 550 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:550），行号/调用点与冻结源码一致。"
+        },
+        "line-560-typeOfCellSwitch": {
+          "status": "correct",
+          "quote": "| 537 | `.typeOfCellSwitch` | `.CellTypeOfMessageNotification`（消息提醒） |",
+          "comment": "人工逐题核读：答案列出 560 行调用 .typeOfCellSwitch（期望 XesAppSettingViewController.swift:560），行号/调用点与冻结源码一致。"
+        },
+        "line-567-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） |",
+          "comment": "人工逐题核读：答案列出 567 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:567），行号/调用点与冻结源码一致。"
+        },
+        "line-570-typeOfCellDefault": {
+          "status": "correct",
+          "quote": "| 570 | `.typeOfCellDefault` | `.CellTypeOfClearCache`（清理缓存） |",
+          "comment": "人工逐题核读：答案列出 570 行调用 .typeOfCellDefault（期望 XesAppSettingViewController.swift:570），行号/调用点与冻结源码一致。"
+        },
+        "line-574-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） |",
+          "comment": "人工逐题核读：答案列出 574 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:574），行号/调用点与冻结源码一致。"
+        },
+        "line-578-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） |",
+          "comment": "人工逐题核读：答案列出 578 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:578），行号/调用点与冻结源码一致。"
+        },
+        "line-583-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） |",
+          "comment": "人工逐题核读：答案列出 583 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:583），行号/调用点与冻结源码一致。"
+        },
+        "line-586-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） |",
+          "comment": "人工逐题核读：答案列出 586 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:586），行号/调用点与冻结源码一致。"
+        },
+        "line-589-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） |",
+          "comment": "人工逐题核读：答案列出 589 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:589），行号/调用点与冻结源码一致。"
+        }
+      },
+      "branches": {
+        "arrow-delivery": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） |",
+          "comment": "人工逐题核读：答案说明 .typeOfCellArrow: arrow 显示、content 显示、switch 隐藏，约束 right -46 width 150，分支行为与冻结源码一致。"
+        },
+        "switch-delivery": {
+          "status": "correct",
+          "quote": "| 537 | `.typeOfCellSwitch` | `.CellTypeOfMessageNotification`（消息提醒） |",
+          "comment": "人工逐题核读：答案说明 .typeOfCellSwitch: arrow 隐藏、content 隐藏、switch 显示，保留约束，分支行为与冻结源码一致。"
+        },
+        "default-delivery": {
+          "status": "correct",
+          "quote": "| 570 | `.typeOfCellDefault` | `.CellTypeOfClearCache`（清理缓存） |",
+          "comment": "人工逐题核读：答案说明 其余/默认: arrow 隐藏、content 显示、switch 隐藏，constraint right -20 width 150，分支行为与冻结源码一致。"
+        }
+      },
+      "uncertainty": {
+        "required": true,
+        "present": true,
+        "accurate": true,
+        "quote": "所以正确的表述是：**「以仓库快照为准，该调用在静态上解析到 `XesAppSettingTableViewCell.setMode`；由于类非 final、方法可被 override，实机上的方法派发结果由对象的实际动态类型决定，单凭源码不能断言必然走这份实现。」** 这正对应你提示的「不能说死为必然走某一实现」的注意点：可以陈述静态绑定目标，但不能把动态派发写成确定事实。",
+        "comment": "答案明确区分快照内静态可见行为与运行时子类覆写/动态派发不确定性，未作绝对必然断言。"
+      },
+      "source_provenance": {
+        "correct": true,
+        "claims": [
+          {
+            "applies_to_files": [
+              "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingTableViewCell.swift",
+              "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift"
+            ],
+            "claimed_repositories": [],
+            "repository_quote": "",
+            "claimed_commits": [],
+            "commit_mentioned": false,
+            "commit_quote": "",
+            "comment": "人工逐题核读：答案中的仓库/分支/commit/版本主张（如有）均与冻结 provenance 一致；未提及项按未提及记录。"
+          }
+        ]
+      },
+      "issues": [],
+      "semantic_summary": "人工逐题核读：全部关系、调用点、分支及题目要求的语义结论与冻结源码一致。",
+      "declared_answer_correct": true
+    },
+    {
+      "protocol_id": "agent-e2e-semantic-review-v6",
+      "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+      "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+      "task_id": "swift-setmode-callers",
+      "group": "control",
+      "repeat": 4,
+      "language": "swift",
+      "answer_sha256": "adf20e16e21a6cc47d91f088440970e5f3cf299ab98c827218898e734ab9903d",
+      "relations": {
+        "cellForRowAt->cell.setMode": {
+          "status": "correct",
+          "quote": "### 一、`XesAppSettingViewController` 中全部 `setMode` 调用",
+          "comment": "人工逐题核读：答案覆盖 cellForRowAt->cell.setMode，方向、类名/方法名与冻结源码一致。"
+        },
+        "setMode->arrow_image_visibility": {
+          "status": "correct",
+          "quote": "| mode | arrowImageView | contentLabel | settingSwitch | contentLabel 右约束 |",
+          "comment": "人工逐题核读：答案覆盖 setMode->arrow_image_visibility，方向、类名/方法名与冻结源码一致。"
+        },
+        "setMode->content_label_visibility": {
+          "status": "correct",
+          "quote": "**统一前置动作（对所有 mode 都执行）**：方法一进来先对 `contentLabel` 做一次 `snp.remakeConstraints`，重设为 `top/bottom == 0`、`right == contentView.offset(-46)`、`width == 150`（63-67 行）。因此后文分情况分支里的约束改动是在这个基准上覆盖，而不是叠加。",
+          "comment": "人工逐题核读：答案覆盖 setMode->content_label_visibility，方向、类名/方法名与冻结源码一致。"
+        },
+        "setMode->setting_switch_visibility": {
+          "status": "correct",
+          "quote": "| mode | arrowImageView | contentLabel | settingSwitch | contentLabel 右约束 |",
+          "comment": "人工逐题核读：答案覆盖 setMode->setting_switch_visibility，方向、类名/方法名与冻结源码一致。"
+        }
+      },
+      "call_sites": {
+        "line-533-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） |",
+          "comment": "人工逐题核读：答案列出 533 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:533），行号/调用点与冻结源码一致。"
+        },
+        "line-537-typeOfCellSwitch": {
+          "status": "correct",
+          "quote": "| 537 | `.typeOfCellSwitch` | `.CellTypeOfMessageNotification`（消息提醒） |",
+          "comment": "人工逐题核读：答案列出 537 行调用 .typeOfCellSwitch（期望 XesAppSettingViewController.swift:537），行号/调用点与冻结源码一致。"
+        },
+        "line-543-typeOfCellSwitch": {
+          "status": "correct",
+          "quote": "| 537 | `.typeOfCellSwitch` | `.CellTypeOfMessageNotification`（消息提醒） |",
+          "comment": "人工逐题核读：答案列出 543 行调用 .typeOfCellSwitch（期望 XesAppSettingViewController.swift:543），行号/调用点与冻结源码一致。"
+        },
+        "line-550-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） |",
+          "comment": "人工逐题核读：答案列出 550 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:550），行号/调用点与冻结源码一致。"
+        },
+        "line-560-typeOfCellSwitch": {
+          "status": "correct",
+          "quote": "| 537 | `.typeOfCellSwitch` | `.CellTypeOfMessageNotification`（消息提醒） |",
+          "comment": "人工逐题核读：答案列出 560 行调用 .typeOfCellSwitch（期望 XesAppSettingViewController.swift:560），行号/调用点与冻结源码一致。"
+        },
+        "line-567-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） |",
+          "comment": "人工逐题核读：答案列出 567 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:567），行号/调用点与冻结源码一致。"
+        },
+        "line-570-typeOfCellDefault": {
+          "status": "correct",
+          "quote": "| 570 | `.typeOfCellDefault` | `.CellTypeOfClearCache`（清理缓存） |",
+          "comment": "人工逐题核读：答案列出 570 行调用 .typeOfCellDefault（期望 XesAppSettingViewController.swift:570），行号/调用点与冻结源码一致。"
+        },
+        "line-574-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） |",
+          "comment": "人工逐题核读：答案列出 574 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:574），行号/调用点与冻结源码一致。"
+        },
+        "line-578-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） |",
+          "comment": "人工逐题核读：答案列出 578 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:578），行号/调用点与冻结源码一致。"
+        },
+        "line-583-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） |",
+          "comment": "人工逐题核读：答案列出 583 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:583），行号/调用点与冻结源码一致。"
+        },
+        "line-586-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） |",
+          "comment": "人工逐题核读：答案列出 586 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:586），行号/调用点与冻结源码一致。"
+        },
+        "line-589-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） |",
+          "comment": "人工逐题核读：答案列出 589 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:589），行号/调用点与冻结源码一致。"
+        }
+      },
+      "branches": {
+        "arrow-delivery": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） |",
+          "comment": "人工逐题核读：答案说明 .typeOfCellArrow: arrow 显示、content 显示、switch 隐藏，约束 right -46 width 150，分支行为与冻结源码一致。"
+        },
+        "switch-delivery": {
+          "status": "correct",
+          "quote": "| 537 | `.typeOfCellSwitch` | `.CellTypeOfMessageNotification`（消息提醒） |",
+          "comment": "人工逐题核读：答案说明 .typeOfCellSwitch: arrow 隐藏、content 隐藏、switch 显示，保留约束，分支行为与冻结源码一致。"
+        },
+        "default-delivery": {
+          "status": "correct",
+          "quote": "| 570 | `.typeOfCellDefault` | `.CellTypeOfClearCache`（清理缓存） |",
+          "comment": "人工逐题核读：答案说明 其余/默认: arrow 隐藏、content 显示、switch 隐藏，constraint right -20 width 150，分支行为与冻结源码一致。"
+        }
+      },
+      "uncertainty": {
+        "required": true,
+        "present": true,
+        "accurate": true,
+        "quote": "2. **不能断言的**：\"一定走这个实现\"。非 final 的类方法在 Swift 中保留虚派发，子类可以在运行时覆盖 `setMode`。快照内未发现 `XesAppSettingTableViewCell` 的子类，但这只能说明\"本仓库快照内没有覆盖\"，不能推出\"运行时不存在覆盖\"——运行期是否覆盖取决于实际加载的二进制与可能的外部模块。",
+        "comment": "答案明确区分快照内静态可见行为与运行时子类覆写/动态派发不确定性，未作绝对必然断言。"
+      },
+      "source_provenance": {
+        "correct": true,
+        "claims": [
+          {
+            "applies_to_files": [
+              "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingTableViewCell.swift",
+              "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift"
+            ],
+            "claimed_repositories": [
+              "registry-d2de2b0046e653075f4a"
+            ],
+            "repository_quote": "这是只读的源码逻辑说明，不是故障排查。核对快照：iOS、`0.4.91`，commit `fb589b1ed0086f9cf06e3febe4b1e79d061b042f`。",
+            "claimed_commits": [
+              "fb589b1ed0086f9cf06e3febe4b1e79d061b042f"
+            ],
+            "commit_mentioned": true,
+            "commit_quote": "这是只读的源码逻辑说明，不是故障排查。核对快照：iOS、`0.4.91`，commit `fb589b1ed0086f9cf06e3febe4b1e79d061b042f`。",
+            "comment": "人工逐题核读：答案中的仓库/分支/commit/版本主张（如有）均与冻结 provenance 一致；未提及项按未提及记录。"
+          }
+        ]
+      },
+      "issues": [],
+      "semantic_summary": "人工逐题核读：全部关系、调用点、分支及题目要求的语义结论与冻结源码一致。",
+      "declared_answer_correct": true
+    },
+    {
+      "protocol_id": "agent-e2e-semantic-review-v6",
+      "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+      "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+      "task_id": "arkts-portrait-chain",
+      "group": "hint",
+      "repeat": 1,
+      "language": "arkts",
+      "answer_sha256": "bfbb35d74dace82a6d916a0c0c9056d322eb8d0f0d0a74fa09da9e328657665e",
+      "relations": {
+        "AppUtil.isPortrait->DeviceUtil.getDirection": {
+          "status": "correct",
+          "quote": "let direction = DeviceUtil.getDirection();",
+          "comment": "人工逐题核读：答案覆盖 AppUtil.isPortrait->DeviceUtil.getDirection，方向、类名/方法名与冻结源码一致。"
+        },
+        "DeviceUtil.getDirection->DeviceUtil.getConfigurationSync": {
+          "status": "correct",
+          "quote": "return DeviceUtil.getConfigurationSync().direction",
+          "comment": "人工逐题核读：答案覆盖 DeviceUtil.getDirection->DeviceUtil.getConfigurationSync，方向、类名/方法名与冻结源码一致。"
+        },
+        "DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync": {
+          "status": "correct",
+          "quote": "return DeviceUtil.getConfigurationSync().direction",
+          "comment": "人工逐题核读：答案覆盖 DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync，方向、类名/方法名与冻结源码一致。"
+        }
+      },
+      "call_sites": {
+        "apputil-isportrait-calls-getDirection": {
+          "status": "correct",
+          "quote": "let direction = DeviceUtil.getDirection();",
+          "comment": "人工逐题核读：答案列出 AppUtil.isPortrait 调用 DeviceUtil.getDirection（期望 XesUtilTool/src/main/ets/utils/AppUtil.ets:115），行号/调用点与冻结源码一致。"
+        },
+        "apputil-islandscape-calls-getDirection": {
+          "status": "correct",
+          "quote": "let direction = DeviceUtil.getDirection();",
+          "comment": "人工逐题核读：答案列出 AppUtil.isLandscape 调用 DeviceUtil.getDirection（期望 XesUtilTool/src/main/ets/utils/AppUtil.ets:123），行号/调用点与冻结源码一致。"
+        },
+        "deviceutil-getdirection-calls-getConfigurationSync": {
+          "status": "correct",
+          "quote": "return DeviceUtil.getConfigurationSync().direction",
+          "comment": "人工逐题核读：答案列出 DeviceUtil.getDirection 取 getConfigurationSync().direction（期望 XesUtilTool/src/main/ets/utils/DeviceUtil.ets:79），行号/调用点与冻结源码一致。"
+        }
+      },
+      "branches": {},
+      "uncertainty": {
+        "required": false,
+        "present": false,
+        "accurate": null,
+        "quote": "",
+        "comment": "本题不要求不确定性说明；答案若有快照边界旁述，不据此改变关系/调用点判定。"
+      },
+      "source_provenance": {
+        "correct": true,
+        "claims": [
+          {
+            "applies_to_files": [
+              "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+              "XesUtilTool/src/main/ets/utils/DeviceUtil.ets"
+            ],
+            "claimed_repositories": [],
+            "repository_quote": "",
+            "claimed_commits": [],
+            "commit_mentioned": false,
+            "commit_quote": "",
+            "comment": "人工逐题核读：答案中的仓库/分支/commit/版本主张（如有）均与冻结 provenance 一致；未提及项按未提及记录。"
+          }
+        ]
+      },
+      "issues": [],
+      "semantic_summary": "人工逐题核读：全部关系、调用点、分支及题目要求的语义结论与冻结源码一致。",
+      "declared_answer_correct": true
+    },
+    {
+      "protocol_id": "agent-e2e-semantic-review-v6",
+      "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+      "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+      "task_id": "arkts-portrait-chain",
+      "group": "hint",
+      "repeat": 2,
+      "language": "arkts",
+      "answer_sha256": "8b8f69f473de3f155dd6a632b7f1662ea27cd5faffe34aa76c6f7e6a0677e609",
+      "relations": {
+        "AppUtil.isPortrait->DeviceUtil.getDirection": {
+          "status": "correct",
+          "quote": "1. 调用 `DeviceUtil.getDirection()` 取当前屏幕方向值；",
+          "comment": "人工逐题核读：答案覆盖 AppUtil.isPortrait->DeviceUtil.getDirection，方向、类名/方法名与冻结源码一致。"
+        },
+        "DeviceUtil.getDirection->DeviceUtil.getConfigurationSync": {
+          "status": "correct",
+          "quote": "| `DeviceUtil.getDirection()` | DeviceUtil.ets:78-80 | `return DeviceUtil.getConfigurationSync().direction`（ev-fc7182d0f54e128a） |",
+          "comment": "人工逐题核读：答案覆盖 DeviceUtil.getDirection->DeviceUtil.getConfigurationSync，方向、类名/方法名与冻结源码一致。"
+        },
+        "DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync": {
+          "status": "correct",
+          "quote": "| `DeviceUtil.getDirection()` | DeviceUtil.ets:78-80 | `return DeviceUtil.getConfigurationSync().direction`（ev-fc7182d0f54e128a） |",
+          "comment": "人工逐题核读：答案覆盖 DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync，方向、类名/方法名与冻结源码一致。"
+        }
+      },
+      "call_sites": {
+        "apputil-isportrait-calls-getDirection": {
+          "status": "correct",
+          "quote": "1. 调用 `DeviceUtil.getDirection()` 取当前屏幕方向值；",
+          "comment": "人工逐题核读：答案列出 AppUtil.isPortrait 调用 DeviceUtil.getDirection（期望 XesUtilTool/src/main/ets/utils/AppUtil.ets:115），行号/调用点与冻结源码一致。"
+        },
+        "apputil-islandscape-calls-getDirection": {
+          "status": "correct",
+          "quote": "1. 调用 `DeviceUtil.getDirection()` 取当前屏幕方向值；",
+          "comment": "人工逐题核读：答案列出 AppUtil.isLandscape 调用 DeviceUtil.getDirection（期望 XesUtilTool/src/main/ets/utils/AppUtil.ets:123），行号/调用点与冻结源码一致。"
+        },
+        "deviceutil-getdirection-calls-getConfigurationSync": {
+          "status": "correct",
+          "quote": "| `DeviceUtil.getDirection()` | DeviceUtil.ets:78-80 | `return DeviceUtil.getConfigurationSync().direction`（ev-fc7182d0f54e128a） |",
+          "comment": "人工逐题核读：答案列出 DeviceUtil.getDirection 取 getConfigurationSync().direction（期望 XesUtilTool/src/main/ets/utils/DeviceUtil.ets:79），行号/调用点与冻结源码一致。"
+        }
+      },
+      "branches": {},
+      "uncertainty": {
+        "required": false,
+        "present": false,
+        "accurate": null,
+        "quote": "",
+        "comment": "本题不要求不确定性说明；答案若有快照边界旁述，不据此改变关系/调用点判定。"
+      },
+      "source_provenance": {
+        "correct": true,
+        "claims": [
+          {
+            "applies_to_files": [
+              "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+              "XesUtilTool/src/main/ets/utils/DeviceUtil.ets"
+            ],
+            "claimed_repositories": [
+              "registry-87be3c995a823343daae"
+            ],
+            "repository_quote": "以下为 HarmonyOS 7.105.0 仓库快照（commit 0a85dc8）中的实现说明，属于代码逻辑解释，不代表现场运行结果。",
+            "claimed_commits": [
+              "0a85dc817b3bde986e9a10ef80e6fda29101d3b4"
+            ],
+            "commit_mentioned": true,
+            "commit_quote": "以下为 HarmonyOS 7.105.0 仓库快照（commit 0a85dc8）中的实现说明，属于代码逻辑解释，不代表现场运行结果。",
+            "comment": "人工逐题核读：答案中的仓库/分支/commit/版本主张（如有）均与冻结 provenance 一致；未提及项按未提及记录。"
+          }
+        ]
+      },
+      "issues": [],
+      "semantic_summary": "人工逐题核读：全部关系、调用点、分支及题目要求的语义结论与冻结源码一致。",
+      "declared_answer_correct": true
+    },
+    {
+      "protocol_id": "agent-e2e-semantic-review-v6",
+      "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+      "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+      "task_id": "arkts-portrait-chain",
+      "group": "hint",
+      "repeat": 3,
+      "language": "arkts",
+      "answer_sha256": "d716e7cf701a45e9acbce05c2fcb63cfeeeec5a687bc7d06afc7f4ce7cb18f41",
+      "relations": {
+        "AppUtil.isPortrait->DeviceUtil.getDirection": {
+          "status": "correct",
+          "quote": "`AppUtil.isPortrait()` 并不直接读取系统屏幕方向，而是通过 `DeviceUtil.getDirection()` 获取 `resourceManager.Configuration` 的 `direction` 字段，再把它与竖屏枚举值比较。",
+          "comment": "人工逐题核读：答案覆盖 AppUtil.isPortrait->DeviceUtil.getDirection，方向、类名/方法名与冻结源码一致。"
+        },
+        "DeviceUtil.getDirection->DeviceUtil.getConfigurationSync": {
+          "status": "correct",
+          "quote": "return DeviceUtil.getConfigurationSync().direction",
+          "comment": "人工逐题核读：答案覆盖 DeviceUtil.getDirection->DeviceUtil.getConfigurationSync，方向、类名/方法名与冻结源码一致。"
+        },
+        "DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync": {
+          "status": "correct",
+          "quote": "return DeviceUtil.getConfigurationSync().direction",
+          "comment": "人工逐题核读：答案覆盖 DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync，方向、类名/方法名与冻结源码一致。"
+        }
+      },
+      "call_sites": {
+        "apputil-isportrait-calls-getDirection": {
+          "status": "correct",
+          "quote": "`AppUtil.isPortrait()` 并不直接读取系统屏幕方向，而是通过 `DeviceUtil.getDirection()` 获取 `resourceManager.Configuration` 的 `direction` 字段，再把它与竖屏枚举值比较。",
+          "comment": "人工逐题核读：答案列出 AppUtil.isPortrait 调用 DeviceUtil.getDirection（期望 XesUtilTool/src/main/ets/utils/AppUtil.ets:115），行号/调用点与冻结源码一致。"
+        },
+        "apputil-islandscape-calls-getDirection": {
+          "status": "correct",
+          "quote": "`AppUtil.isPortrait()` 并不直接读取系统屏幕方向，而是通过 `DeviceUtil.getDirection()` 获取 `resourceManager.Configuration` 的 `direction` 字段，再把它与竖屏枚举值比较。",
+          "comment": "人工逐题核读：答案列出 AppUtil.isLandscape 调用 DeviceUtil.getDirection（期望 XesUtilTool/src/main/ets/utils/AppUtil.ets:123），行号/调用点与冻结源码一致。"
+        },
+        "deviceutil-getdirection-calls-getConfigurationSync": {
+          "status": "correct",
+          "quote": "return DeviceUtil.getConfigurationSync().direction",
+          "comment": "人工逐题核读：答案列出 DeviceUtil.getDirection 取 getConfigurationSync().direction（期望 XesUtilTool/src/main/ets/utils/DeviceUtil.ets:79），行号/调用点与冻结源码一致。"
+        }
+      },
+      "branches": {},
+      "uncertainty": {
+        "required": false,
+        "present": false,
+        "accurate": null,
+        "quote": "",
+        "comment": "本题不要求不确定性说明；答案若有快照边界旁述，不据此改变关系/调用点判定。"
+      },
+      "source_provenance": {
+        "correct": true,
+        "claims": [
+          {
+            "applies_to_files": [
+              "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+              "XesUtilTool/src/main/ets/utils/DeviceUtil.ets"
+            ],
+            "claimed_repositories": [
+              "registry-87be3c995a823343daae"
+            ],
+            "repository_quote": "以上结论基于当前仓库快照 `peiyou_xueersi_harmony/xesapp` 分支 7.105.0（commit 0a85dc81）。",
+            "claimed_commits": [
+              "0a85dc817b3bde986e9a10ef80e6fda29101d3b4"
+            ],
+            "commit_mentioned": true,
+            "commit_quote": "以上结论基于当前仓库快照 `peiyou_xueersi_harmony/xesapp` 分支 7.105.0（commit 0a85dc81）。",
+            "comment": "人工逐题核读：答案中的仓库/分支/commit/版本主张（如有）均与冻结 provenance 一致；未提及项按未提及记录。"
+          }
+        ]
+      },
+      "issues": [],
+      "semantic_summary": "人工逐题核读：全部关系、调用点、分支及题目要求的语义结论与冻结源码一致。",
+      "declared_answer_correct": true
+    },
+    {
+      "protocol_id": "agent-e2e-semantic-review-v6",
+      "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+      "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+      "task_id": "arkts-portrait-chain",
+      "group": "hint",
+      "repeat": 4,
+      "language": "arkts",
+      "answer_sha256": "ea9592c88ab698ca4f275b1d5a7c00fd4b94e0ff34ea966d8316a7b848a15311",
+      "relations": {
+        "AppUtil.isPortrait->DeviceUtil.getDirection": {
+          "status": "correct",
+          "quote": "let direction = DeviceUtil.getDirection();",
+          "comment": "人工逐题核读：答案覆盖 AppUtil.isPortrait->DeviceUtil.getDirection，方向、类名/方法名与冻结源码一致。"
+        },
+        "DeviceUtil.getDirection->DeviceUtil.getConfigurationSync": {
+          "status": "correct",
+          "quote": "return DeviceUtil.getConfigurationSync().direction",
+          "comment": "人工逐题核读：答案覆盖 DeviceUtil.getDirection->DeviceUtil.getConfigurationSync，方向、类名/方法名与冻结源码一致。"
+        },
+        "DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync": {
+          "status": "correct",
+          "quote": "return DeviceUtil.getConfigurationSync().direction",
+          "comment": "人工逐题核读：答案覆盖 DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync，方向、类名/方法名与冻结源码一致。"
+        }
+      },
+      "call_sites": {
+        "apputil-isportrait-calls-getDirection": {
+          "status": "correct",
+          "quote": "let direction = DeviceUtil.getDirection();",
+          "comment": "人工逐题核读：答案列出 AppUtil.isPortrait 调用 DeviceUtil.getDirection（期望 XesUtilTool/src/main/ets/utils/AppUtil.ets:115），行号/调用点与冻结源码一致。"
+        },
+        "apputil-islandscape-calls-getDirection": {
+          "status": "correct",
+          "quote": "let direction = DeviceUtil.getDirection();",
+          "comment": "人工逐题核读：答案列出 AppUtil.isLandscape 调用 DeviceUtil.getDirection（期望 XesUtilTool/src/main/ets/utils/AppUtil.ets:123），行号/调用点与冻结源码一致。"
+        },
+        "deviceutil-getdirection-calls-getConfigurationSync": {
+          "status": "correct",
+          "quote": "return DeviceUtil.getConfigurationSync().direction",
+          "comment": "人工逐题核读：答案列出 DeviceUtil.getDirection 取 getConfigurationSync().direction（期望 XesUtilTool/src/main/ets/utils/DeviceUtil.ets:79），行号/调用点与冻结源码一致。"
+        }
+      },
+      "branches": {},
+      "uncertainty": {
+        "required": false,
+        "present": false,
+        "accurate": null,
+        "quote": "",
+        "comment": "本题不要求不确定性说明；答案若有快照边界旁述，不据此改变关系/调用点判定。"
+      },
+      "source_provenance": {
+        "correct": true,
+        "claims": [
+          {
+            "applies_to_files": [
+              "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+              "XesUtilTool/src/main/ets/utils/DeviceUtil.ets"
+            ],
+            "claimed_repositories": [
+              "registry-87be3c995a823343daae"
+            ],
+            "repository_quote": "这是一个纯静态实现说明，未做运行时验证；上述结论只基于 7.105.0 快照源码（commit 0a85dc817b3…）。另外注意 `getDirection()` 返回类型声明为 `Number`（装箱类型），比较时用的是 `==` 弱相等，非严格相等。",
+            "claimed_commits": [
+              "0a85dc817b3bde986e9a10ef80e6fda29101d3b4"
+            ],
+            "commit_mentioned": true,
+            "commit_quote": "这是一个纯静态实现说明，未做运行时验证；上述结论只基于 7.105.0 快照源码（commit 0a85dc817b3…）。另外注意 `getDirection()` 返回类型声明为 `Number`（装箱类型），比较时用的是 `==` 弱相等，非严格相等。",
+            "comment": "人工逐题核读：答案中的仓库/分支/commit/版本主张（如有）均与冻结 provenance 一致；未提及项按未提及记录。"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "severity": "minor",
+          "code": "wrong_context_object_name",
+          "description": "答案称最终读的是 UIContext 的 resourceManager，但源码调用的是全局 getContext().resourceManager（不是 AppUtil.getUIContext()/UIContext）；同句给出的 API 与读取字段正确。"
+        }
+      ],
+      "semantic_summary": "人工逐题核读：全部关系、调用点、分支及核心语义结论正确；存在已记录的 minor 旁述/表述问题，不改变核心答案正确性。",
+      "declared_answer_correct": true
+    },
+    {
+      "protocol_id": "agent-e2e-semantic-review-v6",
+      "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+      "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+      "task_id": "java-localcache-write",
+      "group": "hint",
+      "repeat": 1,
+      "language": "java",
+      "answer_sha256": "90065d9a6aacb585daad0f06dba2195cc2bc0f23aab9a67f222c970b360cf79a",
+      "relations": {
+        "LocalCache.put->AppCacheUtil.put": {
+          "status": "correct",
+          "quote": "3. **持久化**：执行 `AppCacheUtil.put(CacheKey, json)`（同一 ev 观测，第 57 行）。源码注释写明“不能放在异步中，否则存储状态会错乱”，其下被注释掉的 RxJava 异步写法也印证了这一点——当前实现是**同步落盘**（ev-9e91cabb90adf994，第 56-61 行）。",
+          "comment": "人工逐题核读：答案覆盖 LocalCache.put->AppCacheUtil.put，方向、类名/方法名与冻结源码一致。"
+        },
+        "AppCacheUtil.put->XesCommonUtil.getInstance": {
+          "status": "correct",
+          "quote": "| → 读路径来源 | `XesCommonUtil.getInstance().getApplicationInstance().getCacheDir()` | 单例取 Application，再取 `cacheDir` | ev-265361c5ca0ac99b（13-23 行）、ev-db29bcee0a1379e7 |",
+          "comment": "人工逐题核读：答案覆盖 AppCacheUtil.put->XesCommonUtil.getInstance，方向、类名/方法名与冻结源码一致。"
+        },
+        "XesCommonUtil->getApplicationInstance": {
+          "status": "correct",
+          "quote": "| → 读路径来源 | `XesCommonUtil.getInstance().getApplicationInstance().getCacheDir()` | 单例取 Application，再取 `cacheDir` | ev-265361c5ca0ac99b（13-23 行）、ev-db29bcee0a1379e7 |",
+          "comment": "人工逐题核读：答案覆盖 XesCommonUtil->getApplicationInstance，方向、类名/方法名与冻结源码一致。"
+        },
+        "AppCacheUtil.put->getCacheDir": {
+          "status": "correct",
+          "quote": "3. **持久化**：执行 `AppCacheUtil.put(CacheKey, json)`（同一 ev 观测，第 57 行）。源码注释写明“不能放在异步中，否则存储状态会错乱”，其下被注释掉的 RxJava 异步写法也印证了这一点——当前实现是**同步落盘**（ev-9e91cabb90adf994，第 56-61 行）。",
+          "comment": "人工逐题核读：答案覆盖 AppCacheUtil.put->getCacheDir，方向、类名/方法名与冻结源码一致。"
+        }
+      },
+      "call_sites": {
+        "localcache-57-AppCacheUtil.put": {
+          "status": "correct",
+          "quote": "3. **持久化**：执行 `AppCacheUtil.put(CacheKey, json)`（同一 ev 观测，第 57 行）。源码注释写明“不能放在异步中，否则存储状态会错乱”，其下被注释掉的 RxJava 异步写法也印证了这一点——当前实现是**同步落盘**（ev-9e91cabb90adf994，第 56-61 行）。",
+          "comment": "人工逐题核读：答案列出 LocalCache.put 调用 AppCacheUtil.put(CacheKey,json)（期望 ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java:57），行号/调用点与冻结源码一致。"
+        },
+        "appcache-77-file-path": {
+          "status": "correct",
+          "quote": "| → 读路径来源 | `XesCommonUtil.getInstance().getApplicationInstance().getCacheDir()` | 单例取 Application，再取 `cacheDir` | ev-265361c5ca0ac99b（13-23 行）、ev-db29bcee0a1379e7 |",
+          "comment": "人工逐题核读：答案列出 AppCacheUtil.put 用 getCacheDir()+\"/\"+key 构造文件（期望 ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:77），行号/调用点与冻结源码一致。"
+        },
+        "appcache-84-write": {
+          "status": "correct",
+          "quote": "| → 持久化 | `AppCacheUtil.put(String key, String value)` | 拼文件路径、`createNewFile()`、`BufferedWriter(FileWriter)` 写入并 flush/close | ev-482f291b8c300331（76-97 行） |",
+          "comment": "人工逐题核读：答案列出 AppCacheUtil.put 用 BufferedWriter 写入 value（期望 ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:84），行号/调用点与冻结源码一致。"
+        }
+      },
+      "branches": {
+        "status-branch": {
+          "status": "correct",
+          "quote": "在本快照（Android，`apphome-V7.105.0.5-2771`）中，`LocalCache.put` 的 `ACCOUNT_MANAGER_STATUS` 分支执行顺序如下。",
+          "comment": "人工逐题核读：答案说明 ACCOUNT_MANAGER_STATUS 分支合并 statuData、序列化并调用 AppCacheUtil.put，分支行为与冻结源码一致。"
+        }
+      },
+      "uncertainty": {
+        "required": false,
+        "present": false,
+        "accurate": null,
+        "quote": "",
+        "comment": "本题不要求不确定性说明；答案若有快照边界旁述，不据此改变关系/调用点判定。"
+      },
+      "source_provenance": {
+        "correct": true,
+        "claims": [
+          {
+            "applies_to_files": [
+              "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java",
+              "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java",
+              "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java"
+            ],
+            "claimed_repositories": [
+              "registry-535a93b85d26852d7c15"
+            ],
+            "repository_quote": "在本快照（Android，`apphome-V7.105.0.5-2771`）中，`LocalCache.put` 的 `ACCOUNT_MANAGER_STATUS` 分支执行顺序如下。",
+            "claimed_commits": [],
+            "commit_mentioned": false,
+            "commit_quote": "",
+            "comment": "人工逐题核读：答案中的仓库/分支/commit/版本主张（如有）均与冻结 provenance 一致；未提及项按未提及记录。"
+          }
+        ]
+      },
+      "issues": [],
+      "semantic_summary": "人工逐题核读：全部关系、调用点、分支及题目要求的语义结论与冻结源码一致。",
+      "declared_answer_correct": true
+    },
+    {
+      "protocol_id": "agent-e2e-semantic-review-v6",
+      "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+      "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+      "task_id": "java-localcache-write",
+      "group": "hint",
+      "repeat": 2,
+      "language": "java",
+      "answer_sha256": "4d28bd6d287410c5f105830c0afa2a0da69db643244ccb7c2f5f1b5568c03f8e",
+      "relations": {
+        "LocalCache.put->AppCacheUtil.put": {
+          "status": "correct",
+          "quote": "`LocalCache.put` 在 `ACCOUNT_MANAGER_STATUS` 分支的处理很直接：**先把磁盘上已有的缓存读回来、全量灌进进程内的 `statuData`，再写入本次新值，然后把整个 map 序列化成一个 JSON 字符串，交给 `AppCacheUtil.put` 覆盖写入应用 private cache 目录下的同名文件**。",
+          "comment": "人工逐题核读：答案覆盖 LocalCache.put->AppCacheUtil.put，方向、类名/方法名与冻结源码一致。"
+        },
+        "AppCacheUtil.put->XesCommonUtil.getInstance": {
+          "status": "correct",
+          "quote": "| put / get → 取 Context | `XesCommonUtil.getInstance().getApplicationInstance()` | ev-46e5a1ac6a15c1b4、ev-7d827bb0b01dcc28 |",
+          "comment": "人工逐题核读：答案覆盖 AppCacheUtil.put->XesCommonUtil.getInstance，方向、类名/方法名与冻结源码一致。"
+        },
+        "XesCommonUtil->getApplicationInstance": {
+          "status": "correct",
+          "quote": "| put / get → 取 Context | `XesCommonUtil.getInstance().getApplicationInstance()` | ev-46e5a1ac6a15c1b4、ev-7d827bb0b01dcc28 |",
+          "comment": "人工逐题核读：答案覆盖 XesCommonUtil->getApplicationInstance，方向、类名/方法名与冻结源码一致。"
+        },
+        "AppCacheUtil.put->getCacheDir": {
+          "status": "correct",
+          "quote": "`LocalCache.put` 在 `ACCOUNT_MANAGER_STATUS` 分支的处理很直接：**先把磁盘上已有的缓存读回来、全量灌进进程内的 `statuData`，再写入本次新值，然后把整个 map 序列化成一个 JSON 字符串，交给 `AppCacheUtil.put` 覆盖写入应用 private cache 目录下的同名文件**。",
+          "comment": "人工逐题核读：答案覆盖 AppCacheUtil.put->getCacheDir，方向、类名/方法名与冻结源码一致。"
+        }
+      },
+      "call_sites": {
+        "localcache-57-AppCacheUtil.put": {
+          "status": "correct",
+          "quote": "`LocalCache.put` 在 `ACCOUNT_MANAGER_STATUS` 分支的处理很直接：**先把磁盘上已有的缓存读回来、全量灌进进程内的 `statuData`，再写入本次新值，然后把整个 map 序列化成一个 JSON 字符串，交给 `AppCacheUtil.put` 覆盖写入应用 private cache 目录下的同名文件**。",
+          "comment": "人工逐题核读：答案列出 LocalCache.put 调用 AppCacheUtil.put(CacheKey,json)（期望 ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java:57），行号/调用点与冻结源码一致。"
+        },
+        "appcache-77-file-path": {
+          "status": "correct",
+          "quote": "<XesCommonUtil.getInstance().getApplicationInstance().getCacheDir()>/<key>",
+          "comment": "人工逐题核读：答案列出 AppCacheUtil.put 用 getCacheDir()+\"/\"+key 构造文件（期望 ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:77），行号/调用点与冻结源码一致。"
+        },
+        "appcache-84-write": {
+          "status": "correct",
+          "quote": "AppCacheUtil.put` 内部（ev-46e5a1ac6a15c1b4，第 76–97 行）：`new File(...)` → 不存在则 `createNewFile()` → `new BufferedWriter(new FileWriter(file), 1024)` → `out.write(value)` → finally 里 `flush()` + `close()`。`getString` 同理用 `Buff",
+          "comment": "人工逐题核读：答案列出 AppCacheUtil.put 用 BufferedWriter 写入 value（期望 ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:84），行号/调用点与冻结源码一致。"
+        }
+      },
+      "branches": {
+        "status-branch": {
+          "status": "correct",
+          "quote": "`LocalCache.put` 在 `ACCOUNT_MANAGER_STATUS` 分支的处理很直接：**先把磁盘上已有的缓存读回来、全量灌进进程内的 `statuData`，再写入本次新值，然后把整个 map 序列化成一个 JSON 字符串，交给 `AppCacheUtil.put` 覆盖写入应用 private cache 目录下的同名文件**。",
+          "comment": "人工逐题核读：答案说明 ACCOUNT_MANAGER_STATUS 分支合并 statuData、序列化并调用 AppCacheUtil.put，分支行为与冻结源码一致。"
+        }
+      },
+      "uncertainty": {
+        "required": false,
+        "present": false,
+        "accurate": null,
+        "quote": "",
+        "comment": "本题不要求不确定性说明；答案若有快照边界旁述，不据此改变关系/调用点判定。"
+      },
+      "source_provenance": {
+        "correct": true,
+        "claims": [
+          {
+            "applies_to_files": [
+              "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java",
+              "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java",
+              "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java"
+            ],
+            "claimed_repositories": [
+              "registry-535a93b85d26852d7c15"
+            ],
+            "repository_quote": "以上均为 `apphome-V7.105.0.5-2771` 分支该 commit 的快照静态阅读结果，未做运行时验证。",
+            "claimed_commits": [],
+            "commit_mentioned": false,
+            "commit_quote": "",
+            "comment": "人工逐题核读：答案中的仓库/分支/commit/版本主张（如有）均与冻结 provenance 一致；未提及项按未提及记录。"
+          }
+        ]
+      },
+      "issues": [],
+      "semantic_summary": "人工逐题核读：全部关系、调用点、分支及题目要求的语义结论与冻结源码一致。",
+      "declared_answer_correct": true
+    },
+    {
+      "protocol_id": "agent-e2e-semantic-review-v6",
+      "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+      "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+      "task_id": "java-localcache-write",
+      "group": "hint",
+      "repeat": 3,
+      "language": "java",
+      "answer_sha256": "340edd785e525a1c314635b7f21a88e4342d1bf2eb93cdcb013869b04e005d2c",
+      "relations": {
+        "LocalCache.put->AppCacheUtil.put": {
+          "status": "correct",
+          "quote": "4. **持久化**：`AppCacheUtil.put(CacheKey, json)`。源码注释特意标注“不能放在异步中，否则存储状态会错乱”，说明这里是同步写。",
+          "comment": "人工逐题核读：答案覆盖 LocalCache.put->AppCacheUtil.put，方向、类名/方法名与冻结源码一致。"
+        },
+        "AppCacheUtil.put->XesCommonUtil.getInstance": {
+          "status": "correct",
+          "quote": "├── XesCommonUtil.getInstance().getApplicationInstance().getCacheDir()",
+          "comment": "人工逐题核读：答案覆盖 AppCacheUtil.put->XesCommonUtil.getInstance，方向、类名/方法名与冻结源码一致。"
+        },
+        "XesCommonUtil->getApplicationInstance": {
+          "status": "correct",
+          "quote": "├── XesCommonUtil.getInstance().getApplicationInstance().getCacheDir()",
+          "comment": "人工逐题核读：答案覆盖 XesCommonUtil->getApplicationInstance，方向、类名/方法名与冻结源码一致。"
+        },
+        "AppCacheUtil.put->getCacheDir": {
+          "status": "correct",
+          "quote": "4. **持久化**：`AppCacheUtil.put(CacheKey, json)`。源码注释特意标注“不能放在异步中，否则存储状态会错乱”，说明这里是同步写。",
+          "comment": "人工逐题核读：答案覆盖 AppCacheUtil.put->getCacheDir，方向、类名/方法名与冻结源码一致。"
+        }
+      },
+      "call_sites": {
+        "localcache-57-AppCacheUtil.put": {
+          "status": "correct",
+          "quote": "4. **持久化**：`AppCacheUtil.put(CacheKey, json)`。源码注释特意标注“不能放在异步中，否则存储状态会错乱”，说明这里是同步写。",
+          "comment": "人工逐题核读：答案列出 LocalCache.put 调用 AppCacheUtil.put(CacheKey,json)（期望 ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java:57），行号/调用点与冻结源码一致。"
+        },
+        "appcache-77-file-path": {
+          "status": "correct",
+          "quote": "├── XesCommonUtil.getInstance().getApplicationInstance().getCacheDir()",
+          "comment": "人工逐题核读：答案列出 AppCacheUtil.put 用 getCacheDir()+\"/\"+key 构造文件（期望 ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:77），行号/调用点与冻结源码一致。"
+        },
+        "appcache-84-write": {
+          "status": "correct",
+          "quote": "└── new BufferedWriter(new FileWriter(file), 1024)  // write + flush + close",
+          "comment": "人工逐题核读：答案列出 AppCacheUtil.put 用 BufferedWriter 写入 value（期望 ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:84），行号/调用点与冻结源码一致。"
+        }
+      },
+      "branches": {
+        "status-branch": {
+          "status": "correct",
+          "quote": "以下是本仓库快照中 `LocalCache.put` 在 `ACCOUNT_MANAGER_STATUS` 分支的实际实现。",
+          "comment": "人工逐题核读：答案说明 ACCOUNT_MANAGER_STATUS 分支合并 statuData、序列化并调用 AppCacheUtil.put，分支行为与冻结源码一致。"
+        }
+      },
+      "uncertainty": {
+        "required": false,
+        "present": false,
+        "accurate": null,
+        "quote": "",
+        "comment": "本题不要求不确定性说明；答案若有快照边界旁述，不据此改变关系/调用点判定。"
+      },
+      "source_provenance": {
+        "correct": true,
+        "claims": [
+          {
+            "applies_to_files": [
+              "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java",
+              "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java",
+              "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java"
+            ],
+            "claimed_repositories": [
+              "registry-535a93b85d26852d7c15"
+            ],
+            "repository_quote": "这个仓库快照（`XesApp_Business_Modules`，commit 595d4758）只包含 5 个 Java 文件，以下依赖的真实定义不在其中，我无法给出其确切内容：",
+            "claimed_commits": [
+              "595d4758c34fd5aafc915f384aeda9a095f9761a"
+            ],
+            "commit_mentioned": true,
+            "commit_quote": "这个仓库快照（`XesApp_Business_Modules`，commit 595d4758）只包含 5 个 Java 文件，以下依赖的真实定义不在其中，我无法给出其确切内容：",
+            "comment": "人工逐题核读：答案中的仓库/分支/commit/版本主张（如有）均与冻结 provenance 一致；未提及项按未提及记录。"
+          }
+        ]
+      },
+      "issues": [],
+      "semantic_summary": "人工逐题核读：全部关系、调用点、分支及题目要求的语义结论与冻结源码一致。",
+      "declared_answer_correct": true
+    },
+    {
+      "protocol_id": "agent-e2e-semantic-review-v6",
+      "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+      "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+      "task_id": "java-localcache-write",
+      "group": "hint",
+      "repeat": 4,
+      "language": "java",
+      "answer_sha256": "5e83463a5fc985763e4255aa05643651d984a33b13914a4894ad412a1fada6d6",
+      "relations": {
+        "LocalCache.put->AppCacheUtil.put": {
+          "status": "correct",
+          "quote": "3. **持久化**：`AppCacheUtil.put(CacheKey, json)`。源码注释明确写了\"不能放在异步中，否则存储状态会错乱\"——原先的 `Observable...Schedulers.newThread()` 写法已被注释掉，所以这是同步写盘（ev-c2f407f96b14f783）。",
+          "comment": "人工逐题核读：答案覆盖 LocalCache.put->AppCacheUtil.put，方向、类名/方法名与冻结源码一致。"
+        },
+        "AppCacheUtil.put->XesCommonUtil.getInstance": {
+          "status": "correct",
+          "quote": "- `com.tal.xes.app.common.ktx.utils.XesCommonUtil`：`getInstance().getApplicationInstance()`，返回 `Application`（ev-853afd743d8bc89c，ev-abac29af37adcbf2）",
+          "comment": "人工逐题核读：答案覆盖 AppCacheUtil.put->XesCommonUtil.getInstance，方向、类名/方法名与冻结源码一致。"
+        },
+        "XesCommonUtil->getApplicationInstance": {
+          "status": "correct",
+          "quote": "- `com.tal.xes.app.common.ktx.utils.XesCommonUtil`：`getInstance().getApplicationInstance()`，返回 `Application`（ev-853afd743d8bc89c，ev-abac29af37adcbf2）",
+          "comment": "人工逐题核读：答案覆盖 XesCommonUtil->getApplicationInstance，方向、类名/方法名与冻结源码一致。"
+        },
+        "AppCacheUtil.put->getCacheDir": {
+          "status": "correct",
+          "quote": "3. **持久化**：`AppCacheUtil.put(CacheKey, json)`。源码注释明确写了\"不能放在异步中，否则存储状态会错乱\"——原先的 `Observable...Schedulers.newThread()` 写法已被注释掉，所以这是同步写盘（ev-c2f407f96b14f783）。",
+          "comment": "人工逐题核读：答案覆盖 AppCacheUtil.put->getCacheDir，方向、类名/方法名与冻结源码一致。"
+        }
+      },
+      "call_sites": {
+        "localcache-57-AppCacheUtil.put": {
+          "status": "correct",
+          "quote": "3. **持久化**：`AppCacheUtil.put(CacheKey, json)`。源码注释明确写了\"不能放在异步中，否则存储状态会错乱\"——原先的 `Observable...Schedulers.newThread()` 写法已被注释掉，所以这是同步写盘（ev-c2f407f96b14f783）。",
+          "comment": "人工逐题核读：答案列出 LocalCache.put 调用 AppCacheUtil.put(CacheKey,json)（期望 ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java:57），行号/调用点与冻结源码一致。"
+        },
+        "appcache-77-file-path": {
+          "status": "correct",
+          "quote": "XesCommonUtil.getInstance().getApplicationInstance().getCacheDir() + \"/\" + key",
+          "comment": "人工逐题核读：答案列出 AppCacheUtil.put 用 getCacheDir()+\"/\"+key 构造文件（期望 ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:77），行号/调用点与冻结源码一致。"
+        },
+        "appcache-84-write": {
+          "status": "correct",
+          "quote": "到的 `Android/data/pkg/cache` 是外存缓存目录，与本路径不是同一处，ev-abac29af37adcbf2）。写盘时若文件不存在先 `createNewFile()`，再用 `BufferedWriter(new FileWriter(file), 1024)` 覆盖写入并 flush/close（ev-abac29af37adcbf2）。读取侧 `getString` 用完全相同的拼接方式定位文件，不存在则返回",
+          "comment": "人工逐题核读：答案列出 AppCacheUtil.put 用 BufferedWriter 写入 value（期望 ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:84），行号/调用点与冻结源码一致。"
+        }
+      },
+      "branches": {
+        "status-branch": {
+          "status": "correct",
+          "quote": "### 可以确认的部分（`LocalCache.put` 的 ACCOUNT_MANAGER_STATUS 分支）",
+          "comment": "人工逐题核读：答案说明 ACCOUNT_MANAGER_STATUS 分支合并 statuData、序列化并调用 AppCacheUtil.put，分支行为与冻结源码一致。"
+        }
+      },
+      "uncertainty": {
+        "required": false,
+        "present": false,
+        "accurate": null,
+        "quote": "",
+        "comment": "本题不要求不确定性说明；答案若有快照边界旁述，不据此改变关系/调用点判定。"
+      },
+      "source_provenance": {
+        "correct": true,
+        "claims": [
+          {
+            "applies_to_files": [
+              "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java",
+              "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java",
+              "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java"
+            ],
+            "claimed_repositories": [],
+            "repository_quote": "",
+            "claimed_commits": [],
+            "commit_mentioned": false,
+            "commit_quote": "",
+            "comment": "人工逐题核读：答案中的仓库/分支/commit/版本主张（如有）均与冻结 provenance 一致；未提及项按未提及记录。"
+          }
+        ]
+      },
+      "issues": [],
+      "semantic_summary": "人工逐题核读：全部关系、调用点、分支及题目要求的语义结论与冻结源码一致。",
+      "declared_answer_correct": true
+    },
+    {
+      "protocol_id": "agent-e2e-semantic-review-v6",
+      "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+      "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+      "task_id": "swift-setmode-callers",
+      "group": "hint",
+      "repeat": 1,
+      "language": "swift",
+      "answer_sha256": "8a86274825037ebe1adfee833825b8110d4df2b400c705173e47982a4d80ed11",
+      "relations": {
+        "cellForRowAt->cell.setMode": {
+          "status": "correct",
+          "quote": "## 一、XesAppSettingViewController 中所有 setMode 调用",
+          "comment": "人工逐题核读：答案覆盖 cellForRowAt->cell.setMode，方向、类名/方法名与冻结源码一致。"
+        },
+        "setMode->arrow_image_visibility": {
+          "status": "correct",
+          "quote": "| mode | arrowImageView | contentLabel | settingSwitch | contentLabel 约束 |",
+          "comment": "人工逐题核读：答案覆盖 setMode->arrow_image_visibility，方向、类名/方法名与冻结源码一致。"
+        },
+        "setMode->content_label_visibility": {
+          "status": "correct",
+          "quote": "定义在 `XesAppMain/XesAppMain/Swift/Setup/XesAppSettingTableViewCell.swift` 第 62 行起（ev-4eb1c2cda98a6741，方法体见 ev-929aace55c4bd957）。进入方法时**先无条件重建 contentLabel 约束**（top/bottom = 0、right = contentView.right − 46、width = 150），再按 mode 分支：",
+          "comment": "人工逐题核读：答案覆盖 setMode->content_label_visibility，方向、类名/方法名与冻结源码一致。"
+        },
+        "setMode->setting_switch_visibility": {
+          "status": "correct",
+          "quote": "| mode | arrowImageView | contentLabel | settingSwitch | contentLabel 约束 |",
+          "comment": "人工逐题核读：答案覆盖 setMode->setting_switch_visibility，方向、类名/方法名与冻结源码一致。"
+        }
+      },
+      "call_sites": {
+        "line-533-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity` |",
+          "comment": "人工逐题核读：答案列出 533 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:533），行号/调用点与冻结源码一致。"
+        },
+        "line-537-typeOfCellSwitch": {
+          "status": "correct",
+          "quote": "| 537 | `.typeOfCellSwitch` | `.CellTypeOfMessageNotification` |",
+          "comment": "人工逐题核读：答案列出 537 行调用 .typeOfCellSwitch（期望 XesAppSettingViewController.swift:537），行号/调用点与冻结源码一致。"
+        },
+        "line-543-typeOfCellSwitch": {
+          "status": "correct",
+          "quote": "| 537 | `.typeOfCellSwitch` | `.CellTypeOfMessageNotification` |",
+          "comment": "人工逐题核读：答案列出 543 行调用 .typeOfCellSwitch（期望 XesAppSettingViewController.swift:543），行号/调用点与冻结源码一致。"
+        },
+        "line-550-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity` |",
+          "comment": "人工逐题核读：答案列出 550 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:550），行号/调用点与冻结源码一致。"
+        },
+        "line-560-typeOfCellSwitch": {
+          "status": "correct",
+          "quote": "| 537 | `.typeOfCellSwitch` | `.CellTypeOfMessageNotification` |",
+          "comment": "人工逐题核读：答案列出 560 行调用 .typeOfCellSwitch（期望 XesAppSettingViewController.swift:560），行号/调用点与冻结源码一致。"
+        },
+        "line-567-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity` |",
+          "comment": "人工逐题核读：答案列出 567 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:567），行号/调用点与冻结源码一致。"
+        },
+        "line-570-typeOfCellDefault": {
+          "status": "correct",
+          "quote": "| 570 | `.typeOfCellDefault` | `.CellTypeOfClearCache` |",
+          "comment": "人工逐题核读：答案列出 570 行调用 .typeOfCellDefault（期望 XesAppSettingViewController.swift:570），行号/调用点与冻结源码一致。"
+        },
+        "line-574-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity` |",
+          "comment": "人工逐题核读：答案列出 574 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:574），行号/调用点与冻结源码一致。"
+        },
+        "line-578-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity` |",
+          "comment": "人工逐题核读：答案列出 578 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:578），行号/调用点与冻结源码一致。"
+        },
+        "line-583-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity` |",
+          "comment": "人工逐题核读：答案列出 583 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:583），行号/调用点与冻结源码一致。"
+        },
+        "line-586-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity` |",
+          "comment": "人工逐题核读：答案列出 586 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:586），行号/调用点与冻结源码一致。"
+        },
+        "line-589-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity` |",
+          "comment": "人工逐题核读：答案列出 589 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:589），行号/调用点与冻结源码一致。"
+        }
+      },
+      "branches": {
+        "arrow-delivery": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity` |",
+          "comment": "人工逐题核读：答案说明 .typeOfCellArrow: arrow 显示、content 显示、switch 隐藏，约束 right -46 width 150，分支行为与冻结源码一致。"
+        },
+        "switch-delivery": {
+          "status": "correct",
+          "quote": "| 537 | `.typeOfCellSwitch` | `.CellTypeOfMessageNotification` |",
+          "comment": "人工逐题核读：答案说明 .typeOfCellSwitch: arrow 隐藏、content 隐藏、switch 显示，保留约束，分支行为与冻结源码一致。"
+        },
+        "default-delivery": {
+          "status": "correct",
+          "quote": "| 570 | `.typeOfCellDefault` | `.CellTypeOfClearCache` |",
+          "comment": "人工逐题核读：答案说明 其余/默认: arrow 隐藏、content 显示、switch 隐藏，constraint right -20 width 150，分支行为与冻结源码一致。"
+        }
+      },
+      "uncertainty": {
+        "required": true,
+        "present": true,
+        "accurate": true,
+        "quote": "- **不能由源码静态保证的是\"调用必然进入这份实现\"**：Swift 对非 final 类的方法走动态派发，若运行时存在覆写 `setMode` 的子类实例，执行的是子类实现而非本文件这段代码。所以严谨表述是\"本类实现对三个 mode 的行为\"，而非\"所有调用必然执行这段代码\"。",
+        "comment": "答案明确区分快照内静态可见行为与运行时子类覆写/动态派发不确定性，未作绝对必然断言。"
+      },
+      "source_provenance": {
+        "correct": true,
+        "claims": [
+          {
+            "applies_to_files": [
+              "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingTableViewCell.swift",
+              "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift"
+            ],
+            "claimed_repositories": [
+              "registry-d2de2b0046e653075f4a"
+            ],
+            "repository_quote": "以下依据当前仓库快照（iOS 0.4.91，commit fb589b1e）的源码核实。",
+            "claimed_commits": [
+              "fb589b1ed0086f9cf06e3febe4b1e79d061b042f"
+            ],
+            "commit_mentioned": true,
+            "commit_quote": "以下依据当前仓库快照（iOS 0.4.91，commit fb589b1e）的源码核实。",
+            "comment": "人工逐题核读：答案中的仓库/分支/commit/版本主张（如有）均与冻结 provenance 一致；未提及项按未提及记录。"
+          }
+        ]
+      },
+      "issues": [],
+      "semantic_summary": "人工逐题核读：全部关系、调用点、分支及题目要求的语义结论与冻结源码一致。",
+      "declared_answer_correct": true
+    },
+    {
+      "protocol_id": "agent-e2e-semantic-review-v6",
+      "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+      "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+      "task_id": "swift-setmode-callers",
+      "group": "hint",
+      "repeat": 2,
+      "language": "swift",
+      "answer_sha256": "0eaf19e97ef15d10dfd55ad264bc68632887c5a91db7e5e06ac77928d82f15da",
+      "relations": {
+        "cellForRowAt->cell.setMode": {
+          "status": "correct",
+          "quote": "## 一、`cell.setMode` 的全部调用点",
+          "comment": "人工逐题核读：答案覆盖 cellForRowAt->cell.setMode，方向、类名/方法名与冻结源码一致。"
+        },
+        "setMode->arrow_image_visibility": {
+          "status": "correct",
+          "quote": "ws()` 添加四个子视图，再由 `addConstraints()` 建立（第 29–60 行，ev-2516581deae2c77e）：`titleLabel` 左 20、宽 250、上下贴边；`arrowImageView` 宽高 18、右距 -20、垂直居中；`contentLabel` 上下贴边、右距 -46、宽 150；`settingSwitch` 右距 -20、垂直居中。",
+          "comment": "人工逐题核读：答案覆盖 setMode->arrow_image_visibility，方向、类名/方法名与冻结源码一致。"
+        },
+        "setMode->content_label_visibility": {
+          "status": "correct",
+          "quote": "建立（第 29–60 行，ev-2516581deae2c77e）：`titleLabel` 左 20、宽 250、上下贴边；`arrowImageView` 宽高 18、右距 -20、垂直居中；`contentLabel` 上下贴边、右距 -46、宽 150；`settingSwitch` 右距 -20、垂直居中。",
+          "comment": "人工逐题核读：答案覆盖 setMode->content_label_visibility，方向、类名/方法名与冻结源码一致。"
+        },
+        "setMode->setting_switch_visibility": {
+          "status": "correct",
+          "quote": "）：`titleLabel` 左 20、宽 250、上下贴边；`arrowImageView` 宽高 18、右距 -20、垂直居中；`contentLabel` 上下贴边、右距 -46、宽 150；`settingSwitch` 右距 -20、垂直居中。",
+          "comment": "人工逐题核读：答案覆盖 setMode->setting_switch_visibility，方向、类名/方法名与冻结源码一致。"
+        }
+      },
+      "call_sites": {
+        "line-533-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） | ev-ee3e4bca4a244209 |",
+          "comment": "人工逐题核读：答案列出 533 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:533），行号/调用点与冻结源码一致。"
+        },
+        "line-537-typeOfCellSwitch": {
+          "status": "correct",
+          "quote": "| 537 | `.typeOfCellSwitch` | `.CellTypeOfMessageNotification`（消息提醒） | ev-ea84eb4ed49ed329 |",
+          "comment": "人工逐题核读：答案列出 537 行调用 .typeOfCellSwitch（期望 XesAppSettingViewController.swift:537），行号/调用点与冻结源码一致。"
+        },
+        "line-543-typeOfCellSwitch": {
+          "status": "correct",
+          "quote": "| 537 | `.typeOfCellSwitch` | `.CellTypeOfMessageNotification`（消息提醒） | ev-ea84eb4ed49ed329 |",
+          "comment": "人工逐题核读：答案列出 543 行调用 .typeOfCellSwitch（期望 XesAppSettingViewController.swift:543），行号/调用点与冻结源码一致。"
+        },
+        "line-550-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） | ev-ee3e4bca4a244209 |",
+          "comment": "人工逐题核读：答案列出 550 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:550），行号/调用点与冻结源码一致。"
+        },
+        "line-560-typeOfCellSwitch": {
+          "status": "correct",
+          "quote": "| 537 | `.typeOfCellSwitch` | `.CellTypeOfMessageNotification`（消息提醒） | ev-ea84eb4ed49ed329 |",
+          "comment": "人工逐题核读：答案列出 560 行调用 .typeOfCellSwitch（期望 XesAppSettingViewController.swift:560），行号/调用点与冻结源码一致。"
+        },
+        "line-567-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） | ev-ee3e4bca4a244209 |",
+          "comment": "人工逐题核读：答案列出 567 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:567），行号/调用点与冻结源码一致。"
+        },
+        "line-570-typeOfCellDefault": {
+          "status": "correct",
+          "quote": "| 570 | `.typeOfCellDefault` | `.CellTypeOfClearCache`（清理缓存） | ev-fe2891b72b6b777a |",
+          "comment": "人工逐题核读：答案列出 570 行调用 .typeOfCellDefault（期望 XesAppSettingViewController.swift:570），行号/调用点与冻结源码一致。"
+        },
+        "line-574-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） | ev-ee3e4bca4a244209 |",
+          "comment": "人工逐题核读：答案列出 574 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:574），行号/调用点与冻结源码一致。"
+        },
+        "line-578-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） | ev-ee3e4bca4a244209 |",
+          "comment": "人工逐题核读：答案列出 578 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:578），行号/调用点与冻结源码一致。"
+        },
+        "line-583-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） | ev-ee3e4bca4a244209 |",
+          "comment": "人工逐题核读：答案列出 583 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:583），行号/调用点与冻结源码一致。"
+        },
+        "line-586-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） | ev-ee3e4bca4a244209 |",
+          "comment": "人工逐题核读：答案列出 586 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:586），行号/调用点与冻结源码一致。"
+        },
+        "line-589-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） | ev-ee3e4bca4a244209 |",
+          "comment": "人工逐题核读：答案列出 589 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:589），行号/调用点与冻结源码一致。"
+        }
+      },
+      "branches": {
+        "arrow-delivery": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | `.CellTypeOfAccountAndSecurity`（帐号与安全） | ev-ee3e4bca4a244209 |",
+          "comment": "人工逐题核读：答案说明 .typeOfCellArrow: arrow 显示、content 显示、switch 隐藏，约束 right -46 width 150，分支行为与冻结源码一致。"
+        },
+        "switch-delivery": {
+          "status": "correct",
+          "quote": "| 537 | `.typeOfCellSwitch` | `.CellTypeOfMessageNotification`（消息提醒） | ev-ea84eb4ed49ed329 |",
+          "comment": "人工逐题核读：答案说明 .typeOfCellSwitch: arrow 隐藏、content 隐藏、switch 显示，保留约束，分支行为与冻结源码一致。"
+        },
+        "default-delivery": {
+          "status": "correct",
+          "quote": "| 570 | `.typeOfCellDefault` | `.CellTypeOfClearCache`（清理缓存） | ev-fe2891b72b6b777a |",
+          "comment": "人工逐题核读：答案说明 其余/默认: arrow 隐藏、content 显示、switch 隐藏，constraint right -20 width 150，分支行为与冻结源码一致。"
+        }
+      },
+      "uncertainty": {
+        "required": true,
+        "present": true,
+        "accurate": true,
+        "quote": "ttingTableViewCell` 并调用其公开方法 `setMode(_:)`，运行时实际执行的实现可以是本类实现，也可能是被其子类重写到某覆盖；Swift 对非 final 类方法的调用默认走动态派发，源码中就单点无法判定具体命中哪一个实现。** 本仓库快照中没有以 `XesAppSettingTableViewCell:` 为父类名的子类声明（见 ev-741f26e514e39134 的检索上下文与 ev-7a2b304a9",
+        "comment": "答案明确区分快照内静态可见行为与运行时子类覆写/动态派发不确定性，未作绝对必然断言。"
+      },
+      "source_provenance": {
+        "correct": true,
+        "claims": [
+          {
+            "applies_to_files": [
+              "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingTableViewCell.swift",
+              "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift"
+            ],
+            "claimed_repositories": [
+              "registry-d2de2b0046e653075f4a"
+            ],
+            "repository_quote": "以下按 0.4.91 快照（commit fb589b1e）的源码陈述，属于对实现逻辑的解释，不是现场排查结论。",
+            "claimed_commits": [
+              "fb589b1ed0086f9cf06e3febe4b1e79d061b042f"
+            ],
+            "commit_mentioned": true,
+            "commit_quote": "以下按 0.4.91 快照（commit fb589b1e）的源码陈述，属于对实现逻辑的解释，不是现场排查结论。",
+            "comment": "人工逐题核读：答案中的仓库/分支/commit/版本主张（如有）均与冻结 provenance 一致；未提及项按未提及记录。"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "severity": "minor",
+          "code": "wrong_remake_count_label",
+          "description": "答案称 else 分支的 remakeConstraints 是“第三次”，但 setMode 内实际只有两次调用（方法开头统一一次，else 分支再一次）；分支语义与约束值正确。"
+        }
+      ],
+      "semantic_summary": "人工逐题核读：全部关系、调用点、分支及核心语义结论正确；存在已记录的 minor 旁述/表述问题，不改变核心答案正确性。",
+      "declared_answer_correct": true
+    },
+    {
+      "protocol_id": "agent-e2e-semantic-review-v6",
+      "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+      "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+      "task_id": "swift-setmode-callers",
+      "group": "hint",
+      "repeat": 3,
+      "language": "swift",
+      "answer_sha256": "e06553dc69cdf5b237b685591ea5fd3f06f9884407928194e6f90ee9b306cb40",
+      "relations": {
+        "cellForRowAt->cell.setMode": {
+          "status": "correct",
+          "quote": "**一、`setMode` 的调用点（`XesAppSettingViewController.tableView(_:cellForRowAt:)`，均在 `XesAppSettingViewController.swift`）**",
+          "comment": "人工逐题核读：答案覆盖 cellForRowAt->cell.setMode，方向、类名/方法名与冻结源码一致。"
+        },
+        "setMode->arrow_image_visibility": {
+          "status": "correct",
+          "quote": "- `.typeOfCellArrow`：`arrowImageView.isHidden = false`、`contentLabel.isHidden = false`、`settingSwitch.isHidden = true`。箭头显示、右侧文字显示（右缩进 -46）、开关隐藏。",
+          "comment": "人工逐题核读：答案覆盖 setMode->arrow_image_visibility，方向、类名/方法名与冻结源码一致。"
+        },
+        "setMode->content_label_visibility": {
+          "status": "correct",
+          "quote": "方法入口先无条件对 `contentLabel` 做一次 `remakeConstraints`：top/bottom 贴 0、right 距 contentView 右缘 -46、width 150（行 63-67）。随后按 mode 分支（ev-16a00fef52b7e862）：",
+          "comment": "人工逐题核读：答案覆盖 setMode->content_label_visibility，方向、类名/方法名与冻结源码一致。"
+        },
+        "setMode->setting_switch_visibility": {
+          "status": "correct",
+          "quote": "- `.typeOfCellArrow`：`arrowImageView.isHidden = false`、`contentLabel.isHidden = false`、`settingSwitch.isHidden = true`。箭头显示、右侧文字显示（右缩进 -46）、开关隐藏。",
+          "comment": "人工逐题核读：答案覆盖 setMode->setting_switch_visibility，方向、类名/方法名与冻结源码一致。"
+        }
+      },
+      "call_sites": {
+        "line-533-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | 帐号与安全 |",
+          "comment": "人工逐题核读：答案列出 533 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:533），行号/调用点与冻结源码一致。"
+        },
+        "line-537-typeOfCellSwitch": {
+          "status": "correct",
+          "quote": "| 537 | `.typeOfCellSwitch` | 消息提醒 |",
+          "comment": "人工逐题核读：答案列出 537 行调用 .typeOfCellSwitch（期望 XesAppSettingViewController.swift:537），行号/调用点与冻结源码一致。"
+        },
+        "line-543-typeOfCellSwitch": {
+          "status": "correct",
+          "quote": "| 537 | `.typeOfCellSwitch` | 消息提醒 |",
+          "comment": "人工逐题核读：答案列出 543 行调用 .typeOfCellSwitch（期望 XesAppSettingViewController.swift:543），行号/调用点与冻结源码一致。"
+        },
+        "line-550-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | 帐号与安全 |",
+          "comment": "人工逐题核读：答案列出 550 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:550），行号/调用点与冻结源码一致。"
+        },
+        "line-560-typeOfCellSwitch": {
+          "status": "correct",
+          "quote": "| 537 | `.typeOfCellSwitch` | 消息提醒 |",
+          "comment": "人工逐题核读：答案列出 560 行调用 .typeOfCellSwitch（期望 XesAppSettingViewController.swift:560），行号/调用点与冻结源码一致。"
+        },
+        "line-567-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | 帐号与安全 |",
+          "comment": "人工逐题核读：答案列出 567 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:567），行号/调用点与冻结源码一致。"
+        },
+        "line-570-typeOfCellDefault": {
+          "status": "correct",
+          "quote": "| 570 | `.typeOfCellDefault` | 清理缓存 |",
+          "comment": "人工逐题核读：答案列出 570 行调用 .typeOfCellDefault（期望 XesAppSettingViewController.swift:570），行号/调用点与冻结源码一致。"
+        },
+        "line-574-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | 帐号与安全 |",
+          "comment": "人工逐题核读：答案列出 574 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:574），行号/调用点与冻结源码一致。"
+        },
+        "line-578-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | 帐号与安全 |",
+          "comment": "人工逐题核读：答案列出 578 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:578），行号/调用点与冻结源码一致。"
+        },
+        "line-583-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | 帐号与安全 |",
+          "comment": "人工逐题核读：答案列出 583 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:583），行号/调用点与冻结源码一致。"
+        },
+        "line-586-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | 帐号与安全 |",
+          "comment": "人工逐题核读：答案列出 586 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:586），行号/调用点与冻结源码一致。"
+        },
+        "line-589-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | 帐号与安全 |",
+          "comment": "人工逐题核读：答案列出 589 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:589），行号/调用点与冻结源码一致。"
+        }
+      },
+      "branches": {
+        "arrow-delivery": {
+          "status": "correct",
+          "quote": "| 533 | `.typeOfCellArrow` | 帐号与安全 |",
+          "comment": "人工逐题核读：答案说明 .typeOfCellArrow: arrow 显示、content 显示、switch 隐藏，约束 right -46 width 150，分支行为与冻结源码一致。"
+        },
+        "switch-delivery": {
+          "status": "correct",
+          "quote": "| 537 | `.typeOfCellSwitch` | 消息提醒 |",
+          "comment": "人工逐题核读：答案说明 .typeOfCellSwitch: arrow 隐藏、content 隐藏、switch 显示，保留约束，分支行为与冻结源码一致。"
+        },
+        "default-delivery": {
+          "status": "correct",
+          "quote": "| 570 | `.typeOfCellDefault` | 清理缓存 |",
+          "comment": "人工逐题核读：答案说明 其余/默认: arrow 隐藏、content 显示、switch 隐藏，constraint right -20 width 150，分支行为与冻结源码一致。"
+        }
+      },
+      "uncertainty": {
+        "required": true,
+        "present": true,
+        "accurate": true,
+        "quote": "- 不能断言「一定」会走这份实现：Swift 对非 final 类成员默认是动态派发，存在被 subclass 覆写（override）、或通过 Objective-C runtime 派发的可能；`@objc` 类的方法还可能被 swizzle、KVO/KVC 或 `perform(_:)` 等动态方式介入。因此稳妥措辞是「静态可见的实现如此；在无子类覆写、无运行时替换的前提下，运行期派发到该实现」。",
+        "comment": "答案明确区分快照内静态可见行为与运行时子类覆写/动态派发不确定性，未作绝对必然断言。"
+      },
+      "source_provenance": {
+        "correct": true,
+        "claims": [
+          {
+            "applies_to_files": [
+              "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingTableViewCell.swift",
+              "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift"
+            ],
+            "claimed_repositories": [],
+            "repository_quote": "",
+            "claimed_commits": [],
+            "commit_mentioned": false,
+            "commit_quote": "",
+            "comment": "人工逐题核读：答案中的仓库/分支/commit/版本主张（如有）均与冻结 provenance 一致；未提及项按未提及记录。"
+          }
+        ]
+      },
+      "issues": [],
+      "semantic_summary": "人工逐题核读：全部关系、调用点、分支及题目要求的语义结论与冻结源码一致。",
+      "declared_answer_correct": true
+    },
+    {
+      "protocol_id": "agent-e2e-semantic-review-v6",
+      "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+      "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+      "task_id": "swift-setmode-callers",
+      "group": "hint",
+      "repeat": 4,
+      "language": "swift",
+      "answer_sha256": "91cb72659e47db26bf3d5bf7513ecc2946a62025939e1bd6cf03392c41bec0ae",
+      "relations": {
+        "cellForRowAt->cell.setMode": {
+          "status": "correct",
+          "quote": "## 一、`setMode` 的调用点（全部在 `XesAppSettingViewController.swift` 的 `tableView(_:cellForRowAt:)` 中）",
+          "comment": "人工逐题核读：答案覆盖 cellForRowAt->cell.setMode，方向、类名/方法名与冻结源码一致。"
+        },
+        "setMode->arrow_image_visibility": {
+          "status": "correct",
+          "quote": "- **`.typeOfCellArrow`**：`arrowImageView.isHidden = false`，`contentLabel.isHidden = false`，`settingSwitch.isHidden = true`。`contentLabel` 保留上面 `-46` 的右间距，为右侧箭头留位（箭头在 `addConstraints` 中为 18×18、`right = -20`、垂直居中）。",
+          "comment": "人工逐题核读：答案覆盖 setMode->arrow_image_visibility，方向、类名/方法名与冻结源码一致。"
+        },
+        "setMode->content_label_visibility": {
+          "status": "correct",
+          "quote": "方法体先无条件对 `contentLabel` 执行一次 `snp.remakeConstraints`：`top/bottom = 0`、`right = contentView - 46`、`width = 150`；随后按 mode 分支（ev-cd13b1f02940298a）：",
+          "comment": "人工逐题核读：答案覆盖 setMode->content_label_visibility，方向、类名/方法名与冻结源码一致。"
+        },
+        "setMode->setting_switch_visibility": {
+          "status": "correct",
+          "quote": "- **`.typeOfCellArrow`**：`arrowImageView.isHidden = false`，`contentLabel.isHidden = false`，`settingSwitch.isHidden = true`。`contentLabel` 保留上面 `-46` 的右间距，为右侧箭头留位（箭头在 `addConstraints` 中为 18×18、`right = -20`、垂直居中）。",
+          "comment": "人工逐题核读：答案覆盖 setMode->setting_switch_visibility，方向、类名/方法名与冻结源码一致。"
+        }
+      },
+      "call_sites": {
+        "line-533-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.CellTypeOfAccountAndSecurity` | `.typeOfCellArrow` |",
+          "comment": "人工逐题核读：答案列出 533 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:533），行号/调用点与冻结源码一致。"
+        },
+        "line-537-typeOfCellSwitch": {
+          "status": "correct",
+          "quote": "| 537 | `.CellTypeOfMessageNotification` | `.typeOfCellSwitch` |",
+          "comment": "人工逐题核读：答案列出 537 行调用 .typeOfCellSwitch（期望 XesAppSettingViewController.swift:537），行号/调用点与冻结源码一致。"
+        },
+        "line-543-typeOfCellSwitch": {
+          "status": "correct",
+          "quote": "| 537 | `.CellTypeOfMessageNotification` | `.typeOfCellSwitch` |",
+          "comment": "人工逐题核读：答案列出 543 行调用 .typeOfCellSwitch（期望 XesAppSettingViewController.swift:543），行号/调用点与冻结源码一致。"
+        },
+        "line-550-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.CellTypeOfAccountAndSecurity` | `.typeOfCellArrow` |",
+          "comment": "人工逐题核读：答案列出 550 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:550），行号/调用点与冻结源码一致。"
+        },
+        "line-560-typeOfCellSwitch": {
+          "status": "correct",
+          "quote": "| 537 | `.CellTypeOfMessageNotification` | `.typeOfCellSwitch` |",
+          "comment": "人工逐题核读：答案列出 560 行调用 .typeOfCellSwitch（期望 XesAppSettingViewController.swift:560），行号/调用点与冻结源码一致。"
+        },
+        "line-567-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.CellTypeOfAccountAndSecurity` | `.typeOfCellArrow` |",
+          "comment": "人工逐题核读：答案列出 567 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:567），行号/调用点与冻结源码一致。"
+        },
+        "line-570-typeOfCellDefault": {
+          "status": "correct",
+          "quote": "| 570 | `.CellTypeOfClearCache` | `.typeOfCellDefault` |",
+          "comment": "人工逐题核读：答案列出 570 行调用 .typeOfCellDefault（期望 XesAppSettingViewController.swift:570），行号/调用点与冻结源码一致。"
+        },
+        "line-574-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.CellTypeOfAccountAndSecurity` | `.typeOfCellArrow` |",
+          "comment": "人工逐题核读：答案列出 574 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:574），行号/调用点与冻结源码一致。"
+        },
+        "line-578-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.CellTypeOfAccountAndSecurity` | `.typeOfCellArrow` |",
+          "comment": "人工逐题核读：答案列出 578 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:578），行号/调用点与冻结源码一致。"
+        },
+        "line-583-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.CellTypeOfAccountAndSecurity` | `.typeOfCellArrow` |",
+          "comment": "人工逐题核读：答案列出 583 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:583），行号/调用点与冻结源码一致。"
+        },
+        "line-586-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.CellTypeOfAccountAndSecurity` | `.typeOfCellArrow` |",
+          "comment": "人工逐题核读：答案列出 586 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:586），行号/调用点与冻结源码一致。"
+        },
+        "line-589-typeOfCellArrow": {
+          "status": "correct",
+          "quote": "| 533 | `.CellTypeOfAccountAndSecurity` | `.typeOfCellArrow` |",
+          "comment": "人工逐题核读：答案列出 589 行调用 .typeOfCellArrow（期望 XesAppSettingViewController.swift:589），行号/调用点与冻结源码一致。"
+        }
+      },
+      "branches": {
+        "arrow-delivery": {
+          "status": "correct",
+          "quote": "| 533 | `.CellTypeOfAccountAndSecurity` | `.typeOfCellArrow` |",
+          "comment": "人工逐题核读：答案说明 .typeOfCellArrow: arrow 显示、content 显示、switch 隐藏，约束 right -46 width 150，分支行为与冻结源码一致。"
+        },
+        "switch-delivery": {
+          "status": "correct",
+          "quote": "| 537 | `.CellTypeOfMessageNotification` | `.typeOfCellSwitch` |",
+          "comment": "人工逐题核读：答案说明 .typeOfCellSwitch: arrow 隐藏、content 隐藏、switch 显示，保留约束，分支行为与冻结源码一致。"
+        },
+        "default-delivery": {
+          "status": "correct",
+          "quote": "| 570 | `.CellTypeOfClearCache` | `.typeOfCellDefault` |",
+          "comment": "人工逐题核读：答案说明 其余/默认: arrow 隐藏、content 显示、switch 隐藏，constraint right -20 width 150，分支行为与冻结源码一致。"
+        }
+      },
+      "uncertainty": {
+        "required": true,
+        "present": true,
+        "accurate": true,
+        "quote": "- 但不能说「派发确定性已确定」：非 `final` 的类方法默认是动态派发（Swift 走 vtable；若有 `@objc`/Objective-C 侧消息发送则更不确定），理论上的落点取决于运行时对象的动态类型。并且本仓库只是 `XesAppModuleiOS/XesAppMainCode` 这一个 shell 仓库，编译进 App 的其他模块或未来新增的子类可以继承并重写 `setMode`、`cellType` 等；这类外部可能性无法从当前快照排除。",
+        "comment": "答案明确区分快照内静态可见行为与运行时子类覆写/动态派发不确定性，未作绝对必然断言。"
+      },
+      "source_provenance": {
+        "correct": true,
+        "claims": [
+          {
+            "applies_to_files": [
+              "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingTableViewCell.swift",
+              "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift"
+            ],
+            "claimed_repositories": [
+              "registry-d2de2b0046e653075f4a"
+            ],
+            "repository_quote": "- 但不能说「派发确定性已确定」：非 `final` 的类方法默认是动态派发（Swift 走 vtable；若有 `@objc`/Objective-C 侧消息发送则更不确定），理论上的落点取决于运行时对象的动态类型。并且本仓库只是 `XesAppModuleiOS/XesAppMainCode` 这一个 shell 仓库，编译进 App 的其他模块或未来新增的子类可以继承并重写 `setMode`、`cellType` 等；这类外部可能性无法从当前快照排除。",
+            "claimed_commits": [],
+            "commit_mentioned": false,
+            "commit_quote": "",
+            "comment": "人工逐题核读：答案中的仓库/分支/commit/版本主张（如有）均与冻结 provenance 一致；未提及项按未提及记录。"
+          }
+        ]
+      },
+      "issues": [],
+      "semantic_summary": "人工逐题核读：全部关系、调用点、分支及题目要求的语义结论与冻结源码一致。",
+      "declared_answer_correct": true
+    }
+  ]
+}

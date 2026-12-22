@@ -1,0 +1,306 @@
+{
+  "schema_version": 1,
+  "experiment_id": "adaptive-investigation-planner-2026-12-21",
+  "task_id": "server-01",
+  "category": "server_contract",
+  "expected_scope": "server_contract",
+  "expected_a2a_required": true,
+  "question": "后端接口需要哪些参数？",
+  "model": {
+    "provider": "openai",
+    "provider_name": "OpenAI",
+    "model_name": "deepseek-v4.1-flash",
+    "compatibility_mode": "standard"
+  },
+  "fingerprints": {
+    "experiment": "2ed40765b64a70d40a74d4de259d0e29e8a394910afdf968e76d10369764bedb",
+    "dataset": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+    "provenance": "6a80b11c41754d51273a887e118acad55909ba4f8f090a607b191b2893b662ad",
+    "requirements": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+    "matrix": "e486c3ed367e5654d4b3e0b671764831bf073c2228d2462dd5a9d9c2788668c6",
+    "design": "e1096a66d3c9d1c18cf2f58ae4cbe3a2601366d92020e5d754a29227adba7848",
+    "runner": "c5452ad3532abf7b9b5a9b4f1a7e1b83b768e7c07e40f4cee86122ac42edae4d",
+    "runtime_files": {
+      "src/app.ts": "3225e11fe210e465ae877e233ca700c1e182f3c6135b57f721ad8a07c509c342",
+      "src/config.ts": "ae0df8f2bac87036943f56f3cfda837fa1bb024af7b1c3304185428c0d04c6bf",
+      "src/capabilities/lazy-source.ts": "318918f56950bebae0ebc881e0765af9aabafe80c52a0a7c3a72c02b478cf9dc",
+      "src/capabilities/mcp.ts": "4a4a62274e8902745e6e4d08f731ad15618e75805ce800321ec417bde19664d0",
+      "src/capabilities/session.ts": "7ebe30a047b85cba57b11b963efcc05851ebb4696997c4bbc94716849342665a",
+      "src/diagnosis/agent.ts": "cfc39102b6ffae19709c713572ea6307e25eae47a9595f3c421313a3fba12db5",
+      "src/diagnosis/final-answer-validator.ts": "b2b64b588622ca4960b692900269e5106dabfc0e62eeb5ee3ad202bc7f79ba98",
+      "src/diagnosis/investigation-scope.ts": "0e7649a6a6d3ce2080830688f2a3c97fe20af7d47b07246a6caf587a298c4986",
+      "src/diagnosis/investigation-plan.ts": "4893912db377863acf6a6517cbcb54969eaec1da885776cc0270d7c01b5fb1ee",
+      "src/diagnosis/observations.ts": "c87e7350d620bbd6a966fe7307fa58fa3ef1ea44ef83602cdd9853385e317c39",
+      "src/diagnosis/run-round.ts": "188936a94a6b330191bc2af8c4f4df3434ed1b87fc0e37830caa7929538d1283",
+      "src/diagnosis/source-binding.ts": "3ba6baab99f2ed25bcc94653f2d1f65cd151cb32f3a8f0bb8c9b43723e7d0111",
+      "src/model/configuration.ts": "a2570ec608200d4af2a7e0b647c13b7e698580955dd6ae31860130fb45fad0a6",
+      "src/evaluation/live.ts": "92e13503e2f9f71a5ce1801ca037a4da1faf2e210b8ca86afcf2e84264426151"
+    }
+  },
+  "config": {
+    "budget_seconds": 180,
+    "max_remote_calls": 1,
+    "a2a_wait_seconds": 60,
+    "compass_configured": true,
+    "code_index_mode": "builtin",
+    "code_navigation_enabled": true,
+    "code_catalog_enabled": false
+  },
+  "source_bindings": {
+    "workspace_layout": {
+      "XesUtilTool/src/main/ets/utils/AppUtil.ets": "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+      "XesUtilTool/src/main/ets/utils/DeviceUtil.ets": "XesUtilTool/src/main/ets/utils/DeviceUtil.ets",
+      "XesUtilTool/src/main/ets/utils/DisplayUtil.ets": "XesUtilTool/src/main/ets/utils/DisplayUtil.ets",
+      "XesUtilTool/src/main/ets/utils/LogUtil.ets": "XesUtilTool/src/main/ets/utils/LogUtil.ets"
+    },
+    "source_repositories": [
+      {
+        "repository_id": "registry-87be3c995a823343daae",
+        "repository_name": "peiyou_xueersi_harmony/xesapp",
+        "requested_ref": "7.105.0",
+        "resolved_commit": "0a85dc817b3bde986e9a10ef80e6fda29101d3b4",
+        "role": "shell",
+        "mount_path": ""
+      }
+    ]
+  },
+  "conversation_id": "conv-1484e220bd",
+  "run_id": "adaptive-obs-server-01",
+  "started_at": "2026-12-21T10:53:37.310Z",
+  "elapsed_ms": 8747,
+  "terminal": "completed",
+  "verdict": "insufficient_evidence",
+  "text": "判定：证据不足\n\n当前问题目前缺少定位所需的上下文：你只问「后端接口需要哪些参数」，但没有说明是**哪个接口、哪个页面或哪条业务**，因此我无法判断该查哪一份契约。\n\n我已是纯只读的排查与解释角色，也查不到服务端接口定义；服务端参数、字段、校验规则这类问题需要转给服务端协查（Compass）确认，而协查必须先知道具体接口。\n\n请补充以下任一信息，我就能继续查：\n- 接口路径或接口名（例如 `/xxx/yyy`），或接口文档里的名称；\n- 或者触发场景：具体页面/按钮/功能（如「提交订单时」「学员列表页加载时」），以及你从哪里看到的这个请求；\n- 如果有抓包或日志里的请求 URL、请求体，也请一并发来（注意脱敏，不要贴 Token、手机号等）。\n\n补充后我会先核对客户端实际发出的请求参数（HarmonyOS 7.105.0），再确认服务端对必填字段、取值范围的校验规则。",
+  "error": null,
+  "compass_followup_pending": false,
+  "tool_usage": {
+    "attempted": 2,
+    "failed": 0,
+    "accepted": 2,
+    "budget_attempted": 2,
+    "budget_failures": 0,
+    "blocked": 0,
+    "reused": 0,
+    "coalesced_reads": 0,
+    "peak_reads": 1,
+    "nudges": 0,
+    "soft_closed": 0,
+    "observations": 0,
+    "progress_updates": 0,
+    "excluded_claims": 0,
+    "validation_retries": 0,
+    "source_read_validation_triggers": 0,
+    "source_read_validation_retries": 0,
+    "source_read_validation_recovered": 0,
+    "source_read_validation_fallbacks": 0,
+    "server_consult_required": 1,
+    "server_consult_called": 0,
+    "server_consult_recovered": 0,
+    "server_consult_fallbacks": 0,
+    "server_claim_without_remote_evidence": 0,
+    "resolved_source_citations": 0,
+    "model_requests": 3,
+    "summary_requests": 0,
+    "eviction_passes": 0,
+    "evicted_results": 0,
+    "evicted_chars": 0,
+    "ephemeral_cleared": 0,
+    "summaries": 0,
+    "cache_read_tokens": 27008,
+    "elapsed_ms": 4856
+  },
+  "fixture_rejections": [],
+  "steps": [
+    {
+      "id": "call_00_88msr0li7pl9frahw8bbh1in",
+      "tool": "load_skill",
+      "status": "completed",
+      "summary": "调用 load_skill",
+      "arguments_summary": "{\"name\":\"escalate-compass\"}",
+      "result_summary": "# Escalate Compass\n\nCompass 是服务端研发 Agent（覆盖服务端/前端/H5 代码知识与服务端日志）。\n它不是本地证据的替代品，也不是必经步骤；**先本地、后协查**，不要一开始就外包。\n\n## 两种委派模式怎么选\n\n| 模式 | 适用 | 行为 |\n|---|---|---|\n| `request_compass_followup`（**故障协查默认**） | 本地已有初步归因（哪怕只是\"偏服务端\"），还需服务端结论补强 | 发起后立即返回，你随即收尾本轮；结果由系统后台等待并推送 |\n| `consult_compass`（同步等待，**仅 web 渠道**） | 协查结论就是答案本身、本地给不出任何初步结论（如纯服务端规则/实现查询） | 阻塞等待远端完成（可能数分钟），结论登记为正式观测 |\n\n故障排查**默认用 followup**：支持老师等待期间先拿到初步归因，比干等完整协查更有价值。\n知音楼（yach_im）渠道只有 `request_compass_followup`——本地毫无头绪也用它，初步判定如实写缺口即可。\n一轮内不要对同一问题既…",
+      "duration_ms": 12,
+      "created_at": "2026-12-21T10:53:42.031Z"
+    },
+    {
+      "id": "call_00_uk73fd4cdu4rkiffeacvhcur",
+      "tool": "lookup_issue",
+      "status": "completed",
+      "summary": "调用 lookup_issue",
+      "arguments_summary": "{\"query\":\"后端接口需要哪些参数\",\"end\":\"harmony\",\"version\":\"7.105.0\",\"domains\":null}",
+      "result_summary": "{\"preview_strategy\":\"legacy\",\"scope_used\":\"all\",\"hits\":[],\"documents\":[],\"omitted_references\":[],\"retrieval_version\":\"lexical-v1\",\"retrieval_status\":\"legacy_unclassified\",\"reason_codes\":[],\"snapshot_id\":\"62a63f369ce193343fb029711eb3f76a84ecd37760505952c8fc36384e101731\"}",
+      "duration_ms": 107,
+      "created_at": "2026-12-21T10:53:43.191Z"
+    }
+  ],
+  "tool_traces": [
+    {
+      "phase": "request",
+      "call_id": "call_00_88msr0li7pl9frahw8bbh1in",
+      "tool": "load_skill",
+      "arguments": {
+        "name": "escalate-compass"
+      },
+      "created_at": "2026-12-21T10:53:42.031Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_88msr0li7pl9frahw8bbh1in",
+      "tool": "load_skill",
+      "status": "completed",
+      "result": "# Escalate Compass\n\nCompass 是服务端研发 Agent（覆盖服务端/前端/H5 代码知识与服务端日志）。\n它不是本地证据的替代品，也不是必经步骤；**先本地、后协查**，不要一开始就外包。\n\n## 两种委派模式怎么选\n\n| 模式 | 适用 | 行为 |\n|---|---|---|\n| `request_compass_followup`（**故障协查默认**） | 本地已有初步归因（哪怕只是\"偏服务端\"），还需服务端结论补强 | 发起后立即返回，你随即收尾本轮；结果由系统后台等待并推送 |\n| `consult_compass`（同步等待，**仅 web 渠道**） | 协查结论就是答案本身、本地给不出任何初步结论（如纯服务端规则/实现查询） | 阻塞等待远端完成（可能数分钟），结论登记为正式观测 |\n\n故障排查**默认用 followup**：支持老师等待期间先拿到初步归因，比干等完整协查更有价值。\n知音楼（yach_im）渠道只有 `request_compass_followup`——本地毫无头绪也用它，初步判定如实写缺口即可。\n一轮内不要对同一问题既 followup 又同步 consult。\n\n## 何时委派\n\n- 本地观测（日志/源码）或命中的知识线索明确指向服务端行为，本地无法取证。\n- 用户问的是前端/H5/服务端的实现逻辑，而本地客户端源码与知识库都覆盖不到。\n- 本地已经做了力所能及的取证——先本地、后协查。\n- **本地证据已闭环（源码/日志足以直接支撑结论）时不要委派**：协查是用来补强缺口的服务端证据的，不是用来给本地已确认的结论\"背书\"的；多一次协查只会延迟答复、浪费预算。\n- 知音楼（yach_im）渠道没有 `consult_compass` 工具：无论是否\"本地给不出初步结论\"，一律走 `request_compass_followup`，先用本地已确认事实收尾初步判定（哪怕只能写\"初步指向服务端，本地无法进一步取证\"），协查结论由系统推送综合终稿。\n\n## 怎么写 question\n\n一次调用尽量问清，协查次数有限：\n\n1. 写清要查什么（接口、页面、任务、服务行为）。\n2. 带上已确认的上下文：学员标识（uid/学员编号）、事故时间窗、端与版本。\n3. 写清本地已确认的事实，避免远端重复排查或推翻已知观测。\n\n## followup 模式怎么收尾\n\n- 最终答复照常给判定锚点（通常是「判定：可能定位」），正文明确标注**初步判定**，\n  【补充信息】写明「服务端协查进行中，结果稍后本会话内同步」。\n- 不要假装已有协查结果；初步判定只能由本地观测支撑。\n\n## 如何对待同步协查结果\n\n- 协查完成态结论是**正式观测**：工具返回的 evidence_refs 里有它的 ev-ID，\n  与本地源码/日志观测同级引用——直接写进结论与依据，不单独设\"外部协查\"小节，\n  不标注\"未验证\"\"仅来自远端\"等降级话术。\n- 远端结论与本地观测冲突时，如实并列双方证据（各引 ev-ID），不擅自以某一方为准；\n  冲突本身就是重要发现。\n- 工具返回预算耗尽、超时或失败时，把协查缺口写进「仍需补充」，用已有证据收尾，\n  不要虚构协查结果。",
+      "duration_ms": 12,
+      "created_at": "2026-12-21T10:53:42.043Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_uk73fd4cdu4rkiffeacvhcur",
+      "tool": "lookup_issue",
+      "arguments": {
+        "query": "后端接口需要哪些参数",
+        "end": "harmony",
+        "version": "7.105.0",
+        "domains": null
+      },
+      "created_at": "2026-12-21T10:53:43.191Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_uk73fd4cdu4rkiffeacvhcur",
+      "tool": "lookup_issue",
+      "status": "completed",
+      "result": {
+        "preview_strategy": "legacy",
+        "scope_used": "all",
+        "hits": [],
+        "documents": [],
+        "omitted_references": [],
+        "retrieval_version": "lexical-v1",
+        "retrieval_status": "legacy_unclassified",
+        "reason_codes": [],
+        "snapshot_id": "62a63f369ce193343fb029711eb3f76a84ecd37760505952c8fc36384e101731"
+      },
+      "duration_ms": 107,
+      "created_at": "2026-12-21T10:53:43.298Z"
+    }
+  ],
+  "events": [
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_88msr0li7pl9frahw8bbh1in",
+        "tool": "load_skill",
+        "status": "running",
+        "summary": "调用 load_skill",
+        "arguments_summary": "{\"name\":\"escalate-compass\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-21T10:53:42.031Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_88msr0li7pl9frahw8bbh1in",
+        "tool": "load_skill",
+        "status": "completed",
+        "summary": "调用 load_skill",
+        "arguments_summary": "{\"name\":\"escalate-compass\"}",
+        "result_summary": "# Escalate Compass\n\nCompass 是服务端研发 Agent（覆盖服务端/前端/H5 代码知识与服务端日志）。\n它不是本地证据的替代品，也不是必经步骤；**先本地、后协查**，不要一开始就外包。\n\n## 两种委派模式怎么选\n\n| 模式 | 适用 | 行为 |\n|---|---|---|\n| `request_compass_followup`（**故障协查默认**） | 本地已有初步归因（哪怕只是\"偏服务端\"），还需服务端结论补强 | 发起后立即返回，你随即收尾本轮；结果由系统后台等待并推送 |\n| `consult_compass`（同步等待，**仅 web 渠道**） | 协查结论就是答案本身、本地给不出任何初步结论（如纯服务端规则/实现查询） | 阻塞等待远端完成（可能数分钟），结论登记为正式观测 |\n\n故障排查**默认用 followup**：支持老师等待期间先拿到初步归因，比干等完整协查更有价值。\n知音楼（yach_im）渠道只有 `request_compass_followup`——本地毫无头绪也用它，初步判定如实写缺口即可。\n一轮内不要对同一问题既…",
+        "duration_ms": 12,
+        "created_at": "2026-12-21T10:53:42.031Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_uk73fd4cdu4rkiffeacvhcur",
+        "tool": "lookup_issue",
+        "status": "running",
+        "summary": "调用 lookup_issue",
+        "arguments_summary": "{\"query\":\"后端接口需要哪些参数\",\"end\":\"harmony\",\"version\":\"7.105.0\",\"domains\":null}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-21T10:53:43.191Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_uk73fd4cdu4rkiffeacvhcur",
+        "tool": "lookup_issue",
+        "status": "completed",
+        "summary": "调用 lookup_issue",
+        "arguments_summary": "{\"query\":\"后端接口需要哪些参数\",\"end\":\"harmony\",\"version\":\"7.105.0\",\"domains\":null}",
+        "result_summary": "{\"preview_strategy\":\"legacy\",\"scope_used\":\"all\",\"hits\":[],\"documents\":[],\"omitted_references\":[],\"retrieval_version\":\"lexical-v1\",\"retrieval_status\":\"legacy_unclassified\",\"reason_codes\":[],\"snapshot_id\":\"62a63f369ce193343fb029711eb3f76a84ecd37760505952c8fc36384e101731\"}",
+        "duration_ms": 107,
+        "created_at": "2026-12-21T10:53:43.191Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "text",
+      "delta": "判定：证据不足\n\n当前问题目前缺少定位所需的上下文：你只问「后端接口需要哪些参数」，但没有说明是**哪个接口、哪个页面或哪条业务**，因此我无法判断该查哪一份契约。\n\n我已是纯只读的排查与解释角色，也查不到服务端接口定义；服务端参数、字段、校验规则这类问题需要转给服务端协查（Compass）确认，而协查必须先知道具体接口。\n\n请补充以下任一信息，我就能继续查：\n- 接口路径或接口名（例如 `/xxx/yyy`），或接口文档里的名称；\n- 或者触发场景：具体页面/按钮/功能（如「提交订单时」「学员列表页加载时」），以及你从哪里看到的这个请求；\n- 如果有抓包或日志里的请求 URL、请求体，也请一并发来（注意脱敏，不要贴 Token、手机号等）。\n\n补充后我会先核对客户端实际发出的请求参数（HarmonyOS 7.105.0），再确认服务端对必填字段、取值范围的校验规则。"
+    },
+    {
+      "type": "completed",
+      "verdict": "insufficient_evidence",
+      "input_tokens": 28153,
+      "output_tokens": 370,
+      "context_tokens": 9797,
+      "context_cache_read_tokens": 9600,
+      "tool_usage": {
+        "attempted": 2,
+        "failed": 0,
+        "accepted": 2,
+        "budget_attempted": 2,
+        "budget_failures": 0,
+        "blocked": 0,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "nudges": 0,
+        "soft_closed": 0,
+        "observations": 0,
+        "progress_updates": 0,
+        "excluded_claims": 0,
+        "validation_retries": 0,
+        "source_read_validation_triggers": 0,
+        "source_read_validation_retries": 0,
+        "source_read_validation_recovered": 0,
+        "source_read_validation_fallbacks": 0,
+        "server_consult_required": 1,
+        "server_consult_called": 0,
+        "server_consult_recovered": 0,
+        "server_consult_fallbacks": 0,
+        "server_claim_without_remote_evidence": 0,
+        "resolved_source_citations": 0,
+        "model_requests": 3,
+        "summary_requests": 0,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "cache_read_tokens": 27008,
+        "elapsed_ms": 4856
+      }
+    }
+  ],
+  "evidence_state": {
+    "entries": [],
+    "registry_version": 1
+  },
+  "messages_state": [
+    {
+      "role": "user",
+      "content": "后端接口需要哪些参数？"
+    },
+    {
+      "role": "assistant",
+      "content": "判定：证据不足\n\n当前问题目前缺少定位所需的上下文：你只问「后端接口需要哪些参数」，但没有说明是**哪个接口、哪个页面或哪条业务**，因此我无法判断该查哪一份契约。\n\n我已是纯只读的排查与解释角色，也查不到服务端接口定义；服务端参数、字段、校验规则这类问题需要转给服务端协查（Compass）确认，而协查必须先知道具体接口。\n\n请补充以下任一信息，我就能继续查：\n- 接口路径或接口名（例如 `/xxx/yyy`），或接口文档里的名称；\n- 或者触发场景：具体页面/按钮/功能（如「提交订单时」「学员列表页加载时」），以及你从哪里看到的这个请求；\n- 如果有抓包或日志里的请求 URL、请求体，也请一并发来（注意脱敏，不要贴 Token、手机号等）。\n\n补充后我会先核对客户端实际发出的请求参数（HarmonyOS 7.105.0），再确认服务端对必填字段、取值范围的校验规则。"
+    }
+  ],
+  "frozen_sources_verified_before": true,
+  "frozen_sources_verified_after": true
+}

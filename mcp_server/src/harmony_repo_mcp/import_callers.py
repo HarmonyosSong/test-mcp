@@ -1620,7 +1620,7 @@ def snapshot_parser(contents: dict[str, bytes], *, recover_styles: bool = False)
                 else java_parser
                 if file.endswith(".java")
                 else objc_parser
-                if file.endswith((".m", ".mm"))
+                if file.endswith((".m", ".mm", ".h"))
                 else swift_parser
                 if file.endswith(".swift")
                 else parser

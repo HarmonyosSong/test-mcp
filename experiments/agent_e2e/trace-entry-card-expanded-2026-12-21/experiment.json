@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "experiment_id": "trace-entry-card-expanded-2026-12-21",
+  "frozen_at": "2026-12-21",
+  "purpose": "在固定三道调用链题上以每题每臂 10 次独立会话扩展验证题面可选入口卡片对 trace_code_path 自然调用率的影响；不强制调用，不改工具说明/源码/模型/预算/AST 后端。",
+  "classification": "fixed-version repeated exploratory paired experiment; not independent holdout",
+  "design_basis": "experiments/agent_e2e/trace-entry-card-2026-12-21 (audited)",
+  "tasks": [
+    {
+      "task_id": "arkts-portrait-chain",
+      "language": "arkts",
+      "group": "arkts",
+      "dimension": "cross_file_two_hop",
+      "prompt": "请基于当前仓库快照回答：AppUtil.isPortrait() 如何判断设备是否竖屏？请沿着它调用的方法继续追踪到下一跳，说明中间经过的类与方法，以及最终读取了哪个系统对象或 API 的哪个字段；同时对比 AppUtil.isLandscape() 的判断值。"
+    },
+    {
+      "task_id": "java-localcache-write",
+      "language": "java",
+      "group": "java",
+      "dimension": "cross_file_two_hop",
+      "prompt": "请阅读当前仓库快照：LocalCache.put 在 ACCOUNT_MANAGER_STATUS 分支中如何合并旧缓存、序列化并持久化？请追踪它跨文件调用到的类和具体方法，并说明最终持久化文件路径如何构成。"
+    },
+    {
+      "task_id": "swift-setmode-callers",
+      "language": "swift",
+      "group": "swift",
+      "dimension": "callers_and_dispatch_ambiguity",
+      "prompt": "请阅读当前仓库快照：XesAppSettingViewController 通过 cell.setMode 配置列表单元格。请列出所有 setMode 调用所在行及传入的 mode，并说明 setMode 对不同 mode 如何控制 arrowImageView、contentLabel、settingSwitch 的显隐和约束。另请说明：仅凭源码，这个非 final 类的方法调用应如何表述其派发确定性？"
+    }
+  ],
+  "arms": {
+    "control": {
+      "label": "原始题面，无入口卡片",
+      "entry_card": null
+    },
+    "hint": {
+      "label": "原题面前加入已审核的可选调用链工具入口卡片",
+      "entry_card": "【可选调用链工具卡片】\n如果问题需要追踪“谁调用了某个函数/方法”或“某个方法调用了谁”、跨文件调用链或多跳调用关系，可以考虑使用 trace_code_path。用法：先通过 search_code_symbols/get_code_outline 取得目标符号的精确 qn，再调用 trace_code_path(function_name=<qn>, direction=\"inbound\" 查调用者 或 \"outbound\" 查被调用者, depth=1 表示直接关系、depth=2 表示下一跳)。这是可选导航工具，不是必须步骤；无论是否调用，调用点与声明都必须用 read_project_file 回读源码并在回答中引用实际读取页。",
+      "entry_card_sha256": "a98f07377b7d89560ac1875ad89ded8b1ebff8ac186fbb3006b540404ab41f5a"
+    }
+  },
+  "repeats": 10,
+  "runs_per_task_per_arm": 10,
+  "total_runs": 60,
+  "run_order": [
+    {
+      "repeat": 1,
+      "order": [
+        "control",
+        "hint"
+      ]
+    },
+    {
+      "repeat": 2,
+      "order": [
+        "hint",
+        "control"
+      ]
+    },
+    {
+      "repeat": 3,
+      "order": [
+        "control",
+        "hint"
+      ]
+    },
+    {
+      "repeat": 4,
+      "order": [
+        "hint",
+        "control"
+      ]
+    },
+    {
+      "repeat": 5,
+      "order": [
+        "control",
+        "hint"
+      ]
+    },
+    {
+      "repeat": 6,
+      "order": [
+        "hint",
+        "control"
+      ]
+    },
+    {
+      "repeat": 7,
+      "order": [
+        "control",
+        "hint"
+      ]
+    },
+    {
+      "repeat": 8,
+      "order": [
+        "hint",
+        "control"
+      ]
+    },
+    {
+      "repeat": 9,
+      "order": [
+        "control",
+        "hint"
+      ]
+    },
+    {
+      "repeat": 10,
+      "order": [
+        "hint",
+        "control"
+      ]
+    }
+  ],
+  "budget_seconds": 180,
+  "max_remote_calls": 0,
+  "model_expected": {
+    "provider": "openai",
+    "model_name": "deepseek-v4.1-flash"
+  },
+  "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+  "provenance_sha256": "6a80b11c41754d51273a887e118acad55909ba4f8f090a607b191b2893b662ad",
+  "requirements_sha256": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+  "scoring_protocol": "agent-e2e-scoring-v6",
+  "scoring_protocol_file": "SCORING-PROTOCOL.md",
+  "scoring_protocol_sha256": "a22c3f0a9a49e9ebd31c9a4556f4a0e1d77f6ffc61311c923eafc83fd3803551",
+  "feasibility_estimate": {
+    "based_on": "trace-entry-card-2026-12-21 audited 24-run actuals",
+    "prior_total_elapsed_ms": 413475,
+    "prior_billing_tokens": 1636534,
+    "estimated_total_elapsed_minutes": 17.2,
+    "estimated_billing_tokens": 4091335,
+    "note": "按前次 24 次实际均值线性估算 60 次顺序运行；若运行限制导致无法完成，按冻结口径先交规格与预估并缩减重复数。"
+  }
+}

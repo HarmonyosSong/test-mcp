@@ -38,9 +38,10 @@ from .import_callers import (
     snapshot_parser,
     static_method_callers,
 )
-from .java_index import java_calls, java_definitions
+from .java_index import java_definitions, java_project_calls
 from .package_routes import PackageRoutes
 from .receiver_callers import receiver_callers, receiver_edges
+from .swift_index import swift_members, swift_project_calls
 
 COLS = ["name", "label", "lines", "qn"]
 BUILTIN_EXTENSIONS = EXTENSIONS + (".kt", ".kts", ".swift", ".java", ".m", ".mm")
@@ -182,43 +183,23 @@ def _swift_owner(statement: Node) -> str:
     return ""
 
 
+def _swift_symbol(symbol: dict) -> Symbol:
+    return Symbol(
+        symbol["path"],
+        symbol["name"],
+        symbol["owner"],
+        symbol["start"],
+        symbol["end"],
+        symbol["qn"],
+        False,
+        symbol["static"],
+    )
+
+
 def _swift_members(root: Node, path: str, project: str):
-    """Yield raw declarations so overloads remain visible across extension blocks."""
-    module = hashlib.sha256(path.encode()).hexdigest()[:32]
-    for statement in root.named_children:
-        if statement.type == "function_declaration":
-            owner, nodes = "", [statement]
-        else:
-            owner = _swift_owner(statement)
-            body = statement.child_by_field_name("body")
-            if not owner or not body:
-                continue
-            nodes = body.named_children
-        for node in nodes:
-            if node.type != "function_declaration":
-                continue
-            name_node = node.child_by_field_name("name")
-            if not name_node:
-                continue
-            name = name_node.text.decode()
-            qn = ".".join(filter(None, [project, module, owner, name]))
-            yield (
-                Symbol(
-                    path,
-                    name,
-                    owner,
-                    node.start_point.row + 1,
-                    node.end_point.row + 1,
-                    qn,
-                    False,
-                    any(n.type == "class" for n in node.children)
-                    or any(
-                        n.type == "modifiers" and re.search(rb"\b(?:static|class)\b", n.text)
-                        for n in node.named_children
-                    ),
-                ),
-                node,
-            )
+    """适配 swift_index 的定义字典，保持既有 Symbol/outline 约定。"""
+    for symbol, node in swift_members(root, path, project):
+        yield _swift_symbol(symbol), node
 
 
 def _swift_definitions(root: Node, path: str, project: str):
@@ -256,114 +237,21 @@ def _swift_local_nested_target(name: Node, root: Node) -> bool:
     return True
 
 
-def _swift_calls(contents, parse, project, target: Symbol):
-    """Build both directions from one bounded set of same-owner declarations."""
-    if not target.owner:
-        return []
-    owner = target.owner.encode()
-    concrete = []
-    declarations = {}
-    properties = set()
-    for path, source in contents.items():
-        if not path.endswith(".swift") or owner not in source:
-            continue
-        # References to the type cannot declare members. Only spend the shared
-        # parse budget on files that could contain a type or extension.
-        if path != target.path and not re.search(
-            rb"\b(?:class|struct|enum|actor|extension|protocol)\b",
-            source,
-        ):
-            continue
-        root = parse(path)
-        if root is None:
-            return []
-        relevant = False
-        for statement in root.named_children:
-            if statement.type not in _SWIFT_TYPES and statement.type != "protocol_declaration":
-                continue
-            name = statement.child_by_field_name("name")
-            if not name:
-                continue
-            if _swift_owner(statement) != target.owner:
-                # A constrained or qualified extension can supply an overload.
-                # A locally declared Other.Screen is distinct from root Screen.
-                # Unknown qualifiers may be module names, so stay conservative.
-                if any(
-                    n.type == "type_identifier" and n.text == owner for n in _nodes(name)
-                ) and not _swift_local_nested_target(name, root):
-                    return []
-                continue
-            relevant = True
-            if name.type == "type_identifier":
-                concrete.append((path, statement))
-            body = statement.child_by_field_name("body")
-            if body:
-                for node in body.named_children:
-                    if node.type == "property_declaration":
-                        properties.update(
-                            n.text.decode() for n in node.children_by_field_name("name")
-                        )
-        if not relevant:
-            continue
-        if any(node.type == "directive" for node in _nodes(root)):
-            return []
-        for symbol, node in _swift_members(root, path, project):
-            if symbol.owner == target.owner:
-                declarations.setdefault(symbol.name, []).append((symbol, node))
-    if len(concrete) != 1:
-        return []
-    owner_path, owner_node = concrete[0]
-    unique = {
-        name: members[0]
-        for name, members in declarations.items()
-        if len(members) == 1 and name not in properties
-    }
-    edges = []
-    for caller, method in unique.values():
-        for call in _nodes(method):
-            if call.type != "call_expression" or not call.named_children:
-                continue
-            callee = call.named_children[0]
-            if callee.type != "navigation_expression":
-                continue
-            receiver = callee.child_by_field_name("target")
-            suffix = callee.child_by_field_name("suffix")
-            member = suffix.child_by_field_name("suffix") if suffix else None
-            if not receiver or receiver.type != "self_expression" or not member:
-                continue
-            # Explicit self in a closure belongs to the enclosing method. A
-            # local function or nested type introduces its own scope.
-            scope = call.parent
-            while scope and scope.type != "function_declaration" and scope.type not in _SWIFT_TYPES:
-                scope = scope.parent
-            if scope != method:
-                continue
-            candidate = unique.get(member.text.decode())
-            if not candidate:
-                continue
-            dest, node = candidate
-            if caller == dest or caller.static != dest.static:
-                continue
-            if caller.path != dest.path and (
-                _swift_file_private(node)
-                or _swift_file_private(node.parent.parent)
-                or _swift_file_private(owner_node)
-            ):
-                continue
-            if _swift_file_private(owner_node) and caller.path != owner_path:
-                continue
-            edges.append(
-                (
-                    caller,
-                    dest,
-                    call.start_point.row + 1,
-                    {
-                        "binding": "swift_self_candidate",
-                        "call_byte_column": call.start_point.column + 1,
-                    },
-                )
-            )
-    return edges
+def _swift_calls(contents, parse, project, target: Symbol, direction: str, depth: int):
+    """适配项目级 Swift 边与未解析诊断，复用现有图遍历。"""
+    raw_edges, _definitions, unresolved = swift_project_calls(
+        contents, parse, project, target, direction, depth
+    )
+    edges = [
+        (
+            _swift_symbol(caller),
+            _swift_symbol(callee),
+            line,
+            details,
+        )
+        for caller, callee, line, details in raw_edges
+    ]
+    return edges, unresolved
 
 
 def _objc_definitions(root: Node, path: str, project: str):
@@ -417,44 +305,50 @@ def _objc_definitions(root: Node, path: str, project: str):
     return [(symbol, node) for symbol, node in found if counts[symbol.qn] == 1]
 
 
+def _java_symbol(symbol, node):
+    return Symbol(
+        **symbol,
+        component=False,
+        static=bool(
+            next(
+                (
+                    child
+                    for child in node.named_children
+                    if child.type == "modifiers" and b"static" in child.text.split()
+                ),
+                None,
+            )
+        ),
+    )
+
+
 def _java_definitions(root: Node, path: str, project: str):
     return [
-        (
-            Symbol(
-                **symbol,
-                component=False,
-                static=bool(
-                    next(
-                        (
-                            child
-                            for child in node.named_children
-                            if child.type == "modifiers" and b"static" in child.text.split()
-                        ),
-                        None,
-                    )
-                ),
-            ),
-            node,
-        )
+        (_java_symbol(symbol, node), node)
         for symbol, node in java_definitions(root, path, project)
     ]
 
 
-def _java_calls(contents, parse, project, only_path):
-    root = parse(only_path)
-    if not root:
-        return []
-    definitions = java_definitions(root, only_path, project)
-    symbols = {node.id: symbol for symbol, node in _java_definitions(root, only_path, project)}
-    by_qn = {data["qn"]: symbols[node.id] for data, node in definitions}
+def _java_calls(contents, parse, project, target, direction, depth):
+    target_data = {
+        "path": target.path,
+        "name": target.name,
+        "owner": target.owner,
+        "qn": target.qn,
+    }
+    edges, definitions = java_project_calls(
+        contents, parse, project, target_data, direction, depth
+    )
+    by_qn = {symbol["qn"]: _java_symbol(symbol, node) for symbol, node in definitions}
     return [
         (by_qn[caller["qn"]], by_qn[callee["qn"]], line, details)
-        for caller, callee, line, details in java_calls(root, definitions)
+        for caller, callee, line, details in edges
+        if caller["qn"] in by_qn and callee["qn"] in by_qn
     ]
 
 
 def _objc_calls(contents, parse, project, only_path):
-    """Resolve same-file Objective-C [self method] messages to unique implementations."""
+    """Resolve Objective-C self messages and uniquely implemented class messages."""
     root = parse(only_path)
     # Preprocessor nodes such as #import and #define are expected in real .m
     # files. They do not make otherwise complete method/message nodes unsafe
@@ -532,6 +426,261 @@ def _objc_calls(contents, parse, project, only_path):
                     {"binding": "objc_self", "call_byte_column": call.start_point.column + 1},
                 )
             )
+
+    implementation_cache = {}
+
+    def unique_implementation(owner):
+        """用 AST 证明 owner 只有一个实现；候选无法解析时视为不唯一。"""
+        if owner not in implementation_cache:
+            found = []
+            blocked = False
+            owner_pattern = rb"\b" + re.escape(owner.encode()) + rb"\b"
+            for path, data in contents.items():
+                if not path.endswith((".m", ".mm")):
+                    continue
+                # 词法条件只排除不可能包含该 owner 的文件，不用它计算实现数。
+                if not re.search(rb"@implementation\b", data) or not re.search(
+                    owner_pattern, data
+                ):
+                    continue
+                candidate_root = parse(path)
+                if not candidate_root or candidate_root.has_error:
+                    blocked = True
+                    break
+                for implementation in _nodes(candidate_root):
+                    if implementation.type != "class_implementation":
+                        continue
+                    name = next(
+                        (
+                            child.text.decode()
+                            for child in implementation.named_children
+                            if child.type == "identifier"
+                        ),
+                        None,
+                    )
+                    if name == owner:
+                        found.append((path, implementation))
+            implementation_cache[owner] = (
+                found[0] if not blocked and len(found) == 1 else None
+            )
+        return implementation_cache[owner]
+
+    def has_file_scope_declaration(root, receiver):
+        """递归检查文件作用域变量，排除方法、类及闭包内的局部声明。"""
+        for node in _nodes(root):
+            if node.type != "declaration":
+                continue
+            parent = node.parent
+            is_file_scope = False
+            while parent:
+                if parent.type == "translation_unit":
+                    is_file_scope = True
+                    break
+                if parent.type in {
+                    "method_definition",
+                    "function_definition",
+                    "class_interface",
+                    "class_implementation",
+                    "class_extension",
+                    "block",
+                    "block_literal",
+                }:
+                    break
+                parent = parent.parent
+            if is_file_scope and any(
+                child.type == "identifier" and child.text == receiver
+                for child in _nodes(node)
+            ):
+                return True
+        return False
+
+    header_global_cache = {}
+
+    def header_global_shadow(receiver_name):
+        """头文件可能经 import 可见；候选无法解析时按存在遮蔽处理。"""
+        if receiver_name not in header_global_cache:
+            receiver = receiver_name.encode()
+            owner_pattern = rb"\b" + re.escape(receiver) + rb"\b"
+            shadowed = False
+            # 不实现完整 import 图：任何含 receiver 的头文件都是保守候选。
+            for path, data in contents.items():
+                if not path.endswith(".h") or not re.search(owner_pattern, data):
+                    continue
+                header_root = parse(path)
+                if not header_root or header_root.has_error:
+                    shadowed = True
+                    break
+                if has_file_scope_declaration(header_root, receiver):
+                    shadowed = True
+                    break
+            header_global_cache[receiver_name] = shadowed
+        return header_global_cache[receiver_name]
+
+    instance_variable_cache = {}
+
+    def visible_instance_variables(owner):
+        """收集 owner 及已知父类声明的实例变量；无法解析时返回 None。"""
+        if owner not in instance_variable_cache:
+            variables = set()
+            pending = [owner]
+            seen = set()
+            blocked = False
+            while pending and not blocked:
+                current = pending.pop()
+                if current in seen:
+                    continue
+                seen.add(current)
+                declaration_pattern = rb"@(?:interface|implementation)\b"
+                owner_pattern = rb"\b" + re.escape(current.encode()) + rb"\b"
+                declaration_found = current in {"NSObject", "NSProxy"}
+                # 类名在 Objective-C 中全局可见；不猜测 import 是否命中，
+                # 同 owner 的头文件声明都作为可能可见的保守候选。
+                for path, data in contents.items():
+                    if not path.endswith((".h", ".m", ".mm")):
+                        continue
+                    # 分别匹配声明关键字和 owner，容纳二者之间的合法注释；
+                    # 词法命中只调度 AST parse，不能证明声明存在或不存在。
+                    if not re.search(declaration_pattern, data) or not re.search(
+                        owner_pattern, data
+                    ):
+                        continue
+                    candidate_root = parse(path)
+                    if not candidate_root or candidate_root.has_error:
+                        blocked = True
+                        break
+                    # include guard 和条件编译会把声明包在 preproc 节点内。
+                    for scope in _nodes(candidate_root):
+                        if scope.type not in {
+                            "class_interface",
+                            "class_implementation",
+                            "class_extension",
+                        }:
+                            continue
+                        identifiers = [
+                            child.text.decode()
+                            for child in scope.named_children
+                            if child.type == "identifier"
+                        ]
+                        if not identifiers or identifiers[0] != current:
+                            continue
+                        declaration_found = True
+                        for node in _nodes(scope):
+                            if node.type == "instance_variable":
+                                variables.update(
+                                    child.text.decode()
+                                    for child in _nodes(node)
+                                    if child.type == "identifier"
+                                )
+                        if (
+                            scope.type == "class_interface"
+                            and len(identifiers) > 1
+                            and any(child.type == ":" for child in scope.children)
+                        ):
+                            pending.append(identifiers[1])
+                if not declaration_found:
+                    # 未命中不能证明声明不存在；继承作用域未知时放弃连边。
+                    blocked = True
+            instance_variable_cache[owner] = None if blocked else frozenset(variables)
+        return instance_variable_cache[owner]
+
+    # Inbound class messages can originate in another implementation. Lexical
+    # matching only schedules bounded parses; it never establishes an edge.
+    class_roots = {only_path: root}
+    for owner in classes:
+        message_pattern = rb"\[\s*" + re.escape(owner.encode()) + rb"\s+"
+        for path, data in contents.items():
+            if path == only_path or not path.endswith((".m", ".mm")):
+                continue
+            if re.search(message_pattern, data):
+                candidate_root = parse(path)
+                if candidate_root and not candidate_root.has_error:
+                    class_roots[path] = candidate_root
+
+    resolved_receivers = {}
+    for caller_path, caller_root in class_roots.items():
+        caller_definitions = {
+            node.id: (symbol, node)
+            for symbol, node in _objc_definitions(caller_root, caller_path, project)
+        }
+        for call in _nodes(caller_root):
+            if call.type != "message_expression":
+                continue
+            receiver = call.child_by_field_name("receiver")
+            if not receiver or receiver.type != "identifier" or receiver.text == b"self":
+                continue
+            receiver_name = receiver.text.decode()
+            selector = _objc_message_selector(call)
+            if not selector:
+                continue
+            scope = call.parent
+            while scope and scope.type != "method_definition":
+                if scope.type in {"block", "block_literal", "lambda_expression"}:
+                    scope = None
+                    break
+                scope = scope.parent
+            caller_pair = caller_definitions.get(scope.id) if scope else None
+            if not caller_pair:
+                continue
+            caller, caller_node = caller_pair
+            caller_implementation = unique_implementation(caller.owner)
+            owner_node = caller_node
+            while owner_node and owner_node.type != "class_implementation":
+                owner_node = owner_node.parent
+            if (
+                not caller_implementation
+                or not owner_node
+                or caller_implementation != (caller_path, owner_node)
+            ):
+                continue
+            shadowed = any(
+                node.type in {"declaration", "parameter_declaration", "method_parameter"}
+                and any(
+                    child.type == "identifier" and child.text == receiver.text
+                    for child in _nodes(node)
+                )
+                for node in _nodes(caller_node)
+            ) or has_file_scope_declaration(caller_root, receiver.text)
+            if not shadowed:
+                shadowed = header_global_shadow(receiver_name)
+            if not shadowed:
+                instance_variables = visible_instance_variables(caller.owner)
+                shadowed = (
+                    instance_variables is None or receiver_name in instance_variables
+                )
+            if shadowed:
+                continue
+            if receiver_name not in resolved_receivers:
+                implementation = unique_implementation(receiver_name)
+                target_definitions = []
+                if implementation:
+                    target_path, _owner_node = implementation
+                    target_root = parse(target_path)
+                    if target_root and not target_root.has_error:
+                        target_definitions = [
+                            (symbol, node)
+                            for symbol, node in _objc_definitions(
+                                target_root, target_path, project
+                            )
+                            if symbol.owner == receiver_name
+                        ]
+                resolved_receivers[receiver_name] = target_definitions
+            candidates = [
+                (symbol, node)
+                for symbol, node in resolved_receivers[receiver_name]
+                if symbol.name == "+" + selector
+            ]
+            if len(candidates) == 1 and candidates[0][0] != caller:
+                edges.append(
+                    (
+                        caller,
+                        candidates[0][0],
+                        call.start_point.row + 1,
+                        {
+                            "binding": "objc_class",
+                            "call_byte_column": call.start_point.column + 1,
+                        },
+                    )
+                )
     return edges
 
 
@@ -567,6 +716,23 @@ def _objc_message_selector(message: Node) -> str:
     return "".join(parts)
 
 
+def _kotlin_class_members(body: Node | None):
+    """展开类体直接成员及其 companion object 成员，保持外层类作为 owner。"""
+    if body is None:
+        return []
+    members = []
+    for child in body.named_children:
+        if child.type == "companion_object":
+            companion_body = next(
+                (n for n in child.named_children if n.type == "class_body"), None
+            )
+            if companion_body:
+                members.extend(companion_body.named_children)
+        else:
+            members.append(child)
+    return members
+
+
 def _kotlin_definitions(root: Node, path: str, project: str):
     module = hashlib.sha256(path.encode()).hexdigest()[:32]
     package = next(
@@ -596,7 +762,11 @@ def _kotlin_definitions(root: Node, path: str, project: str):
             if not name_node or not body:
                 continue
             owner = name_node.text.decode()
-            nodes = [n for n in body.named_children if n.type == "function_declaration"]
+            nodes = [
+                n
+                for n in _kotlin_class_members(body)
+                if n.type == "function_declaration"
+            ]
         else:
             continue
         counts = Counter(_identifier(n) for n in nodes)
@@ -821,7 +991,7 @@ def _kotlin_calls(contents, parse, project):
                     (n for n in node.named_children if n.type in {"class_body", "enum_class_body"}),
                     None,
                 )
-                nodes = list(body.named_children) if body else []
+                nodes = _kotlin_class_members(body)
                 for child in _nodes(node):
                     if child.type == "class_parameter" and child.named_children:
                         key = (
@@ -967,19 +1137,28 @@ def _kotlin_calls(contents, parse, project):
             name = ""
             owner = None
             receiver_name = None
+            receiver_property = None
             if callee.type == "identifier":
                 name = callee.text.decode()
             elif callee.type == "navigation_expression" and len(callee.named_children) >= 2:
                 receiver, member = callee.named_children[0], callee.named_children[-1]
-                if (
-                    receiver.type not in {"this_expression", "identifier"}
-                    or member.type != "identifier"
-                ):
+                if member.type != "identifier":
                     continue
-                owner = "this" if receiver.type == "this_expression" else "object"
+                if (
+                    receiver.type == "navigation_expression"
+                    and len(receiver.named_children) == 2
+                    and all(n.type == "identifier" for n in receiver.named_children)
+                ):
+                    owner = "companion_instance"
+                    receiver_name = receiver.named_children[0].text.decode()
+                    receiver_property = receiver.named_children[1].text.decode()
+                elif receiver.type in {"this_expression", "identifier"}:
+                    owner = "this" if receiver.type == "this_expression" else "object"
+                    if owner == "object":
+                        receiver_name = receiver.text.decode()
+                else:
+                    continue
                 name = member.text.decode()
-                if owner == "object":
-                    receiver_name = receiver.text.decode()
             else:
                 continue
             caller_node = call.parent
@@ -999,7 +1178,7 @@ def _kotlin_calls(contents, parse, project):
             target_path = path
             imported = None
             uncertain_supertype = False
-            if owner == "object":
+            if owner in {"object", "companion_instance"}:
                 package_declarations = by_package_name.get((packages[path], receiver_name), [])
                 package_property = any(
                     node.type == "variable_declaration" for _, node in package_declarations
@@ -1019,7 +1198,11 @@ def _kotlin_calls(contents, parse, project):
                 if bindings:
                     imported = bindings[0]
                     package_name, _, object_name = imported[0].rpartition(".")
-                elif not classifiers.get((package_name, object_name)) and star_imports[path]:
+                elif (
+                    owner == "object"
+                    and not classifiers.get((package_name, object_name))
+                    and star_imports[path]
+                ):
                     star_packages = {package for package, _line in star_imports[path]}
                     star_objects = []
                     blocked = False
@@ -1060,9 +1243,54 @@ def _kotlin_calls(contents, parse, project):
                 ) in unresolved:
                     continue
                 objects = classifiers.get((package_name, object_name), [])
-                if len(objects) != 1 or objects[0][1].type != "object_declaration":
+                if len(objects) != 1:
                     continue
                 target_path, object_node = objects[0]
+                if owner == "companion_instance":
+                    properties = []
+                    for candidate in declared[target_path].get(
+                        (object_name, receiver_property), []
+                    ):
+                        property_node = candidate.parent
+                        property_body = property_node.parent if property_node else None
+                        companion = property_body.parent if property_body else None
+                        if (
+                            candidate.type == "variable_declaration"
+                            and property_node
+                            and property_node.type == "property_declaration"
+                            and companion
+                            and companion.type == "companion_object"
+                        ):
+                            properties.append((candidate, property_node))
+                    if len(properties) != 1:
+                        continue
+                    property_variable, property_node = properties[0]
+                    property_type = next(
+                        (
+                            n
+                            for n in property_variable.named_children
+                            if n.type == "user_type"
+                        ),
+                        None,
+                    )
+                    if property_type is None or property_type.text.decode() != object_name:
+                        continue
+                    property_modifiers = next(
+                        (
+                            n
+                            for n in property_node.named_children
+                            if n.type == "modifiers"
+                        ),
+                        None,
+                    )
+                    if (
+                        (target_path != path or caller.owner != object_name)
+                        and property_modifiers
+                        and any(n.text == b"private" for n in _nodes(property_modifiers))
+                    ):
+                        continue
+                elif object_node.type != "object_declaration":
+                    continue
                 modifiers = next(
                     (n for n in object_node.named_children if n.type == "modifiers"), None
                 )
@@ -1147,7 +1375,14 @@ def _kotlin_calls(contents, parse, project):
             callee_symbol = target[0]
             if caller == callee_symbol:
                 continue
-            details = {"binding": "kotlin_direct", "call_byte_column": call.start_point.column + 1}
+            details = {
+                "binding": (
+                    "kotlin_companion_instance"
+                    if owner == "companion_instance"
+                    else "kotlin_direct"
+                ),
+                "call_byte_column": call.start_point.column + 1,
+            }
             if uncertain_supertype:
                 details["resolution"] = "lexical_candidate"
                 details["supertype_resolution"] = "unknown"
@@ -1589,10 +1824,13 @@ class BuiltinIndex:
             "callees": [],
             "scope": (
                 "Direct static candidates only. Relative TypeScript imports require an explicit "
-                "export. Kotlin resolves selected top-level and object calls. Swift currently "
-                "resolves selected same-owner self calls across simple extensions under an "
-                "unverified same-module assumption. Java and Objective-C resolve selected "
-                "same-file calls. All edges require source verification and do not prove dispatch."
+                "export. Kotlin resolves selected top-level and object calls. Swift resolves "
+                "selected same-owner self and explicit-type instance receiver calls under an "
+                "unverified same-source-set assumption; it does not resolve import/SDK/module "
+                "maps or prove dynamic dispatch. Java resolves selected same-package, imported, "
+                "static-import and explicitly typed receiver calls under conservative ambiguity "
+                "barriers. Objective-C resolves selected self calls and unique class messages. "
+                "All edges require source verification and do not prove dispatch."
             ),
         }
         limit = min(6, args["limit"])
@@ -1677,12 +1915,18 @@ class BuiltinIndex:
                 for edge in edges:
                     kotlin_graph[0].setdefault(edge[1], []).append(edge)
                     kotlin_graph[1].setdefault(edge[0], []).append(edge)
+        swift_unresolved = []
         if (swift or java or objc) and target.path in contents:
             if swift:
-                edges = _swift_calls(contents, parse, self.project, target)
+                edges, swift_unresolved = _swift_calls(
+                    contents, parse, self.project, target, args["direction"], depth
+                )
+            elif java:
+                edges = _java_calls(
+                    contents, parse, self.project, target, args["direction"], depth
+                )
             else:
-                resolve = _java_calls if java else _objc_calls
-                edges = resolve(contents, parse, self.project, target.path)
+                edges = _objc_calls(contents, parse, self.project, target.path)
             edges.sort(key=lambda edge: edge[0].path != preferred)
             for edge in edges:
                 kotlin_graph[0].setdefault(edge[1], []).append(edge)
@@ -1820,4 +2064,17 @@ class BuiltinIndex:
             )
             if k in report
         }
+        if swift:
+            incomplete = report["limited"] or bool(report["parse_errors"])
+            items = []
+            for item in swift_unresolved[:20]:
+                row = {
+                    key: value
+                    for key, value in item.items()
+                    if not key.startswith("_")
+                }
+                row["scan_incomplete"] = incomplete
+                items.append(row)
+            result["unresolved"] = items
+            result["unresolved_limited"] = len(swift_unresolved) > 20
         return result

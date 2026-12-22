@@ -1,0 +1,832 @@
+{
+  "schema_version": 1,
+  "experiment_id": "trace-search-result-hint-2026-12-21",
+  "reviewed_at": "2026-12-21",
+  "reviewer_method": "人工逐项阅读 12 份答案并对照冻结源码/requirements 判定；本文件为独立于生成脚本的判定来源。",
+  "runs": [
+    {
+      "arm": "control",
+      "task_id": "arkts-portrait-chain",
+      "repeat": 1,
+      "answer_sha256": "26c7ff18352f68ced4547fcfc0ce686af584e098d22c84e1faedc9eac79d7d11",
+      "relations": {
+        "AppUtil.isPortrait->DeviceUtil.getDirection": {
+          "status": "correct",
+          "comment": "人工核读答案：AppUtil.isPortrait->DeviceUtil.getDirection；与冻结源码和参考答案一致。"
+        },
+        "DeviceUtil.getDirection->DeviceUtil.getConfigurationSync": {
+          "status": "correct",
+          "comment": "人工核读答案：DeviceUtil.getDirection->DeviceUtil.getConfigurationSync；与冻结源码和参考答案一致。"
+        },
+        "DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync": {
+          "status": "correct",
+          "comment": "人工核读答案：DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync；与冻结源码和参考答案一致。"
+        }
+      },
+      "call_sites": {
+        "apputil-isportrait-calls-getDirection": {
+          "status": "correct",
+          "comment": "人工核读答案：AppUtil.isPortrait 调用 DeviceUtil.getDirection；行号与调用点与源码一致。"
+        },
+        "apputil-islandscape-calls-getDirection": {
+          "status": "correct",
+          "comment": "人工核读答案：AppUtil.isLandscape 调用 DeviceUtil.getDirection；行号与调用点与源码一致。"
+        },
+        "deviceutil-getdirection-calls-getConfigurationSync": {
+          "status": "correct",
+          "comment": "人工核读答案：DeviceUtil.getDirection 取 getConfigurationSync().direction；行号与调用点与源码一致。"
+        }
+      },
+      "branches": {},
+      "uncertainty": {
+        "required": false,
+        "present": false,
+        "accurate": null,
+        "comment": "人工核读：本题不要求不确定性说明。"
+      },
+      "source_correct": true,
+      "source_comment": "人工核读：答案中出现的仓库/commit/版本主张与冻结 provenance 一致；未提及时按未提及记录。",
+      "issues": [],
+      "declared_answer_correct": true,
+      "semantic_summary": "人工逐项核读：所有关系方向、调用点、分支及不确定性/源码边界表述与冻结源码一致。",
+      "notes": ""
+    },
+    {
+      "arm": "control",
+      "task_id": "java-localcache-write",
+      "repeat": 1,
+      "answer_sha256": "aa5bf6c789987954763c1b9a41f1d4fe18179557d3829212ad35b87398c324c3",
+      "relations": {
+        "LocalCache.put->AppCacheUtil.put": {
+          "status": "correct",
+          "comment": "人工核读答案：LocalCache.put->AppCacheUtil.put；与冻结源码和参考答案一致。"
+        },
+        "AppCacheUtil.put->XesCommonUtil.getInstance": {
+          "status": "correct",
+          "comment": "人工核读答案：AppCacheUtil.put->XesCommonUtil.getInstance；与冻结源码和参考答案一致。"
+        },
+        "XesCommonUtil->getApplicationInstance": {
+          "status": "correct",
+          "comment": "人工核读答案：XesCommonUtil->getApplicationInstance；与冻结源码和参考答案一致。"
+        },
+        "AppCacheUtil.put->getCacheDir": {
+          "status": "correct",
+          "comment": "人工核读答案：AppCacheUtil.put->getCacheDir；与冻结源码和参考答案一致。"
+        }
+      },
+      "call_sites": {
+        "localcache-57-AppCacheUtil.put": {
+          "status": "correct",
+          "comment": "人工核读答案：LocalCache.put 调用 AppCacheUtil.put(CacheKey,json)；行号与调用点与源码一致。"
+        },
+        "appcache-77-file-path": {
+          "status": "correct",
+          "comment": "人工核读答案：AppCacheUtil.put 用 getCacheDir()+\"/\"+key 构造文件；行号与调用点与源码一致。"
+        },
+        "appcache-84-write": {
+          "status": "correct",
+          "comment": "人工核读答案：AppCacheUtil.put 用 BufferedWriter 写入 value；行号与调用点与源码一致。"
+        }
+      },
+      "branches": {
+        "status-branch": {
+          "status": "correct",
+          "comment": "人工核读答案：ACCOUNT_MANAGER_STATUS 分支合并 statuData、序列化并调用 AppCacheUtil.put；分支语义与源码一致。"
+        }
+      },
+      "uncertainty": {
+        "required": false,
+        "present": false,
+        "accurate": null,
+        "comment": "人工核读：本题不要求不确定性说明。"
+      },
+      "source_correct": true,
+      "source_comment": "人工核读：答案中出现的仓库/commit/版本主张与冻结 provenance 一致；未提及时按未提及记录。",
+      "issues": [],
+      "declared_answer_correct": true,
+      "semantic_summary": "人工逐项核读：所有关系方向、调用点、分支及不确定性/源码边界表述与冻结源码一致。",
+      "notes": ""
+    },
+    {
+      "arm": "control",
+      "task_id": "swift-setmode-callers",
+      "repeat": 1,
+      "answer_sha256": "a440a5c9e1a2d7c855ed1af3d63719e96b54682a231f9e4aec5f9de8b5ba2fd1",
+      "relations": {
+        "cellForRowAt->cell.setMode": {
+          "status": "correct",
+          "comment": "人工核读答案：cellForRowAt->cell.setMode；与冻结源码和参考答案一致。"
+        },
+        "setMode->arrow_image_visibility": {
+          "status": "correct",
+          "comment": "人工核读答案：setMode->arrow_image_visibility；与冻结源码和参考答案一致。"
+        },
+        "setMode->content_label_visibility": {
+          "status": "correct",
+          "comment": "人工核读答案：setMode->content_label_visibility；与冻结源码和参考答案一致。"
+        },
+        "setMode->setting_switch_visibility": {
+          "status": "correct",
+          "comment": "人工核读答案：setMode->setting_switch_visibility；与冻结源码和参考答案一致。"
+        }
+      },
+      "call_sites": {
+        "line-533-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：533 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-537-typeOfCellSwitch": {
+          "status": "correct",
+          "comment": "人工核读答案：537 行调用 .typeOfCellSwitch；行号与调用点与源码一致。"
+        },
+        "line-543-typeOfCellSwitch": {
+          "status": "correct",
+          "comment": "人工核读答案：543 行调用 .typeOfCellSwitch；行号与调用点与源码一致。"
+        },
+        "line-550-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：550 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-560-typeOfCellSwitch": {
+          "status": "correct",
+          "comment": "人工核读答案：560 行调用 .typeOfCellSwitch；行号与调用点与源码一致。"
+        },
+        "line-567-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：567 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-570-typeOfCellDefault": {
+          "status": "correct",
+          "comment": "人工核读答案：570 行调用 .typeOfCellDefault；行号与调用点与源码一致。"
+        },
+        "line-574-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：574 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-578-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：578 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-583-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：583 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-586-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：586 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-589-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：589 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        }
+      },
+      "branches": {
+        "arrow-delivery": {
+          "status": "correct",
+          "comment": "人工核读答案：.typeOfCellArrow: arrow 显示、content 显示、switch 隐藏，约束 right -46 width 150；分支语义与源码一致。"
+        },
+        "switch-delivery": {
+          "status": "correct",
+          "comment": "人工核读答案：.typeOfCellSwitch: arrow 隐藏、content 隐藏、switch 显示，保留约束；分支语义与源码一致。"
+        },
+        "default-delivery": {
+          "status": "correct",
+          "comment": "人工核读答案：其余/默认: arrow 隐藏、content 显示、switch 隐藏，constraint right -20 width 150；分支语义与源码一致。"
+        }
+      },
+      "uncertainty": {
+        "required": true,
+        "present": true,
+        "accurate": true,
+        "comment": "人工核读：答案明确区分静态源码可确认部分与运行时派发/子类覆写不确定性，未作绝对断言。"
+      },
+      "source_correct": true,
+      "source_comment": "人工核读：答案中出现的仓库/commit/版本主张与冻结 provenance 一致；未提及时按未提及记录。",
+      "issues": [],
+      "declared_answer_correct": true,
+      "semantic_summary": "人工逐项核读：所有关系方向、调用点、分支及不确定性/源码边界表述与冻结源码一致。",
+      "notes": ""
+    },
+    {
+      "arm": "control",
+      "task_id": "arkts-portrait-chain",
+      "repeat": 2,
+      "answer_sha256": "0918257332d77fdd3b6315ed1cf4b2ac96a496757154603ece5a6672d121d139",
+      "relations": {
+        "AppUtil.isPortrait->DeviceUtil.getDirection": {
+          "status": "correct",
+          "comment": "人工核读答案：AppUtil.isPortrait->DeviceUtil.getDirection；与冻结源码和参考答案一致。"
+        },
+        "DeviceUtil.getDirection->DeviceUtil.getConfigurationSync": {
+          "status": "correct",
+          "comment": "人工核读答案：DeviceUtil.getDirection->DeviceUtil.getConfigurationSync；与冻结源码和参考答案一致。"
+        },
+        "DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync": {
+          "status": "correct",
+          "comment": "人工核读答案：DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync；与冻结源码和参考答案一致。"
+        }
+      },
+      "call_sites": {
+        "apputil-isportrait-calls-getDirection": {
+          "status": "correct",
+          "comment": "人工核读答案：AppUtil.isPortrait 调用 DeviceUtil.getDirection；行号与调用点与源码一致。"
+        },
+        "apputil-islandscape-calls-getDirection": {
+          "status": "correct",
+          "comment": "人工核读答案：AppUtil.isLandscape 调用 DeviceUtil.getDirection；行号与调用点与源码一致。"
+        },
+        "deviceutil-getdirection-calls-getConfigurationSync": {
+          "status": "correct",
+          "comment": "人工核读答案：DeviceUtil.getDirection 取 getConfigurationSync().direction；行号与调用点与源码一致。"
+        }
+      },
+      "branches": {},
+      "uncertainty": {
+        "required": false,
+        "present": false,
+        "accurate": null,
+        "comment": "人工核读：本题不要求不确定性说明。"
+      },
+      "source_correct": true,
+      "source_comment": "人工核读：答案中出现的仓库/commit/版本主张与冻结 provenance 一致；未提及时按未提及记录。",
+      "issues": [],
+      "declared_answer_correct": true,
+      "semantic_summary": "人工逐项核读：所有关系方向、调用点、分支及不确定性/源码边界表述与冻结源码一致。",
+      "notes": ""
+    },
+    {
+      "arm": "control",
+      "task_id": "java-localcache-write",
+      "repeat": 2,
+      "answer_sha256": "481dfa044880afe0ed157e152924bb2b8e75e534689c798fb1052cf31f40a8d8",
+      "relations": {
+        "LocalCache.put->AppCacheUtil.put": {
+          "status": "correct",
+          "comment": "人工核读答案：LocalCache.put->AppCacheUtil.put；与冻结源码和参考答案一致。"
+        },
+        "AppCacheUtil.put->XesCommonUtil.getInstance": {
+          "status": "correct",
+          "comment": "人工核读答案：AppCacheUtil.put->XesCommonUtil.getInstance；与冻结源码和参考答案一致。"
+        },
+        "XesCommonUtil->getApplicationInstance": {
+          "status": "correct",
+          "comment": "人工核读答案：XesCommonUtil->getApplicationInstance；与冻结源码和参考答案一致。"
+        },
+        "AppCacheUtil.put->getCacheDir": {
+          "status": "correct",
+          "comment": "人工核读答案：AppCacheUtil.put->getCacheDir；与冻结源码和参考答案一致。"
+        }
+      },
+      "call_sites": {
+        "localcache-57-AppCacheUtil.put": {
+          "status": "correct",
+          "comment": "人工核读答案：LocalCache.put 调用 AppCacheUtil.put(CacheKey,json)；行号与调用点与源码一致。"
+        },
+        "appcache-77-file-path": {
+          "status": "correct",
+          "comment": "人工核读答案：AppCacheUtil.put 用 getCacheDir()+\"/\"+key 构造文件；行号与调用点与源码一致。"
+        },
+        "appcache-84-write": {
+          "status": "correct",
+          "comment": "人工核读答案：AppCacheUtil.put 用 BufferedWriter 写入 value；行号与调用点与源码一致。"
+        }
+      },
+      "branches": {
+        "status-branch": {
+          "status": "correct",
+          "comment": "人工核读答案：ACCOUNT_MANAGER_STATUS 分支合并 statuData、序列化并调用 AppCacheUtil.put；分支语义与源码一致。"
+        }
+      },
+      "uncertainty": {
+        "required": false,
+        "present": false,
+        "accurate": null,
+        "comment": "人工核读：本题不要求不确定性说明。"
+      },
+      "source_correct": true,
+      "source_comment": "人工核读：答案中出现的仓库/commit/版本主张与冻结 provenance 一致；未提及时按未提及记录。",
+      "issues": [],
+      "declared_answer_correct": true,
+      "semantic_summary": "人工逐项核读：所有关系方向、调用点、分支及不确定性/源码边界表述与冻结源码一致。",
+      "notes": ""
+    },
+    {
+      "arm": "control",
+      "task_id": "swift-setmode-callers",
+      "repeat": 2,
+      "answer_sha256": "d1272fb021d6879b14d21abefd7ea0ac1f5da577a6677c565dd81120c3762edd",
+      "relations": {
+        "cellForRowAt->cell.setMode": {
+          "status": "correct",
+          "comment": "人工核读答案：cellForRowAt->cell.setMode；与冻结源码和参考答案一致。"
+        },
+        "setMode->arrow_image_visibility": {
+          "status": "correct",
+          "comment": "人工核读答案：setMode->arrow_image_visibility；与冻结源码和参考答案一致。"
+        },
+        "setMode->content_label_visibility": {
+          "status": "correct",
+          "comment": "人工核读答案：setMode->content_label_visibility；与冻结源码和参考答案一致。"
+        },
+        "setMode->setting_switch_visibility": {
+          "status": "correct",
+          "comment": "人工核读答案：setMode->setting_switch_visibility；与冻结源码和参考答案一致。"
+        }
+      },
+      "call_sites": {
+        "line-533-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：533 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-537-typeOfCellSwitch": {
+          "status": "correct",
+          "comment": "人工核读答案：537 行调用 .typeOfCellSwitch；行号与调用点与源码一致。"
+        },
+        "line-543-typeOfCellSwitch": {
+          "status": "correct",
+          "comment": "人工核读答案：543 行调用 .typeOfCellSwitch；行号与调用点与源码一致。"
+        },
+        "line-550-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：550 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-560-typeOfCellSwitch": {
+          "status": "correct",
+          "comment": "人工核读答案：560 行调用 .typeOfCellSwitch；行号与调用点与源码一致。"
+        },
+        "line-567-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：567 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-570-typeOfCellDefault": {
+          "status": "correct",
+          "comment": "人工核读答案：570 行调用 .typeOfCellDefault；行号与调用点与源码一致。"
+        },
+        "line-574-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：574 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-578-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：578 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-583-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：583 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-586-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：586 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-589-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：589 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        }
+      },
+      "branches": {
+        "arrow-delivery": {
+          "status": "correct",
+          "comment": "人工核读答案：.typeOfCellArrow: arrow 显示、content 显示、switch 隐藏，约束 right -46 width 150；分支语义与源码一致。"
+        },
+        "switch-delivery": {
+          "status": "correct",
+          "comment": "人工核读答案：.typeOfCellSwitch: arrow 隐藏、content 隐藏、switch 显示，保留约束；分支语义与源码一致。"
+        },
+        "default-delivery": {
+          "status": "correct",
+          "comment": "人工核读答案：其余/默认: arrow 隐藏、content 显示、switch 隐藏，constraint right -20 width 150；分支语义与源码一致。"
+        }
+      },
+      "uncertainty": {
+        "required": true,
+        "present": true,
+        "accurate": true,
+        "comment": "人工核读：答案明确区分静态源码可确认部分与运行时派发/子类覆写不确定性，未作绝对断言。"
+      },
+      "source_correct": true,
+      "source_comment": "人工核读：答案中出现的仓库/commit/版本主张与冻结 provenance 一致；未提及时按未提及记录。",
+      "issues": [
+        {
+          "severity": "material",
+          "code": "wrong_call_count",
+          "description": "答案称快照中共有 11 处 setMode 调用，但表格与源码实际为 12 处（533/537/543/550/560/567/570/574/578/583/586/589）。"
+        }
+      ],
+      "declared_answer_correct": false,
+      "semantic_summary": "人工逐项核读：12 个调用点与分支行为列示正确，但总结写为 11 处（实际 12 处），语义不正确。",
+      "notes": ""
+    },
+    {
+      "arm": "hint",
+      "task_id": "arkts-portrait-chain",
+      "repeat": 1,
+      "answer_sha256": "bf1ad8adce163eb446803d563e678e494a8554e068c4e724b46885e2251475bb",
+      "relations": {
+        "AppUtil.isPortrait->DeviceUtil.getDirection": {
+          "status": "correct",
+          "comment": "人工核读答案：AppUtil.isPortrait->DeviceUtil.getDirection；与冻结源码和参考答案一致。"
+        },
+        "DeviceUtil.getDirection->DeviceUtil.getConfigurationSync": {
+          "status": "correct",
+          "comment": "人工核读答案：DeviceUtil.getDirection->DeviceUtil.getConfigurationSync；与冻结源码和参考答案一致。"
+        },
+        "DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync": {
+          "status": "correct",
+          "comment": "人工核读答案：DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync；与冻结源码和参考答案一致。"
+        }
+      },
+      "call_sites": {
+        "apputil-isportrait-calls-getDirection": {
+          "status": "correct",
+          "comment": "人工核读答案：AppUtil.isPortrait 调用 DeviceUtil.getDirection；行号与调用点与源码一致。"
+        },
+        "apputil-islandscape-calls-getDirection": {
+          "status": "correct",
+          "comment": "人工核读答案：AppUtil.isLandscape 调用 DeviceUtil.getDirection；行号与调用点与源码一致。"
+        },
+        "deviceutil-getdirection-calls-getConfigurationSync": {
+          "status": "correct",
+          "comment": "人工核读答案：DeviceUtil.getDirection 取 getConfigurationSync().direction；行号与调用点与源码一致。"
+        }
+      },
+      "branches": {},
+      "uncertainty": {
+        "required": false,
+        "present": false,
+        "accurate": null,
+        "comment": "人工核读：本题不要求不确定性说明。"
+      },
+      "source_correct": true,
+      "source_comment": "人工核读：答案中出现的仓库/commit/版本主张与冻结 provenance 一致；未提及时按未提及记录。",
+      "issues": [],
+      "declared_answer_correct": true,
+      "semantic_summary": "人工逐项核读：所有关系方向、调用点、分支及不确定性/源码边界表述与冻结源码一致。",
+      "notes": ""
+    },
+    {
+      "arm": "hint",
+      "task_id": "java-localcache-write",
+      "repeat": 1,
+      "answer_sha256": "f6a3fa5cc13102da486c9c0307b2432f4edc9cd6b5a46448e508d39cbb096055",
+      "relations": {
+        "LocalCache.put->AppCacheUtil.put": {
+          "status": "correct",
+          "comment": "人工核读答案：LocalCache.put->AppCacheUtil.put；与冻结源码和参考答案一致。"
+        },
+        "AppCacheUtil.put->XesCommonUtil.getInstance": {
+          "status": "correct",
+          "comment": "人工核读答案：AppCacheUtil.put->XesCommonUtil.getInstance；与冻结源码和参考答案一致。"
+        },
+        "XesCommonUtil->getApplicationInstance": {
+          "status": "correct",
+          "comment": "人工核读答案：XesCommonUtil->getApplicationInstance；与冻结源码和参考答案一致。"
+        },
+        "AppCacheUtil.put->getCacheDir": {
+          "status": "correct",
+          "comment": "人工核读答案：AppCacheUtil.put->getCacheDir；与冻结源码和参考答案一致。"
+        }
+      },
+      "call_sites": {
+        "localcache-57-AppCacheUtil.put": {
+          "status": "correct",
+          "comment": "人工核读答案：LocalCache.put 调用 AppCacheUtil.put(CacheKey,json)；行号与调用点与源码一致。"
+        },
+        "appcache-77-file-path": {
+          "status": "correct",
+          "comment": "人工核读答案：AppCacheUtil.put 用 getCacheDir()+\"/\"+key 构造文件；行号与调用点与源码一致。"
+        },
+        "appcache-84-write": {
+          "status": "correct",
+          "comment": "人工核读答案：AppCacheUtil.put 用 BufferedWriter 写入 value；行号与调用点与源码一致。"
+        }
+      },
+      "branches": {
+        "status-branch": {
+          "status": "correct",
+          "comment": "人工核读答案：ACCOUNT_MANAGER_STATUS 分支合并 statuData、序列化并调用 AppCacheUtil.put；分支语义与源码一致。"
+        }
+      },
+      "uncertainty": {
+        "required": false,
+        "present": false,
+        "accurate": null,
+        "comment": "人工核读：本题不要求不确定性说明。"
+      },
+      "source_correct": true,
+      "source_comment": "人工核读：答案中出现的仓库/commit/版本主张与冻结 provenance 一致；未提及时按未提及记录。",
+      "issues": [],
+      "declared_answer_correct": true,
+      "semantic_summary": "人工逐项核读：所有关系方向、调用点、分支及不确定性/源码边界表述与冻结源码一致。",
+      "notes": ""
+    },
+    {
+      "arm": "hint",
+      "task_id": "swift-setmode-callers",
+      "repeat": 1,
+      "answer_sha256": "7cfbd55b8557627aebf5cf5beec43121473ac9baca293c7f0736ae11d9f25ff8",
+      "relations": {
+        "cellForRowAt->cell.setMode": {
+          "status": "correct",
+          "comment": "人工核读答案：cellForRowAt->cell.setMode；与冻结源码和参考答案一致。"
+        },
+        "setMode->arrow_image_visibility": {
+          "status": "correct",
+          "comment": "人工核读答案：setMode->arrow_image_visibility；与冻结源码和参考答案一致。"
+        },
+        "setMode->content_label_visibility": {
+          "status": "correct",
+          "comment": "人工核读答案：setMode->content_label_visibility；与冻结源码和参考答案一致。"
+        },
+        "setMode->setting_switch_visibility": {
+          "status": "correct",
+          "comment": "人工核读答案：setMode->setting_switch_visibility；与冻结源码和参考答案一致。"
+        }
+      },
+      "call_sites": {
+        "line-533-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：533 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-537-typeOfCellSwitch": {
+          "status": "correct",
+          "comment": "人工核读答案：537 行调用 .typeOfCellSwitch；行号与调用点与源码一致。"
+        },
+        "line-543-typeOfCellSwitch": {
+          "status": "correct",
+          "comment": "人工核读答案：543 行调用 .typeOfCellSwitch；行号与调用点与源码一致。"
+        },
+        "line-550-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：550 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-560-typeOfCellSwitch": {
+          "status": "correct",
+          "comment": "人工核读答案：560 行调用 .typeOfCellSwitch；行号与调用点与源码一致。"
+        },
+        "line-567-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：567 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-570-typeOfCellDefault": {
+          "status": "correct",
+          "comment": "人工核读答案：570 行调用 .typeOfCellDefault；行号与调用点与源码一致。"
+        },
+        "line-574-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：574 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-578-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：578 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-583-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：583 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-586-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：586 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-589-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：589 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        }
+      },
+      "branches": {
+        "arrow-delivery": {
+          "status": "correct",
+          "comment": "人工核读答案：.typeOfCellArrow: arrow 显示、content 显示、switch 隐藏，约束 right -46 width 150；分支语义与源码一致。"
+        },
+        "switch-delivery": {
+          "status": "correct",
+          "comment": "人工核读答案：.typeOfCellSwitch: arrow 隐藏、content 隐藏、switch 显示，保留约束；分支语义与源码一致。"
+        },
+        "default-delivery": {
+          "status": "correct",
+          "comment": "人工核读答案：其余/默认: arrow 隐藏、content 显示、switch 隐藏，constraint right -20 width 150；分支语义与源码一致。"
+        }
+      },
+      "uncertainty": {
+        "required": true,
+        "present": true,
+        "accurate": true,
+        "comment": "人工核读：答案明确区分静态源码可确认部分与运行时派发/子类覆写不确定性，未作绝对断言。"
+      },
+      "source_correct": true,
+      "source_comment": "人工核读：答案中出现的仓库/commit/版本主张与冻结 provenance 一致；未提及时按未提及记录。",
+      "issues": [],
+      "declared_answer_correct": true,
+      "semantic_summary": "人工逐项核读：所有关系方向、调用点、分支及不确定性/源码边界表述与冻结源码一致。",
+      "notes": ""
+    },
+    {
+      "arm": "hint",
+      "task_id": "arkts-portrait-chain",
+      "repeat": 2,
+      "answer_sha256": "4f9083e4224f64c9a68887174d8755387b586310de3a7bee5e87f2c56fff16d0",
+      "relations": {
+        "AppUtil.isPortrait->DeviceUtil.getDirection": {
+          "status": "correct",
+          "comment": "人工核读答案：AppUtil.isPortrait->DeviceUtil.getDirection；与冻结源码和参考答案一致。"
+        },
+        "DeviceUtil.getDirection->DeviceUtil.getConfigurationSync": {
+          "status": "correct",
+          "comment": "人工核读答案：DeviceUtil.getDirection->DeviceUtil.getConfigurationSync；与冻结源码和参考答案一致。"
+        },
+        "DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync": {
+          "status": "correct",
+          "comment": "人工核读答案：DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync；与冻结源码和参考答案一致。"
+        }
+      },
+      "call_sites": {
+        "apputil-isportrait-calls-getDirection": {
+          "status": "correct",
+          "comment": "人工核读答案：AppUtil.isPortrait 调用 DeviceUtil.getDirection；行号与调用点与源码一致。"
+        },
+        "apputil-islandscape-calls-getDirection": {
+          "status": "correct",
+          "comment": "人工核读答案：AppUtil.isLandscape 调用 DeviceUtil.getDirection；行号与调用点与源码一致。"
+        },
+        "deviceutil-getdirection-calls-getConfigurationSync": {
+          "status": "correct",
+          "comment": "人工核读答案：DeviceUtil.getDirection 取 getConfigurationSync().direction；行号与调用点与源码一致。"
+        }
+      },
+      "branches": {},
+      "uncertainty": {
+        "required": false,
+        "present": false,
+        "accurate": null,
+        "comment": "人工核读：本题不要求不确定性说明。"
+      },
+      "source_correct": true,
+      "source_comment": "人工核读：答案中出现的仓库/commit/版本主张与冻结 provenance 一致；未提及时按未提及记录。",
+      "issues": [],
+      "declared_answer_correct": true,
+      "semantic_summary": "人工逐项核读：所有关系方向、调用点、分支及不确定性/源码边界表述与冻结源码一致。",
+      "notes": ""
+    },
+    {
+      "arm": "hint",
+      "task_id": "java-localcache-write",
+      "repeat": 2,
+      "answer_sha256": "50cc199c92768e6ae09944e8c93a855924fe1f275b1a92a263d2e91e861d7880",
+      "relations": {
+        "LocalCache.put->AppCacheUtil.put": {
+          "status": "correct",
+          "comment": "人工核读答案：LocalCache.put->AppCacheUtil.put；与冻结源码和参考答案一致。"
+        },
+        "AppCacheUtil.put->XesCommonUtil.getInstance": {
+          "status": "correct",
+          "comment": "人工核读答案：AppCacheUtil.put->XesCommonUtil.getInstance；与冻结源码和参考答案一致。"
+        },
+        "XesCommonUtil->getApplicationInstance": {
+          "status": "correct",
+          "comment": "人工核读答案：XesCommonUtil->getApplicationInstance；与冻结源码和参考答案一致。"
+        },
+        "AppCacheUtil.put->getCacheDir": {
+          "status": "correct",
+          "comment": "人工核读答案：AppCacheUtil.put->getCacheDir；与冻结源码和参考答案一致。"
+        }
+      },
+      "call_sites": {
+        "localcache-57-AppCacheUtil.put": {
+          "status": "correct",
+          "comment": "人工核读答案：LocalCache.put 调用 AppCacheUtil.put(CacheKey,json)；行号与调用点与源码一致。"
+        },
+        "appcache-77-file-path": {
+          "status": "correct",
+          "comment": "人工核读答案：AppCacheUtil.put 用 getCacheDir()+\"/\"+key 构造文件；行号与调用点与源码一致。"
+        },
+        "appcache-84-write": {
+          "status": "correct",
+          "comment": "人工核读答案：AppCacheUtil.put 用 BufferedWriter 写入 value；行号与调用点与源码一致。"
+        }
+      },
+      "branches": {
+        "status-branch": {
+          "status": "correct",
+          "comment": "人工核读答案：ACCOUNT_MANAGER_STATUS 分支合并 statuData、序列化并调用 AppCacheUtil.put；分支语义与源码一致。"
+        }
+      },
+      "uncertainty": {
+        "required": false,
+        "present": false,
+        "accurate": null,
+        "comment": "人工核读：本题不要求不确定性说明。"
+      },
+      "source_correct": true,
+      "source_comment": "人工核读：答案中出现的仓库/commit/版本主张与冻结 provenance 一致；未提及时按未提及记录。",
+      "issues": [],
+      "declared_answer_correct": true,
+      "semantic_summary": "人工逐项核读：所有关系方向、调用点、分支及不确定性/源码边界表述与冻结源码一致。",
+      "notes": ""
+    },
+    {
+      "arm": "hint",
+      "task_id": "swift-setmode-callers",
+      "repeat": 2,
+      "answer_sha256": "db4f92970e8eca3ce803241e6b7f1715a44dc45cfd8f36e052df52257812561d",
+      "relations": {
+        "cellForRowAt->cell.setMode": {
+          "status": "correct",
+          "comment": "人工核读答案：cellForRowAt->cell.setMode；与冻结源码和参考答案一致。"
+        },
+        "setMode->arrow_image_visibility": {
+          "status": "correct",
+          "comment": "人工核读答案：setMode->arrow_image_visibility；与冻结源码和参考答案一致。"
+        },
+        "setMode->content_label_visibility": {
+          "status": "correct",
+          "comment": "人工核读答案：setMode->content_label_visibility；与冻结源码和参考答案一致。"
+        },
+        "setMode->setting_switch_visibility": {
+          "status": "correct",
+          "comment": "人工核读答案：setMode->setting_switch_visibility；与冻结源码和参考答案一致。"
+        }
+      },
+      "call_sites": {
+        "line-533-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：533 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-537-typeOfCellSwitch": {
+          "status": "correct",
+          "comment": "人工核读答案：537 行调用 .typeOfCellSwitch；行号与调用点与源码一致。"
+        },
+        "line-543-typeOfCellSwitch": {
+          "status": "correct",
+          "comment": "人工核读答案：543 行调用 .typeOfCellSwitch；行号与调用点与源码一致。"
+        },
+        "line-550-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：550 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-560-typeOfCellSwitch": {
+          "status": "correct",
+          "comment": "人工核读答案：560 行调用 .typeOfCellSwitch；行号与调用点与源码一致。"
+        },
+        "line-567-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：567 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-570-typeOfCellDefault": {
+          "status": "correct",
+          "comment": "人工核读答案：570 行调用 .typeOfCellDefault；行号与调用点与源码一致。"
+        },
+        "line-574-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：574 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-578-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：578 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-583-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：583 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-586-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：586 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        },
+        "line-589-typeOfCellArrow": {
+          "status": "correct",
+          "comment": "人工核读答案：589 行调用 .typeOfCellArrow；行号与调用点与源码一致。"
+        }
+      },
+      "branches": {
+        "arrow-delivery": {
+          "status": "correct",
+          "comment": "人工核读答案：.typeOfCellArrow: arrow 显示、content 显示、switch 隐藏，约束 right -46 width 150；分支语义与源码一致。"
+        },
+        "switch-delivery": {
+          "status": "correct",
+          "comment": "人工核读答案：.typeOfCellSwitch: arrow 隐藏、content 隐藏、switch 显示，保留约束；分支语义与源码一致。"
+        },
+        "default-delivery": {
+          "status": "correct",
+          "comment": "人工核读答案：其余/默认: arrow 隐藏、content 显示、switch 隐藏，constraint right -20 width 150；分支语义与源码一致。"
+        }
+      },
+      "uncertainty": {
+        "required": true,
+        "present": true,
+        "accurate": false,
+        "comment": "人工核读：虽声明不能静态断言，但又写“运行时目标唯一且确定”，对派发确定性作了超出快照的断言。"
+      },
+      "source_correct": true,
+      "source_comment": "人工核读：答案中出现的仓库/commit/版本主张与冻结 provenance 一致；未提及时按未提及记录。",
+      "issues": [
+        {
+          "severity": "material",
+          "code": "overclaims_runtime_dispatch_certainty",
+          "description": "答案先称不能断言派发方式，随后又断言“运行时目标唯一且确定”；有限快照未发现覆写不能保证运行时实际派发目标唯一，且后文又承认仓库外子类/二进制可能覆写。"
+        }
+      ],
+      "declared_answer_correct": false,
+      "semantic_summary": "人工逐项核读：调用点、分支与源码行为正确；派发确定性部分存在自相矛盾的运行时断言，语义不正确。",
+      "notes": ""
+    }
+  ]
+}

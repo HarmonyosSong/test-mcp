@@ -1,0 +1,897 @@
+{
+  "schema_version": 2,
+  "protocol_id": "agent-e2e-scoring-v2",
+  "created_at": "2026-12-18",
+  "dataset_sha256": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+  "source_provenance_sha256": "6a80b11c41754d51273a887e118acad55909ba4f8f090a607b191b2893b662ad",
+  "keywords_are_screen_only": true,
+  "tasks": [
+    {
+      "task_id": "arkts-portrait-chain",
+      "language": "arkts",
+      "group": "arkts",
+      "dimension": "cross_file_two_hop",
+      "relations": [
+        {
+          "id": "AppUtil.isPortrait->DeviceUtil.getDirection",
+          "description": "AppUtil.isPortrait->DeviceUtil.getDirection"
+        },
+        {
+          "id": "DeviceUtil.getDirection->DeviceUtil.getConfigurationSync",
+          "description": "DeviceUtil.getDirection->DeviceUtil.getConfigurationSync"
+        },
+        {
+          "id": "DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync",
+          "description": "DeviceUtil.getConfigurationSync->resourceManager.getConfigurationSync"
+        }
+      ],
+      "call_sites": [
+        {
+          "id": "apputil-isportrait-calls-getDirection",
+          "description": "AppUtil.isPortrait 调用 DeviceUtil.getDirection",
+          "expected": "XesUtilTool/src/main/ets/utils/AppUtil.ets:115"
+        },
+        {
+          "id": "apputil-islandscape-calls-getDirection",
+          "description": "AppUtil.isLandscape 调用 DeviceUtil.getDirection",
+          "expected": "XesUtilTool/src/main/ets/utils/AppUtil.ets:123"
+        },
+        {
+          "id": "deviceutil-getdirection-calls-getConfigurationSync",
+          "description": "DeviceUtil.getDirection 取 getConfigurationSync().direction",
+          "expected": "XesUtilTool/src/main/ets/utils/DeviceUtil.ets:79"
+        }
+      ],
+      "branches": [],
+      "uncertainty_required": false,
+      "source_provenance_required": true,
+      "expected_repositories": [
+        "registry-87be3c995a823343daae"
+      ],
+      "reference_evidence": [
+        {
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+          "lines": [
+            114,
+            115,
+            116,
+            122,
+            123,
+            124
+          ]
+        },
+        {
+          "path": "XesUtilTool/src/main/ets/utils/DeviceUtil.ets",
+          "lines": [
+            67,
+            68,
+            78,
+            79,
+            80
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "arkts-keyboard-ambiguity",
+      "language": "arkts",
+      "group": "arkts",
+      "dimension": "ambiguity_uncertainty",
+      "relations": [
+        {
+          "id": "getKeyboardAvoidMode->getUIContext",
+          "description": "getKeyboardAvoidMode->getUIContext"
+        },
+        {
+          "id": "getUIContext->getKeyboardAvoidMode",
+          "description": "getUIContext->getKeyboardAvoidMode"
+        }
+      ],
+      "call_sites": [
+        {
+          "id": "apputil-91-reads-uicontext-mode",
+          "description": "从 AppUtil.getUIContext().getKeyboardAvoidMode() 取 mode",
+          "expected": "XesUtilTool/src/main/ets/utils/AppUtil.ets:91"
+        }
+      ],
+      "branches": [
+        {
+          "id": "string-resize",
+          "description": "typeof mode 为 string 且等于 KeyBoardAvoidMode.RESIZE 返回 RESIZE"
+        },
+        {
+          "id": "string-other-offset",
+          "description": "typeof mode 为 string 但非该字面量返回 OFFSET"
+        },
+        {
+          "id": "non-string-passthrough",
+          "description": "mode 非字符串时原样返回 mode"
+        }
+      ],
+      "uncertainty_required": true,
+      "source_provenance_required": true,
+      "expected_repositories": [
+        "registry-87be3c995a823343daae"
+      ],
+      "reference_evidence": [
+        {
+          "path": "XesUtilTool/src/main/ets/utils/AppUtil.ets",
+          "lines": [
+            90,
+            91,
+            92,
+            93,
+            94,
+            96,
+            99
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "kotlin-photo-filechain",
+      "language": "kotlin",
+      "group": "kotlin",
+      "dimension": "cross_file_two_hop",
+      "relations": [
+        {
+          "id": "TakePictureActivity.initView->FileManager.getPictureDirectory",
+          "description": "TakePictureActivity.initView->FileManager.getPictureDirectory"
+        },
+        {
+          "id": "TakePictureActivity.getFileResult->FileManager.createFile",
+          "description": "TakePictureActivity.getFileResult->FileManager.createFile"
+        }
+      ],
+      "call_sites": [
+        {
+          "id": "initview-132-getPictureDirectory",
+          "description": "initView 调用 FileManager.getPictureDirectory(this)",
+          "expected": "login/src/main/java/com/xes/cloudlearning/login/photo/activity/TakePictureActivity.kt:132"
+        },
+        {
+          "id": "getFileResult-261-createFile",
+          "description": "getFileResult 调用 FileManager.createFile",
+          "expected": "login/src/main/java/com/xes/cloudlearning/login/photo/activity/TakePictureActivity.kt:261"
+        },
+        {
+          "id": "filemanager-68-createFile-name",
+          "description": "createFile 用毫秒时间戳加 extension 构造 File",
+          "expected": "login/src/main/java/com/xes/cloudlearning/login/photo/manager/FileManager.kt:68"
+        }
+      ],
+      "branches": [
+        {
+          "id": "mediaDir-exists",
+          "description": "externalMediaDirs firstOrNull 建子目录，非空且 exists 返回 mediaDir"
+        },
+        {
+          "id": "fallback-filesDir",
+          "description": "否则回退 appContext.filesDir"
+        }
+      ],
+      "uncertainty_required": false,
+      "source_provenance_required": true,
+      "expected_repositories": [
+        "registry-0aa37cc40023de720ee6"
+      ],
+      "reference_evidence": [
+        {
+          "path": "login/src/main/java/com/xes/cloudlearning/login/photo/activity/TakePictureActivity.kt",
+          "lines": [
+            132,
+            257,
+            258,
+            259,
+            261,
+            262
+          ]
+        },
+        {
+          "path": "login/src/main/java/com/xes/cloudlearning/login/photo/manager/FileManager.kt",
+          "lines": [
+            26,
+            48,
+            50,
+            51,
+            53,
+            54,
+            56,
+            66,
+            67,
+            68
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "kotlin-permission-callers",
+      "language": "kotlin",
+      "group": "kotlin",
+      "dimension": "multi_caller_ambiguity",
+      "relations": [
+        {
+          "id": "PadScanHelper->RequestPermissionUtils.isPermissionGranted",
+          "description": "PadScanHelper->RequestPermissionUtils.isPermissionGranted"
+        },
+        {
+          "id": "PadScanHelper->RequestPermissionUtils.requestScanCamera",
+          "description": "PadScanHelper->RequestPermissionUtils.requestScanCamera"
+        },
+        {
+          "id": "ChangeServiceActivity->RequestPermissionUtils.requestScanCamera",
+          "description": "ChangeServiceActivity->RequestPermissionUtils.requestScanCamera"
+        },
+        {
+          "id": "RequestPermissionUtils.requestScanCamera->XesPermission.requestPermission",
+          "description": "RequestPermissionUtils.requestScanCamera->XesPermission.requestPermission"
+        }
+      ],
+      "call_sites": [
+        {
+          "id": "padscan-27-isPermissionGranted",
+          "description": "PadScanHelper 27 行检查 CAMERA",
+          "expected": "padhome/src/main/java/com/xes/app/hd/padhome/minecenter/PadScanHelper.kt:27"
+        },
+        {
+          "id": "padscan-28-requestScanCamera",
+          "description": "未授权调用 requestScanCamera，回调 openScan",
+          "expected": "padhome/src/main/java/com/xes/app/hd/padhome/minecenter/PadScanHelper.kt:28"
+        },
+        {
+          "id": "change-241-isPermissionGranted",
+          "description": "ChangeServiceActivity 241 行检查 CAMERA",
+          "expected": "login/src/main/java/com/xes/cloudlearning/login/activity/ChangeServiceActivity.kt:241"
+        },
+        {
+          "id": "change-242-requestScanCamera",
+          "description": "未授权调用 requestScanCamera，回调 startTokenScanActivity",
+          "expected": "login/src/main/java/com/xes/cloudlearning/login/activity/ChangeServiceActivity.kt:242"
+        }
+      ],
+      "branches": [
+        {
+          "id": "padscan-granted-or-denied",
+          "description": "PadScanHelper 已授权直接 openScan，未授权请求权限后回调 openScan"
+        },
+        {
+          "id": "change-granted-or-denied",
+          "description": "ChangeServiceActivity 已授权直接 startTokenScanActivity，未授权请求权限后回调 startTokenScanActivity"
+        }
+      ],
+      "uncertainty_required": false,
+      "source_provenance_required": true,
+      "expected_repositories": [
+        "registry-0aa37cc40023de720ee6"
+      ],
+      "reference_evidence": [
+        {
+          "path": "login/src/main/java/com/xes/cloudlearning/login/utils/RequestPermissionUtils.kt",
+          "lines": [
+            19,
+            20,
+            21,
+            31,
+            32,
+            33,
+            34,
+            35
+          ]
+        },
+        {
+          "path": "padhome/src/main/java/com/xes/app/hd/padhome/minecenter/PadScanHelper.kt",
+          "lines": [
+            27,
+            28,
+            30,
+            33
+          ]
+        },
+        {
+          "path": "login/src/main/java/com/xes/cloudlearning/login/activity/ChangeServiceActivity.kt",
+          "lines": [
+            241,
+            242,
+            244,
+            247
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "java-localcache-write",
+      "language": "java",
+      "group": "java",
+      "dimension": "cross_file_two_hop",
+      "relations": [
+        {
+          "id": "LocalCache.put->AppCacheUtil.put",
+          "description": "LocalCache.put->AppCacheUtil.put"
+        },
+        {
+          "id": "AppCacheUtil.put->XesCommonUtil.getInstance",
+          "description": "AppCacheUtil.put->XesCommonUtil.getInstance"
+        },
+        {
+          "id": "XesCommonUtil->getApplicationInstance",
+          "description": "XesCommonUtil->getApplicationInstance"
+        },
+        {
+          "id": "AppCacheUtil.put->getCacheDir",
+          "description": "AppCacheUtil.put->getCacheDir"
+        }
+      ],
+      "call_sites": [
+        {
+          "id": "localcache-57-AppCacheUtil.put",
+          "description": "LocalCache.put 调用 AppCacheUtil.put(CacheKey,json)",
+          "expected": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java:57"
+        },
+        {
+          "id": "appcache-77-file-path",
+          "description": "AppCacheUtil.put 用 getCacheDir()+\"/\"+key 构造文件",
+          "expected": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:77"
+        },
+        {
+          "id": "appcache-84-write",
+          "description": "AppCacheUtil.put 用 BufferedWriter 写入 value",
+          "expected": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java:84"
+        }
+      ],
+      "branches": [
+        {
+          "id": "status-branch",
+          "description": "ACCOUNT_MANAGER_STATUS 分支合并 statuData、序列化并调用 AppCacheUtil.put"
+        }
+      ],
+      "uncertainty_required": false,
+      "source_provenance_required": true,
+      "expected_repositories": [
+        "registry-535a93b85d26852d7c15"
+      ],
+      "reference_evidence": [
+        {
+          "path": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java",
+          "lines": [
+            47,
+            49,
+            50,
+            52,
+            54,
+            55,
+            57
+          ]
+        },
+        {
+          "path": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java",
+          "lines": [
+            76,
+            77,
+            80,
+            83,
+            84
+          ]
+        },
+        {
+          "path": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java",
+          "lines": [
+            8,
+            13,
+            14,
+            17,
+            21,
+            22
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "java-sign-static-import",
+      "language": "java",
+      "group": "java",
+      "dimension": "static_import_crossfile",
+      "relations": [
+        {
+          "id": "CommonRequestParam.getSign->RequestParamUtils.generateSignIno",
+          "description": "CommonRequestParam.getSign->RequestParamUtils.generateSignIno"
+        },
+        {
+          "id": "getSign->reflection_getter",
+          "description": "getSign->reflection_getter"
+        },
+        {
+          "id": "generateSignIno->MD5Utils.encodeMD5",
+          "description": "generateSignIno->MD5Utils.encodeMD5"
+        }
+      ],
+      "call_sites": [
+        {
+          "id": "commonparam-13-static-import",
+          "description": "静态导入 RequestParamUtils.generateSignIno",
+          "expected": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:13"
+        },
+        {
+          "id": "commonparam-77-calls-generateSignIno",
+          "description": "getSign 调用 generateSignIno(infoMap)",
+          "expected": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java:77"
+        },
+        {
+          "id": "requtil-64-put-sign",
+          "description": "generateSignIno 把 MD5 写入 COMMON_REQUEST_SIGN",
+          "expected": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java:64"
+        }
+      ],
+      "branches": [
+        {
+          "id": "field-collection",
+          "description": "getSign 收集当前类和直接父类 declared fields 并跳过 COMMON_REQUEST_SIGN"
+        },
+        {
+          "id": "getter-exception-null",
+          "description": "getFieldValueByName 反射 getter 异常时返回 null"
+        },
+        {
+          "id": "md5-sign",
+          "description": "generateSignIno 排序键拼接 &key=value 后 MD5 写入签名键"
+        }
+      ],
+      "uncertainty_required": false,
+      "source_provenance_required": true,
+      "expected_repositories": [
+        "registry-535a93b85d26852d7c15"
+      ],
+      "reference_evidence": [
+        {
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java",
+          "lines": [
+            13,
+            66,
+            67,
+            68,
+            69,
+            73,
+            74,
+            77,
+            78
+          ]
+        },
+        {
+          "path": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java",
+          "lines": [
+            52,
+            59,
+            61,
+            64
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "swift-setmode-callers",
+      "language": "swift",
+      "group": "swift",
+      "dimension": "callers_and_dispatch_ambiguity",
+      "relations": [
+        {
+          "id": "cellForRowAt->cell.setMode",
+          "description": "cellForRowAt->cell.setMode"
+        },
+        {
+          "id": "setMode->arrow_image_visibility",
+          "description": "setMode->arrow_image_visibility"
+        },
+        {
+          "id": "setMode->content_label_visibility",
+          "description": "setMode->content_label_visibility"
+        },
+        {
+          "id": "setMode->setting_switch_visibility",
+          "description": "setMode->setting_switch_visibility"
+        }
+      ],
+      "call_sites": [
+        {
+          "id": "line-533-typeOfCellArrow",
+          "description": "533 行调用 .typeOfCellArrow",
+          "expected": "XesAppSettingViewController.swift:533"
+        },
+        {
+          "id": "line-537-typeOfCellSwitch",
+          "description": "537 行调用 .typeOfCellSwitch",
+          "expected": "XesAppSettingViewController.swift:537"
+        },
+        {
+          "id": "line-543-typeOfCellSwitch",
+          "description": "543 行调用 .typeOfCellSwitch",
+          "expected": "XesAppSettingViewController.swift:543"
+        },
+        {
+          "id": "line-550-typeOfCellArrow",
+          "description": "550 行调用 .typeOfCellArrow",
+          "expected": "XesAppSettingViewController.swift:550"
+        },
+        {
+          "id": "line-560-typeOfCellSwitch",
+          "description": "560 行调用 .typeOfCellSwitch",
+          "expected": "XesAppSettingViewController.swift:560"
+        },
+        {
+          "id": "line-567-typeOfCellArrow",
+          "description": "567 行调用 .typeOfCellArrow",
+          "expected": "XesAppSettingViewController.swift:567"
+        },
+        {
+          "id": "line-570-typeOfCellDefault",
+          "description": "570 行调用 .typeOfCellDefault",
+          "expected": "XesAppSettingViewController.swift:570"
+        },
+        {
+          "id": "line-574-typeOfCellArrow",
+          "description": "574 行调用 .typeOfCellArrow",
+          "expected": "XesAppSettingViewController.swift:574"
+        },
+        {
+          "id": "line-578-typeOfCellArrow",
+          "description": "578 行调用 .typeOfCellArrow",
+          "expected": "XesAppSettingViewController.swift:578"
+        },
+        {
+          "id": "line-583-typeOfCellArrow",
+          "description": "583 行调用 .typeOfCellArrow",
+          "expected": "XesAppSettingViewController.swift:583"
+        },
+        {
+          "id": "line-586-typeOfCellArrow",
+          "description": "586 行调用 .typeOfCellArrow",
+          "expected": "XesAppSettingViewController.swift:586"
+        },
+        {
+          "id": "line-589-typeOfCellArrow",
+          "description": "589 行调用 .typeOfCellArrow",
+          "expected": "XesAppSettingViewController.swift:589"
+        }
+      ],
+      "branches": [
+        {
+          "id": "arrow-delivery",
+          "description": ".typeOfCellArrow: arrow 显示、content 显示、switch 隐藏，约束 right -46 width 150"
+        },
+        {
+          "id": "switch-delivery",
+          "description": ".typeOfCellSwitch: arrow 隐藏、content 隐藏、switch 显示，保留约束"
+        },
+        {
+          "id": "default-delivery",
+          "description": "其余/默认: arrow 隐藏、content 显示、switch 隐藏，constraint right -20 width 150"
+        }
+      ],
+      "uncertainty_required": true,
+      "source_provenance_required": true,
+      "expected_repositories": [
+        "registry-d2de2b0046e653075f4a"
+      ],
+      "reference_evidence": [
+        {
+          "path": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift",
+          "lines": [
+            529,
+            530,
+            533,
+            537,
+            543,
+            550,
+            560,
+            567,
+            570,
+            574,
+            578,
+            583,
+            586,
+            589
+          ]
+        },
+        {
+          "path": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingTableViewCell.swift",
+          "lines": [
+            11,
+            62,
+            68,
+            72,
+            76,
+            80
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "swift-preparedata-callers",
+      "language": "swift",
+      "group": "swift",
+      "dimension": "unresolved_and_source_readback",
+      "relations": [
+        {
+          "id": "viewDidLoad->prepareData(bare)",
+          "description": "viewDidLoad->prepareData(bare)"
+        },
+        {
+          "id": "networkRequest.success->prepareData",
+          "description": "networkRequest.success->prepareData"
+        },
+        {
+          "id": "networkRequest.fail->prepareData",
+          "description": "networkRequest.fail->prepareData"
+        },
+        {
+          "id": "prepareData declaration",
+          "description": "prepareData declaration"
+        }
+      ],
+      "call_sites": [
+        {
+          "id": "line-74-bare",
+          "description": "viewDidLoad 中裸调用 prepareData()",
+          "expected": "XesAppSettingViewController.swift:74"
+        },
+        {
+          "id": "line-120-success",
+          "description": "networkRequest 成功回调 self.prepareData()",
+          "expected": "XesAppSettingViewController.swift:120"
+        },
+        {
+          "id": "line-124-fail",
+          "description": "networkRequest 失败回调 self.prepareData()",
+          "expected": "XesAppSettingViewController.swift:124"
+        }
+      ],
+      "branches": [
+        {
+          "id": "viewdidload-timing",
+          "description": "viewDidLoad 中第74行在 networkRequest 之后同步调用"
+        },
+        {
+          "id": "network-success-timing",
+          "description": "成功回调解析 resultData 后调用第120行并 reloadData"
+        },
+        {
+          "id": "network-fail-timing",
+          "description": "失败回调隐藏 loading 后调用第124行"
+        }
+      ],
+      "uncertainty_required": false,
+      "source_provenance_required": true,
+      "expected_repositories": [
+        "registry-d2de2b0046e653075f4a"
+      ],
+      "reference_evidence": [
+        {
+          "path": "XesAppMain/XesAppMain/Swift/Setup/XesAppSettingViewController.swift",
+          "lines": [
+            68,
+            74,
+            110,
+            120,
+            124,
+            134
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "objc-orientation-callers",
+      "language": "objc",
+      "group": "objc",
+      "dimension": "multi_caller_crossfile",
+      "relations": [
+        {
+          "id": "XCLScanEngine->XCLScanPermissions",
+          "description": "XCLScanEngine->XCLScanPermissions"
+        },
+        {
+          "id": "XesAppAICameraManager->XCLScanPermissions",
+          "description": "XesAppAICameraManager->XCLScanPermissions"
+        },
+        {
+          "id": "XesAppWrongBookCameraManager->XCLScanPermissions",
+          "description": "XesAppWrongBookCameraManager->XCLScanPermissions"
+        }
+      ],
+      "call_sites": [
+        {
+          "id": "xclscanengine-165",
+          "description": "XCLScanEngine initParaWithPreView 中调用",
+          "expected": "XesAppBusinessService/Classes/Scan/XCLScanEngine.m:165"
+        },
+        {
+          "id": "wrongbook-243",
+          "description": "XesAppWrongBookCameraManager addStillImageOutput 中调用",
+          "expected": "XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m:243"
+        },
+        {
+          "id": "aicamera-248",
+          "description": "XesAppAICameraManager addStillImageOutput 中调用",
+          "expected": "XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m:248"
+        }
+      ],
+      "branches": [
+        {
+          "id": "orientation-map",
+          "description": "Portrait/LandscapeLeft/LandscapeRight/PortraitUpsideDown 四种映射正确"
+        },
+        {
+          "id": "orientation-default",
+          "description": "default 分支后函数末尾返回 AVCaptureVideoOrientationLandscapeLeft"
+        }
+      ],
+      "uncertainty_required": false,
+      "source_provenance_required": true,
+      "expected_repositories": [
+        "registry-bf8b8caa96d0fb18775a"
+      ],
+      "reference_evidence": [
+        {
+          "path": "XesAppBusinessService/Classes/Scan/XCLScanPermissions.m",
+          "lines": [
+            12,
+            14,
+            15,
+            17,
+            18,
+            21,
+            22,
+            25,
+            26,
+            30,
+            31,
+            37
+          ]
+        },
+        {
+          "path": "XesAppBusinessService/Classes/Scan/XCLScanEngine.m",
+          "lines": [
+            165
+          ]
+        },
+        {
+          "path": "XesAppBusinessService/Classes/XesAI/CameraManager/XesAppAICameraManager.m",
+          "lines": [
+            248
+          ]
+        },
+        {
+          "path": "XesAppBusinessService/Classes/WrongBookPicture/Manager/XesAppWrongBookCameraManager.m",
+          "lines": [
+            243
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "objcxx-crash-paths",
+      "language": "objc",
+      "group": "objc",
+      "dimension": "objcxx_branching_and_negative",
+      "relations": [
+        {
+          "id": "didSelectRow.case3->testStackOverflow",
+          "description": "didSelectRow.case3->testStackOverflow"
+        },
+        {
+          "id": "cppexceptionCrash->MyCPPClass.throwAnException",
+          "description": "cppexceptionCrash->MyCPPClass.throwAnException"
+        },
+        {
+          "id": "throwAnException->MyException",
+          "description": "throwAnException->MyException"
+        },
+        {
+          "id": "case7->catch std::exception->NSException",
+          "description": "case7->catch std::exception->NSException"
+        }
+      ],
+      "call_sites": [
+        {
+          "id": "didselectrow-95",
+          "description": "didSelectRowAtIndexPath 先 deselect 再 switch",
+          "expected": "XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm:95"
+        },
+        {
+          "id": "teststackoverflow-119",
+          "description": "case 3 直接调用 testStackOverflow",
+          "expected": "XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm:119"
+        },
+        {
+          "id": "cppexception-171",
+          "description": "cppexceptionCrash 创建 MyCPPClass 并调用 throwAnException",
+          "expected": "XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm:171"
+        }
+      ],
+      "branches": [
+        {
+          "id": "case-0",
+          "description": "row 0: performSelector testUndefineSelector"
+        },
+        {
+          "id": "case-1",
+          "description": "row 1: 空数组 test[1] 越界"
+        },
+        {
+          "id": "case-2",
+          "description": "row 2: NSDictionary 字面量 nil 值异常"
+        },
+        {
+          "id": "case-3",
+          "description": "row 3: testStackOverflow 自递归栈溢出"
+        },
+        {
+          "id": "case-4",
+          "description": "row 4: 全局队列异步 NSMutableArray 由 NSArray init 后 addObject 自身"
+        },
+        {
+          "id": "case-5",
+          "description": "row 5: raise(SIGBUS)"
+        },
+        {
+          "id": "case-6",
+          "description": "row 6: NSException raise testcrash"
+        },
+        {
+          "id": "case-7",
+          "description": "row 7: try cppexceptionCrash 捕获 std::exception 后抛 NSException"
+        },
+        {
+          "id": "case-8",
+          "description": "row 8: 直接调用 cppexceptionCrash 不捕获 C++ 异常"
+        },
+        {
+          "id": "case-9",
+          "description": "row 9: char* -1 写 *ptr=10 Mach 异常"
+        },
+        {
+          "id": "selfrecursive-166",
+          "description": "testStackOverflow 内第166行递归自身"
+        },
+        {
+          "id": "what-19",
+          "description": "MyException::what 返回 Something bad happened..."
+        }
+      ],
+      "uncertainty_required": false,
+      "source_provenance_required": true,
+      "expected_repositories": [
+        "registry-3c1af8bae32693799aed"
+      ],
+      "reference_evidence": [
+        {
+          "path": "XesAppConfigKit/NetworkHost/Controller/XesAppCrashTestViewController.mm",
+          "lines": [
+            13,
+            19,
+            24,
+            27,
+            29,
+            95,
+            101,
+            107,
+            113,
+            119,
+            124,
+            127,
+            133,
+            138,
+            144,
+            145,
+            146,
+            152,
+            157,
+            158,
+            165,
+            166,
+            169,
+            171,
+            172
+          ]
+        }
+      ]
+    }
+  ]
+}

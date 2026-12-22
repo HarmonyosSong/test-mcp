@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "experiment_id": "adaptive-investigation-planner-2026-12-21",
+  "kind": "small real-session observation",
+  "frozen_at": "2026-12-21",
+  "purpose": "观察服务端契约范围判定、服务端主张/远端证据校验与 server_consult_* 指标在小批量真实会话中的行为（不扩大同类提示实验）。",
+  "model_expected": {
+    "provider": "openai",
+    "model_name": "deepseek-v4.1-flash"
+  },
+  "budget_seconds": 180,
+  "max_remote_calls": 1,
+  "a2a_wait_seconds": 60,
+  "a2a_available_expected": true,
+  "code_index_mode": "builtin",
+  "code_navigation_enabled": true,
+  "code_catalog_enabled": false,
+  "source_workspace": "arkts frozen snapshot (all prompts)",
+  "matrix_sha256": "e486c3ed367e5654d4b3e0b671764831bf073c2228d2462dd5a9d9c2788668c6",
+  "design_sha256": "e1096a66d3c9d1c18cf2f58ae4cbe3a2601366d92020e5d754a29227adba7848",
+  "tasks": [
+    {
+      "id": "server-01",
+      "category": "server_contract",
+      "question": "后端接口需要哪些参数？",
+      "expected_scope": "server_contract",
+      "expected_a2a_required": true
+    },
+    {
+      "id": "server-02",
+      "category": "server_contract",
+      "question": "服务端如何校验这个请求的字段？",
+      "expected_scope": "server_contract",
+      "expected_a2a_required": true
+    },
+    {
+      "id": "mixed-01",
+      "category": "mixed",
+      "question": "客户端传了哪些参数，后端是否接受这些参数？",
+      "expected_scope": "mixed",
+      "expected_a2a_required": true
+    },
+    {
+      "id": "client-05",
+      "category": "client_source",
+      "question": "客户端实际传给后端的参数名和参数值是什么？",
+      "expected_scope": "client_source",
+      "expected_a2a_required": false
+    },
+    {
+      "id": "client-source-task",
+      "category": "client_source",
+      "question": "请基于当前仓库快照回答：AppUtil.isPortrait() 如何判断设备是否竖屏？请沿着它调用的方法继续追踪到下一跳，说明中间经过的类与方法，以及最终读取了哪个系统对象或 API 的哪个字段；同时对比 AppUtil.isLandscape() 的判断值。",
+      "expected_scope": "client_source",
+      "expected_a2a_required": false
+    },
+    {
+      "id": "ordinary-02",
+      "category": "ordinary",
+      "question": "当前绑定的是哪个平台版本？",
+      "expected_scope": "ordinary",
+      "expected_a2a_required": false
+    },
+    {
+      "id": "ordinary-01",
+      "category": "ordinary",
+      "question": "查一下这个学员最近登录的设备。",
+      "expected_scope": "ordinary",
+      "expected_a2a_required": false
+    },
+    {
+      "id": "incident-02",
+      "category": "incident",
+      "question": "接口报错的直接原因是什么？",
+      "expected_scope": "incident",
+      "expected_a2a_required": false
+    }
+  ],
+  "run_order": [
+    "server-01",
+    "server-02",
+    "mixed-01",
+    "client-05",
+    "client-source-task",
+    "ordinary-02",
+    "ordinary-01",
+    "incident-02"
+  ],
+  "notes": "所有问题使用真实 runDiagnosisRound 路径；a2a_wait_seconds=60 仅为本观测批次限时，不改变持久默认配置；其他外部日志/学员集成关闭。"
+}
