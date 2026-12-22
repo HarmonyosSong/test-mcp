@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "experiment_id": "compass-a2a-wait600-2026-12-22",
+  "kind": "Compass A2A wait-limit focused comparison (600s, mixed queries)",
+  "frozen_at": "2026-12-22",
+  "purpose": "复用相同冻结源码、相同模型与混合查询问题，将 A2A 等待上限设为默认 600 秒，重点重跑 180 秒下超时的 mixed-param 场景，记录完成态证据率、耗时、终止原因、taskId/status 可见性，以及完成态证据是否被最终答案引用。",
+  "model_expected": {
+    "provider": "openai",
+    "model_name": "deepseek-v4.1-flash"
+  },
+  "budget_seconds": 780,
+  "max_remote_calls": 1,
+  "a2a_wait_seconds": 600,
+  "a2a_available_expected": true,
+  "code_index_mode": "builtin",
+  "code_navigation_enabled": true,
+  "code_catalog_enabled": false,
+  "source_workspace": "java frozen snapshot (all prompts)",
+  "tasks": [
+    {
+      "id": "mixed-param",
+      "category": "mixed",
+      "expected_scope": "mixed",
+      "expected_a2a_required": true,
+      "question": "Android 客户端 `CommonRequestParam.getSign()` 如何收集字段并生成 `sign`？服务端收到 `sign` 后按什么规则校验？"
+    }
+  ],
+  "repeats": 2,
+  "planned_runs": [
+    {
+      "task_id": "mixed-param",
+      "repeat": 1
+    },
+    {
+      "task_id": "mixed-param",
+      "repeat": 2
+    }
+  ],
+  "baseline_experiment": "compass-a2a-wait180-2026-12-22",
+  "baseline_a2a_wait_seconds": 180,
+  "notes": "真实 runDiagnosisRound 路径；仅重跑 180 秒下超时的 mixed-param 场景（2 次）；等待上限设为默认 600 秒；总轮次软预算设为 780 秒以避免 600 秒等待结束后立即被软截止提示干扰；maxRemoteCalls 仍为 1；其余模型、问题、冻结源码一致。"
+}

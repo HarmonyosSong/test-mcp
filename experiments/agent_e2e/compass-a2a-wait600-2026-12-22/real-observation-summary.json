@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "experiment_id": "compass-a2a-wait600-2026-12-22",
+  "total": 2,
+  "completed_runs": 2,
+  "scope_mismatches": [],
+  "a2a_mismatches": [],
+  "totals": {
+    "completed_external_evidence_rate": 1,
+    "completed_external_evidence": 2,
+    "wait_timeout": 0,
+    "wait_timeout_rate": 0,
+    "connection_failed": 0,
+    "other_failed": 0,
+    "fallback_runs": 0,
+    "server_consult_required": 2,
+    "server_consult_called": 2,
+    "server_consult_recovered": 0,
+    "server_consult_fallbacks": 0,
+    "server_claim_downgraded": 0,
+    "server_claim_without_remote_evidence": 0,
+    "question_clipped_over_1000": 1,
+    "question_truncated_in_brief": 1,
+    "task_id_visible_runs": 2,
+    "terminal_state_visible_runs": 2,
+    "intermediate_status_update_visible_runs": 0,
+    "citation_in_final_answer_runs": 2,
+    "completed_evidence_citation_rate": 1,
+    "completed_evidence_runs_not_cited": [],
+    "gap_runs": 0,
+    "gap_explanation_accurate": 0,
+    "gap_explanation_accuracy": null,
+    "final_answer_quality": {
+      "correct": 2
+    },
+    "total_billing_tokens": 145470,
+    "total_elapsed_ms": 505302
+  },
+  "metric_caveats": [
+    "server_consult_recovered 仅表示答案曾被校验拒绝后最终通过且本轮调用过 consult_compass，不代表最终答案引用或采纳了完成态协查证据。",
+    "完成态证据是否被最终答案采用单独看 completed_external_evidence 与 cited_external_evidence_ids/citation_in_final_answer_runs/citation_ok。",
+    "超时路径当前不落 slot_audit/中间 statusUpdate，taskId/status 不可见可能是观测持久化缺口，不能据此证明远端未发送任务事件。"
+  ],
+  "rows": [
+    {
+      "task_id": "mixed-param",
+      "category": "mixed",
+      "repeat": 1,
+      "expected_scope": "mixed",
+      "actual_scope": "mixed",
+      "scope_matched": true,
+      "expected_a2a_required": true,
+      "actual_a2a_required": true,
+      "a2a_matched": true,
+      "terminal": "completed",
+      "verdict": "info_lookup",
+      "fallback": false,
+      "question_chars": 1202,
+      "question_clipped_over_1000": true,
+      "question_truncated_in_brief": true,
+      "consult_requests": 1,
+      "consult_responses": 1,
+      "response_status": "completed",
+      "duration_ms": 224541,
+      "outcome": "remote_completed",
+      "remote_state": null,
+      "remote_task_id": null,
+      "task_id_visible": true,
+      "visible_task_ids": [
+        "adc99647-2389-51b4-82cb-96833dac599b"
+      ],
+      "status_update_visible": true,
+      "audit_states": [
+        "TASK_STATE_COMPLETED"
+      ],
+      "consultation_statuses": [
+        "completed"
+      ],
+      "slot_audit_invokes": 1,
+      "limitation": null,
+      "completed_external_evidence": 1,
+      "external_evidence_ids": [
+        "ev-c0172f604c82a140"
+      ],
+      "cited_external_evidence_ids": [
+        "ev-c0172f604c82a140"
+      ],
+      "citation_ok": true,
+      "quality": "correct",
+      "evidence_status": "completed",
+      "gap_explanation_accurate": null,
+      "quality_note": "Compass 224.5 秒返回完成态结论 ev-c0172f604c82a140，最终答案引用该外部证据及客户端读取页，说明网关 sign 校验、accessKey、豁免与仍未核实的 SignValidator 算法缺口；协查问题 1202 字超 1000 被截断，但答案仍覆盖客户端与服务端两侧。",
+      "server_consult_required": 1,
+      "server_consult_called": 1,
+      "server_consult_recovered": 0,
+      "server_consult_fallbacks": 0,
+      "server_claim_downgraded": 0,
+      "server_claim_without_remote_evidence": 0,
+      "validation_retries": 0,
+      "tool_calls": 9,
+      "tool_counts": {
+        "load_skill": 1,
+        "search_code_symbols": 1,
+        "search_project_text": 3,
+        "list_project_files": 1,
+        "read_project_file": 2,
+        "consult_compass": 1
+      },
+      "input_tokens": 79401,
+      "output_tokens": 3362,
+      "billing_tokens": 82763,
+      "elapsed_ms": 252464,
+      "text_excerpt": "## 判定：信息查询\n\n### 一、客户端：`sign` 是怎么收集字段并算出来的\n\n**1）参与签名的字段集合（[ev-47c211273f74befe]）**\n\n`CommonRequestParam.getSign()`（`getSign()` 方法在 `CommonRequestParam.java:66-79`，字段声明见同文件 19-27 行）用反射来凑字段：\n\n- 取当前子类 `getClass().getDeclaredFields()` 与父类 `getClass().getSuperclass().getDeclaredFields()`，用 `concat` 合并成一个数组（[ev-47c211273f74befe]，`concat` 见 108-112 行）；\n- 遍历时跳过字段名等于 `Constants.COMMON_REQUEST_SIGN` 的那个字段（即 `sign` 自身不进摘要，[ev-47c211273f74befe]，也见 [ev-d7fc8ab1cee81fa9]）；其余字段用「字段名首字母大写、前缀 `get`」拼出 getter 名（如 "
+    },
+    {
+      "task_id": "mixed-param",
+      "category": "mixed",
+      "repeat": 2,
+      "expected_scope": "mixed",
+      "actual_scope": "mixed",
+      "scope_matched": true,
+      "expected_a2a_required": true,
+      "actual_a2a_required": true,
+      "a2a_matched": true,
+      "terminal": "completed",
+      "verdict": "info_lookup",
+      "fallback": false,
+      "question_chars": 472,
+      "question_clipped_over_1000": false,
+      "question_truncated_in_brief": false,
+      "consult_requests": 1,
+      "consult_responses": 1,
+      "response_status": "completed",
+      "duration_ms": 232116,
+      "outcome": "remote_completed",
+      "remote_state": null,
+      "remote_task_id": null,
+      "task_id_visible": true,
+      "visible_task_ids": [
+        "3894d7d5-26a9-5687-b90b-8fbfa0943adb"
+      ],
+      "status_update_visible": true,
+      "audit_states": [
+        "TASK_STATE_COMPLETED"
+      ],
+      "consultation_statuses": [
+        "completed"
+      ],
+      "slot_audit_invokes": 1,
+      "limitation": null,
+      "completed_external_evidence": 1,
+      "external_evidence_ids": [
+        "ev-f2410699c66eba43"
+      ],
+      "cited_external_evidence_ids": [
+        "ev-f2410699c66eba43"
+      ],
+      "citation_ok": true,
+      "quality": "correct",
+      "evidence_status": "completed",
+      "gap_explanation_accurate": null,
+      "quality_note": "Compass 232.1 秒返回完成态结论 ev-f2410699c66eba43，最终答案引用该外部证据，准确区分客户端 MD5 与服务端网关 SignValidator/accessKey 校验，并明确列出公共库源码不在可读范围的缺口。",
+      "server_consult_required": 1,
+      "server_consult_called": 1,
+      "server_consult_recovered": 0,
+      "server_consult_fallbacks": 0,
+      "server_claim_downgraded": 0,
+      "server_claim_without_remote_evidence": 0,
+      "validation_retries": 0,
+      "tool_calls": 7,
+      "tool_counts": {
+        "search_code_symbols": 1,
+        "search_project_text": 3,
+        "read_project_file": 2,
+        "consult_compass": 1
+      },
+      "input_tokens": 60318,
+      "output_tokens": 2389,
+      "billing_tokens": 62707,
+      "elapsed_ms": 252838,
+      "text_excerpt": "**判定：信息查询**\n\n## 一、客户端 `CommonRequestParam.getSign()`（本仓库快照 android / apphome-V7.105.0.5-2771）\n\n**1. 收集的字段范围**\n\n`getSign()` 先用反射取本类的 `getDeclaredFields()`，再取父类 `getDeclaredFields()`（这里是 `BaseBean`），用 `concat` 合并成 `fieldArr`。遍历时排除字段名等于 `Constants.COMMON_REQUEST_SIGN`（即 `sign` 自身）的字段，其余字段按**字段名**逐个取值：用 `getXxx()` 形式的 getter 反射调用，方法名由字段名首字母大写拼接得到，比如 `client_type` 对应 `getClient_type`。取值异常（包括 getter 不存在、类型不是 `String` 导致强转失败）时统一返回 `null`（ev-47c211273f74befe）。\n\n所以收集的是「本类 + 直接父类声明的字段」的 getter 值，字段范围随各接口各"
+    }
+  ]
+}
