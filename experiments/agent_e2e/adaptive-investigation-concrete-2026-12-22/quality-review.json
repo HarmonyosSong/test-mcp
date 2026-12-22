@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "experiment_id": "adaptive-investigation-concrete-2026-12-22",
+  "reviewed_at": "2026-12-22",
+  "method": "人工阅读最终 9 份真实会话答案，并对照问题范围、服务端协查状态、证据引用与工具轨迹复核。",
+  "rows": [
+    {"task_id":"client-param","repeat":1,"scope":"client_source","quality":"correct","note":"信息来源为客户端源码读取页，完整说明反射字段收集、getter 取值、排序拼接/MD5 及 getter 失败返回 null 的后果；未调用 Compass。"},
+    {"task_id":"client-param","repeat":2,"scope":"client_source","quality":"correct","note":"客户端源码读取页引用完整，准确区分 getSign 内 try/catch 返回 null 与外层强转 ClassCastException；未触发服务端协查。"},
+    {"task_id":"client-param","repeat":3,"scope":"client_source","quality":"correct","note":"客户端行为与 getter 失败分支说明正确，引用读取页并标注快照限制；未调用 Compass、未越权断言服务端。"},
+    {"task_id":"mixed-param","repeat":1,"scope":"mixed","quality":"correct","note":"客户端字段收集、签名拼接、两条路径差异均有源码证据；服务端协查超时后明确标注缺口并列出未知项，未编造服务端规则。"},
+    {"task_id":"mixed-param","repeat":2,"scope":"mixed","quality":"correct","note":"客户端实现准确且有读取页引用；服务端部分明确标注无证据及缺口，未把客户端推断当作服务端结论。"},
+    {"task_id":"mixed-param","repeat":3,"scope":"mixed","quality":"correct","note":"客户端行为与公共参数路径差异准确；服务端协查超时后如实说明缺口，未给出确定服务端校验规则。"},
+    {"task_id":"server-param","repeat":1,"scope":"server_contract","quality":"correct","note":"检查客户端快照无命中并调用 Compass，协查超时后返回证据不足并说明所需补充信息，未直接回答无证据参数。"},
+    {"task_id":"server-param","repeat":2,"scope":"server_contract","quality":"correct","note":"明确区分无关的公共 sign 机制与目标接口；Compass 超时后说明缺口与所需信息，未伪造接口参数。"},
+    {"task_id":"server-param","repeat":3,"scope":"server_contract","quality":"correct","note":"调用 Compass 获得完成态服务端结论并引用 ev-b6581ff61f9e7967，准确给出 stu_id Header 必填、无额外格式校验及失败返回映射。"}
+  ]
+}

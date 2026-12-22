@@ -6,6 +6,7 @@ import { MCPClient } from '@mastra/mcp';
 import { createCapabilitySession, createRoundCapabilitySession } from '../src/capabilities/session.js';
 import {
   CapabilityMcp,
+  codeIndexConfigured,
   discoverLocalTools,
   LOG_ROUND_LABEL_HEADER,
   LOG_ROUND_START_HEADER,
@@ -20,6 +21,7 @@ test('code index 默认关闭但显式传递空 command，配置后总超时覆�
   const disabled = loadRuntimeConfig({});
   const disabledEnvironment = repositoryServerEnvironment(disabled, '/tmp/runtime-snapshot');
   assert.equal(disabled.codeIndexCommand, '');
+  assert.equal(codeIndexConfigured(disabled), false);
   assert.equal(disabled.codeIndexCacheDir, resolve(disabled.projectRoot, '.data/codebase-memory'));
   assert.equal(disabledEnvironment.HARMONY_AGENT_CODE_INDEX_COMMAND, '');
   assert.equal(disabledEnvironment.HARMONY_AGENT_CODE_INDEX_MODE, 'fast');
@@ -31,6 +33,7 @@ test('code index 默认关闭但显式传递空 command，配置后总超时覆�
   assert.equal(loadRuntimeConfig({ HARMONY_AGENT_CODE_INDEX_COMMAND: '  ' }).codeIndexCommand, '');
 
   const builtin = loadRuntimeConfig({ HARMONY_AGENT_CODE_INDEX_MODE: 'builtin', HARMONY_AGENT_CODE_INDEX_COMMAND: 'ignored' });
+  assert.equal(codeIndexConfigured(builtin), true);
   const env = repositoryServerEnvironment(builtin, '/tmp/runtime-snapshot');
   assert.equal(env.HARMONY_AGENT_CODE_INDEX_COMMAND, '');
   assert.equal(env.HARMONY_AGENT_CODE_INDEX_MODE, 'builtin');
@@ -216,6 +219,26 @@ test('round factory mounts learner; knowledge/log 降级时记 unavailable，不
     assert.deepEqual(Object.keys(session.toolsets.learner!), ['lookup_learner']);
     // simulation_login 未配置 API_MCP 时同样记 unavailable（optional 注册的有意行为）。
     assert.deepEqual(session.unavailable, ['knowledge', 'log', 'simulation_login']);
+  } finally {
+    await session.close();
+  }
+});
+
+test('round factory can omit code catalog to isolate text-only source tool surface', async () => {
+  const provider = new CapabilityMcp(loadRuntimeConfig({}));
+  provider.createKnowledgeSession = async () => null;
+  provider.createLogSession = async () => null;
+  let catalogCalls = 0;
+  provider.createCodeIndexSession = async () => {
+    catalogCalls += 1;
+    return null;
+  };
+  const session = await createRoundCapabilitySession(provider, {
+    conversationId: 'conv-1', messageId: 'msg-1', runId: 'run-1', workspacePath: null,
+  }, { includeCodeCatalog: false });
+  try {
+    assert.equal(catalogCalls, 0);
+    assert.equal(Object.hasOwn(session.toolsets, 'code_index'), false);
   } finally {
     await session.close();
   }

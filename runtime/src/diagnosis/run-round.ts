@@ -39,7 +39,7 @@ import { saveWithRetry } from '../product/write-retry.js';
 import { redactRecord, redactRecordInPlace, redactSensitiveText } from '../security/redaction.js';
 import { appendDiagnosisOutcome, archiveDiagnosisCase } from '../observability/cases.js';
 import { recordConversationEvent } from '../observability/conversation-span-file-exporter.js';
-import { DiagnosisAgent, type DiagnosisStreamEvent } from './agent.js';
+import { DiagnosisAgent, type DiagnosisStreamEvent, type ToolTraceEntry } from './agent.js';
 import { analyzeFollowupWithSource, synthesizeYachFollowupReply, type FollowupAnalysis } from './followup-analysis.js';
 import { createStreamRedactor } from '../security/stream-redaction.js';
 import type { AgentSlotRegistry } from '../orchestration/agent-slot-registry.js';
@@ -77,6 +77,12 @@ export interface RunDiagnosisRoundOptions {
     boundSource?: BoundSourceContext;
     signal?: AbortSignal;
   }) => Promise<Partial<Pick<ConversationRecord, 'workspace_path' | 'repository_id' | 'repository_name' | 'requested_ref' | 'resolved_commit' | 'source_repositories' | 'source_completeness' | 'source_limitations' | 'platform' | 'product_line' | 'form_factor' | 'version' | 'build'>>>;
+  /** 只有代码索引已配置时才向模型暴露 search_code_symbols/get_code_outline/trace_code_path。 */
+  codeNavigationEnabled?: boolean;
+  /** 是否挂载版本目录代码索引（search_code_index 等）；默认挂载，评测可显式关闭以隔离工具面。 */
+  codeCatalogEnabled?: boolean;
+  /** 评测观察：接收未截断的完整工具请求/响应轨迹。 */
+  onToolTrace?: (entry: ToolTraceEntry) => void;
   /** 配置完成才挂载 decompile_binary 工具（三方 SDK 二进制反编译；工具可用性即能力边界）。 */
   decompileBinary?: {
     jadxPath: string;
@@ -692,7 +698,7 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
       abortSignal,
       // 本轮开始时刻：log-mcp 据此把本轮日志实时写进独立文件（秒级粒度）。
       roundStartedAtMs: Date.parse(assistantMessage.created_at) || Date.now(),
-    });
+    }, { includeCodeCatalog: options.codeCatalogEnabled ?? true });
 
     const capabilityContext: CapabilityContext = {
       conversationId: conversation.id,
@@ -769,7 +775,9 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
 
     const toolsets = {
       ...capabilitySession.toolsets,
-      ...createLazySourceToolset(sourceHolder),
+      ...createLazySourceToolset(sourceHolder, {
+        includeCodeNavigation: options.codeNavigationEnabled ?? true,
+      }),
       ...(Object.keys(roundTools).length > 0 ? { round: roundTools } : {}),
     } as unknown as ToolsetsInput;
 
@@ -786,6 +794,9 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
       abortSignal,
       softDeadlineAt,
       messageId: assistantMessage.id,
+      onToolTrace: options.onToolTrace
+        ? (entry) => options.onToolTrace!(redactRecord(entry, redact))
+        : undefined,
     })) {
       if (event.type === 'text') {
         const delta = streamRedactor.push(event.delta);

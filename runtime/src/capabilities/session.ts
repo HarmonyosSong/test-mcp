@@ -117,7 +117,11 @@ export async function createCapabilitySession(
 }
 
 /** Shared by Web, IM and evaluation; A2A/Graphify require their own approved registrations. */
-export function createRoundCapabilitySession(provider: CapabilityMcp, context: CapabilityContext): Promise<CapabilitySession> {
+export function createRoundCapabilitySession(
+  provider: CapabilityMcp,
+  context: CapabilityContext,
+  options: { includeCodeCatalog?: boolean } = {},
+): Promise<CapabilitySession> {
   const registrations: CapabilityRegistration[] = [{
     id: 'knowledge',
     optional: true,
@@ -134,7 +138,7 @@ export function createRoundCapabilitySession(provider: CapabilityMcp, context: C
       return session ? { toolsets: session.toolsets, close: () => session.client.disconnect() } : null;
     },
   });
-  registrations.push({
+  if (options.includeCodeCatalog !== false) registrations.push({
     id: 'code_index',
     optional: true,
     create: async () => {

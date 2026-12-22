@@ -163,6 +163,7 @@ async function run(
     conversation?: Partial<DiagnosisRunInput['conversation']>;
     toolsets?: DiagnosisRunInput['toolsets'];
     softDeadlineAt?: number | null;
+    onToolTrace?: DiagnosisRunInput['onToolTrace'];
   } = {},
 ): Promise<DiagnosisStreamEvent[]> {
   const events: DiagnosisStreamEvent[] = [];
@@ -171,9 +172,40 @@ async function run(
     content,
     toolsets: options.toolsets,
     softDeadlineAt: options.softDeadlineAt,
+    onToolTrace: options.onToolTrace,
   })) events.push(event);
   return events;
 }
+
+test('完整工具轨迹回调保留未截断请求与响应并关联 call ID', async () => {
+  const largeText = '完整响应'.repeat(300);
+  const traces: Array<Record<string, unknown>> = [];
+  const lookup = createTool({
+    id: 'lookup_issue',
+    description: 'Look up a product support rule.',
+    inputSchema: z.object({ query: z.string() }),
+    execute: async ({ query }) => ({ matches: [{ name: query, text: largeText }] }),
+  });
+  const { diagnosis } = await setup([
+    { tool: 'lookup_issue', args: { query: '入口没有显示' } },
+    { text: anchored('info_lookup', '该入口仅对符合条件的课程开放。') },
+  ]);
+  const events = await run(diagnosis, '为什么我的课程没有这个入口？', {
+    toolsets: { knowledge: { lookup_issue: lookup } },
+    onToolTrace: entry => { traces.push(entry as unknown as Record<string, unknown>); },
+  });
+
+  assert.equal(events.at(-1)?.type, 'completed');
+  assert.equal(traces.length, 2);
+  assert.equal(traces[0]?.phase, 'request');
+  assert.equal(traces[0]?.tool, 'lookup_issue');
+  assert.deepEqual(traces[0]?.arguments, { query: '入口没有显示' });
+  assert.equal(traces[1]?.phase, 'response');
+  assert.equal(traces[1]?.call_id, traces[0]?.call_id);
+  assert.equal(traces[1]?.status, 'completed');
+  assert.equal((traces[1]?.result as { matches?: Array<{ text?: string }> })?.matches?.[0]?.text, largeText);
+  assert.ok(JSON.stringify(traces[1]?.result).length > 1000);
+});
 
 test('unmatched tool calls close as failed once with unknown result semantics', () => {
   const event = {
@@ -794,6 +826,32 @@ test('代码导航约束写入提示：导航只是线索，失败回退文本�
   assert.match(prompt, /不得引用为证据/);
   assert.match(prompt, /read_project_file 核实对应文件内容/);
   assert.match(prompt, /回退到 search_project_text/);
+});
+
+test('仅文本源码工具时提示不注入代码导航约束', async () => {
+  const { diagnosis, scripted } = await setup([
+    { text: anchored('insufficient_evidence', '需要读取命中源码并验证观察范围。') },
+  ]);
+  const read = createTool({
+    id: 'read_project_file',
+    description: 'Read source.',
+    inputSchema: z.object({}),
+    execute: async () => ({}),
+  });
+  const search = createTool({
+    id: 'search_project_text',
+    description: 'Search text.',
+    inputSchema: z.object({}),
+    execute: async () => ({}),
+  });
+  const events = await run(diagnosis, '请定位 refresh 的调用路径。', {
+    toolsets: { repository: { read_project_file: read, search_project_text: search } },
+  });
+
+  assert.equal(events.at(-1)?.type, 'completed');
+  const prompt = JSON.stringify(scripted.prompts);
+  assert.doesNotMatch(prompt, /代码导航工具约束/);
+  assert.doesNotMatch(prompt, /search_code_symbols/);
 });
 
 test('历史回放按字符预算裁剪：丢弃最早轮次并插入省略说明，当前提问永远保留', async () => {
@@ -2418,4 +2476,214 @@ test('组件第二跳在同一次诊断内按需续查，游标失效也保留�
       assert.ok(reads.some(e=>e.location==='ui/Entry12.ets:178'));
     } else assert.ok(entries.some(e=>e.source==='mcp:read_project_file' && e.location===path+':1' && prompt.includes(e.id)));
   }
+});
+
+test('证据纪律观测：源码读取页校验触发后可重答恢复并记录计数', async () => {
+  const file = { path: 'PriceFormatter.ts', start_line: 1, end_line: 1, content: '1: return true;' };
+  const identity = { repository_id: 'repo-obs', resolved_commit: 'c'.repeat(40) };
+  const probe = new ObservationRegistry({ sourceContext: identity });
+  const captured = probe.capture('read_project_file', { relative_path: 'PriceFormatter.ts' }, file) as {
+    evidence_refs: Array<{ id: string }>;
+  };
+  const readId = captured.evidence_refs[0]!.id;
+  const bad = anchored('info_lookup', 'formatPrice 的实现在 PriceFormatter 中。');
+  const good = anchored('info_lookup', `formatPrice 的实现在 PriceFormatter 中，见 ${readId}。`);
+  const { diagnosis, scripted } = await setup([
+    { tool: 'read_project_file', args: { relative_path: 'PriceFormatter.ts' } },
+    { text: bad },
+    { text: good },
+  ]);
+  const read = createTool({
+    id: 'read_project_file',
+    description: 'read',
+    inputSchema: z.object({ relative_path: z.string() }),
+    execute: async () => file,
+  });
+  const events = await run(diagnosis, '请说明 formatPrice 的实现逻辑。', {
+    conversation: {
+      workspace_path: '/fixture',
+      repository_id: identity.repository_id,
+      resolved_commit: identity.resolved_commit,
+    },
+    toolsets: { repository: { read_project_file: read } },
+  });
+  const final = events.at(-1);
+  assert.ok(final?.type === 'completed');
+  if (final?.type !== 'completed') return;
+  assert.equal(final.text, good);
+  assert.equal(final.verdict, 'info_lookup');
+  assert.equal(final.tool_usage.validation_retries, 1);
+  assert.equal(final.tool_usage.source_read_validation_triggers, 1);
+  assert.equal(final.tool_usage.source_read_validation_retries, 1);
+  assert.equal(final.tool_usage.source_read_validation_recovered, 1);
+  assert.equal(final.tool_usage.source_read_validation_fallbacks, 0);
+  assert.match(JSON.stringify(scripted.prompts.at(-1)), /读取页|read_project_file/);
+});
+
+test('证据纪律观测：重答后仍缺读取页会耗尽重试并记录兜底', async () => {
+  const file = { path: 'PriceFormatter.ts', start_line: 1, end_line: 1, content: '1: return true;' };
+  const identity = { repository_id: 'repo-obs', resolved_commit: 'c'.repeat(40) };
+  const bad = anchored('info_lookup', 'formatPrice 的实现在 PriceFormatter 中。');
+  const { diagnosis } = await setup([
+    { tool: 'read_project_file', args: { relative_path: 'PriceFormatter.ts' } },
+    { text: bad },
+    { text: bad },
+    { text: bad },
+  ]);
+  const read = createTool({
+    id: 'read_project_file',
+    description: 'read',
+    inputSchema: z.object({ relative_path: z.string() }),
+    execute: async () => file,
+  });
+  const events = await run(diagnosis, '请说明 formatPrice 的实现逻辑。', {
+    conversation: {
+      workspace_path: '/fixture',
+      repository_id: identity.repository_id,
+      resolved_commit: identity.resolved_commit,
+    },
+    toolsets: { repository: { read_project_file: read } },
+  });
+  const final = events.at(-1);
+  assert.ok(final?.type === 'completed');
+  if (final?.type !== 'completed') return;
+  assert.equal(final.verdict, null);
+  assert.match(final.text, /未通过证据校验/);
+  assert.equal(final.tool_usage.validation_retries, 2);
+  assert.equal(final.tool_usage.source_read_validation_triggers, 3);
+  assert.equal(final.tool_usage.source_read_validation_retries, 2);
+  assert.equal(final.tool_usage.source_read_validation_recovered, 0);
+  assert.equal(final.tool_usage.source_read_validation_fallbacks, 1);
+});
+
+test('证据纪律观测：非源码读取页校验失败不增加源码校验计数', async () => {
+  const { diagnosis } = await setup([
+    { text: '判定：信息查询\n见 ev-0000000000000000。' },
+    { text: anchored('info_lookup', '学员信息如下。') },
+  ]);
+  const events = await run(diagnosis, '查一下学员信息');
+  const final = events.at(-1);
+  assert.ok(final?.type === 'completed');
+  if (final?.type !== 'completed') return;
+  assert.equal(final.tool_usage.validation_retries, 1);
+  assert.equal(final.tool_usage.source_read_validation_triggers, 0);
+  assert.equal(final.tool_usage.source_read_validation_retries, 0);
+  assert.equal(final.tool_usage.source_read_validation_recovered, 0);
+  assert.equal(final.tool_usage.source_read_validation_fallbacks, 0);
+});
+
+test('服务端契约观测：无远端证据被拒后可调用协查恢复并记录计数', async () => {
+  const question = '后端接口需要哪些参数？';
+  const consultResult = {
+    status: 'completed',
+    conclusion: '服务端接口需要 userId 和 token，token 必须非空。',
+    consultation_id: 'consult-metric-1',
+    truncated: false,
+  };
+  const probe = new ObservationRegistry();
+  const captured = probe.capture('consult_compass', { question }, consultResult) as {
+    evidence_refs: Array<{ id: string }>;
+  };
+  const consultId = captured.evidence_refs[0]!.id;
+  const { diagnosis, scripted } = await setup([
+    { text: anchored('info_lookup', '后端需要 userId 和 token 两个参数。') },
+    { tool: 'consult_compass', args: { question } },
+    { text: anchored('info_lookup', `后端需要 userId 和 token 两个参数，见 ${consultId}。`) },
+  ]);
+  const consult = createTool({
+    id: 'consult_compass',
+    description: 'delegate',
+    inputSchema: z.object({ question: z.string() }),
+    execute: async () => consultResult,
+  });
+  const events = await run(diagnosis, question, { toolsets: { round: { consult_compass: consult } } });
+  const final = events.at(-1);
+  assert.ok(final?.type === 'completed');
+  if (final?.type !== 'completed') return;
+  assert.equal(final.verdict, 'info_lookup');
+  assert.equal(final.tool_usage.validation_retries, 1);
+  assert.equal(final.tool_usage.server_consult_required, 1);
+  assert.equal(final.tool_usage.server_consult_called, 1);
+  assert.equal(final.tool_usage.server_claim_without_remote_evidence, 1);
+  assert.equal(final.tool_usage.server_consult_recovered, 1);
+  assert.equal(final.tool_usage.server_consult_fallbacks, 0);
+  assert.equal(final.tool_usage.server_claim_downgraded, 0);
+  assert.match(JSON.stringify(scripted.prompts[1]), /服务端契约尚未核实/);
+  assert.match(JSON.stringify(scripted.prompts[0]), /当前问题范围提示（可修正）：服务端契约/);
+});
+
+test('服务端契约观测：连续输出确定服务端主张会耗尽重试并记录兜底', async () => {
+  const question = '服务端如何校验这个请求的字段？';
+  const bad = anchored('info_lookup', '服务端要求 token 必须非空，缺失时拒绝请求。');
+  const { diagnosis } = await setup([{ text: bad }, { text: bad }, { text: bad }]);
+  const events = await run(diagnosis, question);
+  const final = events.at(-1);
+  assert.ok(final?.type === 'completed');
+  if (final?.type !== 'completed') return;
+  assert.equal(final.verdict, null);
+  assert.match(final.text, /未通过证据校验/);
+  assert.equal(final.tool_usage.validation_retries, 2);
+  assert.equal(final.tool_usage.server_consult_required, 1);
+  assert.equal(final.tool_usage.server_consult_called, 0);
+  assert.equal(final.tool_usage.server_claim_without_remote_evidence, 3);
+  assert.equal(final.tool_usage.server_consult_recovered, 0);
+  assert.equal(final.tool_usage.server_consult_fallbacks, 1);
+});
+
+test('服务端契约观测：客户端参数查询不要求服务端协查，直接调用协查无需恢复', async () => {
+  const question = '客户端实际传给后端的参数名和参数值是什么？';
+  const client = await setup([{ text: anchored('info_lookup', '客户端传给后端的参数名为 user_id 和 token。') }]);
+  const clientFinal = (await run(client.diagnosis, question)).at(-1);
+  assert.ok(clientFinal?.type === 'completed');
+  if (clientFinal?.type === 'completed') {
+    assert.equal(clientFinal.tool_usage.server_consult_required, 0);
+    assert.equal(clientFinal.tool_usage.server_consult_called, 0);
+    assert.equal(clientFinal.tool_usage.server_claim_without_remote_evidence, 0);
+    assert.equal(clientFinal.tool_usage.server_consult_recovered, 0);
+    assert.equal(clientFinal.tool_usage.server_consult_fallbacks, 0);
+  }
+
+  const serverQuestion = '后端接口需要哪些参数？';
+  const result = { status: 'completed', conclusion: '需要 userId 和 token。', consultation_id: 'c2', truncated: false };
+  const probe = new ObservationRegistry();
+  const id = (probe.capture('consult_compass', { question: serverQuestion }, result) as {
+    evidence_refs: Array<{ id: string }>;
+  }).evidence_refs[0]!.id;
+  const direct = await setup([
+    { tool: 'consult_compass', args: { question: serverQuestion } },
+    { text: anchored('info_lookup', `后端需要 userId 和 token，见 ${id}。`) },
+  ]);
+  const consult = createTool({
+    id: 'consult_compass', description: 'delegate',
+    inputSchema: z.object({ question: z.string() }),
+    execute: async () => result,
+  });
+  const directFinal = (await run(direct.diagnosis, serverQuestion, { toolsets: { round: { consult_compass: consult } } })).at(-1);
+  assert.ok(directFinal?.type === 'completed');
+  if (directFinal?.type === 'completed') {
+    assert.equal(directFinal.tool_usage.server_consult_required, 1);
+    assert.equal(directFinal.tool_usage.server_consult_called, 1);
+    assert.equal(directFinal.tool_usage.server_claim_without_remote_evidence, 0);
+    assert.equal(directFinal.tool_usage.server_consult_recovered, 0);
+    assert.equal(directFinal.tool_usage.server_consult_fallbacks, 0);
+  }
+});
+
+test('服务端契约观测：被拒后仅改写为证据不足且未调用协查不计为恢复', async () => {
+  const question = '后端接口需要哪些参数？';
+  const { diagnosis } = await setup([
+    { text: anchored('info_lookup', '后端需要 userId 和 token 两个参数。') },
+    { text: anchored('insufficient_evidence', '缺少具体接口信息，服务端契约尚未核实，需要服务端协查确认。') },
+  ]);
+  const final = (await run(diagnosis, question)).at(-1);
+  assert.ok(final?.type === 'completed');
+  if (final?.type !== 'completed') return;
+  assert.equal(final.verdict, 'insufficient_evidence');
+  assert.equal(final.tool_usage.validation_retries, 1);
+  assert.equal(final.tool_usage.server_consult_required, 1);
+  assert.equal(final.tool_usage.server_consult_called, 0);
+  assert.equal(final.tool_usage.server_claim_without_remote_evidence, 1);
+  assert.equal(final.tool_usage.server_consult_recovered, 0);
+  assert.equal(final.tool_usage.server_consult_fallbacks, 0);
+  assert.equal(final.tool_usage.server_claim_downgraded, 1);
 });

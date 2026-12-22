@@ -23,7 +23,7 @@ import {
 } from './bug-evaluation/index.js';
 import { EVAL_LAB_API_MOUNT, createEvalLabModule, type EvalLabModule } from './eval-lab/index.js';
 import { RepositoryCapability, SnapshotNotReadyError } from './capabilities/repository.js';
-import { CapabilityMcp } from './capabilities/mcp.js';
+import { CapabilityMcp, codeIndexConfigured } from './capabilities/mcp.js';
 import { loadCodeIndexScopeSummary } from './capabilities/code-index-scope.js';
 import { SkillRegistry } from './diagnosis/skills.js';
 import { DiagnosisAgent } from './diagnosis/agent.js';
@@ -388,7 +388,7 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
       mcp_tools: [
         ...REPOSITORY_MCP_TOOL_NAMES,
         ...CODE_CATALOG_MCP_TOOL_NAMES,
-        ...(config.codeIndexCommand || config.codeIndexMode==='builtin' ? CODE_INDEX_MCP_TOOL_NAMES : []),
+        ...(codeIndexConfigured(config) ? CODE_INDEX_MCP_TOOL_NAMES : []),
         ...(config.logMcpUrl ? [...LOG_MCP_TOOL_NAMES] : []),
       ],
       constraints: ['read-only', 'no-shell', 'no-code-changes', 'no-deveco-cli'],

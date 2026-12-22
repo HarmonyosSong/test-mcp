@@ -42,6 +42,7 @@ import {
 import { recordRoundThinking } from "../observability/conversation-span-file-exporter.js";
 import { getOpikRequestId } from "../observability/opik-request-context.js";
 import { validateFinalAnswer, type VerdictMarker } from "./final-answer-validator.js";
+import { assessInvestigationScope, type InvestigationScopeAssessment } from "./investigation-scope.js";
 import { type Platform, bindingHistoryOf, evidencedPlatformsOf, inheritPlatformScope, mentionedPlatforms, platformReferences, sourceRouteOf, summarizeToolArguments } from "./source-binding.js";
 import { extractCurrentQuestion } from "../channels/yach/history.js";
 import { remoteLogAvailabilityNotice } from "./remote-log-prompt.js";
@@ -161,6 +162,26 @@ export type DiagnosisStreamEvent =
       tool_usage: Record<string, number | string>;
     };
 
+/** 评测观测：完整请求与响应，不截断，保留 call ID 与状态（不进入对话/界面摘要）。 */
+export type ToolTraceEntry =
+  | {
+    phase: 'request';
+    call_id: string;
+    tool: string;
+    arguments: Record<string, unknown>;
+    created_at: string;
+  }
+  | {
+    phase: 'response';
+    call_id: string;
+    tool: string;
+    status: 'completed' | 'failed';
+    result: unknown;
+    error?: unknown;
+    duration_ms: number | null;
+    created_at: string;
+  };
+
 export interface DiagnosisRunInput {
   caseArchiveDir?: string;
   sourceHolder?: Parameters<typeof sourceRouteOf>[2];
@@ -202,6 +223,8 @@ export interface DiagnosisRunInput {
   onFixtureObservation?: (id: string, text: string, page?: Record<string, unknown>) => void;
   /** Evaluation only. Keep the validator's response separate from the discarded draft. */
   onFixtureRejection?: (feedback: string) => void;
+  /** Evaluation only. 完整工具请求/响应观测（不截断）；调用方负责持久化与脱敏。 */
+  onToolTrace?: (entry: ToolTraceEntry) => void;
   onProgress?: (notes: Progress | undefined, gaps: string[]) => void;
   /** Assistant message id for per-conversation observability files. */
   messageId?: string;
@@ -480,6 +503,28 @@ export class DiagnosisAgent {
     let progressUpdates = 0;
     let excludedClaims = 0;
     let validationRetries = 0;
+    let sourceReadValidationTriggers = 0;
+    let sourceReadValidationRetries = 0;
+    let sourceReadValidationRecovered = 0;
+    let sourceReadValidationFallbacks = 0;
+    let serverClaimWithoutRemoteEvidence = 0;
+    let serverConsultRecovered = 0;
+    let serverConsultFallbacks = 0;
+    let serverClaimDowngraded = 0;
+    const serverConsultToolCalled = () => [...steps.values()].some(event =>
+      event.tool === 'consult_compass' || event.tool === 'request_compass_followup');
+    const scopeEvidence = () => {
+      const entries = [...registry.entries.values()].filter(entry => isRelevantObservation(entry, input.conversation));
+      return {
+        source: entries.some(entry => entry.kind === 'source' && entry.source === 'mcp:read_project_file'),
+        logs: entries.some(entry => entry.kind === 'log'),
+        compass: entries.some(entry => entry.kind === 'external'
+          && (entry.source === 'compass:consult_compass' || entry.source === 'compass:compass_followup')
+          && entry.observation_context?.truncated !== true),
+        user_input: topic.userTexts.length > 0,
+      };
+    };
+    let investigationScopeAssessment: InvestigationScopeAssessment = assessInvestigationScope(currentQuestion, { user_input: topic.userTexts.length > 0 });
     let resolvedSourceCitations = 0;
     const updateProgress = () => input.onProgress?.(progress, [...coverage.gaps]);
     const guard = new RoundGuard({
@@ -717,6 +762,16 @@ export class DiagnosisAgent {
       progress_updates: progressUpdates,
       excluded_claims: excludedClaims,
       validation_retries: validationRetries,
+      source_read_validation_triggers: sourceReadValidationTriggers,
+      source_read_validation_retries: sourceReadValidationRetries,
+      source_read_validation_recovered: sourceReadValidationRecovered,
+      source_read_validation_fallbacks: sourceReadValidationFallbacks,
+      server_consult_required: investigationScopeAssessment.a2aRequired ? 1 : 0,
+      server_consult_called: serverConsultToolCalled() ? 1 : 0,
+      server_consult_recovered: serverConsultRecovered,
+      server_consult_fallbacks: serverConsultFallbacks,
+      server_claim_downgraded: serverClaimDowngraded,
+      server_claim_without_remote_evidence: serverClaimWithoutRemoteEvidence,
       resolved_source_citations: resolvedSourceCitations,
       ...(targetRequests.length ? { request_targets:targetRequests.length, request_evidence_matched:matchedRequests() } : {}),
       model_requests: modelRequests + usage.summaryRequests,
@@ -871,11 +926,14 @@ export class DiagnosisAgent {
         };
         attempted++;
         steps.set(event.id,event);
+        input.onToolTrace?.({phase:'request', call_id:event.id, tool:name, arguments:args, created_at:event.created_at});
         yield {type:'tool-start',event};
         let result: unknown;
+        let thrownError: unknown;
         try {
           result = await tool.execute(args, {abortSignal:input.abortSignal});
-        } catch {
+        } catch (error) {
+          thrownError = error;
           result = {isError:true, message:summary + '失败。'};
         }
         const error = isToolResultError(result);
@@ -883,8 +941,14 @@ export class DiagnosisAgent {
           for (const target of comparisonTargets) if (args.target===target) comparisonTargets.delete(target);
         }
         if (error) failed++;
+        const duration = Date.now()-started;
+        input.onToolTrace?.({
+          phase:'response', call_id:event.id, tool:name, status:error ? 'failed' : 'completed',
+          result, ...(thrownError === undefined ? {} : {error: thrownError instanceof Error ? thrownError.message : String(thrownError)}),
+          duration_ms:duration, created_at:new Date().toISOString(),
+        });
         const done: ToolEvent = {...event, status:error ? 'failed' : 'completed',
-          result_summary:truncate(result),duration_ms:Date.now()-started};
+          result_summary:truncate(result),duration_ms:duration};
         steps.set(event.id,done);
         yield {type:'tool-end',event:done,evidence_state:registry.snapshot()};
         input.abortSignal?.throwIfAborted();
@@ -1337,7 +1401,9 @@ export class DiagnosisAgent {
               const covered = platforms.length > 1 && guard.stats.attempts
                 ? evidencedPlatformsOf(registry.entries.values(), input.conversation, guard.emptySearches, input.sourceHolder)
                 : undefined;
+              investigationScopeAssessment = assessInvestigationScope(currentQuestion, scopeEvidence(), investigationScopeAssessment);
               const hint = investigationHint({
+                scope: investigationScopeAssessment,
                 request: targetRequests.length ? { targets:targetRequests, matched:matchedRequests(),
                   ambiguousAttempt:unresolvedAttempt(),
                   serverOutcome:asksServerOutcome(currentQuestion) } : undefined,
@@ -1423,6 +1489,7 @@ export class DiagnosisAgent {
             };
             steps.set(event.id, event);
             toolStartedAt.set(event.id, Date.now());
+            input.onToolTrace?.({ phase: 'request', call_id: event.id, tool: event.tool, arguments: args, created_at: event.created_at });
             yield { type: "tool-start", event };
           } else if (chunk.type === "tool-result") {
             const prior = steps.get(chunk.payload.toolCallId);
@@ -1453,6 +1520,10 @@ export class DiagnosisAgent {
             };
             steps.set(event.id, event);
             toolStartedAt.delete(prior.id);
+            input.onToolTrace?.({
+              phase: 'response', call_id: event.id, tool: event.tool, status: isError ? 'failed' : 'completed',
+              result: observed, duration_ms: event.duration_ms, created_at: new Date().toISOString(),
+            });
             yield { type: "tool-end", event, evidence_state: registry.snapshot() };
           } else if (chunk.type === "tool-error") {
             failed += 1;
@@ -1467,6 +1538,10 @@ export class DiagnosisAgent {
             };
             steps.set(event.id, event);
             toolStartedAt.delete(prior.id);
+            input.onToolTrace?.({
+              phase: 'response', call_id: event.id, tool: event.tool, status: 'failed',
+              result: null, error: chunk.payload.error, duration_ms: event.duration_ms, created_at: new Date().toISOString(),
+            });
             yield { type: "tool-end", event, evidence_state: registry.snapshot() };
           } else if (chunk.type === "abort") {
             wasAborted = true;
@@ -1506,6 +1581,10 @@ export class DiagnosisAgent {
         usage.record(await usagePromise);
         for (const event of closePendingToolEvents(steps, toolStartedAt, "工具调用未收到结果")) {
           failed += 1;
+          input.onToolTrace?.({
+            phase: 'response', call_id: event.id, tool: event.tool, status: 'failed',
+            result: null, error: "工具调用未收到结果", duration_ms: event.duration_ms, created_at: new Date().toISOString(),
+          });
           yield { type: "tool-end", event, evidence_state: registry.snapshot() };
         }
 
@@ -1555,6 +1634,7 @@ export class DiagnosisAgent {
         }
         const rendered = roundReferences && sourceReferences?.resolve(bufferedText,roundReferences,id=>registry.get(id));
         if (rendered) bufferedText = rendered.text;
+        investigationScopeAssessment = assessInvestigationScope(currentQuestion, scopeEvidence(), investigationScopeAssessment);
         const check = validateFinalAnswer(bufferedText, registry, {
           targetRequests,
           ambiguousAttempt:unresolvedAttempt(),
@@ -1567,6 +1647,7 @@ export class DiagnosisAgent {
             skippedHits.some(item => item.platform === platform && item.path === hit.path && item.line === hit.line))),
           platformReferences: roundReferences,
           callerDiscovery: discovery,
+          investigationScope: investigationScopeAssessment,
           calledTools,
           scope: input.conversation,
           deviceCoverage: coverage.covers(bufferedText),
@@ -1581,9 +1662,20 @@ export class DiagnosisAgent {
           evidencedPlatforms,
           comparisonTargets: guard.remainingCalls && !guard.stalled ? comparisonTargets : undefined,
         });
+        const sourceReadRejected = !check.ok && check.code === 'source_read_citation';
+        const serverClaimRejected = !check.ok && check.code === 'server_claim_without_remote_evidence';
+        if (sourceReadRejected) sourceReadValidationTriggers += 1;
+        if (serverClaimRejected) serverClaimWithoutRemoteEvidence += 1;
         if (!check.ok) input.onFixtureRejection?.(check.feedback);
         if (check.ok || lastAttempt) {
           // 不向用户发出未经验证的草稿；null 与模型主动判定证据不足分开计量。
+          if (check.ok && sourceReadValidationTriggers > 0) sourceReadValidationRecovered = 1;
+          if (!check.ok && sourceReadRejected && lastAttempt) sourceReadValidationFallbacks = 1;
+          if (check.ok && serverClaimWithoutRemoteEvidence > 0) {
+            if (serverConsultToolCalled()) serverConsultRecovered = 1;
+            else serverClaimDowngraded = 1;
+          }
+          if (!check.ok && serverClaimRejected && lastAttempt) serverConsultFallbacks = 1;
           verdict = check.ok ? check.verdict : null;
           resolvedSourceCitations = check.ok ? rendered?.count ?? 0 : 0;
           if (unresolvedAttempt()) {
@@ -1602,6 +1694,7 @@ export class DiagnosisAgent {
           break;
         }
         validationRetries += 1;
+        if (sourceReadRejected) sourceReadValidationRetries += 1;
         // 校验失败：丢弃本轮文本，把反馈作为用户消息追加，再来一轮。
         transcript.push(
           { role: "assistant", content: bufferedText },
@@ -1656,6 +1749,10 @@ export class DiagnosisAgent {
       );
       for (const event of closePendingToolEvents(steps, toolStartedAt, "工具调用中断，结果未知")) {
         failed += 1;
+        input.onToolTrace?.({
+          phase: 'response', call_id: event.id, tool: event.tool, status: 'failed',
+          result: null, error: "工具调用中断，结果未知", duration_ms: event.duration_ms, created_at: new Date().toISOString(),
+        });
         yield { type: "tool-end", event, evidence_state: registry.snapshot() };
       }
       yield {

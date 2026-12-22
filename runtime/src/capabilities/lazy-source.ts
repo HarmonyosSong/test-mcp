@@ -247,9 +247,15 @@ const PROXY_TOOLS: Record<string, ProxySpec> = {
 const NAVIGATION_ONLY = new Set(['search_code_symbols', 'get_code_outline', 'trace_code_path']);
 
 /** 代理工具组：命名空间与直接挂载 repository MCP 时一致，模型无感知。 */
-export function createLazySourceToolset(holder: LazySourceHolder): ToolsetsInput {
+export function createLazySourceToolset(
+  holder: LazySourceHolder,
+  options: { includeCodeNavigation?: boolean } = {},
+): ToolsetsInput {
+  const includeCodeNavigation = options.includeCodeNavigation ?? true;
   const tools: Record<string, ReturnType<typeof createTool>> = {};
   for (const [name, spec] of Object.entries(PROXY_TOOLS)) {
+    // 未配置代码索引时直接隐藏导航工具，避免模型看到可用工具并误入不可用分支。
+    if (!includeCodeNavigation && NAVIGATION_ONLY.has(name)) continue;
     tools[name] = createTool({
       id: name,
       description: spec.description,

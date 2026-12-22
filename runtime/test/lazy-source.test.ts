@@ -72,6 +72,21 @@ test('rebind 关闭旧会话再开新会话；close 幂等', async () => {
   assert.equal(holder.bound(), false);
 });
 
+test('未配置代码索引时不暴露三个导航代理工具，文本与读取工具保留', () => {
+  const holder = new LazySourceHolder(fakeProvider([]), 'conv-1');
+  const tools = createLazySourceToolset(holder, { includeCodeNavigation: false }).repository as Record<string, unknown>;
+  for (const name of ['search_code_symbols', 'get_code_outline', 'trace_code_path']) {
+    assert.equal(Object.hasOwn(tools, name), false);
+  }
+  for (const name of ['read_project_file', 'search_project_text', 'list_project_files', 'parse_hilog', 'load_business_context']) {
+    assert.equal(Object.hasOwn(tools, name), true);
+  }
+  const defaults = createLazySourceToolset(holder).repository as Record<string, unknown>;
+  for (const name of ['search_code_symbols', 'get_code_outline', 'trace_code_path']) {
+    assert.equal(Object.hasOwn(defaults, name), true);
+  }
+});
+
 test('已绑定但会话缺少导航工具时返回 unavailable 并引导回退文本搜索', async () => {
   const holder = new LazySourceHolder(fakeProvider([]), 'conv-1');
   const toolset = createLazySourceToolset(holder);

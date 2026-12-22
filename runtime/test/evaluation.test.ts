@@ -316,3 +316,39 @@ test('逐平台按文件查覆盖，其他端同名文件或未引用的读取�
   ]);
   assert.equal(hasEvaluationFailure({rows:[{status:'completed',platform_source_coverage_pass:false}]}),true);
 });
+
+test('summary exposes source read validation observation counters', () => {
+  const summary = summarize([{
+    status: 'completed',
+    source_read_validation_triggers: 2,
+    source_read_validation_retries: 1,
+    source_read_validation_recovered: 1,
+    source_read_validation_fallbacks: 0,
+  }]);
+  assert.deepEqual((summary.cost as any).source_read_validation_triggers, { known_total: 2, unknown_turns: 0, total: 2 });
+  assert.deepEqual((summary.cost as any).source_read_validation_retries, { known_total: 1, unknown_turns: 0, total: 1 });
+  assert.deepEqual((summary.cost as any).source_read_validation_recovered, { known_total: 1, unknown_turns: 0, total: 1 });
+  assert.deepEqual((summary.cost as any).source_read_validation_fallbacks, { known_total: 0, unknown_turns: 0, total: 0 });
+});
+
+test('summary exposes server consult observation counters', () => {
+  const summary = summarize([{
+    status: 'completed',
+    server_consult_required: 1,
+    server_consult_called: 1,
+    server_consult_recovered: 1,
+    server_consult_fallbacks: 0,
+    server_claim_downgraded: 1,
+    server_claim_without_remote_evidence: 1,
+  }]);
+  for (const [key, expected] of [
+    ['server_consult_required', 1],
+    ['server_consult_called', 1],
+    ['server_consult_recovered', 1],
+    ['server_consult_fallbacks', 0],
+    ['server_claim_downgraded', 1],
+    ['server_claim_without_remote_evidence', 1],
+  ] as const) {
+    assert.deepEqual((summary.cost as any)[key], { known_total: expected, unknown_turns: 0, total: expected });
+  }
+});

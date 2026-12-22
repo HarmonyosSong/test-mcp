@@ -23,7 +23,7 @@ import {
   type PreparedDiagnosisRound,
   type RunDiagnosisRoundOptions,
 } from '../diagnosis/run-round.js';
-import { CapabilityMcp } from '../capabilities/mcp.js';
+import { CapabilityMcp, codeIndexConfigured } from '../capabilities/mcp.js';
 import type { ModelConfiguration } from '../model/configuration.js';
 import { RepositoryGitError } from '../capabilities/repository.js';
 import { isFaultFinalAnswer } from '../channels/yach/archive.js';
@@ -177,6 +177,7 @@ export function createConversationRoutes(
               investigationBudget: options.investigationBudget,
               followupCapacity: options.followupCapacity,
               createConversationSource: options.createConversationSource,
+              codeNavigationEnabled: options.config ? codeIndexConfigured(options.config) : undefined,
               decompileBinary: options.decompileBinary,
               h5Source: options.h5Source,
               onCompassFollowupSettled: ({ message }) => followupResolve(message.id),

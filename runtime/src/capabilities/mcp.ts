@@ -12,6 +12,13 @@ const REPOSITORY_MCP_DEFAULT_TIMEOUT_MS = 30_000;
 const CODE_INDEX_PROCESS_GRACE_SECONDS = 10;
 export const MCP_TOOL_DISCOVERY_TIMEOUT_MS = 15_000;
 
+/** 代码索引是否已配置：内置索引模式或显式提供了外部索引命令。 */
+export function codeIndexConfigured(
+  config: Pick<RuntimeConfig, 'codeIndexCommand' | 'codeIndexMode'>,
+): boolean {
+  return config.codeIndexMode === 'builtin' || config.codeIndexCommand.trim() !== '';
+}
+
 /**
  * A first navigation request can run one index command and one query command.
  * Keep discovery independently bounded by the 15 second call below.

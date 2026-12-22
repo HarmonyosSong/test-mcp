@@ -8,6 +8,7 @@ import { asksActualServerOutcome, asksServerOutcome, conflictingReference, match
 import type { ObservationEntry, ObservationRegistry } from './observations.js';
 import { mentionedPlatforms, type BindingHistory, type Platform } from './source-binding.js';
 import { comparisonConflict, type NullishField, type StringReturn } from './platform-comparison.js';
+import { assessInvestigationScope, type InvestigationScopeAssessment } from './investigation-scope.js';
 
 /**
  * 最终答案校验器：去编排化后替代 submit_diagnosis_report 硬契约。
@@ -66,7 +67,7 @@ const CONSULT_NEGATION_PREFIX = /未(?!来)|没有|没|不|尚未|无需|无|勿
 const CLAUSE_BOUNDARY = /[。；！？：，,、;:!?\n]/;
 function claimsConsultInFlight(text: string): string | null {
   for (const clause of text.split(CLAUSE_BOUNDARY)) {
-    if (/协查(?:次数|额度|预算|工具)(?:已|不足|耗尽|不可用)/.test(clause)) continue;
+    if (/协查(?:次数|额度|预算|工具)(?:已|不足|耗尽|不可用)|协查.{0,8}已达.{0,8}上限|已达.{0,8}上限/.test(clause)) continue;
     const anchor = clause.indexOf('协查');
     if (anchor < 0) continue;
     // 否定豁免：否定词出现在「协查」前 6 字内（未发起协查/无需协查），或紧随「协查」（协查未发起）。
@@ -136,6 +137,8 @@ export type FinalAnswerValidationContext = {
   stringReturns?: readonly StringReturn[];
   nullishFields?: readonly NullishField[];
   skippedHits?: readonly SkippedHit[];
+  /** 可修正调查范围评估；缺省时按问题文本纯函数推导。 */
+  investigationScope?: InvestigationScopeAssessment;
 };
 
 /** 校验 6/7 的平台中文名（打回文案用）。 */
@@ -179,13 +182,142 @@ export function trimToVerdictAnchor(text: string): string {
   return text.slice(match.index).trim();
 }
 
+export type FinalAnswerFailureCode = 'source_read_citation' | 'server_claim_without_remote_evidence';
+
 export type FinalAnswerCheck =
   | { ok: true; verdict: VerdictMarker }
-  | { ok: false; feedback: string };
+  | { ok: false; feedback: string; code?: FinalAnswerFailureCode };
+
+/** 单端源码信息查询的触发语义词：实现、调用点/调用链、分支行为等。 */
+const SOURCE_QUESTION =
+  /源码|代码|实现|逻辑|调用链|调用点|调用方|调用者|谁调用|被谁调用|调用了谁|调用到|跨文件|下一跳|分支|判断条件|显隐|约束|执行过程|执行流程|做了什么|取值来源|持久化|序列化|路径.{0,8}构成|如何(?:判断|控制|获取|处理|合并|构成|实现|返回|写入|读取|创建)|怎么(?:判断|控制|获取|处理|合并|构成|实现|返回|写入|读取|创建)|(?:函数|方法|类)(?:与|和|的)?(?:方法|实现|行为|调用|结构)|返回(?:什么|值)|调用了?哪/;
+
+function isReadProjectObservation(entry: ObservationEntry | undefined): entry is ObservationEntry {
+  return !!entry && entry.kind === 'source' && entry.source === 'mcp:read_project_file' && !!entry.location;
+}
+
+function pathStem(path: string): string {
+  const name = path.split('/').pop() ?? '';
+  return name.replace(/\.[^.]+$/, '');
+}
+
+function stemMentioned(text: string, stem: string): boolean {
+  if (stem.length < 3) return false;
+  const escaped = stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?<![A-Za-z0-9_$])${escaped}(?![A-Za-z0-9_$])`).test(text);
+}
+
+/**
+ * 单端源码 info_lookup 的读取页引用纪律：
+ * 必须引用与当前范围相关的 read_project_file 读取页；答案/问题提到已读文件时，
+ * 必须引用该文件任意读取页，不能用搜索命中或无关文件读取页替代。
+ * 多端、调用者发现流程、非 info_lookup 与普通信息查询不启用。
+ */
+function singleSourceReadCitationIssue(
+  withoutCode: string,
+  cited: ReadonlySet<string>,
+  observations: Pick<ObservationRegistry, 'has' | 'get'> & Partial<Pick<ObservationRegistry, 'entries'>>,
+  context: FinalAnswerValidationContext,
+  verdict: VerdictMarker,
+): string | null {
+  if (verdict !== 'info_lookup') return null;
+  const question = context.question;
+  if (!question || !SOURCE_QUESTION.test(question)) return null;
+  const assessment = context.investigationScope ?? assessInvestigationScope(question);
+  if (assessment.confidence !== 'high'
+      || (assessment.scope !== 'client_source' && assessment.scope !== 'mixed')) return null;
+  if (mentionedPlatforms(question).size >= 2) return null;
+  if (context.platformReferences) return null;
+  if (context.callerDiscovery) return null;
+  const compareSources = context.scope && 'compare_sources' in context.scope
+    ? context.scope.compare_sources : undefined;
+  if (compareSources && Object.keys(compareSources).length > 0) return null;
+
+  const allEntries = observations.entries ? [...observations.entries.values()] : [];
+  const relevant = (entry: ObservationEntry) => !context.scope || isRelevantObservation(entry, context.scope);
+  const readPages = allEntries.filter(entry => isReadProjectObservation(entry) && relevant(entry));
+  const citedEntries = [...cited].map(id => observations.get(id)).filter((entry): entry is ObservationEntry => !!entry);
+  const citedReads = citedEntries.filter(entry => isReadProjectObservation(entry) && relevant(entry));
+  const citedSearch = citedEntries.filter(entry => entry.kind === 'source' && entry.source !== 'mcp:read_project_file');
+
+  if (!citedReads.length) {
+    if (citedSearch.length) {
+      return `回答涉及单端源码实现/调用/分支，但只引用了搜索结果观测（${citedSearch.slice(0, 3).map(entry => entry.id).join('、')}），未引用 read_project_file 实际读取页。搜索命中只能定位候选，请回读源码并在结论旁引用读取页编号。`;
+    }
+    if (readPages.length) {
+      return `回答涉及单端源码实现/调用/分支，但未引用已读取的 read_project_file 读取页（可引用：${readPages.slice(0, 3).map(entry => entry.id).join('、')}）。请在相关结论旁引用实际读取页 ev-ID。`;
+    }
+    return '回答涉及单端源码实现/调用/分支，但没有引用 read_project_file 读取页。请先用 read_project_file 回读源码，再依据实际读取页作答。';
+  }
+
+  const byPath = new Map<string, ObservationEntry[]>();
+  for (const entry of [...readPages, ...citedReads]) {
+    const path = entry.location!.replace(/:\d+$/, '');
+    const pages = byPath.get(path) ?? [];
+    if (!pages.some(page => page.id === entry.id)) pages.push(entry);
+    byPath.set(path, pages);
+  }
+  const mentionText = `${withoutCode}\n${question}`;
+  const missing: Array<{ stem: string; ids: string[] }> = [];
+  for (const [path, pages] of byPath) {
+    const stem = pathStem(path);
+    if (!stemMentioned(mentionText, stem)) continue;
+    if (!pages.some(page => cited.has(page.id))) missing.push({ stem, ids: pages.map(page => page.id) });
+  }
+  if (missing.length) {
+    return `回答提及了已读源码文件 ${missing.map(item => item.stem).join('、')}，但未引用该文件的读取页 ev-ID（${missing.map(item => `${item.stem}: ${item.ids.slice(0, 3).join('、')}`).join('；')}）。请用 read_project_file 读取页编号替换搜索命中或补引，勿仅凭搜索命中或其它文件读取页作答。`;
+  }
+  return null;
+}
+
+const SERVER_UNCERTAIN = /未核实|未验证|无法|没有发起|不能确认|不能判断|不能给出|不能仅凭|不能回答|不足以|尚未|未知|待核实|待确认|缺口|证据不足|未提供|未返回|没有返回|没有拿到|没有给出|未能|未发现|没有查到|无命中|超时|协查.{0,12}(?:失败|超时)|(?:远端|外部).{0,8}(?:失败|超时)|未发起|未协查|不会调用|不调用|不构成|不做结论|转交.{0,8}确认|确认后|需要.{0,10}(?:协查|核实|确认)|需(?:要)?服务端(?:侧)?确认|建议.{0,10}协查|不代表|不能证明|仅.{0,8}(?:客户端|线索)|只(?:能|可)?(?:确认|说明|看到).{0,8}客户端|缺少.{0,10}(?:服务端|远端|协查|证据|信息)|没有.{0,24}(?:支撑|结论|证据|观测)|不能当作|不能视为|不做此表述|不做此结论|只是猜测|仅(?:是)?猜测|仅.{0,8}(?:线索|知识)|未取得|未取到|未拿到|未获取|未取证|未获得|均未|无证据|无结论|无支撑|无观测|可由.{0,12}提供|稍后重试|重试协查|重新发起.{0,8}协查|我可以核实|我可以继续|我先核实|拿到.{0,30}(?:可以|我)|以下任一项|任一项|需要以下|提供.{0,12}(?:工作区|快照|文档|样本|抓包)|实现位置与规则|实现位置或入口|校验入口（|仓库的访问|所在仓库|文件位置$|并不表示|不表示|不等同于|不能代表|不给出|不会给出|未执行|已达上限|没有取得|最小缺失|仍需补充|补含|补上|我先读出|属于服务端规则|属于服务端契约|如需结论|可再发起|在此之前|只能作为.{0,12}(?:客户端|事实)|不能用作.{0,12}(?:服务端|依据)|提供.{0,24}(?:服务端|接口|代码|位置|说明)|接口文档或服务端契约|接口文档|字段列表|后端定义或接口文档|服务端接口定义（|接口定义（字段|契约说明：|属于(?:服务端|后端).{0,8}(?:契约|规则|口径)|由服务端.{0,16}(?:确认|佐证|支撑|提供)|需要.{0,6}服务端(?:口径|确认|证据|结论|实现|源码|代码|文档)|实现位置或规则|实现位置或说明|不在其中|不在当前|不在本次|只有.{0,20}客户端|仅.{0,10}客户端|处理策略|校验策略|验签策略|签名策略|处理方式|校验方式|处理逻辑|校验逻辑|处理机制|校验机制|没有服务端.{0,12}(?:实现|代码|验签|结论|证据|契约|接口)|不含服务端|只包含.{0,40}客户端|只含.{0,20}客户端|(?:请求|抓包|失败)样本|错误码定义$|错误码\/文案/;
+const SERVER_QUESTION_OR_PLAN = /[?？]|是否|可能|删除.*表述|只是一般性描述|有没有|能否|能不能|如何|怎样|什么|哪些|哪个|为什么|若|如果|假如|假设|例如|示例|比如|伪代码|补充后|补齐.*后|拿到.*后|我会|我将|可以再|建议|请提供|请补充|需要您/;
+const MIXED_SERVER_ACTION = /(?:服务端|后端|服务器|服务侧)[^。；！？\n]{0,60}(?:是否|会不会|会|接受|拒绝|校验(?!规则|逻辑|策略|代码|实现|方式|集合|范围|入口|位置|说明|机制|流程|字段|参数|失败|、|，|）|\)|的)|处理(?!策略|方式|逻辑|规则|代码|机制|流程|位置|入口|、|，|）|\)|的)|返回|响应|需要|要求|必须|限制|支持|不支持|判断|把|将)/;
+
+function hasDefinitiveServerClaim(text: string, scope: InvestigationScopeAssessment['scope']): boolean {
+  for (const raw of text.split(/[。！？；\n]/)) {
+    const sentence = raw.replace(/^[\s#>*\-|]+/, '').replace(/\*\*/g, '').trim();
+    if (!sentence || SERVER_QUESTION_OR_PLAN.test(sentence) || SERVER_UNCERTAIN.test(sentence)) continue;
+    const serverSubject = /(?:服务端|后端|服务器|服务侧)/.test(sentence);
+    if (scope === 'mixed') {
+      if (MIXED_SERVER_ACTION.test(sentence)) return true;
+      continue;
+    }
+    const nearbyServerClaim = /(?:服务端|后端|服务器|服务侧)[^。；！？\n]{0,24}(?:需要|必须|要求|接收|接受|校验(?!规则|逻辑|策略|代码|实现|方式|集合|范围|入口|位置|说明|机制|流程|字段|参数|失败|、|，|）|\)|的)|处理(?!策略|方式|逻辑|规则|代码|机制|流程|位置|入口|、|，|）|\)|的)|返回|响应|默认|支持|不支持|拒绝|限制|判断|包含|等于|必填|会|把|将)/.test(sentence);
+    const contractClaim = /(?:请求体|响应字段|接口参数|接口契约|服务端规则|后端规则)[^。；！？\n]{0,20}(?:需要|必须|是|为|包括|包含|校验|返回|默认|规则)/.test(sentence)
+      || (!serverSubject && /(?<![不未没无])(?:需要|必须|要求)[^。；！？\n]{0,16}(?:参数|字段|请求体|校验|规则|契约)/.test(sentence));
+    if (nearbyServerClaim || contractClaim) return true;
+  }
+  return false;
+}
+
+function serverClaimWithoutRemoteEvidenceIssue(
+  withoutCode: string,
+  cited: ReadonlySet<string>,
+  observations: Pick<ObservationRegistry, 'has' | 'get'>,
+  context: FinalAnswerValidationContext,
+): { feedback: string; code: FinalAnswerFailureCode } | null {
+  const question = context.question;
+  if (!question) return null;
+  const assessment = context.investigationScope ?? assessInvestigationScope(question);
+  if (assessment.confidence !== 'high'
+      || (assessment.scope !== 'server_contract' && assessment.scope !== 'mixed')) return null;
+  const remote = [...cited].map(id => observations.get(id)).some(entry =>
+    !!entry && entry.kind === 'external'
+    && (entry.source === 'compass:consult_compass' || entry.source === 'compass:compass_followup')
+    && entry.observation_context?.truncated !== true
+    && (!context.scope || isRelevantObservation(entry, context.scope)));
+  if (remote) return null;
+  if (!hasDefinitiveServerClaim(withoutCode, assessment.scope)) return null;
+  return {
+    code: 'server_claim_without_remote_evidence',
+    feedback: '当前只有客户端或知识/线索证据，服务端契约尚未核实。请调用服务端协查并引用完成态服务端结论，或删除确定的服务端契约表述、改为说明客户端实际行为并标注服务端缺口。',
+  };
+}
 
 export function validateFinalAnswer(
   text: string,
-  observations: Pick<ObservationRegistry, 'has' | 'get'> & Partial<Pick<ObservationRegistry, 'sourceIdentifiers'>>,
+  observations: Pick<ObservationRegistry, 'has' | 'get'> & Partial<Pick<ObservationRegistry, 'sourceIdentifiers' | 'entries'>>,
   context: FinalAnswerValidationContext = {},
 ): FinalAnswerCheck {
   const body = text.trim();
@@ -236,6 +368,11 @@ export function validateFinalAnswer(
     };
   }
 
+  const sourceReadIssue = singleSourceReadCitationIssue(withoutCode, cited, observations, context, verdict);
+  if (sourceReadIssue) return { ok: false, feedback: sourceReadIssue, code: 'source_read_citation' };
+  const serverClaimIssue = serverClaimWithoutRemoteEvidenceIssue(withoutCode, cited, observations, context);
+  if (serverClaimIssue) return { ok: false, ...serverClaimIssue };
+
   const called = context.calledTools
     ? context.calledTools instanceof Set
       ? context.calledTools
@@ -245,11 +382,21 @@ export function validateFinalAnswer(
   // 声称协查已发起/进行中，本轮却未调用协查工具、会话历史也无已发出协查：打回，要么真调，要么删表述。
   const consultClaim = claimsConsultInFlight(withoutCode);
   if (consultClaim && context.consultationPending !== undefined) {
-    const pending = /进行中|协查中|在后台|已发起|已提交|稍后|随后|推送|同步/.test(consultClaim)
-      || /协查.{0,60}(?:稍后|随后|推送|同步)/.test(withoutCode);
+    const normalizedClaim = consultClaim.replace(/同步\s*协查/g, '协查').replace(/后台\s*协查/g, '协查');
+    const failedAttemptClaim = /协查[^。；！？\n]{0,30}(?:超时|失败|未返回|未发出|未执行|未取得|未拿到|没有拿到|没有返回|未完成|额度.{0,4}(?:用尽|耗尽|达上限)|次数已达上限)/
+      .test(consultClaim)
+      || /(?:未|没有|未能|无法).{0,10}(?:发起|发出|执行|调起).{0,8}(?:协查|查询)/.test(consultClaim);
+    const promiseClaim = (/(?:稍后|随后|推送|同步)/.test(normalizedClaim) && /(?:结果|结论|会话)/.test(consultClaim))
+      || /协查[^。；！？\n]{0,60}(?:稍后|随后|推送|同步)[^。；！？\n]{0,20}(?:结果|结论|会话)/.test(withoutCode);
+    const pending = !failedAttemptClaim && (/进行中|协查中|在后台/.test(normalizedClaim) || promiseClaim);
     const completed = /已确认|已完成|已返回|已查明|已定位/.test(consultClaim);
-    if ((pending && !context.consultationPending) || (completed && !context.consultationCompleted)
-      || !(context.consultationCompleted || context.consultationPending)) {
+    const calledConsult = [...CONSULT_TOOL_NAMES].some((name) => called.has(name));
+    // 本轮真调用过协查工具但超时/额度耗尽时，如实说明「发起过协查但失败」不是假声称；
+    // 仍拦截无在途状态却声称「进行中/稍后同步」，以及未完成却声称已完成。
+    const truthfulFailedAttempt = calledConsult && !completed && (!pending || failedAttemptClaim);
+    if (!truthfulFailedAttempt
+      && ((pending && !context.consultationPending) || (completed && !context.consultationCompleted)
+        || !(context.consultationCompleted || context.consultationPending))) {
       return { ok: false, feedback: '无对应的协查状态，请删除协查进行中或已确认的表述，不要承诺后续推送。' };
     }
   }

@@ -643,3 +643,400 @@ test('已绑定平台仍可说明检索覆盖不全，继续拦截端级快照�
   for (const line of ['鸿蒙源码不完整','鸿蒙源码检索后发现快照不全','鸿蒙代码无法读取',
     'Harmony 端源码检索结果不完整，鸿蒙快照缺失']) assert.equal(check(line).ok,false,line);
 });
+
+function sourceRead(registry: ObservationRegistry, path: string): string {
+  const captured = registry.capture('read_project_file', { relative_path: path }, {
+    path,
+    start_line: 1,
+    content: 'export function run() { return true; }',
+  }) as { evidence_refs: Array<{ id: string }> };
+  return captured.evidence_refs[0]!.id;
+}
+
+function sourceSearch(registry: ObservationRegistry, path: string, line = 1): string {
+  const captured = registry.capture('search_project_text', { query: 'run' }, {
+    matches: [{ path, line, excerpt: 'return true;' }],
+  }) as { evidence_refs: Array<{ id: string }> };
+  return captured.evidence_refs[0]!.id;
+}
+
+test('单端源码信息查询：缺读取页引用被打回，有效读取页引用通过', () => {
+  const registry = new ObservationRegistry();
+  const readId = sourceRead(registry, 'src/PriceFormatter.ts');
+  assert.equal(
+    validateFinalAnswer('判定：信息查询\nformatPrice 的实现在 PriceFormatter 中。', registry, {
+      question: '请说明 formatPrice 的实现逻辑。',
+    }).ok,
+    false,
+  );
+  const missing = validateFinalAnswer('判定：信息查询\nformatPrice 的实现在 PriceFormatter 中。', registry, {
+    question: '请说明 formatPrice 的实现逻辑。',
+  });
+  if (!missing.ok) assert.match(missing.feedback, /读取页|read_project_file/);
+
+  assert.equal(
+    validateFinalAnswer(`判定：信息查询\nformatPrice 的实现在 PriceFormatter 中，见 ${readId}。`, registry, {
+      question: '请说明 formatPrice 的实现逻辑。',
+    }).ok,
+    true,
+  );
+});
+
+test('单端源码信息查询：只引用搜索命中不能代替读取页回读', () => {
+  const registry = new ObservationRegistry();
+  const readId = sourceRead(registry, 'src/PriceFormatter.ts');
+  const searchId = sourceSearch(registry, 'src/PriceFormatter.ts');
+  assert.notEqual(readId, searchId);
+  const check = validateFinalAnswer(`判定：信息查询\nformatPrice 的实现在 PriceFormatter 中，见搜索 ${searchId}。`, registry, {
+    question: '请说明 formatPrice 的实现逻辑。',
+  });
+  assert.equal(check.ok, false);
+  if (!check.ok) assert.match(check.feedback, /搜索|读取页|read_project_file/);
+});
+
+test('单端源码信息查询：提及已读目标文件却只引用无关文件读取页被打回', () => {
+  const registry = new ObservationRegistry();
+  const targetRead = sourceRead(registry, 'src/PriceFormatter.ts');
+  const unrelatedRead = sourceRead(registry, 'src/UnrelatedHelper.ts');
+  const check = validateFinalAnswer(`判定：信息查询\n实现见 ${unrelatedRead}。`, registry, {
+    question: '请说明 PriceFormatter 的实现逻辑。',
+  });
+  assert.equal(check.ok, false);
+  if (!check.ok) assert.match(check.feedback, /PriceFormatter/);
+  assert.equal(
+    validateFinalAnswer(`判定：信息查询\nPriceFormatter 的实现见 ${targetRead}。`, registry, {
+      question: '请说明 PriceFormatter 的实现逻辑。',
+    }).ok,
+    true,
+  );
+});
+
+test('单端源码信息查询：范围不匹配的读取页不算有效读取页', () => {
+  const registry = new ObservationRegistry({
+    sourceContext: { repository_id: 'repo-a', resolved_commit: 'commit-a' },
+  });
+  const readId = sourceRead(registry, 'src/PriceFormatter.ts');
+  const scope = {
+    platform: 'harmony',
+    source_repositories: [{ repository_id: 'repo-b', resolved_commit: 'commit-b' }],
+  };
+  const check = validateFinalAnswer(`判定：信息查询\n实现见 ${readId}。`, registry, {
+    question: '请说明 PriceFormatter 的实现逻辑。',
+    scope,
+  });
+  assert.equal(check.ok, false);
+  if (!check.ok) assert.match(check.feedback, /范围|读取页/);
+});
+
+test('单端源码信息查询：引用搜索命中加无关读取页、漏目标读取页仍被打回', () => {
+  const registry = new ObservationRegistry();
+  const targetRead = sourceRead(registry, 'src/PriceFormatter.ts');
+  const targetSearch = sourceSearch(registry, 'src/PriceFormatter.ts');
+  const unrelatedRead = sourceRead(registry, 'src/UnrelatedHelper.ts');
+  const check = validateFinalAnswer(
+    `判定：信息查询\nPriceFormatter 的实现见搜索 ${targetSearch}，另见 ${unrelatedRead}。`,
+    registry,
+    { question: '请说明 PriceFormatter 的实现逻辑。' },
+  );
+  assert.equal(check.ok, false);
+  if (!check.ok) {
+    assert.match(check.feedback, /PriceFormatter|搜索|读取页/);
+    assert.ok(!check.feedback.includes(targetRead) || check.feedback.includes('未引用') || check.feedback.includes('漏引'));
+  }
+});
+
+test('单端源码信息查询：多个已读文件在正文中提及却只引用一个读取页被打回', () => {
+  const registry = new ObservationRegistry();
+  const readA = sourceRead(registry, 'src/LocalCache.ts');
+  const readB = sourceRead(registry, 'src/AppCacheUtil.ts');
+  const check = validateFinalAnswer(
+    `判定：信息查询\nLocalCache.put 调用 AppCacheUtil.put，前者见 ${readA}。`,
+    registry,
+    { question: '请说明 LocalCache.put 如何调用 AppCacheUtil.put 的实现和调用链。' },
+  );
+  assert.equal(check.ok, false);
+  if (!check.ok) assert.match(check.feedback, /AppCacheUtil/);
+  assert.ok(readB.length > 0);
+});
+
+test('单端源码信息查询：读取页与搜索命中同时存在且引用读取页通过', () => {
+  const registry = new ObservationRegistry();
+  const readId = sourceRead(registry, 'src/PriceFormatter.ts');
+  const searchId = sourceSearch(registry, 'src/PriceFormatter.ts');
+  assert.equal(
+    validateFinalAnswer(`判定：信息查询\nformatPrice 的实现在 PriceFormatter 中，见 ${readId}；检索定位见 ${searchId}。`, registry, {
+      question: '请说明 formatPrice 的实现逻辑。',
+    }).ok,
+    true,
+  );
+});
+
+test('单端源码信息查询：fenced code 中的读取页编号不算引用', () => {
+  const registry = new ObservationRegistry();
+  const readId = sourceRead(registry, 'src/PriceFormatter.ts');
+  const text = `判定：信息查询\nformatPrice 的实现在 PriceFormatter 中。\n\`\`\`\n${readId}\n\`\`\``;
+  const check = validateFinalAnswer(text, registry, { question: '请说明 formatPrice 的实现逻辑。' });
+  assert.equal(check.ok, false);
+});
+
+test('单端源码信息查询：文件 stem 仅作为更长标识符子串出现时不触发误报', () => {
+  const registry = new ObservationRegistry();
+  const cacheUtilRead = sourceRead(registry, 'src/CacheUtil.ts');
+  const otherRead = sourceRead(registry, 'src/Other.ts');
+  assert.ok(cacheUtilRead.length > 0);
+  assert.equal(
+    validateFinalAnswer(`判定：信息查询\n实现见 ${otherRead}。`, registry, {
+      question: '请说明 AppCacheUtil 的调用链和实现逻辑。',
+    }).ok,
+    true,
+  );
+});
+
+test('普通信息查询不因缺源码引用被新规则误拦', () => {
+  const registry = new ObservationRegistry();
+  sourceRead(registry, 'src/PriceFormatter.ts');
+  for (const question of ['查一下这个学员的登录设备', '刚才是哪个平台？', '本次故障的设备型号和版本号是什么？']) {
+    assert.equal(validateFinalAnswer('判定：信息查询\n查询结果如下。', registry, { question }).ok, true, question);
+  }
+});
+
+test('多端问题与调用者发现流程不触发单端源码读取页新规则', () => {
+  const registry = new ObservationRegistry();
+  sourceRead(registry, 'src/PriceFormatter.ts');
+  assert.equal(
+    validateFinalAnswer('判定：信息查询\n两端实现已对齐。', registry, {
+      question: '请说明鸿蒙和安卓两端 PriceFormatter 的实现和调用链。',
+    }).ok,
+    true,
+  );
+  assert.equal(
+    validateFinalAnswer('判定：信息查询\n实现见如下。', registry, {
+      question: '请说明 PriceFormatter 的实现逻辑。',
+      platformReferences: new Map([['harmony', new Set()], ['ios', new Set()]]),
+    }).ok,
+    true,
+  );
+  assert.equal(
+    validateFinalAnswer('判定：信息查询\n调用链见检索结果。', registry, {
+      question: '请说明 PriceFormatter 的调用链和调用点。',
+      callerDiscovery: { conflict: () => undefined },
+    }).ok,
+    true,
+  );
+  assert.equal(
+    validateFinalAnswer('判定：信息查询\n实现如下。', registry, {
+      question: '请说明 PriceFormatter 的实现逻辑。',
+      scope: { platform: 'harmony', compare_sources: { ios: { platform: 'ios' } } },
+    }).ok,
+    true,
+  );
+});
+
+test('缺省 question 的旧调用路径不受单端源码读取页新规则影响', () => {
+  const registry = new ObservationRegistry();
+  sourceRead(registry, 'src/PriceFormatter.ts');
+  assert.equal(validateFinalAnswer('判定：信息查询\n实现如下。', registry).ok, true);
+});
+
+test('单端源码读取页拒绝返回结构化 failure code 供观测统计', () => {
+  const registry = new ObservationRegistry();
+  sourceRead(registry, 'src/PriceFormatter.ts');
+  const check = validateFinalAnswer('判定：信息查询\nformatPrice 的实现在 PriceFormatter 中。', registry, {
+    question: '请说明 formatPrice 的实现逻辑。',
+  });
+  assert.equal(check.ok, false);
+  if (!check.ok) assert.equal(check.code, 'source_read_citation');
+});
+
+function consultEvidence(registry: ObservationRegistry): string {
+  const captured = registry.capture('consult_compass', { question: '核查服务端契约' }, {
+    status: 'completed',
+    conclusion: '服务端接口需要 userId 和 token，token 必须非空。',
+    consultation_id: 'consult-contract-1',
+    truncated: false,
+  }) as { evidence_refs: Array<{ id: string }> };
+  return captured.evidence_refs[0]!.id;
+}
+
+test('服务端契约问题：无远端证据的确定性服务端主张被打回，缺口表述与远端引用通过', () => {
+  const registry = new ObservationRegistry();
+  const readId = sourceRead(registry, 'src/ClientRequest.ts');
+  const q = '后端接口需要哪些参数？';
+  for (const verdict of ['信息查询', '已定位', '可能定位']) {
+    const check = validateFinalAnswer(
+      `判定：${verdict}\n后端需要 userId 和 token 两个参数，规则见 ${readId}。`,
+      registry,
+      { question: q },
+    );
+    assert.equal(check.ok, false, verdict);
+    if (!check.ok) {
+      assert.equal(check.code, 'server_claim_without_remote_evidence');
+      assert.match(check.feedback, /服务端协查|服务端契约尚未核实/);
+    }
+  }
+  assert.equal(
+    validateFinalAnswer(`判定：证据不足\n客户端已经组装参数（${readId}）；服务端契约尚未核实，需要服务端协查确认。`, registry, { question: q }).ok,
+    true,
+  );
+  const withConsult = new ObservationRegistry();
+  const consultId = consultEvidence(withConsult);
+  assert.equal(
+    validateFinalAnswer(`判定：信息查询\n后端需要 userId 和 token 两个参数，见 ${consultId}。`, withConsult, { question: q }).ok,
+    true,
+  );
+});
+
+test('服务端契约问题：截断或非完成态外部观测不计为远端证据', () => {
+  const registry = ObservationRegistry.restore({
+    entries: [
+      { id: 'ev-aaaaaaaaaaaaaaaa', kind: 'external', source: 'compass:consult_compass', location: null },
+      { id: 'ev-bbbbbbbbbbbbbbbb', kind: 'external', source: 'compass:consult_compass', location: null,
+        observation_context: { truncated: true, consultation_id: 'c-trunc' } },
+    ],
+  });
+  const check = validateFinalAnswer('判定：信息查询\n后端需要 userId 和 token，见 ev-bbbbbbbbbbbbbbbb。', registry, {
+    question: '服务端如何校验这个请求的字段？',
+  });
+  assert.equal(check.ok, false);
+  if (!check.ok) assert.equal(check.code, 'server_claim_without_remote_evidence');
+});
+
+test('服务端契约边界：客户端参数问题与普通查询不强制协查，混合问题服务端主张仍受约束', () => {
+  const registry = new ObservationRegistry();
+  const readId = sourceRead(registry, 'src/ClientRequest.ts');
+  assert.equal(
+    validateFinalAnswer(`判定：信息查询\n客户端传给后端的参数名为 user_id 和 token，见 ${readId}。`, registry, {
+      question: '客户端实际传给后端的参数名和参数值是什么？',
+    }).ok,
+    true,
+  );
+  assert.equal(validateFinalAnswer('判定：信息查询\n学员信息如下。', registry, { question: '查一下这个学员最近登录的设备。' }).ok, true);
+  assert.equal(
+    validateFinalAnswer('判定：信息查询\n服务端默认值为 1，校验规则为必填。', registry, {
+      question: '服务端实现中这个参数的默认值和校验规则是什么？',
+    }).ok,
+    false,
+  );
+
+  const mixed = '客户端传了哪些参数，后端是否接受这些参数？';
+  assert.equal(
+    validateFinalAnswer(`判定：信息查询\n客户端组装了 token 与 uid（${readId}）；后端是否接受尚未核实。`, registry, { question: mixed }).ok,
+    true,
+  );
+  const serverClaim = validateFinalAnswer(
+    `判定：信息查询\n客户端发送 token（${readId}）；后端接受 token 并校验必填。`,
+    registry,
+    { question: mixed },
+  );
+  assert.equal(serverClaim.ok, false);
+  if (!serverClaim.ok) assert.equal(serverClaim.code, 'server_claim_without_remote_evidence');
+});
+
+test('服务端契约校验不误伤证据不足的缺口说明和转交协查计划', () => {
+  const registry = new ObservationRegistry();
+  const cases: Array<[string, string]> = [
+    ['后端接口需要哪些参数？', '判定：证据不足\n字段校验规则、必填与格式约束都属于服务端的实现规则，必须由服务端侧确认后才能给出结论，不能仅凭客户端源码推断。'],
+    ['服务端如何校验这个请求的字段？', '判定：证据不足\n服务端协查已发起，但没有拿到结论：协查服务超时，并且没有返回任何服务端契约信息。因此我无法回答，也不能给出确定说法。'],
+    ['后端接口需要哪些参数？', '判定：证据不足\n当前没有具体接口，无法确认参数。若参数校验规则在服务端侧，我会转交服务端协查确认后再给结论；当前尚未发起任何协查。'],
+    ['客户端传了哪些参数，后端是否接受这些参数？', '判定：证据不足\n你问的「客户端传了哪些参数、后端是否接受」必须对应到具体接口或页面，目前无法确认。'],
+  ];
+  for (const [question, answer] of cases) {
+    assert.equal(validateFinalAnswer(answer, registry, { question, calledTools: ['consult_compass'] }).ok, true, answer);
+  }
+  assert.equal(
+    validateFinalAnswer('判定：证据不足\n服务端要求 token 必须非空，缺失时拒绝请求。', registry, {
+      question: '服务端如何校验这个请求的字段？',
+    }).ok,
+    false,
+  );
+});
+
+test('服务端契约校验不误伤对服务端表述的纠正与元说明', () => {
+  const registry = new ObservationRegistry();
+  const answer = '判定：证据不足\n因此我对结论做如下修正，删除此前任何可能被读成"服务端契约"的表述：本次没有发起服务端协查，服务端是否接受这些参数尚未核实，本地源码看不到服务端入参契约。';
+  assert.equal(validateFinalAnswer(answer, registry, {
+    question: '客户端传了哪些参数，后端是否接受这些参数？',
+  }).ok, true);
+});
+
+test('服务端契约校验不误伤协查超时/次数上限后的证据不足说明', () => {
+  const registry = new ObservationRegistry();
+  const serverTimeout = '判定：证据不足\n本轮我再次向服务端协查通道发起查询，但通道返回本轮外部协查次数已达上限，未取得任何服务端结论，因此我不能给出请求参数清单、必填性或校验规则。本轮没有服务端完成态结论作为支撑；任何关于「必填」「校验规则」的说法都只是猜测，所以我不做此表述。';
+  assert.equal(validateFinalAnswer(serverTimeout, registry, {
+    question: '后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？',
+    calledTools: ['consult_compass'],
+  }).ok, true);
+  const mixedRegistry = new ObservationRegistry();
+  const readId = sourceRead(mixedRegistry, 'src/CommonRequestParam.java');
+  const mixedGap = `判定：可能定位（客户端部分已定位，服务端规则未取证）\n客户端逻辑已核实（${readId}）；服务端校验规则仍然没有服务端源码或规则观测支撑，不能当作结论。`;
+  assert.equal(validateFinalAnswer(mixedGap, mixedRegistry, {
+    question: 'Android 客户端 `CommonRequestParam.getSign()` 如何收集字段并生成 `sign`？服务端收到 `sign` 后按什么规则校验？',
+  }).ok, true);
+});
+
+test('协查已达上限后的缺口说明不误判为在途协查声称', () => {
+  const registry = new ObservationRegistry();
+  const answer = '判定：证据不足（客户端行为已核实，服务端校验规则本轮未取得证据）\n本轮我发起服务端协查，工具返回「外部协查已达 1 次上限，本轮无法调起」，因此没有任何服务端结论可用。';
+  const ctx = {
+    question: 'Android 客户端 `CommonRequestParam.getSign()` 如何收集字段并生成 `sign`？服务端收到 `sign` 后按什么规则校验？',
+    calledTools: ['consult_compass'],
+    consultationPending: false,
+    consultationCompleted: false,
+  };
+  assert.equal(validateFinalAnswer(answer, registry, ctx).ok, true);
+  // 真实调用过协查但失败/超时，如实陈述「发起过协查但超时失败」不是假声称。
+  const failedAttempt = '判定：证据不足\n我发起了服务端协查但超时返回失败，没有取得任何服务端结论。';
+  assert.equal(validateFinalAnswer(failedAttempt, registry, ctx).ok, true);
+  const failedById = '判定：证据不足\n我已通过服务端研发协查服务提交查询，但外部协查已达次数上限，未取得结论。';
+  assert.equal(validateFinalAnswer(failedById, registry, ctx).ok, true);
+  // 但协查实际未处于在途状态时，仍不得声称「进行中/稍后同步」。
+  const ongoing = '判定：证据不足\n服务端协查进行中，结果稍后同步。';
+  assert.equal(validateFinalAnswer(ongoing, registry, ctx).ok, false);
+  // 同步协查/后台协查是工具形态，不能把「同步协查」误当成“稍后同步结果”。
+  const syncFailed = '判定：信息查询\n服务端校验规则我发起了协查但没有拿到结果——同步协查在规定时间内未返回，随后后台协查因本轮额度用尽也未发出。';
+  assert.equal(validateFinalAnswer(syncFailed, registry, ctx).ok, true);
+  // 「同步向…发起协查」是副词不是“同步结果”，如实说明发起但超时仍应放行。
+  const simultaneous = '判定：证据不足\n我同步向服务端研发 Agent 发起了协查，但返回超时，未取得任何结论。';
+  assert.equal(validateFinalAnswer(simultaneous, registry, ctx).ok, true);
+});
+
+test('服务端契约校验不误伤真实缺口清单、补充信息请求与重新协查计划', () => {
+  const registry = new ObservationRegistry();
+  const cases: Array<[string, string]> = [
+    ['后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？', '判定：证据不足\n3. 换到包含 `ucenter` 模块完整代码的快照/工作区，我可以核实客户端传参与调用条件，再结合服务端文档判断。'],
+    ['后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？', '判定：证据不足\n服务端接口定义、字段必填性、校验规则与失败响应码均未取得。'],
+    ['Android 客户端 `CommonRequestParam.getSign()` 如何收集字段并生成 `sign`？服务端收到 `sign` 后按什么规则校验？', '判定：证据不足\n服务端校验规则：未取到。\n服务端签名校验的实现位置与规则（可由服务端同学提供，或稍后重试协查）。'],
+    ['Android 客户端 `CommonRequestParam.getSign()` 如何收集字段并生成 `sign`？服务端收到 `sign` 后按什么规则校验？', '判定：证据不足\n服务端签名校验的实现位置或其识别出的校验入口（网关 / 拦截器 / 过滤器）。\n拿到上述任一项（尤其是服务端校验入口或一份「客户端 sign 与服务端计算结论不一致」的失败请求样本），我可以继续定位。'],
+    ['Android 客户端 `CommonRequestParam.getSign()` 如何收集字段并生成 `sign`？服务端收到 `sign` 后按什么规则校验？', '判定：证据不足\n服务端校验 `sign` 的实现位置或入口（网关 / 拦截器 / 具体接口），或对应服务端仓库的访问。'],
+    ['Android 客户端 `CommonRequestParam.getSign()` 如何收集字段并生成 `sign`？服务端收到 `sign` 后按什么规则校验？', '判定：证据不足\n一次校验失败的请求样本（请求路径、时间、实际发出的 `sign` 与参数，及服务端返回的错误码/文案），或服务端校验失败的错误码定义。'],
+    ['Android 客户端 `CommonRequestParam.getSign()` 如何收集字段并生成 `sign`？服务端收到 `sign` 后按什么规则校验？', '判定：证据不足\n服务端：校验规则（未取证）\n或服务端实现所在仓库/文件位置。'],
+    ['Android 客户端 `CommonRequestParam.getSign()` 如何收集字段并生成 `sign`？服务端收到 `sign` 后按什么规则校验？', '判定：证据不足\n当前仓库只包含 Android 客户端代码（`CommonRequestParam.java`、`RequestParamUtils.java` 等 5 个 java 文件），没有服务端验签实现。'],
+    ['后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？', '判定：证据不足\n参数必填性、校验规则、失败返回码属于服务端实现规则。'],
+    ['后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？', '判定：证据不足\n这些内容属于服务端契约，只能来自服务端代码或接口文档，或来自成功调用的请求日志。'],
+    ['后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？', '判定：证据不足\n3. 或提供可检索到 `CenterApis` 与 `QRNewActivity` 的源码快照，我先读出客户端实传参数，再对照服务端规则。'],
+    ['后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？', '判定：证据不足\n这并不表示接口不存在或不需要参数。'],
+    ['后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？', '判定：证据不足\n也可以补上包含 `ucenter` 模块的完整客户端快照，以便对照（客户端校验不等同于服务端规则，但可作为对照）。'],
+    ['后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？', '判定：证据不足\n本轮服务端协查同样没有取得结果，原因是本轮外部协查次数已达上限，本次发起的 `/sign/get_code` 契约协查未执行。'],
+    ['后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？', '判定：证据不足\n因此我不给出任何服务端字段名、必填性或校验规则的确定结论。'],
+    ['后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？', '判定：证据不足\n最小缺失信息：需要服务端 Controller/Service 实现或接口契约文档，或补含 `ucenter` 模块的完整客户端快照。'],
+    ['后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？', '判定：证据不足\n后者只能提供客户端实际传参，不能代表服务端校验规则。'],
+    ['Android 客户端 `CommonRequestParam.getSign()` 如何收集字段并生成 `sign`？服务端收到 `sign` 后按什么规则校验？', '判定：证据不足\n仍需补充：服务端验签的实现或接口文档。'],
+    ['Android 客户端 `CommonRequestParam.getSign()` 如何收集字段并生成 `sign`？服务端收到 `sign` 后按什么规则校验？', '判定：证据不足\n1. 服务端签名校验的实现位置或规则说明（上述六项）。'],
+    ['Android 客户端 `CommonRequestParam.getSign()` 如何收集字段并生成 `sign`？服务端收到 `sign` 后按什么规则校验？', '判定：信息查询\n当前工作区只有客户端仓库 `XesApp_Business_Modules`（apphome 模块），服务端校验代码与拦截器不在其中。'],
+    ['Android 客户端 `CommonRequestParam.getSign()` 如何收集字段并生成 `sign`？服务端收到 `sign` 后按什么规则校验？', '判定：信息查询\n对 `null` 值、空串、值含特殊字符的服务端处理策略仍属未知。'],
+    ['后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？', '判定：证据不足\n参数名、必填性、取值范围、跨字段依赖、错误码等属于服务端契约，必须由服务端代码或接口文档佐证。'],
+    ['后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？', '判定：证据不足\n参数名与类型、必填性、取值范围/格式枚举、跨字段依赖、校验失败的错误码，全部属于服务端契约，必须有服务端源码、接口文档或服务端完成态协查结论支撑。'],
+    ['后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？', '判定：证据不足\n考勤码属于服务端下发的业务能力，接口的参数、必填项、校验规则以及错误码都需要服务端口径。'],
+    ['Android 客户端 `CommonRequestParam.getSign()` 如何收集字段并生成 `sign`？服务端收到 `sign` 后按什么规则校验？', '判定：信息查询\n## 二、服务端校验规则：本轮无证据。'],
+    ['Android 客户端 `CommonRequestParam.getSign()` 如何收集字段并生成 `sign`？服务端收到 `sign` 后按什么规则校验？', '判定：证据不足\n如需结论，可再发起一次服务端协查，或提供该接口服务端的签名校验代码位置。'],
+    ['Android 客户端 `CommonRequestParam.getSign()` 如何收集字段并生成 `sign`？服务端收到 `sign` 后按什么规则校验？', '判定：证据不足\n在此之前，上述客户端行为只能作为「客户端侧事实」，不能用作服务端校验规则的依据。'],
+    ['后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？', '判定：证据不足\n1. 接口文档或服务端契约说明：请求方法、路径前缀、字段名、必填性、校验规则、错误码。'],
+    ['Android 客户端 `CommonRequestParam.getSign()` 如何收集字段并生成 `sign`？服务端收到 `sign` 后按什么规则校验？', '判定：信息查询\n## 二、服务端校验规则'],
+    ['后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？', '判定：证据不足\n1. 该接口的后端定义或接口文档，至少包含 Request 字段列表。'],
+    ['后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？', '判定：证据不足\n需要 `/sign/get_code` 的服务端接口定义（字段、必填、校验、错误码）。'],
+    ['后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？', '判定：证据不足\n`/sign/get_code` 的请求参数与校验规则属于服务端规则，必须由服务端实现或接口定义来确认。'],
+  ];
+  for (const [question, answer] of cases) {
+    assert.equal(validateFinalAnswer(answer, registry, { question }).ok, true, answer);
+  }
+});
