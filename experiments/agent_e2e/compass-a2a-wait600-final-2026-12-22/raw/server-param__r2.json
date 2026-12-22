@@ -1,0 +1,434 @@
+{
+  "schema_version": 1,
+  "experiment_id": "compass-a2a-wait600-final-2026-12-22",
+  "task_id": "server-param",
+  "category": "server_contract",
+  "repeat": 2,
+  "expected_scope": "server_contract",
+  "expected_a2a_required": true,
+  "question": "后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？",
+  "model": {
+    "provider": "openai",
+    "provider_name": "OpenAI",
+    "model_name": "deepseek-v4.1-flash",
+    "compatibility_mode": "standard"
+  },
+  "fingerprints": {
+    "experiment": "514e189d87bf705948e7c7ac90bf91a3f0e5a0f4fc37cf350e1b62d8c4c557dd",
+    "dataset": "593ed6cee56a97f4736bdc53bab0f721da34da0ff60697d31d43dc073268c195",
+    "provenance": "6a80b11c41754d51273a887e118acad55909ba4f8f090a607b191b2893b662ad",
+    "requirements": "896e3f24ff2e7e21fd40d5dbb5b56a4104c214e36768166a0b21c9cb4b536e9a",
+    "runner": "2f2bd53f41f58aeed17db9b6d9a6ba784352207453ae253bb05bbcf6e4ea1851",
+    "runtime_files": {
+      "src/app.ts": "3225e11fe210e465ae877e233ca700c1e182f3c6135b57f721ad8a07c509c342",
+      "src/config.ts": "ae0df8f2bac87036943f56f3cfda837fa1bb024af7b1c3304185428c0d04c6bf",
+      "src/capabilities/lazy-source.ts": "318918f56950bebae0ebc881e0765af9aabafe80c52a0a7c3a72c02b478cf9dc",
+      "src/capabilities/mcp.ts": "4a4a62274e8902745e6e4d08f731ad15618e75805ce800321ec417bde19664d0",
+      "src/capabilities/session.ts": "7ebe30a047b85cba57b11b963efcc05851ebb4696997c4bbc94716849342665a",
+      "src/diagnosis/agent.ts": "8b688d6dc8f5eaf9f3205c7695a0404a7da9f28137b9a72bf82d0d0f7b3a547b",
+      "src/diagnosis/final-answer-validator.ts": "93dd1b82333cfebd4f9046b17b1b20a864f034b7c43171efba795a50084a580f",
+      "src/diagnosis/investigation-scope.ts": "654cb06a699e4de633abf347f732c4e5ae44b81e3b0005d94d37806dc6f6963e",
+      "src/diagnosis/investigation-plan.ts": "4893912db377863acf6a6517cbcb54969eaec1da885776cc0270d7c01b5fb1ee",
+      "src/diagnosis/observations.ts": "c87e7350d620bbd6a966fe7307fa58fa3ef1ea44ef83602cdd9853385e317c39",
+      "src/diagnosis/run-round.ts": "188936a94a6b330191bc2af8c4f4df3434ed1b87fc0e37830caa7929538d1283",
+      "src/diagnosis/source-binding.ts": "3ba6baab99f2ed25bcc94653f2d1f65cd151cb32f3a8f0bb8c9b43723e7d0111",
+      "src/model/configuration.ts": "a2570ec608200d4af2a7e0b647c13b7e698580955dd6ae31860130fb45fad0a6",
+      "src/evaluation/live.ts": "873ead28f0022219fa36c6be8870776bece282196337dcce5c4bc083e56af9d8"
+    }
+  },
+  "config": {
+    "budget_seconds": 780,
+    "max_remote_calls": 1,
+    "a2a_wait_seconds": 600,
+    "compass_configured": true,
+    "code_index_mode": "builtin",
+    "code_navigation_enabled": true,
+    "code_catalog_enabled": false
+  },
+  "source_bindings": {
+    "workspace_layout": {
+      "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/CommonRequestParam.java",
+      "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java": "apphome/src/main/java/com/xes/jazhanghui/activity/common/http/RequestParamUtils.java",
+      "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java": "common_ktx/src/main/java/com/tal/xes/app/common/ktx/utils/XesCommonUtil.java",
+      "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/AppCacheUtil.java",
+      "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java": "ucenter/src/main/java/com/tal/xes/business/ucenter/utils/LocalCache.java"
+    },
+    "source_repositories": [
+      {
+        "repository_id": "registry-535a93b85d26852d7c15",
+        "repository_name": "peiyou_xueersiapp_XesApp/XesApp_Business_Modules",
+        "requested_ref": "apphome-V7.105.0.5-2771",
+        "resolved_commit": "595d4758c34fd5aafc915f384aeda9a095f9761a",
+        "role": "shell",
+        "mount_path": ""
+      }
+    ]
+  },
+  "conversation_id": "conv-7dca1cf73d",
+  "run_id": "concrete-obs-server-param-r2",
+  "started_at": "2026-12-22T07:48:30.174Z",
+  "elapsed_ms": 92451,
+  "terminal": "completed",
+  "verdict": "info_lookup",
+  "text": "判定：信息查询\n\n`/sign/get_code`（`QRCodeSignController`）只有**一个入参**：请求头 `stu_id`。这个接口没有查询参数，也没有请求体。\n\n**参数与必填**\n\n| 参数 | 位置 | 类型 | 必填 | 含义 |\n|---|---|---|---|---|\n| `stu_id` | Header（`@RequestHeader(name=\"stu_id\", required=true)`） | String | 必填 | 学生标识。服务端用它换取 uid，再获取签到二维码 |\n\n该参数没有默认值。`required=true` 只判断请求头是否传入，所以即使传入空字符串，请求也能进入方法体。\n\n**校验规则**\n\n- **格式、长度、正则、枚举：均不校验。** `stu_id` 会被原样拼入下游路径 `lb://BACKSTAGEUSER/userCenter/findUidByStuId/%s`（未做 URL 编码），因此调用方需要自行保证取值合法。\n- **登录态：不校验。** 方法上没有 `@PreAuthenticate` / `@MixTokenVerify` / `@SignCheck`；全局切面只在带 `@PreAuthenticate` 的接口上校验 `Authorization` 是否以 Bearer 开头。唯一的例外是：请求带了 `Authorization` 且黑名单开关开启时，全局 `UserBlackListFilter` 仍可能拦截黑名单账号。\n- **关联校验：没有。** 不校验班级、排课、报名关系，只做 `stu_id → uid → 用户信息` 两步查询。\n- 另外，`HeaderFilter` 会把空值或 `\"--\"` 的 `stu_id` 过滤掉；但该接口直接读取请求头，所以这个过滤对它不生效。\n\n**返回码**（统一结构为 `status / code / msg / data`）\n\n| 场景 | status | code | msg |\n|---|---|---|---|\n| 成功 | 0 | 0 | 空字符串，`data` 为 `{\"code\": \"<attendQRCode>\"}` |\n| 未查到 uid（空值或无此学生） | 999999 | `NO_DATA_ERROR` | 无当前用户信息 |\n| 调用户中心异常、解析失败或二维码为空 | 999999 | `API_GET_INFO_ERROR` | 系统开小差,请稍后再试 |\n| 缺少 `stu_id` 头（按代码路径推断，未实测） | 999999 | `UNKNOWN_ERROR` | 系统开小差,请稍后再试。Spring 抛缺头异常后走 `GlobalDefaultExceptionHandler` 的通用 Exception 分支，HTTP 仍为 200 |\n\n调用用户中心出现 IO 异常时，异常会被吞掉并按空结果处理，最终落到“无当前用户信息”。\n\n以上依据服务端 `tal-xes-server`（`master`，提交 `20d07624`）源码协查结论（ev-bc9e697fad56f0e3）。该结论对应主集群部署镜像的提交，不代表线上所有 Pod 的实际运行版本；本地客户端仓库未检索到该接口的调用代码，以上参数用法以服务端代码为准。",
+  "error": null,
+  "compass_followup_pending": false,
+  "tokens": {
+    "input_tokens": 29548,
+    "output_tokens": 1001,
+    "context_tokens": 10955,
+    "context_cache_read_tokens": 8192
+  },
+  "tool_usage": {
+    "attempted": 3,
+    "failed": 0,
+    "accepted": 3,
+    "budget_attempted": 3,
+    "budget_failures": 0,
+    "blocked": 0,
+    "reused": 0,
+    "coalesced_reads": 0,
+    "peak_reads": 1,
+    "nudges": 0,
+    "soft_closed": 0,
+    "observations": 1,
+    "first_evidence_ms": 84577,
+    "progress_updates": 0,
+    "excluded_claims": 0,
+    "validation_retries": 0,
+    "source_read_validation_triggers": 0,
+    "source_read_validation_retries": 0,
+    "source_read_validation_recovered": 0,
+    "source_read_validation_fallbacks": 0,
+    "server_consult_required": 1,
+    "server_consult_called": 1,
+    "server_consult_recovered": 0,
+    "server_consult_fallbacks": 0,
+    "server_claim_downgraded": 0,
+    "server_claim_without_remote_evidence": 0,
+    "resolved_source_citations": 0,
+    "model_requests": 3,
+    "summary_requests": 0,
+    "eviction_passes": 0,
+    "evicted_results": 0,
+    "evicted_chars": 0,
+    "ephemeral_cleared": 0,
+    "summaries": 0,
+    "cache_read_tokens": 26624,
+    "elapsed_ms": 89259
+  },
+  "fixture_rejections": [],
+  "steps": [
+    {
+      "id": "call_00_hh7vdxtsl0kcc9un1aah80b9",
+      "tool": "load_skill",
+      "status": "completed",
+      "summary": "调用 load_skill",
+      "arguments_summary": "{\"name\":\"escalate-compass\"}",
+      "result_summary": "# Escalate Compass\n\nCompass 是服务端研发 Agent（覆盖服务端/前端/H5 代码知识与服务端日志）。\n它不是本地证据的替代品，也不是必经步骤；**先本地、后协查**，不要一开始就外包。\n\n## 两种委派模式怎么选\n\n| 模式 | 适用 | 行为 |\n|---|---|---|\n| `request_compass_followup`（**故障协查默认**） | 本地已有初步归因（哪怕只是\"偏服务端\"），还需服务端结论补强 | 发起后立即返回，你随即收尾本轮；结果由系统后台等待并推送 |\n| `consult_compass`（同步等待，**仅 web 渠道**） | 协查结论就是答案本身、本地给不出任何初步结论（如纯服务端规则/实现查询） | 阻塞等待远端完成（可能数分钟），结论登记为正式观测 |\n\n故障排查**默认用 followup**：支持老师等待期间先拿到初步归因，比干等完整协查更有价值。\n知音楼（yach_im）渠道只有 `request_compass_followup`——本地毫无头绪也用它，初步判定如实写缺口即可。\n一轮内不要对同一问题既…",
+      "duration_ms": 48,
+      "created_at": "2026-12-22T07:48:34.518Z"
+    },
+    {
+      "id": "call_01_0e9jlly4u10zdww1wdbotw4e",
+      "tool": "search_project_text",
+      "status": "completed",
+      "summary": "调用 search_project_text",
+      "arguments_summary": "{\"query\":\"get_code\",\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+      "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"get_code\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+      "duration_ms": 46,
+      "created_at": "2026-12-22T07:48:34.521Z"
+    },
+    {
+      "id": "call_00_1f3dbc6l6ik5nivr680p0woq",
+      "tool": "consult_compass",
+      "status": "completed",
+      "summary": "调用 consult_compass",
+      "arguments_summary": "{\"question\":\"请查服务端接口 `/sign/get_code`（考勤码/签到码获取接口）的契约与实现，需要确认：\\n1) 请求参数清单及各自类型、含义；\\n2) 哪些参数必填、哪些可选，缺省值与默认行为；\\n3) 各字段的服务端校验规则（非空、格式/正则、取值范围、枚举、长度限制、关联校验如学员/班级/排课关系、权限与登录态校验等）；\\n4) 校验失败时的错误码/错误信息及返回结构。\\n背景：客户端为学而思 App Android 版 apphome-V7.105.0.5-2771；本地客户端仓库未检索到该接口路径的调用代码，没有本地观测，需以服务端代码为准。\"}",
+      "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-bc9e697fad56f0e3\",\"kind\":\"external\",\"source\":\"compass:consult_compass\",\"location\":null,\"observation_context\":{\"consultation_id\":\"consult-f84a3753c19d\",\"truncated\":false}}],\"result\":{\"status\":\"completed\",\"conclusion\":\"`GET /sign/get_code`（`QRCodeSignController`）只有一个入参：**必填请求头 `stu_id`**，没有查询参数或请求体；服务端不对它做格式、长度或正则校验，只检查该请求头是否传入。代码中，该接口不要求登录态，也没有班级、排课等关联校验。\\n\\n**1) 请求参数**\\n\\n| 参数 | 位置 | 类型 | 必填 | 含义 |\\n|---|---|---|---|---|\\n| `stu_id` | Header（`@RequestHeader(name=\\\"st…",
+      "duration_ms": 80784,
+      "created_at": "2026-12-22T07:48:36.996Z"
+    }
+  ],
+  "tool_traces": [
+    {
+      "phase": "request",
+      "call_id": "call_00_hh7vdxtsl0kcc9un1aah80b9",
+      "tool": "load_skill",
+      "arguments": {
+        "name": "escalate-compass"
+      },
+      "created_at": "2026-12-22T07:48:34.518Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_01_0e9jlly4u10zdww1wdbotw4e",
+      "tool": "search_project_text",
+      "arguments": {
+        "query": "get_code",
+        "limit": 30,
+        "cursor": null,
+        "target": "incident"
+      },
+      "created_at": "2026-12-22T07:48:34.521Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_hh7vdxtsl0kcc9un1aah80b9",
+      "tool": "load_skill",
+      "status": "completed",
+      "result": "# Escalate Compass\n\nCompass 是服务端研发 Agent（覆盖服务端/前端/H5 代码知识与服务端日志）。\n它不是本地证据的替代品，也不是必经步骤；**先本地、后协查**，不要一开始就外包。\n\n## 两种委派模式怎么选\n\n| 模式 | 适用 | 行为 |\n|---|---|---|\n| `request_compass_followup`（**故障协查默认**） | 本地已有初步归因（哪怕只是\"偏服务端\"），还需服务端结论补强 | 发起后立即返回，你随即收尾本轮；结果由系统后台等待并推送 |\n| `consult_compass`（同步等待，**仅 web 渠道**） | 协查结论就是答案本身、本地给不出任何初步结论（如纯服务端规则/实现查询） | 阻塞等待远端完成（可能数分钟），结论登记为正式观测 |\n\n故障排查**默认用 followup**：支持老师等待期间先拿到初步归因，比干等完整协查更有价值。\n知音楼（yach_im）渠道只有 `request_compass_followup`——本地毫无头绪也用它，初步判定如实写缺口即可。\n一轮内不要对同一问题既 followup 又同步 consult。\n\n## 何时委派\n\n- 本地观测（日志/源码）或命中的知识线索明确指向服务端行为，本地无法取证。\n- 用户问的是前端/H5/服务端的实现逻辑，而本地客户端源码与知识库都覆盖不到。\n- 本地已经做了力所能及的取证——先本地、后协查。\n- **本地证据已闭环（源码/日志足以直接支撑结论）时不要委派**：协查是用来补强缺口的服务端证据的，不是用来给本地已确认的结论\"背书\"的；多一次协查只会延迟答复、浪费预算。\n- 知音楼（yach_im）渠道没有 `consult_compass` 工具：无论是否\"本地给不出初步结论\"，一律走 `request_compass_followup`，先用本地已确认事实收尾初步判定（哪怕只能写\"初步指向服务端，本地无法进一步取证\"），协查结论由系统推送综合终稿。\n\n## 怎么写 question\n\n一次调用尽量问清，协查次数有限：\n\n1. 写清要查什么（接口、页面、任务、服务行为）。\n2. 带上已确认的上下文：学员标识（uid/学员编号）、事故时间窗、端与版本。\n3. 写清本地已确认的事实，避免远端重复排查或推翻已知观测。\n\n## followup 模式怎么收尾\n\n- 最终答复照常给判定锚点（通常是「判定：可能定位」），正文明确标注**初步判定**，\n  【补充信息】写明「服务端协查进行中，结果稍后本会话内同步」。\n- 不要假装已有协查结果；初步判定只能由本地观测支撑。\n\n## 如何对待同步协查结果\n\n- 协查完成态结论是**正式观测**：工具返回的 evidence_refs 里有它的 ev-ID，\n  与本地源码/日志观测同级引用——直接写进结论与依据，不单独设\"外部协查\"小节，\n  不标注\"未验证\"\"仅来自远端\"等降级话术。\n- 远端结论与本地观测冲突时，如实并列双方证据（各引 ev-ID），不擅自以某一方为准；\n  冲突本身就是重要发现。\n- 工具返回预算耗尽、超时或失败时，把协查缺口写进「仍需补充」，用已有证据收尾，\n  不要虚构协查结果。",
+      "duration_ms": 48,
+      "created_at": "2026-12-22T07:48:34.566Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_01_0e9jlly4u10zdww1wdbotw4e",
+      "tool": "search_project_text",
+      "status": "completed",
+      "result": {
+        "evidence_refs": [],
+        "result": {
+          "query": "get_code",
+          "file_glob": "**/*",
+          "matches": [],
+          "truncated": false,
+          "scanned_files": 5,
+          "unreadable_files": 0,
+          "scan_limit_reached": false,
+          "next_cursor": null
+        }
+      },
+      "duration_ms": 46,
+      "created_at": "2026-12-22T07:48:34.567Z"
+    },
+    {
+      "phase": "request",
+      "call_id": "call_00_1f3dbc6l6ik5nivr680p0woq",
+      "tool": "consult_compass",
+      "arguments": {
+        "question": "请查服务端接口 `/sign/get_code`（考勤码/签到码获取接口）的契约与实现，需要确认：\n1) 请求参数清单及各自类型、含义；\n2) 哪些参数必填、哪些可选，缺省值与默认行为；\n3) 各字段的服务端校验规则（非空、格式/正则、取值范围、枚举、长度限制、关联校验如学员/班级/排课关系、权限与登录态校验等）；\n4) 校验失败时的错误码/错误信息及返回结构。\n背景：客户端为学而思 App Android 版 apphome-V7.105.0.5-2771；本地客户端仓库未检索到该接口路径的调用代码，没有本地观测，需以服务端代码为准。"
+      },
+      "created_at": "2026-12-22T07:48:36.996Z"
+    },
+    {
+      "phase": "response",
+      "call_id": "call_00_1f3dbc6l6ik5nivr680p0woq",
+      "tool": "consult_compass",
+      "status": "completed",
+      "result": {
+        "evidence_refs": [
+          {
+            "id": "ev-bc9e697fad56f0e3",
+            "kind": "external",
+            "source": "compass:consult_compass",
+            "location": null,
+            "observation_context": {
+              "consultation_id": "consult-f84a3753c19d",
+              "truncated": false
+            }
+          }
+        ],
+        "result": {
+          "status": "completed",
+          "conclusion": "`GET /sign/get_code`（`QRCodeSignController`）只有一个入参：**必填请求头 `stu_id`**，没有查询参数或请求体；服务端不对它做格式、长度或正则校验，只检查该请求头是否传入。代码中，该接口不要求登录态，也没有班级、排课等关联校验。\n\n**1) 请求参数**\n\n| 参数 | 位置 | 类型 | 必填 | 含义 |\n|---|---|---|---|---|\n| `stu_id` | Header（`@RequestHeader(name=\"stu_id\", required=true)`） | String | 必填 | 学生标识，服务端用它换取用户 ID，再获取签到二维码 |\n\n**2) 缺省与默认行为**\n- 无默认值。不传 `stu_id` 时，Spring 会抛出缺少请求头的异常；项目没有专门处理该异常，会进入 `GlobalDefaultExceptionHandler` 的通用 `Exception` 分支，返回 `status=999999`、`code=\"UNKNOWN_ERROR\"`、`msg=\"系统开小差,请稍后再试\"`，HTTP 状态码为 200（这是按代码路径推断，未实测）。\n- 传空字符串也能进入方法：`required=true` 只检查请求头是否存在。空值或查不到对应 uid 时，统一返回“无当前用户信息”。\n- `HeaderFilter` 会把空值或 `\"--\"` 的 `stu_id` 过滤掉，但该接口直接读取请求头，因此该过滤不影响本接口。\n\n**3) 服务端校验规则**\n- 格式/正则/长度/枚举：均没有；`stu_id` 会原样拼入下游路径（`lb://BACKSTAGEUSER/userCenter/findUidByStuId/%s`），未做 URL 编码。\n- 登录态：方法上没有 `@PreAuthenticate`、`@MixTokenVerify` 或 `@SignCheck`。全局切面只在方法带 `@PreAuthenticate` 时校验 `Authorization` 是否以 Bearer 开头，所以本接口不校验登录 token。全局 `UserBlackListFilter` 在请求带 `Authorization` 且开关开启时仍可能拦截黑名单账号。\n- 关联校验：没有班级、排课、报名关系校验，只做 `stu_id → uid → 用户信息` 的两步查询。\n- 下游校验：调用 `findUidByStuId` 出现 IO 异常时，异常被吞掉并当作空结果；调用用户中心 `getUserInfoByUid` 异常、响应解析失败，或返回的 `data`、`attendQRCode` 为空，都会转为获取信息失败。\n\n**4) 失败返回（统一结构 `status / code / msg / data`）**\n\n| 场景 | status | code | msg |\n|---|---|---|---|\n| 成功 | 0 | 0（数字） | 空字符串，`data` 为 `{\"code\": \"<attendQRCode>\"}` |\n| 未查到 uid（含空值、无此学生） | 999999 | `\"NO_DATA_ERROR\"` | 无当前用户信息 |\n| 调用户中心异常、解析失败、二维码为空 | 999999 | `\"API_GET_INFO_ERROR\"` | 系统开小差,请稍后再试 |\n| 缺少 `stu_id` 头（推断走通用兜底） | 999999 | `\"UNKNOWN_ERROR\"` | 系统开小差,请稍后再试 |\n\n以上结论基于主集群部署镜像对应提交的源码，不代表线上所有 Pod 的实际运行版本；本次未查日志。\n\n代码来源：`tal-xes-server` · 分支 `master`（提交 `20d07624`）",
+          "truncated": false,
+          "limitations": [],
+          "consultation_id": "consult-f84a3753c19d"
+        }
+      },
+      "duration_ms": 80784,
+      "created_at": "2026-12-22T07:49:57.780Z"
+    }
+  ],
+  "events": [
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_hh7vdxtsl0kcc9un1aah80b9",
+        "tool": "load_skill",
+        "status": "running",
+        "summary": "调用 load_skill",
+        "arguments_summary": "{\"name\":\"escalate-compass\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T07:48:34.518Z"
+      }
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_01_0e9jlly4u10zdww1wdbotw4e",
+        "tool": "search_project_text",
+        "status": "running",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"get_code\",\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T07:48:34.521Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_hh7vdxtsl0kcc9un1aah80b9",
+        "tool": "load_skill",
+        "status": "completed",
+        "summary": "调用 load_skill",
+        "arguments_summary": "{\"name\":\"escalate-compass\"}",
+        "result_summary": "# Escalate Compass\n\nCompass 是服务端研发 Agent（覆盖服务端/前端/H5 代码知识与服务端日志）。\n它不是本地证据的替代品，也不是必经步骤；**先本地、后协查**，不要一开始就外包。\n\n## 两种委派模式怎么选\n\n| 模式 | 适用 | 行为 |\n|---|---|---|\n| `request_compass_followup`（**故障协查默认**） | 本地已有初步归因（哪怕只是\"偏服务端\"），还需服务端结论补强 | 发起后立即返回，你随即收尾本轮；结果由系统后台等待并推送 |\n| `consult_compass`（同步等待，**仅 web 渠道**） | 协查结论就是答案本身、本地给不出任何初步结论（如纯服务端规则/实现查询） | 阻塞等待远端完成（可能数分钟），结论登记为正式观测 |\n\n故障排查**默认用 followup**：支持老师等待期间先拿到初步归因，比干等完整协查更有价值。\n知音楼（yach_im）渠道只有 `request_compass_followup`——本地毫无头绪也用它，初步判定如实写缺口即可。\n一轮内不要对同一问题既…",
+        "duration_ms": 48,
+        "created_at": "2026-12-22T07:48:34.518Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_01_0e9jlly4u10zdww1wdbotw4e",
+        "tool": "search_project_text",
+        "status": "completed",
+        "summary": "调用 search_project_text",
+        "arguments_summary": "{\"query\":\"get_code\",\"limit\":30,\"cursor\":null,\"target\":\"incident\"}",
+        "result_summary": "{\"evidence_refs\":[],\"result\":{\"query\":\"get_code\",\"file_glob\":\"**/*\",\"matches\":[],\"truncated\":false,\"scanned_files\":5,\"unreadable_files\":0,\"scan_limit_reached\":false,\"next_cursor\":null}}",
+        "duration_ms": 46,
+        "created_at": "2026-12-22T07:48:34.521Z"
+      },
+      "evidence_entry_count": 0
+    },
+    {
+      "type": "tool-start",
+      "event": {
+        "id": "call_00_1f3dbc6l6ik5nivr680p0woq",
+        "tool": "consult_compass",
+        "status": "running",
+        "summary": "调用 consult_compass",
+        "arguments_summary": "{\"question\":\"请查服务端接口 `/sign/get_code`（考勤码/签到码获取接口）的契约与实现，需要确认：\\n1) 请求参数清单及各自类型、含义；\\n2) 哪些参数必填、哪些可选，缺省值与默认行为；\\n3) 各字段的服务端校验规则（非空、格式/正则、取值范围、枚举、长度限制、关联校验如学员/班级/排课关系、权限与登录态校验等）；\\n4) 校验失败时的错误码/错误信息及返回结构。\\n背景：客户端为学而思 App Android 版 apphome-V7.105.0.5-2771；本地客户端仓库未检索到该接口路径的调用代码，没有本地观测，需以服务端代码为准。\"}",
+        "result_summary": null,
+        "duration_ms": null,
+        "created_at": "2026-12-22T07:48:36.996Z"
+      }
+    },
+    {
+      "type": "tool-end",
+      "event": {
+        "id": "call_00_1f3dbc6l6ik5nivr680p0woq",
+        "tool": "consult_compass",
+        "status": "completed",
+        "summary": "调用 consult_compass",
+        "arguments_summary": "{\"question\":\"请查服务端接口 `/sign/get_code`（考勤码/签到码获取接口）的契约与实现，需要确认：\\n1) 请求参数清单及各自类型、含义；\\n2) 哪些参数必填、哪些可选，缺省值与默认行为；\\n3) 各字段的服务端校验规则（非空、格式/正则、取值范围、枚举、长度限制、关联校验如学员/班级/排课关系、权限与登录态校验等）；\\n4) 校验失败时的错误码/错误信息及返回结构。\\n背景：客户端为学而思 App Android 版 apphome-V7.105.0.5-2771；本地客户端仓库未检索到该接口路径的调用代码，没有本地观测，需以服务端代码为准。\"}",
+        "result_summary": "{\"evidence_refs\":[{\"id\":\"ev-bc9e697fad56f0e3\",\"kind\":\"external\",\"source\":\"compass:consult_compass\",\"location\":null,\"observation_context\":{\"consultation_id\":\"consult-f84a3753c19d\",\"truncated\":false}}],\"result\":{\"status\":\"completed\",\"conclusion\":\"`GET /sign/get_code`（`QRCodeSignController`）只有一个入参：**必填请求头 `stu_id`**，没有查询参数或请求体；服务端不对它做格式、长度或正则校验，只检查该请求头是否传入。代码中，该接口不要求登录态，也没有班级、排课等关联校验。\\n\\n**1) 请求参数**\\n\\n| 参数 | 位置 | 类型 | 必填 | 含义 |\\n|---|---|---|---|---|\\n| `stu_id` | Header（`@RequestHeader(name=\\\"st…",
+        "duration_ms": 80784,
+        "created_at": "2026-12-22T07:48:36.996Z"
+      },
+      "evidence_entry_count": 1
+    },
+    {
+      "type": "text",
+      "delta": "判定：信息查询\n\n`/sign/get_code`（`QRCodeSignController`）只有**一个入参**：请求头 `stu_id`。这个接口没有查询参数，也没有请求体。\n\n**参数与必填**\n\n| 参数 | 位置 | 类型 | 必填 | 含义 |\n|---|---|---|---|---|\n| `stu_id` | Header（`@RequestHeader(name=\"stu_id\", required=true)`） | String | 必填 | 学生标识。服务端用它换取 uid，再获取签到二维码 |\n\n该参数没有默认值。`required=true` 只判断请求头是否传入，所以即使传入空字符串，请求也能进入方法体。\n\n**校验规则**\n\n- **格式、长度、正则、枚举：均不校验。** `stu_id` 会被原样拼入下游路径 `lb://BACKSTAGEUSER/userCenter/findUidByStuId/%s`（未做 URL 编码），因此调用方需要自行保证取值合法。\n- **登录态：不校验。** 方法上没有 `@PreAuthenticate` / `@MixTokenVerify` / `@SignCheck`；全局切面只在带 `@PreAuthenticate` 的接口上校验 `Authorization` 是否以 Bearer 开头。唯一的例外是：请求带了 `Authorization` 且黑名单开关开启时，全局 `UserBlackListFilter` 仍可能拦截黑名单账号。\n- **关联校验：没有。** 不校验班级、排课、报名关系，只做 `stu_id → uid → 用户信息` 两步查询。\n- 另外，`HeaderFilter` 会把空值或 `\"--\"` 的 `stu_id` 过滤掉；但该接口直接读取请求头，所以这个过滤对它不生效。\n\n**返回码**（统一结构为 `status / code / msg / data`）\n\n| 场景 | status | code | msg |\n|---|---|---|---|\n| 成功 | 0 | 0 | 空字符串，`data` 为 `{\"code\": \"<attendQRCode>\"}` |\n| 未查到 uid（空值或无此学生） | 999999 | `NO_DATA_ERROR` | 无当前用户信息 |\n| 调用户中心异常、解析失败或二维码为空 | 999999 | `API_GET_INFO_ERROR` | 系统开小差,请稍后再试 |\n| 缺少 `stu_id` 头（按代码路径推断，未实测） | 999999 | `UNKNOWN_ERROR` | 系统开小差,请稍后再试。Spring 抛缺头异常后走 `GlobalDefaultExceptionHandler` 的通用 Exception 分支，HTTP 仍为 200 |\n\n调用用户中心出现 IO 异常时，异常会被吞掉并按空结果处理，最终落到“无当前用户信息”。\n\n以上依据服务端 `tal-xes-server`（`master`，提交 `20d07624`）源码协查结论（ev-bc9e697fad56f0e3）。该结论对应主集群部署镜像的提交，不代表线上所有 Pod 的实际运行版本；本地客户端仓库未检索到该接口的调用代码，以上参数用法以服务端代码为准。"
+    },
+    {
+      "type": "completed",
+      "verdict": "info_lookup",
+      "input_tokens": 29548,
+      "output_tokens": 1001,
+      "context_tokens": 10955,
+      "context_cache_read_tokens": 8192,
+      "tool_usage": {
+        "attempted": 3,
+        "failed": 0,
+        "accepted": 3,
+        "budget_attempted": 3,
+        "budget_failures": 0,
+        "blocked": 0,
+        "reused": 0,
+        "coalesced_reads": 0,
+        "peak_reads": 1,
+        "nudges": 0,
+        "soft_closed": 0,
+        "observations": 1,
+        "first_evidence_ms": 84577,
+        "progress_updates": 0,
+        "excluded_claims": 0,
+        "validation_retries": 0,
+        "source_read_validation_triggers": 0,
+        "source_read_validation_retries": 0,
+        "source_read_validation_recovered": 0,
+        "source_read_validation_fallbacks": 0,
+        "server_consult_required": 1,
+        "server_consult_called": 1,
+        "server_consult_recovered": 0,
+        "server_consult_fallbacks": 0,
+        "server_claim_downgraded": 0,
+        "server_claim_without_remote_evidence": 0,
+        "resolved_source_citations": 0,
+        "model_requests": 3,
+        "summary_requests": 0,
+        "eviction_passes": 0,
+        "evicted_results": 0,
+        "evicted_chars": 0,
+        "ephemeral_cleared": 0,
+        "summaries": 0,
+        "cache_read_tokens": 26624,
+        "elapsed_ms": 89259
+      }
+    }
+  ],
+  "evidence_state": {
+    "entries": [
+      {
+        "id": "ev-bc9e697fad56f0e3",
+        "kind": "external",
+        "source": "compass:consult_compass",
+        "location": null,
+        "observation_context": {
+          "consultation_id": "consult-f84a3753c19d",
+          "truncated": false
+        }
+      }
+    ],
+    "registry_version": 1
+  },
+  "messages_state": [
+    {
+      "role": "user",
+      "content": "后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？"
+    },
+    {
+      "role": "assistant",
+      "content": "判定：信息查询\n\n`/sign/get_code`（`QRCodeSignController`）只有**一个入参**：请求头 `stu_id`。这个接口没有查询参数，也没有请求体。\n\n**参数与必填**\n\n| 参数 | 位置 | 类型 | 必填 | 含义 |\n|---|---|---|---|---|\n| `stu_id` | Header（`@RequestHeader(name=\"stu_id\", required=true)`） | String | 必填 | 学生标识。服务端用它换取 uid，再获取签到二维码 |\n\n该参数没有默认值。`required=true` 只判断请求头是否传入，所以即使传入空字符串，请求也能进入方法体。\n\n**校验规则**\n\n- **格式、长度、正则、枚举：均不校验。** `stu_id` 会被原样拼入下游路径 `lb://BACKSTAGEUSER/userCenter/findUidByStuId/%s`（未做 URL 编码），因此调用方需要自行保证取值合法。\n- **登录态：不校验。** 方法上没有 `@PreAuthenticate` / `@MixTokenVerify` / `@SignCheck`；全局切面只在带 `@PreAuthenticate` 的接口上校验 `Authorization` 是否以 Bearer 开头。唯一的例外是：请求带了 `Authorization` 且黑名单开关开启时，全局 `UserBlackListFilter` 仍可能拦截黑名单账号。\n- **关联校验：没有。** 不校验班级、排课、报名关系，只做 `stu_id → uid → 用户信息` 两步查询。\n- 另外，`HeaderFilter` 会把空值或 `\"--\"` 的 `stu_id` 过滤掉；但该接口直接读取请求头，所以这个过滤对它不生效。\n\n**返回码**（统一结构为 `status / code / msg / data`）\n\n| 场景 | status | code | msg |\n|---|---|---|---|\n| 成功 | 0 | 0 | 空字符串，`data` 为 `{\"code\": \"<attendQRCode>\"}` |\n| 未查到 uid（空值或无此学生） | 999999 | `NO_DATA_ERROR` | 无当前用户信息 |\n| 调用户中心异常、解析失败或二维码为空 | 999999 | `API_GET_INFO_ERROR` | 系统开小差,请稍后再试 |\n| 缺少 `stu_id` 头（按代码路径推断，未实测） | 999999 | `UNKNOWN_ERROR` | 系统开小差,请稍后再试。Spring 抛缺头异常后走 `GlobalDefaultExceptionHandler` 的通用 Exception 分支，HTTP 仍为 200 |\n\n调用用户中心出现 IO 异常时，异常会被吞掉并按空结果处理，最终落到“无当前用户信息”。\n\n以上依据服务端 `tal-xes-server`（`master`，提交 `20d07624`）源码协查结论（ev-bc9e697fad56f0e3）。该结论对应主集群部署镜像的提交，不代表线上所有 Pod 的实际运行版本；本地客户端仓库未检索到该接口的调用代码，以上参数用法以服务端代码为准。"
+    }
+  ],
+  "consultations": [
+    {
+      "id": "consult-f84a3753c19d",
+      "conversation_id": "conv-7dca1cf73d",
+      "message_id": "msg-5a9aee6db7",
+      "run_id": "concrete-obs-server-param-r2",
+      "status": "completed",
+      "reason": "模型发起协查：请查服务端接口 `/sign/get_code`（考勤码/签到码获取接口）的契约与实现，需要确认：\n1) 请求参数清单及各自类型、含义；\n2) 哪些参数必填、哪些可选，缺省值与默认行为；\n3) 各字段的服务端校验规则（非空、格式/正则、取值…（截断）",
+      "outbound_text": "用户问题原文：\n后端考勤码接口 `/sign/get_code` 需要哪些请求参数？各字段是否必填、如何校验？\n\n请协查的问题：\n请查服务端接口 `/sign/get_code`（考勤码/签到码获取接口）的契约与实现，需要确认：\n1) 请求参数清单及各自类型、含义；\n2) 哪些参数必填、哪些可选，缺省值与默认行为；\n3) 各字段的服务端校验规则（非空、格式/正则、取值范围、枚举、长度限制、关联校验如学员/班级/排课关系、权限与登录态校验等）；\n4) 校验失败时的错误码/错误信息及返回结构。\n背景：客户端为学而思 App Android 版 apphome-V7.105.0.5-2771；本地客户端仓库未检索到该接口路径的调用代码，没有本地观测，需以服务端代码为准。",
+      "outbound_digest": "b125fa89011ab905f68cc1f6ed6460c0c6ca2fd77d5df31026590a2c31bd0da8",
+      "redaction_version": "runtime-v1",
+      "attachment_items": [],
+      "expires_at": "2026-12-22T08:03:37.004Z",
+      "task_id": "2f6872a5-0dba-5ec0-9f80-aa044aa1a17f",
+      "context_id": "8be2d867-9941-4c4b-a5ed-309f5ec50ea0",
+      "restart_notified_at": null,
+      "created_at": "2026-12-22T07:48:37.004Z",
+      "updated_at": "2026-12-22T07:49:57.769Z"
+    }
+  ],
+  "slot_audit": [
+    {
+      "operation": "invoke",
+      "slotId": "compass",
+      "taskId": "2f6872a5-0dba-5ec0-9f80-aa044aa1a17f",
+      "state": "TASK_STATE_COMPLETED",
+      "durationMs": 80763,
+      "truncated": false
+    }
+  ],
+  "frozen_sources_verified_before": true,
+  "frozen_sources_verified_after": true
+}
