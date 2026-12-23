@@ -29,7 +29,7 @@ export function registerCaseReview(routes: Hono<{ Variables: AuthVariables }>, s
       const message = conversation.messages.find(m => m.id === messageId);
       if (!message) return context.json({ detail: '回答不存在' }, 404);
       if (conversation.eval_bug_id || message.role !== 'assistant' || message.status !== 'completed'
-          || message.tool_usage.parent_message_id || !isFaultFinalAnswer(message.content)
+          || message.tool_usage.parent_message_id || !isFaultFinalAnswer(message.content, message.response_context?.intent)
           || (message.investigation && message.investigation.validation !== 'accepted')) {
         return context.json({ detail: '仅可复核已完成的故障调查终稿' }, 422);
       }

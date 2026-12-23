@@ -288,7 +288,34 @@ export const FollowupEvidenceSchema = z.object({
     source_context: SourceObservationContextSchema.optional(),
   })),
 });
+export const ResponseIntentSchema = z.enum(['explanation', 'lookup', 'incident', 'unknown']);
+export type ResponseIntent = z.infer<typeof ResponseIntentSchema>;
+export const ResponseStageSchema = z.enum(['answer', 'preliminary', 'supplement']);
+export type ResponseStage = z.infer<typeof ResponseStageSchema>;
+export const ResponseContextSchema = z.object({
+  intent: ResponseIntentSchema,
+  stage: ResponseStageSchema,
+  question_message_id: z.string().min(1),
+  parent_message_id: z.string().min(1).optional(),
+});
+export type ResponseContext = z.infer<typeof ResponseContextSchema>;
+
+export const FinalDeliveryStatusSchema = z.enum([
+  'investigating', 'waiting_consult', 'ready', 'sending', 'sent',
+  'failed', 'unknown', 'cancelled', 'superseded',
+]);
+export type FinalDeliveryStatus = z.infer<typeof FinalDeliveryStatusSchema>;
+export const FinalDeliverySchema = z.object({
+  status: FinalDeliveryStatusSchema,
+  updated_at: isoDateTime,
+  attempt_id: z.string().min(1).optional(),
+  error: nullableText.optional(),
+});
+export type FinalDelivery = z.infer<typeof FinalDeliverySchema>;
+
 export const ChatMessageSchema = z.object({
+  response_context: ResponseContextSchema.optional(),
+  final_delivery: FinalDeliverySchema.optional(),
   followup_evidence: FollowupEvidenceSchema.optional(),
   investigation: InvestigationSchema.optional(),
   id: z.string().default(defaultMessageId),

@@ -13,7 +13,7 @@ import type { CapabilityMcp } from '../src/capabilities/mcp.js';
 import type { RuntimeConfig } from '../src/config.js';
 import type { DiagnosisAgent } from '../src/diagnosis/agent.js';
 import { hasActionablePriorConsultation } from '../src/diagnosis/final-answer-validator.js';
-import type { ConversationRecord } from '../src/domain/schemas.js';
+import { ChatMessageSchema, type ConversationRecord } from '../src/domain/schemas.js';
 import type { ModelConfiguration } from '../src/model/configuration.js';
 import { expireSentConsultation, ExternalConsultationError, type ExternalConsultation } from '../src/orchestration/consultation.js';
 import { InMemoryRunAdmission } from '../src/orchestration/admission.js';
@@ -317,4 +317,107 @@ test('快速重启：仅对账启动时的遗留任务，按截止时间收尾�
       t.mock.timers.reset();
     }
   });
+});
+
+
+test('重启对账把知音楼在途终稿落为明确中断状态，不长期假装处理中', async () => {
+  await withStore(async (store) => {
+    const staleAt = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+    const conversation = await store.createConversation({ channel: 'yach_im', title: '中断轮次' });
+    conversation.messages.push(
+      ChatMessageSchema.parse({
+        id: 'msg-waiting',
+        role: 'assistant',
+        content: '内部初稿',
+        final_delivery: { status: 'waiting_consult', updated_at: staleAt },
+      }),
+      ChatMessageSchema.parse({
+        id: 'msg-sending',
+        role: 'assistant',
+        content: '判定：信息查询\n答案',
+        final_delivery: { status: 'sending', updated_at: staleAt, attempt_id: 'attempt-1' },
+      }),
+    );
+    conversation.consultations.push(
+      makeConsultation({ id: 'consult-waiting', conversation_id: conversation.id, message_id: 'msg-waiting', updated_at: staleAt }),
+      makeConsultation({ id: 'consult-sending', conversation_id: conversation.id, message_id: 'msg-sending', updated_at: staleAt }),
+    );
+    await store.saveConversation(conversation);
+
+    const result = await reconcileInterruptedConsultations({ store, timeoutMs: 60_000 });
+    assert.equal(result.expired, 2);
+    const saved = await store.getConversation(conversation.id);
+    assert.equal(saved.consultations.every((item) => item.status === 'expired'), true);
+    const waiting = saved.messages.find((message) => message.id === 'msg-waiting')!;
+    assert.equal(waiting.final_delivery?.status, 'failed');
+    assert.equal(waiting.final_delivery?.error, 'restart_interrupted');
+    const sending = saved.messages.find((message) => message.id === 'msg-sending')!;
+    assert.equal(sending.final_delivery?.status, 'unknown');
+    assert.equal(sending.final_delivery?.error, 'restart_interrupted');
+    assert.equal(saved.messages.filter((message) => message.content === RESTART_EXPIRED_NOTICE).length, 1);
+  });
+});
+
+test('知音楼重启补通知跳过已发送终稿，仅对中断轮次发明确说明', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'yach-expired-final-'));
+  const store = new ProductStore(createClient({ url: `file:${join(directory, 'runtime.db')}` }));
+  const mappingFile = join(directory, 'mapping.json');
+  t.after(async () => {
+    await store.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+  await writeFile(mappingFile, JSON.stringify({
+    'im:app-key:g:group-1:w12345': 'conv-sent-final',
+    'im:app-key:g:group-2:w12345': 'conv-interrupted-final',
+  }));
+  const now = new Date().toISOString();
+  const sentFinal = await store.createConversation({ id: 'conv-sent-final', channel: 'yach_im', title: '已发终稿' });
+  sentFinal.consultations.push(makeConsultation({
+    id: 'consult-sent-final', conversation_id: sentFinal.id, message_id: 'msg-sent', status: 'expired', updated_at: now,
+  }));
+  sentFinal.messages.push(ChatMessageSchema.parse({
+    id: 'msg-sent', role: 'assistant', content: '判定：信息查询\n已发送答案',
+    final_delivery: { status: 'sent', updated_at: now },
+  }));
+  await store.saveConversation(sentFinal);
+
+  const interrupted = await store.createConversation({ id: 'conv-interrupted-final', channel: 'yach_im', title: '中断终稿' });
+  interrupted.consultations.push(makeConsultation({
+    id: 'consult-interrupted-final', conversation_id: interrupted.id,
+    message_id: 'msg-interrupted', status: 'expired', updated_at: now,
+  }));
+  interrupted.messages.push(ChatMessageSchema.parse({
+    id: 'msg-interrupted', role: 'assistant', content: '内部初稿',
+    final_delivery: { status: 'failed', updated_at: now, error: 'restart_interrupted' },
+  }));
+  await store.saveConversation(interrupted);
+
+  const cli = new FakeYachCli();
+  const config = {
+    yachEnabled: true,
+    yachAppKey: 'app-key',
+    yachAppSecret: 'app-secret',
+    yachCliPath: 'yach-cli',
+    yachBotName: '培优问题排查助手',
+    yachSessionMappingFile: mappingFile,
+    yachAdmissionWaitSeconds: 600,
+  } as unknown as RuntimeConfig;
+  const channel = new YachChannel({
+    config,
+    store,
+    admission: new InMemoryRunAdmission(2),
+    cli: cli as unknown as YachCli,
+    diagnosisAgent: {} as DiagnosisAgent,
+    capabilities: {} as CapabilityMcp,
+    modelConfiguration: { enabled: true } as ModelConfiguration,
+  });
+  t.after(() => channel.close());
+
+  await channel.notifyExpiredConsultations(sentFinal.id);
+  assert.equal(cli.sent.length, 0, '已成功发送终稿后不再补发第二份说明');
+
+  await channel.notifyExpiredConsultations(interrupted.id);
+  assert.equal(cli.sent.length, 1);
+  assert.equal(cli.sent[0]!.text, RESTART_EXPIRED_NOTICE);
+  assert.equal(cli.sent[0]!.target.toId, 'group-2');
 });

@@ -15,9 +15,10 @@ export type AdmissionWaitOutcome =
  */
 export async function waitForAdmissionGrant(
   admission: RunAdmission,
-  options: { conversationId: string; runId?: string; signal?: AbortSignal; timeoutMs: number },
+  options: { conversationId: string; runId?: string; signal?: AbortSignal; timeoutMs: number; onWait?: () => void },
 ): Promise<AdmissionWaitOutcome> {
   const deadline = Date.now() + options.timeoutMs;
+  let notifiedWait = false;
   for (;;) {
     if (options.signal?.aborted) return { status: 'aborted' };
     const result = await admission.acquire({
@@ -29,6 +30,10 @@ export async function waitForAdmissionGrant(
     if (remaining <= 0) return { status: 'timeout' };
     // 先注册等待者，再复查 acquire：复查命中的 release 发生在注册前（容量已释放），
     // 复查落空的后续 release 必然唤醒已注册的 waiter——两个方向都不丢通知。
+    if (!notifiedWait) {
+      notifiedWait = true;
+      options.onWait?.();
+    }
     const waiter = admission.registerWaiter(options.signal);
     const retry = await admission.acquire({
       conversationId: options.conversationId,

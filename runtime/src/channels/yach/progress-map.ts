@@ -89,19 +89,29 @@ function logProgressLabel(source: LogSourceKind | null): string {
   return '正在查询远程日志';
 }
 
+export const INITIAL_PROGRESS_LABEL = '收到，我来核实一下';
+export const FOLLOWUP_SUBMITTED_LABEL = '正在核对服务端信息，完成后统一回复';
+export const PROGRESS_IDLE_LABEL = '仍在核实，目前还没有新的结果';
+
 export function progressLabelForTool(toolName: string): string {
   const name = toolName.toLowerCase();
-  if (name.includes('prepare_source')) return '正在绑定源码快照';
-  if (name.includes('compass_followup')) return '已发起服务端协查（后台跟进）';
-  if (name.includes('consult_compass')) return '正在请求服务端协查';
+  if (name.includes('compass_followup') || name.includes('consult_compass')) {
+    return '正在向服务端提交核实请求';
+  }
   const step = progressStepForTool(toolName);
-  if (step === 'learner') return '正在查询学员信息';
-  if (step === 'logs') return logProgressLabel(logSourceForTool(toolName));
-  if (step === 'source') return '正在读取代码证据';
+  if (step === 'learner') return '正在核对学员信息';
+  if (step === 'logs') return '正在核对这次操作的记录';
+  if (step === 'source') return '正在核对相关版本的实现';
   if (step === 'knowledge') return '正在查阅知识库';
-  if (step === 'consult') return '正在请求服务端协查';
+  if (step === 'consult') return '正在向服务端提交核实请求';
   if (step === 'report') return '正在整理结论';
   return '正在收集证据';
+}
+
+function followupAccepted(event: { status?: string; result_summary?: string | null }): boolean {
+  if (event.status !== 'completed') return false;
+  const summary = event.result_summary ?? '';
+  return /"status"\s*:\s*"(?:started|already_started)"/.test(summary);
 }
 
 /**
@@ -111,7 +121,14 @@ export function progressLabelForTool(toolName: string): string {
  */
 export function progressLabelForStreamEvent(event: DiagnosisStreamEvent): string | null {
   if (event.type === 'tool-start') return progressLabelForTool(event.event.tool);
-  if (event.type === 'text') return '正在整理结论';
+  if (event.type === 'tool-end') {
+    const tool = event.event.tool.toLowerCase();
+    if (tool.includes('request_compass_followup') && followupAccepted(event.event)) {
+      return FOLLOWUP_SUBMITTED_LABEL;
+    }
+    return null;
+  }
   if (event.type === 'failed') return '诊断失败';
+  // 正文增量可能只是工具间说明，不代表即将结束，不改变公开阶段。
   return null;
 }

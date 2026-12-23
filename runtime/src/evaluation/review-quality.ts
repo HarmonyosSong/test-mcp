@@ -41,7 +41,7 @@ export async function reviewQuality(dir: string) {
           || value.id !== conversation_id + '-' + message_id || file.name !== value.id + '.json'
           || message.id !== message_id) { invalid++; continue; }
       if (value.evaluation || message.role !== 'assistant' || message.status !== 'completed'
-          || message.tool_usage?.parent_message_id || !isFaultFinalAnswer(message.content)
+          || message.tool_usage?.parent_message_id || !isFaultFinalAnswer(message.content, message.response_context?.intent)
           || (message.investigation && message.investigation.validation !== 'accepted')) {
         excluded++;
         continue;

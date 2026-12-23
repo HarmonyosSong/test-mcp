@@ -534,7 +534,7 @@ export function createConversationRoutes(
         if (!message) throw new ArchiveApplyError('message_not_found');
         if (message.role !== 'assistant' || message.status !== 'completed'
           || (message.investigation && message.investigation.validation !== 'accepted')
-          || !isFaultFinalAnswer(message.content)) {
+          || !isFaultFinalAnswer(message.content, message.response_context?.intent)) {
           throw new ArchiveApplyError('not_archivable');
         }
         message.analysis_feedback = {

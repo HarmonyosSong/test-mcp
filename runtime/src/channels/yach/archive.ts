@@ -1,4 +1,5 @@
-import type { ChatMessage } from '../../domain/schemas.js';
+import type { ChatMessage, ResponseContext, ResponseIntent } from '../../domain/schemas.js';
+import { fitYachMessageWithSuffix } from './display.js';
 
 /**
  * 问题归档（知音楼）：故障终稿末尾挂「问题分析正确/失败」快捷回复链接，
@@ -34,17 +35,16 @@ export const ARCHIVE_SECTION = `**【问题归档】**\n${archiveLink('问题分
  */
 const FINAL_VERDICT_PATTERN = /判定\s*[:：]\s*(已定位|可能定位|证据不足|工具异常)(?!\s*[（(]\s*初步)/;
 
-export function isFaultFinalAnswer(content: string): boolean {
+export function isFaultFinalAnswer(content: string, intentOrContext?: ResponseIntent | ResponseContext): boolean {
+  const intent = typeof intentOrContext === 'string' ? intentOrContext : intentOrContext?.intent;
+  if (intent !== undefined && intent !== 'incident') return false;
   return FINAL_VERDICT_PATTERN.test(content);
 }
 
 /** 给终稿正文追加「问题归档」区（仅在出站时追加，不落库）。
  *  整体受 IM 长度上限约束：正文超长时先裁正文，归档区始终保留。 */
 export function appendArchiveSection(body: string, messageLimit: number): string {
-  const truncatedSuffix = '\n…（已截断）';
-  const budget = Math.max(0, messageLimit - ARCHIVE_SECTION.length - 2 - truncatedSuffix.length);
-  const trimmed = body.length > budget ? `${body.slice(0, budget).trimEnd()}${truncatedSuffix}` : body;
-  return `${trimmed}\n\n${ARCHIVE_SECTION}`;
+  return fitYachMessageWithSuffix(body, ARCHIVE_SECTION, messageLimit);
 }
 
 /** 归档确认回执文案。 */
@@ -60,7 +60,9 @@ export function findArchivableMessage(messages: ChatMessage[]): ChatMessage | nu
     const message = messages[index]!;
     if (message.role !== 'assistant' || message.status !== 'completed') continue;
     if (message.investigation && message.investigation.validation !== 'accepted') continue;
-    if (isFaultFinalAnswer(message.content)) return message;
+    if (message.response_context?.stage === 'preliminary') continue;
+    // 新消息按意图元数据判断；旧消息缺失元数据时保持原判定兼容。
+    if (isFaultFinalAnswer(message.content, message.response_context)) return message;
   }
   return null;
 }

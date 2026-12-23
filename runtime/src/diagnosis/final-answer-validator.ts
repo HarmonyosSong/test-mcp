@@ -274,7 +274,7 @@ const SERVER_UNCERTAIN = /未核实|未验证|无法|没有发起|不能确认|�
 const SERVER_QUESTION_OR_PLAN = /[?？]|是否|可能|删除.*表述|只是一般性描述|有没有|能否|能不能|如何|怎样|什么|哪些|哪个|为什么|若|如果|假如|假设|例如|示例|比如|伪代码|补充后|补齐.*后|拿到.*后|我会|我将|可以再|建议|请提供|请补充|需要您/;
 const MIXED_SERVER_ACTION = /(?:服务端|后端|服务器|服务侧)[^。；！？\n]{0,60}(?:是否|会不会|会|接受|拒绝|校验(?!规则|逻辑|策略|代码|实现|方式|集合|范围|入口|位置|说明|机制|流程|字段|参数|失败|、|，|）|\)|的)|处理(?!策略|方式|逻辑|规则|代码|机制|流程|位置|入口|、|，|）|\)|的)|返回|响应|需要|要求|必须|限制|支持|不支持|判断|把|将)/;
 
-function hasDefinitiveServerClaim(text: string, scope: InvestigationScopeAssessment['scope']): boolean {
+export function hasDefinitiveServerClaim(text: string, scope: InvestigationScopeAssessment['scope']): boolean {
   for (const raw of text.split(/[。！？；\n]/)) {
     const sentence = raw.replace(/^[\s#>*\-|]+/, '').replace(/\*\*/g, '').trim();
     if (!sentence || SERVER_QUESTION_OR_PLAN.test(sentence) || SERVER_UNCERTAIN.test(sentence)) continue;
@@ -313,6 +313,48 @@ function serverClaimWithoutRemoteEvidenceIssue(
     code: 'server_claim_without_remote_evidence',
     feedback: '当前只有客户端或知识/线索证据，服务端契约尚未核实。请调用服务端协查并引用完成态服务端结论，或删除确定的服务端契约表述、改为说明客户端实际行为并标注服务端缺口。',
   };
+}
+
+const DECISIVE_LINK_UNCERTAIN = /(?:未核实|未确认|尚未确认|不能确认|无法确认|尚未核实|未验证|尚未验证|尚未核对|未核对|未取得)[^。；！？\n]{0,40}(?:根因|原因|类型|解析|反序列化|模型|响应|日志|现场|请求|链路|数据)|(?:根因|直接原因|类型不匹配|解析|反序列化|模型|响应|日志|现场|请求|链路|数据)[^。；！？\n]{0,40}(?:未核实|未确认|尚未确认|不能确认|无法确认|尚未核实|未验证|尚未验证|尚未核对|未核对|未取得)/;
+
+const DEFINITE_CAUSE = /(?:根因|直接原因)(?:是|为|[:：])|已定位(?:为|成|是|[:：])/;
+
+/** 结论强度与证据链一致：候选不写成确定根因，已定位不能同时承认决定性环节未确认。 */
+export function answerStrengthIssue(text: string, verdict: VerdictMarker): string | null {
+  if (verdict === 'probable') {
+    const definiteSentences = text.split(/[。；！？\n]/).filter((sentence) => DEFINITE_CAUSE.test(sentence));
+    if (definiteSentences.some((sentence) => !/(?:可能|优先怀疑|推测|推断|候选|疑似|怀疑)/.test(sentence))) {
+      return '当前判定为可能定位，但正文把原因写成了确定根因。请保持候选表达（如“优先怀疑/可能/推断”），或补充决定性证据后再用已定位。';
+    }
+  }
+  const hasRootClaim = /(?:根因|直接原因)(?:是|为|[:：])/.test(text);
+  if (verdict === 'located' && hasRootClaim && DECISIVE_LINK_UNCERTAIN.test(text)) {
+    return '当前判定为已定位，但正文同时承认决定性因果链或现场数据尚未确认。请将判定改为可能定位/证据不足，或用候选表达说明尚未确认的环节并补充决定性证据。';
+  }
+  return null;
+}
+
+const OTHER_PAGE_ACTUAL = /(?:普通|另一|其他|对照)[^。；！？\n]{0,14}(?:列表|页面|页)[^。；！？\n]{0,24}(?:能看到|看不到|看得到|显示|展示|不显示|没展示|未展示)|(?:同一笔|同一|该)(?:记录|数据|请求)[^。；！？\n]{0,32}(?:在|从)[^。；！？\n]{0,24}(?:列表|页面|页)[^。；！？\n]{0,24}(?:能看到|看不到|看得到|显示|展示|不显示|没展示|未展示)/;
+
+/** 一个页面的源码差异不能写成另一个未报告页面的实际展示。 */
+export function fabricatedComparisonPageIssue(
+  text: string,
+  getObservation: (id: string) => Pick<ObservationEntry, 'kind'> | undefined,
+): string | null {
+  for (const raw of text.split(/[。；！？\n]/)) {
+    const sentence = raw.trim();
+    if (!sentence || !OTHER_PAGE_ACTUAL.test(sentence)) continue;
+    if (/(?:可能|通常|如果|若|理论上|也许|或许|不一定|未必|取决于|是否)/.test(sentence)) continue;
+    // 只有现场日志能证明另一个页面的实际展示；源码和远端协查结论都不足以替代。
+    const hasRuntime = [...citationIds(sentence)].some((id) => {
+      const entry = getObservation(id);
+      return entry?.kind === 'log';
+    });
+    if (!hasRuntime) {
+      return '源码只能说明不同页面的判据不同，不能证明某条记录在未报告的另一个页面实际展示。请改为条件/可能性表述，或补充该页面的现场观测。';
+    }
+  }
+  return null;
 }
 
 export function validateFinalAnswer(
@@ -666,5 +708,9 @@ export function validateFinalAnswer(
       };
     }
   }
+  const strengthIssue = answerStrengthIssue(withoutCode, verdict);
+  if (strengthIssue) return { ok: false, feedback: strengthIssue };
+  const pageIssue = fabricatedComparisonPageIssue(withoutCode, (id) => observations.get(id));
+  if (pageIssue) return { ok: false, feedback: pageIssue };
   return { ok: true, verdict };
 }

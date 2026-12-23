@@ -38,8 +38,8 @@ test('loads Yach IM config and keeps it disabled by default', () => {
 
 test('maps tool names to medium progress labels', () => {
   assert.equal(progressLabelForTool('search_knowledge'), '正在查阅知识库');
-  assert.equal(progressLabelForTool('repository_read_file'), '正在读取代码证据');
-  assert.equal(progressLabelForTool('lookup_learner'), '正在查询学员信息');
+  assert.equal(progressLabelForTool('repository_read_file'), '正在核对相关版本的实现');
+  assert.equal(progressLabelForTool('lookup_learner'), '正在核对学员信息');
   assert.equal(progressLabelForTool('other_tool'), '正在收集证据');
 });
 

@@ -298,9 +298,11 @@ export function createRequestCompassFollowupTool(options: {
   return createTool({
     id: 'request_compass_followup',
     description:
-      '发起服务端/全栈协查（Compass）但不等待结果：本地已有初步归因、需要服务端结论补强时使用。' +
-      '调用后立即返回，你应随即用初步判定收尾本轮（最终答复必须标注「初步」并说明协查结果稍后同步）；' +
-      '协查结果由系统在后台等待并以新消息推送。question 只写要服务端查什么与已确认事实；' +
+      '发起服务端/全栈协查（Compass）但不等待结果：本地已有初步归因或需要服务端结论补强时使用。' +
+      (conversation.channel === 'yach_im'
+        ? '调用后立即返回，请随即用已确认内容完成本轮内部初稿；后台核实状态由渠道进度卡反馈，正文不要写状态提示、不要承诺完成时间或稍后补充，渠道会在核实结束后统一发送唯一最终答复。当结论取决于服务端接口实际字段值/类型/业务口径而本地源码或日志无法核实时，应主动调用本工具，不要只要求老师补 uid/抓包就结束。'
+        : '调用后立即返回，你应随即用初步判定收尾本轮（最终答复必须标注「初步」并说明协查结果稍后同步）；协查结果由系统在后台等待并以新消息推送。') +
+      'question 只写要服务端查什么与已确认事实；' +
       'key_evidence 逐条携带每条请求特有的对账键（北京时间、接口路径、httpCode、业务判定等），服务端按凭据逐条核对；' +
       'uid/client_ip/devid 等身份字段写在 question 里一次即可，不要逐条重复。',
     inputSchema: z.object({
@@ -321,7 +323,9 @@ export function createRequestCompassFollowupTool(options: {
       if (followupState.handle) {
         return {
           status: 'already_started',
-          note: '本轮已发起过后台协查，结果稍后同步；请直接用初步判定收尾。',
+          note: conversation.channel === 'yach_im'
+            ? '本轮已提交过后台核实，渠道会在完成或超时后统一答复；请直接用已确认内容完成本轮内部初稿，不要重复提交。'
+            : '本轮已发起过后台协查，结果稍后同步；请直接用初步判定收尾。',
         };
       }
 
@@ -420,7 +424,9 @@ export function createRequestCompassFollowupTool(options: {
       }
       return {
         status: 'started',
-        note: '服务端协查已在后台发起。请立即用初步判定收尾本轮：最终答复首行照常给判定锚点，正文标注「初步判定」并在【补充信息】写明「服务端协查进行中，结果稍后本会话内同步」。不要再调用 consult_compass 同步等待同一问题。',
+        note: conversation.channel === 'yach_im'
+          ? '服务端核实请求已提交。请立即用已确认内容完成本轮内部初稿；后台核实状态由渠道进度卡反馈，正文不要写状态提示、不要承诺具体完成时间、不要写稍后补充。不要再调用 consult_compass 同步等待同一问题。'
+          : '服务端协查已在后台发起。请立即用初步判定收尾本轮：最终答复首行照常给判定锚点，正文标注「初步判定」并在【补充信息】写明「服务端协查进行中，结果稍后本会话内同步」。不要再调用 consult_compass 同步等待同一问题。',
       };
     },
   });

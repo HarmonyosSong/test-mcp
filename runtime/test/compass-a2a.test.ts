@@ -69,6 +69,14 @@ test('configures A2A settings and treats empty token as disabled', () => {
   assert.equal(isCompassA2AConfigured(disabled.a2aToken), false);
 });
 
+test('A2A 默认等待 600 秒，主轮软预算保留 900 秒不提前截断正常等待', () => {
+  assert.equal(A2A_CONFIG_DEFAULTS.waitSeconds, 600);
+  const defaults = loadRuntimeConfig({ HARMONY_AGENT_A2A_TOKEN: '' });
+  assert.equal(defaults.a2aWaitSeconds, 600);
+  assert.equal(defaults.investigationMaxSeconds, 900);
+  assert.equal(defaults.investigationMaxSeconds > defaults.a2aWaitSeconds, true);
+});
+
 test('rejects A2A base URLs that include /compass or credentials', () => {
   assert.equal(normalizeCompassA2ABaseUrl(`${A2A_CONFIG_DEFAULTS.baseUrl}/`), A2A_CONFIG_DEFAULTS.baseUrl);
   assert.throws(() => normalizeCompassA2ABaseUrl(`${A2A_CONFIG_DEFAULTS.baseUrl}/compass`), /origin only/);

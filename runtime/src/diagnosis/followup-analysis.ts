@@ -9,6 +9,10 @@ import type { CapabilityMcp } from '../capabilities/mcp.js';
 import { LazySourceHolder, createLazySourceToolset } from '../capabilities/lazy-source.js';
 import type { CompassFollowupOutcome } from '../capabilities/consult-tool.js';
 import type { ConversationRecord } from '../domain/schemas.js';
+import { classifyResponseIntent, type ResponseIntent } from './response-context.js';
+import { YACH_ADAPTIVE_REPLY_INSTRUCTIONS, YACH_FOLLOWUP_SYNTHESIS_APPEND } from './yach-prompt.js';
+import { leadYachServerConclusion, stripYachSourceMetadata } from './yach-server-conclusion.js';
+import { answerStrengthIssue, fabricatedComparisonPageIssue, hasDefinitiveServerClaim, parseVerdictMarker } from './final-answer-validator.js';
 import type { ModelConfiguration } from '../model/configuration.js';
 import { recordRoundThinking } from '../observability/conversation-span-file-exporter.js';
 import { getOpikRequestId } from '../observability/opik-request-context.js';
@@ -113,7 +117,7 @@ export async function analyzeFollowupWithSource(input: {
     `用户问题原文：${userQuestion}`,
     '',
     '服务端协查结论：',
-    outcome.text,
+    stripYachSourceMetadata(outcome.text),
   ].join('\n');
 
   const runRound = input.runRound ?? (async (text: string) => runSourceAnalysisRound({
@@ -251,76 +255,34 @@ async function runSourceAnalysisRound(input: {
   }
 }
 
-// ———— 知音楼综合答复轮：协查回执改发模板 v2 终稿 ————
+// ———— 知音楼自适应综合答复轮 ————
 
-/**
- * 知音楼渠道的第二轮不转发协查原文，而是把「初步判定 + 协查结论 + 客户端侧分析」
- * 综合成模板 v2（【给支持老师】【问题原因】【补充信息】）终稿——支持老师两轮看到的
- * 都是同一种排版，第二轮才是正式归属结论。无工具单轮，失败回退为系统拼装文案。
- */
-
-const SYNTHESIS_MAX_CHARS = 2_000;
+const SYNTHESIS_MAX_CHARS = 4_000;
 const SYNTHESIS_TIMEOUT_MS = 90_000;
 
-const YACH_SYNTHESIS_INSTRUCTIONS = `你是客服支持场景的答复撰写助手。输入是一次故障排查的全部材料：用户问题原文、客户端侧初步判定、服务端协查结论，以及（可能有的）客户端侧源码补充分析。
+export type SynthesisEvidence = {
+  id: string;
+  kind: 'external' | 'source';
+  source?: string;
+  location?: string | null;
+  /** 是否属于本次协查回执（区别于原轮客户端源码证据）。 */
+  receipt?: boolean;
+};
 
-任务：综合成一条发给支持老师的最终答复，严格按模板输出，禁止模板外内容：
+const INTENT_LABEL: Record<ResponseIntent, string> = {
+  explanation: '规则/实现解释',
+  lookup: '信息查询',
+  incident: '实际异常排查',
+  unknown: '意图待确认（保持中性表达）',
+};
 
-判定：已定位|可能定位|证据不足|工具异常（四选一，综合全部材料给最终判定，不标"初步"）
-
-**【给支持老师】**<只写一句归属指引：已辨别来源端时写「该问题归属XX端，请同步XX研发同学跟进」；辨别不出时写「暂时无法排查到问题来源端，请补充学员ID/故障时间/截图后再查」>
-
-**【问题原因】**
-<按 现象 → 直接原因 → 影响范围 分三段陈述，整体精简即可，不限制每段字数：
-- 现象：学员侧观察到的问题表现；
-- 直接原因：一句话因果链——哪个端/服务/接口、在什么条件下、出了什么错导致现象，写到支持老师能直接转述给研发的粒度；结论句之后用 markdown 代码块（\`\`\`语言 + 换行）单独成块附支撑证据（代码位置与关键片段、关键错误日志原文，只取关键行，不整段贴日志，不用行内代码混排）。判定为「已定位」时证据必须有日志/源码观测原文照抄；「可能定位」时句首标「推断：」；证据不足时本段写清缺什么，不得硬写一个原因；
-- 影响范围：受影响的端/版本/用户面；
-不堆砌 ev-ID、工具名等内部标识>
-
-**【补充信息】**
-学员ID：<有则填，无则省略该行>
-故障时间：<有则填，无则省略该行>
-其他备注：<动态补充：临时规避方式、给家长的口径、待核验项等；无则省略该行>
-
-纪律：
-- 综合判定以可观测证据为准：协查结论与初步判定冲突时按协查结论写，修正点在【问题原因】里一句带过；
-- 多组请求/多类报错并存时，直接原因必须按用户反馈的原始报错文案精确对齐到对应请求组——现象与直接原因的时间线、报错文案必须一致，不得自相矛盾；材料中明确指出「X 不是这个报错」之类的否定性对齐时，以该对齐为准，不得把其他组的缺陷升为主因；
-- 材料一致时直接融合为一份结论，不要写"初步判定说过……协查又说……"这类过程对照；
-- 未绑定源码的端不得给出实现/根因断言，必须保留初步判定中的缺口表述（如「iOS 端未绑定，未核对」），不得把缺口改写成自信结论或升级判定；
-- 不复述排查过程，不输出调用链/工具名/文件路径/ev-ID。`;
-
-/**
- * D6 逻辑查询综合模板：初步判定用【实现说明】模板（实现逻辑/方法查询）时，综合终稿同构——
- * 不写【给支持老师】归属指引、不编现象/直接原因/影响范围。故障查询仍走上方 v2 模板一字不动。
- */
-const YACH_SYNTHESIS_LOGIC_INSTRUCTIONS = `你是客服支持场景的答复撰写助手。输入是一次实现逻辑/方法查询的全部材料：用户问题原文、客户端侧初步说明、服务端协查结论，以及（可能有的）客户端侧源码补充分析。
-
-任务：综合成一条最终答复，严格按模板输出，禁止模板外内容。这是实现逻辑查询，不是故障排查——不写归属指引、不编「现象/直接原因/影响范围」：
-
-判定：已定位|可能定位|证据不足（三选一，综合全部材料按证据确信度给最终判定，不标"初步"；源码核实充分=已定位，推断=可能定位，缺口=证据不足）
-
-**【实现说明】**
-<按端分段（多端逐端，每端一小节）：综合客户端源码与服务端协查结论，陈述该端实现逻辑；结论句后用 markdown 代码块（\`\`\`语言 + 换行）单独成块附源码证据（文件位置+关键片段，只取关键行）；与用户描述不一致处（如字段名拼写）以观测原文为准并指出差异；证据不足时写清缺什么，不得硬写。不堆砌 ev-ID/工具名等内部标识>
-
-**【补充信息】**
-版本口径：<各端绑定的版本/邻近版本回落说明；无则省略该行>
-其他备注：<未覆盖端缺口、待核验项等；无则省略该行>
-
-纪律：
-- 综合判定以可观测证据为准：协查结论与初步说明冲突时按协查结论写，修正点在【实现说明】里一句带过；
-- 材料一致时直接融合为一份结论，不要写"初步说过……协查又说……"这类过程对照；
-- 未绑定源码的端不得给出实现/根因断言，必须保留初步判定中的缺口表述（如「iOS 端未绑定，未核对」），不得把缺口改写成自信结论或升级判定；
-- 不复述排查过程，不输出调用链/工具名/文件路径/ev-ID。`;
-
-/** D6：按初步判定模板选综合指令——含【实现说明】走逻辑模板，否则故障 v2 模板（含空初步判定）。 */
-export function synthesisInstructionsFor(preliminary: string): string {
-  return preliminary.includes('【实现说明】') ? YACH_SYNTHESIS_LOGIC_INSTRUCTIONS : YACH_SYNTHESIS_INSTRUCTIONS;
+/** 综合轮复用自然答复规范与证据边界，不再按初稿标题选择故障/实现模板。 */
+export function synthesisInstructionsFor(_intent?: ResponseIntent | null): string {
+  return `${YACH_ADAPTIVE_REPLY_INSTRUCTIONS}\n\n${YACH_FOLLOWUP_SYNTHESIS_APPEND}`;
 }
 
-/** 初步判定：优先取发起协查那一轮的 assistant 正文（message_id 锚定）；
- *  仅未指定锚点的旧调用方可回退到最后一条非协查回执的 assistant。
- *  锚定是必须的：协查在途期间用户可能已开始并完成了新一轮，取「最后一条」
- *  会把新问题/新判定与本协查的结论拼接成张冠李戴的综合稿推送进群。 */
+/** 初步判定：优先取发起协查那一轮的 assistant 正文（message_id 锚定）。
+ *  仅未指定锚点的旧调用方可回退到最后一条非协查回执的 assistant。 */
 function preliminaryAnswer(conversation: ConversationRecord, anchorMessageId?: string): string {
   if (anchorMessageId) {
     const anchored = conversation.messages.find(
@@ -336,22 +298,92 @@ function preliminaryAnswer(conversation: ConversationRecord, anchorMessageId?: s
   return assistant?.content ?? '';
 }
 
+/** 综合轮失败时的回退正文：保留事实与缺口，按原问题意图表达，不回到故障归属模板。 */
+export function composeYachFollowupFallback(input: {
+  outcome: CompassFollowupOutcome;
+  intent: ResponseIntent;
+  analysis?: string | null;
+  parentContent?: string;
+  remoteEvidenceId?: string | null;
+}): string {
+  const { outcome, intent } = input;
+  const parentVerdict = /判定\s*[:：]\s*(已定位|可能定位|证据不足|工具异常)/.exec(input.parentContent ?? '')?.[1];
+  let verdict: string;
+  if (intent === 'explanation' || intent === 'lookup') verdict = '信息查询';
+  else if (intent === 'incident') {
+    if (outcome.state !== 'completed' || !outcome.text.trim() || outcome.truncated) verdict = '证据不足';
+    else verdict = parentVerdict && parentVerdict !== '工具异常' ? parentVerdict : '可能定位';
+  } else verdict = parentVerdict ?? '证据不足';
+
+  const lines = [`判定：${verdict}`];
+  if (outcome.state === 'completed' && outcome.text.trim() && !outcome.truncated) {
+    const serverText = leadYachServerConclusion(stripYachSourceMetadata(outcome.text));
+    if (serverText) lines.push('', serverText);
+    if (input.remoteEvidenceId) lines.push(`依据 ${input.remoteEvidenceId}`);
+  } else {
+    lines.push('', '目前还没有取得可确认的服务端结论，先保留已确认的事实与缺口。');
+  }
+  const analysis = stripYachSourceMetadata(input.analysis);
+  if (analysis) lines.push('', analysis);
+  return lines.join('\n');
+}
+
+function synthesisVerdictSeed(preliminary: string, intent: ResponseIntent): string {
+  const matched = /判定\s*[:：]\s*(已定位|可能定位|证据不足|工具异常|信息查询)/.exec(preliminary)?.[1];
+  if (matched) return matched;
+  if (intent === 'explanation' || intent === 'lookup') return '信息查询';
+  if (intent === 'incident') return '可能定位';
+  return '证据不足';
+}
+
+/**
+ * 综合轮输出归一：去掉内部溯源块、规范首行判定锚点。
+ * 模型合理省略锚点时沿用原轮既有判定，随后仍经过全部证据强度与引用校验。
+ */
+function normalizeYachSynthesisAnswer(text: string, preliminary: string, intent: ResponseIntent): string {
+  const raw = stripYachSourceMetadata(text).trim();
+  if (!raw) return '';
+  const lines = raw.split(/\r?\n/);
+  const first = lines[0] ?? '';
+  const matched = /^\s*(?:\*\*|__)?\s*判定\s*[:：]\s*(已定位|可能定位|证据不足|工具异常|信息查询)\s*(?:[（(]\s*初步\s*[)）])?\s*[。.]?\s*(?:\*\*|__)?\s*(.*)$/.exec(first);
+  if (matched) {
+    const verdict = matched[1]!;
+    const trailing = matched[2]!.trim();
+    const rest = lines.slice(1).join('\n').trim();
+    const body = [trailing, rest].filter(Boolean).join('\n\n');
+    return body ? `判定：${verdict}\n\n${body}` : '';
+  }
+  // 已出现但位置/格式不规范的判定行留给原校验拒绝，避免悄悄修正多锚点或错位锚点。
+  if (/判定\s*[:：]/.test(raw)) return raw;
+  // 仅对明确带结论段的结构化输出补回原轮判定；普通无锚点文本仍交给校验拒绝。
+  const structuredConclusion = /(?:^|\n)\s*(?:#{1,6}\s*(?:核心|最终)?结论(?:\*\*)?\s*(?:\r?\n|$)|(?:\*\*)?(?:核心|最终)?结论(?:\*\*)?\s*[:：])/.test(raw);
+  if (!structuredConclusion) return raw;
+  return `判定：${synthesisVerdictSeed(preliminary, intent)}\n\n${raw}`;
+}
+
 export async function synthesizeYachFollowupReply(input: {
   modelConfiguration: ModelConfiguration;
   conversation: ConversationRecord;
   outcome: CompassFollowupOutcome;
-  /** 发起协查时的原问题（handle.question）：协查在途期间会话可能已推进到新问题，
-   *  缺省回退「最后一条 user 消息」仅为兼容旧调用方，新调用方必须传锚点。 */
+  /** 发起协查时的协查问题（兼容旧调用方/测试）。 */
   question?: string;
-  /** 发起协查那一轮的 assistant 消息 id（consultation.message_id）：锚定「客户端侧初步判定」，
-   *  防止把协查在途期间新一轮的回答当作本协查的初步判定。 */
+  /** 发起协查时的原问题（用户原文）：优先用于意图与综合。 */
+  originalQuestion?: string;
+  /** 发起协查那一轮的 assistant 消息 id：锚定「客户端侧初步判定」。 */
   preliminaryMessageId?: string;
   /** 客户端侧源码分析正文（纯服务端原因时为 null）。 */
   analysis?: string | null;
+  /** 原问题的已解析意图；缺省按原问题纯函数推导。 */
+  intent?: ResponseIntent;
+  /** 本轮可供综合稿引用的真实证据（先构造后生成，不允许猜编号）。 */
+  availableEvidence?: SynthesisEvidence[];
+  /** 本次协查回执的外部证据编号；缺省从 availableEvidence 的 compass_followup 来源推导。 */
+  receiptEvidenceIds?: string[];
+  /** 仍未解决的缺口，供综合稿保留，不得在改写中消除。 */
+  gaps?: string[];
   mastra?: Mastra;
   /** 测试可注入的模型轮实现；缺省走真实 Mastra Agent（无工具）。 */
   runRound?: (prompt: string) => Promise<FollowupAnalysis | null>;
-  /** 跳过/失败原因回调：观测面板据此把回退拼装文案的原因变成可见事件。 */
   onSkip?: (reason: string) => void;
   onUsage?: (usage: Pick<FollowupAnalysis, 'inputTokens' | 'outputTokens'>) => void;
 }): Promise<FollowupAnalysis | null> {
@@ -366,15 +398,39 @@ export async function synthesizeYachFollowupReply(input: {
     input.onSkip?.('发起协查的原回答缺失');
     return null;
   }
+  const questionText = input.originalQuestion?.trim() || input.question?.trim() || lastUserText(conversation);
+  const intent = input.intent ?? classifyResponseIntent(questionText);
+  const evidence = input.availableEvidence ?? [];
+  const receiptIds = new Set(input.receiptEvidenceIds ?? evidence
+    .filter((item) => item.receipt === true
+      || (item.kind === 'external' && item.source === 'compass:compass_followup'))
+    .map((item) => item.id));
+  const orderedEvidence = [
+    ...evidence.filter((item) => receiptIds.has(item.id)),
+    ...evidence.filter((item) => !receiptIds.has(item.id)),
+  ];
+  const evidenceLines = orderedEvidence.length
+    ? orderedEvidence.map((item) => `- ${item.id}（${item.kind}${item.source ? ` / ${item.source}` : ''}${item.location ? ` / ${item.location}` : ''}${receiptIds.has(item.id) ? '；本次完成态服务端回执，服务端主张必须引用' : ''}）`).join('\n')
+    : '（本轮没有可引用的已登记证据编号）';
+  const receiptList = [...receiptIds];
   const prompt = [
-    `用户问题原文：${input.question?.trim() || lastUserText(conversation)}`,
+    `用户问题原文：${questionText}`,
+    `原问题意图：${INTENT_LABEL[intent]}`,
     '',
-    '客户端侧初步判定：',
+    '可引用证据（只能引用以下真实 ev-ID，不得编造新编号）：',
+    evidenceLines,
+    ...(receiptList.length ? [
+      '',
+      `【必须引用】本次服务端完成态回执编号：${receiptList.join('、')}。凡写到服务端字段实际值、类型、接口行为或服务端结论，必须在该句或该段引用此编号；只引客户端源码读取页会被系统拒绝。`,
+    ] : []),
+    '',
+    '内部初稿（未对外发送，不得继承其中没有证据的判断）：',
     preliminary || '（无）',
     '',
-    '服务端协查结论：',
-    outcome.text,
+    `服务端协查结论（来源：本轮完成态回执${receiptList.length ? ` ${receiptList.join('、')}` : ''}，已去除内部溯源信息）：`,
+    stripYachSourceMetadata(outcome.text),
     ...(input.analysis?.trim() ? ['', '客户端侧源码补充分析：', input.analysis.trim()] : []),
+    ...(input.gaps?.length ? ['', '未解决缺口：', ...input.gaps.map((gap) => `- ${gap}`)] : []),
   ].join('\n');
 
   const runRound = input.runRound ?? (async (promptText: string) => {
@@ -382,7 +438,7 @@ export async function synthesizeYachFollowupReply(input: {
     const agent = new Agent({
       id: 'yach-followup-synthesis',
       name: 'Yach Followup Synthesis',
-      instructions: synthesisInstructionsFor(preliminary),
+      instructions: synthesisInstructionsFor(intent),
       model,
       ...(input.mastra ? { mastra: input.mastra } : {}),
     });
@@ -412,7 +468,6 @@ export async function synthesizeYachFollowupReply(input: {
     } catch {
       streamFailed = true;
     } finally {
-      // 与分析轮同理：span 已起步就记录一次思考，保持 FIFO 对齐。
       if (input.mastra) recordRoundThinking(input.conversation.id, thinkingSteps);
     }
     const usage = await usagePromise;
@@ -420,13 +475,51 @@ export async function synthesizeYachFollowupReply(input: {
   });
 
   try {
-    const result = await runRound(prompt);
+    const evidenceScopeProvided = evidence.length > 0 || input.receiptEvidenceIds !== undefined;
+    const allowed = new Set(evidence.map((item) => item.id));
+    const evidenceById = new Map(evidence.map((item) => [item.id, item]));
+    const evaluate = (raw: string) => {
+      const cleaned = normalizeYachSynthesisAnswer(raw, preliminary, intent);
+      const verdicts = cleaned.match(/判定\s*[:：]/g);
+      const validVerdict = /^判定\s*[:：]\s*(已定位|可能定位|证据不足|工具异常|信息查询)[ \t]*\r?\n\s*\S/.test(cleaned)
+        && !/[（(]\s*初步\s*[）)]/.test(cleaned);
+      const cited = [...cleaned.matchAll(/(?<![A-Za-z0-9_-])ev-[A-Za-z0-9_-]+(?![A-Za-z0-9_-])/g)].map((match) => match[0]);
+      const citationsValid = cited.every((id) => allowed.has(id))
+        && (allowed.size === 0 || cited.length > 0);
+      // 综合稿使用服务端结论作确定主张时，必须引用本次协查回执证据，不能只引客户端读取页。
+      const serverClaimNeedsReceipt = evidenceScopeProvided
+        && hasDefinitiveServerClaim(cleaned, 'mixed')
+        && !cited.some((id) => receiptIds.has(id));
+      const parsedVerdict = parseVerdictMarker(cleaned);
+      const strengthIssue = parsedVerdict ? answerStrengthIssue(cleaned, parsedVerdict) : null;
+      const pageIssue = fabricatedComparisonPageIssue(cleaned, (id) => evidenceById.get(id));
+      return { cleaned, verdicts, validVerdict, citationsValid, serverClaimNeedsReceipt, strengthIssue, pageIssue };
+    };
+    const passesExceptReceipt = (checked: ReturnType<typeof evaluate>) =>
+      checked.verdicts?.length === 1 && checked.validVerdict && checked.citationsValid
+      && !checked.strengthIssue && !checked.pageIssue && checked.cleaned.length <= SYNTHESIS_MAX_CHARS;
+    const passes = (checked: ReturnType<typeof evaluate>) =>
+      passesExceptReceipt(checked) && !checked.serverClaimNeedsReceipt;
+
+    let result = await runRound(prompt);
     if (result) input.onUsage?.({ inputTokens: result.inputTokens, outputTokens: result.outputTokens });
-    const cleaned = result?.text.trim() ?? '';
-    // 综合稿必须带判定锚点，否则不是合法模板 v2，回退为系统拼装文案。
-    const verdicts = cleaned.match(/判定\s*[:：]/g);
-    if (verdicts?.length !== 1 || !/^判定\s*[:：]\s*(已定位|可能定位|证据不足|工具异常)[ \t]*\r?\n\s*\S/.test(cleaned)
-        || cleaned.length > SYNTHESIS_MAX_CHARS || /\bev-[\w-]+/.test(cleaned)) {
+    let checked = evaluate(result?.text ?? '');
+    // 仅当其他校验全部通过、唯一问题是漏引本次回执时，用同一综合模型带明确反馈重试一次。
+    if (!passes(checked) && passesExceptReceipt(checked) && checked.serverClaimNeedsReceipt && receiptList.length) {
+      console.warn('[followup-analysis] 综合答复漏引服务端回执，带反馈重试一次', {
+        conversationId: conversation.id,
+      });
+      const retryPrompt = [
+        prompt,
+        '',
+        `上一次综合稿因“服务端主张未引用本次完成态回执编号”被拒绝。请保留已确认的结论与服务端关键字段，不要新增无证据判断；凡涉及服务端字段实际值、类型、接口行为或服务端结论，必须在对应句子或段落引用 ${receiptList.join('、')}；客户端源码事实继续引用对应的源码 ev-ID。只输出最终答复。`,
+      ].join('\n');
+      const retry = await runRound(retryPrompt);
+      if (retry) input.onUsage?.({ inputTokens: retry.inputTokens, outputTokens: retry.outputTokens });
+      result = retry ?? result;
+      checked = evaluate(retry?.text ?? '');
+    }
+    if (!passes(checked)) {
       console.warn('[followup-analysis] 综合答复格式校验失败，回退拼装文案', {
         conversationId: conversation.id,
       });
@@ -435,10 +528,10 @@ export async function synthesizeYachFollowupReply(input: {
     }
     console.warn('[followup-analysis] 知音楼综合答复完成', {
       conversationId: conversation.id,
-      chars: cleaned.length,
+      chars: checked.cleaned.length,
     });
     return {
-      text: cleaned,
+      text: checked.cleaned,
       inputTokens: result?.inputTokens ?? null,
       outputTokens: result?.outputTokens ?? null,
     };

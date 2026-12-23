@@ -114,10 +114,30 @@ async function expireOrphans(
       // 施加前再查状态：settle 可能已落终态（completed/failed），不得退回 expired；
       // 说明消息只在确实迁移了至少一条时才追加。
       migrated.clear();
+      const reconciledAt = new Date().toISOString();
       for (const item of latest.consultations) {
         if (staleIds.has(item.id) && item.status === 'sent' && Date.now() - Date.parse(item.updated_at) >= timeoutMs) {
           Object.assign(item, expireSentConsultation(item));
           migrated.add(item.id);
+          // 在途轮次不能长期假装处理中：只在消息尚无最终发送结论时落明确中断态。
+          // sending 可能已出站，按结果未知处理，绝不自动改发第二份结论。
+          const parent = latest.messages.find((message) => message.id === item.message_id);
+          const status = parent?.final_delivery?.status;
+          if (parent && (status === 'investigating' || status === 'waiting_consult' || status === 'ready')) {
+            parent.final_delivery = {
+              ...parent.final_delivery,
+              status: 'failed',
+              updated_at: reconciledAt,
+              error: 'restart_interrupted',
+            };
+          } else if (parent && status === 'sending') {
+            parent.final_delivery = {
+              ...parent.final_delivery,
+              status: 'unknown',
+              updated_at: reconciledAt,
+              error: 'restart_interrupted',
+            };
+          }
         }
       }
       if (migrated.size && !latest.messages.some((message) => message.id === notice.id)) {

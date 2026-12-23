@@ -123,7 +123,18 @@ test('Web 首轮终态释放名额、保留改名，迟到回执仅分析原快�
   assert.equal(saved.workspace_path, '/mock/B');
   assert.equal(saved.consultations[0]?.status, 'completed');
   assert.match(saved.messages.at(-1)?.content ?? '', /A 回执/);
-  const receipt = saved.messages.at(-1)!.followup_evidence!;
+  const aUser = saved.messages.find((item) => item.role === 'user' && item.content === 'A')!;
+  const aAssistant = saved.messages.find((item) => item.role === 'assistant'
+    && item.investigation?.question_id === aUser.id)!;
+  assert.deepEqual(aAssistant.response_context, {
+    intent: 'unknown', stage: 'preliminary', question_message_id: aUser.id,
+  });
+  const supplement = saved.messages.at(-1)!;
+  assert.deepEqual(supplement.response_context, {
+    intent: 'unknown', stage: 'supplement',
+    question_message_id: aUser.id, parent_message_id: aAssistant.id,
+  });
+  const receipt = supplement.followup_evidence!;
   assert.equal(receipt.question_id, saved.messages[0]!.id);
   assert.equal(receipt.scope.version, 'A');
   assert.equal(receipt.consultation_id, saved.consultations[0]!.id);

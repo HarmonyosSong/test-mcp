@@ -92,3 +92,33 @@ test('归档回写目标：最近一条故障终稿，跳过初步判定与信�
   ];
   assert.equal(findArchivableMessage(onlyPreliminary), null);
 });
+
+test('按问题意图归档：解释/查询即使判定证据不足也不挂归档，故障意图保留', () => {
+  const explanation = '判定：证据不足\n接口参数仍需核实。';
+  assert.equal(isFaultFinalAnswer(explanation, 'explanation'), false);
+  assert.equal(isFaultFinalAnswer(explanation, 'lookup'), false);
+  assert.equal(isFaultFinalAnswer(explanation, 'unknown'), false);
+  assert.equal(isFaultFinalAnswer(explanation, 'incident'), true);
+  // 未提供意图（旧消息）保持原有判定兼容。
+  assert.equal(isFaultFinalAnswer(explanation), true);
+
+  const messages = [
+    { ...assistantMessage('m1', '判定：证据不足\n接口参数仍需核实。'), response_context: {
+      intent: 'explanation' as const, stage: 'answer' as const, question_message_id: 'u1',
+    } },
+    assistantMessage('m2', '判定：信息查询\n不是故障。'),
+    { ...assistantMessage('m3', '判定：已定位\n故障原因。'), response_context: {
+      intent: 'incident' as const, stage: 'supplement' as const, question_message_id: 'u2', parent_message_id: 'm2',
+    } },
+  ];
+  assert.equal(findArchivableMessage(messages)?.id, 'm3');
+  assert.equal(findArchivableMessage(messages.slice(0, 2)), null);
+});
+
+test('初步判定（response_context.stage=preliminary）不作为归档目标', () => {
+  const prelim = {
+    ...assistantMessage('m1', '判定：可能定位\n初步。'),
+    response_context: { intent: 'incident' as const, stage: 'preliminary' as const, question_message_id: 'u1' },
+  };
+  assert.equal(findArchivableMessage([prelim]), null);
+});

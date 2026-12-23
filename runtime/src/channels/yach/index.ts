@@ -14,4 +14,6 @@ export {
   type ProgressStepId,
 } from './progress-map.js';
 export { YachProgressCard } from './progress.js';
-export type { YachCardApi } from './progress.js';
+export type { YachCardApi, YachProgressCardOptions } from './progress.js';
+export { formatYachDisplayReply, truncateYachMessage, fitYachMessageWithSuffix } from './display.js';
+export { classifyResponseIntent } from '../../diagnosis/response-context.js';
