@@ -108,3 +108,32 @@ test("截断回执作为唯一观测引用时不能支撑 located/probable 定�
   const insufficient = validateFinalAnswer(`判定：证据不足\n回执被截断，仅有部分信息 ${entry.id}`, registry, {});
   assert.equal(insufficient.ok, true);
 });
+
+test('读页底线不误杀纯日志定位：引用有效现场日志 ID 时即使顺手读过源码也放行；只引搜索命中仍打回', async () => {
+  const { validateFinalAnswer } = await import("../src/diagnosis/final-answer-validator.js");
+  const registry = new ObservationRegistry();
+  const readRes = registry.capture("read_project_file", { relative_path: "src/Player.ts" }, {
+    path: "src/Player.ts", start_line: 1, end_line: 10, content: "code",
+  }) as { evidence_refs: Array<{ id: string }> };
+  const logRes = registry.capture("query", { query: "r-901" }, {
+    logs: [{ requestId: "r-901", msg: "NET_DOWN" }],
+  }) as { evidence_refs: Array<{ id: string }> };
+  const searchRes = registry.capture("search_project_text", { query: "NET_DOWN" }, {
+    matches: [{ path: "src/Player.ts", line: 3, excerpt: "NET_DOWN" }],
+  }) as { evidence_refs: Array<{ id: string }> };
+  const readId = readRes.evidence_refs[0]!.id;
+  const logId = logRes.evidence_refs[0]!.id;
+  const searchId = searchRes.evidence_refs[0]!.id;
+
+  // 纯日志结论：已引用真实日志 ev-ID，evidence_ids 含日志 ID，读过的源码页未挂引用 -> 放行
+  assert.equal(validateFinalAnswer('判定：已定位\n本次因网络超时失败', registry, {
+    question: '排查 requestId=r-901 失败原因', targetRequests: [], requireReadPageCitation: true,
+    structuredEvidenceIds: [logId],
+  }).ok, true);
+  // 只引源码搜索命中 -> 仍要求真实读页
+  const onlySearch = validateFinalAnswer('判定：已定位\n分支问题', registry, {
+    requireReadPageCitation: true, structuredEvidenceIds: [searchId],
+  });
+  assert.equal(onlySearch.ok, false);
+  if (!onlySearch.ok) assert.equal(onlySearch.code, 'source_read_citation');
+});

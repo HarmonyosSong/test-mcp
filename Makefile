@@ -34,7 +34,8 @@ check-node:
 	@node -e "const [major, minor] = process.versions.node.split('.').map(Number); if (major < 22 || (major === 22 && minor < 13)) { console.error('Node.js >=22.13.0 is required'); process.exit(1); }"
 
 # 后台起 log-mcp（:8766）；本地默认走 test 网关；连 prod 必须显式传参：make dev-log-mcp LOG_MCP_ENV=prod
-LOG_MCP_ENV = test
+# ?= 保留外部环境变量与命令行显式 LOG_MCP_ENV（如部署环境 LOG_MCP_ENV=prod make start），仅在完全未设置时默认 test
+LOG_MCP_ENV ?= test
 dev-log-mcp:
 	@if [ ! -d log-mcp ]; then echo "make: skip log-mcp (directory missing)"; exit 0; fi
 	@set -a; [ -f .env ] && . ./.env; set +a; \

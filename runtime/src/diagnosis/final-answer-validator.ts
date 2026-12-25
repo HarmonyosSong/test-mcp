@@ -179,8 +179,14 @@ function routeReadCitationIssue(
     return null;
   }
 
-  if (verdict !== 'info_lookup' && totalReads === 0 &&
-      (cited.size === 0 || entries.some((entry) => entry.source !== 'mcp:search_project_text'))) {
+  // 纯现场观测结论豁免源码读页底线：未引用源码证据（读页或搜索命中），但已引用有效未截断现场日志/回执，
+  // 或本轮未读源码页；避免纯日志定位因顺手读过一页源码而被逼挂无关源码 ID。
+  const hasSourceEvidenceCited = entries.some(isSourceEvidence);
+  const hasValidIncidentObservation = entries.some((entry) =>
+    (entry.kind === 'log' || entry.kind === 'external') &&
+    !entry.observation_context?.truncated && !entry.observation_context?.projection &&
+    (!context.scope || isRelevantObservation(entry, context.scope)));
+  if (verdict !== 'info_lookup' && !hasSourceEvidenceCited && (totalReads === 0 || hasValidIncidentObservation)) {
     return null;
   }
 
