@@ -106,7 +106,7 @@ make dev-api
 make dev-web
 ```
 
-`make dev-api` 会先后台启动 `log-mcp`（读根目录 `.env` 的 `LOG_MCP_*`），再前台跑 Agent；两者互不影响。单独启停 log-mcp：`make dev-log-mcp` / `make stop-log-mcp`。调用日志按轮次写入 `.data/log-mcp/logs/log-mcp-round-YYYY-MM-DD_HH-MM-SS.log`（一轮问答一个文件，文件名即该轮开始时刻，按名字排序就是轮次先后；进程启停等无轮次日志写 `log-mcp-YYYY-MM-DD_HH-MM-SS.log`）。
+`make dev-api` 会先后台启动 `log-mcp`（默认走 `LOG_MCP_ENV=test` 测试网关），再前台跑 Agent；两者互不影响。单独启停 log-mcp：`make dev-log-mcp` / `make stop-log-mcp`。本地 `make dev-log-mcp` 默认强制 `LOG_MCP_ENV=test`（即使 `.env` 写了 prod 也不会偷连生产），连生产日志网关必须显式命令行传参：`make dev-log-mcp LOG_MCP_ENV=prod`。调用日志按轮次写入 `.data/log-mcp/logs/log-mcp-round-YYYY-MM-DD_HH-MM-SS.log`（一轮问答一个文件，文件名即该轮开始时刻，按名字排序就是轮次先后；进程启停等无轮次日志写 `log-mcp-YYYY-MM-DD_HH-MM-SS.log`）。
 
 浏览器访问 `https://127.0.0.1:5174/xesapp-agent/`。Vite 会把 `/xesapp-agent/api` 与 `/xesapp-agent/auth` 代理到 `127.0.0.1:8000`。`RUN_MODE=local` 时无需企业登录即可进入工作台；`server` 且未配置 SSO 时页面会提示登录配置未完成。没有模型配置时进入工作台后发送诊断消息会返回配置提示。未安装 Python/uv 时，Mastra API 仍可启动；知识 MCP 会降级为空能力，仓库代码检查不可用；log-mcp 启动失败只告警，不阻塞 Agent。
 

@@ -50,11 +50,17 @@ export function outcome(message: ChatMessage) {
   return message.content.match(/判定\s*[:：]\s*(已定位|可能定位|证据不足|工具异常|信息查询)(?:\s*[（(]初步[）)])?/)?.[0].replace(/^判定\s*[:：]\s*/, '') ?? '回复已结束';
 }
 
+export function locationRange(entry: { location: string | null; end_line?: number }): string {
+  if (!entry.location) return '';
+  return typeof entry.end_line === 'number' && !/:\d+-\d+$/.test(entry.location)
+    ? `${entry.location}-${entry.end_line}` : entry.location;
+}
+
 export function platformEvidence(info: Investigation, ids: string[]) {
   const selected = new Set(ids);
   const records = info.evidence.filter(item => selected.has(item.id) && item.kind === 'source');
   const citations = records.filter(item => item.cited).map(item => item.id);
-  const label = citations.length ? '正文引用' : records.length ? '已查阅，正文未引用' : '本轮无源码引用或新增观测';
+  const label = citations.length ? '已引用' : records.length ? '已查阅，未引用' : '本轮无源码引用或新增观测';
   return { label, citations };
 }
 
@@ -80,7 +86,7 @@ export function handoff(id: string, message: ChatMessage, question?: string) {
       return [scopeText(p), label, citations.join('、')].filter(Boolean).join('　');
     }) ?? []),
     (feedback ? '原回答　' : '') + brief(message.report?.summary || text, 900),
-    ...cited.map(e => ['依据', e.id, e.source, e.location, e.repository_id, e.commit].filter(Boolean).join(' ')),
+    ...cited.map(e => ['依据', e.id, e.source, locationRange(e), e.repository_id, e.commit].filter(Boolean).join(' ')),
     ...info?.hypotheses.map(h => hypothesisLabels[h.status] + '　' + h.text) ?? [],
     ...(info?.gaps ?? message.report?.missing_information ?? []).map(gap => '待补　' + gap),
     ...info?.next_checks.map(check => '下一步　' + check) ?? [],

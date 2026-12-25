@@ -38,6 +38,44 @@ Mastra 负责模型与 Agent 流执行；Hono 只暴露产品定义的 REST/SSE 
 Knowledge/Repository/code_index MCP，不再拥有产品 Agent 或 HTTP 服务。Runtime 不提供 Shell、
 业务仓库写入、构建或设备操作。
 
+### `turn/` 模块化骨架与 Ontology-First 取证
+
+`DiagnosisAgent`（`diagnosis/agent.ts`）负责 `TurnDeps` 初始化、Mastra `Agent` 组装与事件转发；
+横切逻辑收敛到 `diagnosis/turn/`（`TurnDeps` + `DiagnosisCapability` 接口与两个桥接器）：
+
+- `turn/capability.ts`：`systemSections`（动态 system 提示）、`wrapTool`（工具包装）、`onModelToolCall`/`onToolResult`（观测追踪）。`createPrepareStepBridge` 记录本桥接器产出过的所有片段正文并在下一步先从入参 `systemMessages` 剔除，防止 Mastra 将返回的 `systemMessages` 持久化进 `messageList` 后跨步叠加。
+- `turn/ontology.ts`：**Ontology × AST 混合模块上下文（`OntologyModuleContext`）**与两个核心工具：
+  - 模型开始前通过 Python repo MCP 常驻 AST 工具 `get_symbol_menu`（`AstMenuCache` 本轮缓存）预取各页方法/函数精确行区间与字段初始化跨度；AST 提取的 URL 字面量与 Ontology `pages[].route` 自动配对出已验证页面流转关系（`pageLinks`）；
+  - `ontology_map`：默认返回 <5KB 紧凑地图（核心方法区间与跳转关系，防外置）；传 `page`（1–4 页）拉指定页完整 AST 符号列表；
+  - `ontology_read`：支持 `pages`（按 summary 全部点名行号映射最小 AST 方法节点 + 字段上下文合并成连贯块自动打包）、`items`+`symbols`（按符号名精确整段读取）与行号窗口回退；内部调用 `read_project_file` 走 `RoundGuard` 与 `ObservationRegistry` 返回真实 `ev_id`。
+  - `ontology_read` 列入上下文外置的 `STATE_TOOLS`（证据永不外置丢弃）；返回句柄 `E1/E2...` 在终稿校验与输出前由 `TurnDeps.expandHandles` 自动替换为真实 `ev-ID`；分段续读严格按 `read_project_file` 返回的 `next_line` 推进（`next_line=null` 即到末尾，绝不越过 `total_lines` 重读，单段失败也不丢弃同区间已读段）。
+- Ontology 合并快照槽位归一：`SourceRouteCapability.wrapTool` 在 `ctx.ontology` 生效时将模型直调的 `read_project_file`/`search_project_text`/`list_project_files` 的 `target` 剥离走 `incident` 主槽（避免合并快照未建子槽导致的 `unbound` 与 `prepare_source` `already_present` 互相矛盾），物理端归属仍由扩展名 `file_platform` 记录；`answer-loop.ts` 的多端漏引检查也只把真实 `read_project_file` 读页计入 `platformReferences`（搜索命中不算“已读源码”）。
+- 源码范围路由 / Ontology **默认开启**（`sourceScopeRouting !== false`）：`runDiagnosisRound` 在未显式传 `sourceRouteTable` / `sourceRouteModules` 时通过 `route-table-defaults.ts` 自动加载 `route-tables/current.yaml` 的组件与模块表（`HARMONY_AGENT_ROUTE_TABLE` 可指定路径）；`sourceScopeRouting: false` 仅供对照实验关闭。
+- 当路由表模块词命中 `scopeKind=module` 时，自动进入 Ontology 模块模式（无需开关）：`SourceRouteCapability` 注入模块工作指南与读页证据进度，物理摘除与合并快照/AST 菜单冲突的工具与提示：
+  - 模型工具面不再暴露 `prepare_source`/`prepare_h5_source`、`code_index` 目录工具、旧图导航工具（`search_code_symbols`/`get_code_outline`/`trace_code_path`）与内部 `get_symbol_menu`（也不再有 `prepare_source` 返回 `already_present` 的假拦截 wrapper）；
+  - 模型工具面不再注入 `prepare_source` 绑定指引段与旧图导航约束段；不再发旧图导航建议（`navigationPlanning`）与 AST 关系候选附件（`searchNavigationCandidates`）；
+  - 技能目录与 `load_skill` 白名单一致地排除 `dynamic-source-context`（其正文专门教 `prepare_source` 绑快照），同时保留 `compare-cross-platform` 等读码技能可加载。
+  - 未命中模块 Ontology（`deps.ontology === null`）时不挂载 `ontology_map`/`ontology_read`（非模块故障排查不再携带两个用不上的工具 schema），其余源码与导航工具行为保持原样。
+- **轮首零预查暗桩**：`turn/precheck.ts` 与 `PrecheckGuidanceCapability` 已物理删除；轮首不再替模型自动发起 `search_project_text`/`read_project_file`/`parse_hilog` 等工具调用（无 `precheck-*` 事件），绝不向用户消息正文拼接 `evidenceNote` 或预读目录；版本冲突提醒等纯提示仅通过 `InvestigationPlanCapability.systemSections` 注入 system 消息。所有检索与读页由模型按需发起。
+- 源码物理平台归属：模型未显式指定 `target` 槽位读取时，`.ets/.kt/.java/.m` 文件记录 `observation_context.file_platform` 作为该文件的物理端归属（修正合并快照里 `.kt` 被默认 `incident` 路由标成 harmony 的问题）；显式槽位 `target` 保持原路由归属。
+- `SkillsCapability` 默认在每步 system 提示持续重注入已加载 Skill 正文（`skillReinjection: false` 可关）；`SkillRegistry` 使用 `yaml` 解析 frontmatter。
+- **第 3 期收口：双轨上下文真回放 + 硬规则校验器**：
+  - **双轨存储与恢复**（`turn/context-checkpoint.ts`）：模型侧压缩检查点持久化在 `ConversationRecord.messages_state`（老会话 JSON 兼容默认 `[]`），UI 完整历史仍在 `messages`（含完整 steps/正文，`publicConversation` 对前端剥离 `messages_state`）。下一轮 `agent.ts` 通过 `initialModelHistory` 优先从合法 `messages_state` 恢复（校验 `role` 与 `toolCallId` 配对完整性，非法或为空自动回退 `historyFor` 从 `replay` 重建），模型输入来自上一轮末步经 `ToolResultEvictor` 处理后的真实上下文（含 `ev-file` 指针与检查点摘要消息、文本 content 归一化为字符串并剥离 `providerOptions`）；重试草稿与纠错反馈不进入检查点，检查点只保留干净基线 `initialHistory` + 真实新增工具段 + 干净 `finalText`（按 `user` 边界分组整组裁剪保证永不拆散 tool 配对）。
+  - **仅成功终态提交检查点**：`answer-loop.ts` 仅在 `check.ok === true`（终稿硬规则校验通过）时更新 `committedCheckpoint`；降级（`verdict=null`）或失败轮原样保留上一轮已提交检查点，`messages_state` 只在 `run-round.ts` `completed` 分支落盘，切题时清空。
+  - **校验器砍到纯硬规则**（`final-answer-validator.ts` 从 791 行收敛到约 410 行，主校验函数体约 180 行）：只保留非空/协议标记与固定判定锚点、`ev-ID` ∪ `structuredEvidenceIds` 存在性与 `isRelevantObservation` 范围匹配、`consultation_requested` 与协查工具调用交叉核验、`server_claim` 与未截断完成态协查回执元数据交叉核验、导航/搜索候选未回读时的 `located`/`probable` 状态拦截、整篇真实读页底线（纯读页计数与 source 类型）、`bindingHistory`/`platformReferences` 纯集合规则、`missingIncident` 布尔 + 现场观测 kind 元数据、`asksActualServerOutcome` + 观测元数据、`targetRequests` `request_hashes` 匹配（`matchesRequest`）、`ambiguousAttempt` 与 `hasEvidence`。中文时态/倒装、行号区间猜测、文件名词干、版本对调措辞、复现措辞、内联变量名、谎称读不到、`answerStrengthIssue`/`fabricatedComparisonPageIssue` 等文本正则全部从 `validateFinalAnswer` 摘除；`followup-analysis` 综合轮专用文本函数迁至 `followup-text-guards.ts` 并在原文件 re-export 保持 import 兼容。
+  - **`FinalResponseBudget` 缺省开启**：`finalResponseBudget.enabled` 缺省视为开启（进入 `maxSteps - stepReserve` 预留区自动关闭工具并要求收尾），显式 `enabled: false` 可关。
+
+- **终态输出契约：干净正文 + 末尾 `diagnosis-meta` 契约块**（`final-envelope.ts` / `turn/answer-loop.ts` / `final-answer-validator.ts` / `turn/prompt.ts`）：
+  - 模型正文面向提问者写自然语言结论（首行保留 `判定：` 锚点），不再要求在正文逐个贴 `ev-` 编号或行号清单；所有引用观测 ID 写进末尾唯一 ` ```diagnosis-meta ` 围栏 JSON 块的 `evidence_ids` 与 `claims[].evidence_ids`，布尔 `consultation_requested` 与 `server_claim` 必填；
+  - `answer-loop.ts` 先 `expandHandles`（契约块里的 `E#` 同步展开为真实 `ev-ID`）再 `parseFinalEnvelope` 剥离契约块：对正文跑 `validateFinalAnswer`（`cited` = 正文内联 `ev-` ∪ `structuredEvidenceIds`，未知 ID、范围不匹配、读页覆盖等规则全部复用同一套机器核验）；未输出契约块的旧格式输出自动走兼容路径（`displayText` 原样保留）；
+  - 协查核验**彻底移除中文时态/倒装正则**（`claimsConsultInFlight` 及其正则常量已删除），只查 `consultationRequested === true` 时本轮 `calledTools` 是否真含 `request_compass_followup`/`consult_compass`（交叉核验防自报撒谎）；历史在途/完成协查状态由会话真实状态在展示层呈现；
+  - 放行给用户的 `text` 只含干净正文，契约块绝不经 SSE/消息正文外发；结构化 `claims` 经 `completed` 事件写入 `ChatMessage.evidence_claims` 并由 `investigationFor` 汇入 `investigation.claims`（同时 `claims` 的 ID 计入 `evidence[].cited`，每条 evidence 附 `end_line`）；
+  - 前端两层展示：正文只渲染干净中文（残留 `ev-` 时仍兼容转 `[n]` 角标），折叠面板“排查过程”放工具调用链、“复核依据”放逐条要点 `claims`（结论→证据角标）与完整文件行号区间（`location` + `end_line`）。
+- 数据目录与本地日志环境：`config.ts` 返回的 `dataRoot` 统一归一为绝对路径；`run-round.ts` 归档/查询记录去掉裸相对 `.data` 兜底（统一 `dataRoot` 下 `knowledge-cases`/`knowledge-queries.jsonl`）；`evaluation/cli.ts` 默认输出写 `<dataRoot>/evals/latest.json`；`Makefile dev-log-mcp` 默认强制 `LOG_MCP_ENV=test`（不再从 `.env` 偷带 prod），连生产必须命令行显式 `make dev-log-mcp LOG_MCP_ENV=prod`，`.env.example` 默认改 `test`。
+- 终稿校验与降级契约（`final-answer-validator.ts` / `turn/answer-loop.ts`）：
+  - `routeReadCitationIssue` 采用**文章级底线**（`answer-loop.ts` 统一 `requireReadPageCitation: true`，与实验开关解耦）：本轮读过源码页的肯定性结论（`已定位`/`可能定位`）至少引用一个真实 `read_project_file` 读页 `ev-ID`（附读页清单供直接选用）；未读源码页时允许引用真实日志/协查观测 `ev-ID`，零引用由通用 `hasEvidence` 规则拦截；只引搜索命中仍提示补读源码；`info_lookup` 仅在引用源码搜索/读页证据时套用本底线，其余交给 `singleSourceReadCitationIssue` 等专门规则。全程不做逐句行号猜测；
+  - 校验重试用满原有 2 次；最终仍未通过时，**引用了真实观测的草稿保留正文并记降级（`verdict=null`）**，只有零有效观测引用的肯定根因才返回保守兜底文案，不再把长报告整篇替换为模板。
+
 ## 2. 一轮诊断
 
 1. `POST /api/conversations/:id/messages` 先经过全局并发闸门和会话互斥，再持久化用户消息与

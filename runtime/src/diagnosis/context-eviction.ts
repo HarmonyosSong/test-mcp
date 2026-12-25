@@ -39,6 +39,7 @@ const STATE_TOOLS = new Set([
   'consult_compass',
   'request_compass_followup',
   'read_evidence',
+  'ontology_read',
 ]);
 
 /** 发现类工具：结果会过期、可用原调用重查，旧的直接清（不占位原文、不落盘）。 */

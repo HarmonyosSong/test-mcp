@@ -17,17 +17,32 @@ def register_code_navigation_tools(server: FastMCP, backend: CodeIndexBackend) -
         query: str,
         file_pattern: str = "**/*",
         limit: int = 20,
+        allowed_files: list[str] | None = None,
     ) -> dict:
-        """Search the snapshot's optional code graph for symbol/text candidates.
+        """Search the snapshot's optional code graph for callable symbol candidates.
 
-        Results locate code only. Always call read_project_file before treating a
-        result as an observed source fact or citing it in a diagnosis report.
+        Builtin search indexes callable declarations and field initializers only;
+        class/interface/struct/enum declarations are not searchable here. An empty
+        result does not mean the class or file is absent: use search_project_text
+        to locate a class/file, then get_code_outline for exact qn values. Copy a
+        returned qn directly into trace_code_path.function_name. Results locate
+        code only; always call read_project_file before treating a result as an
+        observed source fact or citing it in a diagnosis report.
+        allowed_files is an optional exact relative-path allowlist supplied by Runtime
+        source routing; normally omit it.
         """
-        return await backend.search_symbols(query, file_pattern=file_pattern, limit=limit)
+        return await backend.search_symbols(
+            query, file_pattern=file_pattern, limit=limit, allowed_files=allowed_files
+        )
 
     @server.tool(annotations={"readOnlyHint": True, "destructiveHint": False})
     async def get_code_outline(relative_path: str, limit: int = 100) -> dict:
-        """List indexed symbols in one snapshot file; this is navigation, not evidence."""
+        """List indexed callable symbols in one snapshot file; navigation only.
+
+        The returned qn values are session-scoped identifiers accepted directly by
+        trace_code_path.function_name. If parse_errors are reported or the result is
+        empty, fall back to search_project_text and read_project_file.
+        """
         return await backend.file_outline(relative_path, limit=limit)
 
     @server.tool(annotations={"readOnlyHint": True, "destructiveHint": False})
@@ -41,8 +56,11 @@ def register_code_navigation_tools(server: FastMCP, backend: CodeIndexBackend) -
         callee_cursor: str | None = None,
         expand_components: bool = False,
     ) -> dict:
-        """Find static callers or callees. Builtin inbound traces may prioritize
-        one exact relative TS/ETS/Kotlin preferred_caller path without excluding other files.
+        """Find static callers or callees. function_name must be the exact qn
+        returned by search_code_symbols or get_code_outline in this session;
+        bare method names and file names are not accepted. Builtin inbound traces may prioritize
+        one exact relative supported-source preferred_caller path (not a basename)
+        without excluding other files.
         For more direct callers pass navigation.caller_page.next_cursor
         or for component upstream calls pass navigation.method_page.next_cursor
         as caller_cursor. For outbound use navigation.callee_page.next_cursor as

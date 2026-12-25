@@ -7,6 +7,8 @@ import { ObservationRegistry } from './observations.js';
 import { CompassBudget, type FollowupCapacity } from '../orchestration/compass-budget.js';
 import { investigationFor, activeObservationsIn, type Progress } from './investigation.js';
 import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { loadRuntimeConfig } from '../config.js';
 
 import type {
   ChatMessage,
@@ -36,6 +38,7 @@ import {
 import type { RemoteConclusion } from '../domain/schemas.js';
 import { BINDING_FIELDS, resetTopicBinding, pickBindingSnapshot, type BindingSnapshot, type BoundSourceContext } from '../capabilities/source-binding.js';
 import { prepareConversationSource, prepareRoundStartSource } from '../capabilities/prepare-source.js';
+import { loadDefaultRouteTables } from './route-table-defaults.js';
 import type { ModelConfiguration } from '../model/configuration.js';
 import type { ProductStore } from '../product/store.js';
 import { saveWithRetry } from '../product/write-retry.js';
@@ -43,6 +46,7 @@ import { redactRecord, redactRecordInPlace, redactSensitiveText } from '../secur
 import { appendDiagnosisOutcome, archiveDiagnosisCase } from '../observability/cases.js';
 import { recordConversationEvent } from '../observability/conversation-span-file-exporter.js';
 import { DiagnosisAgent, type DiagnosisStreamEvent, type ToolTraceEntry } from './agent.js';
+import type { SourceRouteModuleHint, SourceRouteTableComponent } from './source-scope-router.js';
 import { analyzeFollowupWithSource, composeYachFollowupFallback, synthesizeYachFollowupReply, type FollowupAnalysis, type SynthesisEvidence } from './followup-analysis.js';
 import { createStreamRedactor } from '../security/stream-redaction.js';
 import type { AgentSlotRegistry } from '../orchestration/agent-slot-registry.js';
@@ -57,6 +61,8 @@ const FINALIZE_WINDOW_SECONDS = 180;
 export interface RunDiagnosisRoundOptions {
   knowledgeQueryLog?: string;
   caseArchiveDir?: string;
+  /** 缺省归档目录的根：强制走 dataRoot，不再回退到 cwd 相对 .data。 */
+  dataRoot?: string;
   slotRegistry?: AgentSlotRegistry;
   /** Compass A2A 配置完成才挂载 consult_compass 工具（工具可用性即能力边界）。 */
   compassAvailable?: boolean;
@@ -82,6 +88,20 @@ export interface RunDiagnosisRoundOptions {
   }) => Promise<Partial<Pick<ConversationRecord, 'workspace_path' | 'repository_id' | 'repository_name' | 'requested_ref' | 'resolved_commit' | 'source_repositories' | 'source_completeness' | 'source_limitations' | 'platform' | 'product_line' | 'form_factor' | 'version' | 'build'>>>;
   /** 只有代码索引已配置时才向模型暴露 search_code_symbols/get_code_outline/trace_code_path。 */
   codeNavigationEnabled?: boolean;
+  /** 是否在调查规划中注入可选源码导航建议；缺省开启，评测 control 臂可关闭。 */
+  navigationPlanning?: boolean;
+  /** 是否在成功的 search_project_text 结果旁附带受限 AST 关系候选；缺省开启。 */
+  searchNavigationCandidates?: boolean;
+  /** 源码范围路由 / Ontology；缺省开启，显式 false 关闭（仅对照实验使用）。 */
+  sourceScopeRouting?: boolean;
+  /** 可选静态路由表提示（组件业务描述 + 页面 source/route），仅实验性范围路由使用。 */
+  sourceRouteTable?: readonly SourceRouteTableComponent[];
+  /** 可选模块/能力路由提示（中文 alias + 多端组件/页面），仅实验性范围路由使用。 */
+  sourceRouteModules?: readonly SourceRouteModuleHint[];
+  /** 每步在 system 提示重注入已加载 Skill 正文；默认开启。 */
+  skillReinjection?: boolean;
+  /** 步数收尾预算预留；缺省开启（enabled: false 可关闭）。 */
+  finalResponseBudget?: { enabled: boolean; stepReserve?: number };
   /** 是否挂载版本目录代码索引（search_code_index 等）；默认挂载，评测可显式关闭以隔离工具面。 */
   codeCatalogEnabled?: boolean;
   /** 评测观察：接收未截断的完整工具请求/响应轨迹。 */
@@ -282,6 +302,16 @@ function mergeCompareSourcesByKey(
   return Object.keys(merged).length > 0 ? merged : null;
 }
 
+let cachedDefaultDataRoot: string | undefined;
+
+function defaultArchiveDataRoot(): string {
+  if (!cachedDefaultDataRoot) {
+    const config = loadRuntimeConfig();
+    cachedDefaultDataRoot = config.dataRoot;
+  }
+  return cachedDefaultDataRoot;
+}
+
 async function recordTerminalCase(
   options: RunDiagnosisRoundOptions,
   conversation: ConversationRecord,
@@ -290,9 +320,12 @@ async function recordTerminalCase(
   outcome: 'completed' | 'failed',
   redact: (text: string) => string,
 ): Promise<void> {
+  // 未显式配置归档目标时不写任何隐式目录（生产 app.ts 必传 dataRoot 派生的绝对路径；单测不传则不落盘）。
+  if (!options.caseArchiveDir && !options.knowledgeQueryLog && !options.dataRoot) return;
+  const dataRoot = options.dataRoot ?? defaultArchiveDataRoot();
   await Promise.allSettled([
-    archiveDiagnosisCase(options.caseArchiveDir ?? '.data/knowledge-cases', conversation, messageId, redact),
-    appendDiagnosisOutcome(options.knowledgeQueryLog ?? '.data/knowledge-queries.jsonl', conversation.id, messageId, verdict, outcome),
+    archiveDiagnosisCase(options.caseArchiveDir ?? join(dataRoot, 'knowledge-cases'), conversation, messageId, redact),
+    appendDiagnosisOutcome(options.knowledgeQueryLog ?? join(dataRoot, 'knowledge-queries.jsonl'), conversation.id, messageId, verdict, outcome),
   ]);
 }
 
@@ -773,8 +806,11 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
     if (conversation.workspace_path) {
       try {
         await sourceHolder.bind(conversation.workspace_path, 'incident', conversation.platform ?? undefined);
-      } catch {
-        // 快照目录失效等异常不阻断本轮：代理工具将返回 unbound 提示，模型可 prepare_source 重试。
+      } catch (error) {
+        // 快照目录失效、MCP 冷启动超时等异常不阻断本轮：代理工具返回 unbound 提示，
+        // 模型可 prepare_source 重试；但必须留下可诊断日志，不能把绑定失败伪装成未选择源码。
+        console.warn('[run-round] 源码快照初始绑定失败', conversation.id,
+          error instanceof Error ? error.message : 'unknown');
       }
     }
     // 多平台对照槽跨轮恢复：各端快照直接挂回对应平台槽（快照目录有缓存）。
@@ -882,6 +918,10 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
       ...(Object.keys(roundTools).length > 0 ? { round: roundTools } : {}),
     } as unknown as ToolsetsInput;
 
+    const routeDefaults = options.sourceScopeRouting !== false
+      && (options.sourceRouteTable === undefined || options.sourceRouteModules === undefined)
+      ? await loadDefaultRouteTables()
+      : undefined;
     for await (const event of diagnosisAgent.stream({
       conversation,
       sourceHolder,
@@ -894,6 +934,13 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
       toolsets,
       abortSignal,
       softDeadlineAt,
+      navigationPlanning: options.navigationPlanning,
+      searchNavigationCandidates: options.searchNavigationCandidates,
+      sourceScopeRouting: options.sourceScopeRouting,
+      sourceRouteTable: options.sourceRouteTable ?? routeDefaults?.components,
+      sourceRouteModules: options.sourceRouteModules ?? routeDefaults?.modules,
+      skillReinjection: options.skillReinjection,
+      finalResponseBudget: options.finalResponseBudget,
       messageId: assistantMessage.id,
       onToolTrace: options.onToolTrace
         ? (entry) => options.onToolTrace!(redactRecord(entry, redact))
@@ -937,6 +984,10 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
           };
         }
         assistantMessage.content = redact(event.text);
+        assistantMessage.evidence_claims = (event.evidence_claims ?? []).map((item) => ({
+          text: redact(item.text),
+          evidence_ids: [...item.evidence_ids],
+        }));
         assistantMessage.status = 'completed';
         assistantMessage.report = null;
         assistantMessage.input_tokens = event.input_tokens;

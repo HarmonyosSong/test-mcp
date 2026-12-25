@@ -214,6 +214,7 @@ export type RuntimeConfig = Omit<
   | 'consultationReconcileTimeoutMinutes'
 > & {
   authMode: 'local' | 'sso';
+  dataRoot: string;
   dataDir: string;
   legacyConversationsFile: string;
   legacyRepositoriesFile: string;
@@ -391,6 +392,7 @@ export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env): Runtime
   return {
     ...config,
     projectRoot,
+    dataRoot,
     dataDir,
     webDist: fromRoot(config.webDist),
     legacyConversationsFile: underDataRoot(config.legacyConversationsFile, 'conversations.json'),

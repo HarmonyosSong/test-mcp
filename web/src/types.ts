@@ -90,8 +90,10 @@ export interface Investigation {
     location: string | null;
     repository_id?: string;
     commit?: string;
+    end_line?: number;
     cited: boolean;
   }>;
+  claims?: Array<{ text: string; evidence_ids: string[] }>;
   gaps: string[];
   facts: string[];
   fact_evidence?: string[][];
@@ -119,6 +121,7 @@ export interface ChatMessage {
     }>;
   };
   investigation?: Investigation | null;
+  evidence_claims?: Array<{ text: string; evidence_ids: string[] }>;
   id: string;
   role: 'user' | 'assistant';
   content: string;

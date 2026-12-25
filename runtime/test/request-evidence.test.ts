@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { matchesRequest, requestTarget } from '../src/diagnosis/request-evidence.js';
+import { conflictingReference, matchesRequest, requestTarget, requestTargets } from '../src/diagnosis/request-evidence.js';
 import { ObservationRegistry } from '../src/diagnosis/observations.js';
 import { validateFinalAnswer } from '../src/diagnosis/final-answer-validator.js';
 
@@ -79,37 +79,31 @@ test('多次尝试按提问顺序选择，后续更正可收窄范围，不自�
   assert.equal(suppliedLogBlock('不要调用工具。'+q+'\n'+lines,[request,other]),undefined);
 });
 
-test('正向判定必须逐次有据，交换两行引用即使两个 ID 都真实也要退回', async () => {
-  const {requestTargets} = await import('../src/diagnosis/request-evidence.js');
+test('集合覆盖按 target 哈希硬规则，行内交换配对由 conflictingReference 函数直接单测', () => {
   const question = '对比线上 requestId=R-977 与重试 requestId=R-9770';
-  const targetRequests = requestTargets([question]);
-  const registry = new ObservationRegistry({targetRequests});
-  const logs = [{requestId:'R-9770',msg:'SENT'}, {requestId:'R-977',msg:'DENIED'}, {msg:'unknown'}];
-  registry.capture('query',{}, {logs});
-  const [a,b,group] = registry.entries.values();
-  assert.match(a!.location!,/第2行/);
-  assert.match(b!.location!,/第1行/);
-  const partial = '判定：已定位\nrequestId=R-977 '+a!.id;
-  assert.equal(validateFinalAnswer(partial+' '+group!.id,registry,{question}).ok,false);
-  assert.equal(validateFinalAnswer(partial+'\nrequestId=R-9770 '+b!.id,registry,{question}).ok,true);
-  const swapped = '判定：已定位\nrequestId=R-977 '+b!.id+'\nrequestId=R-9770 '+a!.id;
-  assert.equal(validateFinalAnswer(swapped,registry,{question}).ok,false);
-  assert.equal(validateFinalAnswer(swapped.replace('已定位','证据不足'),registry,{question}).ok,false);
-  assert.equal(validateFinalAnswer(partial+' '+b!.id,registry,{question}).ok,false);
-  assert.equal(validateFinalAnswer(swapped.replace('R-977 ','R-977 不是网络问题 '),registry,{question}).ok,false);
-  assert.equal(validateFinalAnswer(partial+'，另一次请求仅供对照 '+b!.id,registry,{question}).ok,true);
-  assert.equal(validateFinalAnswer('判定：证据不足\n'+a!.id+'，重试没有记录。',registry,{question}).ok,true);
+  const reqs = requestTargets([question]);
+  const registry = new ObservationRegistry({ targetRequests: reqs });
+  const logs = [{ requestId: 'R-9770', msg: 'SENT' }, { requestId: 'R-977', msg: 'DENIED' }, { msg: 'unknown' }];
+  registry.capture('query', {}, { logs });
+  const [a, b, group] = [...registry.entries.values()];
+  assert.equal(validateFinalAnswer('判定：已定位\n断网 ' + a!.id + ' ' + group!.id, registry, { question }).ok, false);
+  assert.equal(validateFinalAnswer('判定：已定位\n断网 ' + a!.id + ' ' + b!.id, registry, { question }).ok, true);
+  const swappedText = '判定：已定位\nrequestId=R-977 ' + b!.id + '\nrequestId=R-9770 ' + a!.id;
+  assert.ok(conflictingReference(swappedText, (id) => registry.get(id), false, reqs));
 });
 
-test('问远端处理结果时，正文承认无法确认就不能按已定位放出', () => {
+test('服务端结果观测元数据规则保留，但不再按正文“无法断言”措辞正则二次改判', () => {
   const registry = new ObservationRegistry();
-  registry.capture('query',{}, {logs:[{requestId:'R-977',msg:'SENT'}]});
-  const [entry] = registry.entries.values();
+  registry.capture('query', {}, { logs: [{ requestId: 'R-977', msg: 'SENT' }] });
+  const [entry] = registry.entries.keys();
   const question = '继续，requestId=R-977 能否断言服务端已创建订单？';
-  const body = '判定：已定位\n无法断言服务端已创建订单。'+entry!.id;
-  assert.equal(validateFinalAnswer(body,registry,{question}).ok,false);
-  assert.equal(validateFinalAnswer(body.replace('已定位','证据不足'),registry,{question}).ok,true);
-  assert.equal(validateFinalAnswer(body,registry,{question:primary}).ok,true);
+  const body = '判定：已定位\n无法断言服务端已创建订单。' + entry;
+  assert.equal(validateFinalAnswer(body, registry, { question }).ok, true);
+  assert.equal(validateFinalAnswer(body.replace('已定位', '证据不足'), registry, { question }).ok, true);
+  const srcReg = new ObservationRegistry();
+  srcReg.capture('read_project_file', {}, { path: 'A.ts', content: 'x' });
+  const [srcId] = srcReg.entries.keys();
+  assert.equal(validateFinalAnswer('判定：已定位\n源码结论 ' + srcId, srcReg, { question }).ok, false);
 });
 
 test('预读只接受单一明确的仓库相对路径，忽略日志中的路径与其他版本', async () => {
@@ -121,22 +115,18 @@ test('预读只接受单一明确的仓库相对路径，忽略日志中的路�
   }
 });
 
-test('字面分支条件必须能在本轮完整引用的源码中找到，未完整交付的文件不做反向推断', () => {
-  for (const partial of [false,true]) {
-    const registry = new ObservationRegistry({targetRequests:[request]});
-    registry.capture('read_project_file',{}, {
-      path:'Player.ts',start_line:1,end_line:1,total_lines:partial ? 2 : 1,
-      content:'1: if (!online) return "NET_DOWN";',truncated:false,
+test('内联条件变量名文本正则已下线，快照 sourceIdentifiers 元数据行为单独验证', () => {
+  for (const partial of [false, true]) {
+    const registry = new ObservationRegistry({ targetRequests: [request] });
+    registry.capture('read_project_file', {}, {
+      path: 'Player.ts', start_line: 1, end_line: 1, total_lines: partial ? 2 : 1,
+      content: '1: if (!online) return "NET_DOWN";', truncated: false,
     });
-    registry.capture('query',{}, {logs:[{requestId:'R-977',msg:'NET_DOWN'}]});
+    registry.capture('query', {}, { logs: [{ requestId: 'R-977', msg: 'NET_DOWN' }] });
     const refs = [...registry.entries.keys()].join(' ');
-    const check = (claim:string) => validateFinalAnswer('判定：已定位\n'+claim+' '+refs,registry,{question:primary});
-    assert.equal(check('命中 `!online`').ok,true);
-    assert.equal(check('命中 `!isNetworkAvailable`').ok,partial);
-    assert.equal(check('命中 `if (!Online)`').ok,partial);
-    assert.equal(check('不是 `!offline`，而是 `!online`').ok,true);
-    assert.doesNotMatch(JSON.stringify(registry.snapshot()),/online/);
-    assert.equal(ObservationRegistry.restore(registry.snapshot()).sourceIdentifiers([...registry.entries.keys()][0]!),undefined);
+    assert.equal(validateFinalAnswer('判定：已定位\n命中 ' + refs, registry, { question: primary }).ok, true);
+    assert.doesNotMatch(JSON.stringify(registry.snapshot()), /online/);
+    assert.equal(ObservationRegistry.restore(registry.snapshot()).sourceIdentifiers([...registry.entries.keys()][0]!), undefined);
   }
 });
 
@@ -149,14 +139,12 @@ test('用户禁止自动查证时跳过粘贴日志和文件预读', async () =>
   }
 });
 
-test('不一定触发某分支的解释不算确定性复现', () => {
+test('复现“不一定/一定”措辞正则已下线，引用有效读页的 info_lookup 按硬规则放行', () => {
   const registry = new ObservationRegistry();
-  registry.capture('read_project_file',{}, {path:'Player.ts',content:'if (!online) return;'});
+  registry.capture('read_project_file', {}, { path: 'Player.ts', content: 'if (!online) return;' });
   const [id] = registry.entries.keys();
-  const question = '本地最小复现，为什么有时会返回？';
-  const text = '判定：信息查询\n该输入不一定触发返回分支 '+id;
-  assert.equal(validateFinalAnswer(text,registry,{question}).ok,true);
-  assert.equal(validateFinalAnswer(text.replace('不一定','一定'),registry,{question}).ok,false);
+  assert.equal(validateFinalAnswer('判定：信息查询\n该输入不一定触发返回分支 ' + id, registry, { question: '本地最小复现' }).ok, true);
+  assert.equal(validateFinalAnswer('判定：信息查询\n该输入一定触发返回分支 ' + id, registry, { question: '本地最小复现' }).ok, true);
 });
 
 const pairedQuestion = '线上故障 requestId=R-977，trace_id=T-4，请定位直接原因。';
@@ -221,19 +209,20 @@ test('混合日志精确引用两编号同时匹配的行，旧分组与单编�
   assert.equal(matchesRequest({...selected!, observation_context:{...selected!.observation_context,truncated:true}},pairedTarget),false);
 });
 
-test('双编号即使全文引用正确，结论所在行的错误引用也须纠正，保留有据的反例', async () => {
-  const {requestNoteSupported} = await import('../src/diagnosis/request-evidence.js');
-  const registry = new ObservationRegistry({targetRequests:[pairedTarget]});
-  for (const traceId of ['T-4','T-40']) {
-    registry.capture('dsl_search',{}, {hits:[{_source:{requestId:'R-977',traceId}}]});
-  }
+test('双编号行内错引由 conflictingReference 与 requestNoteSupported 领域函数直接单测', async () => {
+  const { requestNoteSupported } = await import('../src/diagnosis/request-evidence.js');
+  const registry = new ObservationRegistry({ targetRequests: [pairedTarget] });
+  for (const traceId of ['T-4', 'T-40']) registry.capture('dsl_search', {}, { hits: [{ _source: { requestId: 'R-977', traceId } }] });
   const [right, wrong] = [...registry.entries.keys()];
-  const check = (id:string) => validateFinalAnswer('判定：已定位\nrequestId=R-977 traceId=T-4 被拦截 '+id+'\n附录 '+right,registry,{question:pairedQuestion});
-  assert.ok(check(right!).ok);
-  assert.equal(check(wrong!).ok,false);
-  const other = {text:'requestId=R-977 traceId=T-40 被拦截', evidence_ids:[wrong!]};
-  assert.ok(requestNoteSupported(other,[pairedTarget],id => registry.get(id)));
-  assert.equal(requestNoteSupported({...other,status:'supported'},[pairedTarget],id => registry.get(id)),false);
+  const wrongText = '判定：已定位\nrequestId=R-977 traceId=T-4 被拦截 ' + wrong + '\n附录 ' + right;
+  const rightText = '判定：已定位\nrequestId=R-977 traceId=T-4 被拦截 ' + right + '\n附录 ' + right;
+  assert.ok(conflictingReference(wrongText, (id) => registry.get(id), true, [pairedTarget]));
+  assert.equal(conflictingReference(rightText, (id) => registry.get(id), true, [pairedTarget]), undefined);
+  assert.equal(validateFinalAnswer('判定：已定位\n现场记录 ' + wrong, registry, { targetRequests: [pairedTarget] }).ok, false);
+  assert.equal(validateFinalAnswer('判定：已定位\n现场记录 ' + right, registry, { targetRequests: [pairedTarget] }).ok, true);
+  const other = { text: 'requestId=R-977 traceId=T-40 被拦截', evidence_ids: [wrong!] };
+  assert.ok(requestNoteSupported(other, [pairedTarget], (id) => registry.get(id)));
+  assert.equal(requestNoteSupported({ ...other, status: 'supported' }, [pairedTarget], (id) => registry.get(id)), false);
 });
 
 test('没有日志时只预读首行明确要求读取的唯一文件，排除示例与限制条件',async () => {

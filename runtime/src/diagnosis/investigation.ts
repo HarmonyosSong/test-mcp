@@ -105,7 +105,8 @@ export function investigationFor(input: {
     .some(key => !sameScopeValue(original[key], current[key]));
   const validation = message.status === 'streaming' ? 'pending'
     : message.status === 'failed' ? 'interrupted' : verdict ? 'accepted' : 'degraded';
-  const cited = citationIds(message.content);
+  const structuredClaims = (message.evidence_claims ?? []).map((item) => ({ text: item.text, evidence_ids: item.evidence_ids }));
+  const cited = new Set([...citationIds(message.content), ...structuredClaims.flatMap((item) => item.evidence_ids)]);
   const entries = activeObservationsIn(current.evidence_state).filter(entry => isRelevantObservation(entry, current));
   const valid = new Set(entries.map(entry => entry.id));
   const active = (item: { evidence_ids: string[] }) => item.evidence_ids.every(id => valid.has(id));
@@ -130,9 +131,10 @@ export function investigationFor(input: {
   const reserved = new Set([...cited, ...used, ...representatives.values()]);
   const evidence = candidates
     .sort((a,b) => priority(b.id) - priority(a.id) || Number(reserved.has(b.id)) - Number(reserved.has(a.id)))
-    .slice(0, Math.max(48, reserved.size)).map(({ id, kind, source, location, source_context }) => ({
+    .slice(0, Math.max(48, reserved.size)).map(({ id, kind, source, location, source_context, observation_context }) => ({
       id, kind, source, location: location ?? null, cited: cited.has(id),
       ...(source_context ? { repository_id: source_context.repository_id, commit: source_context.resolved_commit } : {}),
+      ...(typeof observation_context?.delivered_end_line === 'number' ? { end_line: observation_context.delivered_end_line } : {}),
     }));
   const platforms = bindings.flatMap(binding => {
     const platform = binding.platform;
@@ -151,6 +153,7 @@ export function investigationFor(input: {
   const next = progress?.next_checks ?? [];
   return {
     question_id: questionId, scope, verdict, validation, evidence, scope_changed: scopeChanged,
+    ...(structuredClaims.length ? { claims: structuredClaims } : {}),
     ...(platforms.length > 1 ? { platforms } : {}),
     facts: facts.map(item => item.text), fact_evidence: facts.map(item => item.evidence_ids), hypotheses,
     gaps: [...gaps].slice(0, 10),

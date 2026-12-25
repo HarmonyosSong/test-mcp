@@ -144,8 +144,6 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
         offloadDir: resolve(config.dataDir, 'evidence-offload'),
       },
       loadCodeIndexScopeSummary(resolve(config.codeIndexScopeFile)),
-      config.codeIndexMode,
-      config.stringFlowEnabled,
     );
     const admission = new InMemoryRunAdmission(config.maxConcurrentRuns);
     const slotRegistry = new InMemoryAgentSlotRegistry();

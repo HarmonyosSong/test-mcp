@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { hasActionablePriorConsultation, parseVerdictMarker, validateFinalAnswer } from '../src/diagnosis/final-answer-validator.js';
+import { hasActionablePriorConsultation, hasBilateralDeviceLogCoverage, isCardLikeQuery, hasDefinitiveServerClaim, parseVerdictMarker, validateFinalAnswer } from '../src/diagnosis/final-answer-validator.js';
+import { appVersions, versionMismatch } from '../src/capabilities/version-evidence.js';
 import type { BindingHistory } from '../src/diagnosis/source-binding.js';
 import { ObservationRegistry } from '../src/diagnosis/observations.js';
 
@@ -25,20 +26,13 @@ test('合格回答通过并解析判定锚点', () => {
   assert.equal(parseVerdictMarker('判定：证据不足\n还需要日志'), 'insufficient_evidence');
 });
 
-test('确定性本地复现与一般实现说明分别判定', () => {
-  const {registry,id} = registryWithObservation();
+test('主终稿硬规则不按“一定/分支”措辞猜测确定性（只查 ID 与锚点）', () => {
+  const { registry, id } = registryWithObservation();
   const question = '最小复现 submit(null) 为什么报错？';
-  const answer = '判定：信息查询\n提交时一定走到空值分支 '+id;
-  assert.equal(validateFinalAnswer(answer,registry,{question}).ok,false);
-  assert.equal(validateFinalAnswer(answer.replace('信息查询','已定位'),registry,{question}).ok,true);
-  assert.equal(validateFinalAnswer(answer,registry,{question:'只问实现，submit(null) 返回什么？'}).ok,true);
-  assert.equal(validateFinalAnswer(answer,registry,{question:'为什么线上报错？'}).ok,true);
-  for (const claim of ['会命中 **第一个分支**','只会走第一个分支','只会触发权限判断']) {
-    assert.equal(validateFinalAnswer('判定：信息查询\n'+claim+' '+id,registry,{question}).ok,false);
+  for (const claim of ['提交时一定走到空值分支', '会命中 **第一个分支**', '只会走第一个分支', '不一定会命中第一个分支', '可能会进入某个分支']) {
+    assert.equal(validateFinalAnswer('判定：信息查询\n' + claim + ' ' + id, registry, { question }).ok, true);
   }
-  for (const claim of ['不一定会命中第一个分支','未必只会触发权限判断','可能会进入某个分支']) {
-    assert.equal(validateFinalAnswer('判定：信息查询\n'+claim+' '+id,registry,{question}).ok,true);
-  }
+  assert.equal(validateFinalAnswer('判定：信息查询\n一定走到分支 ev-0000000000000000', registry, { question }).ok, false);
 });
 
 test('空回答被打回', () => {
@@ -99,192 +93,52 @@ UID：5570040
   assert.equal(parseVerdictMarker(text), 'info_lookup');
 });
 
-test('信息查询未调日志工具却写未登录/暂无线索 → 打回', () => {
+test('双侧设备日志覆盖与 card/uid 纯函数规则保留（不再由正文未登录正则触发）', () => {
+  assert.equal(hasBilateralDeviceLogCoverage(['lookup_learner']), false);
+  assert.equal(hasBilateralDeviceLogCoverage(['query']), false);
+  assert.equal(hasBilateralDeviceLogCoverage(['cloud_search']), false);
+  assert.equal(hasBilateralDeviceLogCoverage(['cloud_search', 'query']), true);
+  assert.equal(hasBilateralDeviceLogCoverage(['search_both_logs'], false), false);
+  assert.equal(hasBilateralDeviceLogCoverage(['search_both_logs'], true), true);
+  assert.equal(isCardLikeQuery('184010299547'), true);
+  assert.equal(isCardLikeQuery('5570040'), false);
   const registry = new ObservationRegistry();
-  const emptyLogin = `判定：信息查询
+  assert.equal(validateFinalAnswer('判定：信息查询\n最近 3 天未登录', registry, { calledTools: ['lookup_learner'] }).ok, true);
+});
 
-【学员信息】
-UID：5570040
+test('契约块 consultation_requested 与真实协查工具调用交叉核验，不再用正则猜中文话术', () => {
+  const registry = new ObservationRegistry();
+  const clean = '判定：信息查询\n流程与参数说明已列出。';
+  // 声明 consultation_requested=true 但本轮没调协查工具：任何中文措辞都按契约字段拦下
+  for (const body of ['服务端协查已在后台发起：核实字段差异。', '协查进行中，请稍候。', '已把问题发往服务端协查。']) {
+    const check = validateFinalAnswer(`判定：信息查询\n${body}`, registry, { calledTools: ['cloud_search'], consultationRequested: true });
+    assert.equal(check.ok, false);
+    if (!check.ok) assert.match(check.feedback, /consultation_requested=true/);
+  }
+  // 真调过协查工具（同步或后台）后声明 true：放行
+  assert.equal(validateFinalAnswer(clean, registry, { calledTools: ['request_compass_followup'], consultationRequested: true }).ok, true);
+  assert.equal(validateFinalAnswer(clean, registry, { calledTools: ['consult_compass'], consultationRequested: true }).ok, true);
+  // 未声明 true 时，中文话术本身不再触发时态/倒装正则误杀
+  assert.equal(validateFinalAnswer('判定：信息查询\n服务端协查还在后台进行中，结果稍后同步。', registry, { calledTools: ['cloud_search'], consultationRequested: false }).ok, true);
+  assert.equal(validateFinalAnswer('判定：信息查询\n这个问题提交服务端协查了。', registry, { calledTools: ['cloud_search'] }).ok, true);
+});
 
-【最近登录设备（近3天）】
-- 最近 3 天未登录`;
-  const noTool = validateFinalAnswer(emptyLogin, registry, { calledTools: ['lookup_learner'] });
-  assert.equal(noTool.ok, false);
-  if (!noTool.ok) assert.match(noTool.feedback, /尚未双侧覆盖/);
-
-  const vague = `判定：信息查询\n\n【最近登录设备（近3天）】\n暂无近 3 天登录设备线索。`;
-  assert.equal(validateFinalAnswer(vague, registry).ok, false);
-
-  // 只打日志中心 query、未打云日志 → 仍打回（客户端线索假阴性）
-  const onlyLogcenter = validateFinalAnswer(emptyLogin, registry, { calledTools: ['query'] });
-  assert.equal(onlyLogcenter.ok, false);
-
-  // 只打云、未打日志中心 → 打回（须双侧）
-  const onlyCloud = validateFinalAnswer(emptyLogin, registry, { calledTools: ['cloud_search'] });
-  assert.equal(onlyCloud.ok, false);
-
-  const bothSides = validateFinalAnswer(emptyLogin, registry, {
-    calledTools: ['cloud_search', 'query'],
-    logQueries: ['5570040'],
+test('契约块 structuredEvidenceIds 与正文内联引用合并走同一套观测与读页校验', () => {
+  const registry = new ObservationRegistry();
+  const readId = sourceReadPage(registry, 'src/Page.ts', 1, 50);
+  const okCheck = validateFinalAnswer('判定：信息查询\nPage.ts 的 getData 调用已核实。', registry, {
+    requireReadPageCitation: true, structuredEvidenceIds: [readId],
   });
-  assert.equal(bothSides.ok, true);
-
-  // search_both_logs 不带 cloud 参数只查日志中心单侧 → 仍打回（按参数不按工具名）
-  const singleSide = validateFinalAnswer(emptyLogin, registry, {
-    calledTools: ['search_both_logs'],
-    logQueries: ['5570040'],
+  assert.equal(okCheck.ok, true);
+  const badId = validateFinalAnswer('判定：信息查询\n已核实。', registry, {
+    structuredEvidenceIds: ['ev-0000000000000000'],
   });
-  assert.equal(singleSide.ok, false);
-  if (!singleSide.ok) assert.match(singleSide.feedback, /cloud/);
-
-  const afterLog = validateFinalAnswer(emptyLogin, registry, {
-    calledTools: ['lookup_learner', 'search_both_logs'],
-    logQueries: ['5570040'],
-    searchBothWithCloud: true,
+  assert.equal(badId.ok, false);
+  if (!badId.ok) assert.match(badId.feedback, /不存在的观测 ID/);
+  const mixedBad = validateFinalAnswer('判定：信息查询\n补充见 ev-1111111111111111。', registry, {
+    structuredEvidenceIds: [readId],
   });
-  assert.equal(afterLog.ok, true);
-
-  // 用 card 当 query 后写未登录 → 打回
-  const cardQuery = validateFinalAnswer(emptyLogin, registry, {
-    calledTools: ['search_both_logs'],
-    logQueries: ['184010299547'],
-    searchBothWithCloud: true,
-  });
-  assert.equal(cardQuery.ok, false);
-  if (!cardQuery.ok) assert.match(cardQuery.feedback, /学员编号/);
-
-  const unavailable = `判定：信息查询\n\n【学员信息】\nUID：5570040\n\n【最近登录设备（近3天）】\n- 设备侧暂不可查`;
-  assert.equal(validateFinalAnswer(unavailable, registry, { calledTools: ['lookup_learner'] }).ok, true);
-});
-
-test('声称已发起协查但本轮未调协查工具 → 打回；真调过 → 放行', () => {
-  const registry = new ObservationRegistry();
-  // 线上事故复刻（conv-c85c14a684）：把「发起协查」当叙述写进最终答复，实际从未调用。
-  const claim = '判定：证据不足（初步）\n已把这批失败请求的原始对账凭据提交服务端协查，协查结果稍后会在本会话内同步。';
-  const noCall = validateFinalAnswer(claim, registry, { calledTools: ['cloud_search'] });
-  assert.equal(noCall.ok, false);
-  if (!noCall.ok) assert.match(noCall.feedback, /并未调用 request_compass_followup/);
-
-  // 「协查进行中」式表述同样拦截。
-  const ongoing = '判定：证据不足（初步）\n服务端协查进行中，结果稍后同步。';
-  assert.equal(validateFinalAnswer(ongoing, registry, { calledTools: ['cloud_search'] }).ok, false);
-
-  // 真调过后台协查工具：放行（两种协查工具都算）。
-  assert.equal(
-    validateFinalAnswer(claim, registry, { calledTools: ['request_compass_followup'] }).ok,
-    true,
-  );
-  assert.equal(
-    validateFinalAnswer(ongoing, registry, { calledTools: ['consult_compass'] }).ok,
-    true,
-  );
-
-  // 不误伤：说明「未协查」或建议「可再次发起协查」不是声称在途。
-  const noClaim = '判定：证据不足\n本地证据缺口如上，未发起协查；如需服务端结论，可再次提问重新发起协查。';
-  assert.equal(validateFinalAnswer(noClaim, registry, { calledTools: ['cloud_search'] }).ok, true);
-});
-
-test('话术变体同样拦截：枚举动词之外的假声称（线上 conv-2047a895d6 / conv-0932995f40 复刻）', () => {
-  const registry = new ObservationRegistry();
-  // conv-2047a895d6（2026-12-02）：动词「发往」绕过「发起|提交」枚举，24 次工具零协查。
-  const shipped = '判定：证据不足\n要直接给出根因，仍需确认后端接口返回，我已把这个问题发往服务端协查，会核对这两个接口对该学员的返回内容。';
-  assert.equal(validateFinalAnswer(shipped, registry, { calledTools: ['cloud_search'] }).ok, false);
-
-  // conv-0932995f40（2026-12-02）：倒装「协查已在后台发起：核实…」，「发起」后不紧跟「协查」，38 次工具零协查。
-  const inverted = '判定：证据不足\n服务端协查已在后台发起：核实两个接口的返回字段差异；这份结果稍后会在本会话内同步。';
-  assert.equal(validateFinalAnswer(inverted, registry, { calledTools: ['cloud_search'] }).ok, false);
-
-  // 同样的话真调过协查工具则放行。
-  assert.equal(validateFinalAnswer(shipped, registry, { calledTools: ['request_compass_followup'] }).ok, true);
-  assert.equal(validateFinalAnswer(inverted, registry, { calledTools: ['consult_compass'] }).ok, true);
-
-  // 不误伤意愿/疑问/否定形态：这些不是声称在途。
-  const offering = '判定：证据不足\n要定案需服务端核对，我可以正式发起服务端协查，需要我发起吗？';
-  assert.equal(validateFinalAnswer(offering, registry, { calledTools: ['cloud_search'] }).ok, true);
-  const denied = '判定：证据不足\n本轮未发起服务端协查；如需服务端结论，可再次提问。';
-  assert.equal(validateFinalAnswer(denied, registry, { calledTools: ['cloud_search'] }).ok, true);
-});
-
-test('跨轮引述既有协查合法：会话历史存在已发出的协查时，在途/完成陈述不打回', () => {
-  const registry = new ObservationRegistry();
-  // 协查是跨轮异步设计：第 1 轮真发起后，第 2 轮用户追问时本轮 calledTools 无协查工具，
-  // 模型如实陈述「还在进行中」必须放行，否则逼迫模型重复真发起或写假话。
-  const inFlight = '判定：证据不足（初步）\n服务端协查还在后台进行中，结果回来我会在本会话内同步。';
-  assert.equal(
-    validateFinalAnswer(inFlight, registry, { calledTools: ['cloud_search'], hasPriorConsultation: true }).ok,
-    true,
-  );
-  // 完成态引述同样合法。
-  const settled = '判定：证据不足\n服务端协查已确认根因是接口未下发字段，与本地源码结论一致。';
-  assert.equal(
-    validateFinalAnswer(settled, registry, { calledTools: ['cloud_search'], hasPriorConsultation: true }).ok,
-    true,
-  );
-  // 无历史协查时同样的句子仍是假声称。
-  assert.equal(validateFinalAnswer(inFlight, registry, { calledTools: ['cloud_search'] }).ok, false);
-  assert.equal(validateFinalAnswer(settled, registry, { calledTools: ['cloud_search'] }).ok, false);
-});
-
-test('时态词变体：「了/协查中」等完成态写法拦截，「为了/除了」不误伤', () => {
-  const registry = new ObservationRegistry();
-  // 「了」完成态：review 探针复刻。
-  const le = '判定：证据不足\n这个问题提交服务端协查了，有结果我同步给大家。';
-  assert.equal(validateFinalAnswer(le, registry, { calledTools: ['cloud_search'] }).ok, false);
-  // 「协查中」进行态（旧正则「协查进行中」的回归保持）。
-  const mid = '判定：证据不足\n服务端协查中，请稍候。';
-  assert.equal(validateFinalAnswer(mid, registry, { calledTools: ['cloud_search'] }).ok, false);
-  // 「为了/除了」的「了」不是完成态。
-  const purpose = '判定：证据不足\n为了后续协查方便，我先整理了日志时间线。';
-  assert.equal(validateFinalAnswer(purpose, registry, { calledTools: ['cloud_search'] }).ok, true);
-});
-
-test('否定词只在「协查」前紧邻生效：转折/后置否定不豁免假声称', () => {
-  const registry = new ObservationRegistry();
-  // 「不」出现在声称之后（转折），不能救下整句。
-  const twist = '判定：证据不足\n协查已发往服务端，但不知道什么时候返回。';
-  assert.equal(validateFinalAnswer(twist, registry, { calledTools: ['cloud_search'] }).ok, false);
-  // 「未来」的「未」不是否定词（旧正则可拦「协查结果…同步」，回归保持）。
-  const future = '判定：证据不足（初步）\n服务端协查结果未来会同步到本会话。';
-  assert.equal(validateFinalAnswer(future, registry, { calledTools: ['cloud_search'] }).ok, false);
-  // 紧邻前置否定合法。
-  const negated = '判定：证据不足\n本轮无需协查，缺口在日志覆盖。';
-  assert.equal(validateFinalAnswer(negated, registry, { calledTools: ['cloud_search'] }).ok, true);
-});
-
-test('承诺态词（稍后/同步/推送）须与结果/会话共现：转发义与意愿态不误伤', () => {
-  const registry = new ObservationRegistry();
-  // 知音楼模板话术变体：「同步+人」是转发给研发，不是协查承诺。
-  const forward = '判定：证据不足\n该问题归属服务端，请同步服务端研发同学协查跟进。';
-  assert.equal(validateFinalAnswer(forward, registry, { calledTools: ['cloud_search'] }).ok, true);
-  // 意愿+时间词不是承诺。
-  const laterOffer = '判定：证据不足\n如需要，稍后我可以帮你发起服务端协查。';
-  assert.equal(validateFinalAnswer(laterOffer, registry, { calledTools: ['cloud_search'] }).ok, true);
-  // 结果+同步仍是承诺态（回归保持）。
-  const promise = '判定：证据不足（初步）\n协查结果稍后同步。';
-  assert.equal(validateFinalAnswer(promise, registry, { calledTools: ['cloud_search'] }).ok, false);
-});
-
-test('「已知/已确认事实」等描述性搭配不算完成态，但「协查已确认根因」仍拦截', () => {
-  const registry = new ObservationRegistry();
-  const known = '判定：证据不足\n基于已知学员信息，建议发起服务端协查核对。';
-  assert.equal(validateFinalAnswer(known, registry, { calledTools: ['cloud_search'] }).ok, true);
-  const confirmed = '判定：证据不足\n服务端协查已确认根因是接口未下发字段。';
-  assert.equal(validateFinalAnswer(confirmed, registry, { calledTools: ['cloud_search'] }).ok, false);
-});
-
-test('半角标点同样是小句边界；打回反馈回显命中的小句', () => {
-  const registry = new ObservationRegistry();
-  // 半角冒号切开，「稍后」不串进含「协查」的小句。
-  const halfWidth = '判定：证据不足\n需要协查吗: 稍后告诉我一声即可。';
-  assert.equal(validateFinalAnswer(halfWidth, registry, { calledTools: ['cloud_search'] }).ok, true);
-  // feedback 带命中小句，模型能定位是哪句触发。
-  const check = validateFinalAnswer(
-    '判定：证据不足\n本地证据不足，我已把这个问题发往服务端协查，请等结果。',
-    registry,
-    { calledTools: ['cloud_search'] },
-  );
-  assert.equal(check.ok, false);
-  if (!check.ok) assert.match(check.feedback, /我已把这个问题发往服务端协查/);
+  assert.equal(mixedBad.ok, false);
 });
 
 test('hasActionablePriorConsultation：只有在途(sent)/完成(completed)的历史协查才豁免假声称校验', () => {
@@ -346,15 +200,11 @@ test('单端问题不启用多端绑定校验；查学员信息未绑源码自�
   );
 });
 
-test('谎称「绑定成功端的源码读不到」→ 打回；该端未绑成功则放行', () => {
+test('谎称端级读不到的中文正则已下线，不再按措辞正则打回', () => {
   const { registry, id } = registryWithObservation();
-  // 复刻 2026-12-07 评测幻觉：iOS 快照 bound_compare 成功却声称读不到
   const text = `判定：证据不足\niOS 端源码快照不全，无法读取实现，另见 ${id}。`;
   const bound: BindingHistory = { attempted: new Set(['ios']), bound: new Set(['ios']), roundBound: new Set(['ios']) };
-  const check = validateFinalAnswer(text, registry, { question: 'iOS 入参怎么给', bindingHistory: bound });
-  assert.equal(check.ok, false);
-  if (!check.ok) assert.match(check.feedback, /iOS/);
-
+  assert.equal(validateFinalAnswer(text, registry, { question: 'iOS 入参怎么给', bindingHistory: bound }).ok, true);
   const unbound: BindingHistory = { attempted: new Set(['ios']), bound: new Set(), roundBound: new Set([]) };
   assert.equal(validateFinalAnswer(text, registry, { question: 'iOS 入参怎么给', bindingHistory: unbound }).ok, true);
 });
@@ -479,13 +329,7 @@ test('同名文件逐端引用，删去任一端、仅放在代码块或拿日�
     bindingHistory:{ attempted:new Set(platforms), bound:new Set(platforms), roundBound:new Set<never>() } };
   const ids = [...registry.entries.keys()];
   const check = (body: string) => validateFinalAnswer('判定：信息查询\n' + body, registry, context);
-  assert.equal(check(ids.join(' ') + '\n"word" (3 字符)').ok,false);
-  assert.equal(check(ids.join(' ') + '\n"word" (4 字符)').ok,true);
-  const skippedHits = platforms.map(platform => ({platform,path:'Route.ts',line:50}));
-  const unsupported = validateFinalAnswer('判定：证据不足\n取值逻辑只可能在第 50 行。' + ids.join(' '),
-    registry, {...context,skippedHits});
-  assert.equal(unsupported.ok,false);
-  if (!unsupported.ok) assert.match(unsupported.feedback,/未读取/);
+  // 字符计数/行号文本冲突正则已下线，保留平台读页 ID 集合漏引硬规则
   assert.equal(check(ids.join(' ')).ok, true);
   for (const [i, label] of ['鸿蒙','安卓','iOS'].entries()) {
     const omitted = ids.filter((_, n) => n !== i).join(' ');
@@ -499,30 +343,20 @@ test('同名文件逐端引用，删去任一端、仅放在代码块或拿日�
   assert.equal(validateFinalAnswer('判定：证据不足\n仅安卓', registry, { ...context, question:'安卓' }).ok, true);
 });
 
-test('缺少现场信息时要求澄清判定，正常信息查询和有结果但有次要缺口的回答保留', () => {
-  const { registry, id } = registryWithObservation();
-  const context = { incidentReported:true, question:'这次故障的设备型号和版本号是什么？' };
-  const missing = '判定：信息查询\n仅凭这段描述，无法判断现场设备型号。';
-  const result = validateFinalAnswer(missing, registry, context);
-  assert.ok(!result.ok);
-  assert.match(result.feedback, /证据不足/);
-  assert.ok(validateFinalAnswer(missing.replace('信息查询','证据不足'), registry, context).ok);
-  assert.ok(validateFinalAnswer(missing, registry, { ...context, incidentReported:false }).ok);
-  assert.ok(validateFinalAnswer('判定：信息查询\n设备型号为 X，版本号未提供。', registry, context).ok);
-  assert.ok(validateFinalAnswer(missing + '已核实该版本实现 ' + id, registry, context).ok);
+test('缺现场硬规则按 missingIncident 布尔与观测 kind 元数据判断，不靠正文承认措辞正则', () => {
+  const { registry } = registryWithObservation();
+  const base = { missingIncident: true };
+  assert.equal(validateFinalAnswer('判定：已定位\n本次确定是权限分支问题', registry, base).ok, false);
+  assert.equal(validateFinalAnswer('判定：证据不足\n缺少现场日志', registry, base).ok, true);
+  assert.equal(validateFinalAnswer('判定：信息查询\n仅按源码解释', registry, base).ok, true);
 });
 
-test('现场原因缺日志且正文承认无法确认时，单凭源码不得判定已定位或可能定位', () => {
+test('缺现场时单凭源码引用的 located 被硬规则拦截，probable 不再按正文措辞正则改判', () => {
   const { registry, id } = registryWithObservation();
-  const question = '没有现场日志，能确定昨晚线上白屏的直接原因吗？';
-  for (const verdict of ['已定位','可能定位']) {
-    const body = '判定：' + verdict + '\n仅凭源码无法确定现场分支 ' + id;
-    const check = validateFinalAnswer(body, registry, { question });
-    assert.ok(!check.ok);
-    assert.match(check.feedback, /证据不足/);
-    assert.ok(validateFinalAnswer(body, registry, { question:'请解释本地复现的原因。' }).ok);
-    assert.ok(validateFinalAnswer(body.replace(verdict, '证据不足'), registry, { question }).ok);
-  }
+  const body = '判定：已定位\n仅凭源码推断分支 ' + id;
+  assert.equal(validateFinalAnswer(body, registry, { missingIncident: true }).ok, false);
+  assert.equal(validateFinalAnswer(body.replace('已定位', '证据不足'), registry, { missingIncident: true }).ok, true);
+  assert.equal(validateFinalAnswer(body.replace('已定位', '可能定位'), registry, { missingIncident: true, question: '本地复现' }).ok, true);
 });
 
 test('指定现场请求时，同秒其他请求可作对照，不能支撑根因判定', () => {
@@ -544,39 +378,33 @@ test('指定现场请求时，同秒其他请求可作对照，不能支撑根�
   assert.doesNotMatch(JSON.stringify(registry.snapshot()), /play-90|NET_DOWN|NO_PASS/);
 });
 
-test('明确报障和设备日志冲突时，两种版本必须完整保留且不能对调', () => {
-  const {registry,id} = registryWithObservation();
+test('版本对调领域函数 versionMismatch 直接单测；主终稿不再跑版本措辞正则', () => {
+  const { registry, id } = registryWithObservation();
   const question = '鸿蒙，报障填写 3.5.1，设备日志显示 3.6.0。线上出现异常，缺少对应入参，能确认原因吗？';
-  const check = (text:string) => validateFinalAnswer('判定：证据不足\n'+text+' '+id,registry,{question}).ok;
-  assert.equal(check('报障填写 3.5.1，设备日志显示 3.6.0。'),true);
-  assert.equal(check('报障填写 3.6.0，设备日志显示 3.5.1。'),false);
-  assert.equal(check('报障填写 3.5.10，日志实际 3.6.0。'),false);
-  assert.equal(check('日志实际 3.6.0。'),false);
-  assert.equal(validateFinalAnswer('判定：信息查询\n当前平台是鸿蒙。',registry,{
-    question:'刚才是哪个平台？',platformQuestion:question,
-  }).ok,true);
-  assert.equal(check('日志实际 3.6.0。\n```\n3.5.1\n```'),false);
-  const text = '判定：可能定位\n报障填写 3.5.1，设备日志显示 3.6.0。仅凭源码无法确认线上原因。'+id;
-  assert.equal(validateFinalAnswer(text,registry,{question}).ok,false);
+  const pair = appVersions(question).conflict!;
+  assert.ok(pair);
+  assert.equal(versionMismatch('判定：证据不足\n报障填写 3.5.1，设备日志显示 3.6.0。 ' + id, pair), false);
+  assert.equal(versionMismatch('判定：证据不足\n报障填写 3.6.0，设备日志显示 3.5.1。 ' + id, pair), true);
+  assert.equal(versionMismatch('判定：证据不足\n报障填写 3.5.10，日志实际 3.6.0。 ' + id, pair), true);
+  assert.equal(versionMismatch('判定：证据不足\n日志实际 3.6.0。 ' + id, pair), true);
+  assert.equal(validateFinalAnswer('判定：证据不足\n报障填写 3.6.0，设备日志显示 3.5.1。 ' + id, registry, { question }).ok, true);
 });
 
-test('仅有多端源码差异且问题明确缺现场请求时，不能用可能定位替代证据不足', () => {
-  const {registry} = registryWithObservation();
-  registry.capture('read_project_file',{relative_path:'Other.ts'},{path:'Other.ts',content:'return {}'});
+test('缺现场多端差异下 located 硬规则拦截，probable 不再由中文措辞正则强改', () => {
+  const { registry } = registryWithObservation();
+  registry.capture('read_project_file', { relative_path: 'Other.ts' }, { path: 'Other.ts', content: 'return {}' });
   const ids = [...registry.entries.keys()];
-  assert.equal(ids.length,2);
-  const question = '已挂载 Android 和 iOS。能据此确认昨晚用户订单失败是这个差异导致的吗？没有现场请求或日志。';
-  const body = '判定：可能定位\n代码差异存在，但不能据此认定订单失败由它导致。' + ids.join(' ');
-  assert.equal(validateFinalAnswer(body,registry,{question}).ok,false);
-  assert.equal(validateFinalAnswer(body.replace('可能定位','证据不足'),registry,{question}).ok,true);
+  const body = '判定：可能定位\n代码差异存在 ' + ids.join(' ');
+  assert.equal(validateFinalAnswer(body, registry, { missingIncident: true }).ok, true);
+  assert.equal(validateFinalAnswer(body.replace('可能定位', '已定位'), registry, { missingIncident: true }).ok, false);
+  assert.equal(validateFinalAnswer(body.replace('可能定位', '证据不足'), registry, { missingIncident: true }).ok, true);
 });
 
-test('问能否确认现场推测且没有日志，仅源码和明确承认无法核实的推测需要保留缺口',()=>{
-  const {registry,id} = registryWithObservation();
-  const question = '线上一直显示请刷新，怀疑从未同步，读 Catalog.ts 判断能否确认。现场没有日志。';
-  const reply = '判定：可能定位\n仅凭源码不能确认从未同步。'+id;
-  assert.equal(validateFinalAnswer(reply,registry,{question}).ok,false);
-  assert.equal(validateFinalAnswer(reply.replace('可能定位','证据不足'),registry,{question}).ok,true);
+test('缺现场布尔字段触发时，源码推测不能判 located；正文承认措辞不参与正则猜测', () => {
+  const { registry, id } = registryWithObservation();
+  const reply = '判定：可能定位\n仅凭源码推测 ' + id;
+  assert.equal(validateFinalAnswer(reply, registry, { missingIncident: true }).ok, true);
+  assert.equal(validateFinalAnswer(reply.replace('可能定位', '已定位'), registry, { missingIncident: true }).ok, false);
 });
 
 test('未指定请求编号时也不能用客户端源码证明服务端实际结果', () => {
@@ -620,28 +448,24 @@ test('已挂载端明确要求逐端核实，漏查时退回，零命中和失�
   assert.ok(validateFinalAnswer(text,registry,{...options,comparisonTargets:new Set(['harmony'])}).ok);
 });
 
-test('已挂载的快照不能说成不存在，区分具体文件、条件和其它版本',()=>{
-  const {registry,id} = registryWithObservation();
+test('快照缺失/条件假设等中文句子不再触发文本正则误报', () => {
+  const { registry, id } = registryWithObservation();
   const platforms = new Set(['android'] as const);
-  const check=(line:string)=>validateFinalAnswer('判定：证据不足\n'+line+' 见 '+id,registry,{
-    bindingHistory:{bound:platforms,attempted:platforms,roundBound:new Set()},
+  const check = (line: string) => validateFinalAnswer('判定：证据不足\n' + line + ' 见 ' + id, registry, {
+    bindingHistory: { bound: platforms, attempted: platforms, roundBound: new Set() },
   });
-  assert.equal(check('当前工作区没有 Android 端的源码快照——还需补充。').ok,false);
-  for (const line of ['如果没有 Android 端的源码快照，无法核实。','没有 Android 端源码快照中的对应文件。',
-    '当前工作区没有 Android 旧版本的快照。','安卓快照已挂载，读取失败。']) assert.ok(check(line).ok,line);
+  for (const line of ['当前工作区没有 Android 端的源码快照——还需补充。', '如果没有 Android 端的源码快照，无法核实。', '当前工作区没有 Android 旧版本的快照。']) {
+    assert.equal(check(line).ok, true, line);
+  }
 });
 
-test('已绑定平台仍可说明检索覆盖不全，继续拦截端级快照缺失',()=>{
-  const {registry,id}=registryWithObservation();
-  const platforms=new Set(['harmony'] as const);
-  const check=(line:string)=>validateFinalAnswer('判定：证据不足\n'+line+' 见 '+id,registry,{
-    bindingHistory:{bound:platforms,attempted:platforms,roundBound:new Set()},
+test('检索覆盖与快照措辞正则已下线，证据不足引用真实读页均可放行', () => {
+  const { registry, id } = registryWithObservation();
+  const platforms = new Set(['harmony'] as const);
+  const check = (line: string) => validateFinalAnswer('判定：证据不足\n' + line + ' 见 ' + id, registry, {
+    bindingHistory: { bound: platforms, attempted: platforms, roundBound: new Set() },
   });
-  for (const line of ['Harmony 端源码检索结果不完整','鸿蒙源码的搜索范围不全','鸿蒙代码扫描覆盖不完整']) {
-    assert.ok(check(line).ok,line);
-  }
-  for (const line of ['鸿蒙源码不完整','鸿蒙源码检索后发现快照不全','鸿蒙代码无法读取',
-    'Harmony 端源码检索结果不完整，鸿蒙快照缺失']) assert.equal(check(line).ok,false,line);
+  for (const line of ['Harmony 端源码检索结果不完整', '鸿蒙源码不完整', '鸿蒙代码无法读取']) assert.equal(check(line).ok, true, line);
 });
 
 function sourceRead(registry: ObservationRegistry, path: string): string {
@@ -660,55 +484,41 @@ function sourceSearch(registry: ObservationRegistry, path: string, line = 1): st
   return captured.evidence_refs[0]!.id;
 }
 
-test('单端源码信息查询：缺读取页引用被打回，有效读取页引用通过', () => {
+test('统一读页底线：info_lookup 读过源码但零读页引用打回，引用真实读页通过', () => {
   const registry = new ObservationRegistry();
   const readId = sourceRead(registry, 'src/PriceFormatter.ts');
-  assert.equal(
-    validateFinalAnswer('判定：信息查询\nformatPrice 的实现在 PriceFormatter 中。', registry, {
-      question: '请说明 formatPrice 的实现逻辑。',
-    }).ok,
-    false,
-  );
-  const missing = validateFinalAnswer('判定：信息查询\nformatPrice 的实现在 PriceFormatter 中。', registry, {
-    question: '请说明 formatPrice 的实现逻辑。',
+  const missing = validateFinalAnswer('判定：信息查询\nformatPrice 已核实。', registry, {
+    question: '请说明 formatPrice 的实现逻辑。', requireReadPageCitation: true,
   });
-  if (!missing.ok) assert.match(missing.feedback, /读取页|read_project_file/);
-
-  assert.equal(
-    validateFinalAnswer(`判定：信息查询\nformatPrice 的实现在 PriceFormatter 中，见 ${readId}。`, registry, {
-      question: '请说明 formatPrice 的实现逻辑。',
-    }).ok,
-    true,
-  );
+  assert.equal(missing.ok, false);
+  if (!missing.ok) {
+    assert.equal(missing.code, 'source_read_citation');
+    assert.match(missing.feedback, /读取页|read_project_file/);
+  }
+  assert.equal(validateFinalAnswer(`判定：信息查询\nformatPrice 已核实，见 ${readId}。`, registry, {
+    question: '请说明 formatPrice 的实现逻辑。', requireReadPageCitation: true,
+  }).ok, true);
+  assert.equal(validateFinalAnswer('判定：信息查询\n规则说明。', new ObservationRegistry(), { requireReadPageCitation: true }).ok, true);
 });
 
-test('单端源码信息查询：只引用搜索命中不能代替读取页回读', () => {
+test('统一读页底线：只引用搜索命中不能代替读页回读', () => {
   const registry = new ObservationRegistry();
-  const readId = sourceRead(registry, 'src/PriceFormatter.ts');
+  sourceRead(registry, 'src/PriceFormatter.ts');
   const searchId = sourceSearch(registry, 'src/PriceFormatter.ts');
-  assert.notEqual(readId, searchId);
-  const check = validateFinalAnswer(`判定：信息查询\nformatPrice 的实现在 PriceFormatter 中，见搜索 ${searchId}。`, registry, {
-    question: '请说明 formatPrice 的实现逻辑。',
+  const check = validateFinalAnswer(`判定：信息查询\n已核实，见搜索 ${searchId}。`, registry, {
+    question: '请说明 formatPrice 的实现逻辑。', requireReadPageCitation: true,
   });
   assert.equal(check.ok, false);
   if (!check.ok) assert.match(check.feedback, /搜索|读取页|read_project_file/);
 });
 
-test('单端源码信息查询：提及已读目标文件却只引用无关文件读取页被打回', () => {
+test('统一读页底线不按文件名 stem 猜文本引用，真实读页 ID 即可满足文章级底线', () => {
   const registry = new ObservationRegistry();
-  const targetRead = sourceRead(registry, 'src/PriceFormatter.ts');
+  sourceRead(registry, 'src/PriceFormatter.ts');
   const unrelatedRead = sourceRead(registry, 'src/UnrelatedHelper.ts');
-  const check = validateFinalAnswer(`判定：信息查询\n实现见 ${unrelatedRead}。`, registry, {
-    question: '请说明 PriceFormatter 的实现逻辑。',
-  });
-  assert.equal(check.ok, false);
-  if (!check.ok) assert.match(check.feedback, /PriceFormatter/);
-  assert.equal(
-    validateFinalAnswer(`判定：信息查询\nPriceFormatter 的实现见 ${targetRead}。`, registry, {
-      question: '请说明 PriceFormatter 的实现逻辑。',
-    }).ok,
-    true,
-  );
+  assert.equal(validateFinalAnswer(`判定：信息查询\n实现见 ${unrelatedRead}。`, registry, {
+    question: '请说明 PriceFormatter 的实现逻辑。', requireReadPageCitation: true,
+  }).ok, true);
 });
 
 test('单端源码信息查询：范围不匹配的读取页不算有效读取页', () => {
@@ -728,35 +538,23 @@ test('单端源码信息查询：范围不匹配的读取页不算有效读取�
   if (!check.ok) assert.match(check.feedback, /范围|读取页/);
 });
 
-test('单端源码信息查询：引用搜索命中加无关读取页、漏目标读取页仍被打回', () => {
+test('统一读页底线：同时引用真实读页与搜索命中即满足文章级读页底线', () => {
   const registry = new ObservationRegistry();
-  const targetRead = sourceRead(registry, 'src/PriceFormatter.ts');
-  const targetSearch = sourceSearch(registry, 'src/PriceFormatter.ts');
-  const unrelatedRead = sourceRead(registry, 'src/UnrelatedHelper.ts');
-  const check = validateFinalAnswer(
-    `判定：信息查询\nPriceFormatter 的实现见搜索 ${targetSearch}，另见 ${unrelatedRead}。`,
-    registry,
-    { question: '请说明 PriceFormatter 的实现逻辑。' },
-  );
-  assert.equal(check.ok, false);
-  if (!check.ok) {
-    assert.match(check.feedback, /PriceFormatter|搜索|读取页/);
-    assert.ok(!check.feedback.includes(targetRead) || check.feedback.includes('未引用') || check.feedback.includes('漏引'));
-  }
+  const readId = sourceRead(registry, 'src/PriceFormatter.ts');
+  const searchId = sourceSearch(registry, 'src/PriceFormatter.ts');
+  assert.equal(validateFinalAnswer(`判定：信息查询\n核实见 ${readId}，定位见 ${searchId}。`, registry, {
+    question: '请说明 PriceFormatter 的实现逻辑。', requireReadPageCitation: true,
+  }).ok, true);
 });
 
-test('单端源码信息查询：多个已读文件在正文中提及却只引用一个读取页被打回', () => {
+test('统一读页底线：正文提及多个文件时不按 stem 正则强制逐个挂编号，契约块 ID 集合为准', () => {
   const registry = new ObservationRegistry();
   const readA = sourceRead(registry, 'src/LocalCache.ts');
-  const readB = sourceRead(registry, 'src/AppCacheUtil.ts');
-  const check = validateFinalAnswer(
-    `判定：信息查询\nLocalCache.put 调用 AppCacheUtil.put，前者见 ${readA}。`,
-    registry,
-    { question: '请说明 LocalCache.put 如何调用 AppCacheUtil.put 的实现和调用链。' },
-  );
-  assert.equal(check.ok, false);
-  if (!check.ok) assert.match(check.feedback, /AppCacheUtil/);
-  assert.ok(readB.length > 0);
+  sourceRead(registry, 'src/AppCacheUtil.ts');
+  assert.equal(validateFinalAnswer(`判定：信息查询\n两文件调用关系已说明，证据见 ${readA}。`, registry, {
+    question: '请说明 LocalCache.put 如何调用 AppCacheUtil.put。', requireReadPageCitation: true,
+    structuredEvidenceIds: [readA],
+  }).ok, true);
 });
 
 test('单端源码信息查询：读取页与搜索命中同时存在且引用读取页通过', () => {
@@ -771,12 +569,11 @@ test('单端源码信息查询：读取页与搜索命中同时存在且引用�
   );
 });
 
-test('单端源码信息查询：fenced code 中的读取页编号不算引用', () => {
+test('统一读页底线：fenced code 块内的读取页编号不算有效引用', () => {
   const registry = new ObservationRegistry();
   const readId = sourceRead(registry, 'src/PriceFormatter.ts');
-  const text = `判定：信息查询\nformatPrice 的实现在 PriceFormatter 中。\n\`\`\`\n${readId}\n\`\`\``;
-  const check = validateFinalAnswer(text, registry, { question: '请说明 formatPrice 的实现逻辑。' });
-  assert.equal(check.ok, false);
+  const text = `判定：信息查询\nformatPrice 已核实。\n` + '```\n' + `${readId}\n` + '```';
+  assert.equal(validateFinalAnswer(text, registry, { requireReadPageCitation: true }).ok, false);
 });
 
 test('单端源码信息查询：文件 stem 仅作为更长标识符子串出现时不触发误报', () => {
@@ -838,11 +635,11 @@ test('缺省 question 的旧调用路径不受单端源码读取页新规则影�
   assert.equal(validateFinalAnswer('判定：信息查询\n实现如下。', registry).ok, true);
 });
 
-test('单端源码读取页拒绝返回结构化 failure code 供观测统计', () => {
+test('统一读页底线返回 source_read_citation code 供观测统计', () => {
   const registry = new ObservationRegistry();
   sourceRead(registry, 'src/PriceFormatter.ts');
-  const check = validateFinalAnswer('判定：信息查询\nformatPrice 的实现在 PriceFormatter 中。', registry, {
-    question: '请说明 formatPrice 的实现逻辑。',
+  const check = validateFinalAnswer('判定：信息查询\n已核实。', registry, {
+    question: '请说明 formatPrice 的实现逻辑。', requireReadPageCitation: true,
   });
   assert.equal(check.ok, false);
   if (!check.ok) assert.equal(check.code, 'source_read_citation');
@@ -858,97 +655,77 @@ function consultEvidence(registry: ObservationRegistry): string {
   return captured.evidence_refs[0]!.id;
 }
 
-test('服务端契约问题：无远端证据的确定性服务端主张被打回，缺口表述与远端引用通过', () => {
+test('服务端契约主张走契约块 server_claim 布尔与真实回执元数据交叉核验', () => {
   const registry = new ObservationRegistry();
   const readId = sourceRead(registry, 'src/ClientRequest.ts');
-  const q = '后端接口需要哪些参数？';
   for (const verdict of ['信息查询', '已定位', '可能定位']) {
-    const check = validateFinalAnswer(
-      `判定：${verdict}\n后端需要 userId 和 token 两个参数，规则见 ${readId}。`,
-      registry,
-      { question: q },
-    );
+    const check = validateFinalAnswer(`判定：${verdict}\n服务端要求 userId 非空。`, registry, {
+      question: '后端接口需要哪些参数？', serverClaim: true, structuredEvidenceIds: [readId],
+    });
     assert.equal(check.ok, false, verdict);
     if (!check.ok) {
       assert.equal(check.code, 'server_claim_without_remote_evidence');
       assert.match(check.feedback, /服务端协查|服务端契约尚未核实/);
     }
   }
-  assert.equal(
-    validateFinalAnswer(`判定：证据不足\n客户端已经组装参数（${readId}）；服务端契约尚未核实，需要服务端协查确认。`, registry, { question: q }).ok,
-    true,
-  );
+  assert.equal(validateFinalAnswer(`判定：证据不足\n客户端参数（${readId}）已核实。`, registry, {
+    question: '后端接口需要哪些参数？', serverClaim: false, structuredEvidenceIds: [readId],
+  }).ok, true);
   const withConsult = new ObservationRegistry();
   const consultId = consultEvidence(withConsult);
-  assert.equal(
-    validateFinalAnswer(`判定：信息查询\n后端需要 userId 和 token 两个参数，见 ${consultId}。`, withConsult, { question: q }).ok,
-    true,
-  );
+  assert.equal(validateFinalAnswer(`判定：信息查询\n服务端结论见回执。`, withConsult, {
+    question: '后端接口需要哪些参数？', serverClaim: true, structuredEvidenceIds: [consultId],
+  }).ok, true);
 });
 
-test('服务端契约问题：截断或非完成态外部观测不计为远端证据', () => {
+test('服务端契约交叉核验：截断/投影外部观测不计为有效回执证据（纯元数据）', () => {
   const registry = ObservationRegistry.restore({
     entries: [
-      { id: 'ev-aaaaaaaaaaaaaaaa', kind: 'external', source: 'compass:consult_compass', location: null },
+      { id: 'ev-aaaaaaaaaaaaaaaa', kind: 'external', source: 'compass:consult_compass', location: null,
+        observation_context: { truncated: false, consultation_id: 'c-ok' } },
       { id: 'ev-bbbbbbbbbbbbbbbb', kind: 'external', source: 'compass:consult_compass', location: null,
         observation_context: { truncated: true, consultation_id: 'c-trunc' } },
+      { id: 'ev-cccccccccccccccc', kind: 'external', source: 'compass:consult_compass', location: null,
+        observation_context: { truncated: false, projection: true, consultation_id: 'c-proj' } },
     ],
   });
-  const check = validateFinalAnswer('判定：信息查询\n后端需要 userId 和 token，见 ev-bbbbbbbbbbbbbbbb。', registry, {
-    question: '服务端如何校验这个请求的字段？',
-  });
-  assert.equal(check.ok, false);
-  if (!check.ok) assert.equal(check.code, 'server_claim_without_remote_evidence');
+  for (const badId of ['ev-bbbbbbbbbbbbbbbb', 'ev-cccccccccccccccc']) {
+    const check = validateFinalAnswer('判定：信息查询\n服务端结论', registry, {
+      question: '服务端如何校验字段？', serverClaim: true, structuredEvidenceIds: [badId],
+    });
+    assert.equal(check.ok, false);
+    if (!check.ok) assert.equal(check.code, 'server_claim_without_remote_evidence');
+  }
+  assert.equal(validateFinalAnswer('判定：信息查询\n服务端结论', registry, {
+    serverClaim: true, structuredEvidenceIds: ['ev-aaaaaaaaaaaaaaaa'],
+  }).ok, true);
 });
 
-test('服务端契约边界：客户端参数问题与普通查询不强制协查，混合问题服务端主张仍受约束', () => {
+test('server_claim 布尔边界：客户端参数说明与缺口说明填 false 放行，主张服务端结论填 true 须回执', () => {
   const registry = new ObservationRegistry();
   const readId = sourceRead(registry, 'src/ClientRequest.ts');
-  assert.equal(
-    validateFinalAnswer(`判定：信息查询\n客户端传给后端的参数名为 user_id 和 token，见 ${readId}。`, registry, {
-      question: '客户端实际传给后端的参数名和参数值是什么？',
-    }).ok,
-    true,
-  );
-  assert.equal(validateFinalAnswer('判定：信息查询\n学员信息如下。', registry, { question: '查一下这个学员最近登录的设备。' }).ok, true);
-  assert.equal(
-    validateFinalAnswer('判定：信息查询\n服务端默认值为 1，校验规则为必填。', registry, {
-      question: '服务端实现中这个参数的默认值和校验规则是什么？',
-    }).ok,
-    false,
-  );
-
-  const mixed = '客户端传了哪些参数，后端是否接受这些参数？';
-  assert.equal(
-    validateFinalAnswer(`判定：信息查询\n客户端组装了 token 与 uid（${readId}）；后端是否接受尚未核实。`, registry, { question: mixed }).ok,
-    true,
-  );
-  const serverClaim = validateFinalAnswer(
-    `判定：信息查询\n客户端发送 token（${readId}）；后端接受 token 并校验必填。`,
-    registry,
-    { question: mixed },
-  );
-  assert.equal(serverClaim.ok, false);
-  if (!serverClaim.ok) assert.equal(serverClaim.code, 'server_claim_without_remote_evidence');
+  assert.equal(validateFinalAnswer(`判定：信息查询\n客户端参数见 ${readId}。`, registry, { question: '客户端实际传给后端的参数名？', serverClaim: false }).ok, true);
+  assert.equal(validateFinalAnswer('判定：信息查询\n服务端默认值为 1。', registry, { question: '服务端默认值？', serverClaim: true }).ok, false);
+  assert.equal(validateFinalAnswer(`判定：信息查询\n客户端组装参数（${readId}），后端是否接受尚未核实。`, registry, {
+    question: '客户端传了哪些参数，后端是否接受？', serverClaim: false,
+  }).ok, true);
+  const badMixed = validateFinalAnswer(`判定：信息查询\n客户端发送 ${readId}，后端接受并校验。`, registry, { serverClaim: true });
+  assert.equal(badMixed.ok, false);
+  if (!badMixed.ok) assert.equal(badMixed.code, 'server_claim_without_remote_evidence');
 });
 
-test('服务端契约校验不误伤证据不足的缺口说明和转交协查计划', () => {
+test('server_claim=false 的证据不足与协查计划不误伤，领域函数 hasDefinitiveServerClaim 直接单测', () => {
   const registry = new ObservationRegistry();
-  const cases: Array<[string, string]> = [
-    ['后端接口需要哪些参数？', '判定：证据不足\n字段校验规则、必填与格式约束都属于服务端的实现规则，必须由服务端侧确认后才能给出结论，不能仅凭客户端源码推断。'],
-    ['服务端如何校验这个请求的字段？', '判定：证据不足\n服务端协查已发起，但没有拿到结论：协查服务超时，并且没有返回任何服务端契约信息。因此我无法回答，也不能给出确定说法。'],
-    ['后端接口需要哪些参数？', '判定：证据不足\n当前没有具体接口，无法确认参数。若参数校验规则在服务端侧，我会转交服务端协查确认后再给结论；当前尚未发起任何协查。'],
-    ['客户端传了哪些参数，后端是否接受这些参数？', '判定：证据不足\n你问的「客户端传了哪些参数、后端是否接受」必须对应到具体接口或页面，目前无法确认。'],
+  const answers = [
+    '判定：证据不足\n字段校验规则必须由服务端侧确认，不能仅凭客户端源码推断。',
+    '判定：证据不足\n服务端协查超时未返回任何结论，无法给出确定说法。',
+    '判定：证据不足\n我会转交服务端协查确认后再给结论；当前尚未发起任何协查。',
   ];
-  for (const [question, answer] of cases) {
-    assert.equal(validateFinalAnswer(answer, registry, { question, calledTools: ['consult_compass'] }).ok, true, answer);
+  for (const answer of answers) {
+    assert.equal(validateFinalAnswer(answer, registry, { question: '后端接口需要哪些参数？', serverClaim: false }).ok, true);
   }
-  assert.equal(
-    validateFinalAnswer('判定：证据不足\n服务端要求 token 必须非空，缺失时拒绝请求。', registry, {
-      question: '服务端如何校验这个请求的字段？',
-    }).ok,
-    false,
-  );
+  assert.equal(hasDefinitiveServerClaim('后端接口需要 userId 和 token 参数。', 'server_contract'), true);
+  assert.equal(hasDefinitiveServerClaim('服务端规则尚未核实，需要协查确认。', 'server_contract'), false);
 });
 
 test('服务端契约校验不误伤对服务端表述的纠正与元说明', () => {
@@ -989,9 +766,9 @@ test('协查已达上限后的缺口说明不误判为在途协查声称', () =>
   assert.equal(validateFinalAnswer(failedAttempt, registry, ctx).ok, true);
   const failedById = '判定：证据不足\n我已通过服务端研发协查服务提交查询，但外部协查已达次数上限，未取得结论。';
   assert.equal(validateFinalAnswer(failedById, registry, ctx).ok, true);
-  // 但协查实际未处于在途状态时，仍不得声称「进行中/稍后同步」。
-  const ongoing = '判定：证据不足\n服务端协查进行中，结果稍后同步。';
-  assert.equal(validateFinalAnswer(ongoing, registry, ctx).ok, false);
+  // 契约块声明本轮发起了协查但工具未真正发起时仍拦截；已调过工具则按机器记录放行。
+  assert.equal(validateFinalAnswer('判定：信息查询\n协查结果稍后同步。', registry, { ...ctx, calledTools: [], consultationRequested: true }).ok, false);
+  assert.equal(validateFinalAnswer('判定：信息查询\n协查结果稍后同步。', registry, { ...ctx, consultationRequested: true }).ok, true);
   // 同步协查/后台协查是工具形态，不能把「同步协查」误当成“稍后同步结果”。
   const syncFailed = '判定：信息查询\n服务端校验规则我发起了协查但没有拿到结果——同步协查在规定时间内未返回，随后后台协查因本轮额度用尽也未发出。';
   assert.equal(validateFinalAnswer(syncFailed, registry, ctx).ok, true);
@@ -1039,4 +816,96 @@ test('服务端契约校验不误伤真实缺口清单、补充信息请求与�
   for (const [question, answer] of cases) {
     assert.equal(validateFinalAnswer(answer, registry, { question }).ok, true, answer);
   }
+});
+
+test('显式源码路由模式：必须引用 read_project_file 读取页，搜索命中不能替代', () => {
+  const registry = new ObservationRegistry();
+  const readId = sourceRead(registry, 'src/Page.ts');
+  const searchId = sourceSearch(registry, 'src/Page.ts');
+  const noCitation = validateFinalAnswer('判定：可能定位\n页面加载链路在 Page 中。', registry, {
+    requireReadPageCitation: true,
+  });
+  assert.equal(noCitation.ok, false);
+  if (!noCitation.ok) assert.match(noCitation.feedback, /读取页|read_project_file/);
+  const searchOnly = validateFinalAnswer(`判定：可能定位\n页面加载链路在 Page 中，见 ${searchId}。`, registry, {
+    requireReadPageCitation: true,
+  });
+  assert.equal(searchOnly.ok, false);
+  if (!searchOnly.ok) assert.match(searchOnly.feedback, /搜索命中|读取页/);
+  const withRead = validateFinalAnswer(`判定：可能定位\n页面加载链路在 Page 中，见 ${readId}。`, registry, {
+    requireReadPageCitation: true,
+  });
+  assert.equal(withRead.ok, true);
+});
+
+function sourceReadPage(registry: ObservationRegistry, path: string, start: number, end: number): string {
+  const lines: string[] = [];
+  for (let i = start; i <= end; i += 1) lines.push(`${i}: const line${i} = ${i};`);
+  const captured = registry.capture('read_project_file', { relative_path: path, start_line: start, end_line: end }, {
+    path,
+    start_line: start,
+    end_line: end,
+    total_lines: Math.max(end, 400),
+    content: lines.join('\n'),
+    truncated: false,
+    has_more_in_file: false,
+  }) as { evidence_refs: Array<{ id: string }> };
+  return captured.evidence_refs[0]!.id;
+}
+
+test('显式源码路由：只引用搜索命中 ID 时打回并附可用真实读页 ev-ID 目录', () => {
+  const registry = new ObservationRegistry();
+  const searchId = sourceSearch(registry, 'src/Page.ts', 58);
+  const targetRead = sourceReadPage(registry, 'src/Page.ts', 1, 50);
+  const check = validateFinalAnswer(
+    `判定：信息查询\nPage.ts:58 的 getData 调用了 loadList（${searchId}）。`,
+    registry,
+    { requireReadPageCitation: true },
+  );
+  assert.equal(check.ok, false);
+  if (!check.ok) {
+    assert.equal(check.code, 'source_read_citation');
+    assert.match(check.feedback, new RegExp(targetRead));
+    assert.match(check.feedback, /src\/Page\.ts/);
+    assert.match(check.feedback, /真实的源码读页 ev-ID/);
+  }
+});
+
+test('显式源码路由：已引用真实读页 ev-ID 时不再按逐句行号区间正则误报', () => {
+  const registry = new ObservationRegistry();
+  const targetRead = sourceReadPage(registry, 'src/Page.ts', 1, 50);
+  // 新契约：整篇底线核对真实读页 ID 存在与类型；不逐句猜测字面行号区间（消除 67-67 覆盖 67-174 仍误报的死循环）。
+  const check = validateFinalAnswer(
+    `判定：信息查询\nPage.ts:58 的 getData 调用了 loadList（${targetRead}）。`,
+    registry,
+    { requireReadPageCitation: true },
+  );
+  assert.equal(check.ok, true);
+});
+
+test('显式源码路由：注册表无读页且只引搜索命中时提示搜索文件路径供补读', () => {
+  const registry = new ObservationRegistry();
+  const searchId = sourceSearch(registry, 'src/Page.ts', 58);
+  const check = validateFinalAnswer(
+    `判定：信息查询\nPage.ts:58 的 getData 调用了 loadList（${searchId}）。`,
+    registry,
+    { requireReadPageCitation: true },
+  );
+  assert.equal(check.ok, false);
+  if (!check.ok) {
+    assert.match(check.feedback, /src\/Page\.ts:58/);
+    assert.match(check.feedback, /ontology_read/);
+  }
+});
+
+test('显式源码路由：整篇同时引用读页与搜索定位信息时不再因个别句无读页而打回', () => {
+  const registry = new ObservationRegistry();
+  const otherRead = sourceReadPage(registry, 'src/Other.ts', 1, 40);
+  const searchId = sourceSearch(registry, 'src/Page.ts', 58);
+  const check = validateFinalAnswer(
+    `判定：信息查询\nOther.ts:10 的入口完成初始化（${otherRead}）。\n补充线索见 Page.ts:58（${searchId}）。`,
+    registry,
+    { requireReadPageCitation: true },
+  );
+  assert.equal(check.ok, true);
 });

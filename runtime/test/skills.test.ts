@@ -71,3 +71,27 @@ test('lookup-learner-profile Skill 闭环：编号/uid 分流与信息查询模�
   // 不锁定 required_tools：ucenter 未配置时 uid 直连路径仍应能加载本技能。
   assert.deepEqual(skill.requiredTools, []);
 });
+
+test('skill frontmatter uses real YAML parser for colons, quotes and block lists', () => {
+  const skill = parseSkill(`---
+name: yaml-case
+description: "规则：当 uid 为空时, 说明原因（含: 冒号）"
+metadata:
+  version: "1.2.3"
+  stage: investigate
+  modes:
+    - chat
+    - diagnosis
+  required_tools:
+    - read_project_file
+    - search_project_text
+---
+
+正文保留原样。
+`, '/tmp/SKILL.md');
+  assert.equal(skill.description, '规则：当 uid 为空时, 说明原因（含: 冒号）');
+  assert.deepEqual(skill.modes, ['chat', 'diagnosis']);
+  assert.deepEqual(skill.requiredTools, ['read_project_file', 'search_project_text']);
+  assert.equal(skill.version, '1.2.3');
+  assert.equal(skill.instructions, '正文保留原样。');
+});

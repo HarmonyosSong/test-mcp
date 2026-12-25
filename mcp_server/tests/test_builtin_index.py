@@ -2446,3 +2446,54 @@ def test_kotlin_candidates_respects_depth_and_direct_priority():
         )
         assert list(candidates) == (["Page.kt", "Direct.kt", "Unrelated.kt", "Indirect.kt"]
             if depth == 1 else ["Page.kt", "Direct.kt", "Indirect.kt", "Unrelated.kt"])
+
+
+async def test_builtin_callable_search_empty_result_explains_class_fallback(tmp_path, backend):
+    (tmp_path / "LocalCache.java").write_text(
+        "package demo;\n"
+        "public class LocalCache {\n"
+        "  public static void put(String key) { helper(); }\n"
+        "  static void helper() {}\n"
+        "}\n"
+    )
+    searched = (await backend.search_symbols("LocalCache"))["navigation"]
+    assert searched["rows"] == []
+    assert searched["projection"] == "callables_only"
+    assert "class/type declarations" in searched["search_scope"]
+    assert "does not mean" in searched["empty_result_hint"]
+    assert "search_project_text" in searched["empty_result_hint"]
+    assert "get_code_outline" in searched["empty_result_hint"]
+
+    outline = (await backend.file_outline("LocalCache.java"))["navigation"]
+    put = next(row[3] for row in outline["rows"] if row[0] == "put")
+    assert "trace_code_path.function_name" in outline["next_action"]
+    # The qn returned by outline is directly accepted by trace_code_path.
+    traced = (await backend.trace(put, direction="outbound"))["navigation"]
+    assert [row["name"] for row in traced["callees"]] == ["helper"]
+
+    with pytest.raises(CodeIndexUnavailable, match="bare method names"):
+        await backend.trace("put")
+
+
+async def test_builtin_outline_parse_error_guides_text_fallback(tmp_path, backend):
+    (tmp_path / "Broken.m").write_text(
+        "@implementation Broken\n"
+        "- (void)go { if ( }\n"
+        "@end\n"
+    )
+    outline = (await backend.file_outline("Broken.m"))["navigation"]
+    assert outline["rows"] == []
+    assert outline["scan"]["parse_errors"] >= 1
+    assert "does not mean" in outline["empty_result_hint"]
+    assert "search_project_text" in outline["empty_result_hint"]
+    assert "read_project_file" in outline["empty_result_hint"]
+
+
+async def test_search_symbols_allowed_files_limits_backend_scan(tmp_path, backend):
+    (tmp_path / "alpha.ts").write_text("export function saveAlpha() {}\n")
+    (tmp_path / "beta.ts").write_text("export function saveBeta() {}\n")
+    result = await backend.search_symbols("save", allowed_files=["alpha.ts"])
+    by_file = {r[4]: r[3] for r in result["navigation"]["rows"]}
+    assert set(by_file) == {"alpha.ts"}
+    both = await backend.search_symbols("save")
+    assert {r[4] for r in both["navigation"]["rows"]} == {"alpha.ts", "beta.ts"}

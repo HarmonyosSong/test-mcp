@@ -1,5 +1,6 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { parse as parseYaml } from 'yaml';
 
 export interface LoadedSkill {
   name: string;
@@ -12,23 +13,16 @@ export interface LoadedSkill {
   source: string;
 }
 
-function scalar(frontmatter: string, key: string): string | undefined {
-  const match = frontmatter.match(new RegExp(`^${key}:\\s*["']?([^"'\\n]+?)["']?\\s*$`, 'm'));
-  return match?.[1]?.trim();
+function stringList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item): item is string => typeof item === 'string')
+    .map((item) => item.trim())
+    .filter(Boolean);
 }
 
-function metadata(frontmatter: string): string {
-  return (frontmatter.match(/^metadata:\s*\n((?:[ \t]+.*\n?)*)/m)?.[1] ?? '').replace(/^  /gm, '');
-}
-
-function list(fields: string, key: string): string[] {
-  const inline = fields.match(new RegExp(`^${key}:\\s*\\[([^\\]]*)\\]\\s*$`, 'm'))?.[1];
-  if (inline !== undefined) {
-    return inline.split(',').map((item) => item.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean);
-  }
-  const block = fields.match(new RegExp(`^${key}:\\s*\\n((?:[ \\t]+-\\s*[^\\n]+\\n?)*)`, 'm'))?.[1];
-  if (block !== undefined) return [...block.matchAll(/^\s+-\s*["']?([^"'\n]+?)["']?\s*$/gm)].map((match) => match[1]!.trim());
-  return [];
+function optionalText(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
 export function parseSkill(source: string, path: string): LoadedSkill {
@@ -36,18 +30,34 @@ export function parseSkill(source: string, path: string): LoadedSkill {
   const end = source.indexOf('\n---', 4);
   if (end < 0) throw new Error(`invalid frontmatter: ${path}`);
   const frontmatter = source.slice(4, end);
-  const metadataFields = metadata(frontmatter);
   const instructions = source.slice(end + 4).trim();
-  const name = scalar(frontmatter, 'name');
-  const description = scalar(frontmatter, 'description');
+
+  let parsed: unknown;
+  try {
+    parsed = parseYaml(frontmatter);
+  } catch (error) {
+    throw new Error(`invalid frontmatter: ${path}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error(`invalid frontmatter: ${path}`);
+  }
+  const data = parsed as Record<string, unknown>;
+  const name = optionalText(data.name);
+  const description = optionalText(data.description);
   if (!name || !description) throw new Error(`missing skill name or description: ${path}`);
+
+  const metadata = (data.metadata && typeof data.metadata === 'object' && !Array.isArray(data.metadata))
+    ? data.metadata as Record<string, unknown>
+    : {};
+  const modes = stringList(metadata.modes);
+
   return {
     name,
     description,
-    version: scalar(metadataFields, 'version') ?? '0.1.0',
-    stage: scalar(metadataFields, 'stage') ?? 'general',
-    modes: list(metadataFields, 'modes').length ? list(metadataFields, 'modes') : ['chat', 'diagnosis'],
-    requiredTools: list(metadataFields, 'required_tools'),
+    version: optionalText(metadata.version) ?? '0.1.0',
+    stage: optionalText(metadata.stage) ?? 'general',
+    modes: modes.length ? modes : ['chat', 'diagnosis'],
+    requiredTools: stringList(metadata.required_tools),
     instructions,
     source: path,
   };

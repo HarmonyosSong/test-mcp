@@ -179,6 +179,14 @@ const PROXY_TOOLS: Record<string, ProxySpec> = {
     }),
     routable: true,
   },
+  get_symbol_menu: {
+    description: 'AST method/function spans and URL string literals for snapshot files (navigation only, internal).',
+    schema: z.object({
+      relative_paths: z.array(z.string().min(1)).min(1).max(60),
+      ...TARGET_PARAM,
+    }),
+    routable: true,
+  },
   list_project_files: {
     description: 'List text files inside the bound repository snapshot.',
     schema: z.object({
@@ -209,7 +217,7 @@ const PROXY_TOOLS: Record<string, ProxySpec> = {
   },
   search_code_symbols: {
     description:
-      'Search the optional code graph for symbol candidates; navigation only, always confirm with read_project_file.',
+      'Search callable symbols (functions, methods, constructors, field initializers) in the optional code graph; navigation only, confirm with read_project_file. Builtin search does not index class/interface/struct/enum declarations: an empty result does not mean the class or file is absent. Use search_project_text (for example "class Name") to locate a file, then get_code_outline for callables. Copy a returned qn into trace_code_path.function_name.',
     schema: z.object({
       query: z.string().min(1),
       file_pattern: z.string().optional(),
@@ -219,7 +227,8 @@ const PROXY_TOOLS: Record<string, ProxySpec> = {
     routable: true,
   },
   get_code_outline: {
-    description: 'List indexed symbols in one snapshot file; navigation only, not evidence.',
+    description:
+      'List indexed callable symbols in one snapshot file; navigation only, not evidence. Returned qn values are directly accepted by trace_code_path.function_name. If the file is unsupported, parse_errors are present, or the outline is empty (e.g. Objective-C++ mixed with C++), fall back to search_project_text and read_project_file.',
     schema: z.object({
       relative_path: z.string().min(1),
       limit: z.number().int().positive().optional(),
@@ -228,7 +237,7 @@ const PROXY_TOOLS: Record<string, ProxySpec> = {
     routable: true,
   },
   trace_code_path: {
-    description: 'Use the exact qn from outline or symbol search. Builtin inbound traces accept preferred_caller for one relative TS/ETS file. At inbound depth 2 use expand_components for upstream entries across multiple direct pages. Check component_site on direct rows for an extra caller of that same component method. Pass navigation.caller_page.next_cursor (direct) or navigation.method_page.next_cursor (match each component parent in current or prior pages) as caller_cursor for inbound, or navigation.callee_page.next_cursor as callee_cursor for outbound. Keep other arguments identical. Check additional_sites for repeated calls and use each site’s own callback and registration lines. For inherited_static read the derived class and base method. Verify in read_project_file.',
+    description: 'function_name must be the exact qn returned by search_code_symbols or get_code_outline in this session; bare method names and file names are rejected. Builtin inbound traces accept preferred_caller as one exact relative supported-source path (for example src/Page.java), not a basename; it only prioritizes that file and never excludes other files. At inbound depth 2 use expand_components for upstream entries across multiple direct pages. Check component_site on direct rows for an extra caller of that same component method. Pass navigation.caller_page.next_cursor (direct) or navigation.method_page.next_cursor (match each component parent in current or prior pages) as caller_cursor for inbound, or navigation.callee_page.next_cursor as callee_cursor for outbound. Keep other arguments identical. Check additional_sites for repeated calls and use each site’s own callback and registration lines. For inherited_static read the derived class and base method. Verify in read_project_file.',
     schema: z.object({
       function_name: z.string().min(1),
       preferred_caller: z.string().min(1).max(320).optional(),

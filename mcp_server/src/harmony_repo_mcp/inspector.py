@@ -117,14 +117,40 @@ class ProjectInspector:
             raise ValueError("max_search_files must be positive")
         self.max_search_files = max_search_files
 
-    def list_project_files(self, pattern: str = "**/*", limit: int = 100) -> list[str]:
+    def list_project_files(
+        self,
+        pattern: str = "**/*",
+        limit: int = 100,
+        allowed_files: list[str] | None = None,
+    ) -> list[str]:
         safe_limit = max(1, min(limit, 500))
+        allowed = self._normalize_allowed_files(allowed_files)
         files: list[str] = []
         for path in self._iter_project_files(self._normalize_file_glob(pattern)):
-            files.append(str(path.relative_to(self.root)))
+            relative = str(path.relative_to(self.root))
+            if allowed is not None and relative not in allowed:
+                continue
+            files.append(relative)
             if len(files) >= safe_limit:
                 break
         return sorted(files)
+
+    @staticmethod
+    def _normalize_allowed_files(allowed_files: list[str] | None) -> set[str] | None:
+        """把 Runtime 传入的 allowedFiles 规范为快照相对路径白名单。"""
+        if allowed_files is None:
+            return None
+        if len(allowed_files) > 1024:
+            raise ValueError("allowed_files is limited to 1024 paths")
+        normalized: set[str] = set()
+        for value in allowed_files:
+            if not isinstance(value, str):
+                raise ValueError("allowed_files must contain relative path strings")
+            path = value.strip().replace("\\", "/").removeprefix("./")
+            if not path or path.startswith("/") or ".." in Path(path).parts or len(path) > 400:
+                raise ValueError("allowed_files must be bounded relative paths inside the snapshot")
+            normalized.add(path)
+        return normalized
 
     @staticmethod
     def _normalize_file_glob(file_glob: str | None) -> str:
@@ -147,23 +173,31 @@ class ProjectInspector:
         file_glob: str = "**/*",
         limit: int = DEFAULT_SEARCH_LIMIT,
         cursor: str | None = None,
+        allowed_files: list[str] | None = None,
     ) -> SearchPage:
         """有界搜索页:遍历顺序确定,达到结果/文件数上限如实披露。
 
         每页最多读取 max_search_files 个文件。游标同时记录文件窗口与窗口内
         已交付的命中数，未命中也可续查。只适用于相同条件和不可变快照。
+        allowed_files 是 Runtime 路由下传的精确文件白名单，优先后端收窄扫描范围。
         """
         if not query.strip():
             raise ValueError("query cannot be empty")
         safe_limit = max(1, min(limit, MAX_SEARCH_LIMIT))
         file_glob = self._normalize_file_glob(file_glob)
+        allowed = self._normalize_allowed_files(allowed_files)
+        allowed_key = hashlib.sha256("\0".join(sorted(allowed)).encode()).hexdigest() if allowed is not None else ""
         offset, skip = (
-            self._decode_cursor(cursor, query=query, file_glob=file_glob) if cursor else (0, 0)
+            self._decode_cursor(
+                cursor, query=query, file_glob=file_glob, allowed_key=allowed_key
+            ) if cursor else (0, 0)
         )
         needle = query.casefold()
         # Preserve the original first window and its sort order. Only enumerate
         # paths before the window, never read their contents again.
         paths = self._iter_project_files(file_glob)
+        if allowed is not None:
+            paths = (path for path in paths if str(path.relative_to(self.root)) in allowed)
         candidates = list(islice(paths, offset, offset + self.max_search_files + 1))
         scan_limit_reached = len(candidates) > self.max_search_files
         if scan_limit_reached:
@@ -204,6 +238,7 @@ class ProjectInspector:
             next_cursor = self._encode_cursor(
                 query=query,
                 file_glob=file_glob,
+                allowed_key=allowed_key,
                 offset=offset if truncated else offset + len(candidates),
                 skip=skip + len(matches) if truncated else 0,
             )
@@ -456,20 +491,23 @@ class ProjectInspector:
         # 用哈希避免把本机绝对路径泄漏进对话。
         return hashlib.sha256(str(self.root).encode()).hexdigest()[:12]
 
-    def _encode_cursor(self, *, query: str, file_glob: str, offset: int, skip: int) -> str:
+    def _encode_cursor(
+        self, *, query: str, file_glob: str, allowed_key: str = "", offset: int, skip: int
+    ) -> str:
         payload = {
             "v": 2,
             "offset": offset,
             "window": self.max_search_files,
             "query": query,
             "file_glob": file_glob,
+            "allowed_files": allowed_key,
             "skip": skip,
             "scope": self._scope_token(),
         }
         return base64.urlsafe_b64encode(json.dumps(payload, ensure_ascii=False).encode()).decode()
 
     def _decode_cursor(
-        self, cursor: str, *, query: str, file_glob: str
+        self, cursor: str, *, query: str, file_glob: str, allowed_key: str = ""
     ) -> tuple[int, int]:
         try:
             payload = json.loads(base64.urlsafe_b64decode(cursor.encode()).decode())
@@ -489,6 +527,10 @@ class ProjectInspector:
         if payload.get("query") != query or payload.get("file_glob") != file_glob:
             raise ValueError(
                 "续查游标绑定了不同的 query/file_glob,不能跨条件复用;请保持原条件或重新搜索"
+            )
+        if payload.get("allowed_files", "") != allowed_key:
+            raise ValueError(
+                "续查游标绑定了不同的 allowed_files 范围,不能跨条件复用;请保持原条件或重新搜索"
             )
         if payload["v"] == 1:
             return 0, skip

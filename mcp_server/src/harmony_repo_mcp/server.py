@@ -9,6 +9,7 @@ from fastmcp import FastMCP
 
 from .code_index import CodeIndexBackend
 from .inspector import ProjectInspector
+from .symbol_menu import build_symbol_menu
 from .tools.business_context import register_business_context_tools
 from .tools.code_navigation import register_code_navigation_tools
 from .tools.code_search import register_code_search_tools
@@ -45,6 +46,15 @@ def create_mcp_server(workspace: Path) -> FastMCP:
         ),
     )
     register_code_search_tools(server, inspector)
+    @server.tool(annotations={"readOnlyHint": True, "destructiveHint": False})
+    def get_symbol_menu(relative_paths: list[str]) -> dict:
+        """Return AST method/function line spans and string URL literals for up to 60 files.
+
+        Navigation metadata only (no source bodies); read_project_file for source evidence.
+        Always available without external code-index backends.
+        """
+        return build_symbol_menu(inspector, relative_paths)
+
     register_file_reader_tools(server, inspector)
     register_log_parser_tools(server, inspector)
     register_business_context_tools(server, inspector)

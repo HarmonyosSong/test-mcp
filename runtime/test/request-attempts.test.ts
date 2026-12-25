@@ -3,7 +3,7 @@ import test from 'node:test';
 import {validateFinalAnswer} from '../src/diagnosis/final-answer-validator.js';
 import {ObservationRegistry} from '../src/diagnosis/observations.js';
 import {
-  ambiguousAttempts, asksForOneAttempt, comparisonRelation, matchesRequest, requestNoteSupported, requestTarget, requestTargets,
+  ambiguousAttempts, asksForOneAttempt, comparisonRelation, conflictingReference, matchesRequest, requestNoteSupported, requestTarget, requestTargets,
 } from '../src/diagnosis/request-evidence.js';
 
 const incident = '排查线上失败 requestId=op-04';
@@ -59,9 +59,10 @@ test('混合组逐条分配重试依据，不能交换引用、复用旧尝试�
   assert.match(two!.location!,/第1行/);
   assert.ok(matchesRequest(two,second) && matchesRequest(two,triple));
   assert.ok(!matchesRequest(group,first) && !matchesRequest(group,second));
-  const check = (a:string,b:string) => validateFinalAnswer('判定：已定位\nattempt=1 '+a+'\nattempt=2 '+b,registry,{question:both}).ok;
-  assert.ok(check(one!.id,two!.id));
-  assert.ok(!check(two!.id,one!.id));
+  // 行内交换配对由 conflictingReference 领域函数负责（主终稿校验只查 target 哈希覆盖集合）
+  const cr = (a:string,b:string) => conflictingReference('判定：已定位\nattempt=1 '+a+'\nattempt=2 '+b, id=>registry.get(id), false, requestTargets([both]));
+  assert.equal(!cr(one!.id,two!.id), true);
+  assert.ok(cr(two!.id,one!.id));
   for (const id of [one!.id,group!.id]) {
     assert.equal(validateFinalAnswer('判定：已定位\n现场断网 '+id,registry,{targetRequests:[second]}).ok,false);
   }

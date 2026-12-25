@@ -134,6 +134,7 @@ class CodeIndexBackend:
         *,
         file_pattern: str = "**/*",
         limit: int = 20,
+        allowed_files: list[str] | None = None,
     ) -> dict[str, Any]:
         if not query.strip() or len(query) > 300:
             raise ValueError("query must contain 1–300 characters")
@@ -144,16 +145,26 @@ class CodeIndexBackend:
             or ".." in Path(file_pattern).parts
         ):
             raise ValueError("file_pattern must be a bounded relative glob")
-        return await self._query(
-            "search_graph",
-            {
-                "query": query.strip(),
-                "file_pattern": file_pattern,
-                "limit": max(1, min(limit, 50)),
-                "format": "json",
-                "max_output_tokens": 3000,
-            },
-        )
+        arguments: dict[str, Any] = {
+            "query": query.strip(),
+            "file_pattern": file_pattern,
+            "limit": max(1, min(limit, 50)),
+            "format": "json",
+            "max_output_tokens": 3000,
+        }
+        if allowed_files is not None:
+            if len(allowed_files) > 1024:
+                raise ValueError("allowed_files is limited to 1024 paths")
+            normalized: list[str] = []
+            for value in allowed_files:
+                if not isinstance(value, str) or not value.strip():
+                    raise ValueError("allowed_files must contain relative path strings")
+                path = value.strip().replace("\\", "/").removeprefix("./")
+                if path.startswith("/") or ".." in Path(path).parts or len(path) > 400:
+                    raise ValueError("allowed_files must be bounded relative paths")
+                normalized.append(path)
+            arguments["allowed_files"] = sorted(set(normalized))
+        return await self._query("search_graph", arguments)
 
     async def file_outline(self, relative_path: str, *, limit: int = 100) -> dict[str, Any]:
         if Path(relative_path).is_absolute() or ".." in Path(relative_path).parts:
@@ -425,7 +436,10 @@ class CodeIndexBackend:
                 }
                 self._coverage["source_files"] = len(contents)
                 self._fingerprint = fingerprint
-            result = await self._run_tool(tool, {"project": self.project_name, **arguments})
+            result = await self._run_tool(tool, {
+                "project": self.project_name,
+                **{k: v for k, v in arguments.items() if k != "allowed_files"},
+            })
             if tool == "trace_path":
                 native_ready = False
                 try:

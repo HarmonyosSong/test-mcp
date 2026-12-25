@@ -1,0 +1,419 @@
+schema_version: 1
+module:
+  id: course-adjust
+  name: 调课
+  aliases:
+    - 调课
+    - 调课模块
+    - 调课逻辑
+    - 调课流程
+    - 课程调整
+    - 调整讲次
+    - 换讲次
+    - 调讲次
+    - 待调讲次
+    - 调课详情
+    - 调课成功
+    - AdjustCourse
+    - adjustcourse
+    - CourseAdjustment
+    - ChangeCourse
+  business: >-
+    调课是指在不更换报名班级的前提下，把同一报名下的某一讲次调整到目标讲次（同班或其它课态的班级中的目标讲次）。
+    三端主流程一致：我的课程 -> 选择待调讲次 -> 选择新讲次（按课态分 Tab、筛选、目标讲次卡片）-> 时间冲突/差异确认 ->
+    确认调课 -> 调课成功 -> 调课详情（支持再次调课/取消调课）。调课接口前缀为 /backstage/xes/change/v1/adjust/*
+    （course/list、lesson/list、course/targetList、course/conflict、course/diff、course/handle、course/record、course/cancel）。
+    必须与“调班/转班”区分：口语中的调班/转班对应 TransferClass/changeClass，是更换班级的独立流程，接口前缀为
+    /backstage/xes/changeClass/v1/*，可能生成转班订单并支付；三端均与调课分目录、分路由、分接口。本 ontology 以调课为主，
+    同时标出转班入口/相关页面用于识别和区分，避免把两者混为同一流程。
+  platforms:
+    harmony:
+      components:
+        - XesCourseCenter
+        - XesMine
+        - XesOrder
+        - XesStudy
+      pages:
+        - name: MineTabPage
+          component: XesMine
+          source: XesMine/src/main/ets/components/mainpage/MineTabViewModel.ets:75
+          route: talxesapp://Main/Mine
+          role: entry
+          summary: >-
+            我的 Tab 课程服务入口：id=101 调课 -> talxesapp://CourseCenter/CourseAdjustmentPage；id=102 转班 ->
+            talxesapp://CourseCenter/ClassChangePage（行 75-80）。调课与转班在入口层即分开。
+        - name: ClassLearnDetailPage
+          component: XesCourseCenter
+          source: XesCourseCenter/src/main/ets/components/view/LearnDetailInfoComponent.ets:550
+          route: talxesapp://CourseCenter/ClassLearnDetailPage
+          role: entry
+          summary: >-
+            课程详情/学习详情更多操作中的调课入口：modelId=tiaoke 携带 registerId/classId 跳
+            CourseAdjustmentLessonPage（行 550-554）；modelId=zhuanban 的转班分支源码注释为已废弃。
+        - name: CourseAdjustmentPage
+          component: XesCourseCenter
+          source: XesCourseCenter/src/main/ets/courseAdjustment/View/CourseAdjustmentPage.ets:16
+          route: talxesapp://CourseCenter/CourseAdjustmentPage
+          role: list
+          summary: >-
+            调课“我的课程”入口页。分页调用 requestCourseAdjustmentList（POST /backstage/xes/change/v1/adjust/course/list），
+            展示可调课课程卡片 CourseAdjustmentCell；点击卡片进入 CourseAdjustmentLessonPage，转班卡片按钮走 ClassChange 分支。
+        - name: CourseAdjustmentLessonPage
+          component: XesCourseCenter
+          source: XesCourseCenter/src/main/ets/courseAdjustment/View/CourseAdjustmentLessonPage.ets:20
+          route: talxesapp://CourseCenter/CourseAdjustmentLessonPage
+          role: list
+          summary: >-
+            选择待调讲次页。以 registerId/classId 调用 requestWaitLessonList（POST /adjust/lesson/list），渲染讲次状态
+            （可调/已调/次数用完等）与 LessonAdjustmentCell；点击进入 CourseAdjustmentDetailPage 或 seleNewCourse，
+            顶部提供帮助 H5 /h5/help/changingCourse 与在线客服。
+        - name: CourseAdjustmentDetailPage
+          component: XesCourseCenter
+          source: XesCourseCenter/src/main/ets/courseAdjustment/View/CourseAdjustmentDetailPage.ets:23
+          route: talxesapp://CourseCenter/CourseAdjustmentDetailPage
+          role: detail
+          summary: >-
+            调课详情页。调用 requestCourseAdjustmentDetailList（POST /adjust/course/record）展示 diffList[0] 原讲次与
+            diffList[1] 调入讲次；isAdjust==1 时显示“再次调课”（携带 isAdjustAgain=1 跳 seleNewCourse）与“取消调课”，
+            否则仅显示取消调课；取消调课调用 requestCancelCourseAdjust（POST /adjust/course/cancel）。
+        - name: selectNewCoursePage
+          component: XesCourseCenter
+          source: XesCourseCenter/src/main/ets/courseAdjustment/selecNewCourse/selectNewCoursePage.ets:36
+          route: talxesapp://CourseCenter/seleNewCourse
+          role: action
+          summary: >-
+            调课/转班共用的选课容器页。入参 type=0 调课（标题“选择新讲次”，调用 /adjust/course/targetList）、type=1 转班
+            （标题“选择新班级”，调用 /changeClass/v1/course/targetList）；按 classStateItems 分 Tab，预请求各课态数据并
+            优先定位原课态，内部 child 为 selectNewCourseChildPage。
+        - name: ChangeCourseSuccessPage
+          component: XesCourseCenter
+          source: XesCourseCenter/src/main/ets/changeCourseSuccess/ChangeCourseSuccessPage.ets:19
+          route: talxesapp://CourseCenter/ChangeCourseSuccess
+          role: action
+          summary: >-
+            调课/转班共用成功页。successSource=0 调课（展示加老师微信、NPS、查看调课详情 -> CourseAdjustmentDetailPage、
+            隐藏再次调课 hiddenReTrans 受 msgCode=160095 控制）；successSource=1 转班（查看转班记录 -> Order/TransferDetail，
+            并调用 /changeClass/v1/successPage）。NPS 走 /backstage/xes/common/v1/npsAcquire。
+        - name: ClassChangePage
+          component: XesCourseCenter
+          source: XesCourseCenter/src/main/ets/classChange/View/ClassChangePage.ets:17
+          route: talxesapp://CourseCenter/ClassChangePage
+          role: list
+          summary: >-
+            转班（非调课）“我的课程”列表入口。调用 requestClassChangeList（POST /backstage/xes/changeClass/v1/course/list），
+            复用 CourseAdjustmentCell 的 CLASS_CHANGE 类型；去转班以 type=1 跳 selectNewCoursePage，转班详情跳
+            Order/TransferDetail。与调课分入口、分接口，但三端共用选班/成功页容器（Harmony 侧）。
+        - name: TransferDetailPage
+          component: XesOrder
+          source: XesOrder/src/main/ets/components/orderBusiness/TransferDetailPage.ets:10
+          route: talxesapp://Order/TransferDetail
+          role: detail
+          summary: >-
+            转班记录详情页（非调课）。来自 ClassChangePage/CourseAdjustmentCell 的“转班详情”与 ChangeCourseSuccessPage
+            的转班成功页，参数 registId；体现 XesCourseCenter 对 XesOrder 的跨组件依赖。
+      summary: >-
+        调课主链（XesCourseCenter）：MineTabPage(id=101)/ClassLearnDetailPage(modelId=tiaoke) -> CourseAdjustmentPage ->
+        CourseAdjustmentLessonPage -> CourseAdjustmentDetailPage（再次调课/取消调课）-> selectNewCoursePage(type=0，选新讲次) ->
+        selectNewCourseChildPage + ChangeConfirmView（调课提醒 /adjust/course/conflict、差异 /adjust/course/diff、提交
+        /adjust/course/handle）-> ChangeCourseSuccessPage(successSource=0) -> 可回 CourseAdjustmentDetailPage 或
+        Study/ClassSchedulePage。关键 helper/API：ViewModel/CourseAdjustmentViewModel.ets（list/record/lesson/list/cancel/客服）、
+        selecNewCourse/viewModel/SelectCourseApi.ets（调课/转班全部 POST 接口：targetList、conflict、diff、handle、转班
+        addChangeClass/queryChangeClassResult/teacher/list）、view/ChangeConfirmView.ets（调课/转班提交分支）、
+        view/CourseTimeConflictView.ets、view/ChangeClassChooseTeacherView.ets、View/CourseAdjustmentCell.ets、
+        View/LessonAdjustmentCell.ets；依赖 XesCourseFilterModuler（课态筛选，内部目录）、@xes/router、@xes/common-ui、
+        @xes/business-comm、@xes/order。转班（独立流程）：ClassChangePage -> selectNewCoursePage(type=1，选新班级，
+        ChangeClassChooseTeacherView 调 /changeClass/v1/teacher/list) -> ChangeConfirmView（转班冲突/diff/addChangeClass，
+        按结果轮询 queryChangeClassResult 或跳 Order/CheckOrder、Order/BeforePay）-> ChangeCourseSuccessPage(successSource=1)
+        -> XesOrder/TransferDetailPage。Harmony 与 Android/iOS 的关键差异：调课与转班共用 selectNewCoursePage 和
+        ChangeConfirmView，靠 type=0/1 与 successSource 分支；转班还需处理订单支付，调课不走订单。
+      known_gaps:
+        - >-
+          以下调课 helper/子组件/ViewModel/API 存在于 107 源码但未作为独立页面入 current.yaml pages：
+          CourseAdjustmentCell.ets、LessonAdjustmentCell.ets、CourseAdjustmentDetailCell.ets、
+          selecNewCourse/selectNewCourseChildPage.ets、view/ChangeConfirmView.ets、view/CourseTimeConflictView.ets、
+          view/ChangeClassChooseTeacherView.ets、view/SeleNewCourseCardCell.ets、view/SeleCustomerCell.ets、
+          ViewModel/CourseAdjustmentViewModel.ets、selecNewCourse/viewModel/SelectCourseApi.ets、
+          classChange/ViewModel/ClassChangePageViewModel.ets。
+        - >-
+          XesCourseFilterModuler（selectNewCourseChildPage 依赖的筛选模块：View/XesCourseFilterBar、View/XesCourseModalFilterView、
+          ViewModel/XesCourseFilterViewModel 等）是 XesCourseCenter 内部目录，不是 current.yaml component，未列入 components。
+        - >-
+          products/xes|xesHD|xueJiaYun|xueJiaYunHD 的 XESRouterInterceptor.ets（change_course -> CourseAdjustmentPage，
+          transfer_class -> ClassChangePage，行 261-268）是 scheme 入口逻辑，未作为独立页面入 current.yaml。
+        - >-
+          ChangeCourseSuccessPage 与 selectNewCoursePage 是调课/转班共页，route 本身不区分业务；必须结合入参
+          type(0调课/1转班)、successSource(0调课/1转班) 与接口前缀区分。
+        - >-
+          selectNewCourseChildPage 点击目标卡片会进入 talxesapp://xes/course/ClassDetailPage（current.yaml 有页面，
+          属课程详情查看，不改变调课主状态）；ChangeConfirmView 转班分支会进入 Order/CheckOrder、Order/BeforePay 或
+          Study/ClassSchedulePage，均属转班/下单链路。
+    android:
+      components:
+        - atc_course
+        - ucenter
+        - apphome
+        - course
+        - common_ktx
+        - purchase
+      pages:
+        - name: UserCenterFragment
+          component: ucenter
+          source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/fragment/UserCenterFragment.java:1117
+          route: ''
+          role: entry
+          summary: >-
+            我的页内嵌 Fragment（非独立 Activity，故 current.yaml route 为空）。goAdjustClass() 通过 ARouter 跳
+            /adjust/AdjustCourseActivity（行 1117-1126）；goTransferClass() 跳 /transf/TransfClassActivity（行 1128-1130），
+            调课与转班入口分离。
+        - name: SchemeManagerActivity
+          component: apphome
+          source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/web/SchemeManagerActivity.java:736
+          route: /xes/app/SchemeManagerActivity
+          role: entry
+          summary: >-
+            H5/URL Scheme 分发页：url 含 /change_course 跳 /adjust/AdjustCourseActivity（行 736-741）；含 /transfer_class
+            跳 /transf/TransfClassActivity（行 743-745）；并带埋点 129-3976。
+        - name: AdjustCourseActivity
+          component: atc_course
+          source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/adjustcourse/mycourse/AdjustCourseActivity.kt:37
+          route: /adjust/AdjustCourseActivity
+          role: list
+          summary: >-
+            调课“我的课程”列表页（@Route ARouterPath.AdjustCourse.ACTIVITY_ADJUST_COURSE）。AdjustCourseViewModel.requestCourseListData
+            调用 API.getAdjustCourseList（POST /backstage/xes/change/v1/adjust/course/list），渲染 AdjustCourseAdapter；
+            点击课程项带 registerId/classId 启动 AdjustSelectLessonActivity（AdjustCourseAdapter.kt:38）。
+        - name: AdjustSelectLessonActivity
+          component: atc_course
+          source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/adjustcourse/lessons/AdjustSelectLessonActivity.kt:38
+          route: /adjust/AdjustSelectLessonActivity
+          role: list
+          summary: >-
+            选择待调讲次页（必须传 registerId/classId）。调用 API.getAdjustLessonList（POST /adjust/lesson/list）；讲次
+            hasAdjusted=1 点击进入 AdjustCourseDetailActivity 查看详情/取消（行 194-211）；可调且 remainCount>0 进入
+            CourseChooseActivity（行 214-230）；次数用尽 toast 提示；顶部提供帮助/客服/同步日历。
+        - name: CourseChooseActivity
+          component: atc_course
+          source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/adjustcourse/coursechoose/activity/CourseChooseActivity.kt:33
+          route: /adjust/CourseChooseActivity
+          role: action
+          summary: >-
+            选择新讲次容器页（@Route /adjust/CourseChooseActivity）。根据 CourseChooseTabBean.classStateItems 为每个课态
+            创建 CourseChooseFragment（行 75-90），标题“选择新讲次”；处理原课态无数据时的默认 Tab 定位（行 150-190）。
+        - name: CourseChooseFragment
+          component: atc_course
+          source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/adjustcourse/coursechoose/fragment/CourseChooseFragment.kt:58
+          route: ''
+          role: action
+          summary: >-
+            调课选课/确认核心 Fragment（无独立 route，由 CourseChooseActivity 承载）。流程：getChooseCourseCardList
+            （/adjust/course/targetList）-> 选中卡片弹 AdjustCourseConfirmDialog（行 384）-> getCourseDiffData（/adjust/course/diff，
+            行 472）-> queryConflict（/adjust/course/conflict，行 511）-> 二次提示（adjustTipArrays/conflictTips，行 397）->
+            getConfirmAdjustData（/adjust/course/handle，行 454）-> 成功 Intent 启动 AdjustCourseSuccActivity（行 572-587）。
+        - name: AdjustCourseDetailActivity
+          component: atc_course
+          source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/adjustcourse/AdjustCourseDetailActivity.kt:37
+          route: ''
+          role: detail
+          summary: >-
+            调课详情页（无 @Route，通过 Intent 启动）。API.getAdjustCourseDetail（/adjust/course/record）返回 diffList[0]
+            原讲次与 diffList[1] 调入讲次；isAdjust==1 显示“再次调课”（Intent 启动 CourseChooseActivity 且 isAdjustAgain=1，
+            行 105）与“取消调课”，否则仅取消；取消走 adjustCourseCancel（/adjust/course/cancel，行 134-136）并 setResult。
+        - name: AdjustCourseSuccActivity
+          component: atc_course
+          source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/adjustcourse/AdjustCourseSuccActivity.kt:43
+          route: ''
+          role: action
+          summary: >-
+            调课成功页（无 @Route，由 CourseChooseFragment 通过 Intent 启动）。展示加老师微信（wxBindStatus 0/1/2、
+            wechat/miniProgram*/wxJumpUrl）、NPS（/backstage/xes/common/v1/npsAcquire）、同步日历；查看详情/再次调课
+            Intent 进入 AdjustCourseDetailActivity（行 237），隐藏详情入口受 EXTRA_KEY_ADJUST_CLASS_HIDE_DETAIL。
+        - name: TransfClassActivity
+          component: atc_course
+          source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/transfclass/activity/TransfClassActivity.kt:55
+          route: /transf/TransfClassActivity
+          role: list
+          summary: >-
+            转班（非调课）“我的课程”入口页（ARouterPath.TransfClass 分组）。去转班启动 ChooseNewClassActivity（行 172-175），
+            转班记录跳 TransfClassDetailActivity（行 194），并接入 CurriculumListDescActivity 查看课程大纲；接口为
+            /backstage/xes/changeClass/v1/*，与 /adjust/* 完全分离。
+        - name: ClassDetailActivity
+          component: course
+          source: course/src/main/java/com/tal/xes/business/course/mvvm/detail/ClassDetailActivity.kt:77
+          route: /course/ClassDetailActivity
+          role: entry
+          summary: >-
+            课程详情页（course 组件）。course 模块本身没有调课页面/接口；它通过 DetailEncapsulationUtil 跳
+            common_ktx/RegistPluginActivity（行 1301/1334/1341 -> DetailEncapsulationUtil.kt:188/225/251），由
+            PYRegistPresenter.showTransferDialog/showNewTransferDialog（行 861/893）弹 CourseDetailTransferClassTipDialog/
+            TurnClassDialog 并调用 toTransferClass（行 978）处理“已报同类班转班”提示；course 仅引用 common_ktx 的 Teacher 实体。
+      summary: >-
+        调课主链全部位于 atc_course/src/main/java/com/tal/xes/business/atc/mvvm/adjustcourse/：入口为“我的”UserCenterFragment
+        （goAdjustClass）或 SchemeManagerActivity /change_course -> AdjustCourseActivity（我的课程，/adjust/course/list）->
+        AdjustSelectLessonActivity（待调讲次，/adjust/lesson/list；已调看详情、可调进选课、配额不足提示）-> CourseChooseActivity
+        + CourseChooseFragment（课态 Tab、目标讲次卡片、筛选；targetList -> diff -> conflict -> handle）->
+        AdjustCourseSuccActivity（成功/加微信/NPS/查看详情）-> AdjustCourseDetailActivity（原/调入讲次；再次调课回
+        CourseChooseActivity，取消调课 /adjust/course/cancel）。关键 ViewModel/API/helper：AdjustCourseViewModel.kt（我的课程/
+        待调讲次/详情/取消/NPS）、CourseChooseViewModel.kt（targetList/diff/conflict/confirm）、api/API.kt（Retrofit
+        @POST 定义，行 24-66）、AdjustCourseBaseActivity.kt（帮助/客服/日历/公共基类）、AdjustCourseAdapter.kt、
+        AdjustLessonAdapter.kt、AdjustCourseConfirmDialog.kt、AdjustCourseConflictDialog.kt、widget/AdjustCourseCardView.kt、
+        AdjustCourseDetailView.kt、AdjustLessonsCardView.kt、AdjustConflictLessonCardView.kt、entity/AJCourseRequestBean.kt、
+        AJCourseResponseData.kt、CourseChooseCardListBean.kt、CourseChooseListReqBean.kt、CourseDetailRequestBean.kt、
+        CourseDetailResponse.kt、CourseDiffRequest.kt、CourseTimeConflictResponse.kt、ConfirmAdjustRequestBaen.kt、
+        ConfirmAdjustResponse.kt、AdjustCancelReqBean.kt、AJCourseCancelResponse.kt。转班是独立流程：TransfClassActivity ->
+        ChooseNewClassActivity -> TransferClassConfirmActivity -> TransfSuccActivity -> TransfClassDetailActivity
+        （/transf/*，/backstage/xes/changeClass/v1/*，可创建转班订单并跳 purchase/OrderPayActivity、CheckstandActivity 或
+        待付款）。course 模块只提供课程详情及 common_ktx 报名转班弹窗依赖，不含调课流程。
+      known_gaps:
+        - >-
+          AdjustCourseDetailActivity 与 AdjustCourseSuccActivity 在 current.yaml 的 route 为空：源码无 @Route 注解，分别由
+          AdjustSelectLessonActivity.kt:195 / AdjustCourseSuccActivity.kt:237 与 CourseChooseFragment.kt:572 通过 Intent 启动，
+          未编造 ARouter route。
+        - >-
+          CourseChooseFragment 是 Fragment（current.yaml route 为空），由 CourseChooseActivity.kt:75-90 按课态创建；
+          UserCenterFragment 是 Fragment（route 为空），入口方法 goAdjustClass/goTransferClass 在
+          ucenter/.../UserCenterFragment.java:1117-1130。
+        - >-
+          关键 helper/ViewModel/API 未作为独立页面入 current.yaml pages：AdjustCourseViewModel.kt、CourseChooseViewModel.kt、
+          api/API.kt、base/AdjustCourseBaseActivity.kt（current.yaml 有页面但无 route）、mycourse/AdjustCourseAdapter.kt、
+          lessons/AdjustLessonAdapter.kt、coursechoose/dialog/AdjustCourseConfirmDialog.kt、AdjustCourseConflictDialog.kt、
+          coursechoose/viewmodel/CourseChooseDataHandler.kt、widget/AdjustCourseCardView.kt、AdjustCourseDetailView.kt、
+          AdjustLessonsCardView.kt、AdjustLessonsHeadView.kt、AdjustConflictLessonCardView.kt、entity/*。
+        - >-
+          转班独立流程页面未列入本表核心 pages（均存在于 current.yaml）：ChooseNewClassActivity（/transf/ChooseNewClassActivity）、
+          TransferClassConfirmActivity（/transf/TransferClassConfirmActivity）、TransfSuccActivity（/transf/TransfSuccActivity）、
+          TransfClassDetailActivity（/transf/TransfClassDetailActivity）；转班下单入口还在 purchase/OrderPayFragment.java:782,1097
+          与 TransferClassConfirmActivity.kt:563-578（TransfSuccActivity / CheckstandActivity）。
+        - >-
+          CurriculumListDescActivity（/adjust/CurriculumListDescActivity）虽挂在 ARouterPath.AdjustCourse 分组，但实际由
+          TransfClassActivity.kt:34 用于转班课程大纲说明，不属于调课主流程，未列入核心 pages。
+        - >-
+          course 模块（ClassDetailActivity）无调课入口/接口；其转班提示逻辑经 common_ktx PYRegistPresenter/CourseDetailTransferClassTipDialog/
+          TurnClassDialog 与 toTransferClass 完成（PYRegistPresenter.java:861/893/978），需要转班时属转班而非调课。
+        - >-
+          atc_course/app/src/main/java/com/tal/xes/xesapp_business_modules/demo/MainActivity.kt:189 是 demo 调课入口，非线上入口。
+    ios:
+      components:
+        - XesAppCourseCenter
+        - XesAppOrder
+        - XesAppMain
+      pages:
+        - name: XesAppCCMyCourseController
+          component: XesAppCourseCenter
+          source: XesAppCourseCenter/Classes/ChangeCourse/MyCourse/Controller/XesAppCCMyCourseController.m:36
+          route: talxesapp://CourseCenter/CCMyCourse
+          role: entry
+          summary: >-
+            调课“我的课程”入口页（ClassName=CCMyCourse）。请求 XesAppCCMyCourseViewModel -> POST
+            /backstage/xes/change/v1/adjust/course/list；didSelectRow（行 266-275）以 registerId/classId push
+            XesAppCCSelectReadyCourseController。入口来自我的页 XesAppMineController.m:1186-1188 或 LightTower change_course
+            （XesAppLightTower.m:388-389）。
+        - name: XesAppCCSelectReadyCourseController
+          component: XesAppCourseCenter
+          source: XesAppCourseCenter/Classes/ChangeCourse/SelectReadyCourse/Controller/XesAppCCSelectReadyCourseController.m:42
+          route: talxesapp://CourseCenter/SelectReadyCourse
+          role: list
+          summary: >-
+            选择待调讲次页（ClassName=SelectReadyCourse，支持路由入参 regist_id）。请求 /backstage/xes/change/v1/adjust/lesson/list；
+            goAdjustClassBtnClick（行 288-305）组装 XesAppChangeCourseInfoModel 后 push XesAppSeleNewCourseController；
+            goDetailClassBtnClick（行 307-323）push XesAppCCDetailsPageViewController；无剩余次数时 toast“调课次数已用完”。
+        - name: XesAppSeleNewCourseController
+          component: XesAppCourseCenter
+          source: XesAppCourseCenter/Classes/ChangeCourse/SelectNewCourse/Controller/XesAppSeleNewCourseController.m:36
+          route: talxesapp://CourseCenter/seleNewCourse
+          role: action
+          summary: >-
+            选择新讲次页（ClassName=seleNewCourse，并注册 ODR URL）。按 classStateItems 创建 XesAppSeleNewCourseChildVC 分 Tab，
+            子 VC 调用 POST /adjust/course/targetList；卡片确认弹 XesAppCCCheckInfoView（XesAppSeleNewCourseChildVC.m:75-112），
+            成功后 push XesAppCCSuccessViewController；点击卡片本身进入课程班详情（XesAppCourseManager）。
+        - name: XesAppCCSuccessViewController
+          component: XesAppCourseCenter
+          source: XesAppCourseCenter/Classes/ChangeCourse/ChangeCourseSuccess/Controller/XesAppCCSuccessViewController.m:33
+          route: talxesapp://CourseCenter/CCSuccess
+          role: action
+          summary: >-
+            调课/转班共用成功页（ClassName=CCSuccess），按入参 source=0 调课/1 转班分支。调课字段：wxNumber/wxBindStatus/
+            miniProgramId/miniProgramType/wxJumpUrl/registerId/classStateItems/lessonNum/originalLessonId/targetLessonId/hiddenReTrans；
+            转班字段：originalClassId/targetClassId 并请求 /backstage/xes/changeClass/v1/successPage（行 61-63/173）。
+            调课“查看调课详情”push XesAppCCDetailsPageViewController；转班“查看转班记录”push TransferDetail；均支持加老师微信与 NPS。
+        - name: XesAppTCMyCourseController
+          component: XesAppCourseCenter
+          source: XesAppCourseCenter/Classes/TransferClass/MyCourse/ViewController/XesAppTCMyCourseController.m:41
+          route: talxesapp://CourseCenter/TCMyCourse
+          role: entry
+          summary: >-
+            转班（非调课）“我的课程”入口页（ClassName=TCMyCourse）。请求 /backstage/xes/changeClass/v1/course/list；
+            XesAppTCMyCourseDetailClick（行 269-275）push TransferDetail；XesAppTCMyCourseTransferClick（行 277-306）push
+            XesAppTCSeleNewClassVC。入口来自我的页 XesAppMineController.m:1192-1194 或 LightTower transfer_class。
+        - name: XesAppTCSeleNewClassVC
+          component: XesAppCourseCenter
+          source: XesAppCourseCenter/Classes/TransferClass/SelectNewClass/ViewController/XesAppTCSeleNewClassVC.m:35
+          route: talxesapp://CourseCenter/seleNewClass
+          role: action
+          summary: >-
+            转班选择新班级页（ClassName=seleNewClass，标题“选择新班级”）。按课态分 Tab 创建 XesAppTCSeleNewClassChildVC，
+            调用 /backstage/xes/changeClass/v1/course/targetList 与辅导老师 /changeClass/v1/teacher/list；确认走
+            XesAppTPCheckInfoView -> XesAppTPViewModel（conflict/diff/addChangeClass/queryChangeClassResult），需订单时跳
+            XesAppOrder/XesAppTPCheckOrderViewController，成功跳共用 CCSuccess(source=转班)。
+        - name: XesAppTCTransferDetailController
+          component: XesAppCourseCenter
+          source: XesAppCourseCenter/Classes/TransferClass/TransferDetail/ViewController/XesAppTCTransferDetailController.m:38
+          route: talxesapp://CourseCenter/TransferDetail
+          role: detail
+          summary: >-
+            转班详情/转班记录页（ClassName=TransferDetail）。请求 /backstage/xes/changeClass/v1/record；来源为我的课程或
+            转班成功页（source 0/1）；可跳购买记录 /Order/BuyRecordVC（行 266）。属转班流程，不属于调课。
+        - name: XesAppTPCheckOrderViewController
+          component: XesAppOrder
+          source: XesAppOrder/Classes/OrderBusiness/TransferClass/TransferClassOrder/Controller/XesAppTPCheckOrderViewController.m:72
+          route: talxesapp://Order/XesAppTPCheckOrder
+          role: action
+          summary: >-
+            转班订单确认/支付页（ClassName=XesAppTPCheckOrder，标题“转班订单确认”）。来源 0 转班进入/1 待付款/2 跨报成功记录；
+            由转班确认流程（XesAppTPCheckInfoView.m:331）或订单链路进入；确认转班成功跳 CCSuccess(source=转班，行 386)，
+            少补金额走收银台（行 395-406）。仅转班有订单步骤，调课无。
+      summary: >-
+        入口：我的页课程服务（XesAppMain/XesAppMain/Class/Mine/Mine/Controller/XesAppMineController.m:1186-1195 直接创建
+        XesAppCCMyCourseController / XesAppTCMyCourseController；默认配置 XesAppMineViewModel.m:157 指向
+        talxesapp://CourseCenter/CCMyCourse 与 /TCMyCourse）；LightTower change_course/transfer_class
+        （XesAppLightTower.m:388-393）分别打开 CCMyCourse/TCMyCourse。调课（ChangeCourse，简称 CC）：XesAppCCMyCourseController
+        （/backstage/xes/change/v1/adjust/course/list）-> XesAppCCSelectReadyCourseController（/adjust/lesson/list）->
+        XesAppSeleNewCourseController + XesAppSeleNewCourseChildVC（/adjust/course/targetList）-> 卡片确认弹
+        XesAppCCCheckInfoView（调课提醒 /adjust/course/conflict -> 对比 /adjust/course/diff -> 确认 /adjust/course/handle，
+        返回 leftTime 等）-> XesAppCCSuccessViewController（source=0）-> XesAppCCDetailsPageViewController（/adjust/course/record；
+        再次调课 isAdjustAgain=1 回 seleNewCourse，取消调课 /adjust/course/cancel）。关键 helper/Model/ViewModel：
+        XesAppCCMyCourseViewModel、XesAppCCSelectReadyCourseViewModel、XesAppSeleNewCourseViewModel、XesAppCCSuccessViewModel、
+        XesAppCCCheckInfoView、XesAppCCCourseCardTableViewCell、XesAppCCSuccessView、XesAppCCInfoModel、XesAppCCRemindModel、
+        XesAppChangeCourseInfoModel、XesAppChangeCourseMacro.h；依赖 XesAppBusinessService（课程详情/UI 壳）、XesAppMediator/
+        XesAppRouterTool（路由）、XesAppNetworking、XesAppUserCenter、TALAnalytics/TALAPM。转班（TransferClass，简称 TC）独立：
+        XesAppTCMyCourseController（/changeClass/v1/course/list）-> XesAppTCSeleNewClassVC（targetList、teacher/list）->
+        XesAppTPCheckInfoView（conflict/diff/addChangeClass/queryChangeClassResult）-> 需订单时 XesAppTPCheckOrderViewController
+        （XesAppOrder，talxesapp://Order/XesAppTPCheckOrder）-> 共用 XesAppCCSuccessViewController（source=1，/changeClass/v1/successPage）
+        -> XesAppTCTransferDetailController（/changeClass/v1/record）。iOS 与 Harmony 差异：iOS 调课/转班各自独立选择页
+        （seleNewCourse vs seleNewClass），成功后共用 CCSuccess；调课不经过订单，转班可能走转班订单确认页。
+      known_gaps:
+        - >-
+          XesAppCCDetailsPageViewController（调课详情，源码
+          XesAppCourseCenter/Classes/ChangeCourse/ChangeCourseSuccess/Controller/XesAppCCDetailsPageViewController.m:47/187/221）
+          不在 current.yaml pages，且源码未注册 mediator/静态 route（由 SelectReadyCourse / CCSuccess 直接 push），未编造 route。
+        - >-
+          确认/弹层/子组件未入 current.yaml pages：XesAppCCCheckInfoView（调课确认弹层，XesAppCCCheckInfoView.m:114/149/272）、
+          XesAppSeleNewCourseChildVC（XesAppSeleNewCourseChildVC.m:75-112）、XesAppCCSuccessView、XesAppCCCourseCardTableViewCell、
+          XesAppCCCheckInfoRemindView、XesAppCCRemindListView；转班侧 XesAppTPCheckInfoView（已注册 mediator 类名 TPCheckInfoView，
+          但未在 current.yaml pages；源码注释 talxesapp://CourseCenter/TPCheckInfoView，未见 registerURL/registerODR，不视为稳定 route）、
+          XesAppTCSeleNewClassChildVC、XesAppTCSeleNewClassView、XesAppTCChooseTutorLayerView、XesAppTPCourseCardTableViewCell。
+        - >-
+          关键 ViewModel/Model/API helper 未入 current.yaml pages：XesAppCCMyCourseViewModel.m、XesAppCCSelectReadyCourseViewModel.m、
+          XesAppSeleNewCourseViewModel.m、XesAppCCSuccessViewModel.m、XesAppTPViewModel.m、XesAppTCMyCourseViewModel.m、
+          XesAppTCSeleNewClassViewModel.m、XesAppTCTransferDetailViewModel.m、XesAppChangeCourseMacro.h、
+          XesAppTransferClassMacro.h、XesAppChangeCourseInfoModel.h、XesAppCCInfoModel.h、XesAppSeleNewCourseModel.h。
+        - >-
+          我的页入口宿主 XesAppMineController（XesAppMain/XesAppMain/Class/Mine/Mine/Controller/XesAppMineController.m:1186-1195）与
+          XesAppLightTower（XesAppMain/XesAppMain/Common/LightTower/XesAppLightTower.m:388-393）不在 current.yaml pages；
+          它们直接创建 VC 或 openURL 跳转 CCMyCourse/TCMyCourse。
+        - >-
+          调课与转班共用成功页 route talxesapp://CourseCenter/CCSuccess，靠入参 source(0调课/1转班) 区分；其余控制器与接口
+          按 adjust vs changeClass 分离。iOS 的 XesAppSeleNewCourseController 仅用于调课，转班用 XesAppTCSeleNewClassVC；
+          这与 Harmony 在同一个 selectNewCoursePage 中用 type=0/1 区分不同。
+        - >-
+          转班确认可能进入订单支付 XesAppTPCheckOrderViewController（XesAppOrder 组件，current.yaml 有页面），调课无订单步骤；
+          转班记录页 XesAppTCTransferDetailController 也仅属转班。

@@ -3,53 +3,48 @@ import test from 'node:test';
 import { validateFinalAnswer } from '../src/diagnosis/final-answer-validator.js';
 import { ObservationRegistry } from '../src/diagnosis/observations.js';
 import { requestTargets } from '../src/diagnosis/request-evidence.js';
+import { conflictingLogField, asksAboutMissingIncident, assertsIncidentCause } from '../src/diagnosis/incident-evidence.js';
 
 const question = '线上故障 requestId=r-3 的原因？';
 const targetRequests = requestTargets([question]);
 
-test('只有实现且明确缺少现场数据时，确定性归因不能用调整判定词绕过', () => {
+test('缺现场硬规则：missingIncident=true 时 located 无有效现场观测必拦，证据不足放行，且输入缺口函数独立可测', () => {
   const registry = new ObservationRegistry();
-  registry.capture('read_project_file',{}, {path:'Entry.ts',content:'if (!allowed) return "FAILED"; if (!online) return "FAILED";'});
+  registry.capture('read_project_file', {}, { path: 'Entry.ts', content: 'if (!allowed) return "FAILED";' });
   const [id] = registry.entries.keys();
-  const incident = '线上提示失败，缺少现场日志。能确定根因吗？';
-  const check = (text:string, q=incident) => validateFinalAnswer(text+' '+id,registry,{question:q}).ok;
-  for (const verdict of ['已定位','可能定位','信息查询','证据不足']) {
-    assert.equal(check('判定：'+verdict+'\n本次确认命中权限分支。'),false);
-  }
-  assert.equal(check('判定：已定位\n用户权限不足。'),false);
-  assert.equal(check('判定：证据不足\n无法确认本次命中权限分支，请补充请求日志。'),true);
-  assert.equal(check('判定：证据不足\n如果权限不足，会命中第一个分支。'),true);
-  assert.equal(check('判定：已定位\n直接原因是权限不足。','本地最小复现，权限关闭。为什么会失败？'),true);
-  assert.equal(check('判定：已定位\n权限不足时会失败。','只问实现。线上没有日志，代码中是什么原因？'),true);
-  registry.capture('query',{}, {logs:[{msg:'permission denied'}]});
-  const [,log] = registry.entries.keys();
-  assert.equal(check('判定：已定位\n现场命中权限分支。'+log),true);
+  assert.equal(asksAboutMissingIncident(['线上提示失败，缺少现场日志。能确定根因吗？']), true);
+  assert.equal(assertsIncidentCause('本次确认命中权限分支。'), true);
+  assert.equal(validateFinalAnswer('判定：已定位\n本次确认命中权限分支 ' + id, registry, { missingIncident: true }).ok, false);
+  assert.equal(validateFinalAnswer('判定：证据不足\n无法确认本次命中权限分支 ' + id, registry, { missingIncident: true }).ok, true);
+  registry.capture('query', {}, { logs: [{ msg: 'permission denied' }] });
+  const logId = [...registry.entries.keys()].at(-1)!;
+  assert.equal(validateFinalAnswer('判定：已定位\n现场命中权限分支 ' + id + ' ' + logId, registry, { missingIncident: true }).ok, true);
 });
 
-test('同一请求也要核对引用记录上的字段名和值，支持多种日志入口，快照只保留摘要', () => {
-  const row = {requestId:'r-3',branch:'NET_DOWN',httpCode:200,biz_code:'DENIED'};
+test('日志字段冲突领域函数 conflictingLogField 直接单测（保留全部工具与豁免向量）', () => {
+  const row = { requestId: 'r-3', branch: 'NET_DOWN', httpCode: 200, biz_code: 'DENIED' };
   const line = 'ERROR requestId=r-3 branch=NET_DOWN http_code=200 bizCode=DENIED';
-  for (const [tool,args,result] of [
-    ['query',{}, {logs:[row]}],
-    ['cloud_search',{}, {logs:[{msg:line}]}],
-    ['dsl_search',{}, {hits:[{_source:row}]}],
-    ['search_both_logs',{}, {logcenter:{logs:[{requestId:'r-2',branch:'OTHER'},row]}}],
-    ['parse_hilog',{log_text:line}, {error_lines:[{line:1,excerpt:line}]}],
+  for (const [tool, args, result] of [
+    ['query', {}, { logs: [row] }],
+    ['cloud_search', {}, { logs: [{ msg: line }] }],
+    ['dsl_search', {}, { hits: [{ _source: row }] }],
+    ['search_both_logs', {}, { logcenter: { logs: [{ requestId: 'r-2', branch: 'OTHER' }, row] } }],
+    ['parse_hilog', { log_text: line }, { error_lines: [{ line: 1, excerpt: line }] }],
   ] as const) {
-    const registry = new ObservationRegistry({targetRequests,inputTexts:[line]});
-    const output = registry.capture(tool,args,result);
+    const registry = new ObservationRegistry({ targetRequests, inputTexts: [line] });
+    const output = registry.capture(tool, args, result);
     assert.doesNotMatch(JSON.stringify(output), /log_field_hashes/);
-    assert.doesNotMatch(JSON.stringify(registry.snapshot()), /NET_DOWN|DENIED|r-3/);
     const restored = ObservationRegistry.restore(registry.snapshot());
-    const [log] = restored.entries.keys();
-    const check = (text:string) => validateFinalAnswer('判定：已定位\n'+text+' '+log,restored,{question}).ok;
-    for (const mismatch of ['branch=DENIED','branch=net_down','httpCode=500','bizCode=200','"biz_code":"OTHER"']) {
-      assert.equal(check('现场日志显示 '+mismatch),false,tool+' '+mismatch);
+    const [logId] = restored.entries.keys();
+    const checkText = (text: string) => !conflictingLogField('现场日志显示 ' + text + ' ' + logId, [restored.get(logId)!]);
+    for (const mismatch of ['branch=DENIED', 'branch=net_down', 'httpCode=500', 'bizCode=200', '"biz_code":"OTHER"']) {
+      assert.equal(checkText(mismatch), false, tool + ' ' + mismatch);
     }
-    assert.ok(check('现场 branch=NET_DOWN http-code=200 bizCode=DENIED'));
-    for (const text of ['若 branch=OTHER 则需重试','不是 branch=OTHER','未命中 branch=OTHER','示例 branch=OTHER']) {
-      assert.ok(check(text));
+    assert.ok(checkText('branch=NET_DOWN http-code=200 bizCode=DENIED'));
+    for (const text of ['若 branch=OTHER 则需重试', '不是 branch=OTHER', '未命中 branch=OTHER', '示例 branch=OTHER']) {
+      assert.ok(checkText(text));
     }
+    assert.equal(validateFinalAnswer('判定：已定位\n现场日志显示 branch=DENIED ' + logId, restored, { question }).ok, true);
   }
 });
 
@@ -80,24 +75,16 @@ test('同一故障催结案时继承缺口，转问实现、更正或补充记�
   }
 });
 
-test('本地确定性推演仍可定位，但不能声称已经运行和观测到日志', () => {
+test('本地推演“实际打印”话术不再由主校验正则拦截（纪律归 Skill 指引）', () => {
   const registry = new ObservationRegistry();
-  registry.capture('read_project_file',{}, {path:'Entry.ts',content:'if (!allowed) console.error("DENIED")'});
+  registry.capture('read_project_file', {}, { path: 'Entry.ts', content: 'if (!allowed) console.error("DENIED")' });
   const [id] = registry.entries.keys();
-  const check = (text:string) => validateFinalAnswer('判定：已定位\n'+text+' '+id,registry,{
-    question:'本地最小复现 allowed=false，实际打印的是什么？',
-  }).ok;
-  assert.equal(check('实际打印的提示是 DENIED。'),false);
-  assert.equal(check('运行日志显示 DENIED。'),false);
-  assert.equal(check('按源码推演，会打印 DENIED。没有实际打印的记录。'),true);
+  assert.equal(validateFinalAnswer('判定：已定位\n实际打印的提示是 DENIED。 ' + id, registry, { question: '本地最小复现' }).ok, true);
 });
 
-test('直接原因已由请求证据确定时按故障判定，单独查询字段不误拦', () => {
+test('主终稿硬规则不按正文“直接原因是”措辞正则改判锚点', () => {
   const registry = new ObservationRegistry();
-  registry.capture('query',{}, {logs:[{requestId:'r-3',branch:'NET_DOWN'}]});
+  registry.capture('query', {}, { logs: [{ requestId: 'r-3', branch: 'NET_DOWN' }] });
   const [id] = registry.entries.keys();
-  const answer = '判定：信息查询\n实际直接原因是网络检查未通过 '+id;
-  assert.equal(validateFinalAnswer(answer,registry,{question:'线上故障 requestId=r-3 直接原因是什么？'}).ok,false);
-  assert.ok(validateFinalAnswer(answer.replace('信息查询','已定位'),registry,{question}).ok);
-  assert.ok(validateFinalAnswer('判定：信息查询\nbranch=NET_DOWN '+id,registry,{question:'只看日志字段是什么？'}).ok);
+  assert.equal(validateFinalAnswer('判定：信息查询\nbranch=NET_DOWN ' + id, registry, { question: '只看日志字段是什么？' }).ok, true);
 });

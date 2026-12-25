@@ -1,0 +1,456 @@
+schema_version: 1
+module:
+  id: transfer-class
+  name: 转班
+  aliases:
+    - 转班
+    - 转班模块
+    - 转班逻辑
+    - 转班流程
+    - 换班
+    - 转班记录
+    - 转班详情
+    - 转班订单
+    - 转班成功
+    - 去转班
+    - 转入此班
+    - 选择新班级
+    - TransferClass
+    - TransfClass
+    - TCMyCourse
+    - ClassChange
+  business: >-
+    转班（换班）：用户将已报名课程从原班转到同课程/同课态下的可转入新班。核心链路为
+    转班“我的课程”入口 → 选择新班级（课态 Tab、筛选、辅导老师选择）→ 确定信息/时间冲突提示 →
+    提交转班并轮询结果（operateStatus：5001 调轮训 / 6001 创建订单 / 0 转班成功 / 6003 跳待付款）→
+    转班成功页 → 转班详情/转班记录；涉及多退少补转班订单确认、优惠券、待付款/收银台支付、
+    成功页日历同步与添加老师微信。调课（换讲次）是独立模块（Android adjustcourse、iOS ChangeCourse、
+    Harmony courseAdjustment 主流程），不在本模块范围；三端仅在部分成功页、确认弹层或筛选组件上复用同一实现。
+  platforms:
+    harmony:
+      components:
+        - XesMine
+        - XesCourseCenter
+        - XesOrder
+        - XesClassLearn
+      pages:
+        - name: MineTabPage
+          component: XesMine
+          source: XesMine/src/main/ets/components/mainpage/MineTabPage.ets:53
+          route: talxesapp://Main/Mine
+          role: entry
+          summary: >-
+            我的 Tab 入口。MineTabViewModel.skip2Page 的 case 102（转班）将服务入口跳转到
+            talxesapp://CourseCenter/ClassChangePage（XesMine/src/main/ets/components/mainpage/MineTabViewModel.ets:78-80）。
+        - name: ClassChangePage
+          component: XesCourseCenter
+          source: XesCourseCenter/src/main/ets/classChange/View/ClassChangePage.ets:17
+          route: talxesapp://CourseCenter/ClassChangePage
+          role: entry
+          summary: >-
+            转班“我的课程”列表入口：首次可见及上拉加载调用 POST backstage/xes/changeClass/v1/course/list
+            （pageSize=20，ViewModel 见 classChange/ViewModel/ClassChangePageViewModel.ets:5-24）；列表项复用
+            CourseAdjustmentCell(CardType.CLASS_CHANGE)，卡片带“转班详情”跳 talxesapp://Order/TransferDetail
+            与“去转班”跳 talxesapp://CourseCenter/seleNewCourse(type=1)（CourseAdjustmentCell.ets:128-155,219-228）；
+            右上提供帮助 H5 与客服入口，空态“没有可转班的课程”。另有灯塔路径 transfer_class 经
+            XesClassLearn/src/main/ets/components/CommonTabs/XESRouterInterceptor.ets:265-267 跳到本页。
+        - name: selectNewCoursePage
+          component: XesCourseCenter
+          source: XesCourseCenter/src/main/ets/courseAdjustment/selecNewCourse/selectNewCoursePage.ets:36
+          route: talxesapp://CourseCenter/seleNewCourse
+          role: list
+          summary: >-
+            调课/转班共用选班页（type：0 调课、1 转班、2 转班弹窗；Title 按 type 切换为“选择新讲次/选择新班级”）：
+            按 classStateItems 渲染课态 Tabs，每 Tab 为 selectNewCourseChildPage；转班请求
+            backstage/xes/changeClass/v1/course/targetList（pageSize=10，selectNewCoursePage.ets:275-295），
+            老师/筛选复用 CourseFilterModuler 的 TransferClassApiStr(/backstage/xes/changeClass/v1/searchCondition)。
+            点击“转入此班”后：ifShowTutor=1 弹 ChangeClassChooseTeacherView 并请求
+            /backstage/xes/changeClass/v1/teacher/list，否则直接打开 ChangeConfirmView
+            （selectNewCourseChildPage.ets:489-503,513-530,599-618）。
+        - name: ChangeCourseSuccessPage
+          component: XesCourseCenter
+          source: XesCourseCenter/src/main/ets/changeCourseSuccess/ChangeCourseSuccessPage.ets:19
+          route: talxesapp://CourseCenter/ChangeCourseSuccess
+          role: detail
+          summary: >-
+            调课/转班共用成功页（source：0 调课、1 转班）：转班时展示“转班成功”和“查看转班记录”，点击跳
+            talxesapp://Order/TransferDetail?registId=...（ChangeCourseSuccessPage.ets:221-234）；加载时 POST
+            backstage/xes/changeClass/v1/successPage 取 targetTeacher 微信/小程序信息（ViewModel：
+            changeCourseSuccess/ViewModel/ChangeCourseSuccessViewModel.ets:5-11；页面 :236-263）；并按
+            originalClassId/targetClassId 请求 backstage/xes/study/v1/timetable/curriculums 同步系统日历
+            （:265-345）；返回按 NPS 弹窗处理后回退。
+        - name: TransferDetailPage
+          component: XesOrder
+          source: XesOrder/src/main/ets/components/orderBusiness/TransferDetailPage.ets:10
+          route: talxesapp://Order/TransferDetail
+          role: detail
+          summary: >-
+            转班详情/转班记录页：路由参数 registId，调用 POST backstage/xes/changeClass/v1/record
+            （OrderBusinessApi.ets:105-111）；TransferDetailItemView 按 index 展示“原班级 缴费成功”与
+            “转入班级 转班成功”卡片（TransferDetailItemView.ets:31-52）；底部“查看历史支付记录”跳
+            talxesapp://Order/BuyRecord（:55-92）；与 ClassChangePage 的“转班详情”、成功页“查看转班记录”衔接。
+        - name: CheckOrderPage
+          component: XesOrder
+          source: XesOrder/src/main/ets/components/orderBusiness/CheckOrderPage.ets:38
+          route: talxesapp://Order/CheckOrder
+          role: action
+          summary: >-
+            转班确认订单页（多退少补；默认 pageSource=transfer，标题“转班订单确认”）：从 ChangeConfirmView
+            的 6001 分支携带 pageSource=transfer、registerId、originalClassId、targetClassId 进入
+            （ChangeConfirmView.ets:494-503），也承接待付款列表 pageSource=pay + orderNo；加载调用
+            POST backstage/xes/coupon/v1/changeClass/displayOrderDetails，优惠券走
+            /backstage/xes/coupon/v1/changeClass/selectedList，下单/轮询走 /backstage/xes/order/v3/policy/doChangeOrder
+            与 /order/v1/policy/queryProgress（OrderBusinessApi.ets:113-135,232-240）；支付成功后由收银台跳转班成功页。
+        - name: AfterPayPage
+          component: XesOrder
+          source: XesOrder/src/main/ets/components/orderBusiness/AfterPayPage.ets:42
+          route: talxesapp://Order/AfterPay
+          role: action
+          summary: >-
+            已付款/退费流程中的转班入口：退款弹窗在 refund_redeem 时展示“尝试转班”按钮，canChange 为真时
+            goChangeClass 携带 classStateItems、classId、originClassState/tagId、registerId、type=1 跳
+            talxesapp://CourseCenter/seleNewCourse（AfterPayPage.ets:758-795），canChange 为假时提示 changeTip。
+        - name: XesAppCashierDeskViewController
+          component: XesOrder
+          source: XesOrder/src/main/ets/components/cashDesk/XesAppCashierDeskViewController.ets:42
+          route: talxesapp://xesorder/XesAppCashierDesk
+          role: action
+          summary: >-
+            收银台支付成功处理：当 orderModel.changeOrder===1（转班少补支付）时，读取 registerId、targetClassId、
+            originalClassId 跳 talxesapp://CourseCenter/ChangeCourseSuccess(source=1)，否则跳 Order/PaySuccess
+            （XesAppCashierDeskViewController.ets:1640-1663）。订单数据模型以 changeOrder 1=转班支付、0=报班支付区分
+            （cashDesk/XesAppCashDeskModel.ets:152-156）。
+        - name: PYCouponPage
+          component: XesOrder
+          source: XesOrder/src/main/ets/components/coupon/PYCouponPage.ets:46
+          route: talxesapp://mine/PYCouponPage
+          role: action
+          summary: >-
+            转班订单优惠券选择/确认页：param.sourceFrom==='2' 时走转班优惠券列表
+            backstage/xes/coupon/v1/changeClass/couponList（PYCouponPage.ets:116-120），确认时调用转班优惠券确认弹窗
+            接口 backstage/xes/coupon/v1/changeClass/popupMsg（:521-527；CouponNetApi.ets:40-80），回传所选券给转班确认订单。
+        - name: RegisterClassPage
+          component: XesCourseCenter
+          source: XesCourseCenter/src/main/ets/register/RegisterClassPage.ets:104
+          route: talxesapp://xes/course/RegisterClassPage
+          role: action
+          summary: >-
+            报名页的转班弹窗分支：RegisterAndPayComponent 在报名返回 CODE_REG_FAIL_5（已报名同期班）时 replace 到本页
+            并带 immediateTransferClass=true（RegisterAndPayComponent.ets:306-322）；页面调用
+            getTransferClassInfo(v1/py/class/same)（RegisterClassPage.ets:307-375；CourseCenterApi.ets:556-564），
+            以半屏 Dialog 组件 ChangeCourseConfirmView(type=2 转班弹窗) 复用转班确认/提交逻辑（:120-194,470-545）。
+      summary: >-
+        Harmony 端转班链路：我的 Tab（MineTabViewModel.ets:78-80，服务入口 id=102）或灯塔路径 transfer_class
+        （XesClassLearn/XESRouterInterceptor.ets:265-267）进入 ClassChangePage 转班“我的课程”；点“去转班”进入
+        selectNewCoursePage(type=1，与调课共用此页)，按课态 Tab 渲染 selectNewCourseChildPage，请求
+        /backstage/xes/changeClass/v1/course/targetList 与 /teacher/list，筛选复用 CourseFilterModuler 的
+        TransferClassApiStr(/backstage/xes/changeClass/v1/searchCondition)；选“转入此班”后按 ifShowTutor 弹
+        ChangeClassChooseTeacherView 或直接展示 ChangeConfirmView（确认/时间冲突提示），提交
+        /backstage/xes/changeClass/v1/course/addChangeClass 并轮询 /backstage/xes/changeClass/v1/course/queryChangeClassResult；
+        6001 创建订单跳 XesOrder/CheckOrderPage(pageSource=transfer)，0 跳 ChangeCourseSuccessPage(source=1)，
+        原班未缴费跳 Order/ShoppingCart，6003 跳 Order/BeforePay（ChangeConfirmView.ets:30-37,408-510）。
+        成功页调用 /backstage/xes/changeClass/v1/successPage 展示老师微信并同步日历，“查看转班记录”跳
+        XesOrder/TransferDetailPage(registId)。另有两个入口：AfterPayPage.ets:766-775 在退款弹窗“尝试转班”直接进
+        selectNewCoursePage(type=1)；RegisterAndPayComponent.ets:314-320 报名遇“已报名同期班”时 replace 到
+        RegisterClassPage(immediateTransferClass=true)，内部以半屏弹窗复用 ChangeConfirmView(type=2)。
+        组件依赖：XesMine（入口）、XesCourseCenter（列表/选班/确认/成功/报名弹窗、CourseFilterModuler）、
+        XesOrder（订单确认/收银台/优惠券/转班详情）、XesClassLearn（灯塔路由拦截）。
+        注意 CourseAdjustmentPage/CourseAdjustmentDetailPage 是调课主页面，不属于转班；转班仅复用
+        CourseAdjustmentCell 的 CLASS_CHANGE 卡片模式（CourseAdjustmentCell.ets:15,128-155,219-228）。
+      known_gaps:
+        - >-
+          selectNewCourseChildPage（选班列表子视图）、ChangeConfirmView（确认弹窗）、ChangeClassChooseTeacherView、
+          CourseTimeConflictView、SeleNewCourseCardCell 等为组件/子视图，无独立路由，current.yaml 仅登记
+          selectNewCoursePage；确认/轮询状态机位于 ChangeConfirmView.ets:408-510。
+        - >-
+          CourseAdjustmentPage、CourseAdjustmentDetailPage 属调课模块，不在本模块 pages；ClassChangePage 与其仅共享
+          CourseAdjustmentCell（转班卡片类型 CLASS_CHANGE）。
+        - >-
+          转班筛选 CourseFilterModuler（TransferClassApiStr，见 CourseFilterRequest.ets:15、
+          XesCourseFilterInterface.ets:34）是内嵌模块，无独立页面行；current.yaml 未单独登记筛选项页面。
+        - >-
+          动态入口（服务入口配置、灯塔路径 transfer_class、学习详情旧入口）依赖服务端/配置下发；
+          LearnDetailInfoComponent.ets:555-579 的 zhuanban 跳转已标注“已废弃”，zhuanbanjilu 仍跳 Order/TransferDetail；
+          静态路由表无法穷举所有动态入口。
+        - >-
+          XesOrder 的转班历史支付记录由 TransferDetailPage 底部跳 BuyRecordPage（talxesapp://Order/BuyRecord，
+          current.yaml 已收录），BeforePayPage 为 6003 等待付款目标，二者均为通用订单页，未单列为转班页。
+    android:
+      components:
+        - atc_course
+        - ucenter
+        - apphome
+        - purchase
+      pages:
+        - name: TransfClassActivity
+          component: atc_course
+          source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/transfclass/activity/TransfClassActivity.kt:55
+          route: "/transf/TransfClassActivity"
+          role: entry
+          summary: >-
+            转班“我的课程”入口（@Route ARouterPath.TransfClass.ACTIVITY_TRANSF_CLASSES）：
+            TransfClassViewModel.getTransfClassesData 调用 POST /backstage/xes/changeClass/v1/course/list
+            （page/pageSize=10，TransfClassViewModel.kt:23-25；API.kt:153-154）分页加载；使用 TransfClassesAdapter +
+            TransfClassCardView 展示卡片。卡片点击跳 /ClassLearn/ClassLearnDetail；去转班跳 ChooseNewClassActivity
+            并传 classStateItems/classId/originClassState/registerId；转班详情跳 TransfClassDetailActivity；
+            右上帮助与客服；空态“没有可转班的课程/transf_no_transclass”。
+        - name: ChooseNewClassActivity
+          component: atc_course
+          source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/transfclass/activity/ChooseNewClassActivity.kt:43
+          route: "/transf/ChooseNewClassActivity"
+          role: list
+          summary: >-
+            选择新班级（@Route ACTIVITY_TRANSF_CHOOSE_CLASSES）：接收 choose_class_tab(classStateItems)、classId、
+            originClassState、registerId（:85-96）；参数缺失 toast“参数错误”并结束（:102-106）；TabLayout +
+            ViewPager2 通过 ClassChooseVpAdapter 为每个课态创建 ChooseNewClassFragment（:108-120）；
+            NewClassChooseViewModel 请求 /backstage/xes/changeClass/v1/course/targetList 与
+            /backstage/xes/changeClass/v1/teacher/list（NewClassChooseViewModel.kt:27-40；API.kt:163-172）；
+            通过 EventBus TransferClassDataEvent/TransferClassDataReLoadEvent 汇总各 Tab 空态与重试。
+        - name: ChooseNewClassFragment
+          component: atc_course
+          source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/transfclass/fragment/ChooseNewClassFragment.kt:52
+          route: null
+          role: list
+          summary: >-
+            选新班级列表 Fragment（由 ChooseNewClassActivity 承载，无独立路由）：ClassChooseListAdapter +
+            TransfClassCardView；卡片点击用 scheme 打开 py_course_detail；点“转入此班”按 isShowTutorList() 弹
+            TutorTeachersDialog 或直接弹 TransferClassDialog（:312-337,391-420）；“没找到合适班级”弹 NoClassDialog；
+            筛选经 TransferDataHandler/ConditionRequestHelper.TYPE_TRANSFER_CLASS + TransferConditionReqDataInitHelper
+            请求（:422-460；TransferDataHandler.kt:19-40）；列表分页 pageSize=10，空态 transf_no_class_transfer。
+        - name: TransferClassConfirmActivity
+          component: atc_course
+          source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/transfclass/activity/TransferClassConfirmActivity.kt:55
+          route: "/transf/TransferClassConfirmActivity"
+          role: action
+          summary: >-
+            转班订单确认（多退少补，标题“转班订单确认”；@Route ACTIVITY_TRANSF_CONFIRM_CLASSES）：入参
+            originalRegistId/originalClassId/targetClassId（或 isFromUnpaid=true + orderNo，:76-176）；TransfClassConfirmViewModel
+            调用 /backstage/xes/coupon/v1/changeClass/displayOrderDetails、/coupon/v1/changeClass/selectedList、
+            /backstage/xes/order/v3/policy/doChangeOrder、/order/v1/policy/queryProgress 轮询（:19-124；API.kt:119-147）；
+            轮询 100/200 时 orderType!=2 跳 TransfSuccActivity，orderType=2 跳 /purchase/CheckstandActivity
+            （fromWhereType=transferOrder，:551-598）；支持优惠券页与收货地址；待付款进入不展示底部按钮。
+        - name: TransfSuccActivity
+          component: atc_course
+          source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/transfclass/activity/TransfSuccActivity.kt:52
+          route: "/transf/TransfSuccActivity"
+          role: detail
+          summary: >-
+            转班成功页（@Route ACTIVITY_TRANSF_SUCC）：接收 originalClassId/targetClassId/registerID/payStatus
+            （:55-93）；TransfClassViewModel.getTransfSuccessData 调 /backstage/xes/changeClass/v1/successPage
+            （TransfClassViewModel.kt:33-40；API.kt:174-178），展示并处理“添加老师微信”（复制微信号/跳小程序，:220-254,315-353）；
+            同步系统日历（删原班事件、加入目标班，:113-151）；请求 NPS（Occasion.getTransformClassId，:103-104,156-183）；
+            “查看转班详情”跳 TransfClassDetailActivity（:245-253）；返回清栈回 TransfClassActivity（:207-214）。
+        - name: TransfClassDetailActivity
+          component: atc_course
+          source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/transfclass/activity/TransfClassDetailActivity.kt:43
+          route: "/transf/TransfClassDetailActivity"
+          role: detail
+          summary: >-
+            转班记录/详情（@Route ACTIVITY_TRANSF_HISTORY）：接收 registerID，TransfClassViewModel.getTransfDetailData
+            调 POST /backstage/xes/changeClass/v1/record（TransfClassViewModel.kt:27-31；API.kt:156-160）；
+            TransfClassDetailAdapter 分“原班级 缴费成功”与“转入班级 转班成功”展示（TransfClassDetailAdapter.kt:80-91）；
+            底部“查看支付记录”跳 ARouterPath.OTHERS.ACTIVITY_PAYHISTORY(registryIds)（:133-136）；空态 transf_no_class_change_record。
+        - name: UserCenterFragment
+          component: ucenter
+          source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/fragment/UserCenterFragment.java:1128
+          route: null
+          role: entry
+          summary: >-
+            “我的”页服务入口：goTransferClass()（@CheckLogin）ARouter 跳 /transf/TransfClassActivity
+            （UserCenterFragment.java:1127-1131）；服务配置 ucenter/src/main/res/raw/mine_default.json 中 id=102
+            name=转班、url=/transf/TransfClassActivity（:101-115）。Fragment 无显式 route，由“我的”页面内嵌。
+        - name: OrderPayFragment
+          component: purchase
+          source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/fragment/OrderPayFragment.java:782
+          route: null
+          role: action
+          summary: >-
+            待付款/已付款退费流程中的转班入口：showTuifeiDialog 在 refundRedeem 时提供“转班”按钮，canChange!=0 时
+            跳 ChooseNewClassActivity（choose_class_tab/classId/originClassState/registerId，:759-789）；
+            待付款转班订单回调 payTranserOrderSucc 时跳 TransferClassConfirmActivity(isFromUnpaid=true, orderNo)
+            （:1089-1102）。Fragment 无显式 ARouter 路由。
+        - name: CheckstandActivity
+          component: purchase
+          source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/CheckstandActivity.java:1626
+          route: "/purchase/CheckstandActivity"
+          role: action
+          summary: >-
+            收银台：转班少补订单（fromWhereType=transferOrder / requestType=1 且 isTransferOrder）支付成功后跳
+            TransfSuccActivity（originalClassId、targetClassId、registerID），普通订单仍走 AppWebViewActivity
+            （CheckstandActivity.java:1622-1638）；由 TransferClassConfirmActivity 在 orderType=2 时进入。
+        - name: SchemeManagerActivity
+          component: apphome
+          source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/web/SchemeManagerActivity.java:745
+          route: "/xes/app/SchemeManagerActivity"
+          role: entry
+          summary: >-
+            通用 Scheme 路由入口：url 命中 /transfer_class 时 ARouter 跳 /transf/TransfClassActivity
+            （SchemeManagerActivity.java:743-745）；同分支还处理 /change_course（调课，不归本模块）与转班帮助
+            /h5/help/changeClasses、转班订单说明 /h5/help/questionDetails/10（:736-751）。
+      summary: >-
+        Android 端转班是 atc_course 内独立包 com.tal.xes.business.atc.mvvm.transfclass（与调课 adjustcourse 完全分开）：
+        入口有“我的”页面 UserCenterFragment.goTransferClass（UserCenterFragment.java:1128；mine_default.json id=102）、
+        通用 Scheme SchemeManagerActivity.java:743-745（/transfer_class），以及 purchase 模块 OrderPayFragment
+        的退款/待付款转班（OrderPayFragment.java:759-789,1089-1102）。TransfClassActivity 拉取
+        /backstage/xes/changeClass/v1/course/list 展示我的课程，跳 ChooseNewClassActivity/ChooseNewClassFragment
+        （ViewPager2 课态 Tab，请求 /changeClass/v1/course/targetList、/teacher/list，筛选 TransferDataHandler +
+        ConditionRequestHelper.TYPE_TRANSFER_CLASS）；点“转入此班”在 TransferClassDialog 弹窗调用 /course/diff、
+        /course/conflict，确认后 /course/addChangeClass 并按 operateStatus 5001 轮询 /course/queryChangeClassResult、
+        6001 跳 TransferClassConfirmActivity、0 跳 TransfSuccActivity、6003 跳 /purchase/OrderPayActivity、
+        原班未缴费跳购课单（TransferClassDialog.kt:54-58,262-402）。TransferClassConfirmActivity 负责多退少补订单
+        （/coupon/v1/changeClass/displayOrderDetails、selectedList、/order/v3/policy/doChangeOrder、
+        /order/v1/policy/queryProgress），多退跳 TransfSuccActivity，少补跳 /purchase/CheckstandActivity
+        (fromWhereType=transferOrder)，支付成功由 CheckstandActivity 跳 TransfSuccActivity；成功页请求
+        /changeClass/v1/successPage、同步日历、NPS、添加老师微信，并可跳 TransfClassDetailActivity 查看
+        /changeClass/v1/record。跨报多退少补也可跳 TransferClassConfirmActivity
+        （CrossReportSucRecordActivity.kt:330-340）。路由集中定义于 common_ktx 的 ARouterPath.kt:159-165，
+        业务页面与 ViewModel/Adapter/Dialog 均在 atc_course。跨端差异：Android 确认分为 TransferClassDialog
+        （确定信息弹窗，含提交/轮询）+ TransferClassConfirmActivity（订单确认）两步，与 Harmony 的
+        ChangeConfirmView + CheckOrderPage、iOS 的 XesAppTPCheckInfoView + XesAppTPCheckOrderViewController 对应；
+        Android 成功页独立 TransfSuccActivity，Harmony/iOS 复用 ChangeCourseSuccess/CCSuccess。
+      known_gaps:
+        - >-
+          核心确认弹窗 TransferClassDialog（TransferClassDialog.kt:38-426：/course/diff、/course/conflict、提交
+          /course/addChangeClass、轮询 operateStatus 分流）以及 TutorTeachersDialog、NoClassDialog、FeeTipDialog、
+          TransfClassCardView、TransfClassConfirmCardView 均为 Dialog/自定义 View，无独立路由，未列入 pages。
+        - >-
+          ChooseNewClassFragment 由 ChooseNewClassActivity 的 ClassChooseVpAdapter 承载，current.yaml 收录为 fragment
+          但无 route（route: null）。
+        - >-
+          OrderPayFragment 是 Fragment 入口，current.yaml 无显式 route（route: null）；其转班入口位于退款弹窗
+          “转班”与待付款转账班订单回调，不是独立路由页。UserCenterFragment 同样无显式 route。
+        - >-
+          TransfClassConfirmActivity 的跨报入口 CrossReportSucRecordActivity.kt:330-340 属于跨报模块；
+          apphome SchemeManagerActivity 为通用 scheme 页，均仅作为转班外部入口记录。
+        - >-
+          Android 学而思 Pad 本地 clone 未 fetch 107 tag（current.yaml coverage 已注明），本模块 Android ontology
+          覆盖手机侧 XesApp_Business_Modules atc_course-V7.107.0.9-SNAPSHOT-2874，Pad 页面未单独提取。
+    ios:
+      components:
+        - XesAppCourseCenter
+        - XesAppOrder
+        - XesAppMain
+      pages:
+        - name: XesAppTCMyCourseController
+          component: XesAppCourseCenter
+          source: XesAppCourseCenter/Classes/TransferClass/MyCourse/ViewController/XesAppTCMyCourseController.m:41
+          route: talxesapp://CourseCenter/TCMyCourse
+          role: entry
+          summary: >-
+            转班“我的课程”入口（注册 ClassName=TCMyCourse）：viewModel.currentIndex 从 1 开始分页，POST
+            /backstage/xes/changeClass/v1/course/list（pageSize=10；XesAppTCMyCourseViewModel.m:15-33；
+            XesAppTransferClassMacro.h:19-20），空态“没有可转班的课程”（:157-183）；XesAppTCMyCourseTableViewCell
+            展示课程卡。点击卡片跳 talxesapp://ClassLearn/ClassLearnDetail；点“去转班”构造
+            XesAppTCSeleNewClassModel(classStateItems/classId/categoryType/registerId) push XesAppTCSeleNewClassVC
+            （:276-297）；点“转班详情”push XesAppTCTransferDetailController(source=MyCourse)（:268-275）。
+        - name: XesAppTCSeleNewClassVC
+          component: XesAppCourseCenter
+          source: XesAppCourseCenter/Classes/TransferClass/SelectNewClass/ViewController/XesAppTCSeleNewClassVC.m:35
+          route: talxesapp://CourseCenter/seleNewClass
+          role: list
+          summary: >-
+            选择新班级（注册 ClassName=seleNewClass）：title“选择新班级”；按 classStateItems 创建多个
+            XesAppTCSeleNewClassChildVC 放入 XesAppPageViewController + XesAppSegmentControl（:133-188）；默认选中原课态
+            originClassState 有数据的 Tab，否则选首个有数据 Tab，全空展示空态（:155-172）。子 VC 请求
+            /backstage/xes/changeClass/v1/course/targetList（pageSize=10）、/teacher/list 与筛选
+            XesAppFilterTransferClassPatch(/backstage/xes/changeClass/v1/searchCondition)
+            （XesAppTCSeleNewClassChildVC.m:171-245；XesAppTransferClassMacro.h:25-28）；卡片点击进课程详情，
+            “转入此班”按 ifShowTutor 弹 XesAppTCChooseTutorLayerView 或直接弹 XesAppTPCheckInfoView
+            （XesAppTCSeleNewClassChildVC.m:97-161；XesAppTCSeleNewClassView.m:176-194）。
+        - name: XesAppTCTransferDetailController
+          component: XesAppCourseCenter
+          source: XesAppCourseCenter/Classes/TransferClass/TransferDetail/ViewController/XesAppTCTransferDetailController.m:38
+          route: talxesapp://CourseCenter/TransferDetail
+          role: detail
+          summary: >-
+            转班详情/转班记录（注册 ClassName=TransferDetail）：入参 registerId/classId（:42-47）；POST
+            /backstage/xes/changeClass/v1/record（XesAppTCTransferDetailViewModel.m:14-32；XesAppTransferClassMacro.h:21-22）；
+            XesAppTCTransferDetailHeaderView 按 section 展示原班/转入班卡片；底部“查看历史支付记录”跳支付记录
+            （:259-275）；返回按 source 回到 MyCourse 或根页（:93-112）。
+        - name: XesAppCCSuccessViewController
+          component: XesAppCourseCenter
+          source: XesAppCourseCenter/Classes/ChangeCourse/ChangeCourseSuccess/Controller/XesAppCCSuccessViewController.m:33
+          route: talxesapp://CourseCenter/CCSuccess
+          role: detail
+          summary: >-
+            调课/转班共用成功页（注册 ClassName=CCSuccess；source：0 调课、1 转班）：转班时 POST
+            /backstage/xes/changeClass/v1/successPage 取 targetTeacher 微信/小程序（:160-180；
+            XesAppCCSuccessViewModel.m:60-66,124-132），同步日历 originalClassId→targetClassId、发
+            XesAppReloadTCMCourseNotification 刷新我的课程、请求 NPS 未来问卷（occasion 16/93，:58-85）；
+            “查看转班记录”push XesAppTCTransferDetailController(source=TransferSuccessPage)（:187-209）；返回回到
+            MyCourse 或课程详情/根页（:112-141）。
+        - name: XesAppTPCheckOrderViewController
+          component: XesAppOrder
+          source: XesAppOrder/Classes/OrderBusiness/TransferClass/TransferClassOrder/Controller/XesAppTPCheckOrderViewController.m:72
+          route: talxesapp://Order/XesAppTPCheckOrder
+          role: action
+          summary: >-
+            转班订单确认（多退少补，标题“转班订单确认”；注册 ClassName=XesAppTPCheckOrder InModuleName=Order）：
+            入参 pageSource/registerId/originalClassId/targetClassId/orderNo（:75-85）；XesAppOrderViewModel
+            postDoChangeOrderApiStrWithParam 调 /backstage/xes/order/v3/policy/doChangeOrder 并轮询
+            /order/v1/policy/queryProgress（XesAppOrderViewModel.m:20-92）；多退（orderType=1）跳
+            talxesapp://CourseCenter/CCSuccess(source=1)，少补（orderType=2）构造 XesAppFinalOrderModel 且
+            changeOrder=YES push XesAppCashierDeskViewController（:363-470）；支持优惠券 XesAppUseCouponsVC
+            (sourceFrom=ChangeClass) 与收货地址（:473-518）；pageSource=1 来自待付款时不展示底部按钮（:114-118）。
+        - name: XesAppUseCouponsVC
+          component: XesAppOrder
+          source: XesAppOrder/Classes/OrderBusiness/Coupons/Controller/XesAppUseCouponsVC.m:60
+          route: mediator://XesAppOrder/XesAppUseCouponsVC
+          role: action
+          summary: >-
+            转班/调课共用优惠券选择页（XesAppUseCouponsSourceChangeClass；调课转班数据模型见 :50-52）：确认选择后
+            回传 selectedCoupons 刷新转班订单确认（:321-334）；使用 changeClass 优惠券列表
+            kXesAppOrderChangeClassCouponListUrl（XesAppChooseCouponsViewModel.m:545）；属共享组件，仅转班分支归本模块。
+        - name: XesAppPayBeforeVC
+          component: XesAppOrder
+          source: XesAppOrder/Classes/OrderBusiness/PayBefore/Controller/XesAppPayBeforeVC.m:50
+          route: talxesapp://Main/PayBefore
+          role: action
+          summary: >-
+            待付款列表：点击转班多退/少补订单（XesAppPaymentOrderModelOrderTypeMore / OrderTypeLess）跳
+            talxesapp://Order/XesAppTPCheckOrder（pageSource=1、orderNo、registerId，
+            XesAppPayBeforeVC.m:752-772）；是转班待付款订单进入订单确认的二级入口（通用待付款页，仅转班分支归本模块）。
+      summary: >-
+        iOS 端转班在 XesAppCourseCenter/Classes/TransferClass（TC 前缀）内独立实现，调课在 ChangeCourse（CC 前缀）：
+        入口为“我的”页 XesAppMineController（XesAppMineController.m:1191-1195；XesAppMineViewModel.m:157 默认菜单
+        id=102、url=talxesapp://CourseCenter/TCMyCourse）与灯塔 transfer_class（XesAppLightTower.m:392-394），
+        进入 XesAppTCMyCourseController 拉取 /backstage/xes/changeClass/v1/course/list；去转班 push
+        XesAppTCSeleNewClassVC，内部按课态创建 XesAppTCSeleNewClassChildVC（PageVC + Segment），请求
+        /course/targetList、/teacher/list 与筛选 XesAppFilterTransferClassPatch(/changeClass/v1/searchCondition)；
+        转入此班时按 ifShowTutor 展示辅导老师层 XesAppTCChooseTutorLayerView 或直接弹出 XesAppTPCheckInfoView
+        （确定信息）；XesAppTPViewModel 调 /course/diff、/course/conflict、/course/addChangeClass 并按 5001 轮询
+        /course/queryChangeClassResult（XesAppTPViewModel.m:27-88），6001 跳 XesAppOrder 的
+        XesAppTPCheckOrderViewController（/coupon/v1/changeClass/displayOrderDetails、/order/v3/policy/doChangeOrder、
+        /order/v1/policy/queryProgress），多退跳 XesAppCCSuccessViewController(source=1)，少补 push
+        XesAppCashierDeskViewController(changeOrder=YES) 支付成功后同样跳 CCSuccess
+        （XesAppCashierDeskViewController.m:1183-1216）；成功页请求 /changeClass/v1/successPage 取老师微信、同步日历并
+        通知刷新 MyCourse，“查看转班记录”push XesAppTCTransferDetailController（/changeClass/v1/record，路由
+        talxesapp://CourseCenter/TransferDetail）；待付款 XesAppPayBeforeVC 点击转班多退/少补订单也可进
+        XesAppTPCheckOrderViewController(pageSource=1)，优惠券复用 XesAppUseCouponsVC(sourceFrom=ChangeClass)。
+        跨端差异：iOS 详情路由为 CourseCenter/TransferDetail，Harmony 为 Order/TransferDetail，Android 为
+        /transf/TransfClassDetailActivity；iOS 成功页复用 CCSuccess（与调课共用），Harmony 复用 ChangeCourseSuccess，
+        Android 为独立 TransfSuccActivity；iOS 确认流程为 XesAppTPCheckInfoView（弹层）+ XesAppTPCheckOrderViewController
+        （订单确认），对应 Android 的 TransferClassDialog + TransferClassConfirmActivity、Harmony 的 ChangeConfirmView +
+        CheckOrderPage。
+      known_gaps:
+        - >-
+          XesAppTPCheckInfoView（确定信息/确认/提交转班弹层，XesAppTPCheckInfoView.m:37-40 注册 ClassName=TPCheckInfoView
+          并提供 showCheckView 服务，源码注释路由 talxesapp://CourseCenter/TPCheckInfoView）未出现在 current.yaml 的
+          XesAppCourseCenter pages，故未写入 pages；它是转班确认与提交的核心页面（:243-350 提交与 operateStatus 分流），
+          建议补录路由后再纳入。
+        - >-
+          XesAppTCSeleNewClassChildVC（XesAppTCSeleNewClassVC 的 PageVC 子 VC，无独立路由）与
+          XesAppFilterTCDateViewController / XesAppFilterTCDiffcultyViewController / XesAppFilterTCTeacherViewController
+          （转班时间/难度/老师筛选维度 VC）未在 current.yaml 页面表中单列。
+        - >-
+          入口页面 XesAppMineController 与 XesAppLightTower 均未在 current.yaml 的 XesAppMain pages 中单列（仅源码可定位）；
+          菜单配置来自 XesAppMineViewModel.m:157 默认 JSON（id=102）及服务端动态配置。
+        - >-
+          XesAppCashierDeskViewController（少补转班订单收银台，XesAppCashierDeskViewController.m:1183-1216 支付成功后跳
+          CCSuccess）不在 current.yaml 的 XesAppOrder pages 中，故未写入 pages。
+        - >-
+          XesAppCCSuccessViewController 与 XesAppUseCouponsVC 为调课/转班共用页面（source=1 /
+          sourceFrom=XesAppUseCouponsSourceChangeClass），XesAppPayBeforeVC 为通用待付款页；本模块仅记录其转班分支。
+        - >-
+          current.yaml 中 XesAppCourseCenter/XesAppOrder 相关页面 apps 含 xes_app_ios 与 senior_school_ios；HD 变体未单独核对
+          （本模块 iOS 源码以学而思 107 tag XesApp_v7.107.0_1_20261203 为主）。

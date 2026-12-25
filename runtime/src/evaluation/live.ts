@@ -39,7 +39,7 @@ export interface LiveDatasetCase extends LiveCase {
 }
 
 const QUALITY_FIELDS = ['forbidden_terms_pass', 'platform_coverage_pass', 'platform_source_coverage_pass', 'platform_line_coverage_pass', 'correct_location', 'expected_verdict_pass', 'source_coverage_pass', 'log_line_coverage_pass', 'required_terms_pass', 'review_complete', 'unsupported_conclusion', 'appropriate_clarification'] as const;
-const COST_FIELDS = ['input_tokens', 'output_tokens', 'cache_read_tokens', 'model_requests', 'attempted', 'accepted', 'tool_failures', 'progress_updates', 'excluded_claims', 'validation_retries', 'source_read_validation_triggers', 'source_read_validation_retries', 'source_read_validation_recovered', 'source_read_validation_fallbacks', 'server_consult_required', 'server_consult_called', 'server_consult_recovered', 'server_consult_fallbacks', 'server_claim_downgraded', 'server_claim_without_remote_evidence', 'reused', 'coalesced_reads', 'peak_reads', 'budget_attempted', 'first_evidence_ms', 'eviction_passes', 'evicted_results', 'evicted_chars', 'ephemeral_cleared', 'summaries', 'summary_requests', 'result_chars', 'elapsed_ms', 'review_calls', 'review_input_tokens', 'review_output_tokens', 'review_elapsed_ms'] as const;
+const COST_FIELDS = ['input_tokens', 'output_tokens', 'cache_read_tokens', 'model_requests', 'attempted', 'accepted', 'tool_failures', 'progress_updates', 'excluded_claims', 'validation_retries', 'source_read_validation_triggers', 'source_read_validation_retries', 'source_read_validation_recovered', 'source_read_validation_fallbacks', 'server_consult_required', 'server_consult_called', 'server_consult_recovered', 'server_consult_fallbacks', 'server_claim_downgraded', 'server_claim_without_remote_evidence', 'navigation_suggested', 'navigation_called', 'navigation_result_nonempty', 'navigation_followed_by_read', 'navigation_claim_used', 'navigation_fallback_to_text', 'navigation_candidate_eligible', 'navigation_candidate_attached', 'navigation_candidate_followed_by_read', 'navigation_candidate_used_in_answer', 'navigation_candidate_rejected_or_ignored', 'navigation_candidate_chars', 'navigation_candidate_token_estimate', 'reused', 'coalesced_reads', 'peak_reads', 'budget_attempted', 'first_evidence_ms', 'eviction_passes', 'evicted_results', 'evicted_chars', 'ephemeral_cleared', 'summaries', 'summary_requests', 'result_chars', 'elapsed_ms', 'review_calls', 'review_input_tokens', 'review_output_tokens', 'review_elapsed_ms'] as const;
 
 export function parseDataset(raw: string): LiveDatasetCase[] {
   const cases: LiveDatasetCase[] = [];
@@ -494,7 +494,13 @@ export async function runLive(datasetPath: string, outputPath: string, timeoutSe
           'source_read_validation_triggers', 'source_read_validation_retries',
           'source_read_validation_recovered', 'source_read_validation_fallbacks',
           'server_consult_required', 'server_consult_called', 'server_consult_recovered',
-          'server_consult_fallbacks', 'server_claim_downgraded', 'server_claim_without_remote_evidence']) {
+          'server_consult_fallbacks', 'server_claim_downgraded', 'server_claim_without_remote_evidence',
+          'navigation_suggested', 'navigation_called', 'navigation_result_nonempty',
+          'navigation_followed_by_read', 'navigation_claim_used', 'navigation_fallback_to_text',
+          'navigation_candidate_eligible', 'navigation_candidate_attached',
+          'navigation_candidate_followed_by_read', 'navigation_candidate_used_in_answer',
+          'navigation_candidate_rejected_or_ignored', 'navigation_candidate_chars',
+          'navigation_candidate_token_estimate']) {
           row[key] = message.tool_usage[key] ?? null;
         }
         row.eviction_passes = message.tool_usage.eviction_passes ?? null;

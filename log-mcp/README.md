@@ -47,7 +47,7 @@ make dev-api        # 后台起 log-mcp(:8766) + 前台 Agent(:8000)
 仅 log-mcp：
 
 ```bash
-make dev-log-mcp    # 后台
+make dev-log-mcp    # 后台（默认强制 test 环境；连 prod 须显式 make dev-log-mcp LOG_MCP_ENV=prod）
 make stop-log-mcp
 # 或进入目录前台跑：
 cd log-mcp && uv run start

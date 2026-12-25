@@ -4,7 +4,7 @@ import { logFieldMetadata } from './incident-evidence.js';
 import { LOG_PROJECTION_HEADER } from './log-projection.js';
 import { requestMetadata, type RequestTarget } from './request-evidence.js';
 import { createHash } from 'node:crypto';
-import type { SourceRoute, SourceMount } from './source-binding.js';
+import { platformOfSourcePath, type SourceRoute, type SourceMount } from './source-binding.js';
 
 import type {
   SourceRepositoryBinding,
@@ -382,10 +382,17 @@ export class ObservationRegistry {
       // Preserve content IDs across aliases and restores. Reading the same
       // shared file from two routes explicitly records both observed clients.
       if (sourceContext && route?.platform) {
+        const rawTarget = targetRoute;
+        const explicitSlot = typeof rawTarget === "string" && rawTarget !== "incident" && rawTarget !== "";
+        const filePlatform = explicitSlot ? undefined : platformOfSourcePath(sourceContext.path);
         const context = this.get(entry.id)?.observation_context;
         const previous = context?.receipt_only ? undefined : context?.source_platforms;
         const platforms = Array.isArray(previous) ? previous.filter(value => typeof value === 'string') : [];
-        entry.observation_context = { source_platforms: [...new Set([...platforms, route.platform])] };
+        entry.observation_context = {
+          ...(context?.file_platform && context.file_platform !== filePlatform ? { file_platform: context.file_platform } : {}),
+          source_platforms: [...new Set([...platforms, route.platform])],
+        };
+        if (filePlatform) entry.observation_context.file_platform = filePlatform;
       }
       if (name === 'read_project_file' && typeof line === 'number' && Number.isSafeInteger(line) && line > 0
           && typeof row.end_line === 'number' && Number.isSafeInteger(row.end_line) && row.end_line >= line) {

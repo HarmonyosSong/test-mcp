@@ -33,14 +33,16 @@ bootstrap: bootstrap-sources code-index-build knowledge-validate
 check-node:
 	@node -e "const [major, minor] = process.versions.node.split('.').map(Number); if (major < 22 || (major === 22 && minor < 13)) { console.error('Node.js >=22.13.0 is required'); process.exit(1); }"
 
-# 后台起 log-mcp（:8766）；本地开发固定走生产网关（LOG_MCP_ENV=prod）
-# 失败只告警，不挡 Agent
+# 后台起 log-mcp（:8766）；本地默认走 test 网关；连 prod 必须显式传参：make dev-log-mcp LOG_MCP_ENV=prod
+LOG_MCP_ENV = test
 dev-log-mcp:
 	@if [ ! -d log-mcp ]; then echo "make: skip log-mcp (directory missing)"; exit 0; fi
 	@set -a; [ -f .env ] && . ./.env; set +a; \
 		host="$${LOG_MCP_HOST:-127.0.0.1}"; port="$${LOG_MCP_PORT:-8766}"; \
+		env="$(LOG_MCP_ENV)"; \
+		if [ "$$env" != "prod" ] && [ "$$env" != "test" ]; then echo "make: LOG_MCP_ENV 只支持 test/prod（收到 $$env）" >&2; exit 1; fi; \
 		echo "make: log-mcp 关键配置:"; \
-		echo "  LOG_MCP_ENV=prod  (make 强制，走生产网关)"; \
+		if [ "$$env" = "prod" ]; then echo "  LOG_MCP_ENV=prod  (已显式命令行指定，连接生产日志网关！)"; else echo "  LOG_MCP_ENV=test  (默认安全环境，连接测试日志网关)"; fi; \
 		echo "  LOG_MCP_HOST=$$host"; \
 		echo "  LOG_MCP_PORT=$$port"; \
 		echo "  LOG_MCP_URL=$${LOG_MCP_URL:-http://$$host:$$port/mcp}"; \
@@ -49,13 +51,13 @@ dev-log-mcp:
 		if [ -n "$$LOG_MCP_PROD_APPSECRET" ]; then ps='<set>'; else ps='<empty>'; fi; \
 		echo "  LOG_MCP_BEARER_TOKEN=$$bt"; \
 		echo "  LOG_MCP_PROD_APPID=$${LOG_MCP_PROD_APPID:-<empty>}"; \
-		echo "  LOG_MCP_PROD_BASE_URL=$${LOG_MCP_PROD_BASE_URL:-<empty>}"; \
 		echo "  LOG_MCP_PROD_APPSECRET=$$ps"; \
 		echo "  LOG_MCP_CLOUDLOG_ACCOUNT=$${LOG_MCP_CLOUDLOG_ACCOUNT:-<empty>}"; \
 		echo "  LOG_MCP_CLOUDLOG_COLLECTION=$${LOG_MCP_CLOUDLOG_COLLECTION:-<empty>}"
 	@cd log-mcp && uv sync --quiet \
-		&& LOG_MCP_ENV=prod uv run start --background \
+		&& LOG_MCP_ENV="$(LOG_MCP_ENV)" uv run start --background \
 		|| echo "make: WARN log-mcp 启动失败，Agent 仍继续（可稍后 make dev-log-mcp）" >&2
+
 
 stop-log-mcp:
 	@cd log-mcp && uv run stop 2>/dev/null || true

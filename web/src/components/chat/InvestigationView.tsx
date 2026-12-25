@@ -1,7 +1,7 @@
 import { Check, ClipboardCopy, FileSearch, ScanSearch } from 'lucide-react';
 import { useState, type RefObject } from 'react';
 import type { ChatMessage, Investigation } from '../../types';
-import { handoff, hypothesisLabels, outcome, platformEvidence, scopeText, sourceLabels } from './investigation';
+import { handoff, hypothesisLabels, locationRange, outcome, platformEvidence, scopeText, sourceLabels } from './investigation';
 
 export function RoundHeading({ message, conversationId, question }: {
   message: ChatMessage; conversationId: string; question?: string;
@@ -71,6 +71,9 @@ export function InvestigationView({ info, sourcesRef, reveal }: {
         <summary><FileSearch size={15} /> 复核依据
           <span>引用 {citations.length} · 观测 {info.evidence.length}</span>
         </summary>
+        {info.claims?.map((claim, i) => <div className="round-line claim-line" key={`claim-${i}`}>
+          <strong>要点 {i + 1}</strong><div>{claim.text} {refs(claim.evidence_ids)}</div>
+        </div>)}
         {info.facts.map((text, i) => <div className="round-line" key={i}>
           <strong>分析记录</strong><div>{text} {refs(info.fact_evidence?.[i])}</div>
         </div>)}
@@ -80,7 +83,7 @@ export function InvestigationView({ info, sourcesRef, reveal }: {
         {info.evidence.map((entry, i) => <div data-evidence={entry.id} tabIndex={-1} className="round-line source-line"  key={entry.id}>
           <strong>[{i + 1}] {sourceLabels[entry.kind] ?? entry.kind}</strong>
           <div>
-            {entry.cited && <b>已引用</b>}{entry.source} {entry.location}
+            {entry.cited && <b>已引用</b>}{entry.source} {locationRange(entry)}
             <code className="evidence-identity" title={entry.id}>{entry.repository_id && entry.commit ? entry.repository_id + ' · ' + entry.commit.slice(0, 8) : entry.id}</code>
           </div>
         </div>)}

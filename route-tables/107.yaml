@@ -1,0 +1,4403 @@
+---
+schema_version: 1
+route_table_version: '107'
+generated_at: '2026-12-24'
+description: 107 版本多端业务组件/页面路由表（v2）：组件/Pod 为一级路由，页面为二级路由；业务说明取自代码结构、模块文档/索引；页面路由按各端现有静态标记提取。
+coverage:
+  harmony: components=107 code-map modules; pages=107 @XESEntry routes
+  android: components=XesApp_Business_Modules 107 tags (14 active modules; 4 legacy
+    commented out in settings.gradle); pages=Activity/Fragment class inventory (229)
+    + ARouter @Route path where resolvable (106; remaining pages may use Intent/scheme/explicit
+    navigation)
+  ios: components=107 Podfile local pods (incl. pod_cloudlearn_hd _HD pods, pod_other,
+    explicit :path local pods); pages=@XesAppCurrentClassService + XESRouterModel
+    registerURLModel scanned from each Pod 107 tag per app variant; identical page
+    route across app variants is one page row with apps[]
+sources:
+  harmony:
+    repo: peiyou_xueersi_harmony/xesapp
+    ref: 7.107.0
+    commit: 075a9a27506bc6cfd5f4c90ea59bb15762a4ae7e
+  android:
+    xesApp_Android:
+      repo: peiyou_xueersiapp_XesApp/xesApp_Android
+      ref: V7.107.0-55474-TEST
+      commit: 6ac96744d0d07645e911dae7ff87441ae1745492
+    xuejiayunapp_android:
+      repo: peiyou_xueersiapp_XesApp/xuejiayunapp_android
+      ref: V7.107.1-1112-CUSTOM
+      commit: 0d398248665e38b3dc3bfa1cfba4a6639eb8fa15
+    xuejiayunapp_pad_android:
+      repo: peiyou_xueersiapp_XesApp/xuejiayunapp_pad_android
+      ref: V5.107.0-1154-TEST
+      commit: 81e22b257b89d7e1d15d0d0bc21f85287d833144
+    XesApp_Pad_Android:
+      status: local_clone_has_no_tags_fetched
+      note: git ls-remote origin shows V5.107.0-* tags; fetch tags to extract pages
+  ios_xes_app_ios:
+    repo: https://git.100tal.com/peiyou_xueersiapp_XesApp/xesApp_iOS.git
+    ref: XesApp_v7.107.0_1_20261203
+    commit: 9e56dd938a5fc0edb560dba81b5c925ef5b66955
+  ios_xuejiayun_ios_hd:
+    repo: https://git.100tal.com/peiyou_xueersiapp_cloudlearning_iOS/CloudLearning_Main_iOS.git
+    ref: XesAppHD_v5.107.0_1_20261203
+    commit: 2812f6feeae5560d2f806ab385d32c0ee4faa3e8
+  ios_senior_school_ios:
+    repo: https://git.100tal.com/peiyou_xueersiapp_cloudlearning/XesApp_Senior.git
+    ref: SeniorSchool_v7.107.0_1_20261203
+    commit: 3d7164a141719d2c743294235a94a29a6ed50ac4
+  ios_senior_school_hd_ios:
+    repo: https://git.100tal.com/peiyou_xueersiapp_cloudlearning/XesApp_SeniorHD.git
+    ref: SeniorSchoolHD_v5.107.0_1_20261203
+    commit: b81262f1767522072831de2845522e04596e35c5
+  ios_pod_scan:
+    xes_app_ios:
+      ref: XesApp_v7.107.0_1_20261203
+      pods: 39
+      scanned_pods: 39
+      routes: 70
+      missing_tag: []
+    xuejiayun_ios_hd:
+      ref: XesAppHD_v5.107.0_1_20261203
+      pods: 38
+      scanned_pods: 38
+      routes: 89
+      missing_tag: []
+    senior_school_ios:
+      ref: SeniorSchool_v7.107.0_1_20261203
+      pods: 39
+      scanned_pods: 39
+      routes: 70
+      missing_tag: []
+    senior_school_hd_ios:
+      ref: SeniorSchoolHD_v5.107.0_1_20261203
+      pods: 38
+      scanned_pods: 38
+      routes: 89
+      missing_tag: []
+apps:
+- platform: harmony
+  app_id: xes
+  name: 学而思（手机端）
+  shell: products/xes
+  components:
+  - XesAccSdk
+  - XesAnalytics
+  - XesBugGenie
+  - XesClassLearn
+  - XesCommonUI
+  - XesCourseCenter
+  - XesHomePage
+  - XesMediaModule
+  - XesMine
+  - XesNetwork
+  - XesOrder
+  - XesRouter
+  - XesStudy
+  - XesUtilTool
+  - XesWebView
+  - xesBusinessComm
+  - xesLogin
+- platform: harmony
+  app_id: xesHD
+  name: 学而思 HD（平板端）
+  shell: products/xesHD
+  components:
+  - XesAccSdk
+  - XesAnalytics
+  - XesBugGenie
+  - XesClassLearn
+  - XesCommonUI
+  - XesCourseCenter
+  - XesHomePage
+  - XesMediaModule
+  - XesMine
+  - XesNetwork
+  - XesOrder
+  - XesRouter
+  - XesStudy
+  - XesUtilTool
+  - XesWebView
+  - xesBusinessComm
+  - xesLogin
+- platform: harmony
+  app_id: xueJiaYun
+  name: 学家云（手机端）
+  shell: products/xueJiaYun
+  components:
+  - XesAccSdk
+  - XesAnalytics
+  - XesBugGenie
+  - XesClassLearn
+  - XesCommonUI
+  - XesCourseCenter
+  - XesHomePage
+  - XesMediaModule
+  - XesMine
+  - XesNetwork
+  - XesOrder
+  - XesRouter
+  - XesStudy
+  - XesUtilTool
+  - XesWebView
+  - xesBusinessComm
+  - xesLogin
+- platform: harmony
+  app_id: xueJiaYunHD
+  name: 学家云 HD（平板端）
+  shell: products/xueJiaYunHD
+  components:
+  - XesAccSdk
+  - XesAnalytics
+  - XesBugGenie
+  - XesClassLearn
+  - XesCommonUI
+  - XesCourseCenter
+  - XesHomePage
+  - XesMediaModule
+  - XesMine
+  - XesNetwork
+  - XesOrder
+  - XesRouter
+  - XesStudy
+  - XesUtilTool
+  - XesWebView
+  - xesBusinessComm
+  - xesLogin
+- platform: android
+  app_id: xes_app_android
+  name: 学而思 Android（手机）
+  components:
+  - app
+  - apphome
+  - atc_course
+  - chatroom
+  - classgroup
+  - classroom
+  - common_ktx
+  - commonbusiness
+  - course
+  - purchase
+  - search
+  - sobot
+  - ucenter
+  - vip
+  - xeslogin
+  - xesscan
+- platform: android
+  app_id: xuejiayunapp_android
+  name: 学家云 Android（手机）
+  components:
+  - app
+  - apphome
+  - atc_course
+  - chatroom
+  - classgroup
+  - classroom
+  - common_ktx
+  - commonbusiness
+  - course
+  - purchase
+  - search
+  - sobot
+  - ucenter
+  - vip
+  - xeslogin
+  - xesscan
+- platform: android
+  app_id: xuejiayunapp_pad_android
+  name: 学家云 Android（Pad）
+  components:
+  - padapp
+- platform: android
+  app_id: xes_app_pad_android
+  name: 学而思 Android（Pad）
+  components: []
+  note: 107 ref not found in local clone
+- platform: ios
+  app_id: xes_app_ios
+  name: 学而思 iOS
+  components:
+  - CloudLearning_BaseLib
+  - CloudLearning_CommonPaper
+  - CloudLearning_CourseLearn
+  - CloudLearning_English
+  - CloudLearning_GameTask
+  - CloudLearning_StudyMerge
+  - TALAPM
+  - TALAPMLog
+  - TALAnaBase
+  - TALAnalytics
+  - TALPlayerMiddleware
+  - TALPlayerUIControl
+  - TALWebOffline
+  - XesAppAvoidCrash
+  - XesAppBusinessService
+  - XesAppCameraKit
+  - XesAppCategory
+  - XesAppConfigKit
+  - XesAppConfigKitYaoYiYao
+  - XesAppControl
+  - XesAppCourseCenter
+  - XesAppEncryption
+  - XesAppJSBridge
+  - XesAppKit
+  - XesAppMain
+  - XesAppMediator
+  - XesAppMemberShip
+  - XesAppModuleManager
+  - XesAppMultimedia
+  - XesAppNetworking
+  - XesAppOrder
+  - XesAppProtect
+  - XesAppSocial
+  - XesAppStorage
+  - XesAppSwift
+  - XesAppTools
+  - XesAppUIKit
+  - XesAppUserCenter
+  - XesAppWebImage
+- platform: ios
+  app_id: xuejiayun_ios_hd
+  name: 学家云 iOS（Pad/HD）
+  components:
+  - CloudLearning_BaseLib
+  - CloudLearning_Chinese_HD
+  - CloudLearning_CommonPaper_HD
+  - CloudLearning_CourseLearn_HD
+  - CloudLearning_English_HD
+  - CloudLearning_GameTask_HD
+  - CloudLearning_StudyMerge_HD
+  - CloudLearning_Study_HD
+  - CloudLearning_TaskCenter_HD
+  - TALAPM
+  - TALAPMLog
+  - TALAnaBase
+  - TALAnalytics
+  - TALPlayerMiddleware
+  - TALPlayerUIControl
+  - TALWebOffline
+  - XesAppAvoidCrash
+  - XesAppBusinessService
+  - XesAppCameraKit
+  - XesAppCategory
+  - XesAppConfigKit
+  - XesAppConfigKitYaoYiYao
+  - XesAppControl
+  - XesAppEncryption
+  - XesAppJSBridge
+  - XesAppKit
+  - XesAppMediator
+  - XesAppMemberShip
+  - XesAppModuleManager
+  - XesAppMultimedia
+  - XesAppNetworking
+  - XesAppProtect
+  - XesAppSocial
+  - XesAppStorage
+  - XesAppTools
+  - XesAppUIKit
+  - XesAppUserCenter
+  - XesAppWebImage
+- platform: ios
+  app_id: senior_school_ios
+  name: 学而思高中 iOS
+  components:
+  - CloudLearning_BaseLib
+  - CloudLearning_CommonPaper
+  - CloudLearning_CourseLearn
+  - CloudLearning_English
+  - CloudLearning_GameTask
+  - CloudLearning_StudyMerge
+  - TALAPM
+  - TALAPMLog
+  - TALAnaBase
+  - TALAnalytics
+  - TALPlayerMiddleware
+  - TALPlayerUIControl
+  - TALWebOffline
+  - XesAppAvoidCrash
+  - XesAppBusinessService
+  - XesAppCameraKit
+  - XesAppCategory
+  - XesAppConfigKit
+  - XesAppConfigKitYaoYiYao
+  - XesAppControl
+  - XesAppCourseCenter
+  - XesAppEncryption
+  - XesAppJSBridge
+  - XesAppKit
+  - XesAppMain
+  - XesAppMediator
+  - XesAppMemberShip
+  - XesAppModuleManager
+  - XesAppMultimedia
+  - XesAppNetworking
+  - XesAppOrder
+  - XesAppProtect
+  - XesAppSocial
+  - XesAppStorage
+  - XesAppSwift
+  - XesAppTools
+  - XesAppUIKit
+  - XesAppUserCenter
+  - XesAppWebImage
+- platform: ios
+  app_id: senior_school_hd_ios
+  name: 学而思高中 iOS（Pad/HD）
+  components:
+  - CloudLearning_BaseLib
+  - CloudLearning_Chinese_HD
+  - CloudLearning_CommonPaper_HD
+  - CloudLearning_CourseLearn_HD
+  - CloudLearning_English_HD
+  - CloudLearning_GameTask_HD
+  - CloudLearning_StudyMerge_HD
+  - CloudLearning_Study_HD
+  - CloudLearning_TaskCenter_HD
+  - TALAPM
+  - TALAPMLog
+  - TALAnaBase
+  - TALAnalytics
+  - TALPlayerMiddleware
+  - TALPlayerUIControl
+  - TALWebOffline
+  - XesAppAvoidCrash
+  - XesAppBusinessService
+  - XesAppCameraKit
+  - XesAppCategory
+  - XesAppConfigKit
+  - XesAppConfigKitYaoYiYao
+  - XesAppControl
+  - XesAppEncryption
+  - XesAppJSBridge
+  - XesAppKit
+  - XesAppMediator
+  - XesAppMemberShip
+  - XesAppModuleManager
+  - XesAppMultimedia
+  - XesAppNetworking
+  - XesAppProtect
+  - XesAppSocial
+  - XesAppStorage
+  - XesAppTools
+  - XesAppUIKit
+  - XesAppUserCenter
+  - XesAppWebImage
+components:
+- platform: harmony
+  name: XesAccSdk
+  type: har
+  package: "@xes/acc-sdk"
+  source_path: XesComm/XesAccSdk
+  business: TAL/账号 SDK 封装；关键词：登录、退登、验证码、密码、账号态、用户态、token、双token、dualtoken、应急登录、自签票、集团票
+  pages: []
+- platform: harmony
+  name: xesLogin
+  type: har
+  package: "@xes/login"
+  source_path: XesBusiness/XesLogin
+  business: 登录与鉴权：登录、验证码、密码、账号态；关键词：登录、退登、验证码、密码、账号态、用户态、token、双token、dualtoken、应急登录、自签票、集团票
+  pages:
+  - name: LoginPage
+    kind: page
+    route: talxesapp://xes/login/LoginPage
+    source: XesBusiness/XesLogin/src/main/ets/xeslogin/pages/LoginPage.ets:48
+- platform: harmony
+  name: xesBusinessComm
+  type: har
+  package: "@xes/business-comm"
+  source_path: XesBusiness/XesBusinessComm
+  business: 业务公共层：用户中心、网络客户端、公共业务；关键词：登录、退登、验证码、密码、账号态、用户态、token、双token、dualtoken、应急登录、自签票、集团票
+  pages:
+  - name: AIOpenTakePicturePage
+    kind: page
+    route: talxesapp://BusinessService/AIOpenTakePicturePage
+    source: XesBusiness/XesBusinessComm/src/main/ets/scientificBusiness/pages/AIOpenTakePicture/view/AIOpenTakePicturePage.ets:40
+  - name: AITakePictureScientificCutting
+    kind: page
+    route: talxesapp://BusinessService/AITakePictureScientificCutting
+    source: XesBusiness/XesBusinessComm/src/main/ets/scientificBusiness/pages/AIOpenTakePicture/view/AITakePictureScientificCutting.ets:32
+  - name: cutPage
+    kind: page
+    route: talxesapp://BusinessService/ScientificCutting
+    source: XesBusiness/XesBusinessComm/src/main/ets/scientificBusiness/pages/cutPage.ets:405
+  - name: ScientificPhotoResult
+    kind: page
+    route: talxesapp://BusinessService/ScientificPhotoResult
+    source: XesBusiness/XesBusinessComm/src/main/ets/scientificBusiness/pages/ScientificPhotoResult.ets:27
+  - name: ScientificTakePhotoPage
+    kind: page
+    route: talxesapp://BusinessService/ScientificTakePhoto
+    source: XesBusiness/XesBusinessComm/src/main/ets/scientificBusiness/pages/ScientificTakePhotoPage.ets:46
+  - name: VideoRecordPage
+    kind: page
+    route: talxesapp://CommonBussiness/VideoRecordPage
+    source: XesBusiness/XesBusinessComm/src/main/ets/video-recorder/pages/VideoRecordPage.ets:37
+  - name: ImageBrowser
+    kind: page
+    route: talxesapp://Main/ImageBrowser
+    source: XesBusiness/XesBusinessComm/src/main/ets/pages/ImageBrowser.ets:12
+  - name: VideoPreviewPage
+    kind: page
+    route: talxesapp://common-bussiness/VideoPreviewPage
+    source: XesBusiness/XesBusinessComm/src/main/ets/video-recorder/pages/VideoPreviewPage.ets:24
+  - name: XesConfigurePage
+    kind: page
+    route: talxesapp://main/ConfigurePage
+    source: XesBusiness/XesBusinessComm/src/main/ets/xesConfigure/XesConfigurePage.ets:29
+  - name: XesTestPage
+    kind: page
+    route: talxesapp://main/TestPage
+    source: XesBusiness/XesBusinessComm/src/main/ets/xesConfigure/XesTestPage.ets:6
+- platform: harmony
+  name: XesNetwork
+  type: har
+  package: "@xes/network"
+  source_path: XesComm/XesNetwork
+  business: 基础网络客户端（Axios 封装）；关键词：网络、接口、axios、请求头、签名、鉴权、sse、cstatus、30001、30002
+  pages: []
+- platform: harmony
+  name: XesRouter
+  type: har
+  package: "@xes/router"
+  source_path: XesComm/XesRouter
+  business: 路由框架与页面跳转；关键词：网页、webview、browser、h5、jsbridge、返回键、speaking、语音、vad、webrtc、getusermedia、麦克风权限
+  pages: []
+- platform: harmony
+  name: XesCourseCenter
+  type: har
+  package: "@xes/course-center"
+  source_path: XesCourseCenter
+  business: 课程中心：课程列表/详情、选课、调课、搜索、评价、购课；关键词：购课、报名、立即购买、购课单、购物车、优惠券、确认订单、订单、收银台、付款、支付、查单
+  pages:
+  - name: AppraisePage
+    kind: page
+    route: talxesapp://CourseAndVenue/AppraisePage
+    source: XesCourseCenter/src/main/ets/courseAndVenueAppraise/AppraisePage.ets:38
+  - name: ChangeCourseSuccessPage
+    kind: page
+    route: talxesapp://CourseCenter/ChangeCourseSuccess
+    source: XesCourseCenter/src/main/ets/changeCourseSuccess/ChangeCourseSuccessPage.ets:19
+  - name: ClassChangePage
+    kind: page
+    route: talxesapp://CourseCenter/ClassChangePage
+    source: XesCourseCenter/src/main/ets/classChange/View/ClassChangePage.ets:17
+  - name: ClassLearnDetailPage
+    kind: page
+    route: talxesapp://CourseCenter/ClassLearnDetailPage
+    source: XesCourseCenter/src/main/ets/components/mainpage/ClassLearnDetailPage.ets:12
+  - name: CourseAdjustmentDetailPage
+    kind: page
+    route: talxesapp://CourseCenter/CourseAdjustmentDetailPage
+    source: XesCourseCenter/src/main/ets/courseAdjustment/View/CourseAdjustmentDetailPage.ets:23
+  - name: CourseAdjustmentLessonPage
+    kind: page
+    route: talxesapp://CourseCenter/CourseAdjustmentLessonPage
+    source: XesCourseCenter/src/main/ets/courseAdjustment/View/CourseAdjustmentLessonPage.ets:20
+  - name: CourseAdjustmentPage
+    kind: page
+    route: talxesapp://CourseCenter/CourseAdjustmentPage
+    source: XesCourseCenter/src/main/ets/courseAdjustment/View/CourseAdjustmentPage.ets:16
+  - name: GoodsClassDetailPage
+    kind: page
+    route: talxesapp://CourseCenter/GoodsClassDetailPage
+    source: XesCourseCenter/src/main/ets/components/view/goods/GoodsClassDetailPage.ets:19
+  - name: GoodsListPage
+    kind: page
+    route: talxesapp://CourseCenter/GoodsList
+    source: XesCourseCenter/src/main/ets/productlist/GoodsListPage.ets:44
+  - name: LearnListV2Page
+    kind: page
+    route: talxesapp://CourseCenter/LearnListV2Page
+    source: XesCourseCenter/src/main/ets/components/mainpage/LearnListV2Page.ets:9
+  - name: PhotoListPreview
+    kind: page
+    route: talxesapp://CourseCenter/PhotoListPreview
+    source: XesCourseCenter/src/main/ets/components/mainpage/PhotoListPreview.ets:8
+  - name: ReplayClassPage
+    kind: page
+    route: talxesapp://CourseCenter/ReplayClass
+    source: XesCourseCenter/src/main/ets/replayclass/view/ReplayClassPage.ets:35
+  - name: SubjectSelect
+    kind: page
+    route: talxesapp://CourseCenter/SubjectSelect
+    source: XesCourseCenter/src/main/ets/subjectSelect/SubjectSelect.ets:10
+  - name: TeacherDetailPage
+    kind: page
+    route: talxesapp://CourseCenter/TeacherDetailPage
+    source: XesCourseCenter/src/main/ets/components/mainpage/TeacherDetailPage.ets:9
+  - name: TeacherDetailV2Page
+    kind: page
+    route: talxesapp://CourseCenter/TeacherDetailV2Page
+    source: XesCourseCenter/src/main/ets/components/mainpage/TeacherDetailV2Page.ets:21
+  - name: XesAppAttainmentCenter
+    kind: page
+    route: talxesapp://CourseCenter/XesAppAttainmentCenter
+    source: XesCourseCenter/src/main/ets/components/view/course/XesAppAttainmentCenter.ets:17
+  - name: selectNewCoursePage
+    kind: page
+    route: talxesapp://CourseCenter/seleNewCourse
+    source: XesCourseCenter/src/main/ets/courseAdjustment/selecNewCourse/selectNewCoursePage.ets:36
+  - name: ImagePreviewPage
+    kind: page
+    route: talxesapp://common/imagePreview
+    source: XesCourseCenter/src/main/ets/teacherEvaluation/ImagePreviewPage.ets:25
+  - name: AISearchResultPage
+    kind: page
+    route: talxesapp://search/AISearchResultPage
+    source: XesCourseCenter/src/main/ets/search/AISearchResultPage.ets:9
+  - name: NewSearchPage
+    kind: page
+    route: talxesapp://search/NewSearchPage
+    source: XesCourseCenter/src/main/ets/search/NewSearchPage.ets:10
+  - name: SearchResultPage
+    kind: page
+    route: talxesapp://search/SearchResultPage
+    source: XesCourseCenter/src/main/ets/search/SearchResultPage.ets:48
+  - name: SearchPage
+    kind: page
+    route: talxesapp://search/searchPage
+    source: XesCourseCenter/src/main/ets/search/SearchPage.ets:12
+  - name: EvaluationPage
+    kind: page
+    route: talxesapp://teacherEvaluation/EvaluationPage
+    source: XesCourseCenter/src/main/ets/teacherEvaluation/EvaluationPage.ets:11
+  - name: BuyClassTypeDialogPage
+    kind: dialog
+    route: talxesapp://xes/course/BuyClassTypeDialogPage
+    source: XesCourseCenter/src/main/ets/components/view/classdetail/BuyClassTypeDialogPage.ets:19
+  - name: ClassDetailCurriculumPage
+    kind: page
+    route: talxesapp://xes/course/ClassDetailOutLinePage
+    source: XesCourseCenter/src/main/ets/components/view/classdetail/ClassDetailCurriculumPage.ets:9
+  - name: ClassDetailPage
+    kind: page
+    route: talxesapp://xes/course/ClassDetailPage
+    source: XesCourseCenter/src/main/ets/components/view/classdetail/ClassDetailPage.ets:51
+  - name: CourseShortTermClassPage
+    kind: page
+    route: talxesapp://xes/course/CourseShortTermClassPage
+    source: XesCourseCenter/src/main/ets/components/view/course/CourseShortTermClassPage.ets:37
+  - name: OneOnOneSchedule
+    kind: page
+    route: talxesapp://xes/course/OneOnOneSchedule
+    source: XesCourseCenter/src/main/ets/scheduleModule/View/OneOnOneSchedule.ets:31
+  - name: RegisterAndPayPage
+    kind: page
+    route: talxesapp://xes/course/RegisterAndPayPage
+    source: XesCourseCenter/src/main/ets/register/RegisterAndPayPage.ets:6
+  - name: RegisterClassPage
+    kind: page
+    route: talxesapp://xes/course/RegisterClassPage
+    source: XesCourseCenter/src/main/ets/register/RegisterClassPage.ets:104
+  - name: SelectCourseDiscountPage
+    kind: page
+    route: talxesapp://xes/course/SelectCourseDiscountPage
+    source: XesCourseCenter/src/main/ets/components/view/course/SelectCourseDiscountPage.ets:18
+  - name: SelectCoursePatternPage
+    kind: page
+    route: talxesapp://xes/course/SelectCoursePatternPage
+    source: XesCourseCenter/src/main/ets/components/view/course/SelectCoursePatternPage.ets:44
+  - name: SubjectCoursePage
+    kind: page
+    route: talxesapp://xes/course/SubjectCoursePage
+    source: XesCourseCenter/src/main/ets/components/view/course/SubjectCoursePage.ets:13
+- platform: harmony
+  name: XesOrder
+  type: har
+  package: "@xes/order"
+  source_path: XesOrder
+  business: 订单与支付：收银台、订单、优惠券、退款、跨报、购物车；关键词：购课、报名、立即购买、购课单、购物车、优惠券、确认订单、订单、收银台、付款、支付、查单
+  pages:
+  - name: AfterPayPage
+    kind: page
+    route: talxesapp://Order/AfterPay
+    source: XesOrder/src/main/ets/components/orderBusiness/AfterPayPage.ets:42
+  - name: BeforePayPage
+    kind: page
+    route: talxesapp://Order/BeforePay
+    source: XesOrder/src/main/ets/components/orderBusiness/BeforePayPage.ets:34
+  - name: BuyRecordPage
+    kind: page
+    route: talxesapp://Order/BuyRecord
+    source: XesOrder/src/main/ets/components/orderBusiness/BuyRecordPage.ets:15
+  - name: CheckOrderPage
+    kind: page
+    route: talxesapp://Order/CheckOrder
+    source: XesOrder/src/main/ets/components/orderBusiness/CheckOrderPage.ets:38
+  - name: ConfirmOrderPage
+    kind: page
+    route: talxesapp://Order/ConfirmOrder
+    source: XesOrder/src/main/ets/components/orderBusiness/ConfirmOrderPage.ets:66
+  - name: OrderDetailPage
+    kind: page
+    route: talxesapp://Order/OrderDetail
+    source: XesOrder/src/main/ets/components/orderBusiness/OrderDetailPage.ets:28
+  - name: OrderDetailRefundPage
+    kind: page
+    route: talxesapp://Order/OrderDetailRefundPage
+    source: XesOrder/src/main/ets/components/orderBusiness/OrderDetailRefundPage.ets:5
+  - name: PaySuccessPage
+    kind: page
+    route: talxesapp://Order/PaySuccess
+    source: XesOrder/src/main/ets/components/orderBusiness/PaySuccessPage.ets:15
+  - name: RefundApply
+    kind: page
+    route: talxesapp://Order/RefundApply
+    source: XesOrder/src/main/ets/components/refund/RefundApply.ets:11
+  - name: RefundApplySuccess
+    kind: page
+    route: talxesapp://Order/RefundApplySuccess
+    source: XesOrder/src/main/ets/components/refund/RefundApplySuccess.ets:4
+  - name: RefundDetail
+    kind: page
+    route: talxesapp://Order/RefundDetail
+    source: XesOrder/src/main/ets/components/refund/RefundDetail.ets:13
+  - name: RefundList
+    kind: page
+    route: talxesapp://Order/RefundList
+    source: XesOrder/src/main/ets/components/refund/RefundList.ets:71
+  - name: RefundReason
+    kind: page
+    route: talxesapp://Order/RefundReason
+    source: XesOrder/src/main/ets/components/refund/RefundReason.ets:15
+  - name: BuyClassListPager
+    kind: page
+    route: talxesapp://Order/ShoppingCart
+    source: XesOrder/src/main/ets/components/shoppingCart/BuyClassListPager.ets:48
+  - name: TransferDetailPage
+    kind: page
+    route: talxesapp://Order/TransferDetail
+    source: XesOrder/src/main/ets/components/orderBusiness/TransferDetailPage.ets:10
+  - name: CouponPage
+    kind: page
+    route: talxesapp://mine/CouponPage
+    source: XesOrder/src/main/ets/components/coupon/CouponPage.ets:13
+  - name: PYCouponPage
+    kind: page
+    route: talxesapp://mine/PYCouponPage
+    source: XesOrder/src/main/ets/components/coupon/PYCouponPage.ets:46
+  - name: CrossReportListPage
+    kind: page
+    route: talxesapp://order/CrossReportListPage
+    source: XesOrder/src/main/ets/components/crossReport/CrossReportListPage.ets:60
+  - name: CrossReportSucceedListPage
+    kind: page
+    route: talxesapp://order/CrossReportSucceedListPage
+    source: XesOrder/src/main/ets/components/crossReport/CrossReportSucceedListPage.ets:32
+  - name: CrossReportTipsPage
+    kind: page
+    route: talxesapp://order/CrossReportTipsPage
+    source: XesOrder/src/main/ets/components/crossReport/CrossReportTipsPage.ets:8
+  - name: XesPayBrowser
+    kind: page
+    route: talxesapp://order/payBrowser
+    source: XesOrder/src/main/ets/components/until/XesPayBrowser.ets:6
+  - name: XesAppCashierDeskViewController
+    kind: page
+    route: talxesapp://xesorder/XesAppCashierDesk
+    source: XesOrder/src/main/ets/components/cashDesk/XesAppCashierDeskViewController.ets:42
+- platform: harmony
+  name: XesStudy
+  type: har
+  package: "@xes/study"
+  source_path: XesStudy
+  business: 学习：学习 Tab、课表、课程列表、学习资料、英语学科；关键词：相机、麦克风、录音、录屏、媒体、上传
+  pages:
+  - name: XesClassCalendarPage
+    kind: page
+    route: talxesapp://Study/ClassCalendarPage
+    source: XesStudy/src/main/ets/components/classSchedule/XesClassCalendarPage.ets:35
+  - name: XesClassSchedulePage
+    kind: page
+    route: talxesapp://Study/ClassSchedulePage
+    source: XesStudy/src/main/ets/components/classSchedule/XesClassSchedulePage.ets:25
+  - name: EndClassPage
+    kind: page
+    route: talxesapp://Study/EndClassPage
+    source: XesStudy/src/main/ets/components/end/EndClassPage.ets:24
+  - name: XesClassCalendarPage
+    kind: page
+    route: talxesapp://current/class_schedule
+    source: XesStudy/src/main/ets/components/classSchedule/XesClassCalendarPage.ets:33
+  - name: XEGGrindingEarChannelListViewController
+    kind: page
+    route: talxesapp://english/enAnswer/BookAudioActivity
+    source: XesStudy/src/main/ets/components/CloudLearningForEnglish/View/XEGGrindingEarChannelListViewController.ets:10
+  - name: XesMusicPlayerList
+    kind: page
+    route: talxesapp://english/enAnswer/XesMusicPlayerList
+    source: XesStudy/src/main/ets/components/CloudLearningForEnglish/View/XesMusicPlayerList.ets:8
+  - name: XEGGrindEarChannelViewController
+    kind: page
+    route: talxesapp://english/englishPassiveListen/listenChanelActivity
+    source: XesStudy/src/main/ets/components/CloudLearningForEnglish/View/XEGGrindEarChannelViewController.ets:10
+  - name: XesClassCalendarPage
+    kind: page
+    route: talxesapp://mine/class_schedule
+    source: XesStudy/src/main/ets/components/classSchedule/XesClassCalendarPage.ets:34
+  - name: MyClassListPage
+    kind: page
+    route: talxesapp://xes/XesStudy/MyClassListPage
+    source: XesStudy/src/main/ets/components/MyClassListPage.ets:6
+  - name: NewStudyTabPage
+    kind: tab
+    route: talxesapp://xes/XesStudy/NewStudyTabPage
+    source: XesStudy/src/main/ets/components/NewStudyTabPage.ets:10
+  - name: StudyTabPage
+    kind: tab
+    route: talxesapp://xes/XesStudy/StudyTabPage
+    source: XesStudy/src/main/ets/components/StudyTabPage.ets:101
+  - name: PDFPreviewView
+    kind: page
+    route: talxesapp://xes/study/PDFPreviewView
+    source: XesStudy/src/main/ets/components/datalib/PDFPreviewView.ets:13
+  - name: StudyDataLnkPage
+    kind: page
+    route: talxesapp://xes/study/StudyDataLnkPage
+    source: XesStudy/src/main/ets/components/datalib/StudyDataLnkPage.ets:7
+  - name: StudyDataPage
+    kind: page
+    route: talxesapp://xes/study/StudyDataPage
+    source: XesStudy/src/main/ets/components/datalib/StudyDataPage.ets:53
+  - name: StudyDataPicturePage
+    kind: page
+    route: talxesapp://xes/study/StudyDataPicturePage
+    source: XesStudy/src/main/ets/components/datalib/StudyDataPicturePage.ets:6
+  - name: StudyDataVideoPage
+    kind: page
+    route: talxesapp://xes/study/StudyDataVideoPage
+    source: XesStudy/src/main/ets/components/datalib/StudyDataVideoPage.ets:6
+  - name: XEGGrindEarHearingFormViewController
+    kind: page
+    route: xegapp://grindingear/hearingform
+    source: XesStudy/src/main/ets/components/CloudLearningForEnglish/View/XEGGrindEarHearingFormViewController.ets:16
+- platform: harmony
+  name: XesHomePage
+  type: har
+  package: "@xes/homepage"
+  source_path: XesHomePage
+  business: 首页：首页 Tab、首页弹窗、短视频/视频入口
+  pages:
+  - name: HomeCourseDialogPage
+    kind: dialog
+    route: talxesapp://xes/home/HomeCourseDialogPage
+    source: XesHomePage/src/main/ets/components/dialog/HomeCourseDialogPage.ets:7
+  - name: HomeNormalDialogPage
+    kind: dialog
+    route: talxesapp://xes/home/HomeNormalDialogPage
+    source: XesHomePage/src/main/ets/components/dialog/HomeNormalDialogPage.ets:14
+  - name: HomeTabPage
+    kind: tab
+    route: talxesapp://xes/home/HomeTabPage
+    source: XesHomePage/src/main/ets/components/HomeTabPage.ets:70
+  - name: VideoDetailComponent
+    kind: page
+    route: talxesapp://xes/video/VideoDetailComponent
+    source: XesHomePage/src/main/ets/components/video/VideoDetailComponent.ets:28
+- platform: harmony
+  name: XesMine
+  type: har
+  package: "@xes/mine"
+  source_path: XesMine
+  business: 我的：个人中心、我的 Tab、账户、设置、学生信息、消息、服务中心、订单/课程入口；关键词：个人评价、评价列表、删除评价
+  pages:
+  - name: PadMineAccountHD
+    kind: page
+    route: talxesapp://Main/AccountHD
+    source: XesMine/src/main/ets/components/pad/PadMineAccountHD.ets:30
+  - name: MineTabPage
+    kind: tab
+    route: talxesapp://Main/Mine
+    source: XesMine/src/main/ets/components/mainpage/MineTabPage.ets:53
+  - name: MineTabPageHD
+    kind: tab
+    route: talxesapp://Main/MineHD
+    source: XesMine/src/main/ets/components/pad/MineTabPageHD.ets:16
+  - name: CourseListPage
+    kind: page
+    route: talxesapp://Mine/CourseListPage
+    source: XesMine/src/main/ets/components/course/CourseListPage.ets:11
+  - name: PersonalEvaluationPage
+    kind: page
+    route: talxesapp://Mine/PersonalEvaluationPage
+    source: XesMine/src/main/ets/components/evaluation/PersonalEvaluationPage.ets:14
+  - name: ScanCodePage
+    kind: page
+    route: talxesapp://Mine/ScanCodePage
+    source: XesMine/src/main/ets/components/exchangeCourse/ScanCodePage.ets:15
+  - name: ServiceCenterPage
+    kind: page
+    route: talxesapp://Mine/ServiceCenter
+    source: XesMine/src/main/ets/components/servicecenter/pages/ServiceCenterPage.ets:25
+  - name: ServiceCenterDetailPage
+    kind: page
+    route: talxesapp://Mine/ServiceCenterDetailPage
+    source: XesMine/src/main/ets/components/servicecenter/pages/ServiceCenterDetailPage.ets:56
+  - name: ServiceCenterMapPage
+    kind: page
+    route: talxesapp://Mine/ServiceMapCenter
+    source: XesMine/src/main/ets/components/servicecenter/pages/ServiceCenterMapPage.ets:17
+  - name: SpecialTeacherDetailPage
+    kind: page
+    route: talxesapp://Mine/SpecialTeacherDetailPage
+    source: XesMine/src/main/ets/components/servicecenter/pages/SpecialTeacherDetailPage.ets:16
+  - name: VenueEvaluationPage
+    kind: page
+    route: talxesapp://Mine/VenueEvaluationPage
+    source: XesMine/src/main/ets/components/venueEvaluation/VenueEvaluationPage.ets:15
+  - name: MessagePage
+    kind: page
+    route: talxesapp://Mine/sessionlist
+    source: XesMine/src/main/ets/components/message/MessagePage.ets:23
+  - name: TeachersStylePage
+    kind: page
+    route: talxesapp://XesMine/TeachersStylePage
+    source: XesMine/src/main/ets/components/servicecenter/pages/TeachersStylePage.ets:20
+  - name: ExchangeCoursePage
+    kind: page
+    route: talxesapp://exchangeCourse/ExchangeCoursePage
+    source: XesMine/src/main/ets/components/exchangeCourse/ExchangeCoursePage.ets:12
+  - name: ExchangeCourseSuccessPage
+    kind: page
+    route: talxesapp://exchangeCourse/ExchangeCourseSuccessPage
+    source: XesMine/src/main/ets/components/exchangeCourse/ExchangeCourseSuccessPage.ets:6
+  - name: QueryStudentResultPage
+    kind: page
+    route: talxesapp://main/QueryStudentResultPage
+    source: XesMine/src/main/ets/components/student/QueryStudentResultPage.ets:6
+  - name: SearchStudentNoPage
+    kind: page
+    route: talxesapp://main/SearchStudentNoPage
+    source: XesMine/src/main/ets/components/student/SearchStudentNoPage.ets:17
+  - name: ChangeNameDialog
+    kind: dialog
+    route: talxesapp://main/changeName
+    source: XesMine/src/main/ets/components/student/ChangeNameDialog.ets:8
+  - name: MyConcernClassPage
+    kind: page
+    route: talxesapp://main/concernClass
+    source: XesMine/src/main/ets/components/mainpage/view/MyConcernClassPage.ets:25
+  - name: DeliveryAddress
+    kind: page
+    route: talxesapp://main/deliveryAddress
+    source: XesMine/src/main/ets/components/student/DeliveryAddress.ets:14
+  - name: DeliveryAddressAdd
+    kind: page
+    route: talxesapp://main/deliveryAddressAdd
+    source: XesMine/src/main/ets/components/student/DeliveryAddressAdd.ets:131
+  - name: EditPhotoPage
+    kind: page
+    route: talxesapp://main/editPhoto
+    source: XesMine/src/main/ets/components/student/EditPhotoPage.ets:10
+  - name: EditUserInfoPage
+    kind: page
+    route: talxesapp://main/editUser
+    source: XesMine/src/main/ets/components/student/EditUserInfoPage.ets:43
+  - name: FirstContactPage
+    kind: page
+    route: talxesapp://main/firstContact
+    source: XesMine/src/main/ets/components/student/FirstContactPage.ets:10
+  - name: SelectCityPage
+    kind: page
+    route: talxesapp://main/selectCity
+    source: XesMine/src/main/ets/components/student/SelectCityPage.ets:9
+  - name: SelectGradePage
+    kind: page
+    route: talxesapp://main/selectGrade
+    source: XesMine/src/main/ets/components/student/SelectGradePage.ets:10
+  - name: SignQRCode
+    kind: page
+    route: talxesapp://main/signQRCode
+    source: XesMine/src/main/ets/components/student/SignQRCode.ets:8
+  - name: StudentInfoPage
+    kind: page
+    route: talxesapp://main/studentInfo
+    source: XesMine/src/main/ets/components/student/StudentInfoPage.ets:23
+  - name: MessageDetailPage
+    kind: page
+    route: talxesapp://mine/sessionDetail
+    source: XesMine/src/main/ets/components/message/MessageDetailPage.ets:27
+  - name: AccountListPage
+    kind: page
+    route: talxesapp://settings/AccountListPage
+    source: XesMine/src/main/ets/components/account/pages/AccountListPage.ets:18
+  - name: AccountSecurity
+    kind: page
+    route: talxesapp://settings/AccountSecurity
+    source: XesMine/src/main/ets/components/settings/pages/AccountSecurity.ets:15
+  - name: AddAccountPage
+    kind: page
+    route: talxesapp://settings/AddAccountPage
+    source: XesMine/src/main/ets/components/account/pages/AddAccountPage.ets:13
+  - name: FullScreenLockPasswordPage
+    kind: page
+    route: talxesapp://settings/FullScreenLockPasswordPage
+    source: XesMine/src/main/ets/components/settings/pages/FullScreenLockPasswordPage.ets:10
+  - name: FullScreenLockSecurityVerifyPage
+    kind: page
+    route: talxesapp://settings/FullScreenLockSecurityVerifyPage
+    source: XesMine/src/main/ets/components/settings/pages/FullScreenLockSecurityVerifyPage.ets:16
+  - name: IdentityVerify
+    kind: page
+    route: talxesapp://settings/IdentityVerify
+    source: XesMine/src/main/ets/components/settings/pages/IdentityVerify.ets:17
+  - name: IdentityVerifyNotLogin
+    kind: page
+    route: talxesapp://settings/IdentityVerifyNotLogin
+    source: XesMine/src/main/ets/components/settings/pages/IdentityVerifyNotLogin.ets:23
+  - name: NoticeSynchronousUpdate
+    kind: page
+    route: talxesapp://settings/NoticeSynchronousUpdate
+    source: XesMine/src/main/ets/components/settings/pages/NoticeSynchronousUpdate.ets:18
+  - name: PermissionSettingPage
+    kind: page
+    route: talxesapp://settings/PermissionSettingPage
+    source: XesMine/src/main/ets/components/settings/pages/PermissionSettingPage.ets:61
+  - name: PrivacyListPage
+    kind: page
+    route: talxesapp://settings/PrivacyListPage
+    source: XesMine/src/main/ets/components/settings/pages/PrivacyListPage.ets:35
+  - name: ResetLanguage
+    kind: page
+    route: talxesapp://settings/ResetLanguage
+    source: XesMine/src/main/ets/components/settings/pages/ResetLanguage.ets:11
+  - name: ResetPasswd
+    kind: page
+    route: talxesapp://settings/ResetPasswd
+    source: XesMine/src/main/ets/components/settings/pages/ResetPasswd.ets:33
+  - name: ResetPhoneNumber
+    kind: page
+    route: talxesapp://settings/ResetPhoneNumber
+    source: XesMine/src/main/ets/components/settings/pages/ResetPhoneNumber.ets:43
+  - name: SettingsPage
+    kind: page
+    route: talxesapp://settings/SettingsPage
+    source: XesMine/src/main/ets/components/settings/pages/SettingsPage.ets:60
+  - name: StudentLoginWithPassword
+    kind: page
+    route: talxesapp://settings/StudentLoginWithPassword
+    source: XesMine/src/main/ets/components/settings/pages/StudentLoginWithPassword.ets:8
+  - name: UserInfoPageHD
+    kind: page
+    route: talxesapp://xes/XesMine/XesUserInfoPageHD
+    source: XesMine/src/main/ets/components/pad/UserInfoPageHD.ets:29
+- platform: harmony
+  name: XesUtilTool
+  type: har
+  package: "@xes/util-tool"
+  source_path: XesUtilTool
+  business: 通用工具库；关键词：权限、缓存、preferences、剪贴板、扫描、下载、设备信息、城市信息
+  pages: []
+- platform: harmony
+  name: XesWebView
+  type: har
+  package: "@xes/webview"
+  source_path: XesWebView
+  business: WebView/H5 容器与 JSBridge；关键词：网页、webview、browser、h5、jsbridge、返回键、speaking、语音、vad、webrtc、getusermedia、麦克风权限
+  pages:
+  - name: XesWebview
+    kind: page
+    route: talxesapp://Main/Browser
+    source: XesWebView/src/main/ets/components/XesWebview.ets:150
+  - name: SpeakingWebPage
+    kind: page
+    route: talxesapp://common/speaking
+    source: XesWebView/src/main/ets/components/SpeakingWeb/SpeakingWebPage.ets:20
+  - name: MainAIPage
+    kind: page
+    route: talxesapp://xes/MainAIPage
+    source: XesWebView/src/main/ets/components/AIPage/MainAIPage.ets:12
+- platform: harmony
+  name: XesMediaModule
+  type: har
+  package: "@xes/media-module"
+  source_path: XesMediaModule
+  business: 媒体：音视频播放、录音/录屏/相机能力；关键词：网页、webview、browser、h5、jsbridge、返回键、speaking、语音、vad、webrtc、getusermedia、麦克风权限
+  pages:
+  - name: XesAppAudioPlayerPage
+    kind: page
+    route: talxesapp://XesMediaModule/XesAppAudioPlayerPage
+    source: XesMediaModule/src/main/ets/MediaAudioPlayView/XesAppAudioPlayerPage.ets:38
+  - name: XesPlayerPage
+    kind: page
+    route: talxesapp://XesMediaModule/XesPlayerPage
+    source: XesMediaModule/src/main/ets/MediaPlayerView/XesPlayerPage.ets:11
+- platform: harmony
+  name: XesCommonUI
+  type: har
+  package: "@xes/common-ui"
+  source_path: XesCommonUI
+  business: 公共 UI 组件；关键词：公共组件、弹窗、toast、空态、skeleton、图片预览
+  pages: []
+- platform: harmony
+  name: XesCalendar
+  type: har
+  package: "@xes/calendar"
+  source_path: XesCalendar
+  business: 日历/课表与日程；关键词：课表、日历、calendar、经纬度、地图
+  pages: []
+- platform: harmony
+  name: XesAnalytics
+  type: har
+  package: "@xes/analytics"
+  source_path: XesAnalytics
+  business: 埋点与分析；关键词：埋点、analytics、sls、日志、speaking埋点
+  pages: []
+- platform: harmony
+  name: XesBugGenie
+  type: har
+  package: "@xes/bug-genie"
+  source_path: XesBugGenie
+  business: 调试浮球/扫码/Issue 入口；关键词：buggenie、调试、浮球、摇一摇、扫码、issue
+  pages: []
+- platform: harmony
+  name: XesVoicePaasAuth
+  type: har
+  package: "@xes/paas-auth-url"
+  source_path: XesVoicePaasAuth
+  business: 语音 PaaS 认证
+  pages: []
+- platform: harmony
+  name: XesClassLearn
+  type: har
+  package: "@xes/class-learn"
+  source_path: XesClassLearn
+  business: 课堂学习：班级学习 Tab、答题、错题分享、公开课、点卡；关键词：相机、麦克风、录音、录屏、媒体、上传
+  pages:
+  - name: CameraAndAlbumPage
+    kind: page
+    route: talxesapp://classLearn/CameraAndAlbumPage
+    source: XesClassLearn/src/main/ets/page/camera/CameraAndAlbumPage.ets:28
+  - name: ClassLearnEngLibraryH5Page
+    kind: page
+    route: talxesapp://classLearn/ClassLearnEngLibraryH5Page
+    source: XesClassLearn/src/main/ets/page/ClassLearnEngLibraryH5Page.ets:17
+  - name: ClassLearnErrorBookSharePage
+    kind: page
+    route: talxesapp://classLearn/ClassLearnErrorBookSharePage
+    source: XesClassLearn/src/main/ets/page/ClassLearnErrorBookSharePage.ets:19
+  - name: ClassLearnHomeWorkSharePage
+    kind: page
+    route: talxesapp://classLearn/ClassLearnHomeWorkSharePage
+    source: XesClassLearn/src/main/ets/page/ClassLearnHomeWorkSharePage.ets:19
+  - name: ClassLearnSpokenIsLandH5Page
+    kind: page
+    route: talxesapp://classLearn/ClassLearnSpokenIsLandH5Page
+    source: XesClassLearn/src/main/ets/page/ClassLearnSpokenIsLandH5Page.ets:14
+  - name: ClassLearnSubjectiveAnswerPage
+    kind: page
+    route: talxesapp://classLearn/ClassLearnSubjectiveAnswerPage
+    source: XesClassLearn/src/main/ets/page/ClassLearnSubjectiveAnswerPage.ets:13
+  - name: ClassLearnVideoAnswerPage
+    kind: page
+    route: talxesapp://classLearn/ClassLearnVideoAnswerPage
+    source: XesClassLearn/src/main/ets/page/ClassLearnVideoAnswerPage.ets:19
+  - name: ClassLearnWebView
+    kind: page
+    route: talxesapp://classLearn/ClassLearnWebView
+    source: XesClassLearn/src/main/ets/components/ClassLearnWebView.ets:11
+  - name: ClassLearnYunTingKePage
+    kind: page
+    route: talxesapp://classLearn/ClassLearnYunTingKePage
+    source: XesClassLearn/src/main/ets/page/ClassLearnYunTingKePage.ets:14
+  - name: LiteracyReadPage
+    kind: page
+    route: talxesapp://classLearn/LiteracyReadPage
+    source: XesClassLearn/src/main/ets/page/LiteracyReadPage.ets:10
+  - name: PointCardPage
+    kind: page
+    route: talxesapp://classLearn/PointCardPage
+    source: XesClassLearn/src/main/ets/page/PointCardPage.ets:9
+- platform: harmony
+  name: XesLogService
+  type: har
+  package: "@xes/log-service"
+  source_path: XesLogService
+  business: 日志服务；关键词：埋点、analytics、sls、日志、speaking埋点
+  pages: []
+- platform: android
+  name: apphome
+  type: android_gradle_module
+  source_path: XesApp_Business_Modules/apphome
+  business: 首页/主框架与首页业务模块
+  pages:
+  - name: AppWebViewActivity
+    kind: activity
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/web/AppWebViewActivity.java
+    route: "/xes/app/AppWebViewActivity"
+    route_source: ARouter @Route
+    route_line: 262
+  - name: AudioPlayActivity
+    kind: activity
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/audioplay/view/AudioPlayActivity.java
+    route: "/xes/app/AudioPlayActivity"
+    route_source: ARouter @Route
+    route_line: 74
+  - name: BaseHomeActivity
+    kind: activity
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/base/BaseHomeActivity.java
+  - name: BusinessNoticeActivity
+    kind: activity
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/message/activity/BusinessNoticeActivity.java
+    route: "/app/BusinessNoticeActivity"
+    route_source: ARouter @Route
+    route_line: 57
+  - name: CoursePackageFragment
+    kind: fragment
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/navigator/view/fragment/CoursePackageFragment.java
+  - name: DynamicTabH5Fragment
+    kind: fragment
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/dynamic_tab/DynamicTabH5Fragment.kt
+    route: "/xes/app/DynamicTabH5Fragment"
+    route_source: ARouter @Route
+    route_line: 92
+  - name: FullPhotoActivity
+    kind: activity
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/selectcourse/manager/FullPhotoActivity.java
+  - name: FullPhotoFragment
+    kind: fragment
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/selectcourse/manager/FullPhotoFragment.java
+  - name: FullScreenActivity
+    kind: activity
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/base/FullScreenActivity.java
+  - name: FullScreenMvpActivity
+    kind: activity
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/base/FullScreenMvpActivity.java
+  - name: HomeActivity
+    kind: activity
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/home/HomeActivity.kt
+    route: "/xes/app/HomeActivity"
+    route_source: ARouter @Route
+    route_line: 144
+  - name: HomeworkVideoRecordActivity
+    kind: activity
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/web/videohomework/HomeworkVideoRecordActivity.java
+  - name: MvpActivity
+    kind: activity
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/base/MvpActivity.java
+  - name: MvpFragment
+    kind: fragment
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/base/MvpFragment.java
+  - name: MyCollectionActivity
+    kind: activity
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/navigator/view/activity/MyCollectionActivity.java
+  - name: NewHomeworkVideoRecordActivity
+    kind: activity
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/web/videohomework/magical/NewHomeworkVideoRecordActivity.java
+  - name: NormalVideoPlayerActivity
+    kind: activity
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/web/NormalVideoPlayerActivity.kt
+  - name: NoticeDialogActivity
+    kind: activity
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/message/activity/NoticeDialogActivity.java
+    route: "/xes/app/NoticeDialogActivity"
+    route_source: ARouter @Route
+    route_line: 50
+  - name: PaintActivity
+    kind: activity
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/common/activity/PaintActivity.java
+  - name: ReplyMeActivity
+    kind: activity
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/message/activity/ReplyMeActivity.java
+  - name: SchameFilterActivity
+    kind: activity
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/base/SchameFilterActivity.java
+    route: "/xes/app/arouter/manager"
+    route_source: ARouter @Route
+    route_line: 15
+  - name: SchemeActivity
+    kind: activity
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/web/SchemeActivity.java
+  - name: SchemeManagerActivity
+    kind: activity
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/web/SchemeManagerActivity.java
+    route: "/xes/app/SchemeManagerActivity"
+    route_source: ARouter @Route
+    route_line: 114
+  - name: ServiceCenterMapDetailActivity
+    kind: activity
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/servicecenter/view/ServiceCenterMapDetailActivity.java
+    route: "/xes/app/ServiceCenterMapDetailActivity"
+    route_source: ARouter @Route
+    route_line: 24
+  - name: SimplePhotoFragment
+    kind: fragment
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/selectcourse/manager/SimplePhotoFragment.java
+  - name: SimpleVideoFragment
+    kind: fragment
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/selectcourse/manager/SimpleVideoFragment.java
+  - name: XesBaseActivity
+    kind: activity
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/base/XesBaseActivity.java
+  source_ref: apphome-V7.107.0.9-SNAPSHOT-2874
+  source_commit: 387c543c167ff7903803a075992cf89540f93ad1
+- platform: android
+  name: atc_course
+  type: android_gradle_module
+  source_path: XesApp_Business_Modules/atc_course
+  business: ATC 课程业务
+  pages:
+  - name: AdjustCourseActivity
+    kind: activity
+    source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/adjustcourse/mycourse/AdjustCourseActivity.kt
+    route: "/adjust/AdjustCourseActivity"
+    route_source: ARouter @Route
+    route_line: 37
+  - name: AdjustCourseBaseActivity
+    kind: activity
+    source: atc_course/src/main/java/com/tal/xes/business/atc/base/AdjustCourseBaseActivity.kt
+  - name: AdjustCourseDetailActivity
+    kind: activity
+    source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/adjustcourse/AdjustCourseDetailActivity.kt
+  - name: AdjustCourseSuccActivity
+    kind: activity
+    source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/adjustcourse/AdjustCourseSuccActivity.kt
+  - name: AdjustSelectLessonActivity
+    kind: activity
+    source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/adjustcourse/lessons/AdjustSelectLessonActivity.kt
+    route: "/adjust/AdjustSelectLessonActivity"
+    route_source: ARouter @Route
+    route_line: 38
+  - name: ChooseNewClassActivity
+    kind: activity
+    source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/transfclass/activity/ChooseNewClassActivity.kt
+    route: "/transf/ChooseNewClassActivity"
+    route_source: ARouter @Route
+    route_line: 43
+  - name: ChooseNewClassFragment
+    kind: fragment
+    source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/transfclass/fragment/ChooseNewClassFragment.kt
+  - name: CourseChooseActivity
+    kind: activity
+    source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/adjustcourse/coursechoose/activity/CourseChooseActivity.kt
+    route: "/adjust/CourseChooseActivity"
+    route_source: ARouter @Route
+    route_line: 33
+  - name: CourseChooseFragment
+    kind: fragment
+    source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/adjustcourse/coursechoose/fragment/CourseChooseFragment.kt
+  - name: CrossReportHelpActivity
+    kind: activity
+    source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/crossreport/activity/CrossReportHelpActivity.kt
+  - name: CrossReportListActivity
+    kind: activity
+    source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/crossreport/activity/CrossReportListActivity.kt
+    route: "/crossreport/CrossReportListActivity"
+    route_source: ARouter @Route
+    route_line: 69
+  - name: CrossReportSucRecordActivity
+    kind: activity
+    source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/crossreport/activity/CrossReportSucRecordActivity.kt
+  - name: CurriculumListDescActivity
+    kind: activity
+    source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/classes_desc/CurriculumListDescActivity.kt
+    route: "/adjust/CurriculumListDescActivity"
+    route_source: ARouter @Route
+    route_line: 29
+  - name: CurriculumListDescFragment
+    kind: fragment
+    source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/classes_desc/CurriculumListDescFragment.kt
+  - name: TransfClassActivity
+    kind: activity
+    source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/transfclass/activity/TransfClassActivity.kt
+    route: "/transf/TransfClassActivity"
+    route_source: ARouter @Route
+    route_line: 55
+  - name: TransfClassDetailActivity
+    kind: activity
+    source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/transfclass/activity/TransfClassDetailActivity.kt
+    route: "/transf/TransfClassDetailActivity"
+    route_source: ARouter @Route
+    route_line: 43
+  - name: TransfSuccActivity
+    kind: activity
+    source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/transfclass/activity/TransfSuccActivity.kt
+    route: "/transf/TransfSuccActivity"
+    route_source: ARouter @Route
+    route_line: 52
+  - name: TransferClassConfirmActivity
+    kind: activity
+    source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/transfclass/activity/TransferClassConfirmActivity.kt
+    route: "/transf/TransferClassConfirmActivity"
+    route_source: ARouter @Route
+    route_line: 55
+  source_ref: atc_course-V7.107.0.9-SNAPSHOT-2874
+  source_commit: 387c543c167ff7903803a075992cf89540f93ad1
+- platform: android
+  name: chatroom
+  type: android_gradle_module
+  source_path: XesApp_Business_Modules/chatroom
+  business: 消息/聊天
+  pages: []
+  source_ref: chatroom-V7.107.0.9-SNAPSHOT-2874
+  source_commit: 387c543c167ff7903803a075992cf89540f93ad1
+- platform: android
+  name: classgroup
+  type: android_gradle_module
+  source_path: XesApp_Business_Modules/classgroup
+  business: 班级/课程群
+  pages:
+  - name: ClassAndVenueAppraiseActivity
+    kind: activity
+    source: classgroup/src/main/java/com/tal/xes/app/message/mvp/view/ClassAndVenueAppraiseActivity.java
+    route: "/evaluate/classAndVenueAppraise"
+    route_source: ARouter @Route
+    route_line: 99
+  - name: ClassAppraiseActivity
+    kind: activity
+    source: classgroup/src/main/java/com/tal/xes/app/message/mvp/view/ClassAppraiseActivity.java
+    route: "/Business/XesAppCourseAppraiseVC"
+    route_source: ARouter @Route
+    route_line: 78
+  - name: EvaluateListActivity
+    kind: activity
+    source: classgroup/src/main/java/com/tal/xes/app/message/mvp/view/EvaluateListActivity.java
+    route: "/evaluate/list"
+    route_source: ARouter @Route
+    route_line: 40
+  - name: MessageDetailActivity
+    kind: activity
+    source: classgroup/src/main/java/com/tal/xes/app/message/mvvm/activity/MessageDetailActivity.kt
+    route: "/classgroup/message/MessageDetailActivity"
+    route_source: ARouter @Route
+    route_line: 56
+  - name: NewMessageListActivity
+    kind: activity
+    source: classgroup/src/main/java/com/tal/xes/app/message/mvvm/activity/NewMessageListActivity.kt
+    route: "/classgroup/message/MessageListActivity"
+    route_source: ARouter @Route
+    route_line: 60
+  - name: SelectVenueDialogActivity
+    kind: activity
+    source: classgroup/src/main/java/com/tal/xes/app/message/mvp/view/SelectVenueDialogActivity.java
+  source_ref: classgroup-V7.107.0.9-SNAPSHOT-2874
+  source_commit: 387c543c167ff7903803a075992cf89540f93ad1
+- platform: android
+  name: classroom
+  type: android_gradle_module
+  source_path: XesApp_Business_Modules/classroom
+  business: 直播/教室
+  pages:
+  - name: ClassRoomFragment
+    kind: fragment
+    source: classroom/src/main/java/com/xes/classroom/mvp/room/view/ClassRoomFragment.kt
+    route: "/classroom/ClassRoomFragment"
+    route_source: ARouter @Route
+    route_line: 87
+  - name: FutureClassScheduleActivity
+    kind: activity
+    source: classroom/src/main/java/com/xes/classroom/mvp/schedule/activity/FutureClassScheduleActivity.java
+    route: "/classroom/FutureClassScheduleActivity"
+    route_source: ARouter @Route
+    route_line: 55
+  - name: MyClassActivity
+    kind: activity
+    source: classroom/src/main/java/com/xes/classroom/mvp/schedule/activity/MyClassActivity.java
+    route: "/classroom/MyClassActivity"
+    route_source: ARouter @Route
+    route_line: 58
+  - name: NewClassScheduleActivity
+    kind: activity
+    source: classroom/src/main/java/com/xes/classroom/mvp/schedule/activity/NewClassScheduleActivity.java
+    route: "/classroom/ClassScheduleActivity"
+    route_source: ARouter @Route
+    route_line: 84
+  - name: NewEndClassActivity
+    kind: activity
+    source: classroom/src/main/java/com/xes/classroom/mvp/schedule/activity/NewEndClassActivity.java
+    route: "/classroom/NewEndClassActivity"
+    route_source: ARouter @Route
+    route_line: 52
+  source_ref: classroom-V7.107.0.9-SNAPSHOT-2874
+  source_commit: 387c543c167ff7903803a075992cf89540f93ad1
+- platform: android
+  name: common_ktx
+  type: android_gradle_module
+  source_path: XesApp_Business_Modules/common_ktx
+  business: 公共 Kotlin 工具
+  pages:
+  - name: BaseAppLayoutActivity
+    kind: activity
+    source: common_ktx/src/main/java/com/tal/xes/app/common/ktx/base/BaseAppLayoutActivity.kt
+  - name: BaseAppLayoutBindingActivity
+    kind: activity
+    source: common_ktx/src/main/java/com/tal/xes/app/common/ktx/base/BaseAppLayoutBindingActivity.kt
+  - name: BaseDialogFragment
+    kind: fragment
+    source: common_ktx/src/main/java/com/tal/xes/app/common/ktx/widget/dialogfragment/BaseDialogFragment.kt
+  - name: BaseFullScreenMvvmActivity
+    kind: activity
+    source: common_ktx/src/main/java/com/tal/xes/app/common/ktx/base/BaseFullScreenMvvmActivity.kt
+  - name: BaseMVVMAppLayoutActivity
+    kind: activity
+    source: common_ktx/src/main/java/com/tal/xes/app/common/ktx/base/BaseMVVMAppLayoutActivity.kt
+  - name: BaseMvvmActivity
+    kind: activity
+    source: common_ktx/src/main/java/com/tal/xes/app/common/ktx/base/BaseMvvmActivity.kt
+  - name: BaseMvvmFragment
+    kind: fragment
+    source: common_ktx/src/main/java/com/tal/xes/app/common/ktx/base/BaseMvvmFragment.kt
+  - name: ChangeServersActivity
+    kind: activity
+    source: common_ktx/src/main/java/com/tal/xes/app/common/ktx/view/ChangeServersActivity.java
+    route: "/common_ktx/ChangeServersActivity"
+    route_source: ARouter @Route
+    route_line: 62
+  - name: FullPhotoActivity
+    kind: activity
+    source: common_ktx/src/main/java/com/tal/xes/app/common/ktx/mvvm/fullphoto/FullPhotoActivity.kt
+    route: "/common_ktx/FullPhotoActivity"
+    route_source: ARouter @Route
+    route_line: 18
+  - name: FullVideoActivity
+    kind: activity
+    source: common_ktx/src/main/java/com/tal/xes/app/common/ktx/mvvm/fullvideo/FullVideoActivity.kt
+    route: "/common_ktx/FullVideoActivity"
+    route_source: ARouter @Route
+    route_line: 17
+  - name: RegistPluginActivity
+    kind: activity
+    source: common_ktx/src/main/java/com/tal/xes/app/common/ktx/mvp/register/view/RegistPluginActivity.java
+    route: "/common_ktx/RegistPluginActivity"
+    route_source: ARouter @Route
+    route_line: 36
+  - name: UpdateDialogActivity
+    kind: activity
+    source: common_ktx/src/main/java/com/tal/xes/app/common/ktx/update/UpdateDialogActivity.java
+    route: "/common_ktx/UpdateDialogActivity"
+    route_source: ARouter @Route
+    route_line: 68
+  - name: ViewFragment
+    kind: fragment
+    source: common_ktx/src/main/java/com/tal/xes/app/common/ktx/mvvm/courseselect/fragment/ViewFragment.kt
+  source_ref: common_ktx-V7.107.0.10-SNAPSHOT-2880
+  source_commit: c37ecf62f9d6f932ba31b48f868943b1f287f138
+- platform: android
+  name: commonbusiness
+  type: android_gradle_module
+  source_path: XesApp_Business_Modules/commonbusiness
+  business: 公共业务
+  pages:
+  - name: AISpeakOverlayFragment
+    kind: fragment
+    source: commonbusiness/src/main/java/com/xes/business/camera/overlay/AISpeakOverlayFragment.kt
+  - name: AiCameraActivity
+    kind: activity
+    source: commonbusiness/src/main/java/com/xes/business/camera/AiCameraActivity.kt
+  - name: AsrTestActivity
+    kind: activity
+    source: commonbusiness/src/main/java/com/xes/business/speech/AsrTestActivity.kt
+    route: "/commonbusiness/AsrTestActivity"
+    route_source: ARouter @Route
+    route_line: 22
+  - name: BaseCameraOverlayFragment
+    kind: fragment
+    source: commonbusiness/src/main/java/com/xes/business/camera/overlay/BaseCameraOverlayFragment.kt
+  - name: HomeworkOverlayFragment
+    kind: fragment
+    source: commonbusiness/src/main/java/com/xes/business/camera/overlay/HomeworkOverlayFragment.kt
+  - name: PdfViewerAndPrintActivity
+    kind: activity
+    source: commonbusiness/src/main/java/com/xes/business/pdf/PdfViewerAndPrintActivity.java
+  - name: PhotoCropActivity
+    kind: activity
+    source: commonbusiness/src/main/java/com/xes/business/camera/PhotoCropActivity.kt
+  - name: PhotoQuestionOverlayFragment
+    kind: fragment
+    source: commonbusiness/src/main/java/com/xes/business/camera/overlay/PhotoQuestionOverlayFragment.kt
+  source_ref: commonbusiness-V7.107.0.9-SNAPSHOT-2874
+  source_commit: 387c543c167ff7903803a075992cf89540f93ad1
+- platform: android
+  name: course
+  type: android_gradle_module
+  source_path: XesApp_Business_Modules/course
+  business: 课程中心：课程列表/详情、选课、调课
+  pages:
+  - name: AddPriceGoodsListActivity
+    kind: activity
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/detail/AddPriceGoodsListActivity.kt
+    route: "/course/AddPriceGoodsListActivity"
+    route_source: ARouter @Route
+    route_line: 40
+  - name: BaseCourseListActivity
+    kind: activity
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/basecourse/BaseCourseListActivity.kt
+  - name: ClassDetailActivity
+    kind: activity
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/detail/ClassDetailActivity.kt
+    route: "/course/ClassDetailActivity"
+    route_source: ARouter @Route
+    route_line: 77
+  - name: ClassEvaluateActivity
+    kind: activity
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/detail/ClassEvaluateActivity.kt
+    route: "/course/ClassEvaluateActivity"
+    route_source: ARouter @Route
+    route_line: 23
+  - name: CourseConvertCompleteActivity
+    kind: activity
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/courseredemption/activity/CourseConvertCompleteActivity.kt
+    route: "/course/CourseConvertCompleteActivity"
+    route_source: ARouter @Route
+    route_line: 15
+  - name: CourseOutlineActivity
+    kind: activity
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/detail/CourseOutlineActivity.kt
+    route_ref: ACTIVITY_COURSE_OUTLINE
+    route_source: ARouter @Route (unresolved constant)
+  - name: CourseRedemptionListActivity
+    kind: activity
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/courseredemption/activity/CourseRedemptionListActivity.kt
+    route: "/course/CourseRedemptionListActivity"
+    route_source: ARouter @Route
+    route_line: 51
+  - name: CourseScanActivity
+    kind: activity
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/courseredemption/activity/CourseScanActivity.kt
+    route: "/course/CourseScanActivity"
+    route_source: ARouter @Route
+    route_line: 25
+  - name: DetailBannerPhotoFragment
+    kind: fragment
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/detail/fragment/DetailBannerPhotoFragment.kt
+  - name: DetailBannerVideoFragment
+    kind: fragment
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/detail/fragment/DetailBannerVideoFragment.kt
+  - name: EmptyFragment
+    kind: fragment
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/shortvideo/fragment/EmptyFragment.kt
+  - name: FeatureCourseActivity
+    kind: activity
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/coursefeature/FeatureCourseActivity.kt
+    route: "/course/FeatureCourseActivity"
+    route_source: ARouter @Route
+    route_line: 36
+  - name: FeatureCourseFragment
+    kind: fragment
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/coursefeature/FeatureCourseFragment.kt
+  - name: GoodsDetailActivity
+    kind: activity
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/detail/GoodsDetailActivity.kt
+    route: "/course/GoodsDetailActivity"
+    route_source: ARouter @Route
+    route_line: 39
+  - name: GoodsListActivity
+    kind: activity
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/detail/GoodsListActivity.kt
+    route: "/course/GoodsListActivity"
+    route_source: ARouter @Route
+    route_line: 36
+  - name: HomeCityDialogFragment
+    kind: fragment
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/home/fragment/HomeCityDialogFragment.kt
+  - name: HomeGradeDialogFragment
+    kind: fragment
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/home/fragment/HomeGradeDialogFragment.kt
+  - name: HomeNewFragment
+    kind: fragment
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/home/fragment/HomeNewFragment.kt
+  - name: HomeParentNewFragment
+    kind: fragment
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/home/fragment/HomeParentNewFragment.kt
+    route: "/course/HomeParentFragmentNew"
+    route_source: ARouter @Route
+    route_line: 71
+  - name: HomeSubjectsFragment
+    kind: fragment
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/home/fragment/HomeSubjectsFragment.kt
+    route: "/course/HomeSubjectsFragment"
+    route_source: ARouter @Route
+    route_line: 46
+  - name: HomeTestActivity
+    kind: activity
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/home/activity/HomeTestActivity.kt
+    route: "/course/HomeTestActivity"
+    route_source: ARouter @Route
+    route_line: 15
+  - name: LongTermClassSecondActivity
+    kind: activity
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/coursepattern/activity/LongTermClassSecondActivity.kt
+    route: "/course/LongTermClassSecondActivity"
+    route_source: ARouter @Route
+    route_line: 19
+  - name: LongTermClassSecondFragment
+    kind: fragment
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/coursepattern/fragment/LongTermClassSecondFragment.kt
+  - name: NewSingleSubjectActivity
+    kind: activity
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/home/activity/NewSingleSubjectActivity.kt
+    route: "/course/NewSingleSubjectActivity"
+    route_source: ARouter @Route
+    route_line: 66
+  - name: NewSingleSubjectFragment
+    kind: fragment
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/home/fragment/NewSingleSubjectFragment.kt
+  - name: PreClass1v1ListActivity
+    kind: activity
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/coursepre1v1/PreClass1v1ListActivity.kt
+    route: "/course/ProClass1v1ListActivity"
+    route_source: ARouter @Route
+    route_line: 20
+  - name: PreClass1v1ListFragment
+    kind: fragment
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/coursepre1v1/PreClass1v1ListFragment.kt
+  - name: ReplayClassActivity
+    kind: activity
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/replayclass/ReplayClassActivity.kt
+    route: "/course/ReplayClassActivity"
+    route_source: ARouter @Route
+    route_line: 44
+  - name: SelectCourseDiscountActivity
+    kind: activity
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/coursediscount/activity/SelectCourseDiscountActivity.kt
+    route: "/course/SelectCourseDiscountActivity"
+    route_source: ARouter @Route
+    route_line: 49
+  - name: SelectCourseDiscountFragment
+    kind: fragment
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/coursediscount/fragment/SelectCourseDiscountFragment.kt
+  - name: SelectCoursePatternActivity
+    kind: activity
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/coursepattern/activity/SelectCoursePatternActivity.kt
+    route: "/course/SelectCoursePatternActivity"
+    route_source: ARouter @Route
+    route_line: 40
+  - name: SelectCoursePatternFragment
+    kind: fragment
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/coursepattern/fragment/SelectCoursePatternFragment.kt
+  - name: ShortTermClassSecondActivity
+    kind: activity
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/coursepattern/activity/ShortTermClassSecondActivity.kt
+    route: "/course/ShortTermClassSecondActivity"
+    route_source: ARouter @Route
+    route_line: 15
+  - name: ShortTermClassSecondFragment
+    kind: fragment
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/coursepattern/fragment/ShortTermClassSecondFragment.kt
+  - name: ShortVideoActivity
+    kind: activity
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/shortvideo/activity/ShortVideoActivity.kt
+    route: "/course/ShortVideoActivity"
+    route_source: ARouter @Route
+    route_line: 25
+  - name: SubjectActivity
+    kind: activity
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/home/activity/SubjectActivity.kt
+    route: "/course/SubjectActivity"
+    route_source: ARouter @Route
+    route_line: 34
+  - name: SubjectModeFirstFragment
+    kind: fragment
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/home/fragment/SubjectModeFirstFragment.kt
+  - name: SubjectsActivity
+    kind: activity
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/home/activity/SubjectsActivity.kt
+    route: "/course/SubjectsActivity"
+    route_source: ARouter @Route
+    route_line: 28
+  - name: VideoFragment
+    kind: fragment
+    source: course/src/main/java/com/tal/xes/business/course/mvvm/shortvideo/fragment/VideoFragment.kt
+  source_ref: course-V7.107.0.9-SNAPSHOT-2874
+  source_commit: 387c543c167ff7903803a075992cf89540f93ad1
+- platform: android
+  name: purchase
+  type: android_gradle_module
+  source_path: XesApp_Business_Modules/purchase
+  business: 购课/支付/收银台/订单
+  pages:
+  - name: AlipayPayActivity
+    kind: activity
+    source: purchase/src/main/java/com/tal/xes/business/purchase/pay/AlipayPayActivity.java
+  - name: CheckstandActivity
+    kind: activity
+    source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/CheckstandActivity.java
+    route: "/purchase/CheckstandActivity"
+    route_source: ARouter @Route
+    route_line: 143
+  - name: CourseCartActivity
+    kind: activity
+    source: purchase/src/main/java/com/tal/xes/business/purchase/mvvm/cart/CourseCartActivity.kt
+    route: "/purchase/CourseCartActivity"
+    route_source: ARouter @Route
+    route_line: 66
+  - name: JointRefundActivity
+    kind: activity
+    source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/tuifei/view/JointRefundActivity.kt
+  - name: MyElectronicAgreementActivity
+    kind: activity
+    source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/MyElectronicAgreementActivity.java
+  - name: OrderPayActivity
+    kind: activity
+    source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/OrderPayActivity.java
+    route: "/purchase/OrderPayActivity"
+    route_source: ARouter @Route
+    route_line: 48
+  - name: OrderPayFragment
+    kind: fragment
+    source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/fragment/OrderPayFragment.java
+  - name: OrderScholarShipFragment
+    kind: fragment
+    source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/fragment/OrderScholarShipFragment.java
+  - name: PYComfirmOrderActivity
+    kind: activity
+    source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/PYComfirmOrderActivity.java
+    route: "/purchase/PYConfirmOrderActivity"
+    route_source: ARouter @Route
+    route_line: 134
+  - name: PayHistoryActivity
+    kind: activity
+    source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/PayHistoryActivity.java
+    route: "/purchase/PayHistoryActivity"
+    route_source: ARouter @Route
+    route_line: 40
+  - name: PaySuccessActivity
+    kind: activity
+    source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/PaySuccessActivity.java
+    route: "/purchase/PaySuccessActivity"
+    route_source: ARouter @Route
+    route_line: 80
+  - name: PayWebviewActivity
+    kind: activity
+    source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/PayWebviewActivity.java
+  - name: PurchaseRefundDetialActivity
+    kind: activity
+    source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/purchasegroup/view/activity/PurchaseRefundDetialActivity.java
+  - name: PurchaseSuccActivity
+    kind: activity
+    source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/PurchaseSuccActivity.java
+  - name: RefundApplySuccActivity
+    kind: activity
+    source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/RefundApplySuccActivity.java
+  - name: ScholarshipRefundProgressActivity
+    kind: activity
+    source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/purchasegroup/view/activity/ScholarshipRefundProgressActivity.kt
+  - name: ScholarshipRefundRequestActivity
+    kind: activity
+    source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/tuifei/view/ScholarshipRefundRequestActivity.kt
+  - name: TuanOrderPayListActivity
+    kind: activity
+    source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/purchasegroup/view/activity/TuanOrderPayListActivity.java
+  - name: TuifeiActivity
+    kind: activity
+    source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/tuifei/view/TuifeiActivity.java
+  - name: TuifeiExpandReasonActivity
+    kind: activity
+    source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/tuifei/view/TuifeiExpandReasonActivity.java
+  - name: TuifeiProgressActivity
+    kind: activity
+    source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/tuifei/view/TuifeiProgressActivity.java
+  source_ref: purchase-V7.107.0.9-SNAPSHOT-2874
+  source_commit: 387c543c167ff7903803a075992cf89540f93ad1
+- platform: android
+  name: search
+  type: android_gradle_module
+  source_path: XesApp_Business_Modules/search
+  business: 搜索
+  pages:
+  - name: AiCloseSearchResultActivity
+    kind: activity
+    source: search/src/main/java/com/tal/xes/business/search/mvvm/AiCloseSearchResultActivity.kt
+  - name: AiSearchActivity
+    kind: activity
+    source: search/src/main/java/com/tal/xes/business/search/mvvm/AiSearchActivity.kt
+    route: "/search/AiSearchActivity"
+    route_source: ARouter @Route
+    route_line: 81
+  - name: AiSearchResultActivity
+    kind: activity
+    source: search/src/main/java/com/tal/xes/business/search/mvvm/AiSearchResultActivity.kt
+    route: "/search/AiSearchResultActivity"
+    route_source: ARouter @Route
+    route_line: 43
+  - name: SearchActivity
+    kind: activity
+    source: search/src/main/java/com/tal/xes/business/search/mvvm/SearchActivity.kt
+    route: "/search/SearchActivity"
+    route_source: ARouter @Route
+    route_line: 62
+  - name: SearchResultActivity
+    kind: activity
+    source: search/src/main/java/com/tal/xes/business/search/mvvm/SearchResultActivity.kt
+    route: "/search/SearchResultActivity"
+    route_source: ARouter @Route
+    route_line: 53
+  source_ref: search-V7.107.0.9-SNAPSHOT-2874
+  source_commit: 387c543c167ff7903803a075992cf89540f93ad1
+- platform: android
+  name: sobot
+  type: android_gradle_module
+  source_path: XesApp_Business_Modules/sobot
+  business: 智能客服/机器人
+  pages: []
+  source_ref: 
+  note: no 107 tag in local shared clone; module not active in 107 settings.gradle
+    (commented out) or legacy
+- platform: android
+  name: ucenter
+  type: android_gradle_module
+  source_path: XesApp_Business_Modules/ucenter
+  business: 用户中心：学员、账号、地址等
+  pages:
+  - name: ABCActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/ABCActivity.java
+  - name: AddHaveStudentFragment
+    kind: fragment
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/fragment/AddHaveStudentFragment.java
+  - name: AddNewStudentFragment
+    kind: fragment
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/fragment/AddNewStudentFragment.java
+  - name: AddStudentActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/AddStudentActivity.java
+  - name: AddressAddActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/AddressAddActivity.java
+  - name: AddressSelectActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/AddressSelectActivity.java
+    route: "/center/AddressSelectActivity"
+    route_source: ARouter @Route
+    route_line: 52
+  - name: AreaActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/AreaActivity.java
+  - name: BasePicAndVideoActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/teacherinfo/base/BasePicAndVideoActivity.java
+  - name: BlackListUserActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/BlackListUserActivity.java
+  - name: ClipActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/ClipActivity.java
+  - name: CouponActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/CouponActivity.java
+    route: "/center/CouponActivity"
+    route_source: ARouter @Route
+    route_line: 40
+  - name: CouponExchangeActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/CouponExchangeActivity.java
+  - name: CouponFragment
+    kind: fragment
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/fragment/CouponFragment.java
+  - name: FullPhotoActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/FullPhotoActivity.java
+  - name: FullPhotoFragment
+    kind: fragment
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/fragment/FullPhotoFragment.java
+  - name: FullScreenActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/base/FullScreenActivity.java
+  - name: InternalTestActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/InternalTestActivity.java
+  - name: KickOutActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/KickOutActivity.java
+  - name: LanguageActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/LanguageActivity.java
+  - name: LoginNoPwActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/LoginNoPwActivity.kt
+    route: "/PermissionSettingPage/studentLogin"
+    route_source: ARouter @Route
+    route_line: 25
+  - name: MineBannerFragment
+    kind: fragment
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/fragment/MineBannerFragment.java
+  - name: MyAccountActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/MyAccountActivity.java
+  - name: MyConcernClassActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/MyConcernClassActivity.java
+    route: "/center/MyConcernClassActivity"
+    route_source: ARouter @Route
+    route_line: 65
+  - name: PYCouponActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/PYCouponActivity.java
+    route: "/center/PYCouponActivity"
+    route_source: ARouter @Route
+    route_line: 72
+  - name: PYStudentInfoActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/PYStudentInfoActivity.java
+  - name: ParentalPraisePhotoActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/ParentalPraisePhotoActivity.java
+    route: "/center/ParentalPraisePhotoActivity"
+    route_source: ARouter @Route
+    route_line: 21
+  - name: ParentsModifyActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/ParentsModifyActivity.java
+  - name: PermissionManageActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/PermissionManageActivity.java
+    route: "/ucenter/PermissionManageActivity"
+    route_source: ARouter @Route
+    route_line: 37
+  - name: PersonalEvaluationActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/PersonalEvaluationActivity.java
+    route: "/center/PersonalEvaluationActivity"
+    route_source: ARouter @Route
+    route_line: 42
+  - name: PhoneVerifyCodeActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/PhoneVerifyCodeActivity.kt
+    route: "/center/phoneVerifyCodeActivity"
+    route_source: ARouter @Route
+    route_line: 22
+  - name: PicAndVideoActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/teacherinfo/activity/PicAndVideoActivity.kt
+  - name: PrivacyActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/PrivacyActivity.kt
+    route: "/center/PrivacyActivity"
+    route_source: ARouter @Route
+    route_line: 33
+  - name: PrivacyRecommendActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/PrivacyRecommendActivity.kt
+  - name: QRActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/QRActivity.java
+  - name: QRNewActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/QRNewActivity.kt
+    route: "/center/QRNewActivity"
+    route_source: ARouter @Route
+    route_line: 39
+  - name: ScreenLockConfigActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/ScreenLockConfigActivity.kt
+    route: "/center/screenLockConfigActivity"
+    route_source: ARouter @Route
+    route_line: 26
+  - name: SelectCityDialogActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/SelectCityDialogActivity.java
+  - name: SelectGradDialogActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/SelectGradDialogActivity.java
+  - name: ServiceCenterActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/ServiceCenterActivity.java
+    route: "/center/ServiceCenterActivity"
+    route_source: ARouter @Route
+    route_line: 33
+  - name: ServiceCenterListFragment
+    kind: fragment
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/fragment/ServiceCenterListFragment.java
+  - name: ServiceCenterSelectClassListActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/ServiceCenterSelectClassListActivity.java
+  - name: SimplePhotoFragment
+    kind: fragment
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/fragment/SimplePhotoFragment.java
+  - name: SimpleVideoFragment
+    kind: fragment
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/fragment/SimpleVideoFragment.java
+  - name: SpecialTeacherActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/SpecialTeacherActivity.java
+    route: "/special/teacher"
+    route_source: ARouter @Route
+    route_line: 42
+  - name: StudentCardActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/StudentCardActivity.java
+    route: "/center/StudentCardActivity"
+    route_source: ARouter @Route
+    route_line: 84
+  - name: StudyListActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/teacherinfo/activity/StudyListActivity.kt
+    route: "/center/StudyListActivity"
+    route_source: ARouter @Route
+    route_line: 31
+  - name: TeacherCommentFragment
+    kind: fragment
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/fragment/TeacherCommentFragment.java
+    route: "/center/TeacherCommentFragment"
+    route_source: ARouter @Route
+    route_line: 48
+  - name: TeacherCourseFragment
+    kind: fragment
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/fragment/TeacherCourseFragment.java
+  - name: TeacherDetailActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/TeacherDetailActivity.java
+    route: "/center/TeacherDetailActivity"
+    route_source: ARouter @Route
+    route_line: 54
+  - name: TeacherDetailNewActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/teacherinfo/activity/TeacherDetailNewActivity.kt
+    route: "/center/TeacherDetailNewActivity"
+    route_source: ARouter @Route
+    route_line: 50
+  - name: TeacherEvaluationActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/teacherinfo/activity/TeacherEvaluationActivity.java
+    route: "/center/TeacherEvaluationActivity"
+    route_source: ARouter @Route
+    route_line: 45
+  - name: TeacherInfoFragment
+    kind: fragment
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/fragment/TeacherInfoFragment.java
+    route: "/center/TeacherInfoFragment"
+    route_source: ARouter @Route
+    route_line: 70
+  - name: TeacherListActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/TeacherListActivity.java
+  - name: TeacherListBaseFragment
+    kind: fragment
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/fragment/TeacherListBaseFragment.java
+  - name: TeacherListFragment
+    kind: fragment
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/fragment/TeacherListFragment.java
+  - name: TeacherPictureFragment
+    kind: fragment
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/teacherinfo/fragment/TeacherPictureFragment.kt
+  - name: TeacherVideoFragment
+    kind: fragment
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/teacherinfo/fragment/TeacherVideoFragment.kt
+  - name: UserCenterFragment
+    kind: fragment
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/fragment/UserCenterFragment.java
+  - name: UserNameActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/UserNameActivity.java
+    route: "/center/UserNameActivity"
+    route_source: ARouter @Route
+    route_line: 40
+  - name: XesBaseActivity
+    kind: activity
+    source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/XesBaseActivity.java
+  source_ref: ucenter-V7.107.0.10-SNAPSHOT-2876
+  source_commit: ae32428341d89095bc171f06ca9e1d60250bdbc1
+- platform: android
+  name: vip
+  type: android_gradle_module
+  source_path: XesApp_Business_Modules/vip
+  business: 会员/权益
+  pages:
+  - name: TakePhotoAndSearchActivity
+    kind: activity
+    source: vip/src/main/java/com/tal/xes/business/vip/xpp/activity/TakePhotoAndSearchActivity.java
+  - name: VideoPlayActivity
+    kind: activity
+    source: vip/src/main/java/com/tal/xes/business/vip/xpp/activity/VideoPlayActivity.kt
+  - name: VipChooseSubjectActivity
+    kind: activity
+    source: vip/src/main/java/com/tal/xes/business/vip/choose/VipChooseSubjectActivity.kt
+  - name: VipHomeActivity
+    kind: activity
+    source: vip/src/main/java/com/tal/xes/business/vip/home/VipHomeActivity.kt
+    route_ref: Constant.RouterPath.VIP_HOME_ACTIVITY
+    route_source: ARouter @Route (unresolved constant)
+  - name: VipHomeFragment
+    kind: fragment
+    source: vip/src/main/java/com/tal/xes/business/vip/home/VipHomeFragment.kt
+    route_ref: Constant.RouterPath.VIP_HOME_FRAGMENT
+    route_source: ARouter @Route (unresolved constant)
+  - name: VipListActivity
+    kind: activity
+    source: vip/src/main/java/com/tal/xes/business/vip/secondlist/VipListActivity.kt
+    route_ref: Constant.RouterPath.VIP_LIST_ACTIVITY
+    route_source: ARouter @Route (unresolved constant)
+  - name: VipPurchaseActivity
+    kind: activity
+    source: vip/src/main/java/com/tal/xes/business/vip/purchase/VipPurchaseActivity.kt
+    route: "/vip/VipPurchaseActivity"
+    route_source: ARouter @Route
+    route_line: 31
+  source_ref: vip-V7.107.0.22-SNAPSHOT-2898
+  source_commit: d93c0dff84402e34b850477b82c215be442e381a
+- platform: android
+  name: xeslogin
+  type: android_gradle_module
+  source_path: XesApp_Business_Modules/xeslogin
+  business: 登录/鉴权
+  pages:
+  - name: AuthenticateActivity
+    kind: activity
+    source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/AuthenticateActivity.java
+    route: "/xeslogin/AuthenticateActivity"
+    route_source: ARouter @Route
+    route_line: 56
+  - name: ChangeCellphoneActivity
+    kind: activity
+    source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/ChangeCellphoneActivity.java
+    route: "/xeslogin/ChangeCellphoneActivity"
+    route_source: ARouter @Route
+    route_line: 64
+  - name: ChangeCellphoneNewActivity
+    kind: activity
+    source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/ChangeCellphoneNewActivity.java
+    route: "/xeslogin/ChangeCellphoneNewActivity"
+    route_source: ARouter @Route
+    route_line: 74
+  - name: ChangePasswordNewActivity
+    kind: activity
+    source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/ChangePasswordNewActivity.java
+    route: "/xeslogin/ChangePasswordNewActivity"
+    route_source: ARouter @Route
+    route_line: 57
+  - name: CheckSignDialogActivity
+    kind: activity
+    source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/CheckSignDialogActivity.java
+  - name: CompleteActivity
+    kind: activity
+    source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/CompleteActivity.java
+    route: "/xeslogin/CompleteActivity"
+    route_source: ARouter @Route
+    route_line: 87
+  - name: CompleteBusinessActivity
+    kind: activity
+    source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/CompleteBusinessActivity.java
+    route: "/xeslogin/CompleteBusinessActivity"
+    route_source: ARouter @Route
+    route_line: 29
+  - name: CompleteCityActivity
+    kind: activity
+    source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/CompleteCityActivity.java
+    route: "/xeslogin/CompleteCityActivity"
+    route_source: ARouter @Route
+    route_line: 35
+  - name: ForgetPasswordActivity
+    kind: activity
+    source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/ForgetPasswordActivity.java
+    route: "/xeslogin/ForgetPasswordActivity"
+    route_source: ARouter @Route
+    route_line: 62
+  - name: GradActivity
+    kind: activity
+    source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/GradActivity.java
+    route: "/xeslogin/GradActivity"
+    route_source: ARouter @Route
+    route_line: 56
+  - name: InputCodeActivity
+    kind: activity
+    source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/InputCodeActivity.java
+    route: "/xeslogin/InputCodeActivity"
+    route_source: ARouter @Route
+    route_line: 71
+  - name: LoginActivity
+    kind: activity
+    source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/LoginActivity.java
+    route: "/xeslogin/LoginActivity"
+    route_source: ARouter @Route
+    route_line: 116
+  - name: QueryStudentNumberActivity
+    kind: activity
+    source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/QueryStudentNumberActivity.java
+    route: "/xeslogin/QueryStudentNumberActivity"
+    route_source: ARouter @Route
+    route_line: 57
+  - name: QueryStudentResultActivity
+    kind: activity
+    source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/QueryStudentResultActivity.java
+    route: "/xeslogin/QueryStudentResultActivity"
+    route_source: ARouter @Route
+    route_line: 36
+  - name: SafePolicyActivity
+    kind: activity
+    source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/SafePolicyActivity.java
+  - name: StartActivity
+    kind: activity
+    source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/StartActivity.java
+    route: "/xeslogin/StartActivity"
+    route_source: ARouter @Route
+    route_line: 88
+  - name: SynchronousUpdateActivity
+    kind: activity
+    source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/SynchronousUpdateActivity.java
+    route: "/xeslogin/SynchronousUpdateActivity"
+    route_source: ARouter @Route
+    route_line: 54
+  source_ref: xeslogin-V7.107.0.12-SNAPSHOT-11
+  source_commit: 6020646ac10eb8675fcf2a0c1f3b983d72909f5f
+- platform: android
+  name: xesscan
+  type: android_gradle_module
+  source_path: XesApp_Business_Modules/xesscan
+  business: 扫码/扫题
+  pages:
+  - name: CaptureActivity
+    kind: activity
+    source: xesscan/src/main/java/com/tal/xes/app/scan/lib_zxing/activity/CaptureActivity.java
+  - name: CaptureFragment
+    kind: fragment
+    source: xesscan/src/main/java/com/tal/xes/app/scan/lib_zxing/activity/CaptureFragment.java
+  - name: RichScanActivity
+    kind: activity
+    source: xesscan/src/main/java/com/tal/xes/app/scan/mvvm/RichScanActivity.kt
+    route: "/xesscan/RichScanActivity"
+    route_source: ARouter @Route
+    route_line: 65
+  source_ref: xesscan-V7.107.0.9-SNAPSHOT-2874
+  source_commit: 387c543c167ff7903803a075992cf89540f93ad1
+- platform: android
+  name: live
+  type: android_gradle_module
+  source_path: XesApp_Business_Modules/live
+  business: 直播
+  pages: []
+  source_ref: 
+  note: no 107 tag in local shared clone; module not active in 107 settings.gradle
+    (commented out) or legacy
+- platform: android
+  name: xeslive
+  type: android_gradle_module
+  source_path: XesApp_Business_Modules/xeslive
+  business: 直播
+  pages: []
+  source_ref: 
+  note: no 107 tag in local shared clone; module not active in 107 settings.gradle
+    (commented out) or legacy
+- platform: android
+  name: xeslivepull
+  type: android_gradle_module
+  source_path: XesApp_Business_Modules/xeslivepull
+  business: 直播拉流
+  pages: []
+  source_ref: 
+  note: no 107 tag in local shared clone; module not active in 107 settings.gradle
+    (commented out) or legacy
+- platform: ios
+  name: CloudLearning_BaseLib
+  type: pod
+  source_path: XesAppModules/CloudLearning_BaseLib
+  business: 云学习基础库
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: CloudLearning_CommonPaper
+  type: pod
+  source_path: XesAppModules/CloudLearning_CommonPaper
+  business: 学科/作业/口语等通用试卷与学习内容
+  pages:
+  - name: XesAppCommonInteractiveGameViewController
+    kind: page
+    route: talxesapp://basewebview/commonInteractiveGameActivity/init
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/ExpandTool/NativeToH5/XesAppCommonInteractiveGameViewController.m:17
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesAppSynLearningLevelListBrowserViewController
+    kind: page
+    route: talxesapp://chinese/chsbx/ACTIVITY_BX_LEVELE_HOME
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/CloudLearning_Chinese_SynchronousLearningH5/XesAppSynLearningLevelListBrowserViewController.m:22
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesAppSynLearningWordListBrowserViewController
+    kind: page
+    route: talxesapp://chinese/chsbx/LevelDetailTabActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/CloudLearning_Chinese_SynchronousLearningH5/XesAppSynLearningWordListBrowserViewController.m:18
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesAppChPictureBookCoverBrowserController
+    kind: page
+    route: talxesapp://chinese/chspic/cover
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/CloudLearning_Chinese_BookH5/XesAppChPictureBookCoverBrowserController.m:15
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesAppChPictureBookBrowserController
+    kind: page
+    route: talxesapp://chinese/chspic/main
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/CloudLearning_Chinese_BookH5/XesAppChPictureBookBrowserController.m:23
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesAppReadliteracyBrowserController
+    kind: page
+    route: talxesapp://chinese/chsweb/LiteracyReadActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/ReadliteracyH5/XesAppReadliteracyBrowserController.m:20
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesAppReadliteracyGameController
+    kind: page
+    route: talxesapp://chsweb/LiteracyReadGameActivity/init
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/ReadliteracyH5/XesAppReadliteracyGameController.m:18
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesAppCommonCourseLookViewController
+    kind: page
+    route: talxesapp://commonPaper/courseLook/brower
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/CommonPaperH5/XesAppCommonCourseLookViewController.m:22
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesAppCommonPaperViewController
+    kind: page
+    route: talxesapp://commonPaper/nativeAbility/browers
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/CommonPaperH5/XesAppCommonPaperViewController.m:19
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesProgrammingH5ViewController
+    kind: page
+    route: talxesapp://courseLearn/task/XiaoHouProgrammingH5
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/ProgrammingH5/XesProgrammingH5ViewController.m:17
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesAppCourseLearnCloudListenVC
+    kind: page
+    route: talxesapp://courselearn/cloudlisten/browers
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/CloudListen/XesAppCourseLearnCloudListenVC.m:26
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesAppExerciseLessonListBrowserViewController
+    kind: page
+    route: talxesapp://english/enAnswer/englishExercise
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/CloudLearning_English_Exercise_H5/XesAppExerciseLessonListBrowserViewController.m:23
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesAppExerciseBrowserViewController
+    kind: page
+    route: talxesapp://english/enAnswer/englishExerciseListActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/CloudLearning_English_Exercise_H5/XesAppExerciseBrowserViewController.m:21
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesAppSpeakIslandBrowserViewController
+    kind: page
+    route: talxesapp://english/enAnswer/spokenIslandListActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/CloudLearning_English_SpeakIsland_H5/XesAppSpeakIslandBrowserViewController.m:29
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesAppCloudListeningSpeakingViewController
+    kind: page
+    route: talxesapp://english/englishListenOral/ListenOralHomeActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/CloudLearning_English_CloudListeningSpeaking_H5/XesAppCloudListeningSpeakingViewController.m:21
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesAppSpeakIslandSecondBrowserViewController
+    kind: page
+    route: talxesapp://english/englishSpokenIsland/SpokenIslandHomeActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/CloudLearning_English_SpeakIsland_H5/XesAppSpeakIslandSecondBrowserViewController.m:16
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesAppPaperPhotoCorrectController
+    kind: page
+    route: talxesapp://subjective/PaperCorrectActivity/init
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/PaperCorrectH5/XesAppPaperPhotoCorrectController.m:17
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesAppPointCardBrowserController
+    kind: page
+    route: talxesapp://subjective/PointCardActivity/init
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/PointCardH5/XesAppPointCardBrowserController.m:17
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesAppErrorBookBrowserViewController
+    kind: page
+    route: talxesapp://xclApp/subjective/WrongBookActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/ErrorBookH5/XesAppErrorBookBrowserViewController.m:25
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesAppChPictureBookBrowserController
+    kind: page
+    route: xchapp://chinesePicture/PictureListHome
+    route_source: XESRouterModel
+    source: CloudLearning_CommonPaper/CloudLearning_Chinese_BookH5/XesAppChPictureBookBrowserController.m:57
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 语文绘本首页
+  - name: XesAppChPictureBookCoverBrowserController
+    kind: page
+    route: xchapp://chinesePicture/Picturehome
+    route_source: XESRouterModel
+    source: CloudLearning_CommonPaper/CloudLearning_Chinese_BookH5/XesAppChPictureBookCoverBrowserController.m:35
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 语文绘本封面页
+  - name: XesAppSynLearningLevelListBrowserViewController
+    kind: page
+    route: xchapp://chineseSynLearning/levelList
+    route_source: XESRouterModel
+    source: CloudLearning_CommonPaper/CloudLearning_Chinese_SynchronousLearningH5/XesAppSynLearningLevelListBrowserViewController.m:50
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 语文同步办学关卡列表页
+  - name: XesAppSynLearningWordListBrowserViewController
+    kind: page
+    route: xchapp://chineseSynLearning/wordList
+    route_source: XESRouterModel
+    source: CloudLearning_CommonPaper/CloudLearning_Chinese_SynchronousLearningH5/XesAppSynLearningWordListBrowserViewController.m:37
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 语文同步办学识字列表页
+  - name: XesAppPointCardBrowserController
+    kind: page
+    route: xclapp://studyMerge/elePointCardSet
+    route_source: XESRouterModel
+    source: CloudLearning_CommonPaper/PointCardH5/XesAppPointCardBrowserController.m:29
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 电子积分卡集列表页_H5
+  - name: XesAppExerciseTaskBrowserViewController
+    kind: page
+    route: xegapp://exercise/entrance
+    route_source: XESRouterModel
+    source: CloudLearning_CommonPaper/CloudLearning_English_Exercise_H5/XesAppExerciseTaskBrowserViewController.m:40
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 英语练习册任务入口
+  - name: XesAppExerciseBrowserViewController
+    kind: page
+    route: xegapp://exercise/home
+    route_source: XESRouterModel
+    source: CloudLearning_CommonPaper/CloudLearning_English_Exercise_H5/XesAppExerciseBrowserViewController.m:59
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 练习册列表页
+  - name: XesAppExerciseLessonListBrowserViewController
+    kind: page
+    route: xegapp://exercise/lessonlist
+    route_source: XESRouterModel
+    source: CloudLearning_CommonPaper/CloudLearning_English_Exercise_H5/XesAppExerciseLessonListBrowserViewController.m:68
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 练习册lesson列表页
+  - name: XesAppSpeakIslandBrowserViewController
+    kind: page
+    route: xegapp://speakidland/home
+    route_source: XESRouterModel
+    source: CloudLearning_CommonPaper/CloudLearning_English_SpeakIsland_H5/XesAppSpeakIslandBrowserViewController.m:73
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 口语岛lesson列表页
+  - name: XesAppSpeakIslandSecondBrowserViewController
+    kind: page
+    route: xegapp://speakidland/lessonlist
+    route_source: XESRouterModel
+    source: CloudLearning_CommonPaper/CloudLearning_English_SpeakIsland_H5/XesAppSpeakIslandSecondBrowserViewController.m:35
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 口语岛speak列表页
+  - name: XEGSpeakIslandEntranceViewController
+    kind: page
+    route: xegapp://speakisland/entrance
+    route_source: XESRouterModel
+    source: CloudLearning_CommonPaper/CloudLearning_English_SpeakIsland_H5/XesAppSpeakIslandTaskEntranceBrowserViewController.m:43
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 英语口语岛任务入口
+- platform: ios
+  name: CloudLearning_CommonPaper_HD
+  type: pod
+  source_path: XesAppModules/CloudLearning_CommonPaper_HD
+  business: 学科/作业/口语等通用试卷与学习内容
+  pages:
+  - name: XesAppCommonInteractiveGameViewController
+    kind: page
+    route: talxesapp://basewebview/commonInteractiveGameActivity/init
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/ExpandTool/NativeToH5/XesAppCommonInteractiveGameViewController.m:17
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesAppSynLearningLevelListBrowserViewController
+    kind: page
+    route: talxesapp://chinese/chsbx/ACTIVITY_BX_LEVELE_HOME
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/CloudLearning_Chinese_SynchronousLearningH5/XesAppSynLearningLevelListBrowserViewController.m:22
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesAppSynLearningWordListBrowserViewController
+    kind: page
+    route: talxesapp://chinese/chsbx/LevelDetailTabActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/CloudLearning_Chinese_SynchronousLearningH5/XesAppSynLearningWordListBrowserViewController.m:18
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesAppChPictureBookCoverBrowserController
+    kind: page
+    route: talxesapp://chinese/chspic/cover
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/CloudLearning_Chinese_BookH5/XesAppChPictureBookCoverBrowserController.m:15
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesAppChPictureBookBrowserController
+    kind: page
+    route: talxesapp://chinese/chspic/main
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/CloudLearning_Chinese_BookH5/XesAppChPictureBookBrowserController.m:23
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesAppReadliteracyBrowserController
+    kind: page
+    route: talxesapp://chinese/chsweb/LiteracyReadActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/ReadliteracyH5/XesAppReadliteracyBrowserController.m:20
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesAppReadliteracyGameController
+    kind: page
+    route: talxesapp://chsweb/LiteracyReadGameActivity/init
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/ReadliteracyH5/XesAppReadliteracyGameController.m:18
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesAppCommonCourseLookViewController
+    kind: page
+    route: talxesapp://commonPaper/courseLook/brower
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/CommonPaperH5/XesAppCommonCourseLookViewController.m:22
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesAppCommonPaperViewController
+    kind: page
+    route: talxesapp://commonPaper/nativeAbility/browers
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/CommonPaperH5/XesAppCommonPaperViewController.m:19
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesProgrammingH5ViewController
+    kind: page
+    route: talxesapp://courseLearn/task/XiaoHouProgrammingH5
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/ProgrammingH5/XesProgrammingH5ViewController.m:17
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesAppCourseLearnCloudListenVC
+    kind: page
+    route: talxesapp://courselearn/cloudlisten/browers
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/CloudListen/XesAppCourseLearnCloudListenVC.m:26
+    apps:
+    - senior_school_hd_ios
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+  - name: XesAppCourseLearnCloudListenVC
+    kind: page
+    route: talxesapp://courselearn/cloudlisten/browers
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/CloudListen/XesAppCourseLearnCloudListenVC.m:30
+    apps:
+    - xuejiayun_ios_hd
+    source_refs:
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesAppExerciseLessonListBrowserViewController
+    kind: page
+    route: talxesapp://english/enAnswer/englishExercise
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/CloudLearning_English_Exercise_H5/XesAppExerciseLessonListBrowserViewController.m:23
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesAppExerciseBrowserViewController
+    kind: page
+    route: talxesapp://english/enAnswer/englishExerciseListActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/CloudLearning_English_Exercise_H5/XesAppExerciseBrowserViewController.m:21
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesAppSpeakIslandBrowserViewController
+    kind: page
+    route: talxesapp://english/enAnswer/spokenIslandListActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/CloudLearning_English_SpeakIsland_H5/XesAppSpeakIslandBrowserViewController.m:29
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesAppCloudListeningSpeakingViewController
+    kind: page
+    route: talxesapp://english/englishListenOral/ListenOralHomeActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/CloudLearning_English_CloudListeningSpeaking_H5/XesAppCloudListeningSpeakingViewController.m:21
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesAppSpeakIslandSecondBrowserViewController
+    kind: page
+    route: talxesapp://english/englishSpokenIsland/SpokenIslandHomeActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/CloudLearning_English_SpeakIsland_H5/XesAppSpeakIslandSecondBrowserViewController.m:16
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesAppPaperPhotoCorrectController
+    kind: page
+    route: talxesapp://subjective/PaperCorrectActivity/init
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/PaperCorrectH5/XesAppPaperPhotoCorrectController.m:17
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesAppPointCardBrowserController
+    kind: page
+    route: talxesapp://subjective/PointCardActivity/init
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/PointCardH5/XesAppPointCardBrowserController.m:17
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesAppErrorBookBrowserViewController
+    kind: page
+    route: talxesapp://xclApp/subjective/WrongBookActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CommonPaper/ErrorBookH5/XesAppErrorBookBrowserViewController.m:25
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesAppChPictureBookBrowserController
+    kind: page
+    route: xchapp://chinesePicture/PictureListHome
+    route_source: XESRouterModel
+    source: CloudLearning_CommonPaper/CloudLearning_Chinese_BookH5/XesAppChPictureBookBrowserController.m:57
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 语文绘本首页
+  - name: XesAppChPictureBookCoverBrowserController
+    kind: page
+    route: xchapp://chinesePicture/Picturehome
+    route_source: XESRouterModel
+    source: CloudLearning_CommonPaper/CloudLearning_Chinese_BookH5/XesAppChPictureBookCoverBrowserController.m:35
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 语文绘本封面页
+  - name: XesAppSynLearningLevelListBrowserViewController
+    kind: page
+    route: xchapp://chineseSynLearning/levelList
+    route_source: XESRouterModel
+    source: CloudLearning_CommonPaper/CloudLearning_Chinese_SynchronousLearningH5/XesAppSynLearningLevelListBrowserViewController.m:50
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 语文同步办学关卡列表页
+  - name: XesAppSynLearningWordListBrowserViewController
+    kind: page
+    route: xchapp://chineseSynLearning/wordList
+    route_source: XESRouterModel
+    source: CloudLearning_CommonPaper/CloudLearning_Chinese_SynchronousLearningH5/XesAppSynLearningWordListBrowserViewController.m:37
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 语文同步办学识字列表页
+  - name: XesAppPointCardBrowserController
+    kind: page
+    route: xclapp://studyMerge/elePointCardSet
+    route_source: XESRouterModel
+    source: CloudLearning_CommonPaper/PointCardH5/XesAppPointCardBrowserController.m:29
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 电子积分卡集列表页_H5
+  - name: XesAppExerciseTaskBrowserViewController
+    kind: page
+    route: xegapp://exercise/entrance
+    route_source: XESRouterModel
+    source: CloudLearning_CommonPaper/CloudLearning_English_Exercise_H5/XesAppExerciseTaskBrowserViewController.m:40
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 英语练习册任务入口
+  - name: XesAppExerciseBrowserViewController
+    kind: page
+    route: xegapp://exercise/home
+    route_source: XESRouterModel
+    source: CloudLearning_CommonPaper/CloudLearning_English_Exercise_H5/XesAppExerciseBrowserViewController.m:59
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 练习册列表页
+  - name: XesAppExerciseLessonListBrowserViewController
+    kind: page
+    route: xegapp://exercise/lessonlist
+    route_source: XESRouterModel
+    source: CloudLearning_CommonPaper/CloudLearning_English_Exercise_H5/XesAppExerciseLessonListBrowserViewController.m:68
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 练习册lesson列表页
+  - name: XesAppSpeakIslandBrowserViewController
+    kind: page
+    route: xegapp://speakidland/home
+    route_source: XESRouterModel
+    source: CloudLearning_CommonPaper/CloudLearning_English_SpeakIsland_H5/XesAppSpeakIslandBrowserViewController.m:73
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 口语岛lesson列表页
+  - name: XesAppSpeakIslandSecondBrowserViewController
+    kind: page
+    route: xegapp://speakidland/lessonlist
+    route_source: XESRouterModel
+    source: CloudLearning_CommonPaper/CloudLearning_English_SpeakIsland_H5/XesAppSpeakIslandSecondBrowserViewController.m:35
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 口语岛speak列表页
+  - name: XEGSpeakIslandEntranceViewController
+    kind: page
+    route: xegapp://speakisland/entrance
+    route_source: XESRouterModel
+    source: CloudLearning_CommonPaper/CloudLearning_English_SpeakIsland_H5/XesAppSpeakIslandTaskEntranceBrowserViewController.m:43
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 英语口语岛任务入口
+- platform: ios
+  name: CloudLearning_CourseLearn
+  type: pod
+  source_path: XesAppModules/CloudLearning_CourseLearn
+  business: 课堂学习与课程详情
+  pages:
+  - name: XesAppClassLearnNewViewController
+    kind: page
+    route: talxesapp://ClassLearn/ClassLearnDetail/init
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CourseLearn/ClassLearn/XesAppClassLearnNewViewController.m:39
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XCLTaskVideoPlayerBackgroundViewController
+    kind: page
+    route: talxesapp://courselearn/TaskVideoPlayer/init
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CourseLearn/XCLTaskVideoPlayer/Controller/XCLTaskVideoPlayerBackgroundViewController.m:23
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesAppCourseInfoVC
+    kind: page
+    route: talxesapp://subjective/CourseResourceActivity/init
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CourseLearn/CourseInfo/XesAppCourseInfoVC.m:32
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesAppTaskShareViewController
+    kind: page
+    route: xclapp://courselearn/taskShare
+    route_source: XESRouterModel
+    source: CloudLearning_CourseLearn/TaskShare/ViewController/XesAppTaskShareViewController.m:40
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 分享页
+- platform: ios
+  name: CloudLearning_English
+  type: pod
+  source_path: XesAppModules/CloudLearning_English
+  business: 英语学科：听力/口语/练习/专项学习
+  pages:
+  - name: XesAppCommonLittleLecturerViewController
+    kind: page
+    route: talxesapp://commonPaper/LittleLecturerActivity/browers
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_English/CloudLearning_English_LittleLecturer/Home/Controller/XesAppCommonLittleLecturerViewController.m:19
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XEGGrindingEarChannelListViewController
+    kind: page
+    route: talxesapp://english/enAnswer/BookAudioActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_English/CloudLearning_English_GrindingEar/ChannelList/XEGGrindingEarChannelListViewController.m:17
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XEGDiscoverMiddlePageVC
+    kind: page
+    route: talxesapp://english/enAnswer/DiscoverMiddleActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_English/CloudLearning_English_ModuleJump/Discover/XEGDiscoverMiddlePageVC.m:11
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XEGSpeakChannelListViewController
+    kind: page
+    route: talxesapp://english/enAnswer/spokenIslandListActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_English/CloudLearning_English_SpeakIsland/SpeakChannelList/XEGSpeakChannelListViewController.m:19
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesAppEnglishLibraryViewController
+    kind: page
+    route: talxesapp://english/englishABCTime/libraryHomeActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_English/CloudLearning_English_Library_H5/XesAppEnglishLibraryViewController.m:34
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesAppEnglishLibraryInfoViewController
+    kind: page
+    route: talxesapp://english/englishABCTime/libraryIntroActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_English/CloudLearning_English_Library_H5/XesAppEnglishLibraryInfoViewController.m:23
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XEGListenOralMiddlePageVC
+    kind: page
+    route: talxesapp://english/englishListenOral/ListenOralMiddleActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_English/CloudLearning_English_ModuleJump/Discover/XEGListenOralMiddlePageVC.m:10
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XEGGrindEarChannelViewController
+    kind: page
+    route: talxesapp://english/englishPassiveListen/listenChanelActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_English/CloudLearning_English_GrindingEar/Channel/ViewController/XEGGrindEarChannelViewController.m:50
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XEGGrindEarHearingFormViewController
+    kind: page
+    route: talxesapp://english/englishPassiveListen/listenListActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_English/CloudLearning_English_GrindingEar/HearingForm/ViewController/XEGGrindEarHearingFormViewController.m:48
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XEGSCHomeViewController
+    kind: page
+    route: talxesapp://english/englishSelfConsolidate/MiddlePageActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_English/CloudLearning_English_SelfConsolidate/Home/Main/XEGSCHomeViewController.m:19
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XEGSpeakIslandSpeakListViewController
+    kind: page
+    route: talxesapp://english/englishSpokenIsland/SpokenIslandHomeActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_English/CloudLearning_English_SpeakIsland/SpeakList/ViewController/XEGSpeakIslandSpeakListViewController.m:39
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XEGClassHomeModuleJumpVC
+    kind: page
+    route: xegapp://classhome/modulejump
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_ModuleJump/CourseStudy/XEGClassHomeModuleJumpVC.m:21
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 班级页模块跳转中间页
+  - name: XEGDiscoverMiddlePageVC
+    kind: page
+    route: xegapp://discover/middlepage
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_ModuleJump/Discover/XEGDiscoverMiddlePageVC.m:38
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 发现页模块跳转中间页
+  - name: XEGListenOralMiddlePageVC
+    kind: page
+    route: xegapp://englishListenOral/ListenOralMiddleActivity
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_ModuleJump/Discover/XEGListenOralMiddlePageVC.m:31
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 口语岛子模块中间页
+  - name: XEGGrindingEarChannelListViewController
+    kind: page
+    route: xegapp://grindingear/bookchannellist
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_GrindingEar/ChannelList/XEGGrindingEarChannelListViewController.m:37
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 磨耳朵
+  - name: XEGGrindEarHearingFormViewController
+    kind: page
+    route: xegapp://grindingear/hearingform
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_GrindingEar/HearingForm/ViewController/XEGGrindEarHearingFormViewController.m:107
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 音频列表页
+  - name: XesAppEnglishLibraryTaskViewController
+    kind: page
+    route: xegapp://library/entrance
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_Library_H5/XesAppEnglishLibraryTaskViewController.m:33
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 英语绘本任务入口
+  - name: XesAppEnglishLibraryViewController
+    kind: page
+    route: xegapp://library/home
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_Library_H5/XesAppEnglishLibraryViewController.m:53
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 英语图书馆首页组件
+  - name: XesAppEnglishLibraryInfoViewController
+    kind: page
+    route: xegapp://library/intro
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_Library_H5/XesAppEnglishLibraryInfoViewController.m:96
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 英语图书馆绘本介绍页
+  - name: XEGLibH5VideoReadViewController
+    kind: page
+    route: xegapp://library/reading/h5tovideo
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_Library_H5/XEGLibH5VideoReadViewController.m:22
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 英语图书馆视频阅读页从H5打开
+  - name: XEGOEHomeViewController
+    kind: page
+    route: xegapp://oralEvaluate/home
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_OralEvaluating/Classes/Controller/XEGOEHomeViewController.m:107
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 口语测评
+  - name: XEGConsolidateExaminationHomeVC
+    kind: page
+    route: xegapp://selfConsolidate/taoJuan
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_SelfConsolidate/Paper/ViewController/Examination/ViewController/XEGConsolidateExaminationHomeVC.m:49
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 英语自主巩固套卷任务入口
+  - name: XEGSCEntranceViewController
+    kind: page
+    route: xegapp://selfConsolidate/zhongKao
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_SelfConsolidate/Task/XEGSCZhongKaoEntranceViewController.m:18
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 英语自主巩固专项任务入口
+  - name: XEGSCHomeViewController
+    kind: page
+    route: xegapp://selfconsolidate/home
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_SelfConsolidate/Home/Main/XEGSCHomeViewController.m:47
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 英语自主巩固站首页
+  - name: XEGSpeakChannelListViewController
+    kind: page
+    route: xegapp://speakidland/home
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_SpeakIsland/SpeakChannelList/XEGSpeakChannelListViewController.m:28
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 口语岛lesson列表页
+  - name: XEGSpeakIslandSpeakListViewController
+    kind: page
+    route: xegapp://speakidland/lessonlist
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_SpeakIsland/SpeakList/ViewController/XEGSpeakIslandSpeakListViewController.m:59
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 口语岛lesson列表页
+  - name: XEGSpeakIslandEntranceViewController
+    kind: page
+    route: xegapp://speakisland/entrance
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_SpeakIsland/Task/XEGSpeakIslandEntranceViewController.m:30
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 英语口语岛任务入口
+  - name: XesAppSpeakIslandTaskNew
+    kind: page
+    route: xegapp://speakisland/entranceNew
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_SpeakIsland/Task/XesAppSpeakIslandTaskNew.m:44
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 英语口语岛任务入口
+- platform: ios
+  name: CloudLearning_GameTask
+  type: pod
+  source_path: XesAppModules/CloudLearning_GameTask
+  business: 游戏化任务
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: CloudLearning_GameTask_HD
+  type: pod
+  source_path: XesAppModules/CloudLearning_GameTask_HD
+  business: 游戏化任务
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: CloudLearning_StudyMerge
+  type: pod
+  source_path: XesAppModules/CloudLearning_StudyMerge
+  business: 学习/成长/发现合并业务
+  pages:
+  - name: XesAppDiscoverContainerViewController
+    kind: page
+    route: talxesapp://discover/tab
+    route_source: XESRouterModel
+    source: CloudLearning_StudyMerge/XesAppNewDiscover/XesAppDiscoverContainerViewController.m:91
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+    description: 发现页分页控制器容器VC
+  - name: XesAppVideoContinuousPlayViewController_HD
+    kind: page
+    route: talxesapp://xclApp/discover/TopicVideoPlayActivity_HD
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_StudyMerge/XesAppVideoContinuousPlay/ViewController/XesAppVideoContinuousPlayViewController_HD.m:38
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+- platform: ios
+  name: CloudLearning_StudyMerge_HD
+  type: pod
+  source_path: XesAppModules/CloudLearning_StudyMerge_HD
+  business: 学习/成长/发现合并业务
+  pages:
+  - name: XesAppDiscoverContainerViewController
+    kind: page
+    route: talxesapp://discover/tab
+    route_source: XESRouterModel
+    source: CloudLearning_StudyMerge/XesAppNewDiscover/XesAppDiscoverContainerViewController.m:91
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 发现页分页控制器容器VC
+  - name: XesAppVideoContinuousPlayViewController_HD
+    kind: page
+    route: talxesapp://xclApp/discover/TopicVideoPlayActivity_HD
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_StudyMerge/XesAppVideoContinuousPlay/ViewController/XesAppVideoContinuousPlayViewController_HD.m:38
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+- platform: ios
+  name: CloudLearning_Study_HD
+  type: pod
+  source_path: XesAppModules/CloudLearning_Study_HD
+  business: 学习业务
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: CloudLearning_TaskCenter_HD
+  type: pod
+  source_path: XesAppModules/CloudLearning_TaskCenter_HD
+  business: 任务中心
+  pages:
+  - name: XCLMissionHomeMiddlePageVC
+    kind: page
+    route: talxesapp://mytask/home/hometaskmiddlepage
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_TaskCenter/XCLMissionHome/Controller/XCLMissionHomeMiddlePageVC.m:21
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+- platform: ios
+  name: TALAPM
+  type: pod
+  source_path: XesAppModules/TALAPM
+  business: 学而思性能监控工具
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: TALAPMLog
+  type: pod
+  source_path: XesAppModules/TALAPMLog
+  business: 日志库.
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: TALAnaBase
+  type: pod
+  source_path: XesAppModules/TALAnaBase
+  business: 数据信息基础库TALAnaBase.
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: TALAnalytics
+  type: pod
+  source_path: XesAppModules/TALAnalytics
+  business: TALAnalytics
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: TALPlayerUIControl
+  type: pod
+  source_path: XesAppModules/TALPlayerUIControl
+  business: iOS Pod 组件（TALPlayerUIControl）
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: TALWebOffline
+  type: pod
+  source_path: XesAppModules/TALWebOffline
+  business: iOS Pod 组件（TALWebOffline）
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: XesAppAvoidCrash
+  type: pod
+  source_path: XesAppModules/XesAppAvoidCrash
+  business: iOS Pod 组件（XesAppAvoidCrash）
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: XesAppBusinessService
+  type: pod
+  source_path: XesAppModules/XesAppBusinessService
+  business: 业务公共服务
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: XesAppCameraKit
+  type: pod
+  source_path: XesAppModules/XesAppCameraKit
+  business: 相机/扫码/媒体采集
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: XesAppCategory
+  type: pod
+  source_path: XesAppModules/XesAppCategory
+  business: 分类扩展
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: XesAppConfigKit
+  type: pod
+  source_path: XesAppModules/XesAppConfigKit
+  business: 配置/网络环境/调试入口
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: XesAppControl
+  type: pod
+  source_path: XesAppModules/XesAppControl
+  business: 基础控件库
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: XesAppCourseCenter
+  type: pod
+  source_path: XesAppModules/XesAppCourseCenter
+  business: 课程中心：课程、选课、课程详情
+  pages:
+  - name: XesAppTeacherDetailController
+    kind: page
+    route: talxesapp://Main/mainTeacheDetail/init
+    route_source: XesAppCurrentClassService
+    source: XesAppCourseCenter/Classes/CourseTeacher/Controller/XesAppMainTeacherVC.m:28
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesAppBaseTeacherVC
+    kind: page
+    route: talxesapp://Main/teacheDetail/init
+    route_source: XesAppCurrentClassService
+    source: XesAppCourseCenter/Classes/CourseTeacher/Controller/XesAppBaseTeacherVC.m:14
+    apps:
+    - senior_school_ios
+    - xes_app_ios
+    source_refs:
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+- platform: ios
+  name: XesAppEncryption
+  type: pod
+  source_path: XesAppModules/XesAppEncryption
+  business: XesAppEncryption.
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: XesAppJSBridge
+  type: pod
+  source_path: XesAppModules/XesAppJSBridge
+  business: JSBridge
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: XesAppKit
+  type: pod
+  source_path: XesAppModules/XesAppKit
+  business: XesAppKit SDK
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: XesAppMain
+  type: pod
+  source_path: XesAppModules/XesAppMain
+  business: 学而思 iOS 主业务组件（首页/我的/主框架相关入口）
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: XesAppMediator
+  type: pod
+  source_path: XesAppModules/XesAppMediator
+  business: 模块路由/服务调用（Mediator）
+  pages:
+  - name: XesAppModuleCVC
+    kind: page
+    route: talxesapp://C/XesAppModuleCVC/service_center
+    route_source: XesAppCurrentClassService
+    source: Example/XesAppMediator/Demo/XesAppModuleCVC.m:12
+    apps:
+    - senior_school_hd_ios
+    - senior_school_ios
+    - xes_app_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesAppModuleDVC
+    kind: page
+    route: talxesapp://D/XesAppModuleDVC/init
+    route_source: XesAppCurrentClassService
+    source: Example/XesAppMediator/Demo/XesAppModuleDVC.m:12
+    apps:
+    - senior_school_hd_ios
+    - senior_school_ios
+    - xes_app_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesAppMTCTT1
+    kind: page
+    route: talxesapp://MT/CT/T1
+    route_source: XesAppCurrentClassService
+    source: Example/XesAppMediator/Demo/XesAppMTCTT1.m:12
+    apps:
+    - senior_school_hd_ios
+    - senior_school_ios
+    - xes_app_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesAppMTCTT2
+    kind: page
+    route: talxesapp://MT/CT/T2
+    route_source: XesAppCurrentClassService
+    source: Example/XesAppMediator/Demo/XesAppMTCTT2.m:12
+    apps:
+    - senior_school_hd_ios
+    - senior_school_ios
+    - xes_app_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      senior_school_ios: SeniorSchool_v7.107.0_1_20261203
+      xes_app_ios: XesApp_v7.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+- platform: ios
+  name: XesAppMemberShip
+  type: pod
+  source_path: XesAppModules/XesAppMemberShip
+  business: 会员/权益
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: XesAppModuleManager
+  type: pod
+  source_path: XesAppModules/XesAppModuleManager
+  business: 模块管理
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: XesAppMultimedia
+  type: pod
+  source_path: XesAppModules/XesAppMultimedia
+  business: 音视频库
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: XesAppNetworking
+  type: pod
+  source_path: XesAppModules/XesAppNetworking
+  business: 网络请求封装
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: XesAppOrder
+  type: pod
+  source_path: XesAppModules/XesAppOrder
+  business: 订单与支付
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: XesAppProtect
+  type: pod
+  source_path: XesAppModules/XesAppProtect
+  business: iOS Pod 组件（XesAppProtect）
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: XesAppSocial
+  type: pod
+  source_path: XesAppModules/XesAppSocial
+  business: 分享功能管理器
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: XesAppStorage
+  type: pod
+  source_path: XesAppModules/XesAppStorage
+  business: 本地存储管理
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: XesAppSwift
+  type: pod
+  source_path: XesAppModules/XesAppSwift
+  business: 设置/业务 Swift 组件
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: XesAppTools
+  type: pod
+  source_path: XesAppModules/XesAppTools
+  business: 工具类
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: XesAppUIKit
+  type: pod
+  source_path: XesAppModules/XesAppUIKit
+  business: 基础 UI 组件
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: XesAppUserCenter
+  type: pod
+  source_path: XesAppModules/XesAppUserCenter
+  business: 用户中心
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: XesAppWebImage
+  type: pod
+  source_path: XesAppModules/XesAppWebImage
+  business: 图片加载
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: TALPlayerMiddleware
+  type: pod
+  source_path: XesAppModules/TALPlayerMiddleware
+  business: iOS Pod 组件（TALPlayerMiddleware）
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: XesAppConfigKitYaoYiYao
+  type: pod
+  source_path: XesAppModules/XesAppConfigKitYaoYiYao
+  business: 学而思App基础Lib仓库.
+  pages: []
+  page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+- platform: ios
+  name: CloudLearning_Chinese_HD
+  type: pod
+  source_path: XesAppModules/CloudLearning_Chinese_HD
+  business: 语文学科 HD：语文首页/同步学习/阅读/绘本
+  pages:
+  - name: XCHSynLearningLevelMapViewController
+    kind: page
+    route: talxesapp://chinese/chsbx/ACTIVITY_BX_LEVELE_HOME
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_Chinese/CloudLearning_Chinese_SynchronousLearning/XCHSynLearningLevelMap/ViewController/XCHSynLearningLevelMapViewController.m:29
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XCHSynLearningWordListViewController
+    kind: page
+    route: talxesapp://chinese/chsbx/LevelDetailTabActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_Chinese/CloudLearning_Chinese_SynchronousLearning/XCHSynLearningWordList/ViewController/XCHSynLearningWordListViewController.m:42
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XCHSynLearningLiteratureViewController
+    kind: page
+    route: talxesapp://chinese/chsbx/chsbxwenshi
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_Chinese/CloudLearning_Chinese_SynchronousLearning/XCHSynLearningLiterature/ViewController/XCHSynLearningLiteratureViewController.m:22
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XCHLibraryBookDetailController
+    kind: page
+    route: talxesapp://chinese/chslib/bookdetail
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_Chinese/CloudLearning_Chinese_Library/XCHLibraryBookDetail/ViewController/XCHLibraryBookDetailController.m:31
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XCHLibraryHomeViewController
+    kind: page
+    route: talxesapp://chinese/chslib/home
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_Chinese/CloudLearning_Chinese_Library/XCHLibraryHome/ViewController/XCHLibraryHomeViewController.m:30
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XCHLibraryGradeController
+    kind: page
+    route: talxesapp://chinese/chslib/levelreading
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_Chinese/CloudLearning_Chinese_Library/XCHLibraryGrade/ViewController/XCHLibraryGradeController.m:27
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XCHLibraryGradeController
+    kind: page
+    route: talxesapp://chinese/chslib/levelreading
+    route_source: XESRouterModel
+    source: CloudLearning_Chinese/CloudLearning_Chinese_Library/XCHLibraryGrade/ViewController/XCHLibraryGradeController.m:91
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 语文图书馆书单详情页
+  - name: XCHLibraryMapViewController
+    kind: page
+    route: talxesapp://chinese/chslib/libraryMap
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_Chinese/CloudLearning_Chinese_Library/XCHLibraryMap/Controller/XCHLibraryMapViewController.m:33
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XCHPictureBookDetailViewController
+    kind: page
+    route: talxesapp://chinese/chspic/cover
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_Chinese/CloudLearning_Chinese_PictureBook/XCHPictureBookDetail/ViewController/XCHPictureBookDetailViewController.m:40
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XCHPictureBookHomeViewController
+    kind: page
+    route: talxesapp://chinese/chspic/main
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_Chinese/CloudLearning_Chinese_PictureBook/XCHPictureBookHome/ViewController/XCHPictureBookHomeViewController.m:25
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XCHHomeViewController
+    kind: page
+    route: xchapp://chinese/home
+    route_source: XESRouterModel
+    source: CloudLearning_Chinese/CloudLearning_Chinese_Home/ViewController/XCHHomeViewController.m:55
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 语文新首页组件
+  - name: XCHLibraryBookDetailController
+    kind: page
+    route: xchapp://chineseLibrary/libraryList
+    route_source: XESRouterModel
+    source: CloudLearning_Chinese/CloudLearning_Chinese_Library/XCHLibraryBookDetail/ViewController/XCHLibraryBookDetailController.m:97
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 语文图书馆详情组件
+  - name: XCHLibraryHomeViewController
+    kind: page
+    route: xchapp://chineseLibrary/libraryhome
+    route_source: XESRouterModel
+    source: CloudLearning_Chinese/CloudLearning_Chinese_Library/XCHLibraryHome/ViewController/XCHLibraryHomeViewController.m:61
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 语文图书馆组件
+  - name: XCHPictureBookHomeViewController
+    kind: page
+    route: xchapp://chinesePicture/PictureListHome
+    route_source: XESRouterModel
+    source: CloudLearning_Chinese/CloudLearning_Chinese_PictureBook/XCHPictureBookHome/ViewController/XCHPictureBookHomeViewController.m:58
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 语文绘本首页列表组件
+  - name: XCHPictureBookDetailViewController
+    kind: page
+    route: xchapp://chinesePicture/Picturehome
+    route_source: XESRouterModel
+    source: CloudLearning_Chinese/CloudLearning_Chinese_PictureBook/XCHPictureBookDetail/ViewController/XCHPictureBookDetailViewController.m:119
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 语文绘本组件
+  - name: XCHSynLearningLevelMapViewController
+    kind: page
+    route: xchapp://chineseSynLearning/levelList
+    route_source: XESRouterModel
+    source: CloudLearning_Chinese/CloudLearning_Chinese_SynchronousLearning/XCHSynLearningLevelMap/ViewController/XCHSynLearningLevelMapViewController.m:80
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 语文同步办学关卡列表页
+  - name: XCHSynLearningLiteratureViewController
+    kind: page
+    route: xchapp://chineseSynLearning/literature
+    route_source: XESRouterModel
+    source: CloudLearning_Chinese/CloudLearning_Chinese_SynchronousLearning/XCHSynLearningLiterature/ViewController/XCHSynLearningLiteratureViewController.m:67
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 语文同步办学文史讲堂页
+  - name: XCHSynLearningWordListViewController
+    kind: page
+    route: xchapp://chineseSynLearning/wordList
+    route_source: XESRouterModel
+    source: CloudLearning_Chinese/CloudLearning_Chinese_SynchronousLearning/XCHSynLearningWordList/ViewController/XCHSynLearningWordListViewController.m:83
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 语文同步办学识字列表页
+  - name: XCHRadioViewController
+    kind: page
+    route: xchapp://radio/radioHomePage
+    route_source: XESRouterModel
+    source: CloudLearning_Chinese/CloudLearning_Chinese_Radio/ViewController/XCHRadioViewController.m:34
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 语文电台首页
+  - name: XCHAudioListVC
+    kind: page
+    route: xchapp://radio/radioListPage
+    route_source: XESRouterModel
+    source: CloudLearning_Chinese/CloudLearning_Chinese_Radio/ViewController/XCHAudioListVC.m:45
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 语文电台列表页
+- platform: ios
+  name: CloudLearning_CourseLearn_HD
+  type: pod
+  source_path: XesAppModules/CloudLearning_CourseLearn_HD
+  business: 课堂学习与课程详情 HD
+  pages:
+  - name: XesAppClassLearnNewViewController
+    kind: page
+    route: talxesapp://ClassLearn/ClassLearnDetail/init
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CourseLearn/ClassLearn/XesAppClassLearnNewViewController.m:39
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XCLTaskVideoPlayerBackgroundViewController
+    kind: page
+    route: talxesapp://courselearn/TaskVideoPlayer/init
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CourseLearn/XCLTaskVideoPlayer/Controller/XCLTaskVideoPlayerBackgroundViewController.m:23
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesAppCourseInfoVC
+    kind: page
+    route: talxesapp://subjective/CourseResourceActivity/init
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CourseLearn/CourseInfo/XesAppCourseInfoVC.m:27
+    apps:
+    - senior_school_hd_ios
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+  - name: XesAppCourseInfoVC
+    kind: page
+    route: talxesapp://subjective/CourseResourceActivity/init
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_CourseLearn/CourseInfo/XesAppCourseInfoVC.m:32
+    apps:
+    - xuejiayun_ios_hd
+    source_refs:
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesAppTaskShareViewController
+    kind: page
+    route: xclapp://courselearn/taskShare
+    route_source: XESRouterModel
+    source: CloudLearning_CourseLearn/TaskShare/ViewController/XesAppTaskShareViewController.m:40
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 分享页
+- platform: ios
+  name: CloudLearning_English_HD
+  type: pod
+  source_path: XesAppModules/CloudLearning_English_HD
+  business: 英语学科 HD：听力/口语/练习/专项学习
+  pages:
+  - name: XesAppCommonLittleLecturerViewController
+    kind: page
+    route: talxesapp://commonPaper/LittleLecturerActivity/browers
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_English/CloudLearning_English_LittleLecturer/Home/Controller/XesAppCommonLittleLecturerViewController.m:19
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XEGGrindingEarChannelListViewController
+    kind: page
+    route: talxesapp://english/enAnswer/BookAudioActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_English/CloudLearning_English_GrindingEar/ChannelList/XEGGrindingEarChannelListViewController.m:17
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XEGDiscoverMiddlePageVC
+    kind: page
+    route: talxesapp://english/enAnswer/DiscoverMiddleActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_English/CloudLearning_English_ModuleJump/Discover/XEGDiscoverMiddlePageVC.m:11
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XEGSpeakChannelListViewController
+    kind: page
+    route: talxesapp://english/enAnswer/spokenIslandListActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_English/CloudLearning_English_SpeakIsland/SpeakChannelList/XEGSpeakChannelListViewController.m:19
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesAppEnglishLibraryViewController
+    kind: page
+    route: talxesapp://english/englishABCTime/libraryHomeActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_English/CloudLearning_English_Library_H5/XesAppEnglishLibraryViewController.m:34
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesAppEnglishLibraryInfoViewController
+    kind: page
+    route: talxesapp://english/englishABCTime/libraryIntroActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_English/CloudLearning_English_Library_H5/XesAppEnglishLibraryInfoViewController.m:23
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XEGListenOralMiddlePageVC
+    kind: page
+    route: talxesapp://english/englishListenOral/ListenOralMiddleActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_English/CloudLearning_English_ModuleJump/Discover/XEGListenOralMiddlePageVC.m:10
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XEGGrindEarChannelViewController
+    kind: page
+    route: talxesapp://english/englishPassiveListen/listenChanelActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_English/CloudLearning_English_GrindingEar/Channel/ViewController/XEGGrindEarChannelViewController.m:50
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XEGGrindEarHearingFormViewController
+    kind: page
+    route: talxesapp://english/englishPassiveListen/listenListActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_English/CloudLearning_English_GrindingEar/HearingForm/ViewController/XEGGrindEarHearingFormViewController.m:48
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XEGSCHomeViewController
+    kind: page
+    route: talxesapp://english/englishSelfConsolidate/MiddlePageActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_English/CloudLearning_English_SelfConsolidate/Home/Main/XEGSCHomeViewController.m:19
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XEGSpeakIslandSpeakListViewController
+    kind: page
+    route: talxesapp://english/englishSpokenIsland/SpokenIslandHomeActivity
+    route_source: XesAppCurrentClassService
+    source: CloudLearning_English/CloudLearning_English_SpeakIsland/SpeakList/ViewController/XEGSpeakIslandSpeakListViewController.m:39
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XEGClassHomeModuleJumpVC
+    kind: page
+    route: xegapp://classhome/modulejump
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_ModuleJump/CourseStudy/XEGClassHomeModuleJumpVC.m:21
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 班级页模块跳转中间页
+  - name: XEGDiscoverMiddlePageVC
+    kind: page
+    route: xegapp://discover/middlepage
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_ModuleJump/Discover/XEGDiscoverMiddlePageVC.m:38
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 发现页模块跳转中间页
+  - name: XEGListenOralMiddlePageVC
+    kind: page
+    route: xegapp://englishListenOral/ListenOralMiddleActivity
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_ModuleJump/Discover/XEGListenOralMiddlePageVC.m:31
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 口语岛子模块中间页
+  - name: XEGGrindingEarChannelListViewController
+    kind: page
+    route: xegapp://grindingear/bookchannellist
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_GrindingEar/ChannelList/XEGGrindingEarChannelListViewController.m:37
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 磨耳朵
+  - name: XEGGrindEarHearingFormViewController
+    kind: page
+    route: xegapp://grindingear/hearingform
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_GrindingEar/HearingForm/ViewController/XEGGrindEarHearingFormViewController.m:107
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 音频列表页
+  - name: XesAppEnglishLibraryTaskViewController
+    kind: page
+    route: xegapp://library/entrance
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_Library_H5/XesAppEnglishLibraryTaskViewController.m:33
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 英语绘本任务入口
+  - name: XesAppEnglishLibraryViewController
+    kind: page
+    route: xegapp://library/home
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_Library_H5/XesAppEnglishLibraryViewController.m:53
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 英语图书馆首页组件
+  - name: XesAppEnglishLibraryInfoViewController
+    kind: page
+    route: xegapp://library/intro
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_Library_H5/XesAppEnglishLibraryInfoViewController.m:96
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 英语图书馆绘本介绍页
+  - name: XEGLibH5VideoReadViewController
+    kind: page
+    route: xegapp://library/reading/h5tovideo
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_Library_H5/XEGLibH5VideoReadViewController.m:22
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 英语图书馆视频阅读页从H5打开
+  - name: XEGOEHomeViewController
+    kind: page
+    route: xegapp://oralEvaluate/home
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_OralEvaluating/Classes/Controller/XEGOEHomeViewController.m:107
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 口语测评
+  - name: XEGConsolidateExaminationHomeVC
+    kind: page
+    route: xegapp://selfConsolidate/taoJuan
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_SelfConsolidate/Paper/ViewController/Examination/ViewController/XEGConsolidateExaminationHomeVC.m:49
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 英语自主巩固套卷任务入口
+  - name: XEGSCEntranceViewController
+    kind: page
+    route: xegapp://selfConsolidate/zhongKao
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_SelfConsolidate/Task/XEGSCZhongKaoEntranceViewController.m:18
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 英语自主巩固专项任务入口
+  - name: XEGSCHomeViewController
+    kind: page
+    route: xegapp://selfconsolidate/home
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_SelfConsolidate/Home/Main/XEGSCHomeViewController.m:47
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 英语自主巩固站首页
+  - name: XEGSpeakChannelListViewController
+    kind: page
+    route: xegapp://speakidland/home
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_SpeakIsland/SpeakChannelList/XEGSpeakChannelListViewController.m:28
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 口语岛lesson列表页
+  - name: XEGSpeakIslandSpeakListViewController
+    kind: page
+    route: xegapp://speakidland/lessonlist
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_SpeakIsland/SpeakList/ViewController/XEGSpeakIslandSpeakListViewController.m:59
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 口语岛lesson列表页
+  - name: XEGSpeakIslandEntranceViewController
+    kind: page
+    route: xegapp://speakisland/entrance
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_SpeakIsland/Task/XEGSpeakIslandEntranceViewController.m:30
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 英语口语岛任务入口
+  - name: XesAppSpeakIslandTaskNew
+    kind: page
+    route: xegapp://speakisland/entranceNew
+    route_source: XESRouterModel
+    source: CloudLearning_English/CloudLearning_English_SpeakIsland/Task/XesAppSpeakIslandTaskNew.m:44
+    apps:
+    - senior_school_hd_ios
+    - xuejiayun_ios_hd
+    source_refs:
+      senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
+      xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+    description: 英语口语岛任务入口

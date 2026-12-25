@@ -1,4 +1,4 @@
-import { resolve, isAbsolute, dirname } from 'node:path';
+import { resolve, isAbsolute, dirname, join } from 'node:path';
 
 import { loadRuntimeConfig } from '../config.js';
 import { compare, hasEvaluationFailure, loadArtifact, runLive, summarize } from './live.js';
@@ -17,9 +17,11 @@ async function main() {
   }
   const live = option(args, '--live');
   const input = option(args, '--input');
-  const output = option(args, '--output') ?? '.data/evals/latest.json';
+  const runtimeConfig = loadRuntimeConfig();
+  const projectRoot = runtimeConfig.projectRoot;
+  const dataRoot = runtimeConfig.dataRoot;
+  const output = option(args, '--output') ?? join(dataRoot, 'evals', 'latest.json');
   const baseline = option(args, '--baseline');
-  const projectRoot = loadRuntimeConfig().projectRoot;
   const resolveProject = (path: string) => isAbsolute(path) ? path : resolve(projectRoot, path);
   const outputPath = resolveProject(output);
   if (baseline && resolveProject(baseline) === outputPath) throw new Error('基线文件与输出文件不能相同');

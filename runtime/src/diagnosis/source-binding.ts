@@ -10,6 +10,16 @@ import type { SourceSnapshotIdentity } from '../domain/schemas.js';
 
 export type Platform = 'harmony' | 'android' | 'ios';
 
+/** 按客户端物理源码后缀判定所属端；.ts 等跨端共享后缀返回 undefined 交由挂载路由判断。 */
+export function platformOfSourcePath(path: string | undefined | null): Platform | undefined {
+  if (!path) return undefined;
+  const clean = path.split(/[?#]/, 1)[0]!.toLowerCase();
+  if (clean.endsWith('.ets')) return 'harmony';
+  if (clean.endsWith('.kt') || clean.endsWith('.java')) return 'android';
+  if (clean.endsWith('.m') || clean.endsWith('.mm')) return 'ios';
+  return undefined;
+}
+
 /** Keep prepare_source's platform visible in the bounded tool-event summary. */
 export function summarizeToolArguments(
   tool: string,
@@ -224,6 +234,7 @@ export function sourceRouteOf(scope: SourceScope, target: unknown, router?: Sour
 type SourceObservation = {
   kind?: string;
   source?: string;
+  location?: string | null;
   source_context?: Partial<SourceSnapshotIdentity> | null;
   observation_context?: Record<string, unknown>;
 };
@@ -239,6 +250,9 @@ export function sourcePlatforms<T extends string>(entry: SourceObservation, moun
     if (repos.some(repo => repo.repository_id === identity.repository_id &&
       repo.resolved_commit === identity.resolved_commit)) matches.push(platform);
   }
+  // Composite workspace: file_platform records the physical client language when model read via default incident slot.
+  const filePlatform = entry.observation_context?.file_platform;
+  if (typeof filePlatform === 'string' && matches.length) return [filePlatform as T];
   const platforms = entry.observation_context?.source_platforms;
   if (Array.isArray(platforms)) return matches.filter(platform => platforms.includes(platform));
   return matches.length === 1 ? matches : [];

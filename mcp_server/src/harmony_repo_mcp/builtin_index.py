@@ -1583,6 +1583,7 @@ class BuiltinIndex:
         path = args.get("file_path")
         query = args.get("query", "").casefold()
         limit = args["limit"]
+        allowed = set(args.get("allowed_files") or [])
         matches = []
         if path and (path not in contents or not path.endswith(BUILTIN_EXTENSIONS)):
             raise CodeIndexUnavailable("code_index_unsupported: use text search for this file")
@@ -1590,6 +1591,8 @@ class BuiltinIndex:
             if i % 100 == 0:
                 await anyio.lowlevel.checkpoint()
             if not file.endswith(BUILTIN_EXTENSIONS):
+                continue
+            if not path and allowed and file not in allowed:
                 continue
             if not path and (
                 not _matches(file, args["file_pattern"])
@@ -1612,10 +1615,45 @@ class BuiltinIndex:
             "projection": "callables_and_initializers"
             if any(s.initializer for s in selected)
             else "callables_only",
+            "search_scope": (
+                "callables_and_field_initializers_only; "
+                "class/type declarations are not indexed"
+            ),
             "scan": report,
         }
         if path:
             page["file_path"] = path
+        if selected:
+            page["next_action"] = (
+                "Copy the exact qn from a row into trace_code_path.function_name; "
+                "read_project_file before treating navigation as source evidence."
+            )
+        elif path and report.get("parse_errors"):
+            page["empty_result_hint"] = (
+                "No callable declarations were extracted and parse_errors > 0: "
+                "this file's syntax may be unsupported or only partially parsed "
+                "(for example Objective-C++ mixed with C++). This does not mean the "
+                "file or method is absent. Use search_project_text and "
+                "read_project_file to inspect the source directly."
+            )
+        elif path:
+            page["empty_result_hint"] = (
+                "No callable declaration matched in this file. Outlines cover functions, "
+                "methods, constructors and field initializers, not class/type "
+                "declarations. Use search_project_text and read_project_file to "
+                "inspect the file directly."
+            )
+        else:
+            page["empty_result_hint"] = (
+                "No callable symbol matched the query/file_pattern. "
+                "search_code_symbols indexes callable declarations (functions, methods, "
+                "constructors, field initializers) only; it does not index "
+                "class/interface/struct/enum declarations. An empty result does not mean "
+                "the class or file is absent. Use search_project_text (for example "
+                "'class LocalCache' or a file/interface name) to locate the file, then "
+                "get_code_outline to list callables and get exact qn values before "
+                "trace_code_path."
+            )
         # Keep a usable prefix when long names would otherwise drop the entire page.
         while page["rows"] and len(json.dumps(page, ensure_ascii=False)) > max_chars:
             page["rows"].pop()
@@ -1800,7 +1838,10 @@ class BuiltinIndex:
         target = self.known.get(args["function_name"])
         if not target:
             raise CodeIndexUnavailable(
-                "code_index_symbol_not_found: use the exact qn from outline or search"
+                "code_index_symbol_not_found: function_name must be the exact qn returned by "
+                "search_code_symbols or get_code_outline in this session; bare method names and "
+                "file names are not accepted. For a file call get_code_outline(relative_path=...); "
+                "otherwise call search_code_symbols(query=...) and copy its qn."
             )
         if target.initializer and args["direction"] != "outbound":
             raise CodeIndexUnavailable(

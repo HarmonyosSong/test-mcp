@@ -77,12 +77,12 @@ test('混用新旧证据、无证据定因、仅用户描述和失败协查都�
     assert.equal(validateFinalAnswer('判定：已定位\n白屏原因见 ' + ref, registry, {scope}).ok, false);
   }
   assert.equal(validateFinalAnswer('判定：可能定位\n见 ' + b.id, registry, {scope}).ok, true);
-  assert.equal(validateFinalAnswer('判定：证据不足\n协查进行中',registry,{
-    calledTools:['request_compass_followup'],consultationPending:false,consultationCompleted:true,
+  assert.equal(validateFinalAnswer('判定：证据不足\n已请求协查',registry,{
+    calledTools:['cloud_search'],consultationRequested:true,
   }).ok,false);
-  assert.equal(validateFinalAnswer('判定：证据不足\n协查已确认',registry,{
-    consultationPending:true,consultationCompleted:false,
-  }).ok,false);
+  assert.equal(validateFinalAnswer('判定：证据不足\n已请求协查',registry,{
+    calledTools:['request_compass_followup'],consultationRequested:true,
+  }).ok,true);
 });
 
 test('双侧日志必须匹配 UID 和时间窗，部分失败、截断、空扫描不能作未登录证明', async () => {

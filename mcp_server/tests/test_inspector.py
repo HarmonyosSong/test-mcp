@@ -363,6 +363,7 @@ async def test_mcp_server_exposes_and_calls_read_only_tools(tmp_path: Path) -> N
         "list_project_files",
         "search_project_text",
         "read_project_file",
+        "get_symbol_menu",
         "parse_hilog",
         "load_business_context",
     }
@@ -432,3 +433,34 @@ def test_hilog_retains_request_status_without_displacing_errors() -> None:
     assert [line.line for line in limited.request_lines] == [2]
     assert [line.line for line in limited.error_lines] == [4, 5]
     assert not ProjectInspector.parse_hilog(text, limit=1).request_lines
+
+
+def test_allowed_files_limits_list_and_search_and_cursor(tmp_path) -> None:
+    project = tmp_path / "project"
+    (project / "comp" / "a").mkdir(parents=True)
+    (project / "comp" / "b").mkdir(parents=True)
+    (project / "comp" / "a" / "One.ets").write_text("target one\n", encoding="utf-8")
+    (project / "comp" / "b" / "Two.ets").write_text("target two\n", encoding="utf-8")
+    inspector = ProjectInspector(project)
+
+    assert inspector.list_project_files(allowed_files=["comp/a/One.ets"]) == ["comp/a/One.ets"]
+    page = inspector.search_project_text("target", allowed_files=["comp/a/One.ets"])
+    assert [m.path for m in page.matches] == ["comp/a/One.ets"]
+    assert page.scanned_files == 1
+
+    # 游标绑定 allowed_files：同条件续查可用，换范围必须报错
+    first = inspector.search_project_text(
+        "target", limit=1, allowed_files=["comp/a/One.ets", "comp/b/Two.ets"]
+    )
+    assert first.next_cursor
+    continued = inspector.search_project_text(
+        "target", limit=1, cursor=first.next_cursor,
+        allowed_files=["comp/a/One.ets", "comp/b/Two.ets"],
+    )
+    assert len(continued.matches) == 1
+    with pytest.raises(ValueError, match="allowed_files"):
+        inspector.search_project_text(
+            "target", limit=1, cursor=first.next_cursor, allowed_files=["comp/a/One.ets"]
+        )
+    with pytest.raises(ValueError, match="allowed_files"):
+        inspector.search_project_text("target", allowed_files=["../escape.ets"])

@@ -331,6 +331,52 @@ test('summary exposes source read validation observation counters', () => {
   assert.deepEqual((summary.cost as any).source_read_validation_fallbacks, { known_total: 0, unknown_turns: 0, total: 0 });
 });
 
+test('summary exposes search AST candidate observation counters', () => {
+  const summary = summarize([{
+    status: 'completed',
+    navigation_candidate_eligible: 1,
+    navigation_candidate_attached: 1,
+    navigation_candidate_followed_by_read: 1,
+    navigation_candidate_used_in_answer: 1,
+    navigation_candidate_rejected_or_ignored: 0,
+    navigation_candidate_chars: 1140,
+    navigation_candidate_token_estimate: 285,
+  }]);
+  for (const [key, expected] of [
+    ['navigation_candidate_eligible', 1],
+    ['navigation_candidate_attached', 1],
+    ['navigation_candidate_followed_by_read', 1],
+    ['navigation_candidate_used_in_answer', 1],
+    ['navigation_candidate_rejected_or_ignored', 0],
+    ['navigation_candidate_chars', 1140],
+    ['navigation_candidate_token_estimate', 285],
+  ] as const) {
+    assert.deepEqual((summary.cost as any)[key], { known_total: expected, unknown_turns: 0, total: expected });
+  }
+});
+
+test('summary exposes navigation planning observation counters', () => {
+  const summary = summarize([{
+    status: 'completed',
+    navigation_suggested: 1,
+    navigation_called: 1,
+    navigation_result_nonempty: 1,
+    navigation_followed_by_read: 1,
+    navigation_claim_used: 1,
+    navigation_fallback_to_text: 0,
+  }]);
+  for (const [key, expected] of [
+    ['navigation_suggested', 1],
+    ['navigation_called', 1],
+    ['navigation_result_nonempty', 1],
+    ['navigation_followed_by_read', 1],
+    ['navigation_claim_used', 1],
+    ['navigation_fallback_to_text', 0],
+  ] as const) {
+    assert.deepEqual((summary.cost as any)[key], { known_total: expected, unknown_turns: 0, total: expected });
+  }
+});
+
 test('summary exposes server consult observation counters', () => {
   const summary = summarize([{
     status: 'completed',

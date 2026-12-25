@@ -262,8 +262,9 @@ export const InvestigationSchema = z.object({
   })).optional(),
   evidence: z.array(z.object({
     id: z.string(), kind: z.string(), source: z.string(), location: nullableText, cited: z.boolean(),
-    repository_id: z.string().optional(), commit: z.string().optional(),
+    repository_id: z.string().optional(), commit: z.string().optional(), end_line: z.number().int().optional(),
   })),
+  claims: z.array(z.object({ text: z.string(), evidence_ids: z.array(z.string()) })).optional(),
   gaps: z.array(z.string()),
   facts: z.array(z.string()),
   fact_evidence: z.array(z.array(z.string())),
@@ -318,6 +319,7 @@ export const ChatMessageSchema = z.object({
   final_delivery: FinalDeliverySchema.optional(),
   followup_evidence: FollowupEvidenceSchema.optional(),
   investigation: InvestigationSchema.optional(),
+  evidence_claims: z.array(z.object({ text: z.string(), evidence_ids: z.array(z.string()) })).optional(),
   id: z.string().default(defaultMessageId),
   role: z.enum(['user', 'assistant']),
   content: z.string().default(''),
