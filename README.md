@@ -22,15 +22,15 @@ React/Vite 网页 -> Mastra + Hono runtime -> 只读 MCP 能力 -> 模型供应�
 
 - 多轮对话和 SSE 流式回复；单进程 runtime 的中断状态修复与重启续聊已通过自动化和生产冒烟验证，多进程并发准入尚不支持。
 - 证据账本：正向根因只能引用本轮或历史工具实际观测到的源码/日志证据；绑定固定快照时，源码证据还携带 `repository_id + resolved_commit + path`，避免跨版本混用。
-- 本地 Markdown 知识库和声明式 `skills/*/SKILL.md`。
-- 客户端本地 Markdown 知识库通过 Knowledge MCP 提供检索；云学习知识能力由后续 A2A 对端 Agent 提供，不在客户端直连第二套知识 MCP。
+- 声明式 `skills/*/SKILL.md` 与 Ontology × AST 模块取证（`ontology_map` 符号菜单/页面流转图、`ontology_read` 按方法名取完整方法体）。
+- 诊断轮不再挂载本地 Markdown 知识库检索工具（知识层下线 Stage 1）；服务端或跨域知识问题通过 Compass A2A 对端 Agent 协查。本地 `knowledge/` 目录与 Knowledge MCP 包暂留供独立工具与案例提炼命令使用，留待 Stage 2 清理。
 - 动态源码绑定：按平台、产品线、形态、版本和构建号选择 `version-registry/` 中已核验的 ref/commit；缺少版本时选择唯一范围内最新已核验构建，产品线或形态只有在无法唯一判断时才追问。
 - 可选的 codebase-memory-mcp 已封装在 Repository MCP 内部，提供符号搜索、文件 outline 和调用路径候选；未配置时继续使用文本搜索，任何图结果都必须回读源码后才能成为证据。
 - 正式支持 DeepSeek `deepseek-flash`；同时保留 OpenAI、通义千问、Moonshot/Kimi、智谱 GLM、火山方舟/豆包及 OpenAI-compatible 配置入口作为实验/未验收选项。可配置不等于正式支持；评估入口和口径见 [`docs/triage-feedback-and-evaluation.md`](docs/triage-feedback-and-evaluation.md)。
 - 会话、动态快照和证据状态保存在 runtime 的 LibSQL；旧仓库登记表仅供一次性迁移读取，不参与当前源码选择。模型配置仍保存在 owner-only 的 `.data/model-config.json`，旧 `.data` JSON 可通过迁移命令导入。
 - 知音楼网页 SSO：未登录不可用业务 API；应用挂在 `/xesapp-agent` 前缀下。设计见 [`spec/sso-login-design.md`](spec/sso-login-design.md)。
 - 统一外部全栈 Agent（覆盖本项目前端、H5 和服务端）通过 Compass A2A Agent Slot 接入；诊断链路为单 loop：模型自主决定排查路径，`consult_compass` 是模型可见工具（预算 4 次/轮），完成态协查结论登记为 `kind=external` 正式观测，与本地观测同级引用。接入契约见 [`spec/compass-a2a-integration.md`](spec/compass-a2a-integration.md)，历史编排设计见带 superseded 说明的 [`docs/orchestration-layer-design.md`](docs/orchestration-layer-design.md)。
-- 客户端只有一个统一的 `DiagnosisAgent`，HarmonyOS、iOS 和 Android 通过会话端上下文、Skill、知识排序和版本快照适配处理差异；服务端或专项 Agent 通过 A2A Agent Slot 接入，Compass 是首个具体实例。
+- 客户端只有一个统一的 `DiagnosisAgent`，HarmonyOS、iOS 和 Android 通过会话端上下文、Skill 和版本快照适配处理差异；服务端或专项 Agent 通过 A2A Agent Slot 接入，Compass 是首个具体实例。
 - 当前架构图见 [`docs/diagrams/`](docs/diagrams/)（01 诊断主流程、02 知识与证据架构）。
 - 使用统计（独立模块）：页面 `/xesapp-agent/usage`，API `/xesapp-agent/api/usage/stats`。配置 `HARMONY_AGENT_USAGE_DIGEST_GROUP_ID` 后，每天 9:40（可改）向指定群推送昨日 markdown 日报：标题「问题排查助手每日使用统计(YYYY-MM-DD)」，正文为姓名 / 工号 / 使用次数表格（按次数降序；无姓名则姓名列用工号）。
 
@@ -50,7 +50,7 @@ React/Vite 网页 -> Mastra + Hono runtime -> 只读 MCP 能力 -> 模型供应�
 
 - Node.js `>=22.13.0`
 - npm
-- Python `>=3.11` 和 uv：Mastra runtime 通过它启动 `mcp_server/` MCP 能力；仅运行网页/API 不需要 MCP，但知识检索和仓库代码检查依赖 Python/uv
+- Python `>=3.11` 和 uv：Mastra runtime 通过它启动 `mcp_server/` MCP 能力；仅运行网页/API 不需要 MCP，但仓库代码检查依赖 Python/uv
 
 ## 启动网页（开发模式）
 
@@ -106,9 +106,9 @@ make dev-api
 make dev-web
 ```
 
-`make dev-api` 会先后台启动 `log-mcp`（默认走 `LOG_MCP_ENV=test` 测试网关），再前台跑 Agent；两者互不影响。单独启停 log-mcp：`make dev-log-mcp` / `make stop-log-mcp`。本地 `make dev-log-mcp` 默认强制 `LOG_MCP_ENV=test`（即使 `.env` 写了 prod 也不会偷连生产），连生产日志网关必须显式命令行传参：`make dev-log-mcp LOG_MCP_ENV=prod`。调用日志按轮次写入 `.data/log-mcp/logs/log-mcp-round-YYYY-MM-DD_HH-MM-SS.log`（一轮问答一个文件，文件名即该轮开始时刻，按名字排序就是轮次先后；进程启停等无轮次日志写 `log-mcp-YYYY-MM-DD_HH-MM-SS.log`）。
+`make dev-api` 会先后台启动 `log-mcp`（默认走 `LOG_MCP_ENV=test` 测试网关），再前台跑 Agent；两者互不影响。单独启停 log-mcp：`make dev-log-mcp` / `make stop-log-mcp`。本地 `make dev-log-mcp` / `make start` 默认 `LOG_MCP_ENV=test`（不会被 `.env` 里的 prod 偷改），连生产日志网关须显式传参（`make dev-log-mcp LOG_MCP_ENV=prod` 或部署环境导出 `LOG_MCP_ENV=prod` 环境变量）；注意外部容器入口若在部署仓库直接调 `uv run start`，生产部署须显式设置 `LOG_MCP_ENV=prod`。调用日志按轮次写入 `.data/log-mcp/logs/log-mcp-round-YYYY-MM-DD_HH-MM-SS.log`（一轮问答一个文件，文件名即该轮开始时刻，按名字排序就是轮次先后；进程启停等无轮次日志写 `log-mcp-YYYY-MM-DD_HH-MM-SS.log`）。
 
-浏览器访问 `https://127.0.0.1:5174/xesapp-agent/`。Vite 会把 `/xesapp-agent/api` 与 `/xesapp-agent/auth` 代理到 `127.0.0.1:8000`。`RUN_MODE=local` 时无需企业登录即可进入工作台；`server` 且未配置 SSO 时页面会提示登录配置未完成。没有模型配置时进入工作台后发送诊断消息会返回配置提示。未安装 Python/uv 时，Mastra API 仍可启动；知识 MCP 会降级为空能力，仓库代码检查不可用；log-mcp 启动失败只告警，不阻塞 Agent。
+浏览器访问 `https://127.0.0.1:5174/xesapp-agent/`。Vite 会把 `/xesapp-agent/api` 与 `/xesapp-agent/auth` 代理到 `127.0.0.1:8000`。`RUN_MODE=local` 时无需企业登录即可进入工作台；`server` 且未配置 SSO 时页面会提示登录配置未完成。没有模型配置时进入工作台后发送诊断消息会返回配置提示。未安装 Python/uv 时，Mastra API 仍可启动；仓库代码检查不可用；log-mcp 启动失败只告警，不阻塞 Agent。
 
 停止服务时，在对应终端按 `Ctrl+C`（会顺带 `stop` log-mcp）。
 
@@ -166,10 +166,10 @@ HARMONY_MASTRA_SERVE_WEB=true npm --prefix runtime start
 | `HARMONY_AGENT_GITLAB_BASE_URL` | `https://git.100tal.com` | 版本快照 GitLab API 地址 |
 | `HARMONY_AGENT_GITLAB_TOKEN` | 空 | GitLab API 只读 token；为空时只复用已有精确快照，禁止提交到仓库 |
 | `HARMONY_AGENT_GITLAB_TIMEOUT_MS` | `180000` | GitLab commit/archive 请求超时（聚合组件仓快照实测 ~87s，默认 3 分钟留余量） |
-| `HARMONY_AGENT_KNOWLEDGE_ROOT` | `knowledge` | 知识 MCP 根目录 |
-| `HARMONY_AGENT_KNOWLEDGE_RETRIEVAL_MODE` | `legacy` | 知识召回模式：`legacy` 或实验性的 `v2`；`shadow` 尚未支持 |
-| `HARMONY_AGENT_KNOWLEDGE_PREVIEW_STRATEGY` | 随召回模式 | 知识正文预览策略：`legacy` 或 `ranked` |
-| `HARMONY_AGENT_KNOWLEDGE_QUERY_LOG` | `<data-root>/knowledge-queries.jsonl` | 知识查询和诊断 outcome 的 JSONL 日志；设置后优先于数据根 |
+| `HARMONY_AGENT_KNOWLEDGE_ROOT` | `knowledge` | 知识库根目录（仅独立知识工具/案例提炼使用；诊断轮不挂载） |
+| `HARMONY_AGENT_KNOWLEDGE_RETRIEVAL_MODE` | `legacy` | 知识召回模式（仅独立知识工具使用；诊断轮不挂载） |
+| `HARMONY_AGENT_KNOWLEDGE_PREVIEW_STRATEGY` | 随召回模式 | 知识正文预览策略（仅独立知识工具使用） |
+| `HARMONY_AGENT_KNOWLEDGE_QUERY_LOG` | `<data-root>/knowledge-queries.jsonl` | 诊断 outcome 的 JSONL 归档日志；设置后优先于数据根 |
 | `HARMONY_AGENT_KNOWLEDGE_CASES_DIR` | `<data-root>/knowledge-cases` | 终态诊断案例归档目录；设置后优先于数据根 |
 | `HARMONY_AGENT_MODEL` | `deepseek:deepseek-flash` | 环境模式使用的正式支持模型；其他 provider/model 仍可配置但处于实验或未验收状态 |
 | `HARMONY_AGENT_MODEL_CONFIG_FILE` | `<data-root>/model-config.json` | 本地模型配置文件；设置后优先于数据根 |
@@ -194,7 +194,7 @@ HARMONY_MASTRA_SERVE_WEB=true npm --prefix runtime start
 
 网页设置写入 `<data-root>/model-config.json`（默认 `.data/model-config.json`），文件权限为 `0600`。容器部署见 [`spec/data-root-persistence.md`](spec/data-root-persistence.md)：只设 `HARMONY_AGENT_DATA_ROOT=/data/troubleshoot-odyssey`，由平台挂卷，勿再写相对 `.data/...` 单项。runtime 会在应用管理的会话、报告、工具摘要、SSE 和评测产物边界脱敏已配置的 API Key。默认开启官方 Mastra Observability（`Observability` + `SensitiveDataFilter`），并由按会话落盘的 exporter 写入可读 JSON：`.data/mastra/observability/conversations/<年月日>_<时分秒>_<会话ID>/traces/*.json`（另有 `manifest.jsonl` 索引；目录名里的时刻是**会话创建时刻**，同一会话多轮 trace 落同一目录，字典序即会话先后顺序；启动时会把历史的 `<日期>_<会话ID>` 旧目录自动升级成新命名）。文件按「用户输入 → steps[]（每轮模型话术 + 工具入出参）→ 最终回答」组织；`processor_run` / `mapping` / `model_chunk` 视为噪音丢弃。终端默认安静（`logger: false`）。不改 knowledge JSONL/cases。需要关闭时设 `HARMONY_AGENT_MASTRA_OBSERVABILITY_CONSOLE=false`。应用异常和 CLI 错误会经过脱敏。第三方 provider 库及部署采集日志仍需在目标环境验证。环境变量配置优先于本地文件配置。模型设置中禁用模型后，聊天恢复为未配置状态。
 
-知识 MCP 是可选能力。它不可用时 runtime 仍可启动，聊天会在没有知识工具的情况下继续。源码 MCP 只按当前会话动态解析出的固定 archive 快照启动；知识检索和源码检查需要 Python/uv 已安装，并已通过 `make setup` 安装 `mcp_server/` 依赖。
+诊断轮自知识层 Stage 1 起不再挂载知识 MCP，聊天取证依赖源码（含 Ontology×AST）、日志与 Compass 协查。源码 MCP 只按当前会话动态解析出的固定 archive 快照启动；源码检查需要 Python/uv 已安装，并已通过 `make setup` 安装 `mcp_server/` 依赖。
 
 Repository MCP 可按需挂载三个只读导航工具。用 `search_code_symbols` 或 `get_code_outline` 找到当前快照内的限定名 `qn`，再用 `trace_code_path` 查调用关系。调用候选只能用于定位，引用代码前仍须通过 `read_project_file` 回读。索引不可用或没有命中时保留文本检索。
 
@@ -244,7 +244,7 @@ make build
 
 ## 常见启动问题
 
-- `uv: command not found`：安装 Python 3.11+ 与 uv，再从仓库根目录运行 `make setup`。网页和 API 可单独运行，但知识检索及仓库检查需要 MCP 依赖。
+- `uv: command not found`：安装 Python 3.11+ 与 uv，再从仓库根目录运行 `make setup`。网页和 API 可单独运行，但仓库检查需要 MCP 依赖。
 - 页面能打开但 API 请求失败：开发模式需同时运行 `make dev-api` 和 `make dev-web`；确认 API 监听 `8000`、Vite 监听 `5174`，并访问带前缀的地址 `/xesapp-agent/`。API 端口冲突时，在 `.env` 同时设置 `HARMONY_MASTRA_PORT` 和 `VITE_API_PROXY_TARGET`，例如 `8001` 与 `http://127.0.0.1:8001`。
 - 提示登录配置未完成 / SSO 回调失败：检查 `HARMONY_AGENT_PUBLIC_BASE_URL`、`SSO_*` 是否配齐，本地是否启用 Vite HTTPS，以及平台回调是否登记为 `{PUBLIC_BASE_URL}/xesapp-agent/auth/sso/callback`。
 - 聊天提示模型未配置：在网页模型设置中保存可用配置，或在 `.env` 中启用 `HARMONY_AGENT_MODE=model` 并配置相应 provider key。

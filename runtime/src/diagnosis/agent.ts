@@ -140,7 +140,6 @@ export class DiagnosisAgent {
         deps.updateProgress();
       },
       observations: registry,
-      caseArchiveDir: input.caseArchiveDir,
       softDeadlineAt: input.softDeadlineAt ?? null,
       callLimit: MAX_TOOL_CALLS,
       failureLimit: this.maxToolFailures,

@@ -121,14 +121,6 @@ test('iOS HD 别名已由打包记录精确绑定时跳过 tag 反查', async t 
   assert.doesNotMatch(result.limitations.join(' '),/未挂载/);
 });
 
-test('知识条目中不同表格行和文档的符号与路径不交叉匹配', async () => {
-  const { CodeLocatorRegistry } = await import('../src/diagnosis/locator-guidance.js');
-  const locator = new CodeLocatorRegistry();
-  locator.register({documents:[{body:'| `ClassBean.ets` | `tagName` |\n| `CCInfoModel.ets` | `categoryType` |'},{body:'`X.swift` `otherName`'}]});
-  assert.match(locator.hint('categoryType')!, /CCInfoModel/);
-  assert.doesNotMatch(locator.hint('categoryType')!, /ClassBean|X.swift/);
-});
-
 test('多端工作台逐端匹配版本，H5、过期仓库与未取证平台不会串用', async () => {
   const { investigationFor } = await import('../src/diagnosis/investigation.js');
   const { ChatMessageSchema } = await import('../src/domain/schemas.js');

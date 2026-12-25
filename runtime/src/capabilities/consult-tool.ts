@@ -119,7 +119,7 @@ export function createConsultCompassTool(options: {
     id: 'consult_compass',
     description:
       '把问题委派给统一外部全栈 Agent（Compass）协查服务端/前端/H5 侧。' +
-      '本地证据指向服务端、或本地知识与源码不足以回答规则/实现查询时使用；' +
+      '本地证据指向服务端、或本地证据与源码不足以回答规则/实现查询时使用；' +
       'question 须写明具体协查问题，用户原文由 Runtime 自动附上。' +
       '完成态结论登记为正式观测（可引用 ev-ID），与本地证据同级使用。每轮调用次数有限，避免重复委派。',
     inputSchema: z.object({

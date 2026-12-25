@@ -142,7 +142,6 @@ export type ToolTraceEntry =
   };
 
 export interface DiagnosisRunInput {
-  caseArchiveDir?: string;
   sourceHolder?: Parameters<typeof sourceRouteOf>[2];
   conversation: {
     id: string;

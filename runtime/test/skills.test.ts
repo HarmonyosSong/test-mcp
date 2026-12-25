@@ -35,7 +35,8 @@ test('diagnosis report Skill keeps knowledge leads out of unsupported root-cause
   // 自由文本契约：判定锚点首行强制、ev-ID 引用纪律、条件行为与已观察事故区分。
   assert.match(skill.instructions, /判定：已定位/);
   assert.match(skill.instructions, /禁止自创/);
-  assert.match(skill.instructions, /知识线索/);
+  assert.match(skill.instructions, /判定：信息查询/);
+  assert.doesNotMatch(skill.instructions, /四者之一|lookup_issue|search_knowledge/);
   assert.match(skill.instructions, /区分条件行为与已观察事故/);
   assert.match(skill.instructions, /判定至多为 `可能定位`/);
 });
@@ -45,7 +46,9 @@ test('location Skill preserves conflicting static rules as unresolved', async ()
   await registry.load();
   const locate = registry.get('locate-app-issue');
   assert.ok(locate);
-  assert.match(locate.instructions, /If relevant entries conflict, do not choose one as the current rule/);
+  assert.deepEqual(locate.requiredTools, []);
+  assert.doesNotMatch(locate.instructions, /lookup_issue|search_knowledge|get_knowledge_entry/);
+  assert.match(locate.instructions, /If relevant sources or observations conflict, do not choose one as the current rule/);
   assert.match(locate.instructions, /Do not fill a location with a list of plausible components/);
 });
 

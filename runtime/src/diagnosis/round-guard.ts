@@ -1,8 +1,6 @@
-import { withReviewedCases } from './reviewed-cases.js';
 import { CODE_INDEX_MCP_TOOL_NAMES } from '../model/metadata.js';
-import { CodeLocatorRegistry } from './locator-guidance.js';
 import { EmptySearchCoverage, searchHint } from './source-search.js';
-import { sourceBatch, sourceReadHint } from './source-read.js';
+import { sourceReadHint } from './source-read.js';
 import { projectLogResult, unwrapLogResult } from './log-projection.js';
 import type { ObservationRegistry } from './observations.js';
 
@@ -26,7 +24,7 @@ import type { ObservationRegistry } from './observations.js';
  * 删除的编排：finalize 阶段切换、submit 专属豁免与报告尝试计数。
  */
 
-const SEARCH_TOOLS = new Set(['search_project_text', 'search_code_symbols', 'search_code_index', 'search_knowledge']);
+const SEARCH_TOOLS = new Set(['search_project_text', 'search_code_symbols', 'search_code_index']);
 const CODE_NAVIGATION_TOOLS = new Set<string>(CODE_INDEX_MCP_TOOL_NAMES);
 const DEFAULT_TOOL_ARGS: Record<string, Record<string, unknown>> = {
   search_project_text: { file_glob: '**/*', limit: 10, cursor: null, target: 'incident' },
@@ -37,16 +35,9 @@ const DEFAULT_TOOL_ARGS: Record<string, Record<string, unknown>> = {
   read_project_file: { start_line: 1, end_line: 200, max_chars: 6000, target: 'incident' },
   list_project_files: { pattern: '**/*', limit: 100, target: 'incident' },
   load_business_context: { target: 'incident' },
-  search_knowledge: { scope: 'symptom', limit: 3 },
-  get_knowledge_entry: { offset: 0, limit: 2000 },
 };
 const REUSABLE_TOOLS = new Set([
   'load_skill',
-  'lookup_issue',
-  'search_knowledge',
-  'get_knowledge_entry',
-  'list_knowledge_domains',
-  'list_symptoms',
   'read_project_file',
   'search_project_text',
   'search_code_symbols',
@@ -61,7 +52,6 @@ const REUSABLE_TOOLS = new Set([
 // Read-only calls that do not depend on one another may overlap. Everything else
 // remains exclusive because it can change bindings, session state, or round state.
 const PARALLEL_READ_TOOLS: Record<string, ReadonlySet<string>> = {
-  knowledge: new Set(['lookup_issue', 'search_knowledge', 'get_knowledge_entry', 'list_knowledge_domains', 'list_symptoms']),
   log: new Set(['search_both_logs', 'query', 'cloud_search']),
   repository: new Set([
     'read_project_file', 'search_project_text', 'list_project_files', 'search_code_symbols',
@@ -246,12 +236,10 @@ export class RoundGuard {
   private executingReads = 0;
   private readBatch = new Map<string, Promise<unknown>>();
   private consecutiveNoProgress = 0;
-  private readonly locators = new CodeLocatorRegistry();
 
   constructor(
     private readonly options: {
       observations: ObservationRegistry;
-      caseArchiveDir?: string;
       onObservation?: (id: string) => void;
       onLogFailure?: (name: string, args: Record<string, unknown>) => void;
       onRawResult?: (name: string, args: Record<string, unknown>, result: unknown) => void;
@@ -400,10 +388,7 @@ export class RoundGuard {
       if (!stale) {
         this.stats.cacheHits += 1;
         this.noteNoProgress(true);
-        const current = name === 'lookup_issue' && this.options.caseArchiveDir
-          ? await withReviewedCases(this.options.caseArchiveDir, cached)
-          : cached;
-        return this.maybeNudge(current);
+        return this.maybeNudge(cached);
       }
     }
     if (this.failedSignatures.get(signature) === false) {
@@ -438,35 +423,13 @@ export class RoundGuard {
         }
       }
 
-      let guided = name === 'lookup_issue' && this.options.caseArchiveDir
-        ? await withReviewedCases(this.options.caseArchiveDir, result)
-        : result;
-      if (['lookup_issue', 'get_knowledge_entry', 'search_knowledge'].includes(name)) {
-        this.locators.register(result);
-      }
-      if (
-        name === 'read_project_file' &&
-        typeof args.relative_path === 'string' &&
-        typeof result === 'object' && result !== null &&
-        'start_line' in result && 'end_line' in result &&
-        typeof result.start_line === 'number' && typeof result.end_line === 'number' &&
-        result.end_line >= result.start_line
-      ) {
-        if (args.additional_ranges!=null || 'additional_pages' in result) {
-          for (const part of sourceBatch(args,result)??[]) {
-            this.locators.markRead(part.path,part.start_line,part.end_line);
-          }
-        } else this.locators.markRead(args.relative_path, result.start_line, result.end_line);
-      }
+      let guided = result;
       if (name === 'search_project_text') {
-        const hint = this.locators.hint(String(args.query ?? ''));
         if (typeof result === 'object' && result !== null && !Array.isArray(result)) {
           const page = { ...result, matches: 'matches' in result && Array.isArray(result.matches) ? result.matches : undefined };
           if (route) this.searchCoverage.observe(route.key, args, page);
           const coverage = searchHint(page);
-          if (hint || coverage) guided = { ...result, ...(hint && { locator_hint: hint }), ...(coverage && { coverage_hint: coverage }) };
-        } else if (hint) {
-          guided = { matches: result, locator_hint: hint };
+          if (coverage) guided = { ...result, coverage_hint: coverage };
         }
       }
       if (name === 'read_project_file') {

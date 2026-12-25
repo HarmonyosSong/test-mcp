@@ -925,7 +925,6 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
     for await (const event of diagnosisAgent.stream({
       conversation,
       sourceHolder,
-      caseArchiveDir: options.caseArchiveDir,
       onProgress: (notes, limitations) => {
         progress = notes && redactRecord(notes, redact);
         gaps = limitations;

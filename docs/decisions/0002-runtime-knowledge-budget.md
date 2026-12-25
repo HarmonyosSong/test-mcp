@@ -5,6 +5,12 @@
 2026-09-23。目标是在保持排查质量的前提下减少工具往返与重复上下文。
 2026-09-24 修订：单次结构化诊断路径（HarmonyDiagnosisAgent / 四阶段案例队列）已移除，
 统一为多轮对话单一路径；结构化报告经 `submit_diagnosis_report` 工具在对话中提交并接受同一套证据校验。
+2026-12-25 修订（知识层下线 Stage 1）：运行时诊断轮（`createRoundCapabilitySession`）不再挂载 knowledge MCP，
+模型不再暴露 `lookup_issue` / `search_knowledge` / `get_knowledge_entry` / `list_knowledge_domains` / `list_symptoms`；
+`RoundGuard` 同步移除知识工具缓存/并发特判、`locator_hint` 定位提示与 `lookup_issue` 的 `case_hints` 注入。
+取证入口收敛为源码（`read_project_file` / `search_project_text` / Ontology×AST `ontology_map`/`ontology_read`）、
+日志（log-mcp / `parse_hilog`）与 Compass 协查。`knowledge/` 数据目录、Python `harmony_knowledge_mcp` 包与
+案例归档/复核链接（`archiveDiagnosisCase`、`linkCase`/`updateCaseReference`）暂时保留，留待 Stage 2 物理清理。
 
 ## 职责与入口
 

@@ -482,7 +482,7 @@ test('同条消息内按调用顺序保留最新结果，发现类和证据类�
   await withStore(async dir => {
     const evictor = new ToolResultEvictor({ ...BASE, offloadDir: dir, budgetTokens: 100 });
     const older = toolResultMessage('a', 'query', 'a'.repeat(5000));
-    const newest = toolResultMessage('b', 'lookup_issue', 'b'.repeat(5000));
+    const newest = toolResultMessage('b', 'search_code_index', 'b'.repeat(5000));
     older.content.parts.push(...newest.content.parts);
     await evictor.processInputStep(argsOf([userMessage('排查'), older]));
     assert.match(String(resultOf(older)), /ev-file/);

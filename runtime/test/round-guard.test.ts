@@ -217,9 +217,9 @@ test('观测登记经过 RoundGuard 进入注册表（evidence_refs 包装）', 
 
 test('剩余一次失败额度只限制并发，不拒绝成功的排队请求', async () => {
   const guard = guardWith({ failureLimit: 1 });
-  const read = guard.wrap(fakeTool(({ query }) => ({ query })), 'knowledge', 'lookup_issue');
+  const read = guard.wrap(fakeTool(({ query }) => ({ query })), 'repository', 'search_project_text');
   const results = await Promise.all([1, 2, 3].map(query => read.execute({ query })));
-  assert.deepEqual(results, [{ query: 1 }, { query: 2 }, { query: 3 }]);
+  assert.deepEqual(results.map((item) => (item as { result: unknown }).result), [{ query: 1 }, { query: 2 }, { query: 3 }]);
   assert.equal(guard.stats.peakReads, 1);
   assert.equal(guard.stats.blocked, 0);
 });

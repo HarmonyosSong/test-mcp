@@ -3,7 +3,6 @@ import test from "node:test";
 
 import { ObservationRegistry } from "../src/diagnosis/observations.js";
 import { RoundGuard } from "../src/diagnosis/round-guard.js";
-import { CodeLocatorRegistry } from "../src/diagnosis/locator-guidance.js";
 
 // 去编排化后的预算护栏语义：withToolBudget → RoundGuard。
 // 核心差异：连续无进展只注入提醒文本（不硬阻断），报告提交豁免随 submit 工具一起退役。
@@ -130,54 +129,16 @@ test("导航结果行去重计入无进展：达到阈值只提醒不阻断", as
   }
 });
 
-test("locator 指引随知识命中注册，读过对应行后消失", async () => {
-  const locators = new CodeLocatorRegistry();
-  locators.register("`onShowFileSelector` is implemented in `entry/src/main/ets/Page.ets:163`.");
-  assert.match(locators.hint("search onShowFileSelector") ?? "", /Page\.ets:163/);
-  locators.markRead("entry/src/main/ets/Page.ets", 160, 170);
-  assert.equal(locators.hint("search onShowFileSelector"), null);
-
-  const guard = guardWith();
-  const knowledge = guard.wrap(
-    fakeTool(async () => "`onShowFileSelector` is implemented in `entry/src/main/ets/Page.ets:163`."),
-    "knowledge",
-    "lookup_issue",
-  );
-  await knowledge.execute({ query: "入口" }, undefined);
-
-  const search = guard.wrap(
-    fakeTool(async () => ({ matches: [{ path: "src/x.ets", line: 1, content: "x" }] })),
-    "repository",
-    "search_project_text",
-  );
-  // capture 包装形状为 {evidence_refs, result}：locator_hint 在 result 内侧。
-  const withHint = (await search.execute({ query: "onShowFileSelector" }, undefined)) as {
-    result: Record<string, unknown>;
-  };
-  assert.match(String(withHint.result.locator_hint ?? ""), /Page\.ets:163/);
-
-  const read = guard.wrap(
-    fakeTool(async () => ({ path: "entry/src/main/ets/Page.ets", start_line: 160, end_line: 170, content: "code" })),
-    "repository",
-    "read_project_file",
-  );
-  await read.execute({ relative_path: "entry/src/main/ets/Page.ets" }, undefined);
-  const after = (await search.execute({ query: "onShowFileSelector", cursor: "2" }, undefined)) as {
-    result: Record<string, unknown>;
-  };
-  assert.equal(after.result.locator_hint, undefined, "引用行已读过后不再附加定位提示");
-});
-
 test("缓存签名键：嵌套键序无关、数组序敏感、undefined 边界敏感", async () => {
   const guard = guardWith();
   let calls = 0;
   const tool = guard.wrap(
     fakeTool(async () => {
       calls += 1;
-      return { value: calls };
+      return { matches: [], value: calls };
     }),
-    "knowledge",
-    "lookup_issue",
+    "repository",
+    "search_project_text",
   );
   await tool.execute({ nested: { b: 2, a: 1 }, list: [1, 2] }, undefined);
   await tool.execute({ nested: { a: 1, b: 2 }, list: [1, 2] }, undefined);
@@ -196,8 +157,8 @@ test("并行读取失败共享同一失败预算", async () => {
         calls += 1;
         throw new Error(`failure-${index}`);
       }),
-      "knowledge",
-      "lookup_issue",
+      "repository",
+      "search_project_text",
     ),
   );
   await Promise.all(

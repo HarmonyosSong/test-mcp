@@ -122,14 +122,7 @@ export function createRoundCapabilitySession(
   context: CapabilityContext,
   options: { includeCodeCatalog?: boolean } = {},
 ): Promise<CapabilitySession> {
-  const registrations: CapabilityRegistration[] = [{
-    id: 'knowledge',
-    optional: true,
-    create: async ({ conversationId, messageId }) => {
-      const session = await provider.createKnowledgeSession(conversationId, messageId);
-      return session ? { toolsets: session.toolsets, close: () => session.client.disconnect() } : null;
-    },
-  }];
+  const registrations: CapabilityRegistration[] = [];
   registrations.push({
     id: 'log',
     optional: true,

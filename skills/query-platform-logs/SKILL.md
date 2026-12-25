@@ -1,6 +1,6 @@
 ---
 name: query-platform-logs
-description: 通过 log-mcp 的 14 个只读工具查询线上日志——日志中心（ES/Lucene，按服务发现）与阿里云 SLS 云日志（三端技术日志、前端技术日志、未来云产品日志）。需要事故时间窗内的线上日志佐证时使用；用户已贴出日志或问题纯靠源码/知识可答时不必使用。
+description: 通过 log-mcp 的 14 个只读工具查询线上日志——日志中心（ES/Lucene，按服务发现）与阿里云 SLS 云日志（三端技术日志、前端技术日志、未来云产品日志）。需要事故时间窗内的线上日志佐证时使用；用户已贴出日志或问题纯靠源码可答时不必使用。
 metadata:
   version: "0.2.0"
   stage: investigate

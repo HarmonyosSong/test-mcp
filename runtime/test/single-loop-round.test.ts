@@ -282,18 +282,18 @@ test('知识问答不绑源码：规则命中后直接给出含判定锚点的�
 test('Agent 并行执行只读调用，乱序完成和合并请求仍按调用 ID 配对', async () => {
   const { diagnosis } = await setup([
     { tools: [
-      { tool: 'lookup_issue', args: { query: '登录入口条件' } },
-      { tool: 'lookup_issue', args: { query: '课程类型限制' } },
-      { tool: 'lookup_issue', args: { query: '登录入口条件' } },
+      { tool: 'search_project_text', args: { query: '登录入口条件' } },
+      { tool: 'search_project_text', args: { query: '课程类型限制' } },
+      { tool: 'search_project_text', args: { query: '登录入口条件' } },
     ] },
     { text: anchored('info_lookup', '该入口受课程类型限制。') },
   ]);
   let active = 0;
   let maximum = 0;
   let calls = 0;
-  const lookup = createTool({
-    id: 'lookup_issue',
-    description: 'Look up a product support rule.',
+  const search = createTool({
+    id: 'search_project_text',
+    description: 'Search project text.',
     inputSchema: z.object({ query: z.string() }),
     execute: async ({ query }) => {
       calls += 1;
@@ -305,7 +305,7 @@ test('Agent 并行执行只读调用，乱序完成和合并请求仍按调用 I
     },
   });
   const events = await run(diagnosis, '为什么我的课程没有这个入口？', {
-    toolsets: { knowledge: { lookup_issue: lookup } },
+    toolsets: { repository: { search_project_text: search } },
   });
   const completed = events.at(-1);
   assert.equal(completed?.type, 'completed');

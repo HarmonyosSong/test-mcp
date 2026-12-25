@@ -9,7 +9,9 @@ metadata:
 
 # Investigate App Evidence
 
-Build a small set of competing root-cause candidates and test each against accessible evidence.
+本技能用于排查故障或异常原因：build a small set of competing root-cause candidates and test each
+against accessible evidence. 若用户只是问实现逻辑、字段/参数含义、接口规则或跨端差异（不是报故障问原因），
+核实核心问题后直接按 `report-app-diagnosis` 的「判定：信息查询」作答，不必强凑根因候选。
 Prefer direct relationships such as a stack frame to source context, a resource reference to its
 declaration, or a permission failure to the matching configuration entry.
 
@@ -42,8 +44,7 @@ Tool errors are evidence gaps, never negative search results or proof against a 
 的重复结果是复用，不是新观测。
 Source/log results and completed Compass consultations include runtime `evidence_refs`; preserve their IDs and provenance and quote
 exact observed text when citing them. Completed Compass conclusions are observations of the same standing as local source/log evidence.
-Knowledge candidates, especially `auto` / `ticket` / `experience` entries or mismatched platform
-and version hits, can guide these questions but cannot substitute for current case evidence.
+历史结论或他人经验只能帮助提出候选问题，不能替代本次源码、日志或完成态协查观测。
 
 Stop widening the search when the query is no longer derived from the user's input or an observed
 artifact. Treat provider errors, unreadable files, truncated files, and uncovered project regions as

@@ -119,35 +119,17 @@ test('新会话按轮归档原问与观测，只能用该轮登记的日志和�
   assert.equal(JSON.parse(await readFile(path,'utf8')).review.outcome,'confirmed');
 });
 
-test('仅已确认并关联事实的案例参与导航，撤销后恢复原检索，不暴露原文或生成证据', async t => {
-  const { withReviewedCases } = await import('../src/diagnosis/reviewed-cases.js');
-  const { RoundGuard } = await import('../src/diagnosis/round-guard.js');
-  const { ObservationRegistry } = await import('../src/diagnosis/observations.js');
-  const dir = await mkdtemp(join(tmpdir(),'case-hints-'));
+test('已确认案例关联规范事实并在撤销确认后清理复核链接', async t => {
+  const { readdir } = await import('node:fs/promises');
+  const dir = await mkdtemp(join(tmpdir(),'case-links-'));
   t.after(()=>rm(dir,{recursive:true,force:true}));
   const file = join(dir,'case.json');
   await writeFile(file, JSON.stringify(sample));
   const review = { outcome:'confirmed', reviewer:'private-name', rootCause:'private-text', evidenceIds:['source-1'] };
-  const matches = { hits:[{name:'other-domain', references:['coursestate-mapping']}] };
   await reviewCase(file, review);
-  assert.equal(await withReviewedCases(dir,matches),matches);
   await linkCase(file,loadRuntimeConfig({}),'coursestate-mapping');
-  const observations = new ObservationRegistry();
-  const guard = new RoundGuard({observations,caseArchiveDir:dir});
-  const tool = guard.wrap(
-    { execute:async (_args:object): Promise<unknown> => matches },'knowledge','lookup_issue');
-  const result = await tool.execute({query:'test'}) as {hits: unknown; case_hints:{matches:unknown}};
-  assert.deepEqual(result.hits,matches.hits);
-  assert.deepEqual(result.case_hints.matches,[{knowledge_entry:'coursestate-mapping',reviewed_cases:1}]);
-  assert.equal(observations.size,0);
-  assert.doesNotMatch(JSON.stringify(result),/private-|case-sample/);
-  const cachedResult = await tool.execute({query:'test'}) as {case_hints:{matches:unknown}};
-  assert.deepEqual(cachedResult.case_hints.matches,[{knowledge_entry:'coursestate-mapping',reviewed_cases:1}]);
-  assert.equal(guard.stats.cacheHits,1);
+  const linksDir = join(dir,'reviewed-links');
+  assert.equal((await readdir(linksDir)).length,1);
   await reviewCase(file,{...review,outcome:'rejected'});
-  assert.equal(await withReviewedCases(dir,matches),matches);
-  const revokedResult = await tool.execute({query:'test'}) as {hits:unknown; case_hints?:unknown};
-  assert.deepEqual(revokedResult.hits,matches.hits);
-  assert.equal(revokedResult.case_hints,undefined);
-  assert.equal(guard.stats.cacheHits,2);
+  assert.deepEqual(await readdir(linksDir).catch(()=>[]),[]);
 });

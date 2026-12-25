@@ -199,17 +199,20 @@ test('close aborts capability requests and tries every client even when one clea
   assert.equal(secondClosed, true);
 });
 
-test('round factory mounts learner; knowledge/log 降级时记 unavailable，不暴露 A2A', async () => {
+test('round factory 不挂载 knowledge；mounts learner，log 降级时记 unavailable，不暴露 A2A', async () => {
   const provider = new CapabilityMcp(loadRuntimeConfig({
     HARMONY_AGENT_A2A_TOKEN: 'test-a2a-token',
     HARMONY_AGENT_UCENTER_BASE_URL: 'https://ucenter.example.test',
   }));
-  provider.createKnowledgeSession = async () => null;
+  let knowledgeCalls = 0;
+  provider.createKnowledgeSession = async () => { knowledgeCalls += 1; return null; };
   provider.createLogSession = async () => null;
   const session = await createRoundCapabilitySession(provider, {
     conversationId: 'conv-1', messageId: 'msg-1', runId: 'run-1', workspacePath: null,
   });
   try {
+    assert.equal(knowledgeCalls, 0);
+    assert.equal(Object.hasOwn(session.toolsets, 'knowledge'), false);
     assert.deepEqual(Object.keys(session.toolsets).sort(), ['code_index', 'learner']);
     assert.deepEqual(Object.keys(session.toolsets.code_index!), [
       'list_code_index_scopes',
@@ -218,7 +221,7 @@ test('round factory mounts learner; knowledge/log 降级时记 unavailable，不
     ]);
     assert.deepEqual(Object.keys(session.toolsets.learner!), ['lookup_learner']);
     // simulation_login 未配置 API_MCP 时同样记 unavailable（optional 注册的有意行为）。
-    assert.deepEqual(session.unavailable, ['knowledge', 'log', 'simulation_login']);
+    assert.deepEqual(session.unavailable, ['log', 'simulation_login']);
   } finally {
     await session.close();
   }
@@ -226,7 +229,6 @@ test('round factory mounts learner; knowledge/log 降级时记 unavailable，不
 
 test('round factory can omit code catalog to isolate text-only source tool surface', async () => {
   const provider = new CapabilityMcp(loadRuntimeConfig({}));
-  provider.createKnowledgeSession = async () => null;
   provider.createLogSession = async () => null;
   let catalogCalls = 0;
   provider.createCodeIndexSession = async () => {
@@ -248,7 +250,6 @@ test('round factory mounts log toolset when createLogSession succeeds', async ()
   const provider = new CapabilityMcp(loadRuntimeConfig({
     HARMONY_AGENT_UCENTER_BASE_URL: 'https://ucenter.example.test',
   }));
-  provider.createKnowledgeSession = async () => null;
   provider.createCodeIndexSession = async () => null;
   const seenOptions: Array<{ runId?: string; roundStartedAtMs?: number }> = [];
   provider.createLogSession = (async (_conversationId: string, _messageId: string, options: { runId?: string; roundStartedAtMs?: number } = {}) => {

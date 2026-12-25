@@ -58,11 +58,6 @@ const EPHEMERAL_TOOLS = new Set([
   'trace_code_path',
   'list_project_files',
   'load_business_context',
-  'search_knowledge',
-  'lookup_issue',
-  'get_knowledge_entry',
-  'list_knowledge_domains',
-  'list_symptoms',
 ]);
 
 /** 检查点消息的识别前缀（user 角色，内容自描述为数据）。 */
