@@ -2,6 +2,7 @@
 
 setup: check-node
 	uv sync --project mcp_server --index-url https://pypi.org/simple
+	uv pip install --python mcp_server/.venv/bin/python --no-deps --require-hashes -r mcp_server/requirements-arkts.txt
 	uv sync --project log-mcp --index-url https://pypi.org/simple
 	npm --prefix web install
 	npm --prefix runtime ci
@@ -74,7 +75,7 @@ dev-web:
 	npm --prefix web run dev
 
 dev-mcp:
-	uv run --project mcp_server harmony-repository-mcp
+	uv run --no-sync --project mcp_server harmony-repository-mcp
 
 test: test-runtime test-mcp
 
@@ -82,14 +83,14 @@ test-runtime: check-node
 	npm --prefix runtime test
 
 test-mcp:
-	uv run --project mcp_server pytest -q mcp_server/tests
+	uv run --no-sync --project mcp_server pytest -q mcp_server/tests
 
 lint:
 	$(MAKE) check-node
 	npm --prefix runtime run typecheck
 	npm --prefix web run build
-	uv run --project mcp_server ruff check --ignore I001 mcp_server
-	uv run --project mcp_server ruff format --check mcp_server
+	uv run --no-sync --project mcp_server ruff check --ignore I001 mcp_server
+	uv run --no-sync --project mcp_server ruff format --check mcp_server
 
 build: build-runtime build-web
 

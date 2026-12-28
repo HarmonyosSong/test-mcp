@@ -126,7 +126,7 @@ export class CapabilityMcp {
       servers: {
         code_index: {
           command: this.config.mcpCommand,
-          args: ['run', '--project', resolve(this.config.projectRoot, 'mcp_server'), 'harmony-code-index-mcp'],
+          args: ['run', '--no-sync', '--project', resolve(this.config.projectRoot, 'mcp_server'), 'harmony-code-index-mcp'],
           cwd: resolve(this.config.projectRoot),
           stderr: 'pipe',
           logger: () => undefined,
@@ -158,7 +158,7 @@ export class CapabilityMcp {
       servers: {
         repository: {
           command: this.config.mcpCommand,
-          args: ['run', '--project', resolve(this.config.projectRoot, 'mcp_server'), 'harmony-repository-mcp'],
+          args: ['run', '--no-sync', '--project', resolve(this.config.projectRoot, 'mcp_server'), 'harmony-repository-mcp'],
           cwd: resolve(this.config.projectRoot),
           stderr: 'pipe',
           logger: () => undefined,

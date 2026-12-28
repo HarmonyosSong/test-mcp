@@ -45,7 +45,19 @@ npm --prefix runtime run migrate -- --mode rollback --migration-id <migration-id
   - **部署注意**：仓库内 `make start` 走 `?=`，部署环境导出的 `LOG_MCP_ENV=prod` 会生效；但外部容器入口若在部署仓库里绕过 Makefile 直接 `uv run start`，生产环境必须在外部部署配置里显式设置 `LOG_MCP_ENV=prod`。
 - 调用日志按轮次写入 `.data/log-mcp/logs/log-mcp-round-YYYY-MM-DD_HH-MM-SS.log`（一轮问答一个文件，文件名即轮次开始时刻）；进程启停等无轮次日志写 `log-mcp-*.log`。
 
-## 4. 常用运维/检查命令
+## 4. `mcp_server` 虚拟环境与 ArkTS 语法保护
+
+- `.ets` 的精确 AST 解析依赖可选语法包 `tree-sitter-arkts`（来自固定 commit 的 GitHub tarball，配置在 `mcp_server/requirements-arkts.txt`；未安装时退回 TypeScript 子集语法）。普通的 `uv sync` 会按 lock 文件把它从 `.venv` 中清掉。
+- 为防止每次拉起 MCP 或跑测试时环境被悄悄改动：
+  - `make setup` 在 `uv sync --project mcp_server` 之后**自动执行** `requirements-arkts.txt` 的安装；
+  - 运行时 `createRepositorySession` / `createCodeIndexSession`（`runtime/src/capabilities/mcp.ts`）以及 `Makefile` 的 `dev-mcp`/`test-mcp`/`lint` 全部带 `uv run --no-sync`，只使用现有 `.venv`、不做同步卸载，启动也更快。
+- 如果你手动执行了不带 `--no-sync` 的 `uv sync --project mcp_server`，补跑一次即可恢复 ArkTS 语法（在仓库根目录执行）：
+
+  ```bash
+  uv pip install --python mcp_server/.venv/bin/python --no-deps --require-hashes -r mcp_server/requirements-arkts.txt
+  ```
+
+## 5. 常用运维/检查命令
 
 ```bash
 npm --prefix runtime run cases -- list|quality ...   # 案例列表与复核质量（见 docs/evaluation.md）
