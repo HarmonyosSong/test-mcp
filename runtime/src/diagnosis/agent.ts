@@ -36,7 +36,6 @@ import { FinalResponseBudgetCapability } from "./turn/capabilities/final-respons
 import { InvestigationPlanCapability } from "./turn/capabilities/investigation-plan.js";
 import { SourceRouteCapability } from "./turn/capabilities/source-route.js";
 import { SearchCandidatesCapability } from "./turn/capabilities/search-candidates.js";
-import { LogQueryTrackingCapability } from "./turn/capabilities/evidence-tracking.js";
 
 export type {
   DiagnosisFailureCategory,
@@ -248,7 +247,6 @@ export class DiagnosisAgent {
       reinjectLoadedSkills: input.skillReinjection !== false,
     });
     const finalBudget = new FinalResponseBudgetCapability(MAX_STEPS);
-    const logQueryTracking = new LogQueryTrackingCapability();
 
     const capabilities: DiagnosisCapability[] = [
       sourceRoute,
@@ -256,7 +254,6 @@ export class DiagnosisAgent {
       searchCandidates,
       skillsCapability,
       finalBudget,
-      logQueryTracking,
     ];
 
     const baseGuardedToolsets = Object.fromEntries(

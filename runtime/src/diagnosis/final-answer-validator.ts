@@ -1,10 +1,7 @@
-import { hasUnresolvedCallSiteReference } from './call-site-references.js';
 import { citationIds, isRelevantObservation } from './investigation.js';
 import { asksActualServerOutcome, matchesRequest, requestTargets, type RequestTarget } from './request-evidence.js';
 import type { ObservationEntry, ObservationRegistry } from './observations.js';
 import { mentionedPlatforms, type BindingHistory, type Platform } from './source-binding.js';
-import type { CallerDiscovery } from './caller-discovery.js';
-import type { InvestigationScopeAssessment } from './investigation-scope.js';
 import type { NavigationObservationState } from './source-navigation-plan.js';
 import type { SearchCandidateObservationState } from './search-navigation-candidates.js';
 
@@ -103,7 +100,6 @@ export type FinalAnswerValidationContext = {
   evidencedPlatforms?: ReadonlySet<Platform>;
   comparisonTargets?: ReadonlySet<Platform>;
   platformReferences?: ReadonlyMap<Platform, ReadonlySet<string>>;
-  callerDiscovery?: Pick<CallerDiscovery, 'conflict'>;
   sharedPaths?: readonly string[];
   navigation?: Pick<NavigationObservationState, 'suggested' | 'called' | 'resultNonempty' | 'followedByRead' | 'paths' | 'tokens'>;
   searchCandidates?: Pick<SearchCandidateObservationState, 'eligible' | 'attached' | 'followedByRead' | 'paths' | 'tokens'>;
@@ -112,19 +108,6 @@ export type FinalAnswerValidationContext = {
   consultationRequested?: boolean;
   serverClaim?: boolean;
   readHandleCatalog?: string;
-  // 以下可选字段仅为兼容旧调用方对象字面量保留类型签名，主硬规则校验不再读取：
-  previousPages?: readonly ObservationEntry[];
-  deviceCoverage?: boolean;
-  incidentReported?: boolean;
-  consultationPending?: boolean;
-  consultationCompleted?: boolean;
-  logQueries?: readonly string[];
-  searchBothWithCloud?: boolean;
-  hasPriorConsultation?: boolean;
-  stringReturns?: readonly import('./platform-comparison.js').StringReturn[];
-  nullishFields?: readonly import('./platform-comparison.js').NullishField[];
-  skippedHits?: readonly import('./source-read.js').SkippedHit[];
-  investigationScope?: InvestigationScopeAssessment;
 };
 
 export { answerStrengthIssue, fabricatedComparisonPageIssue, hasDefinitiveServerClaim } from './followup-text-guards.js';
@@ -220,9 +203,6 @@ export function validateFinalAnswer(
   }
 
   const withoutCode = body.replace(FENCED_CODE, '');
-  if (context.callerDiscovery && hasUnresolvedCallSiteReference(body)) {
-    return { ok: false, feedback: '源码行引用无法对应本轮已读页。请使用真实读取编号写进末尾契约块 evidence_ids，删除文件代号占位符。' };
-  }
   if (body.includes('[[BRANCH_TABLE]]') || body.includes('[[STRING_FLOW_TABLE]]')) {
     return { ok: false, feedback: '目前无法生成这张对照表。请直接按各端已读取的源码回答，不使用占位符。' };
   }

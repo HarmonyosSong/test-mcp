@@ -172,7 +172,6 @@ test('导航结果没有回读时不能作为最终证据', () => {
   const text = '判定：已定位\nLocalCache.put 的调用点是 AppCacheUtil.java 第 57 行。';
   const rejected = validateFinalAnswer(text, registry, {
     question: '请说明 LocalCache.put 的跨文件调用链',
-    investigationScope: assessInvestigationScope('请说明 LocalCache.put 的跨文件调用链'),
     navigation: {
       suggested: true,
       called: true,

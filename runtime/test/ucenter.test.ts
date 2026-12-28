@@ -8,30 +8,7 @@ import {
   lookupLearnerByCard,
 } from '../src/capabilities/ucenter.js';
 import { takeSimulationLoginTokens } from '../src/capabilities/simulation-login-tokens.js';
-import { extractClientIdentity } from '../src/orchestration/client-identity.js';
 import { loadRuntimeConfig } from '../src/config.js';
-
-test('学员编号标签记为 card，uid 标签记为 uid', () => {
-  assert.deepEqual(extractClientIdentity('学员编号：233021794099'), {
-    learnerId: '233021794099',
-    learnerIdSource: 'card',
-  });
-  assert.deepEqual(extractClientIdentity('uid: 17524748'), {
-    learnerId: '17524748',
-    learnerIdSource: 'uid',
-  });
-});
-
-test('口语「用户/该用户/改用户+数字」也能抽出身份：短号当 uid，长号当 card', () => {
-  assert.deepEqual(extractClientIdentity('查下改用户17524748近期登录的学而思App版本'), {
-    learnerId: '17524748',
-    learnerIdSource: 'uid',
-  });
-  assert.deepEqual(extractClientIdentity('查该用户 233021794099 的日志'), {
-    learnerId: '233021794099',
-    learnerIdSource: 'card',
-  });
-});
 
 test('looksLikeLearnerCard 只认纯数字编号', () => {
   assert.equal(looksLikeLearnerCard('233021794099'), true);

@@ -275,7 +275,6 @@ test('未回读时，搜索结果附带的 AST 候选不能被登记为最终答
   const question = '请列出所有 setMode 调用所在行。';
   const rejected = validateFinalAnswer('判定：已定位\nsetMode 由 cellForRowAt 在 537 行调用。', registry, {
     question,
-    investigationScope: assessInvestigationScope(question),
     searchCandidates: {
       eligible: true, attached: true, followedByRead: false,
       paths: ['ViewController.swift'], tokens: ['setMode', 'cellForRowAt', 'ViewController'],

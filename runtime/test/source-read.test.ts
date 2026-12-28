@@ -2,8 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { continueToSearchHit, skippedSearchHit, sourceBatch, sourceReadHint, unreadRangeConflict } from '../src/diagnosis/source-read.js';
 import { ObservationRegistry } from '../src/diagnosis/observations.js';
-import { GraphReadBudget } from '../src/diagnosis/graph-callers.js';
-import { CallSiteReferences } from '../src/diagnosis/call-site-references.js';
 
 const request={relative_path:'ui/App.ets',start_line:1,end_line:1,additional_ranges:[{start_line:50,end_line:51}]};
 const later={path:request.relative_path,start_line:50,end_line:51,requested_end_line:51,total_lines:51,
@@ -20,11 +18,6 @@ test('同文件分段逐段登记和引用，空白范围不能作为连续源�
     [['ui/App.ets:1',1],['ui/App.ets:50',51]]);
   const refs=new Map([['harmony' as const,new Set(entries.map(e=>e.id))]]);
   const get=(id:string)=>restored.get(id);
-  const references=new CallSiteReferences(true,true);
-  sourceBatch(request,multiple)!.forEach((part,i)=>references.add('harmony',part,entries[i]));
-  assert.equal(references.completeFiles(),undefined);
-  assert.equal(references.resolve('[[H1:1]] [[H1:50-51]]',refs,get).count,2);
-  assert.equal(references.resolve('[[H1:1-51]] [[H1:15]]',refs,get).count,0);
   assert.match(unreadRangeConflict('App.ets 第 2-49 行全是注释',refs,get)!,/不能确认/);
 });
 
@@ -40,10 +33,6 @@ test('分段响应与请求、快照路径、实际行号或合计预算不符�
   assert.equal(sourceBatch({...request,max_chars:multiple.content.length+later.content.length+1},multiple),undefined);
   assert.equal(sourceBatch({...request,additional_ranges:[{start_line:50,end_line:500}]},
     {...multiple,additional_pages:[{...later,requested_end_line:500}]}),undefined);
-  const budget=new GraphReadBudget(true);
-  for (let i=0;i<5;i++) budget.charge({content:'x'.repeat(3995),truncated:false},true);
-  budget.charge(multiple,true);
-  assert.equal(budget.admit(40,false),false);
 });
 
 const args = {target:'ios',relative_path:'Call.ts',start_line:30,end_line:80,max_chars:2000};

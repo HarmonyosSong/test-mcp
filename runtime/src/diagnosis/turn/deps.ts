@@ -63,7 +63,6 @@ export class TurnDeps {
   readonly missingIncident: boolean;
   readonly platforms: Platform[];
   readonly bindingQuestion: string;
-  readonly incidentReported: boolean;
 
   readonly observedIds = new Set<string>();
   firstEvidenceMs: number | undefined;
@@ -89,8 +88,6 @@ export class TurnDeps {
   readonly steps = new Map<string, ToolEvent>();
   readonly toolStartedAt = new Map<string, number>();
   readonly modelToolArgs = new Map<string, Record<string, unknown>>();
-  readonly logQueries: string[] = [];
-  searchBothWithCloud = false;
 
   investigationScopeAssessment: InvestigationScopeAssessment;
   readonly loadedSkills = new Set<string>();
@@ -129,8 +126,6 @@ export class TurnDeps {
     this.missingIncident = asksAboutMissingIncident(this.questions);
     this.bindingQuestion = inheritPlatformScope(this.currentQuestion, this.questions);
     this.platforms = [...mentionedPlatforms(this.bindingQuestion)];
-    this.incidentReported = this.topic.userTexts.some((text) =>
-      /白屏|黑屏|崩溃|闪退|卡顿|卡住|报错|故障|打不开|无法登录/.test(extractCurrentQuestion(text)));
     this.registry = ObservationRegistry.restore(input.conversation.evidence_state, {
       targetRequests: this.targetRequests,
       onFixtureObservation: input.onFixtureObservation,

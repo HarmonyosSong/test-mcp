@@ -597,7 +597,7 @@ test('普通信息查询不因缺源码引用被新规则误拦', () => {
   }
 });
 
-test('多端问题与调用者发现流程不触发单端源码读取页新规则', () => {
+test('多端问题与调用链问题不触发单端源码读取页新规则', () => {
   const registry = new ObservationRegistry();
   sourceRead(registry, 'src/PriceFormatter.ts');
   assert.equal(
@@ -616,7 +616,6 @@ test('多端问题与调用者发现流程不触发单端源码读取页新规�
   assert.equal(
     validateFinalAnswer('判定：信息查询\n调用链见检索结果。', registry, {
       question: '请说明 PriceFormatter 的调用链和调用点。',
-      callerDiscovery: { conflict: () => undefined },
     }).ok,
     true,
   );
