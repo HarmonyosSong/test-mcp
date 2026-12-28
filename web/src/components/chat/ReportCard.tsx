@@ -26,7 +26,11 @@ function percent(value: number): number {
 }
 
 /** 嵌入聊天消息的结构化诊断报告卡片：已通过服务端证据校验。 */
-export function ReportCard({ report, reveal = false }: { report: DiagnosticReport; reveal?: boolean }) {
+export function ReportCard({ report, reveal = false, onInspectEvidence }: {
+  report: DiagnosticReport;
+  reveal?: boolean;
+  onInspectEvidence?: (id: string) => void;
+}) {
   return (
     <div
       className={`report-card verdict-border-${report.verdict}${reveal ? ' report-result-reveal' : ''}`}
@@ -76,7 +80,15 @@ export function ReportCard({ report, reveal = false }: { report: DiagnosticRepor
                 {cause.evidence_ids.length > 0 && (
                   <div className="evidence-links" aria-label="关联证据">
                     {cause.evidence_ids.map((id) => (
-                      <code key={id}>{id}</code>
+                      onInspectEvidence ? (
+                        <button
+                          type="button"
+                          className="evidence-ref"
+                          key={id}
+                          title={`查看证据代码/出处（${id}）`}
+                          onClick={() => onInspectEvidence(id)}
+                        >{id}</button>
+                      ) : <code key={id}>{id}</code>
                     ))}
                   </div>
                 )}

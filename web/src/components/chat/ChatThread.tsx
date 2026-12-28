@@ -23,6 +23,7 @@ import type {
 } from '../../types';
 import { PenguinHarnessPanel } from './AiTracePanel';
 import { InvestigationView, RoundHeading } from './InvestigationView';
+import { EvidenceCodeDrawer } from './EvidenceCodeDrawer';
 import { scopeText, resolutionLabels, reasonLabels, reviewDetails } from './investigation';
 import { AgentDiagnosticStatus } from './AgentDiagnosticStatus';
 import { PixelOrb } from '../PixelOrb';
@@ -303,6 +304,7 @@ function AssistantMessage({
   conversationId,
   showFeedback,
   onSaveAsCase,
+  onOpenEvidenceCode,
 }: {
   reviewTarget: boolean;
   message: ChatMessage;
@@ -320,6 +322,8 @@ function AssistantMessage({
   showFeedback: boolean;
   /** 「存为评测题」回调；可见性独立于归档条（五词锚点，含信息查询） */
   onSaveAsCase?: (message: ChatMessage) => void;
+  /** 打开指定源码证据的只读代码原文抽屉 */
+  onOpenEvidenceCode: (evId: string) => void;
 }) {
   const info = reviewDetails(message);
   const [feedback, setFeedback] = useState(message.analysis_feedback);
@@ -336,6 +340,14 @@ function AssistantMessage({
     sources.open = true;
     row.focus({ preventScroll: true });
     row.scrollIntoView({ block: 'nearest' });
+  }
+  function handleEvidenceClick(id: string) {
+    const entry = info?.evidence.find((item) => item.id === id);
+    if (entry && !id.startsWith('ev-user-') && (entry.kind === 'source' || entry.source === 'mcp:read_project_file' || entry.source === 'mcp:search_project_text')) {
+      onOpenEvidenceCode(id);
+      return;
+    }
+    reveal(id);
   }
   const [revealResult, setRevealResult] = useState(false);
 
@@ -354,18 +366,20 @@ function AssistantMessage({
       <RoundHeading message={{ ...message, analysis_feedback: feedback }} conversationId={conversationId} question={question} />
       {message.content && (
         <div className={`chat-bubble${revealResult && !message.report ? ' chat-answer-reveal' : ''}`}>
-          <MarkdownContent evidence={info?.evidence} onEvidence={reveal}
+          <MarkdownContent evidence={info?.evidence} onEvidence={handleEvidenceClick}
             content={message.investigation && !streaming
               ? message.content.replace(/^判定\s*[:：]\s*(?:已定位|可能定位|证据不足|工具异常|信息查询)[ \t]*\r?\n+/, '')
               : message.content} />
         </div>
       )}
-      {message.report && <ReportCard report={message.report} reveal={revealResult} />}
-      {info && <InvestigationView info={info} sourcesRef={sourcesRef} reveal={reveal} />}
+      {message.report && <ReportCard report={message.report} reveal={revealResult} onInspectEvidence={handleEvidenceClick} />}
+      {info && <InvestigationView info={info} sourcesRef={sourcesRef} reveal={reveal} onInspectEvidence={handleEvidenceClick} />}
       {message.steps.length > 0 && (
         <details className="round-tools">
           <summary><Wrench size={14} /> 排查过程 <span>{message.steps.length} 次调用</span></summary>
-          <div className="chat-steps" aria-label="工具调用步骤"><ToolStepList steps={message.steps} /></div>
+          <div className="chat-steps" aria-label="工具调用步骤">
+            <ToolStepList steps={message.steps} conversationId={conversationId} onInspectEvidence={onOpenEvidenceCode} />
+          </div>
         </details>
       )}
       {streaming && live && !message.content && !message.steps.length && (
@@ -439,6 +453,10 @@ export function ChatThread({
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const [availableModels, setAvailableModels] = useState<string[]>([]);
   const [showTrace, setShowTrace] = useState(false);
+  const [evidenceDrawerId, setEvidenceDrawerId] = useState<string | null>(null);
+  useEffect(() => {
+    setEvidenceDrawerId(null);
+  }, [conversation.id]);
   // 「存为评测题」：弹层状态（form/目标文件/保存中/错误）+ transient 提示横幅。
   const [saveCase, setSaveCase] = useState<{
     messageId: string;
@@ -743,6 +761,7 @@ export function ChatThread({
                   isArchivableMessage(message) || message.analysis_feedback != null
                 }
                 onSaveAsCase={message.investigation && message.investigation.validation !== 'accepted' ? undefined : openSaveCase}
+                onOpenEvidenceCode={setEvidenceDrawerId}
                 cost={(() => {
                   const value = estimateCost(
                     message.input_tokens,
@@ -775,6 +794,14 @@ export function ChatThread({
           conversationId={conversation.id}
           contextWindow={contextUsage?.window}
           onClose={() => setShowTrace(false)}
+        />
+      )}
+
+      {evidenceDrawerId && (
+        <EvidenceCodeDrawer
+          conversationId={conversation.id}
+          evidenceId={evidenceDrawerId}
+          onClose={() => setEvidenceDrawerId(null)}
         />
       )}
 

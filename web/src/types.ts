@@ -415,3 +415,46 @@ export interface ModelConnectionResult {
 }
 
 export type ConnectionState = 'checking' | 'connected' | 'demo';
+
+export interface EvidenceCodeResponse {
+  evidence_id: string;
+  available: boolean;
+  kind: 'read' | 'search' | 'other';
+  source: 'trace' | 'snapshot' | 'excerpt' | null;
+  path: string | null;
+  repository_path?: string | null;
+  platform?: string | null;
+  repository_id?: string | null;
+  commit?: string | null;
+  start_line: number;
+  end_line: number;
+  delivered_start_line?: number;
+  delivered_end_line?: number;
+  lines: string[];
+  offset: number;
+  next_offset?: number | null;
+  has_more_before?: boolean;
+  has_more_after?: boolean;
+  related_ev_ids?: string[];
+  note?: string | null;
+  reason?: string | null;
+  highlight_line?: number | null;
+}
+
+export interface ToolStepResultResponse {
+  found_step: boolean;
+  step_id: string;
+  available: boolean;
+  tool?: string;
+  success?: boolean | null;
+  duration_ms?: number | null;
+  input?: unknown;
+  output?: unknown;
+  input_is_json?: boolean;
+  output_is_json?: boolean;
+  output_truncated?: boolean;
+  source?: 'trace';
+  fallback_arguments?: string | null;
+  fallback_result?: string | null;
+  reason?: string | null;
+}

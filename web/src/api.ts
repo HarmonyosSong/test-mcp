@@ -8,12 +8,14 @@ import type {
   ChatMessage,
   CaseReview,
   CreateConversationInput,
+  EvidenceCodeResponse,
   HealthResponse,
   MetaResponse,
   ModelConfigInput,
   ModelConnectionResult,
   ModelProviderPreset,
   ModelStatus,
+  ToolStepResultResponse,
 } from './types';
 
 const REQUEST_TIMEOUT_MS = 5_000;
@@ -148,4 +150,16 @@ export const api = {
     ),
   getAiTrace: (id: string, traceId: string) =>
     request<AiTraceOrEventDetail>(`/conversations/${id}/ai-traces/${traceId}`),
+  getEvidenceCode: (id: string, evId: string, offset = 0, limit = 200) =>
+    request<EvidenceCodeResponse>(
+      `/conversations/${encodeURIComponent(id)}/evidence/${encodeURIComponent(evId)}/code?offset=${offset}&limit=${limit}`,
+      { cache: 'no-store' },
+      20_000,
+    ),
+  getToolStepResult: (id: string, stepId: string) =>
+    request<ToolStepResultResponse>(
+      `/conversations/${encodeURIComponent(id)}/tool-steps/${encodeURIComponent(stepId)}/result`,
+      { cache: 'no-store' },
+      20_000,
+    ),
 };

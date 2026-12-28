@@ -1,7 +1,8 @@
-import { Check, ClipboardCopy, FileSearch, ScanSearch } from 'lucide-react';
+import { Check, ClipboardCopy, Code2, FileSearch, ScanSearch } from 'lucide-react';
 import { useState, type RefObject } from 'react';
 import type { ChatMessage, Investigation } from '../../types';
 import { handoff, hypothesisLabels, locationRange, outcome, platformEvidence, scopeText, sourceLabels } from './investigation';
+import './evidence-tools.css';
 
 export function RoundHeading({ message, conversationId, question }: {
   message: ChatMessage; conversationId: string; question?: string;
@@ -38,10 +39,11 @@ export function RoundHeading({ message, conversationId, question }: {
   </>;
 }
 
-export function InvestigationView({ info, sourcesRef, reveal }: {
+export function InvestigationView({ info, sourcesRef, reveal, onInspectEvidence }: {
   info: Investigation;
   sourcesRef: RefObject<HTMLDetailsElement | null>;
   reveal: (id: string) => void;
+  onInspectEvidence?: (id: string) => void;
 }) {
   const citations = info.evidence.filter(entry => entry.cited);
   function refs(ids?: string[]) {
@@ -49,7 +51,7 @@ export function InvestigationView({ info, sourcesRef, reveal }: {
       const index = info.evidence.findIndex(entry => entry.id === id);
       if (index < 0) return <code key={id}>{id}</code>;
       return <button className="evidence-ref" type="button" key={id} title={'查看证据 ' + id}
-        onClick={() => reveal(id)}>[{index + 1}]</button>;
+        onClick={() => (onInspectEvidence ? onInspectEvidence(id) : reveal(id))}>[{index + 1}]</button>;
     });
   }
   return <div className="round-review">
@@ -84,6 +86,11 @@ export function InvestigationView({ info, sourcesRef, reveal }: {
           <strong>[{i + 1}] {sourceLabels[entry.kind] ?? entry.kind}</strong>
           <div>
             {entry.cited && <b>已引用</b>}{entry.source} {locationRange(entry)}
+            {entry.kind === 'source' && onInspectEvidence && (
+              <button type="button" className="ev-code-btn" onClick={() => onInspectEvidence(entry.id)}>
+                <Code2 size={11} /> 查看代码原文
+              </button>
+            )}
             <code className="evidence-identity" title={entry.id}>{entry.repository_id && entry.commit ? entry.repository_id + ' · ' + entry.commit.slice(0, 8) : entry.id}</code>
           </div>
         </div>)}
