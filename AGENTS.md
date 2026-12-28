@@ -3,7 +3,7 @@
 ## Build & Test
 
 - Runtime TypeScript tests and typecheck: `npm --prefix runtime test` and `npm --prefix runtime run typecheck`.
-- Python MCP tests: `uv run --project mcp_server pytest -q mcp_server/tests`.
+- Python MCP tests: `make test-mcp`（或 `uv run --no-sync --project mcp_server pytest -q mcp_server/tests`；不要裸跑不带 `--no-sync` 的 `uv run`，避免 uv 同步卸载可选的 `tree-sitter-arkts` 语法包）。
 - Case archive CLI: `npm --prefix runtime run cases -- --help` (`list` / `quality` / `capture` / `review` / `link`).
 
 ## Diagnosis Architecture
