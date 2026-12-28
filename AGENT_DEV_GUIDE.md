@@ -307,7 +307,7 @@ metadata:
    - 只改 `modules/*.yaml`，改完运行 `python3 scripts/merge_module_ontology.py --strict` 生成合并产物，再跑 `python3 scripts/merge_module_ontology.py --check --strict` 确认幂等、无未解析组件/页面引用。
    - `module.id` 全局唯一；`business` 必须写清业务边界（什么属于本模块、什么归隔壁模块），`aliases` 不堆裸泛词（如 `search` 不用裸“搜索”，防止“小思搜索”撞车）。
    - 每端精选 `pages` 控制在 1～12 个核心入口/流程页面。每个 `source` 路径和起始行号**必须在真实对应版本源码里核实**，`component` 必须在库存内（不在库存先核实后补入库存，禁止编行号）；`route` 无 URL scheme（原生 push/Tab）时留 `""`，禁止编造 scheme。
-   - `summary` 只写核实过的一句话职责与跳转，`known_gaps` 诚实写已知未覆盖类名/目录；不要把未读源码臆测的分发关系写进 `summary`。
+   - `summary` 只写核实过的一句话职责与跳转，`known_gaps` 只写简短、不与 `summary` 重复的排障边界提示文字（死路由陷阱、线上菜单开关、非 URL 传参、变体差异等）；不写版本核对流水账、不写「View/ViewModel/Adapter 未入页面表」废话、不写省略号残路径（模型不得把 `known_gaps` 字符串当 `relative_path`）。无 URL route 的真实独立 UI 核心页（push/Intent 打开）优先核实后补入 `pages`（`route: ''`）。
    - 路由匹配规则（`matchSourceRouteModule`）：ASCII 别名要求前缀词边界防子串误命中；取最长命中 alias 长度计分；同分平局 `module_ambiguous` 不硬猜（模型仍可用 `ontology_map(query=...)` 查源码）。
 2. **合并与路由测试必跑**：改模块 YAML、`route-tables/current.yaml`、`route-tables/modules/` 或路由匹配代码后，必须运行 `runtime/test/module-ontology-expansion.test.ts` 与 `module-ontology-route.test.ts`（正向命中、边界不串台、每个 `relativePath` 在全量索引可解析）。
 3. **AST 菜单工具约束（`symbol_menu.py` 与 `ontology.ts`）**：

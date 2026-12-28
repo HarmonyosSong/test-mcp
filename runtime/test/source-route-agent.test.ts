@@ -170,7 +170,7 @@ test('命中模块 Ontology：观测暴露 module 字段、挂载 Ontology 工�
   assert.equal(tu.source_route_narrowed_searches, 0);
   assert.equal(r.searchArgs[0]!.allowed_files, undefined);
   assert.ok(r.firstTools.includes('ontology_map') && r.firstTools.includes('ontology_read'));
-  assert.ok(!r.firstTools.includes('prepare_source'), '模块合并快照模式不提供 prepare_source');
+  assert.ok(r.firstTools.includes('prepare_source'), '模块 Ontology 也保留 prepare_source 供对照端绑定');
 });
 
 test('静态组件路由表透传：不再触发非模块 page 白名单过滤或 out_of_scope 打标', async () => {

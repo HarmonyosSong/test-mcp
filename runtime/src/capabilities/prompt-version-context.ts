@@ -100,7 +100,7 @@ function detectVersion(content: string): string | null {
   const found = new Set<string>(versions.map(normalizeVersion));
   // 两段版本号（如「7.106版本」「版本 7.106」）：仅紧邻“版本/version”字样时识别为 x.y（由选择层解析该系列最新小版本），
   // 避免把普通小数（如耗时 3.15）误判为客户端版本。
-  for (const match of content.matchAll(/(?:版本(?:号)?|version)\s*(?:为|是|[:：=])?\s*v?(\d+\.\d+)(?![\d.])|v?(\d+\.\d+)\s*版本/gi)) {
+  for (const match of content.matchAll(/(?:版本(?:号)?|version)\s*(?:为|是|[:：=])?\s*v?(?<![\d.])(\d+\.\d+)(?![\d.])|(?<![\d.])v?(\d+\.\d+)\s*版本/gi)) {
     const short = match[1] ?? match[2];
     if (short) found.add(normalizeVersion(short));
   }

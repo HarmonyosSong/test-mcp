@@ -11,8 +11,8 @@
 
 ## 2. 绑定入口与工作区形态
 
-- **Web / IM 轮首自动准备**：用户消息触发 `runDiagnosisRound` 的源码准备流程；首帧 SSE 先建立流式连接并发送心跳，快照下载/挂载完成后继续诊断。
-- **模型按需工具 `prepare_source`**（非 Ontology 模块模式下可见）：传入可选 `platform`、`version`、`form_factor` 等触发精确快照绑定；产品线路未指定时默认学而思产品线（学家云需指明）；绑定失败/版本歧义返回结构化缺口而不是换绑其它版本。H5 仓使用 `prepare_h5_source`（与客户端快照分开）。
+- **Web / IM 轮首自动准备（收敛为非暗桩边界）**：`prepareRoundStartSource` 只负责两件事——① 在会话**尚未完整绑定**源码快照（或 iOS 壳缺组件需补齐）时做一次基于当前提问的最佳努力预绑（歧义/缺口写进 `source_limitations` 供模型用 `prepare_source` 处理），已有完整绑定时原样保留；② 幂等恢复已挂 H5 工作区。**已删除的后台正则暗桩**：匹配 `source_limitations` 中文文案（`/现场版本.*未登记.*作为源码对照/`）清工作区、`explicitCorrection` 正则猜用户换版本并预清快照重绑均已删除。模型显式调 `prepare_source` 文本重绑走 `{ explicit: true }`：解析时不触发已绑定一致性误报且**不预清会话字段**，`bind` 成功后才原子合并 scope 与绑定结果，失败保留旧快照与版本字段一致。另修复了 `detectVersion` 把 `'9.4.6 版本'` 切出尾段 `'4.6'` 造成假版本歧义的正则缺陷（补数字边界）。首帧 SSE 仍先建立流式连接并发送心跳。
+- **模型按需工具 `prepare_source`**（未绑定与已绑定状态、Ontology 与非 Ontology 模式下均可见）：传入可选 `platform`、`version`、`form_factor` 等触发精确快照绑定；产品线路未指定时默认学而思产品线（学家云需指明）；绑定失败/版本歧义返回结构化缺口而不是换绑其它版本。H5 仓使用 `prepare_h5_source`（与客户端快照分开）。
 - **多仓合并工作区**：绑定成功后 `source_repositories` 记录每个仓库的 `repository_id`、`role`（`shell` 或组件角色）、`mount_path`、可选 `source_subdir`、`resolved_commit`，运行时挂载为只读组合工作区：
   - 主 `shell` 仓库 `mount_path` 为 `""`（仓库根即工作区根，如鸿蒙 monorepo 的 `XesOrder/...`、`XesBusiness/XesLogin/...`，Android 壳的 `app/src/...`）；
   - iOS 组件按 Pod 名挂载在 `components/<Pod名>/...`（整仓复制）；
@@ -22,8 +22,12 @@
 
 ## 3. `target` 槽位规则（极易踩坑）
 
-- **非合并快照 / 多端对照槽位**：`prepare_source` 可用 `platform` 绑定对照端快照；源码工具（`read_project_file`/`search_project_text`/`list_project_files`）省略 `target` 默认读主绑定端（`incident`），传 `target=<平台名>` 读对应平台/对照槽。
-- **模块 Ontology 合并工作区（`scopeKind === 'module'` 且 Ontology 生效）**：三端文件都在同一个主工作区里，`SourceRouteCapability.wrapTool` 会**自动剥离模型传给源码工具的 `target`** 统一走 `incident` 主槽，并在系统指南中明确告诉模型“不要传 target、不要重复调用 `prepare_source` 绑其他端”。物理端归属改由文件扩展名推断写入 `observation_context.file_platform`（修正合并快照里 `.kt` 被默认路由标成 harmony 的问题）。
+- **单端工作区事实**：每个平台快照只含对应平台的源码（鸿蒙是 monorepo 仓内 `.ets` 工程；安卓/iOS 快照把该端可解析组件挂到 `components/<组件名>/...`），**主工作区不是三端混合目录**。跨端查阅必须先绑定对照端快照，不能假定安卓/iOS 代码已在主工作区里。
+- **多端对照槽位路由**：`prepare_source` 显式传与主平台不同的 `platform`（如 `platform="android"`）时走对照分支 `bindCompareSlot`：不触碰事故 `scope`，写入 `conversation.compare_sources[platform]` 并热绑定 `LazySourceHolder` 的对应平台槽。此后读/搜工具传 `target=<平台名>` 读对应已绑定槽（省略 `target` 默认读主绑定 `incident`；`target` 等于主平台名时也映射主槽；`target="compare"` 为指向最近对照端的兼容别名）。`ontology_map`/`ontology_read` 传 `platform=<平台名>` 走对应槽位的文件索引与 AST 菜单，并在内部 `read_project_file` 携带对应槽位 `target`。
+- **话题切换不再抹掉源码绑定**：`resetTopicBinding` 及其 `/沿用|复用/` 中文正则已删除。新话题边界（`active-topic.ts`）只重置模型上下文检查点 `messages_state` 并切换观测归属 `topicId`（旧观测归档，防止串学员拿旧日志定案），**保留 `workspace_path`、`platform`、`version` 与 `compare_sources` 已绑源码快照**。
+- **未绑定绝不静默回落事故端**：`LazySourceHolder` 代理在目标平台槽未绑定时返回 `{ status: 'unbound', limitation: '...请先 prepare_source 传 platform 绑定...' }`，**绝不把 `target` 剥掉去读事故端代码**。`SourceRouteCapability.wrapTool` 剥离 `target` 与 `shouldFallbackUnboundTarget` 回落主槽的历史暗桩已物理删除（旧版曾导致模型传 `target="android"` 却拿到鸿蒙 `.ets` 结果，最终误判“仓库无安卓源码”）。
+- **`prepare_source` 防重复换绑**：主槽已绑定后模型工具面仍保留 `prepare_source`（不再按 `holder.bound('incident')` 隐藏），由 `prepare-source-tool.ts` 内部守卫处理：普通重复绑主端直接返回 `status: 'already_bound'` 秒回提示（只有显式不同 `version` 或 `form_factor` 才重绑主端），传不同 `platform` 正常绑对照端。
+- **物理端归属**：观测按 `sourceRouteOf` 解析出的槽位 mounts 与文件 `file_platform` 归属平台，未绑定 `target` 拒绝登记为对应端证据。
 
 ## 4. 证据身份（`source_context`）与只读边界
 

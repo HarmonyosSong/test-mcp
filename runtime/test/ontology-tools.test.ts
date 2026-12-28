@@ -42,7 +42,7 @@ function makeDeps() {
   });
 }
 
-test("OntologyModuleContext 按平台解析 curated 页面路径与行号，指南强调 ev_id 直达与免重绑", () => {
+test("OntologyModuleContext 按平台解析 curated 页面路径与行号，指南强调 ev_id 与真实对照快照绑定口径", () => {
   const files = ["pages/Pay.ets", "src/PayActivity.kt", "Classes/PayVC.m"];
   const ctx = buildOntologyModuleContext(HINT, files);
   assert.equal(ctx.pages.length, 3);
@@ -53,7 +53,8 @@ test("OntologyModuleContext 按平台解析 curated 页面路径与行号，指�
 
   const guide = formatOntologyGuide(ctx);
   assert.ok(guide.includes("ontology_read"));
-  assert.ok(guide.includes("不要重复调用 prepare_source"));
+  assert.ok(guide.includes("prepare_source") && guide.includes("对照快照"));
+  assert.ok(!guide.includes("本模块三端源码在同一主工作区"));
 });
 
 test("ontology_read 并行批量读取并原样返回内部真实读页 ev_id 与行内容", async () => {

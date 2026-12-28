@@ -273,7 +273,7 @@ test('源码版本歧义不阻断用户消息，先进入调查并保留可恢�
       async *stream(input: DiagnosisRunInput) {
         diagnosisRuns += 1;
         assert.deepEqual(input.conversation.source_limitations, [
-          '源码快照暂未绑定：version_ambiguous: android/latest 命中多个产品线。本轮先查询关联日志，补齐范围后自动重试。',
+          '源码快照暂未绑定：version_ambiguous: android/latest 命中多个产品线。本轮先查询关联日志，补齐范围后可用 prepare_source 显式重试。',
         ]);
         yield { type: 'completed', text: '已进入日志调查', report: null, evidence_state: {}, messages_state: [], tool_usage: {} };
       },
@@ -305,7 +305,7 @@ test('源码版本歧义不阻断用户消息，先进入调查并保留可恢�
     const saved = await store.getConversation(conversation.id);
     assert.equal(saved.workspace_path, null);
     assert.deepEqual(saved.source_limitations, [
-      '源码快照暂未绑定：version_ambiguous: android/latest 命中多个产品线。本轮先查询关联日志，补齐范围后自动重试。',
+      '源码快照暂未绑定：version_ambiguous: android/latest 命中多个产品线。本轮先查询关联日志，补齐范围后可用 prepare_source 显式重试。',
     ]);
   } finally {
     await store.close();

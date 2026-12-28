@@ -132,8 +132,9 @@ export async function analyzeFollowupWithSource(input: {
     const result = await runRound(prompt);
     if (result) input.onUsage?.({ inputTokens: result.inputTokens, outputTokens: result.outputTokens });
     if (result?.skipped) {
+      // 内部格式核对/轮次跳过原因只进 trace 的 followup_analysis_skipped 事件（onSkip），
+      // 不塞进面向老师展示的 followup_evidence.gaps「待核实」里。
       input.onSkip?.(result.skipped);
-      input.onGap?.(result.skipped);
       return null;
     }
     const cleaned = stripVerdictLines(result?.text ?? '');

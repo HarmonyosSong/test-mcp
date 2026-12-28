@@ -43,8 +43,8 @@ flowchart TD
 4. **终稿循环**（`turn/answer-loop.ts`）：
    - 模型输出正文 + 末尾唯一 `diagnosis-meta` JSON 代码块；
    - 运行时先 `expandHandles`（把 `E#` 句柄替换为真实 `ev-ID`），再剥离 `diagnosis-meta`；
-   - 对干净正文跑 `validateFinalAnswer`；不合格且还有重试次数时用 `buildRetryHistory` 按 `toolCallId` 配对保留**当轮全部闭合的 tool-call 与 tool 源码结果消息**（即使中间夹有 `user` 角色注入提醒也不丢失）连同 `check.feedback` 一起交给下一轮 `agent.stream`；工具已软关闭时重试提示不再建议继续调用工具；每次打回可通过 `RunDiagnosisRoundOptions.onFixtureRejection` 回调拿到原始 `check.feedback`；
-   - 通过（`check.ok === true`）才提交双轨检查点并持久化终态；最终仍未通过的降级行为见 `answer-loop.ts`（不整篇模板替换有真实观测的草稿）。
+   - 对干净正文跑 `validateFinalAnswer`（feedback 只纠正具体引用与无依据断言，**不再诱导模型「改判证据不足」**）；不合格且还有重试次数时用 `buildRetryHistory` 按 `toolCallId` 配对保留**当轮全部闭合的 tool-call 与 tool 源码结果消息**，尾部追加带明确来源标注的 `【系统自动证据校验反馈（非用户发言）】`（不伪装成用户纠正，判定锚点要求按真实证据强度保留）；重试原因同步通过 `input.onToolTrace` 写入 `tool: 'final_answer_validation'` trace 记录供 AI 调试面板复盘，并通过 `onFixtureRejection` 回调透出原始 `check.feedback`；
+   - **通过（`check.ok === true`）才提交双轨检查点并持久化终态**。后台**不再偷偷往 `证据不足` 草稿拼 `依据 ev-...` 编号**。最终仍未通过时分两类处理：**零已登记证据引用**的未通过草稿（凭空根因断言/无锚点文本）保守降级为 `判定：证据不足\n现有回答未通过证据校验…` 模板（防无证据 hallucination 外发）；**已有真实已登记证据引用**的正文保留原正文并附加 `> 注：本回答部分引用未通过自动证据校验…` 供用户结合复核依据核对（不再整篇吞掉有用分析）。
 
 ## 3. 骨架模块（`runtime/src/diagnosis/turn/` 与 `turn/capabilities/`）
 
@@ -56,7 +56,7 @@ flowchart TD
 
 - 独立只读调用有界并发（`READ_CONCURRENCY = 4`）；会改变绑定/会话状态的工具按提交顺序独占执行，前序状态变更完成后重新解析路由签名。
 - 调用次数与失败次数硬上限（防烧钱兜底）；同签名失败禁原样重试（上游标记 transient 允许一次）。
-- 可复用只读结果缓存（带 `evidence_refs` 存在性校验，引用已失效则不命中缓存）；签名前剔除值为 `null` 的 nullish 参数（`target: null` 等价省略），同一源码路由 + `query` + `file_glob` 完整扫描（`scanned_files > 0`）0 命中后短路不带 `cursor` 的换 `limit` 重搜（不重复扫描、不耗调用预算）；`scanned_files = 0` 的 glob 未匹配返回 `coverage_hint` 提示修正 `file_glob`，不计入完整空搜。Python 侧 `file_glob` 尾部 `/**` 自动归一为 `/**/*`；主槽已绑定时，模型传向未绑定子槽的 `target` 在 `SourceRouteCapability` 中回退到已绑定主工作区（已绑定对照槽仍保留 `target`）。
+- 可复用只读结果缓存（带 `evidence_refs` 存在性校验，引用已失效则不命中缓存）；签名前剔除值为 `null` 的 nullish 参数（`target: null` 等价省略），同一源码路由 + `query` + `file_glob` 完整扫描（`scanned_files > 0`）0 命中后短路不带 `cursor` 的换 `limit` 重搜（不重复扫描、不耗调用预算）；`scanned_files = 0` 的 glob 未匹配返回 `coverage_hint` 提示修正 `file_glob`，不计入完整空搜；完整空搜缓存短路的合成结果与真实 `observed` 同构（`{ result: { matches: [], ..., already_scanned_empty: true }, evidence_refs: [] }`）。Python 侧 `file_glob` 尾部 `/**` 自动归一为 `/**/*`；模型传向未绑定子槽的 `target` 由 `LazySourceHolder` 代理明确返回 `status: 'unbound'` 与绑定指引，**绝不回落事故端主工作区**（`SourceRouteCapability` 已彻底移除 `wrapTool`，不再剥离或改写 `target`）。
 - 连续无进展达到阈值只在结果里附 `round_guard_reminder` 软提醒，不硬阻断进收尾。
 - 软时限到期关闭全部工具并返回 `SOFT_DEADLINE_MESSAGE` 提示立即收尾（带 `soft_closed`），由调用方在收尾窗后硬 abort 兜底。
 
@@ -68,8 +68,9 @@ flowchart TD
 - **非模块白名单已整体删除**：`source-scope-router.ts` 从 2,133 行精简为模块匹配纯函数与遥测类型；不再注入 `allowed_files`、不再过滤搜索结果行、不再打 `out_of_scope_read` 标签、不再后台 `callHidden` 预读源码算 import 依赖，旧的 `filterTraceRecord`/图工具 wrapper 全部物理删除。搜索工具默认扫描窗口 `max_search_files` 从 5,000 提升至 50,000（覆盖全仓文本文件一次扫完，消除宽搜假 0 命中）。
 - **模型可见源码工具面**（`codeBackbone` 下统一）：
   - 保留：`ontology_map`（默认模块地图；`query` 按页面/类/文件名查全仓 AST 菜单；`paths` 直接拉文件 AST 菜单；`page` 拉指定模块页完整菜单）、`ontology_read`（`items`+`symbols` 精确整段方法、`pages` 核心方法打包、`start_line/end_line` 行窗口）、兜底 `search_project_text` 与 `read_project_file`；
-  - 移除：`search_code_symbols`/`get_code_outline`/`trace_code_path`（旧图三件套）、`search_code_index` 目录、`list_project_files`、`load_business_context`、内部 `get_symbol_menu`/`snapshot_file_index`、`record_investigation`；holder 主槽已绑定源码时才移除 `prepare_source`/`prepare_h5_source`（避免无意义重绑；源码未绑定时即使命中模块预载地图也保留 `prepare_source` 供模型自救绑定，系统指引给未绑定版并提示 `version_ambiguous` 时按 `form_factor="phone"` 重试）。
-- 模块合并快照下 `SourceRouteCapability.wrapTool` 对直调 `read_project_file`/`search_project_text` 剥离 `target`（统一走主工作区，避免传 `target=android` 落到未绑定子槽报 `unbound`）；非模块模式保留 `target` 语义供多平台槽位对照。
+  - 移除：`search_code_symbols`/`get_code_outline`/`trace_code_path`（旧图三件套）、`search_code_index` 目录、`list_project_files`、`load_business_context`、内部 `get_symbol_menu`/`snapshot_file_index`、`record_investigation`；
+  - **始终保留** `prepare_source`/`prepare_h5_source`：主槽已绑定时 `prepare_source` 仍供模型传不同 `platform` 绑定对照端快照（`bindCompareSlot` 不触碰主端 `scope`，各端写入 `conversation.compare_sources` 互不顶掉）；重复绑主端且无新版本/形态变化时由 `prepare_source` 内部返回 `status: 'already_bound'` 短路，不重复物化快照。
+- **跨端源码槽位与 Ontology 多平台支持**：每个平台快照只含该平台源码（鸿蒙为 monorepo，安卓/iOS 挂各自 `components/<组件>`），主工作区默认是主绑定端快照而非三端混合目录。直调 `read_project_file`/`search_project_text` 传 `target=平台名` 路由对应已绑定槽位（未绑定明确返回 `unbound`，绝不拿事故端 `.ets` 结果冒充安卓结果）；`ontology_map`/`ontology_read` 支持传 `platform`（`items[].platform` / 顶层 `platform`），通过 `ontology-slots.ts` 的按槽位隔离 `fileIndex`/`AstMenuCache` 解析真实路径与 AST 菜单，并在内部 `read_project_file` 携带对应槽位 `target`（主端等于事故端时路由主槽）。对照端未绑定时 Ontology 工具提前返回 `unbound` 提示且零跨仓误读；模块地图 `pages` 带 `snapshot_bound` 与顶层 `unbound_platforms` 标注。`known_gaps` 按平台轮转取样（上限 12 条，避免前两段占满配额导致最后一端整条被 `slice` 挤掉）作为纯文字备注返回，契约明确禁止把其中字符串直接当 `relative_path`。
 - `ontology_read` 内部调用已包 `RoundGuard` 的 `read_project_file`（自身外层不重复 `guard.wrap` 以免死锁），证据写入 `ObservationRegistry` 返回真实 `ev_id` 与 `E#` 短句柄（`deps.expandHandles` 在终稿校验前展开）；`ontology_read` 在 `STATE_TOOLS` 中不被上下文外置。软时限或预算耗尽时，`ontology_map`/`ontology_read` 通过 `isClosed` 与 `RoundGuard` **同步返回 `soft_closed` 关闭**，不再出现普通工具已关而 Ontology 工具还能读的假象。
 
 ## 6. 终稿契约：干净正文 + `diagnosis-meta` + 硬规则校验
@@ -106,8 +107,8 @@ flowchart TD
 
 - **UI 完整历史**保存在 `ConversationRecord.messages`（完整正文、steps、展示字段）；`publicConversation` 输出给前端前剥离 `messages_state`。
 - **模型侧上下文检查点**持久化在 `ConversationRecord.messages_state`（老会话 JSON 默认 `[]`，天然兼容）。下一轮 `initialModelHistory` 校验 `messages_state` 的 role 与 `toolCallId` 配对完整性，非法或为空自动回退到 `historyFor` 重建。
-- **仅成功提交**：检查点只在 `check.ok === true` 时更新（干净基线 `initialHistory` + 真实工具段 + 干净 `finalText`，按用户消息边界整组裁剪不拆 tool 配对）；重试草稿与纠错反馈不写入，降级/失败轮保留上一轮已提交检查点；`messages_state` 只在 `run-round.ts` `completed` 分支落盘，切题时清空。
-- 旧的大工具结果仍由 `ToolResultEvictor` 压缩为 `[ev-file:...]` 指针，模型确需被省略细节时才用 `read_evidence` 分段取回（`ev-ID` 始终有效）。
+- **仅成功提交**：检查点只在 `check.ok === true` 时更新（干净基线 `initialHistory` + 真实工具段 + 干净 `finalText`，按用户消息边界整组裁剪不拆 tool 配对）；重试草稿与纠错反馈不写入，降级/失败轮保留上一轮已提交检查点；`messages_state` 只在 `run-round.ts` `completed` 分支落盘；新话题边界时清空 `messages_state` 隔离旧学员工具上下文（源码快照绑定不清除）。
+- 旧的大工具结果仍由 `ToolResultEvictor` 压缩为 `[ev-file:...]` 指针，模型确需被省略细节时才用 `read_evidence` 分段取回。`read_evidence` 始终保留在模型工具面（已删除 `extraActiveTools` 动态隐藏），无已外置文件时返回明确提示。`read_project_file` 等读页结果若已被外置截断（头 65%+尾 35%），指针与 `prompt.ts` 均明确告知：**未省略部分可直接引用，涉及被省略中段细节必须先取回原文核对再下结论引用**，杜绝“看不见原文但凭 `ev-ID` 有效硬引”的形式闭环。
 
 ## 8. 协查（Compass A2A）与知音楼综合
 
@@ -119,6 +120,8 @@ flowchart TD
 
 - 主对话正文只展示面向提问者（多为非研发）的简洁中文结论、依据概述与必要缺口；`diagnosis-meta` 绝不经 SSE/消息正文外发。
 - 前端折叠面板“排查过程”展示工具调用链；“复核依据”展示 `claims`（`investigation.claims`，`claims[].evidence_ids` 也计入 `evidence[].cited`）以及对应 `evidence` 的文件路径、`location` 行号与 `end_line`。
+- **源码证据直看代码原文**：点击正文 `[n]` 角标、“复核依据”的“查看代码原文”或工具结果里的 `ev_id` 按钮，打开只读代码抽屉（`EvidenceCodeDrawer`：语法高亮、真实行号、多段读页分段切换、分页续读、复制代码/出处；搜索命中证据高亮命中行并标注非完整方法读页）。数据来自只读接口 `GET /conversations/:id/evidence/:evId/code`：优先从本地落盘 trace 的 `read_project_file` / `ontology_read` 输出精确切出当时交付的代码段（毫秒级），trace 缺失时回退到工作区绑定快照按 `location` 行段读取（`realpath` 校验防越界与 `.env*` 读取），再退化到命中行摘要或出处卡片；非源码证据明确提示不支持。
+- **工具步骤中文化与结构化结果**：`ToolStepCard` 标题使用中文业务动作（`toolMeta.ts`）+ 关键参数副标，英文工具 ID 缩小为右侧标签；“排查过程”展开时按需调用 `GET /conversations/:id/tool-steps/:stepId/result`（`evidence-code.ts` 按工具名 + 参数/结果前后缀匹配从落盘 trace 精确配对完整 `FlowTool` 输入输出，带 trace 文件 LRU 缓存），由 `ToolResultView` 渲染：`ontology_map` AST 菜单/跳转图（`known_gaps` 默认折叠在底部「模块边界备注」）、`ontology_read`/`read_project_file` 带行号代码块、`search_project_text` 按文件分组命中与截断/扫描上限警示、日志 Markdown/JSON 表格（≤6 列 + 点行展开全部字段 + `partial_failures`/`truncated` 非全量横幅）、`count` 指标卡与分布条、通用键值摘要；均支持“结构化视图 / 原始 JSON（文本）”切换与一键复制，拉不到完整 trace 时自动回退原 500 字摘要。
 
 ## 10. 数据与安全边界（当前有效约定）
 

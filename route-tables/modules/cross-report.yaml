@@ -119,11 +119,8 @@ module:
         跨端差异：Harmony 的跨报列表/成功记录/小贴士全部在 XesOrder，未拆独立 Activity/VC；成功记录多退少补走 Order/CheckOrder（pageSource=cross），
         而 Android 走 TransferClassConfirmActivity；Harmony 我的页跨报提醒入口当前被注释，依赖菜单配置。
       known_gaps:
-        - 路由表未收录 scheme 拦截入口 cross_report：XesClassLearn/src/main/ets/components/CommonTabs/XESRouterInterceptor.ets:270、products/xes/src/main/ets/pages/home/XESRouterInterceptor.ets:271、products/xesHD/src/main/ets/pages/home/XESRouterInterceptor.ets:267、products/xueJiaYun/src/main/ets/pages/home/XESRouterInterceptor.ets:267、products/xueJiaYunHD/src/main/ets/pages/home/XESRouterInterceptor.ets:267。
-        - 跨报内部 View/Builder 与状态/接口文件未入页面表（无独立 route）：XesOrder/src/main/ets/components/crossReport/view/CrossReportListItem.ets:28、CrossReportMyPreselectionContentBuilder.ets:14、OriginClassContentBuilder.ets:16、CrossReportProgressContentBuilder.ets:15、CrossReportProgressLineView.ets:9、CrossReportProgressListItem.ets:8、CrossReportSucceedListItem.ets:10、CrossReportTipsItem.ets:8、MyCrossReportSuccessItem.ets:7、TeacherListForCardView.ets:4、viewModel/CrossReportViewModel.ets:298、network/CrossReportNetApi.ets。
-        - “我的”页跨报提醒 requestCrossReport 已在 MineTabPage.ets:238-240 注释（注释说明 2024/12/04 需求无跨报业务），但 MineTabViewModel.ets:82 仍有 id=103 跳转与 MineNetApi.ets:79 getCrossReport；入口可见性依赖线上菜单/配置，需实测确认。
-        - XesOrder 的 CrossReportListPage 与 CrossReportSucceedListPage 使用 checkBox/半屏弹窗等较多内联 Builder，非独立页面；若后续拆分页面需同步路由表。
-        - CrossReportListPage 中 goSelected 跳 SubjectCoursePage 的参数经 ObjectWrap 传递（XesOrder/.../CrossReportListPage.ets:173-184），不在路由查询串中；排障需看调用方参数。
+        - 跳 SubjectCoursePage 的 goSelected 参数经 ObjectWrap 传递、不在路由 query 串里，AST URL 字面量连不出参数；排障参数问题需直接读调用处代码。
+        - 跨报入口可见性受线上菜单配置（菜单 id=103）控制：客户端代码内 requestCrossReport 注释不代表线上菜单不下发，排查“入口消失”需核对线上菜单配置。
     android:
       components:
         - atc_course
@@ -149,7 +146,7 @@ module:
         - name: CrossReportSucRecordActivity
           component: atc_course
           source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/crossreport/activity/CrossReportSucRecordActivity.kt:48
-          route: null
+          route: ''
           role: list
           summary: >-
             跨报成功记录页（class 在 :48，无 @Route，仅由 CrossReportListActivity:372/:589 显式 Intent 启动）。
@@ -161,7 +158,7 @@ module:
         - name: CrossReportHelpActivity
           component: atc_course
           source: atc_course/src/main/java/com/tal/xes/business/atc/mvvm/crossreport/activity/CrossReportHelpActivity.kt:18
-          route: null
+          route: ''
           role: helper
           summary: 跨报小贴士页（class 在 :18，BaseActivity，无 @Route/ARouter 路由）；仅由列表页右上角菜单 Intent 启动（CrossReportListActivity.kt:421-422），布局 atc_course_crossreport_activity_tips_layout，标题 crossreport_tip_title。
         - name: SchemeManagerActivity
@@ -179,7 +176,7 @@ module:
         - name: UserCenterFragment
           component: ucenter
           source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/fragment/UserCenterFragment.java:1134
-          route: null
+          route: ''
           role: entry
           summary: 用户中心“我的”页 fragment（无独立 route）。UserCenterFragment.java:319/352/983/1134 中 tv_menu_kuabao 点击调用 goCrossReport() → ARouter 跳 /crossreport/CrossReportListActivity；:1266 通过 Presenter 记录跨报 tips 点击状态，相关接口在 ucenter CenterApis.java:236 与 MyPresenter.java:320-367。
         - name: TransferClassConfirmActivity
@@ -217,13 +214,9 @@ module:
         多退少补走 TransferClassConfirmActivity，购物车通过 purchase 的 OldClassDialog/CartOldClassAdapter 展示原班/跨报班对比；
         轮询用 Handler/Timer，对比 Harmony 的 setTimeout；成功记录页同样带 30s 进度计时。
       known_gaps:
-        - current.yaml 中 CrossReportSucRecordActivity（:1294）与 CrossReportHelpActivity（:1285）无 route；源码两者均无 @Route（CrossReportSucRecordActivity.kt:48、CrossReportHelpActivity.kt:18），仅通过显式 Intent 启动（CrossReportListActivity.kt:372/:421/:589），AndroidManifest.xml:30-42 中 exported=false。CrossReportListActivity 的 ARouter 路由为 /crossreport/CrossReportListActivity（:69）。
-        - current.yaml atc_course source_ref 为 atc_course-V7.107.0.9-SNAPSHOT-2874；本次按任务核对本地 tag atc_course-V7.107.0.1-2899，文件路径一致。
-        - 入口/依赖未入页面表：apphome/src/main/res/raw/mine_default.json:122（id=103 跨报菜单）、ucenter/src/main/java/com/tal/xes/business/ucenter/view/fragment/UserCenterFragment.java:1134（表内为 fragment 无 route）、purchase/src/main/java/com/tal/xes/business/purchase/mvvm/cart/dialogs/OldClassDialog.kt、purchase/.../cart/adapter/CartOldClassAdapter.kt:30-37、purchase/.../cart/view/CartCourseItemDetailView.kt:357、commonbusiness/src/main/java/com/xes/business/util/ModuleKickoutUtil.kt:17/19/60、commonbusiness/src/main/java/com/xes/business/constant/TrackCidConfig.kt:12。
-        - Dialog/Adapter/Widget/ViewModel 无独立 route 未入页面表：CrossReportMyPreselectionDialog.kt:37、CrossReportOriginalClassDialog.kt:24、CrossReportProgressDialog.kt:20、CrossPreReportDialog（引用见 CrossReportListActivity.kt:532）、CrossReportSucCardView.kt:26、CrossReportFailedGuidDialog.kt:18、CrossReportResultDialog.kt:18、CrossReportProgressLineView.kt:17、CrossReportGoSelectFirstComponent.kt:13、CrossReportGoSelectSecondComponent.kt:13、CrossReportListAdapter.kt:35、CrossReportProgressAdapter.kt:20、MyPreselectionAdapter.kt:18、SuccessRecordGroupAdapter.kt:28、CrossReportViewModel.kt:23、CrossReportMyPreselectionViewModel.kt:18、CrossReportOriginalClassViewModel.kt:11。
-        - 遗留路由常量：common_ktx/src/main/java/com/tal/xes/app/common/ktx/constant/ARouterPath.kt:129 ACTIVITY_CROSS_SUCCESS_PATH="/xes/app/CrossReportSuccessActivity"，源码中未找到对应 Activity/页面表，勿当作有效路由（实际成功记录走显式 Intent 的 CrossReportSucRecordActivity）。
-        - 多退少补/结算依赖跨组件：TransferClassConfirmActivity 在 atc_course（/transf/TransferClassConfirmActivity，:55）；goPay 经 SchemeManager 跳 SHOP_CART，goWaitOrder 跳 /purchase/OrderPayActivity（ARouterPath.kt:94），购物车 OldClassDialog 不在本模块页面表。
-        - CrossReportListActivity 中 Android 埋点与多端互踢耦合（CommonTrackUtil.track 129-1134/129-1133、TrackCidConfig.kt:12、ModuleKickoutUtil），排查“进入即刷新/退出”需看这些调用。
+        - 遗留路由常量陷阱：common_ktx ARouterPath.kt:129 的 ACTIVITY_CROSS_SUCCESS_PATH（/xes/app/CrossReportSuccessActivity）在源码中无对应 Activity，勿当有效路由；成功记录页走显式 Intent。
+        - 多退少补结算链路跨组件：goPay 经 SchemeManager 跳 SHOP_CART、goWaitOrder 跳 /purchase/OrderPayActivity（purchase 组件）；不在 pages 列表里的目标类用 ontology_map 的 query 查文件路径。
+        - 排查“进入即刷新/退出”时注意客户端埋点与 ModuleKickoutUtil 多端互踢耦合；非页面类用 ontology_map 的 query 或 paths 查真实 AST 菜单。
     ios:
       components:
         - XesAppCourseCenter
@@ -245,6 +238,18 @@ module:
             recordButtonClick(:330)/PushSucceedRecordVC(:337) 直接 push 成功记录页；startButtonClick(:348) 提交；
             支持原班弹窗 XesAppCrossReportPromptBoxVC、我的预选 XesAppMyPreselectionView(:622-627)、当前阶段 XesAppCRCurrentStageView(:850)、
             goToSelectCourseModel(:379/:610) 去选课表；页面用 alertMutiLoginEnterSceneType(XesAppMutiLoginSceneTypeCrossReport) 做多端入场景控制(:130-146)。
+        - name: XesAppCrossReportSucceedRecordVC
+          component: XesAppCourseCenter
+          source: XesAppCourseCenter/Classes/CrossReport/CRSucceedRecord/Controller/XesAppCrossReportSucceedRecordVC.m:32
+          route: ''
+          role: list
+          summary: 跨报成功记录页（无 route，由 XesAppCrossReportVC.m:337 PushSucceedRecordVC 直接 push）。去结算点击 XesAppCRSuccessTableViewCellClickToPayActionWithModel(:313)：kuabaoType==3 且 kuabaoStatus==4 用 integerValue 数值比较且 !grayBtn，!orderCreated 跳 XesAppTPCheckOrder(pageSource=2)、已建单跳 talxesapp://Main/PayBefore，其他情况跳 ShoppingCart；置灰倒计时 checkoutNeedStartTimer(:133)。
+        - name: XesAppCrossReportTipsVC
+          component: XesAppCourseCenter
+          source: XesAppCourseCenter/Classes/CrossReport/CrossReportList/Controller/XesAppCrossReportTipsVC.m:12
+          route: ''
+          role: helper
+          summary: 跨报小贴士/规则说明页（无 route，由 XesAppCrossReportVC.m:294-295 rightItemClick 创建并 pushToVC 打开），展示静态规则说明。
         - name: XesAppCourseDetailVC
           component: XesAppCourseCenter
           source: XesAppCourseCenter/Classes/CourseDetailPro/Controller/XesAppCourseDetailVC.m:907
@@ -295,9 +300,6 @@ module:
         跨端差异：iOS 跨报实现归属于 XesAppCourseCenter，页面/弹窗/自定义 View 最完整，但成功记录/小贴士/原班弹窗均非独立路由（直接 push/present），
         路由表只收录主入口；订单结算拆在 XesAppOrder Pod；课程详情入口会带 classID 展开指定卡片。
       known_gaps:
-        - current.yaml 中跨报模块仅 XesAppCrossReportVC 入表（route talxesapp://CourseCenter/CrossReport，source XesAppCourseCenter/Classes/CrossReport/CrossReportList/Controller/XesAppCrossReportVC.m:77）；其余核心页/浮层未入表且无独立 route：XesAppCrossReportSucceedRecordVC.m:32/103（被 XesAppCrossReportVC.m:337-340 直接 push）、XesAppCrossReportTipsVC.m:12/14（XesAppCrossReportVC.m:289-295 push）、XesAppCrossReportPromptBoxVC.m:30/197（原班信息浮层）、XesAppMyPreselectionView.m:42（编辑态）、XesAppMySuccessPreselectionView.m:45（成功记录静态态）、XesAppCRCurrentStageView.m:19、XesAppCRInfoListTableViewCell.m:31、XesAppCrossReportInfoListSectionHeaderView 等 View。
-        - 入口页未入表：XesAppMain/XesAppMain/Class/Mine/Mine/Controller/XesAppMineController.m:550/1199（Tab 根控制器，无独立 route，XesAppMain pages 未列该页）、XesAppMain/XesAppMain/Common/LightTower/XesAppLightTower.m:397（灯塔跳 talxesapp://CourseCenter/CrossReport）、XesAppMain/XesAppMain/Class/Mine/Mine/ViewModel/XesAppMineViewModel.m:157（默认菜单 id=103 url=talxesapp://CourseCenter/CrossReport）、XesAppOrder/Classes/OrderBusiness/ShoppingCharts8.0/Controller/XesAppShoppingSameController.m:35-53（原班/跨报班对比页未在表）。
-        - 辅助代码未入表（非页面）：XesAppCourseCenter/Classes/CrossReport/CrossReportList/ViewModel/XesAppCrossReportViewModel.m:33 与 .h:30、Model/XesAppCrossReportModel.h:27、XesAppCrossReportDetailModel.h:12、XesAppCrossReportResultModel.h:13、XesAppCrossReportCourseListModel.h:22、XesAppCrossReportSignModel.h:12、XesAppBusinessService/Classes/CrossReport/Model/XesAppCrossReportTermListModel.h。
-        - current.yaml 中 XesAppPayBeforeVC 与 XesAppShoppingListViewController 存在按 app 变体重复行（XesAppPayBeforeVC.m:50/:55、XesAppShoppingListViewController.m:87/:103）；本模块按 XesApp_v7.107.0_1_20261203 取 :55/:103。
-        - current.yaml 中 XesAppCrossReportVC 的 apps 仅 senior_school_ios 与 xes_app_ios；本地 CloudLearning_* 107 tag（XesAppHD_v5.107.0_1_20261203）未检索到 CrossReport 实现，若 HD 变体需支持跨报需另行确认。
-        - XesAppOrder 购物车/订单依赖需跨 Pod 排查：XesAppShoppingSameController.m:35-53、XesAppShopListViewModel.m:88-100（/backstage/xes/order/v1/class/originClass，传 kuaBaoClassId/originClassId）、XesAppTPCheckOrderViewController.h:15/枚举 pageSource=2 与 .m:70-77。
+        - 当前跨报页面仅核对了 iPhone 变体（senior_school_ios / xes_app_ios）；本地 CloudLearning HD 107 tag 未检索到跨报实现，HD/平板跨报问题需另行核实对应变体源码。
+        - 原班信息浮层 XesAppCrossReportPromptBoxVC、原班/跨报班对比页 XesAppShoppingSameController（XesAppOrder）等未单列 pages，可用 ontology_map 传 query 类名拉取 AST 菜单后再读。
+        - 多退少补订单详情参数 pageSource=2 跳 XesAppTPCheckOrderViewController（已在 pages）；跳转参数封装在字典 param 中而非 URL query，查参数字段直接读该方法源码。

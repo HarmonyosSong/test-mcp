@@ -65,6 +65,59 @@ test('行内代码后仍能逐个核对源码引用，带空格的路径须整�
   const pages = [{ ...entry, location:'支付 模块/Pay.ts:7' }];
   assert.ok(groundSourceAnalysis('\x60支付 模块/Pay.ts:7-8\x60', pages));
   assert.ok(groundSourceAnalysis('\x60支付 模块/Pay.ts\x60:7-8', pages));
-  assert.equal(groundSourceAnalysis('Pay.ts:7',pages),null);
-  assert.equal(groundSourceAnalysis('\x60另一 模块/Pay.ts:7-8\x60',pages),null);
+  // 裸文件名仅在“已交付读页中唯一对应一个全路径且行号被覆盖”时接受，并规范化为全路径；带目录的错误路径仍拒绝。
+  const shorthand = groundSourceAnalysis('Pay.ts:7', pages);
+  assert.ok(shorthand);
+  assert.match(shorthand.text, /支付 模块\/Pay\.ts:7/);
+  assert.equal(groundSourceAnalysis('Pay.ts:99', pages), null);
+  assert.equal(groundSourceAnalysis('Pay.ts:7 和 未读/Pay.ts:7', pages), null);
+  assert.equal(groundSourceAnalysis('另一/Pay.ts:7', pages), null);
+  assert.equal(groundSourceAnalysis('\x60另一 模块/Pay.ts:7-8\x60', pages), null);
+
+  const otherDirPage = { ...entry, id: 'ev-other', location: '其他模块/Pay.ts:7' };
+  assert.equal(groundSourceAnalysis('Pay.ts:7', [...pages, otherDirPage]), null, '两个不同目录同名文件均已读时裸文件名有歧义，拒绝');
+});
+
+test('回归 conv-d834031536：纠正主轮根因的补充分析（3 处裸文件名、行号均已交付）不再被 groundSourceAnalysis 误杀', () => {
+  const base = {
+    kind: 'source', source: 'mcp:read_project_file',
+    source_context: { repository_id: 'r', resolved_commit: 'c', path: '' },
+  };
+  const entries = [
+    { ...base, id: 'ev-1111111111111111', location: 'XesOrder/src/main/ets/components/crossReport/view/CrossReportSucceedListItem.ets:80', source_context: { ...base.source_context, path: 'XesOrder/src/main/ets/components/crossReport/view/CrossReportSucceedListItem.ets' }, observation_context: { delivered_end_line: 150 } },
+    { ...base, id: 'ev-2222222222222222', location: 'XesOrder/src/main/ets/components/crossReport/viewModel/CrossReportViewModel.ets:70', source_context: { ...base.source_context, path: 'XesOrder/src/main/ets/components/crossReport/viewModel/CrossReportViewModel.ets' }, observation_context: { delivered_end_line: 200 } },
+    { ...base, id: 'ev-3333333333333333', location: 'XesOrder/src/main/ets/components/crossReport/CrossReportSucceedListPage.ets:140', source_context: { ...base.source_context, path: 'XesOrder/src/main/ets/components/crossReport/CrossReportSucceedListPage.ets' }, observation_context: { delivered_end_line: 185 } },
+  ];
+  const answer = [
+    '「去结算」按钮的显隐只在 `XesOrder/src/main/ets/components/crossReport/view/CrossReportSucceedListItem.ets:109-115` 一处判定。',
+    '字段定义在 `XesOrder/src/main/ets/components/crossReport/viewModel/CrossReportViewModel.ets:106-110`。',
+    '另外，`ClassGroupsBean.clone()`（CrossReportViewModel.ets:138-176）没有拷贝 kuabaoType，但 CrossReportSucceedListPage.ets:154-169 只对 MyPreselection clone。',
+    '同时客户端目前只在 CrossReportSucceedListItem.ets:117-121 引用 orderCreated 做弹窗文案。',
+  ].join('\n');
+  const result = groundSourceAnalysis(answer, entries);
+  assert.ok(result, '真实纠正分析应通过核对');
+  assert.equal(result.sources.length, 3);
+  assert.ok(!/[^/]CrossReportViewModel\.ets:/.test(result.text.replace(/XesOrder\/[^\s`]*CrossReportViewModel\.ets:/g, '')), '裸文件名已规范化为全路径');
+  assert.match(result.text, /CrossReportSucceedListPage\.ets:154-169/);
+  assert.doesNotMatch(result.text, /（CrossReportViewModel\.ets:/, '正文里的裸文件名引用已被改写为全路径');
+});
+
+test('groundSourceAnalysis 判废跳过只触发 onSkip，不再把内部校验原因写进面向老师的 onGap', async () => {
+  const { analyzeFollowupWithSource } = await import('../src/diagnosis/followup-analysis.js');
+  const skips: string[] = [];
+  const gaps: string[] = [];
+  const conversation = ConversationRecordSchema.parse({ id: 'fixture-skip', title: 't', workspace_path: '/fixture', platform: 'harmony', version: '7.105.0' });
+  const result = await analyzeFollowupWithSource({
+    conversation,
+    capabilities: { createRepositorySession: async () => ({}) } as never,
+    modelConfiguration: {} as never,
+    question: '去结算按钮不显示',
+    outcome: { state: 'completed', text: '服务端结论', taskId: null, contextId: null, truncated: false, durationMs: 1 },
+    runRound: async () => ({ text: '', skipped: '客户端补充分析缺少可核对的源码位置或超出长度限制，已保留原回执。', inputTokens: 10, outputTokens: 5 }),
+    onSkip: (r) => skips.push(r),
+    onGap: (g) => gaps.push(g),
+  });
+  assert.equal(result, null);
+  assert.equal(skips.length, 1);
+  assert.deepEqual(gaps, [], '内部校验跳过原因只进 trace，不进用户可见 gaps');
 });

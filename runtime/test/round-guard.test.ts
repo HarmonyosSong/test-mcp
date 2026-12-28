@@ -370,15 +370,17 @@ test('完整空搜短路：同路由同 query/file_glob 换 limit 重搜直接�
   assert.equal(guard.stats.attempts, 1);
 
   const second = await tool.execute({ query: 'blackListUser', limit: 50, target: 'incident' }, undefined) as {
-    already_scanned_empty?: boolean;
-    matches?: unknown[];
-    next_cursor?: string | null;
-    coverage_hint?: string;
+    result?: {
+      already_scanned_empty?: boolean;
+      matches?: unknown[];
+      next_cursor?: string | null;
+      coverage_hint?: string;
+    };
   };
-  assert.equal(second.already_scanned_empty, true);
-  assert.deepEqual(second.matches, []);
-  assert.equal(second.next_cursor, null);
-  assert.match(String(second.coverage_hint), /已完整扫描且为 0 命中/);
+  assert.equal(second.result?.already_scanned_empty, true);
+  assert.deepEqual(second.result?.matches, []);
+  assert.equal(second.result?.next_cursor, null);
+  assert.match(String(second.result?.coverage_hint), /已完整扫描且为 0 命中/);
   assert.equal(calls, 1, '换 limit 重搜不再触发真实扫描');
   assert.equal(guard.stats.attempts, 1, '空搜短路不消耗调用硬预算');
   assert.equal(guard.stats.cacheHits, 1);
@@ -452,8 +454,8 @@ test('部分窗口空页不短路；全空游标链走到完整终端页后才�
 
   await chain.execute({ query: 'chain', cursor: 'c1' }, undefined);
   assert.equal(calls, 3);
-  const afterDone = await chain.execute({ query: 'chain', limit: 999 }, undefined) as { already_scanned_empty?: boolean };
-  assert.equal(afterDone.already_scanned_empty, true);
+  const afterDone = await chain.execute({ query: 'chain', limit: 999 }, undefined) as { result?: { already_scanned_empty?: boolean } };
+  assert.equal(afterDone.result?.already_scanned_empty, true);
   assert.equal(calls, 3, '整条游标链全空且完整走完后才短路');
 });
 

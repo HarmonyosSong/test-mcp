@@ -185,7 +185,8 @@ test("SourceRouteCapability：主干下给静态 Ontology 指引且不包装搜�
   const sections = on.systemSections(onDeps);
   assert.equal(sections.length, 1);
   assert.ok(sections[0]!.includes("ontology_map") && sections[0]!.includes("ontology_read"));
-  assert.equal(on.wrapTool(onDeps, "repository", "search_project_text", rawTool), rawTool);
+  const composed = composeToolsets(onDeps, [on], { repository: { search_project_text: rawTool } } as never) as unknown as { repository: { search_project_text: unknown } };
+  assert.equal(composed.repository.search_project_text, rawTool);
 });
 
 test("createPrepareStepBridge：模拟 Mastra 持久化回传 systemMessages 时，动态片段不跨步叠加", () => {
@@ -206,7 +207,7 @@ test("createPrepareStepBridge：模拟 Mastra 持久化回传 systemMessages 时
   }
 });
 
-test("SourceRouteCapability：Ontology 合并快照模式下剥离读/搜 target 走主槽，非 Ontology 保留 target", async () => {
+test("SourceRouteCapability：绝不剥离或改写 target，跨端槽位路由完全交给 LazySourceHolder（未绑定明确 unbound 不回落）", async () => {
   const cap = new SourceRouteCapability({ question: "测试" });
   const seen: Array<Record<string, unknown>> = [];
   const fakeTool = {
@@ -215,56 +216,22 @@ test("SourceRouteCapability：Ontology 合并快照模式下剥离读/搜 target
       return { ok: true };
     },
   };
-  const deps = makeDeps();
-  deps.ontology = { pages: [] } as never;
-  const wrapped = cap.wrapTool(deps, "repository", "read_project_file", fakeTool as never) as { execute: (a: unknown, c?: unknown) => Promise<unknown> };
-  await wrapped.execute({ relative_path: "Classes/PayVC.m", start_line: 1, target: "ios" }, {});
-  assert.deepEqual(seen[0], { relative_path: "Classes/PayVC.m", start_line: 1 });
-
-  const plainDeps = makeDeps();
-  plainDeps.ontology = null;
-  const plainWrapped = cap.wrapTool(plainDeps, "repository", "read_project_file", fakeTool as never) as { execute: (a: unknown, c?: unknown) => Promise<unknown> };
-  await plainWrapped.execute({ relative_path: "Classes/PayVC.m", target: "ios" }, {});
-  assert.deepEqual(seen[1], { relative_path: "Classes/PayVC.m", target: "ios" });
-});
-
-test("SourceRouteCapability：非模块主干下未绑定 target 回退已绑定主槽，已绑定对照槽保留 target", async () => {
-  const cap = new SourceRouteCapability({ question: "userinfo 字段入参对比" });
-  const seen: Array<Record<string, unknown>> = [];
-  const fakeTool = {
-    execute: async (args: Record<string, unknown>) => {
-      seen.push(args);
-      return { ok: true };
-    },
-  };
   const holder = {
-    main: "harmony",
-    androidBound: false,
-    bound(slot = "incident") { return slot === "incident" || (slot === "android" && this.androidBound); },
+    bound(slot = "incident") { return slot === "incident"; },
     resolveSlot(target: unknown) {
-      if (target === "harmony" || target == null) return { slot: "incident" };
-      if (target === "android" && this.androidBound) return { slot: "android" };
       if (target === "android") return { unbound: "android" };
-      return { unbound: "compare" };
+      return { slot: "incident" };
     },
   };
   const deps = makeDeps({ sourceHolder: holder });
-  deps.ontology = null;
+  deps.ontology = { pages: [] } as never;
   deps.codeBackbone = true;
-  const wrapped = cap.wrapTool(deps, "repository", "search_project_text", fakeTool as never) as {
-    execute: (a: unknown, c?: unknown) => Promise<unknown>;
-  };
+  const composed = composeToolsets(deps, [cap], {
+    repository: { read_project_file: fakeTool as never, search_project_text: fakeTool as never },
+  }) as unknown as Record<string, Record<string, { execute: (a: Record<string, unknown>, c?: unknown) => Promise<unknown> }>>;
 
-  await wrapped.execute({ query: "talModifyTime", target: "android" }, {});
-  assert.deepEqual(seen[0], { query: "talModifyTime" }, "未绑定 android 槽剥离 target 回退已绑定主槽，避免引导调用已删除的 prepare_source");
-
-  await wrapped.execute({ query: "talModifyTime", target: "compare" }, {});
-  assert.deepEqual(seen[1], { query: "talModifyTime" }, "未绑定 compare 别名同样回退主槽");
-
-  await wrapped.execute({ query: "talModifyTime" }, {});
-  assert.deepEqual(seen[2], { query: "talModifyTime" }, "未传 target 原样执行");
-
-  holder.androidBound = true;
-  await wrapped.execute({ query: "talModifyTime", target: "android" }, {});
-  assert.deepEqual(seen[3], { query: "talModifyTime", target: "android" }, "android 对照槽真实已绑定时必须保留 target");
+  await composed.repository.read_project_file!.execute({ relative_path: "Classes/PayVC.m", target: "ios" }, {});
+  await composed.repository.search_project_text!.execute({ query: "talModifyTime", target: "android" }, {});
+  assert.deepEqual(seen[0], { relative_path: "Classes/PayVC.m", target: "ios" }, "模块 Ontology 下也绝不剥离 target");
+  assert.deepEqual(seen[1], { query: "talModifyTime", target: "android" }, "未绑定 android 时也不剥离 target 回落事故端，交由代理返回 unbound");
 });

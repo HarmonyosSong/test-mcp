@@ -36,7 +36,7 @@ import {
   type ExternalConsultation,
 } from '../orchestration/consultation.js';
 import type { RemoteConclusion } from '../domain/schemas.js';
-import { BINDING_FIELDS, resetTopicBinding, pickBindingSnapshot, type BindingSnapshot, type BoundSourceContext } from '../capabilities/source-binding.js';
+import { BINDING_FIELDS, pickBindingSnapshot, type BindingSnapshot, type BoundSourceContext } from '../capabilities/source-binding.js';
 import { prepareConversationSource, prepareRoundStartSource } from '../capabilities/prepare-source.js';
 import { loadDefaultRouteTables } from './route-table-defaults.js';
 import type { ModelConfiguration } from '../model/configuration.js';
@@ -705,9 +705,10 @@ export async function prepareDiagnosisRound(
     for (const field of BINDING_FIELDS) {
       (latest as Record<string, unknown>)[field] = input.conversation[field];
     }
+    // 话题边界只隔离模型上下文检查点与旧观测归属（防止串学员引用旧日志定案）；
+    // 不再 resetTopicBinding 清空已绑定的源码快照/compare_sources（源码快照模型仍可显式换绑，不被启发式切题清掉）。
     const topic = activeTopic(latest.messages);
     if (topic.switched) {
-      resetTopicBinding(latest, topic.userTexts.at(-1)!);
       latest.messages_state = [];
       latest.evidence_state = ObservationRegistry.restore(latest.evidence_state, { topicId: topic.boundaryId }).snapshot();
     }

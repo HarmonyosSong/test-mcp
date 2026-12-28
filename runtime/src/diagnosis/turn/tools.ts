@@ -60,6 +60,16 @@ export function createReadEvidenceTool(evictor: { offloadStore: { readSlice(file
       "取回已外置（[ev-file:...] 指针）的完整工具结果片段。仅当指针指向的细节是定案必需时调用；" +
       "用 offset/limit 分段读取（每次 ≤4000 字符），取到所需即停，不要整段全拉。",
     inputSchema: readEvidenceSchema,
-    execute: async ({ file, offset, limit }) => evictor.offloadStore.readSlice(file, offset, limit),
+    execute: async ({ file, offset, limit }) => {
+      try {
+        const slice = await evictor.offloadStore.readSlice(file, offset, limit);
+        if (slice == null || slice === '') {
+          return { message: `未找到已外置结果 ${file}（可能当前会话尚未发生上下文外置或指针已过期）。请基于上下文已展示内容或重新调用原工具读取核实。` };
+        }
+        return slice;
+      } catch (error) {
+        return { isError: true, error: `读取外置结果失败（${file}）：${error instanceof Error ? error.message : String(error)}。可重新调用原工具获取。` };
+      }
+    },
   }) as unknown as ToolLike;
 }

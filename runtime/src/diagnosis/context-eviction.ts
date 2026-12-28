@@ -324,7 +324,7 @@ export class ToolResultEvictor {
     const tailChars = Math.max(1, clampChars - headChars);
     const omitted = Math.max(0, candidate.resultChars - headChars - tailChars);
     const evidenceNote = candidate.evidenceIds.length > 0
-      ? `其中已登记的证据观测 ${candidate.evidenceIds.join('、')} 仍然有效，可直接引用。`
+      ? `其中已登记的观测 ${candidate.evidenceIds.join('、')} 仍保留登记身份；当前仅展示头尾摘录，引用被省略中段的具体代码细节前须先用 read_evidence 取回对应原文核对，勿凭摘录外推省略区间。`
       : '';
     invocation.result =
       `[${POINTER_TAG}${candidate.fileId}] ${candidate.toolName}(${candidate.argsSummary}) 结果共 ` +

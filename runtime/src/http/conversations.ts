@@ -28,6 +28,7 @@ import type { ModelConfiguration } from '../model/configuration.js';
 import { RepositoryGitError } from '../capabilities/repository.js';
 import { isFaultFinalAnswer } from '../channels/yach/archive.js';
 import { registerCaseReview } from './case-review.js';
+import { getEvidenceCode, getToolStepResult } from './evidence-code.js';
 import { invalidJsonError, requestValidationError } from './errors.js';
 import { redactRecord, redactRecordInPlace, redactSensitiveText } from '../security/redaction.js';
 import { requireOpikEvalToken, type AuthVariables } from '../auth/index.js';
@@ -466,6 +467,42 @@ export function createConversationRoutes(
       return context.json(JSON.parse(raw));
     } catch {
       return jsonError('trace not found', 404);
+    }
+  });
+
+  routes.get('/conversations/:id/evidence/:evId/code', async (context) => {
+    const evId = context.req.param('evId');
+    try {
+      const conversation = await store.getConversation(context.req.param('id'));
+      const offset = Number(context.req.query('offset') ?? '0');
+      const limit = Number(context.req.query('limit') ?? '200');
+      const result = await getEvidenceCode({
+        conversation,
+        observabilityDir: options.observabilityDir,
+        evId,
+        offset: Number.isSafeInteger(offset) ? offset : 0,
+        limit: Number.isSafeInteger(limit) ? limit : 200,
+      });
+      return context.json(result);
+    } catch (error) {
+      if (error instanceof ProductNotFoundError) return jsonError('conversation not found', 404);
+      throw error;
+    }
+  });
+
+  routes.get('/conversations/:id/tool-steps/:stepId/result', async (context) => {
+    try {
+      const conversation = await store.getConversation(context.req.param('id'));
+      const result = await getToolStepResult({
+        conversation,
+        observabilityDir: options.observabilityDir,
+        stepId: context.req.param('stepId'),
+      });
+      if (!result.found_step) return jsonError(result.reason ?? 'tool step not found', 404);
+      return context.json(result);
+    } catch (error) {
+      if (error instanceof ProductNotFoundError) return jsonError('conversation not found', 404);
+      throw error;
     }
   });
 

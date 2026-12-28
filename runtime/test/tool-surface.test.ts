@@ -117,7 +117,7 @@ test("Ontology 主干默认开启（非模块）：挂 ontology_map/ontology_rea
   assert.ok(!systemText.includes("- locate-app-issue:"));
 });
 
-test("模块 Ontology：模型面摘除 prepare_source/code_index/旧图/内部工具与流程 Skill，保留 ontology 工具与文本兜底", async () => {
+test("模块 Ontology：保留 prepare_source 供对照端绑定，摘除 code_index/旧图/内部工具与流程 Skill，保留 ontology 工具与文本兜底", async () => {
   const modules: SourceRouteModuleHint[] = [{
     id: "settings",
     name: "设置",
@@ -141,15 +141,16 @@ test("模块 Ontology：模型面摘除 prepare_source/code_index/旧图/内部�
   for (const name of ["ontology_map", "ontology_read", "read_project_file", "search_project_text"]) {
     assert.ok(offeredTools.includes(name), `模块 Ontology 应提供 ${name}`);
   }
-  for (const name of ["get_symbol_menu", "snapshot_file_index", "list_project_files", "prepare_source", "prepare_h5_source", "search_code_symbols", "get_code_outline", "trace_code_path", "search_code_index"]) {
+  for (const name of ["get_symbol_menu", "snapshot_file_index", "list_project_files", "search_code_symbols", "get_code_outline", "trace_code_path", "search_code_index"]) {
     assert.ok(!offeredTools.includes(name), `模块 Ontology 不应暴露冲突/内部工具 ${name}`);
   }
+  assert.ok(offeredTools.includes("prepare_source"), "prepare_source 保留供模型绑定对照端快照");
   assert.ok(!systemText.includes("- dynamic-source-context:"), "技能目录不得列出流程型 dynamic-source-context");
   assert.ok(!systemText.includes("代码导航工具约束"), "Ontology 模式不应再注入旧图导航约束 prompt");
   assert.ok(toolEndTexts.some((t) => t.includes("dynamic-source-context") && t.includes("unavailable skill")), "load_skill 应对已删除流程型 skill 拒绝加载");
 });
 
-test("源码未绑定但命中模块 Ontology 时保留 prepare_source 并提示先绑定；主槽已绑定才摘除 prepare_source", async () => {
+test("源码未绑定但命中模块 Ontology 时提示先绑定；主槽已绑定也保留 prepare_source 并指引对照快照用法", async () => {
   const modules: SourceRouteModuleHint[] = [{
     id: "payment",
     name: "支付",
@@ -174,7 +175,7 @@ test("源码未绑定但命中模块 Ontology 时保留 prepare_source 并提示
   assert.ok(unbound.offeredTools.includes("prepare_source"), "未绑定源码时 prepare_source 必须可用");
   assert.ok(unbound.systemText.includes("先调用 prepare_source"), "系统指引应明确要求先 prepare_source");
   assert.ok(unbound.systemText.includes("但当前会话尚未绑定源码快照"), "未绑定提示段应说明快照未绑定");
-  assert.ok(!unbound.systemText.includes("工作区与证据纪律：本模块三端源码在同一主工作区"), "未绑定时不得注入已绑定合并工作区指引");
+  assert.ok(!unbound.systemText.includes("本模块三端源码在同一主工作区"), "任何情况下都不得注入三端同主工作区的错误描述");
   assert.ok(unbound.systemText.includes("最新已登记版本"), "未绑定指引应写明缺省取最新已登记版本规则");
 
   const bound = await runWithCapture([
@@ -185,7 +186,8 @@ test("源码未绑定但命中模块 Ontology 时保留 prepare_source 并提示
     sourceRouteModules: modules,
     sourceHolder: { bound: () => true },
   });
-  assert.ok(!bound.offeredTools.includes("prepare_source"), "主槽已绑定合并快照后不重复提供 prepare_source");
-  assert.ok(bound.systemText.includes("不要重复调用 prepare_source"));
+  assert.ok(bound.offeredTools.includes("prepare_source"), "主槽已绑定时仍提供 prepare_source 供对照端绑定（重复绑主端由 already_bound 短路）");
+  assert.ok(!bound.systemText.includes("本模块三端源码在同一主工作区"), "不得再声称三端源码在同一主工作区");
+  assert.ok(bound.systemText.includes("对照快照") && bound.systemText.includes('target="平台名"'), "已绑定指引应说明对照快照绑定与 target/platform 查法");
   assert.ok(!bound.systemText.includes("但当前会话尚未绑定源码快照"));
 });

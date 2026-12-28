@@ -30,7 +30,8 @@ import { initialModelHistory, type CheckpointMessage } from "./turn/context-chec
 import { runAnswerLoop } from "./turn/answer-loop.js";
 import { buildToolUsage } from "./turn/tool-usage.js";
 import { createReadEvidenceTool, createRecordInvestigationTool } from "./turn/tools.js";
-import { AstMenuCache, createOntologyMapTool, createOntologyReadTool, enrichOntologyWithAstMenu } from "./turn/ontology.js";
+import { AstMenuCache, createOntologyMapTool, createOntologyReadTool, enrichOntologyPlatformPages, enrichOntologyWithAstMenu } from "./turn/ontology.js";
+import { createOntologySlotResolver, type OntologySlotResolver, type SlotHolderLike } from "./turn/ontology-slots.js";
 import { SkillsCapability } from "./turn/capabilities/skills.js";
 import { FinalResponseBudgetCapability } from "./turn/capabilities/final-response-budget.js";
 import { SourceRouteCapability } from "./turn/capabilities/source-route.js";
@@ -94,8 +95,6 @@ export class DiagnosisAgent {
     });
     const { registry, topic } = deps;
     const receipts = restoreReceipts(registry, topic.messages, input.conversation, input.conversation.consultations);
-    const receiptTasks = new Map(input.conversation.messages.flatMap((message) =>
-      message.followup_evidence ? [[message.followup_evidence.consultation_id, message.id] as const] : []));
     const replay = topic.messages.flatMap((message) => {
       if (!message.followup_evidence) return [message];
       if (!sameReceiptScope(message.followup_evidence, input.conversation)) return [];
@@ -266,16 +265,8 @@ export class DiagnosisAgent {
           delete repoTools.load_business_context;
         }
       }
-      const holder = (input.sourceHolder as { bound?: (slot?: string) => boolean } | undefined);
-      const workspaceAlreadyBound = Boolean(holder?.bound?.("incident"));
-      // 只有源码主槽已绑定时才摘除 prepare_source（未提供 holder 的直接 stream 单测沿用原模拟约定）。
-      // 未绑定源码时即便命中模块预载了 Ontology 地图，也必须保留 prepare_source 供模型自救绑定。
-      if (workspaceAlreadyBound || (!holder && Boolean(deps.ontology))) {
-        for (const tools of Object.values(copy)) {
-          delete tools.prepare_source;
-          delete tools.prepare_h5_source;
-        }
-      }
+      // prepare_source 始终保留给模型绑定对照端快照（不同 platform 走对照槽，不顶掉主端）；
+      // 重复绑主端由 prepare_source 内部的 already_bound 守卫短路，不再靠隐藏工具阻断跨端自救。
       return copy as unknown as ToolsetsInput;
     })();
 
@@ -300,9 +291,37 @@ export class DiagnosisAgent {
         if (!menuTool?.execute) return { files: [] };
         return menuTool.execute(args, { abortSignal: input.abortSignal });
       });
+      const rawHolder = input.sourceHolder as unknown as (Partial<SlotHolderLike> & Record<string, unknown>) | undefined;
+      const slotResolver: OntologySlotResolver | undefined =
+        rawHolder && typeof rawHolder.bound === "function" && typeof rawHolder.resolveSlot === "function"
+          ? createOntologySlotResolver({
+            holder: rawHolder as SlotHolderLike,
+            mainPlatform: () => input.conversation.platform ?? null,
+            fallbackTools: (guardedRepo ?? {}) as Record<string, { execute?: (a: Record<string, unknown>, c?: unknown) => Promise<unknown> }>,
+            abortSignal: input.abortSignal,
+          })
+          : undefined;
       let enrichedKey = "";
       const ensureContextReady = async (mapCtx: Parameters<typeof enrichOntologyWithAstMenu>[0] | null) => {
         if (!mapCtx) return;
+        if (slotResolver) {
+          const plats = [...new Set(mapCtx.pages.map((pg) => pg.platform))];
+          const boundPlats = plats.filter((pl) => slotResolver.isPlatformBound(pl));
+          const filesByPlat = new Map<string, string[]>();
+          await Promise.all(boundPlats.map(async (pl) => {
+            const files = await slotResolver.forPlatform(pl).fileIndex();
+            filesByPlat.set(pl, files);
+          }));
+          const sig = `${mapCtx.moduleId}|` + boundPlats.map((pl) => `${pl}:${filesByPlat.get(pl)?.length ?? 0}:${filesByPlat.get(pl)?.[0] ?? ""}`).join(",");
+          if (mapCtx.astMenuReady && enrichedKey === sig) return;
+          for (const pl of boundPlats) {
+            const h = slotResolver.forPlatform(pl);
+            await enrichOntologyPlatformPages(mapCtx, pl, h.astCache, filesByPlat.get(pl));
+          }
+          mapCtx.astMenuReady = boundPlats.length === plats.length;
+          enrichedKey = sig;
+          return;
+        }
         const files = await sourceRoute.ensureFileUniverse();
         const key = `${mapCtx.moduleId}|${files.length}|${files[0] ?? ""}`;
         if (mapCtx.astMenuReady && enrichedKey === key) return;
@@ -320,9 +339,10 @@ export class DiagnosisAgent {
         astCache: astMenuCache,
         fileIndex: () => sourceRoute.ensureFileUniverse(),
         ensureContextReady,
+        ...(slotResolver ? { slots: slotResolver } : {}),
         isClosed: () => guard.remainingCalls <= 0,
       });
-      // 注意：ontology_read 内部会调用已包 RoundGuard 的 read_project_file。
+      // 注意：ontology_read 内部会调用已包 RoundGuard 的 read_project_file（可带 target 路由到对照槽）。
       // 外层绝不可再包独占的 guard.wrap，否则 activeExclusive 与内部只读调度互相等待造成死锁。
       ontologyTools.ontology_read = createOntologyReadTool(
         () => deps.ontology,
@@ -335,6 +355,7 @@ export class DiagnosisAgent {
           abortSignal: input.abortSignal, astCache: astMenuCache, handleFor: (evId) => deps.handleFor(evId),
           onInnerTrace: (entry) => input.onToolTrace?.(entry),
           fileIndex: () => sourceRoute.ensureFileUniverse(), ensureContextReady,
+          ...(slotResolver ? { slots: slotResolver } : {}),
           isClosed: () => guard.remainingCalls <= 0,
         },
       );
@@ -366,16 +387,9 @@ export class DiagnosisAgent {
       ...(evictor ? { inputProcessors: [evictor] } : {}),
     });
 
-    const priorOffload = evictor && topic.messages.some((message) =>
-      message.role === "assistant" && message.status === "completed" && Number(message.tool_usage.evicted_results) > 0);
     const prepareStep = createPrepareStepBridge(deps, capabilities, {
       // 兼容清理历史会话中遗留的旧调查提示片段；本轮不再注入新的 PLAN_PREFIX 内容。
       replacePrefixes: [PLAN_PREFIX],
-      extraActiveTools: (_ctx, toolNames) => {
-        if (!evictor || !toolNames || !toolNames.includes("read_evidence")) return undefined;
-        return toolNames.filter((name) =>
-          name !== "read_evidence" || Boolean(priorOffload) || evictor.stats.evicted > 0);
-      },
     });
 
     const onModelToolCall = (id: string, name: string, args: Record<string, unknown>) => {
@@ -409,8 +423,6 @@ export class DiagnosisAgent {
         watermark,
         onModelToolCall,
         onToolResult,
-        receipts,
-        receiptTasks,
         checkpointBudgetChars: this.historyBudgetChars,
       }, initialHistory, priorCheckpoint);
       let aStep = await ansGen.next();

@@ -220,6 +220,7 @@ test(`源码绑定集成 ${scenario}：版本选择、冷缓存下载和后续�
       assert.equal(harmonyTagRequests, 1);
       assert.equal(shellDownloads, 1);
       // Simulate a conversation persisted by the old latest-version fallback.
+      // Simulate a conversation holding a fallback comparison snapshot (现场 7.105.0 未登记回落 7.106.x)。
       saved.requested_ref = dynamicAndroid ? 'V7.106.5-55364-CUSTOM' : '7.106.0';
       saved.resolved_commit = 'a'.repeat(40);
       saved.source_repositories[0]!.requested_ref = saved.requested_ref;
@@ -233,14 +234,13 @@ test(`源码绑定集成 ${scenario}：版本选择、冷缓存下载和后续�
         });
         assert.equal(followup.status, 200);
         await followup.text();
-        const corrected = await runtime.store.getConversation(created.id);
-        assert.equal(corrected.requested_ref, exactRef);
-        assert.equal(corrected.resolved_commit, commit);
-        assert.equal(corrected.version, '7.105.0');
-        assert.ok(!corrected.source_limitations.join().includes('作为源码对照'));
+        const kept = await runtime.store.getConversation(created.id);
+        assert.equal(kept.version, '7.105.0', '报告版本字段保持原值，未发生后台改绑');
+        assert.equal(kept.resolved_commit, 'a'.repeat(40));
+        assert.equal(kept.source_limitations.join().includes('作为源码对照'), true);
       }
-      assert.equal(harmonyTagRequests, 2, 'retry old comparison once, then retain the exact commit');
-      assert.equal(shellDownloads, 1, 'fixed archive is reused after rebinding');
+      assert.equal(harmonyTagRequests, 1, '追问不触发后台暗桩 tag 重查');
+      assert.equal(shellDownloads, 1, '追问不触发后台快照重下');
     }
     if (dynamicIos) {
       assert.equal(await readFile(join(conversation.workspace_path, 'components/XesAppJSBridge/NativePlayer.m'), 'utf8'), 'void timeUpdateCallback(void) {}\n');

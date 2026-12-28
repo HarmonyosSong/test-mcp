@@ -411,15 +411,18 @@ export class RoundGuard {
       this.stats.cacheHits += 1;
       this.noteNoProgress(true);
       return this.maybeNudge({
-        matches: [],
-        scanned_files: this.completedEmptySearches.get(emptyKey),
-        unreadable_files: 0,
-        truncated: false,
-        scan_limit_reached: false,
-        next_cursor: null,
-        already_scanned_empty: true,
-        coverage_hint: '该字面量在当前源码路由与 file_glob 下已完整扫描且为 0 命中（改 limit 重搜结果相同）。' +
-          '请勿换 limit、加引号或改大小写重搜同一目标；请换有依据的新符号/关键词，或直接基于已读证据收尾并写明缺口。',
+        result: {
+          matches: [],
+          scanned_files: this.completedEmptySearches.get(emptyKey),
+          unreadable_files: 0,
+          truncated: false,
+          scan_limit_reached: false,
+          next_cursor: null,
+          already_scanned_empty: true,
+          coverage_hint: '该字面量在当前源码路由与 file_glob 下已完整扫描且为 0 命中（改 limit 重搜结果相同）。' +
+            '请勿换 limit、加引号或改大小写重搜同一目标；请换有依据的新符号/关键词，或直接基于已读证据收尾并写明缺口。',
+        },
+        evidence_refs: [],
       });
     }
     if (this.failedSignatures.get(signature) === false) {

@@ -269,12 +269,13 @@ test("模块 Ontology 主干：全量索引解析 100% 真实页面路径与 AST
   for (const t of [
     "get_symbol_menu", "snapshot_file_index", "list_project_files", "load_business_context",
     "search_code_symbols", "get_code_outline", "trace_code_path", "search_code_index",
-    "prepare_source", "record_investigation",
+    "record_investigation",
   ]) {
     assert.ok(!r.firstTools.includes(t), `must not expose ${t}, got ${r.firstTools}`);
   }
+  assert.ok(r.firstTools.includes("prepare_source"), "prepare_source 保留供对照端快照绑定");
 
-  assert.ok(r.systemText.includes("不要重复调用 prepare_source"));
+  assert.ok(r.systemText.includes("对照快照") && !r.systemText.includes("本模块三端源码在同一主工作区"));
   assert.ok(r.systemText.includes("ontology_read"));
   assert.ok(!r.systemText.includes("先用 load_skill 加载其正文"));
   assert.ok(!r.systemText.includes("代码导航工具约束"));

@@ -1,5 +1,5 @@
 import { SourceRouteTracker, buildSourceScopeRoute, matchSourceRouteModule, type SourceRouteDecision, type SourceRouteModuleHint, type SourceRouteTableComponent } from "../../source-scope-router.js";
-import type { DiagnosisCapability, ToolLike } from "../capability.js";
+import type { DiagnosisCapability } from "../capability.js";
 import type { TurnDeps } from "../deps.js";
 import {
   buildOntologyModuleContext,
@@ -25,7 +25,7 @@ export interface SourceRouteCapabilityOptions {
  * - 轮首通过内部 snapshot_file_index 拉取全量排序文本文件索引（只存内存，不进模型上下文）；
  * - 命中模块时按全量索引构建 curated Ontology 页面上下文（页面 relativePath 后续由 ensureContextReady 对齐全量索引）；
  * - 绝不对模型 search_project_text / read_project_file 注入 allowed_files 或过滤结果；
- * - 仅在模块合并快照模式下剥离读/搜工具的 target，避免模型误传 android/ios 落到未绑定子槽。
+ * - 不剥离、不改写模型传的 target：跨端槽位路由完全交给 LazySourceHolder 代理（未绑定的平台明确返回 unbound，绝不静默回落事故端）。
  */
 export class SourceRouteCapability implements DiagnosisCapability {
   readonly id = "source-scope-route";
@@ -137,39 +137,6 @@ export class SourceRouteCapability implements DiagnosisCapability {
     const holder = ctx.input.sourceHolder as { bound?: (slot?: string) => boolean } | undefined;
     if (!holder || typeof holder.bound !== "function") return Boolean(ctx.ontology);
     return Boolean(holder.bound("incident"));
-  }
-
-  private shouldFallbackUnboundTarget(ctx: TurnDeps, target: unknown): boolean {
-    if (target == null) return false;
-    const holder = ctx.input.sourceHolder as {
-      resolveSlot?: (t: unknown) => { slot: string } | { unbound: unknown };
-    } | undefined;
-    if (typeof holder?.resolveSlot !== "function") return false;
-    try {
-      return "unbound" in holder.resolveSlot(target);
-    } catch {
-      return false;
-    }
-  }
-
-  wrapTool(ctx: TurnDeps, server: string, name: string, tool: ToolLike): ToolLike {
-    const wrapBase = this.isWorkspaceBound(ctx) && server === "repository" && Boolean(tool.execute)
-      && (name === "read_project_file" || name === "search_project_text" || name === "list_project_files");
-    if (!wrapBase) return tool;
-    const stripAll = Boolean(ctx.ontology);
-    if (!stripAll) {
-      const holder = ctx.input.sourceHolder as { resolveSlot?: unknown } | undefined;
-      if (!ctx.codeBackbone || typeof holder?.resolveSlot !== "function") return tool;
-    }
-    const inner = tool.execute!.bind(tool) as (args: Record<string, unknown>, context: unknown) => Promise<unknown>;
-    return {
-      ...tool,
-      execute: async (args: Record<string, unknown>, context: unknown) => {
-        if (!stripAll && !this.shouldFallbackUnboundTarget(ctx, args?.target)) return inner(args ?? {}, context);
-        const { target: _target, ...rest } = args ?? {};
-        return inner(rest, context);
-      },
-    };
   }
 
   systemSections(ctx: TurnDeps): string[] {

@@ -8,41 +8,36 @@ import {
   rematerializeWorkspaceWithH5,
 } from './h5-source.js';
 import { PromptVersionContextError, resolvePromptSourceContext } from './prompt-version-context.js';
-import { appVersions } from './version-evidence.js';
 import { clearIncompleteSourceBinding, hasCompleteSourceBinding, needsIosComponents } from './source-binding.js';
 
-/** Runs after admission/stream start, shared by Web and IM. */
+/**
+ * 绑定会话源码快照：
+ * - explicit=false（轮首/协查 settle 兜底）：只补齐“尚未完整绑定”（或 iOS 壳缺组件）的绑定；
+ *   已有完整绑定时原样保留，绝不匹配中文 limitation 文案清绑、绝不按正则猜用户换版本换绑。
+ * - explicit=true（模型显式调用 prepare_source 工具且未走显式 platform/同端 already_bound 分支）：
+ *   按当前提取文本解析目标 scope 并执行绑定（模型已明确表达绑定意图）。
+ */
 export async function prepareConversationSource(
   conversation: ConversationRecord,
   content: string,
   bind: RunDiagnosisRoundOptions['createConversationSource'],
   signal?: AbortSignal,
+  options?: { explicit?: boolean },
 ): Promise<void> {
   if (!bind) return;
   clearIncompleteSourceBinding(conversation);
-  // Older rounds substituted the latest registered Harmony/Android release. Retry the
-  // incident version at the next round boundary; old evidence keeps its own
-  // immutable source identity, but the wrong workspace must not stay mounted.
-  if ((conversation.platform === 'harmony' || conversation.platform === 'android') && conversation.version
-    && conversation.source_limitations.some((value) => /现场版本.*未登记.*作为源码对照/.test(value))) {
-    conversation.workspace_path = null;
-    clearIncompleteSourceBinding(conversation);
-  }
   const bound = hasCompleteSourceBinding(conversation);
-  if (bound && !needsIosComponents(conversation)) return;
+  if (!options?.explicit && bound && !needsIosComponents(conversation)) return;
+  const hadWorkspace = Boolean(conversation.workspace_path);
   try {
     const scope = resolvePromptSourceContext(extractCurrentQuestion(content), {
       ...conversation,
+      // 模型显式调用 prepare_source 重绑时，允许目标与当前绑定不同（不触发 resolver 的已绑定一致性抛错），
+      // 同时不预先清掉会话 workspace_path：bind 成功后才覆盖，失败时旧快照保持可用。
+      ...(options?.explicit ? { workspace_path: null } : {}),
       promptHistory: activeTopic(conversation.messages).userTexts.map(extractCurrentQuestion),
     });
     if (!scope) return;
-    Object.assign(conversation, {
-      ...(scope.platform ? { platform: scope.platform } : {}),
-      ...(scope.productLine ? { product_line: scope.productLine } : {}),
-      ...(scope.formFactor ? { form_factor: scope.formFactor } : {}),
-      ...(scope.version ? { version: scope.version } : {}),
-      build: scope.build,
-    });
     if (!scope.platform) return;
     const source = await bind({
       platform: scope.platform, productLine: scope.productLine, formFactor: scope.formFactor,
@@ -50,64 +45,49 @@ export async function prepareConversationSource(
       ...(bound ? { boundSource: { repositories: conversation.source_repositories, limitations: conversation.source_limitations } } : {}),
       signal,
     });
-    Object.assign(conversation, source);
+    // bind 成功才一次性合并 scope 与绑定结果，失败时已有 workspace 的平台/版本字段不被半途改写。
+    Object.assign(conversation, scope, source);
   } catch (error) {
     signal?.throwIfAborted();
+    if (!hadWorkspace) {
+      const resolved = (() => {
+        try {
+          return resolvePromptSourceContext(extractCurrentQuestion(content), { ...conversation, promptHistory: [] });
+        } catch { return null; }
+      })();
+      if (resolved) {
+        Object.assign(conversation, {
+          ...(resolved.platform ? { platform: resolved.platform } : {}),
+          ...(resolved.productLine ? { product_line: resolved.productLine } : {}),
+          ...(resolved.formFactor ? { form_factor: resolved.formFactor } : {}),
+          ...(resolved.version ? { version: resolved.version } : {}),
+        });
+      }
+    }
     // 整体替换只换绑定类条目：H5 挂载口径（独立槽位）必须保留，否则失败窗口期口径静默丢失。
     const preserved = (conversation.source_limitations ?? []).filter(isH5SourceLimitation);
     if (error instanceof PromptVersionContextError) {
       conversation.source_limitations = [...preserved, '源码绑定所需上下文暂未唯一确定，本轮先查询关联日志或追问缺失信息。'];
     } else {
-      // 版本未登记/仓库故障/物化层错误都是可消化的绑定失败：写成可读 limitation 供模型调整重试。
-      // 与显式绑定路径同一工具合同（返回缺口文案，不裸抛 {"name":"Error"}）。
-      conversation.source_limitations = [...preserved, `源码快照暂未绑定：${error instanceof Error ? error.message : String(error)}。本轮先查询关联日志，补齐范围后自动重试。`];
+      conversation.source_limitations = [...preserved, `源码快照暂未绑定：${error instanceof Error ? error.message : String(error)}。本轮先查询关联日志，补齐范围后可用 prepare_source 显式重试。`];
     }
   }
 }
 
 /**
- * 轮首源码准备（Web 与知音楼 IM 共用）：先按既有规则解析/重绑 App 快照，
- * 再无条件恢复 H5 挂载——轮首完整性清理会抹掉不完整绑定的工作区（H5-only 会话
- * 每轮必中），App 重绑也会把工作区重写为纯 App 并整体替换 source_limitations；
- * 两者都由重组幂等恢复（存活绑定的口径 limitation 一并补齐）。
- * 重组失败只记 limitation 不阻断（H5 是附属挂载，不得拖垮 App 主绑定）。
+ * 轮首源码准备：仅在尚未完整绑定时做首次最佳努力预绑（歧义/缺口写进 limitations），
+ * 已绑定的主端/对照端快照原样恢复由后续 holder.bind 完成，轮首不再按正则猜版本纠正换绑；
+ * H5 挂载幂等恢复（防完整性清理或 App 重绑丢失已挂 H5）。
  */
 export async function prepareRoundStartSource(options: {
   conversation: ConversationRecord;
   content: string;
   bind: RunDiagnosisRoundOptions['createConversationSource'];
-  /** H5 重组依赖（只用到快照设施三件套；调用方传 options.h5Source 整体即可）。 */
   h5?: Pick<NonNullable<RunDiagnosisRoundOptions['h5Source']>, 'repositories' | 'snapshotDir' | 'gitlabBaseUrl'>;
   signal?: AbortSignal;
 }): Promise<void> {
   const { conversation, content, bind, h5, signal } = options;
-  // 只处理用户本轮明确纠正的单一版本，普通提及、跨端比较和引用历史不改动事故端。
-  const question = extractCurrentQuestion(content).trim();
-  let input = content;
-  const pair = appVersions(question).conflict;
-  const explicitCorrection = question.length <= 240
-      && !/对比|比较|差异|是否|不是|并非|[?？]|多端|三端|\n/.test(question)
-      && /(?:改为|换成|切换到|更新为|实际版本(?:是|为)?|版本(?:更正|改成|是)|用的是|更正[：:]?)\s*v?\d+\.\d+\.\d+/i.test(question);
-  const shouldRebind = pair ? pair.reported === conversation.version : explicitCorrection;
-  if (hasCompleteSourceBinding(conversation) && conversation.platform && shouldRebind) {
-    let correction;
-    try {
-      correction = resolvePromptSourceContext(question, { ...conversation, workspace_path: null, build: null });
-    } catch (error) {
-      if (!(error instanceof PromptVersionContextError)) throw error;
-    }
-    if (correction?.platform === conversation.platform && correction.version
-        && correction.version !== conversation.version && correction.productLine === (conversation.product_line ?? 'xueersi')) {
-      const h5 = conversation.source_limitations.filter(isH5SourceLimitation);
-      conversation.workspace_path = null;
-      clearIncompleteSourceBinding(conversation);
-      conversation.source_limitations = h5;
-      conversation.version = correction.version;
-      conversation.build = correction.build;
-      input = question;
-    }
-  }
-  await prepareConversationSource(conversation, input, bind, signal);
+  await prepareConversationSource(conversation, content, bind, signal);
   if (!h5) return;
   await rematerializeH5PreservingAppBinding(conversation, () =>
     rematerializeWorkspaceWithH5({

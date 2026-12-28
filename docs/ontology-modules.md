@@ -82,7 +82,8 @@ Ontology 与 AST 各司其职，避免两种极端（纯人工维护大段 summa
 1. **只编辑 `route-tables/modules/<id>.yaml`**（不要手改 `current.yaml` 里的 `modules` 段，会被下次合并覆盖）。格式与示例见 [`route-tables/modules/README.md`](../route-tables/modules/README.md)。
 2. **优先复用库存页面的 `source` 和 `route`**：`current.yaml` 的 `components[].pages[]` 已记录 107 官方扫描出的路径和路由，`page.name` 与 `page.component` 必须在库存中匹配（合并校验要求 `unresolved_pages=0`）。
 3. **无 URL route 的原生 push / Tab 根 / DialogFragment 页面**：`route` 写 `""` 并在 `known_gaps` 说明真实打开方式；若不在 107 宏扫描库存里，需先用真实源码核实文件路径与类定义/方法行号，再把该页补入 `current.yaml` 对应 `components[].pages`（带 `route_source: direct_push_verified` / `tab_root_verified` / `source_dialog_verified` 标记）。
-4. **每端精选核心页**：每端一般 2～10 页（`formatOntologyGuide` 已是几行静态指引、不再内嵌全页方法表，全量方法菜单由 `ontology_map()` 工具按需返回；控制页数主要是为了让 `ontology_map` 默认菜单短小好读）；非页面 Manager/ViewModel 不塞进 `pages`（通过 `components` 纳入模块范围并在 `summary`/`known_gaps` 点名）。
+4. **每端精选核心页**：每端一般 2～10 页（`formatOntologyGuide` 已是几行静态指引、不再内嵌全页方法表，全量方法菜单由 `ontology_map()` 工具按需返回；控制页数主要是为了让 `ontology_map` 默认菜单短小好读）；非页面 Manager/ViewModel 不塞进 `pages`（通过 `components` 纳入模块范围）。但**有独立用户界面、仅因无 URL route 而未收录的核心页**（直接 push/Intent 打开的 VC/Activity）应尽量核实真实路径行号后补入库存并放进 `pages`（`route: ''`），让它们进 AST 方法菜单与可读页面集合，而不是只写在散文备注里。
+   - **`known_gaps` 写作与返回契约**：只写简短、排障真正有用且**不与 `summary` 重复**的文字边界提示（如死路由常量勿用、入口依赖线上菜单配置、参数走 `ObjectWrap`/字典而非 URL query、某端 HD 变体未实现）；**不写**版本核对流水账（`source_ref`/`tag` 对齐记录）、不写「ViewModel/Adapter/View 未入页面表」这类本来就该如此的废话、不写带 `...` 省略号或 `:行号` 后缀的残路径冒充文件路径。运行时 `buildOntologyModuleContext` 对各端 `known_gaps` **按平台轮转取样**（上限 12 条，杜绝 `harmony+android` 占满配额把 `ios` 整端清零）；`ontology_map` 工具契约明确告知模型 `known_gaps` 仅为文字备注、禁止把其中字符串直接当 `relative_path` 传给 `ontology_read`，未收录类先用 `ontology_map` `query` 查真实路径。前端 `ToolResultView` 将其默认折叠在卡片底部「模块边界备注」中，不再以黄色告警横幅置顶。
 5. **执行合并与校验**（仓库根目录）：
 
    ```bash

@@ -1,13 +1,11 @@
 import type { MessageListInput } from "@mastra/core/agent/message-list";
 import type { Agent, ToolsetsInput } from "@mastra/core/agent";
 import { getOpikRequestId } from "../../observability/opik-request-context.js";
-import { restoreReceipts, groundSourceAnalysis } from "../followup-evidence.js";
 import { sharedSourcePaths } from "../request-evidence.js";
 import { platformReferences, bindingHistoryOf, evidencedPlatformsOf } from "../source-binding.js";
 import { validateFinalAnswer, type VerdictMarker } from "../final-answer-validator.js";
 import { parseFinalEnvelope, type FinalEvidenceClaim } from "../final-envelope.js";
 import { buildCommittedCheckpoint, buildRetryHistory, modelMessagesOfStreamOutput, type CheckpointMessage } from "./context-checkpoint.js";
-import { isRelevantObservation } from "../investigation.js";
 import { assessInvestigationScope } from "../investigation-scope.js";
 import { READ_CONCURRENCY } from "../round-guard.js";
 import { consumeModelStream } from "./stream-consumer.js";
@@ -29,8 +27,6 @@ export interface AnswerLoopOptions {
     id: string; name: string; args: Record<string, unknown>;
     value: unknown; isError: boolean; kind: "result" | "error";
   }) => void;
-  receipts: ReturnType<typeof restoreReceipts>;
-  receiptTasks: Map<string, string>;
   checkpointBudgetChars: number;
 }
 
@@ -47,7 +43,6 @@ export async function* runAnswerLoop(
   priorCheckpoint: CheckpointMessage[],
 ): AsyncGenerator<DiagnosisStreamEvent, AnswerLoopResult> {
   const { deps } = options;
-  const transcript: CheckpointMessage[] = [...initialHistory];
   let history: CheckpointMessage[] = [...initialHistory];
   // 初始为上一轮已提交检查点；仅 check.ok 成功终态才更新提交，降级/失败不覆盖旧检查点。
   let committedCheckpoint: CheckpointMessage[] = priorCheckpoint.map((m) => ({ ...m }));
@@ -102,12 +97,6 @@ export async function* runAnswerLoop(
           deps.input.sourceHolder,
         )
       : undefined;
-    if (deps.platforms.length < 2 && !Object.keys(deps.input.conversation.compare_sources ?? {}).length &&
-        /判定\s*[:：]\s*证据不足/.test(bodyText) && envelope.evidenceIds.length === 0 && !/\bev-/.test(bodyText)) {
-      const reads = [...deps.registry.entries.values()].filter((entry) => isRelevantObservation(entry, deps.input.conversation));
-      const grounded = groundSourceAnalysis(bodyText, reads);
-      if (grounded) bodyText = grounded.text;
-    }
     deps.investigationScopeAssessment = assessInvestigationScope(deps.currentQuestion, deps.scopeEvidence(), deps.investigationScopeAssessment);
     const check = validateFinalAnswer(bodyText, deps.registry, {
       targetRequests: deps.targetRequests,
@@ -163,9 +152,15 @@ export async function* runAnswerLoop(
       }
       const draftHasObservation = envelope.evidenceIds.some((id) => deps.registry.has(id))
         || [...deps.registry.entries.keys()].some((id) => bodyText.includes(id));
-      finalText = check.ok || draftHasObservation
-        ? bodyText
-        : "判定：证据不足\n现有回答未通过证据校验，暂时无法给出可靠结论。请核对发生时间、客户端版本和相关日志后继续调查。";
+      // 安全底线保留：零已登记证据引用的未通过校验草稿（如凭空“已定位根因”或无锚点乱文）不原样外发；
+      // 已有真实证据引用的正文不再整篇吞掉换模板，而是保留并附加明确标注的校验未通过提示。
+      finalText = !bodyText
+        ? "判定：证据不足\n本轮未产出有效回答正文，请稍后重试或补充发生时间、客户端版本与相关日志。"
+        : check.ok || draftHasObservation
+          ? check.ok
+            ? bodyText
+            : `${bodyText}\n\n> 注：本回答部分引用未通过自动证据校验，请结合下方复核依据核对证据对应关系。`
+          : "判定：证据不足\n现有回答未通过证据校验，暂时无法给出可靠结论。请核对发生时间、客户端版本和相关日志后继续调查。";
       if (check.ok) {
         committedCheckpoint = buildCommittedCheckpoint(
           modelMessagesOfStreamOutput(output),
@@ -176,21 +171,38 @@ export async function* runAnswerLoop(
       }
       finalClaims = check.ok || draftHasObservation
         ? envelope.claims
-            .map((claim) => ({ text: claim.text, evidence_ids: claim.evidence_ids.filter((id) => deps.registry.has(id)) }))
-            .filter((claim) => claim.text.length > 0 || claim.evidence_ids.length > 0)
+          .map((claim) => ({ text: claim.text, evidence_ids: claim.evidence_ids.filter((id) => deps.registry.has(id)) }))
+          .filter((claim) => claim.text.length > 0 || claim.evidence_ids.length > 0)
         : [];
+      if (!check.ok && finalFailure) {
+        console.warn("[answer-loop] 终稿未通过自动校验，保留模型正文并附校验未通过注记", {
+          conversationId: deps.input.conversation.id,
+          code: check.code ?? null,
+        });
+      }
       if (finalText) yield { type: "text", delta: finalText };
-      transcript.push({ role: "assistant", content: finalText });
       break;
     }
     deps.counters.validationRetries += 1;
     if (sourceReadRejected) deps.counters.sourceReadValidationRetries += 1;
     const toolsClosed = Boolean((deps.guard as unknown as { stats?: { softClosed?: boolean } })?.stats?.softClosed)
       || (typeof deps.input.softDeadlineAt === "number" && Date.now() >= deps.input.softDeadlineAt);
-    const retryFeedback = toolsClosed
-      ? check.feedback + "\n本轮工具已关闭，不要再调用任何工具。请仅基于上文已返回的源码工具结果修正证据引用并完整重答：只能引用上文实际出现过的 ev-ID 或工具返回的句柄 E#，未覆盖的细节如实写入缺口。"
-      : check.feedback + "\n请基于上文已返回的源码工具结果修正证据引用并完整重答；上文未覆盖的细节可再调用工具核实。";
-    transcript.push({ role: "assistant", content: rawBuffered }, { role: "user", content: retryFeedback });
+    // 明确标注为系统校验反馈（非用户发言），只纠正具体引用问题，不诱导改动判定锚点。
+    const retryFeedback =
+      `【系统自动证据校验反馈（非用户发言）】\n本次终稿未通过机器引用核对（${check.code ?? "format"}），请只修正下述具体引用/断言问题后完整重答；判定锚点请按真实证据强度保留，不要为了通过校验而改动判定。\n${check.feedback}\n` +
+      (toolsClosed
+        ? "本轮工具已关闭，不要再调用任何工具；仅基于上文已返回的工具结果修正引用，未覆盖细节如实写入缺口。"
+        : "上文未覆盖的细节可调用工具核实后重答。");
+    // 重答原因写 trace 供 AI 调试面板复盘，不伪装成用户消息或工具调用进入 UI 历史。
+    deps.input.onToolTrace?.({
+      phase: "response",
+      call_id: `final-validation-${answerAttempt + 1}`,
+      tool: "final_answer_validation",
+      status: "completed",
+      result: { ok: false, retry_attempt: answerAttempt + 1, code: check.code ?? "format", feedback: check.feedback },
+      duration_ms: 0,
+      created_at: new Date().toISOString(),
+    });
     history = buildRetryHistory(
       initialHistory,
       modelMessagesOfStreamOutput(output),

@@ -19,9 +19,10 @@ import type { LazySourceHolder } from './lazy-source.js';
  * 由模型决定先查日志、追问用户还是继续无源码分析。
  *
  * 对照端模式（跨端实现对比）：显式传与事故端不同的 platform 时，不触碰事故
- * scope，按"同版本优先、未登记按对照平台规则回落"绑定对照端快照到 compare
- * 槽位；此后源码工具传 target="compare" 查阅对照端。对照端同时只保留一个
- * 快照，换绑不淘汰已登记观测（观测自带 source_context 身份）。
+ * scope，按"同版本优先、未登记按对照平台规则回落"绑定对照端快照到该平台对照
+ * 槽位；此后源码工具传 target=平台名（compare 为指向最近对照端的兼容别名）或
+ * Ontology 工具传 platform=平台名查阅对照端。各端各绑一次、互不顶掉，换绑不淘汰
+ * 已登记观测（观测自带 source_context 身份）。
  */
 export function createPrepareSourceTool(options: {
   conversation: ConversationRecord;
@@ -96,7 +97,8 @@ export function createPrepareSourceTool(options: {
       '需要查阅项目源码时调用；绑定成功后 read_project_file/search_project_text 等源码工具立即可用。' +
       '返回缺口说明时表示上下文不足：先查询关联日志或向用户追问，再重试。' +
       '多端查阅：显式传 platform（与主绑定平台不同）即绑定该端对照快照，各端各绑一次、互不顶掉；' +
-      '同版本优先、未登记则回落最近已登记版本并标注；此后源码工具传 target=平台名查阅该端。' +
+      '同版本优先、未登记则回落最近已登记版本并标注；此后源码工具传 target=平台名（Ontology 工具传 platform=平台名）查阅该端。' +
+      '主绑定端快照已绑定时，重复调用本工具绑主端会直接返回 already_bound（不再重复挂载），只有显式换版本/形态才重绑主端。' +
       '主绑定平台未确定时（无端信息查询、多端逻辑对比）：显式传 platform 直接把该端绑为主绑定端，' +
       '版本缺省回落最近已登记版本；此后再传另一 platform 即绑该端对照快照。' +
       '未传 version 时默认绑该产品线当前最新 Release 包（优先打包接口实时最新包，不可用时取登记表最新已登记版本；未指明 form_factor 默认 phone 手机线，平板/HD 传 pad）；只传两段版本（如 7.106）自动取该系列最新已登记小版本；默认版本非现场精确确认会在 limitations 标注。',
@@ -105,7 +107,7 @@ export function createPrepareSourceTool(options: {
       platform: z.enum(['harmony', 'android', 'ios']).optional().describe(
         '显式指定平台；主绑定平台已确定且与之不同时绑定为该端对照快照（主绑定 scope 不变），各端互不顶掉；' +
           '主绑定平台未确定时直接把该端绑为主绑定端（无端信息查询、多端对比的首端），绕过文本解析；' +
-          '与主绑定平台相同或缺省时走主绑定解析流程',
+          '与主绑定平台相同或缺省时：主槽已绑定且无新版本/形态变化直接返回 already_bound，否则走主绑定解析流程',
       ),
       version: z.string().optional().describe(
         '配合 platform 使用指定对照端/显式端版本；缺省时优先主绑定版本号，未登记则按目标平台规则回落',
@@ -129,6 +131,24 @@ export function createPrepareSourceTool(options: {
         return bindCompareSlot(args.platform, args.version);
       }
 
+      // 主端防重复换绑：主槽已绑定时，只有显式指定不同版本/形态才允许重绑主端；
+      // 普通重复绑定立即返回 already_bound，避免重复物化快照（也不影响对照端分支）。
+      if (incidentPlatform && conversation.workspace_path && holder.bound("incident")) {
+        const versionChanged = Boolean(args.version?.trim() && args.version.trim() !== conversation.version);
+        const formChanged = Boolean(args.form_factor && args.form_factor !== (conversation.form_factor ?? undefined));
+        if (!versionChanged && !formChanged) {
+          return {
+            status: 'already_bound',
+            platform: incidentPlatform,
+            version: conversation.version ?? null,
+            form_factor: conversation.form_factor ?? null,
+            workspace_path: conversation.workspace_path,
+            main_binding_already_bound: true,
+            limitation: `事故/主绑定端（${incidentPlatform}${conversation.version ? ` ${conversation.version}` : ''}）源码快照已绑定，无需重复换绑。需要对照其他端时请传不同的 platform（如 platform="android" 或 platform="ios"）绑定对照快照，之后用 target=平台名（读/搜工具）或 platform=平台名（Ontology 工具）查阅该端。`,
+          };
+        }
+      }
+
       // 显式指定分支：事故平台未定时，platform 参数作为直接绑定目标（无端信息查询、
       // 多端规则对比的首绑端）——文本里有多个平台时文本解析必然歧义失败，这条路是
       // 模型唯一能主动推进的绑定方式。绑上后该端即事故端，再传另一 platform 自动走对照端。
@@ -141,7 +161,7 @@ export function createPrepareSourceTool(options: {
       const extractInput = args.hint ? `${content}\n${args.hint}` : content;
       // D5：文本重解析可能换主平台，先快照旧主绑定供降级。
       const previousMain = snapshotMainBinding();
-      await prepareConversationSource(conversation, extractInput, bind, abortSignal);
+      await prepareConversationSource(conversation, extractInput, bind, abortSignal, { explicit: true });
 
       const workspacePath = conversation.workspace_path;
       if (!workspacePath) {

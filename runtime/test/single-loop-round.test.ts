@@ -915,7 +915,7 @@ test('上下文超预算时旧工具结果被外置为 ev-file 指针，read_evi
     const laterPrompts = scripted.prompts.slice(2).map((prompt) => JSON.stringify(prompt)).join('\n');
     assert.match(laterPrompts, /\[ev-file:call-a\]/, '最早的工具结果应被外置');
     assert.ok(scripted.offered[0]!.includes('big_query'));
-    assert.ok(!scripted.offered[0]!.includes('read_evidence'));
+    assert.ok(scripted.offered[0]!.includes('read_evidence'), 'read_evidence 不再被 activeTools 动态隐藏，首轮即在工具面内');
     const firstPointer = scripted.prompts.findIndex(prompt => JSON.stringify(prompt).includes('[ev-file:call-a]'));
     assert.ok(firstPointer > 0 && scripted.offered[firstPointer]!.includes('read_evidence'));
     assert.ok(scripted.offered[3]!.includes('read_evidence'));

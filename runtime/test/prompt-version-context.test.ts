@@ -231,3 +231,8 @@ test('来源不明、跨设备、猜测、升级和多个现场版本的冲突�
     '鸿蒙 4.8.0，设备 4.9.0',
   ]) assert.throws(()=>resolvePromptSourceContext(text,scope),PromptVersionContextError,text);
 });
+
+test('三位版本后紧跟“版本”字样不切碎出尾段小数（如 9.4.6 版本不得误报 9.4.6/4.6 歧义）', () => {
+  assert.equal(resolvePromptSourceContext('手机是 9.4.6 版本', { platform: null, version: null, build: null, product_line: null, form_factor: null })?.version, '9.4.6');
+  assert.equal(resolvePromptSourceContext('7.105.0版本 闪退', { platform: null, version: null, build: null, product_line: null, form_factor: null })?.version, '7.105.0');
+});

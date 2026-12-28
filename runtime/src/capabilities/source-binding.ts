@@ -79,17 +79,3 @@ export function pickBindingSnapshot(conversation: ConversationRecord): BindingSn
   return structuredClone(snapshot) as BindingSnapshot;
 }
 
-/** Start the new incident unbound unless the user explicitly requests continuity. */
-export function resetTopicBinding(conversation: ConversationRecord, question: string): void {
-  if (/(?:沿用|继续用|复用)(?:刚才|之前|上次|同一|上一个)?的?(?:版本|源码|快照)|版本不变/.test(question)
-      && !/(?:不|别|勿|不要)(?:再)?(?:沿用|继续用|复用)/.test(question)) return;
-  conversation.workspace_path = null;
-  clearIncompleteSourceBinding(conversation);
-  conversation.h5_sources = [];
-  conversation.compare_sources = null;
-  conversation.platform = null;
-  conversation.version = null;
-  conversation.build = null;
-  conversation.product_line = null;
-  conversation.form_factor = null;
-}

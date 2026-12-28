@@ -65,6 +65,7 @@ export function buildConsultationBrief(
   return [
     `用户问题原文：\n${userLines.join('\n') || clipCodepoints(extractCurrentQuestion(fallbackContent), OUTBOUND_USER_MESSAGE_MAX)}`,
     `请协查的问题：\n${clipCodepoints(question, OUTBOUND_QUESTION_MAX)}`,
+    '协查范围约束：只核查上述服务端日志、接口字段语义、服务端代码与配置问题，不要替客户端侧下原生客户端代码结论；若本地未挂载安卓/iOS/鸿蒙客户端源码，无需在结论中输出「未提供客户端源码/请客户端侧提供源码或另行取证」类占位章节，直接给出已核实的字段、接口与服务端事实即可。',
   ].join('\n\n');
 }
 
@@ -121,9 +122,10 @@ export function createConsultCompassTool(options: {
       '把问题委派给统一外部全栈 Agent（Compass）协查服务端/前端/H5 侧。' +
       '本地证据指向服务端、或本地证据与源码不足以回答规则/实现查询时使用；' +
       'question 须写明具体协查问题，用户原文由 Runtime 自动附上。' +
+      '协查只针对服务端/接口事实：不要向 Compass 索要安卓/iOS/鸿蒙客户端原生代码判定或跨端客户端对照（客户端对照由本地绑对照快照自查）。' +
       '完成态结论登记为正式观测（可引用 ev-ID），与本地证据同级使用。每轮调用次数有限，避免重复委派。',
     inputSchema: z.object({
-      question: z.string().min(1).describe('具体的协查问题（含已知关键事实与缺口）'),
+      question: z.string().min(1).describe('具体的协查问题（含已知关键事实与缺口；只问服务端事实，客户端代码判定由本地源码工具自查）'),
     }),
     execute: async (args) => {
       capabilityContext.abortSignal?.throwIfAborted();
@@ -302,7 +304,7 @@ export function createRequestCompassFollowupTool(options: {
       (conversation.channel === 'yach_im'
         ? '调用后立即返回，请随即用已确认内容完成本轮内部初稿；后台核实状态由渠道进度卡反馈，正文不要写状态提示、不要承诺完成时间或稍后补充，渠道会在核实结束后统一发送唯一最终答复。当结论取决于服务端接口实际字段值/类型/业务口径而本地源码或日志无法核实时，应主动调用本工具，不要只要求老师补 uid/抓包就结束。'
         : '调用后立即返回，你应随即用初步判定收尾本轮（最终答复必须标注「初步」并说明协查结果稍后同步）；协查结果由系统在后台等待并以新消息推送。') +
-      'question 只写要服务端查什么与已确认事实；' +
+      'question 只写要服务端查什么与已确认事实（客户端跨端对照如安卓/iOS 按钮判定条件不要交给服务端代查，本地绑对照快照自查）；' +
       'key_evidence 逐条携带每条请求特有的对账键（北京时间、接口路径、httpCode、业务判定等），服务端按凭据逐条核对；' +
       'uid/client_ip/devid 等身份字段写在 question 里一次即可，不要逐条重复。',
     inputSchema: z.object({

@@ -143,7 +143,7 @@ function routeReadCitationIssue(
           ? `当前只引用了搜索命中（${searchFiles.slice(0, 5).join('、')}），请先用 read_project_file（或可用的 ontology_read）读取对应文件获取源码读页。`
           : '请先调用 read_project_file（或可用的 ontology_read）获取源码读页。';
       })()) +
-    '请完整保留已核实的流程、分支与三端差异，把上述覆盖结论的真实读页 ev-ID 写进末尾 diagnosis-meta 契约块的 evidence_ids（或 claims[].evidence_ids）后重答，正文不用贴编号；若现有读页确实无法支撑，则如实写「判定：证据不足」。';
+    '请完整保留已核实的流程、分支与三端差异，把上述覆盖结论的真实读页 ev-ID 写进末尾 diagnosis-meta 契约块的 evidence_ids（或 claims[].evidence_ids）后重答，正文不用贴编号；若某条细节现有读页确实无法支撑，请删去该无依据细节或改写为已有读页支撑的表述。';
 }
 
 export function validateFinalAnswer(
@@ -235,20 +235,20 @@ export function validateFinalAnswer(
       !sources.some((entry) => (entry.kind === 'log' || entry.kind === 'external') &&
         !entry.observation_context?.truncated && !entry.observation_context?.projection) &&
       verdict === 'located') {
-    return { ok: false, feedback: '当前引用缺少可核实的现场信息（缺少有效日志或完整协查回执），不能以已定位断言现场触发原因。请改判「证据不足」，保留已核实依据并说明最少缺哪条现场记录。' };
+    return { ok: false, feedback: '当前引用缺少可核实的现场信息（缺少有效日志或完整协查回执），不能直接断言现场触发原因。请补充引用可核实的现场日志或完整协查观测 ev-ID，或删去未被现场证据支撑的现场触发断言（判定锚点请与你的真实证据强度一致）。' };
   }
 
   if (verdict === 'located' || verdict === 'probable') {
     if (sources.length > 0 && sources.every((entry) => entry.observation_context?.truncated === true)) {
-      return { ok: false, feedback: '引用的观测均为截断/不完整回执，不能单独支撑确定结论。请基于完整读页或未截断回执回答，或改判「证据不足」并说明缺口。' };
+      return { ok: false, feedback: '引用的观测均为截断/不完整回执，不能单独支撑确定结论。请基于完整读页或未截断回执引用作答，或删去未被完整观测支撑的细节。' };
     }
     if (context.ambiguousAttempt) {
-      return { ok: false, feedback: '同一编号下不同 attempt 有不同分支，未指定目标尝试。请分别说明各次结果，判定证据不足并追问对应的 attempt 或准确时间。' };
+      return { ok: false, feedback: '同一编号下不同 attempt 有不同分支，未指定目标尝试。请分别说明各次结果并引用对应观测 ev-ID，未明确目标 attempt 的细节如实写明需用户确认对应 attempt 或准确时间。' };
     }
     const missing = requests.flatMap((target, i) => sources.some((entry) => matchesRequest(entry, target)) ? [] : [i + 1]);
     if (missing.length) {
       return { ok: false, feedback: '提问中第' + missing.join('、') + '个 ' + requests[0]!.field +
-        ' 与引用的现场证据未精确对应。请核对同编号的日志或完整协查回执，把其 ev-ID 写进末尾 diagnosis-meta 契约块 evidence_ids。没有匹配证据请用「判定：证据不足」并保留源码依据。' };
+        ' 与引用的现场证据未精确对应。请核对同编号的日志或完整协查回执，把其 ev-ID 写进末尾 diagnosis-meta 契约块 evidence_ids。没有对应现场证据的请求请如实写明缺少对应现场记录，不要拿其他编号证据冒充匹配。' };
     }
     const hasEvidence = [...cited].some((id) => {
       const entry = observations.get(id);
@@ -257,7 +257,7 @@ export function validateFinalAnswer(
     if (!hasEvidence) {
       return {
         ok: false,
-        feedback: '已定位或可能定位必须在末尾 diagnosis-meta 契约块 evidence_ids 中引用适用于当前范围的真实源码、日志或完成态协查 ev-ID（正文无需贴编号）。没有有效观测请改为「证据不足」。',
+        feedback: '已定位或可能定位必须在末尾 diagnosis-meta 契约块 evidence_ids 中引用适用于当前范围的真实源码、日志或完成态协查 ev-ID（正文无需贴编号）。没有有效观测支撑的断言请删去或改写为已有观测支撑的内容（判定锚点请与真实证据强度一致）。',
       };
     }
   }

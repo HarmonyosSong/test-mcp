@@ -4,6 +4,23 @@ import type { SourceRouteModuleHint } from "../source-scope-router.js";
 import type { ToolTraceEntry } from "./types.js";
 import type { TurnDeps } from "./deps.js";
 import type { ToolLike } from "./capability.js";
+import type { OntologyPlatformHandle, OntologySlotResolver } from "./ontology-slots.js";
+
+const PLATFORM_LABELS: Record<string, string> = { harmony: "鸿蒙", android: "安卓", ios: "iOS" };
+const CLIENT_PLATFORMS = new Set(["harmony", "android", "ios"]);
+
+export function ontologyUnboundPlatformHint(platform: string): string {
+  const label = PLATFORM_LABELS[platform] ?? platform;
+  return `${label}（${platform}）端源码快照尚未绑定。跨端对照请先调用 prepare_source({ platform: "${platform}" }) 绑定该端对照快照（不顶掉事故端主绑定），绑定后用 target="${platform}"（读/搜工具）或 platform="${platform}"（Ontology 工具）查阅；未绑定前不要用其他端代码代替该端实现下结论。`;
+}
+
+function extPlatform(path: string | undefined): string | undefined {
+  if (!path) return undefined;
+  if (/\.(kt|java)$/i.test(path)) return "android";
+  if (/\.(m|mm|swift)$/i.test(path)) return "ios";
+  if (/\.ets$/i.test(path)) return "harmony";
+  return undefined;
+}
 
 export const ONTOLOGY_GUIDE_PREFIX = "【模块 Ontology + AST 工作模式】";
 const PLATFORM_ORDER = ["harmony", "android", "ios"];
@@ -277,13 +294,39 @@ export async function enrichOntologyWithAstMenu(
   map.astMenuReady = true;
 }
 
+/** 只按指定平台的快照索引与 AST 菜单富化该平台页面，绝不拿主端文件索引改写对照端路径。 */
+export async function enrichOntologyPlatformPages(
+  map: OntologyModuleContext,
+  platform: string,
+  cache: AstMenuCache,
+  workspaceFiles?: readonly string[],
+): Promise<void> {
+  const pages = map.pages.filter((p) => p.platform === platform);
+  if (!pages.length) return;
+  if (workspaceFiles?.length) {
+    for (const page of pages) {
+      page.relativePath = matchWorkspacePath(page.sourcePath ?? page.relativePath, workspaceFiles);
+    }
+  }
+  const paths = [...new Set(pages.map((p) => p.relativePath).filter(Boolean))];
+  await cache.prefetch(paths);
+  await Promise.all(pages.map(async (page) => {
+    const menu = await cache.get(page.relativePath);
+    page.symbols = menu.symbols;
+    page.fields = menu.fields;
+    page.routeUrls = menu.routeUrls;
+    page.outlineDegraded = menu.outlineDegraded;
+  }));
+  map.pageLinks = computePageRouteLinks(map.pages);
+}
+
 export function buildOntologyModuleContext(
   hint: SourceRouteModuleHint,
   workspaceFiles: readonly string[] = [],
 ): OntologyModuleContext {
   const pages: OntologyPage[] = [];
   const perPlatform: Record<string, number> = {};
-  const knownGaps: string[] = [];
+  const gapsBuckets: string[][] = [];
 
   const collect = (platform: string, list: unknown) => {
     if (!Array.isArray(list)) return;
@@ -320,16 +363,30 @@ export function buildOntologyModuleContext(
   for (const platform of ordered) {
     collect(platform, platforms[platform]?.pages);
     const gaps = platforms[platform]?.known_gaps;
+    const bucket: string[] = [];
     if (Array.isArray(gaps)) {
-      for (const gap of gaps) if (typeof gap === "string" && gap.trim()) knownGaps.push(`${platform}: ${gap.trim()}`);
+      for (const gap of gaps) if (typeof gap === "string" && gap.trim()) bucket.push(`${platform}: ${gap.trim()}`);
     }
+    if (bucket.length) gapsBuckets.push(bucket);
   }
   if (!ordered.length) collect("default", hint.pages);
+  // 多端轮转取样（上限 12 条）：避免前两端的备注占满配额导致最后一端整条丢失。
+  const knownGaps: string[] = [];
+  for (let round = 0; knownGaps.length < 12; round += 1) {
+    let added = false;
+    for (const bucket of gapsBuckets) {
+      if (bucket[round] && knownGaps.length < 12) {
+        knownGaps.push(bucket[round]);
+        added = true;
+      }
+    }
+    if (!added) break;
+  }
   return {
     moduleId: hint.id ?? hint.name,
     moduleName: hint.name,
     pages,
-    knownGaps: knownGaps.slice(0, 12),
+    knownGaps,
     perPlatform,
     pageLinks: [],
     astMenuReady: false,
@@ -372,7 +429,7 @@ export function formatOntologyGuide(ctx: OntologyModuleContext): string {
 1. 先调 ontology_map() 获取本模块各页一句话职责、AST 核心方法菜单（精确起止行）与 AST 核实过的页面跳转图；按关键词找方法所在页可传 ontology_map 的 query 参数。
 2. 再用 ontology_read 按精确方法名读源码：items: [{ page: "页面名", symbols: ["方法名"] }]（或 relative_path + symbols），一次可传多页多方法；也可传 pages 快速读取整页核心方法。返回的每个方法都附精确行区间与读页证据句柄（E#）/ev_id。
 3. 兜底：只有 ontology_map 找不到对应页面/文件时才用 search_project_text 按字符串定位文件（可传目录/后缀 file_glob），定位后用 ontology_read 或 read_project_file 读到源码再下结论。
-工作区与证据纪律：本模块三端源码在同一主工作区，不要重复调用 prepare_source 去绑定 android/ios；直接调用 read_project_file / search_project_text 时不要传 target（运行时统一走主工作区）。summary 只是线索，结论必须有读源码的 ev_id 支撑；ev_id/E# 写进末尾 diagnosis-meta 契约块 evidence_ids 与 claims[].evidence_ids，正文不要贴编号，逻辑类问题首行用「判定：信息查询」。`;
+工作区与多端证据纪律：主工作区是主绑定端（事故端）的源码快照，不是三端混合目录。事故端直接调 ontology_map / ontology_read；需要对照其他端时，先调用 prepare_source 传不同的 platform（如 platform="android" 或 "ios"）绑定该端对照快照（不顶掉事故端），再用 target="平台名" 调 read_project_file / search_project_text、传 platform="平台名" 调 ontology_map / ontology_read。对照端未绑定时工具会明确返回 unbound 提示，绝不替你去读事故端；严禁把事故端代码当成对照端实现下结论。ontology_map 返回的 known_gaps 是人工维护的纯文字边界备注：不要把里面的字符串直接当 relative_path 传给 ontology_read，未列入 pages 的类先用 ontology_map 的 query 参数查准确 relative_path。summary 只是线索，结论必须有读源码的 ev_id 支撑；ev_id/E# 写进末尾 diagnosis-meta 契约块 evidence_ids 与 claims[].evidence_ids，正文不要贴编号，逻辑类问题首行用「判定：信息查询」。`;
 }
 
 export function formatOntologyUnboundGuide(ctx: OntologyModuleContext): string {
@@ -380,7 +437,7 @@ export function formatOntologyUnboundGuide(ctx: OntologyModuleContext): string {
   return `${ONTOLOGY_GUIDE_PREFIX}已命中模块「${ctx.moduleName}」（${ctx.moduleId}），已预载 curated 页面清单 ${ctx.pages.length} 个（${counts}），但当前会话尚未绑定源码快照（AST 菜单暂为静态占位、ontology_read 与源码搜索暂不可读）。
 源码绑定纪律（先绑定再取证）：
 1. 先调用 prepare_source 绑定事故平台快照（可显式传 platform、version、form_factor）。缺省规则：未传 version 默认绑该产品线当前最新 Release 包（优先打包记录接口实时最新包，不可用时取登记表最新已登记版本；手机 phone 线 7.x，平板/HD 传 form_factor="pad" 走 5.x）；只给 7.106 两段版本自动取该系列最新小版本；未指明端形态默认手机 phone，不要因缺版本号或端形态反复追问用户。
-2. 绑定成功后，本模块三端源码在同一主工作区，直接调用 ontology_map() / ontology_read 读取源码，不要重复调用 prepare_source；直调 read_project_file / search_project_text 时不要传 target。
+2. 绑定成功后主绑定端直接调用 ontology_map() / ontology_read 读取源码，无需重复绑主端（重复绑主端返回 already_bound）；直调 read_project_file / search_project_text 省略 target 默认读主槽。需要对照其他端时再调 prepare_source 传不同 platform 绑对照快照，并用 target="平台名"（读/搜）或 platform="平台名"（Ontology）读取该端；对照端未绑定时工具返回 unbound 提示，绝不拿事故端结果冒充对照端。
 3. summary 只是线索，结论必须有实际读源码的 ev_id 支撑（E# 句柄写进末尾 diagnosis-meta）；不要把未绑定状态下的 outline_degraded / 空 symbols 当成真实 AST 方法菜单。`;
 }
 
@@ -388,7 +445,8 @@ export function formatOntologyCodeGuide(): string {
   return `【Ontology + AST 源码主干】查客户端代码实现统一走 Ontology 两步：
 1. ontology_map 查 AST 方法菜单：按页面名/类名/关键词传 query（如 {"query":"MessagePage"}），或已知文件路径传 paths；返回各文件真实 AST 方法名与精确起止行。命中模块时也可直接 ontology_map() 看模块地图。
 2. ontology_read 读完整方法源码：items: [{ relative_path: "文件路径", symbols: ["方法名"] }]（模块内页面也可传 page 代替 relative_path，或传 pages 读整页核心方法）；返回精确行区间与读页证据句柄（E#）/ev_id。
-3. 兜底定位：ontology_map 未命中目标文件时，可用 search_project_text 搜方法名/字符串/URL 字面量定位文件路径，随后用 ontology_read 读源码；实现结论必须引用真实读源码 ev_id（写进末尾 diagnosis-meta 契约块），不要用 search_project_text 命中代替读页。`;
+3. 兜底定位：ontology_map 未命中目标文件时，可用 search_project_text 搜方法名/字符串/URL 字面量定位文件路径，随后用 ontology_read 读源码；实现结论必须引用真实读源码 ev_id（写进末尾 diagnosis-meta 契约块），不要用 search_project_text 命中代替读页。
+跨端对照：每个快照只含对应平台源码。查对照端先用 prepare_source 传对应 platform 绑定对照快照（不顶掉事故端），之后 ontology_map / ontology_read 传 platform="android|ios|harmony"、read_project_file / search_project_text 传 target="平台名" 查阅；对照端未绑定时工具返回 unbound 提示，不会拿事故端结果冒充。`;
 }
 
 function normalizeSym(value: string): string {
@@ -415,6 +473,8 @@ export interface OntologyToolOptions {
   onInnerTrace?: (entry: ToolTraceEntry) => void;
   fileIndex?: () => Promise<string[]>;
   ensureContextReady?: (ctx: OntologyModuleContext | null) => Promise<void>;
+  /** 多平台源码槽位解析器：按平台隔离文件索引与 AST 菜单，并把读页路由到对应已绑定槽位。 */
+  slots?: OntologySlotResolver;
   /** 与 RoundGuard 同步的关闭判断：软时限/硬预算耗尽时所有工具一致返回关闭，避免模型误以为还能读而反复重试。 */
   isClosed?: () => boolean;
 }
@@ -425,13 +485,13 @@ const ONTOLOGY_CLOSED_RESULT = {
   message: "本轮工具已关闭（到达收尾时间或预算上限），请立即用已有证据给出当前结论并写明缺口，不要再调用任何工具。",
 };
 
-const ONTOLOGY_MAP_READ_HINT = "用 ontology_read 的 items: [{ relative_path, symbols: [...] }] 按上面菜单里的方法名读完整源码与 ev_id（模块内页面也可传 page 页面名）；方法名以菜单 name 原文照抄。";
+const ONTOLOGY_MAP_READ_HINT = "用 ontology_read 的 items: [{ relative_path, platform, symbols: [...] }] 按上面菜单里的方法名读完整源码与 ev_id（platform 可照抄菜单项的 platform；模块内页面也可传 page 页面名）；方法名以菜单 name 原文照抄。known_gaps 仅为文字备注，勿把其中字符串直接当 relative_path。";
 
-function fileMenuEntry(relativePath: string, menu: FileMenu): Record<string, unknown> {
+function fileMenuEntry(relativePath: string, menu: FileMenu, platformOverride?: string): Record<string, unknown> {
   return {
     name: fileStemOf(relativePath),
     relative_path: relativePath,
-    platform: platformForSourcePath(relativePath),
+    platform: platformOverride ?? platformForSourcePath(relativePath),
     outline_degraded: menu.outlineDegraded,
     total_symbols: menu.symbols.length,
     symbols: menu.symbols.slice(0, 60).map((s) => ({ name: s.name, kind: s.kind, start_line: s.start_line, end_line: s.end_line })),
@@ -476,12 +536,12 @@ export function createOntologyMapTool(
   deps: TurnDeps,
   options: OntologyToolOptions = {},
 ): ToolLike {
-  const { astCache, fileIndex, ensureContextReady } = options;
+  const { astCache, fileIndex, ensureContextReady, slots } = options;
   return createTool({
     id: "ontology_map",
-    description: "源码 AST 方法菜单主入口：模块命中时不传参返回模块页面地图（职责/核心方法/跳转图）；非模块或未命中页面传 query（类名/页面名关键词）或 paths（文件路径列表）直接返回真实文件 AST 方法名与起止行。传 page（1-4 个模块页面名）可拉完整 AST 方法列表。",
+    description: "源码 AST 方法菜单主入口：模块命中时不传参返回模块页面地图（职责/核心方法/跳转图，snapshot_bound 标注该平台快照是否已绑定可读）；传 query（类名/页面名关键词）、paths（文件路径列表）或 platform（harmony/android/ios 指定端）直接返回真实文件 AST 方法名与起止行。传 page（1-4 个模块页面名）拉完整 AST 方法列表。查对照端前先 prepare_source 传对应 platform 绑定对照快照；known_gaps 仅为人工文字备注，不要将其中的字符串直接当 relative_path。",
     inputSchema: z.object({
-      platform: z.enum(["harmony", "android", "ios"]).optional().describe("可选：只返回某一平台"),
+      platform: z.enum(["harmony", "android", "ios"]).optional().describe("可选：只查某一端（harmony/android/ios）的文件菜单；查对照端需已用 prepare_source 绑定该端快照"),
       query: z.string().optional().describe("按页面名/类名/文件名关键词查 AST 方法菜单（如 MessagePage、BaseAppLayoutActivity；匹配文件路径而非方法名全文；按方法名找调用点请用 search_project_text）"),
       paths: z.array(z.string()).min(1).max(30).optional().describe("已知工作区相对文件路径列表，直接返回这些文件的 AST 方法菜单"),
       page: z.union([z.string(), z.array(z.string()).max(4)]).optional().describe("可选：只查指定 1-4 个模块地图页面名的完整方法列表"),
@@ -493,44 +553,139 @@ export function createOntologyMapTool(
       page?: string | string[];
     }) => {
       if (options.isClosed?.()) return { ...ONTOLOGY_CLOSED_RESULT };
+      const mode: "query" | "paths" | "module" = paths?.length ? "paths" : query?.trim() ? "query" : "module";
+      if (platform && slots && !slots.isPlatformBound(platform)) {
+        return {
+          mode, platform, unbound: true, files: [], pages: [],
+          hint: ontologyUnboundPlatformHint(platform),
+        };
+      }
       const ctx = getCtx();
       if (ensureContextReady) {
         try { await ensureContextReady(ctx); } catch { /* 菜单预取失败时下方按缓存降级 */ }
       }
 
-      if ((paths?.length || (query && query.trim())) && (fileIndex || ctx)) {
-        const allFiles = fileIndex ? await fileIndex() : (ctx?.pages.map((p) => p.relativePath) ?? []);
-        const allSet = new Set(allFiles);
+      if (mode !== "module") {
+        const mode2: "query" | "paths" = mode === "paths" ? "paths" : "query";
+        if (slots) {
+          const handles = platform
+            ? [slots.forPlatform(platform)]
+            : (() => {
+              const bound = slots.boundPlatforms().map((item) => slots.forPlatform(item));
+              return bound.length ? bound : [slots.forPlatform(undefined)];
+            })();
+          const pools = (await Promise.all(handles.map(async (h) => ({ handle: h, files: await h.fileIndex() }))))
+            .filter((item) => item.files.length > 0);
+          const pairs: Array<{ relPath: string; handle: OntologyPlatformHandle }> = [];
+          const seenPair = new Set<string>();
+          const pushPair = (relPath: string, handle: OntologyPlatformHandle) => {
+            const key = `${handle.platform}:${relPath}`;
+            if (!seenPair.has(key)) {
+              seenPair.add(key);
+              pairs.push({ relPath, handle });
+            }
+          };
+
+          if (mode2 === "paths") {
+            for (const raw of (paths ?? []).slice(0, 30)) {
+              const clean = raw.trim().replace(/^\.\//, "").replace(/:\d+$/, "");
+              if (!clean) continue;
+              let hit = false;
+              for (const pool of pools) {
+                const poolSet = new Set(pool.files);
+                if (poolSet.has(clean)) {
+                  pushPair(clean, pool.handle);
+                  hit = true;
+                  break;
+                }
+                const mapped = matchWorkspacePath(clean, pool.files);
+                if (poolSet.has(mapped)) {
+                  pushPair(mapped, pool.handle);
+                  hit = true;
+                  break;
+                }
+              }
+              if (!hit) {
+                for (const pool of pools) {
+                  const byName = matchWorkspacePathsByName(clean, pool.files);
+                  if (byName.length) {
+                    for (const item of byName.slice(0, 2)) pushPair(item, pool.handle);
+                    break;
+                  }
+                }
+              }
+            }
+          } else {
+            const q = query!.trim();
+            const qLower = q.toLowerCase();
+            if (ctx) {
+              for (const pg of ctx.pages) {
+                if (platform && pg.platform !== platform) continue;
+                if (!(pg.name.toLowerCase().includes(qLower) || pg.summary.toLowerCase().includes(qLower))) continue;
+                const pool = pools.find((item) => item.handle.platform === pg.platform);
+                if (!pool) continue;
+                pushPair(matchWorkspacePath(pg.sourcePath ?? pg.relativePath, pool.files), pool.handle);
+              }
+            }
+            for (const pool of pools) {
+              for (const rel of rankWorkspaceFilesForQuery(q, pool.files, 10)) {
+                if (pairs.length >= 10) break;
+                pushPair(rel, pool.handle);
+              }
+            }
+          }
+
+          const targetPairs = pairs.slice(0, mode2 === "paths" ? 30 : 10);
+          if (!targetPairs.length) {
+            return {
+              mode: mode2, platform: platform ?? null, query: query ?? null, files: [],
+              hint: `${platform ? `${PLATFORM_LABELS[platform] ?? platform}端已绑定快照，但` : ""}未匹配到目标文件。可换更短的类名/页面名（或去掉后缀）重试 query；也可用 search_project_text 传 target 在该端搜字符串定位文件路径后，用 ontology_map 的 paths 拉菜单。`,
+            };
+          }
+          const byHandle = new Map<OntologyPlatformHandle, string[]>();
+          for (const item of targetPairs) {
+            const list = byHandle.get(item.handle) ?? [];
+            list.push(item.relPath);
+            byHandle.set(item.handle, list);
+          }
+          await Promise.all([...byHandle.entries()].map(([h, list]) => h.astCache.prefetch([...new Set(list)])));
+          const files = await Promise.all(targetPairs.map(async ({ relPath, handle }) => {
+            const menu = await handle.astCache.get(relPath);
+            return fileMenuEntry(relPath, menu, handle.platform);
+          }));
+          return { mode: mode2, platform: platform ?? null, query: query ?? null, files, hint: ONTOLOGY_MAP_READ_HINT };
+        }
+
+        if (!fileIndex && !ctx) {
+          return { mode: mode2, query: query ?? null, files: [], hint: "源码快照尚未绑定，无可用文件索引。" };
+        }
+        const allFiles = fileIndex ? await fileIndex() : (ctx?.pages.map((pg) => pg.relativePath) ?? []);
         let targetPaths: string[] = [];
-        let mode: "query" | "paths" = "paths";
-        if (paths?.length) {
-          // 文件索引暂不可得（如尚未绑定）时退回 curated 页面路径池，保持 paths 与 query 的候选口径一致。
-          const pool = allFiles.length ? allFiles : (ctx?.pages.map((p) => p.relativePath) ?? []);
-          const poolSet = new Set(pool);
+        if (mode2 === "paths") {
+          const pool = allFiles.length ? allFiles : (ctx?.pages.map((pg) => pg.relativePath) ?? []);
+          const pSet = new Set(pool);
           const resolved = new Set<string>();
-          for (const raw of paths.slice(0, 30)) {
+          for (const raw of paths!.slice(0, 30)) {
             const clean = raw.trim().replace(/^\.\//, "");
             if (!clean) continue;
-            const exact = poolSet.has(clean) ? clean : matchWorkspacePath(clean, pool);
-            if (poolSet.has(exact)) {
+            const exact = pSet.has(clean) ? clean : matchWorkspacePath(clean, pool);
+            if (pSet.has(exact)) {
               resolved.add(exact);
             } else {
-              for (const p of matchWorkspacePathsByName(clean, pool)) resolved.add(p);
+              for (const item of matchWorkspacePathsByName(clean, pool)) resolved.add(item);
             }
           }
           targetPaths = [...resolved].slice(0, 30);
         } else {
-          mode = "query";
           targetPaths = rankWorkspaceFilesForQuery(query!.trim(), allFiles, 10)
-            .filter((p) => !platform || platformForSourcePath(p) === platform);
-          // 模块地图里同 query 命中的 curated 页面优先排前，保持模块内查找稳定。
+            .filter((rel) => !platform || platformForSourcePath(rel) === platform);
           if (ctx) {
             const qLower = query!.trim().toLowerCase();
             const curatedPaths: string[] = [];
-            for (const p of ctx.pages) {
-              if (platform && p.platform !== platform) continue;
-              if (p.name.toLowerCase().includes(qLower) || p.summary.toLowerCase().includes(qLower)) {
-                if (!curatedPaths.includes(p.relativePath)) curatedPaths.push(p.relativePath);
+            for (const pg of ctx.pages) {
+              if (platform && pg.platform !== platform) continue;
+              if (pg.name.toLowerCase().includes(qLower) || pg.summary.toLowerCase().includes(qLower)) {
+                if (!curatedPaths.includes(pg.relativePath)) curatedPaths.push(pg.relativePath);
               }
             }
             targetPaths = [...new Set([...curatedPaths, ...targetPaths])].slice(0, 10);
@@ -539,7 +694,7 @@ export function createOntologyMapTool(
 
         if (!targetPaths.length) {
           return {
-            mode, query: query ?? null, files: [],
+            mode: mode2, query: query ?? null, files: [],
             hint: "未匹配到目标文件。可换更短的类名/页面名（或去掉后缀）重试 query；也可用 search_project_text 搜方法名/URL 字符串定位文件路径后，用 ontology_map 的 paths 拉菜单。",
           };
         }
@@ -551,7 +706,7 @@ export function createOntologyMapTool(
           if (menu) return fileMenuEntry(relPath, menu);
           return { name: fileStemOf(relPath), relative_path: relPath, platform: platformForSourcePath(relPath), outline_degraded: true, total_symbols: 0, symbols: [], route_urls: [] };
         }));
-        return { mode, query: query ?? null, files, hint: ONTOLOGY_MAP_READ_HINT };
+        return { mode: mode2, query: query ?? null, files, hint: ONTOLOGY_MAP_READ_HINT };
       }
 
       if (!ctx) {
@@ -561,33 +716,49 @@ export function createOntologyMapTool(
         };
       }
       const pageNames = page ? (Array.isArray(page) ? page : [page]) : null;
-      const filtered = ctx.pages.filter((p) => (!platform || p.platform === platform)
-        && (!pageNames || pageNames.some((q) => p.name.toLowerCase() === q.trim().toLowerCase() || p.name.toLowerCase().includes(q.trim().toLowerCase()))));
+      const filtered = ctx.pages.filter((pg) => (!platform || pg.platform === platform)
+        && (!pageNames || pageNames.some((q) => pg.name.toLowerCase() === q.trim().toLowerCase() || pg.name.toLowerCase().includes(q.trim().toLowerCase()))));
       if (pageNames) {
-        const pagesOut = await Promise.all(filtered.map(async (p) => {
-          if (!p.symbols && astCache) p.symbols = (await astCache.get(p.relativePath)).symbols;
+        const pagesOut = await Promise.all(filtered.map(async (pg) => {
+          const h = slots ? slots.forPlatform(pg.platform) : undefined;
+          const pBound = h ? h.bound() : true;
+          let symbols = pg.symbols ?? [];
+          if (pBound && h) symbols = (await h.astCache.get(pg.relativePath)).symbols;
+          else if (!pg.symbols && astCache) symbols = (await astCache.get(pg.relativePath)).symbols;
           return {
-            platform: p.platform, name: p.name, role: p.role, relative_path: p.relativePath,
-            outline_degraded: p.outlineDegraded === true,
-            symbols: (p.symbols ?? []).map((s) => ({ name: s.name, start_line: s.start_line, end_line: s.end_line })),
-            read_pages: pageReadEvidence(deps, p),
+            platform: pg.platform, name: pg.name, role: pg.role, relative_path: pg.relativePath,
+            ...(slots ? { snapshot_bound: pBound } : {}),
+            outline_degraded: pBound ? (pg.outlineDegraded === true) : true,
+            symbols: pBound ? symbols.map((s) => ({ name: s.name, start_line: s.start_line, end_line: s.end_line })) : [],
+            read_pages: pageReadEvidence(deps, pg),
           };
         }));
         return { module_name: ctx.moduleName, pages: pagesOut };
       }
+      const unboundPlatforms = slots
+        ? [...new Set(ctx.pages.map((pg) => pg.platform).filter((pl) => CLIENT_PLATFORMS.has(pl) && !slots.isPlatformBound(pl)))]
+        : [];
       return {
         module_name: ctx.moduleName,
         known_gaps: ctx.knownGaps,
+        ...(unboundPlatforms.length ? {
+          unbound_platforms: unboundPlatforms,
+          platforms_hint: `以下平台快照尚未绑定：${unboundPlatforms.map((pl) => `${PLATFORM_LABELS[pl] ?? pl}(${pl})`).join("、")}；其页面 snapshot_bound=false、暂不显示 AST 方法。需要对照时先 prepare_source 传对应 platform 绑定对照快照。`,
+        } : {}),
         verified_page_links: ctx.pageLinks.slice(0, 30).map((e) => `${e.platform}: ${e.from_page} → ${e.to_page}`),
-        pages: filtered.map((p) => ({
-          platform: p.platform, name: p.name, role: p.role,
-          relative_path: p.relativePath, anchor_line: p.anchorLine,
-          core_methods: coreMethodLinesForPage(p, 8),
-          total_symbols: p.symbols?.length ?? 0,
-          outline_degraded: p.outlineDegraded === true,
-          summary: p.summary.slice(0, 220),
-          read_pages: pageReadEvidence(deps, p).slice(0, 6),
-        })),
+        pages: filtered.map((pg) => {
+          const pBound = slots ? slots.isPlatformBound(pg.platform) : true;
+          return {
+            platform: pg.platform, name: pg.name, role: pg.role,
+            relative_path: pg.relativePath, anchor_line: pg.anchorLine,
+            ...(slots ? { snapshot_bound: pBound } : {}),
+            core_methods: pBound ? coreMethodLinesForPage(pg, 8) : [],
+            total_symbols: pBound ? (pg.symbols?.length ?? 0) : 0,
+            outline_degraded: pBound ? (pg.outlineDegraded === true) : true,
+            summary: pg.summary.slice(0, 220),
+            read_pages: pageReadEvidence(deps, pg).slice(0, 6),
+          };
+        }),
       };
     },
   }) as unknown as ToolLike;
@@ -598,6 +769,7 @@ export type ReadRepoFileFn = (args: {
   start_line: number;
   end_line: number;
   max_chars?: number;
+  target?: string;
 }) => Promise<unknown>;
 
 interface RawReadEnvelope {
@@ -749,13 +921,16 @@ export function createOntologyReadTool(
   readRepoFile: ReadRepoFileFn,
   options: OntologyToolOptions = {},
 ): ToolLike {
-  const { abortSignal, astCache, onInnerTrace, ensureContextReady, fileIndex } = options;
+  const { abortSignal, astCache, onInnerTrace, ensureContextReady, fileIndex, slots } = options;
 
+  const platformField = z.enum(["harmony", "android", "ios"]).optional();
   const schema = z.object({
+    platform: platformField.describe("pages 快路径可选：限定只读该端的页面（跨端同名页面只读指定端）；缺省按页面自身 platform 选择对应已绑定快照"),
     pages: z.array(z.string()).min(1).max(8).optional().describe("传页面名列表（最多 8 个，非模块也可按文件名 stem 匹配），后端按 AST 方法边界自动读出核心方法完整源码并附读页证据句柄/ev_id"),
     items: z.array(z.object({
       page: z.string().optional().describe("页面 name（与 relative_path 二选一；非模块页面名也可按文件名匹配）"),
       relative_path: z.string().optional().describe("明确的工作区相对文件路径（非模块推荐：ontology_map 返回的 relative_path 原文）"),
+      platform: platformField.describe("目标源码平台（harmony/android/ios）；跨端对照或读非主端文件时建议照抄 ontology_map 菜单项的 platform。对照端需先用 prepare_source 绑定"),
       symbols: z.array(z.string()).max(12).optional().describe("要读取的方法/函数名列表（推荐：按 AST 精确边界整段返回，不做行号猜测）"),
       start_line: z.number().int().min(1).optional().describe("未用 symbols 时的起始行；缺省取页面 anchor_line 或 1"),
       end_line: z.number().int().min(1).optional().describe("未用 symbols 时的结束行；缺省读起始行后约 120 行"),
@@ -763,17 +938,20 @@ export function createOntologyReadTool(
   });
 
   let cachedFiles: string[] | null = null;
-  const loadFiles = async (): Promise<string[]> => {
+  const loadDefaultFiles = async (): Promise<string[]> => {
+    if (slots) return slots.forPlatform(undefined).fileIndex();
     if (cachedFiles) return cachedFiles;
     cachedFiles = fileIndex ? await fileIndex() : [];
     return cachedFiles;
   };
 
-  const adhocPageFromPath = async (relPath: string): Promise<OntologyPage> => {
-    const menu = astCache ? await astCache.get(relPath) : undefined;
+  const adhocPageFromPath = async (relPath: string, handle?: OntologyPlatformHandle): Promise<OntologyPage> => {
+    const cache = handle?.astCache ?? astCache;
+    const menu = cache ? await cache.get(relPath) : undefined;
     const firstMethod = menu?.symbols.find((s) => s.end_line - s.start_line >= 5) ?? menu?.symbols[0];
+    const plat = handle && CLIENT_PLATFORMS.has(handle.platform) ? handle.platform : platformForSourcePath(relPath);
     return {
-      platform: platformForSourcePath(relPath),
+      platform: plat,
       name: fileStemOf(relPath),
       relativePath: relPath,
       sourcePath: relPath,
@@ -788,7 +966,7 @@ export function createOntologyReadTool(
     };
   };
 
-  const readSpanWithSegments = async (relPath: string, start: number, end: number): Promise<{
+  const readSpanWithSegments = async (relPath: string, start: number, end: number, target?: string): Promise<{
     segments: Array<{ start_line: number; end_line: number; ev_id: string; content: string }>;
     error?: string;
   }> => {
@@ -800,7 +978,10 @@ export function createOntologyReadTool(
       if (abortSignal?.aborted) throw new Error("ontology_read 已取消");
       guard += 1;
       const boundedEnd = Math.min(end, cursor + 350);
-      const readArgs = { relative_path: relPath, start_line: cursor, end_line: boundedEnd, max_chars: 12_000 };
+      const readArgs = {
+        relative_path: relPath, start_line: cursor, end_line: boundedEnd, max_chars: 12_000,
+        ...(target ? { target } : {}),
+      };
       const callId = `inner-read-${Math.random().toString(36).slice(2, 10)}`;
       const t0 = Date.now();
       onInnerTrace?.({
@@ -854,50 +1035,69 @@ export function createOntologyReadTool(
 
   return createTool({
     id: "ontology_read",
-    description: "源码读取主工具：按 symbols 精确读完整方法体（items: [{ relative_path 或 page, symbols: [...] }]）或 pages 读整页核心方法，也可按 start_line/end_line 读区间。每个方法附 AST 精确行区间、content、ev_id 和句柄（可直接写进末尾 diagnosis-meta 契约块）。",
+    description: "源码读取主工具：按 symbols 精确读完整方法体（items: [{ relative_path 或 page, platform?, symbols: [...] }]）或 pages 读整页核心方法，也可按 start_line/end_line 读区间。跨端对照时传 platform 指定平台（对照端需先用 prepare_source 绑定快照）。每个方法附 AST 精确行区间、content、ev_id 和句柄（可直接写进末尾 diagnosis-meta 契约块）。",
     inputSchema: schema,
-    execute: async ({ items, pages }: {
+    execute: async ({ items, pages, platform }: {
+      platform?: "harmony" | "android" | "ios";
       items?: Array<{
-        page?: string; relative_path?: string; symbols?: string[];
+        page?: string; relative_path?: string; platform?: "harmony" | "android" | "ios"; symbols?: string[];
         start_line?: number; end_line?: number;
       }>;
       pages?: string[];
     }) => {
       if (options.isClosed?.()) return { ...ONTOLOGY_CLOSED_RESULT };
+      if (platform && slots && !slots.isPlatformBound(platform)) {
+        const reason = ontologyUnboundPlatformHint(platform);
+        if (pages?.length) {
+          return { evidence_text: pages.map((pg) => `=== ${pg} [读取失败: ${reason}] ===`).join("\n"), failed: pages.map((pg) => ({ page: pg, platform, unbound: true, error: reason })) };
+        }
+        return {
+          items: [],
+          failed: (items ?? []).map((it) => ({ input: it, platform, unbound: true, error: reason })),
+        };
+      }
       const ctx = getCtx();
       if (ensureContextReady) {
         try { await ensureContextReady(ctx); } catch { /* 预取失败时按现有缓存或行窗口回退 */ }
       }
       if (pages?.length) {
         const matched: Array<{ query: string; page?: OntologyPage }> = [];
-        let workspaceFiles: string[] | null = null;
+        let defaultFiles: string[] | null = null;
         for (const q of pages.slice(0, 8)) {
           const query = q.trim().toLowerCase();
-          const exact = (ctx?.pages ?? []).filter((p) => p.name.toLowerCase() === query);
+          const poolPages = (ctx?.pages ?? []).filter((pg) => !platform || pg.platform === platform);
+          const exact = poolPages.filter((pg) => pg.name.toLowerCase() === query);
           const chosen = exact.length
             ? exact
-            : (ctx?.pages ?? []).filter((p) =>
-              p.name.toLowerCase().includes(query) || p.relativePath.toLowerCase().includes(query)).slice(0, 1);
-          for (const page of chosen) {
-            if (matched.length < 16) matched.push({ query: q, page });
+            : poolPages.filter((pg) =>
+              pg.name.toLowerCase().includes(query) || pg.relativePath.toLowerCase().includes(query)).slice(0, 1);
+          for (const pg of chosen) {
+            if (matched.length < 16) matched.push({ query: q, page: pg });
           }
-          if (!chosen.length && fileIndex) {
-            workspaceFiles ??= await loadFiles();
-            for (const relPath of matchWorkspacePathsByName(q, workspaceFiles)) {
-              if (matched.length < 16) matched.push({ query: q, page: await adhocPageFromPath(relPath) });
+          if (!chosen.length) {
+            const h = slots ? slots.forPlatform(platform) : undefined;
+            const files = h ? await h.fileIndex() : (defaultFiles ??= await loadDefaultFiles());
+            const fallbackList = files.length ? files : poolPages.map((pg) => pg.relativePath);
+            for (const relPath of matchWorkspacePathsByName(q, fallbackList)) {
+              if (matched.length < 16) matched.push({ query: q, page: await adhocPageFromPath(relPath, h) });
             }
           }
           if (!chosen.length && !matched.some((m) => m.query === q)) matched.push({ query: q });
         }
         const groups = await Promise.all(matched.map(async ({ query, page }) => {
-          if (!page) return { page: query, platform: "", error: "未匹配到该页面文件（可先用 ontology_map 的 query 参数查文件 relative_path）" };
+          if (!page) return { page: query, platform: platform ?? "", error: "未匹配到该页面文件（可先用 ontology_map 的 query 参数查文件 relative_path）" };
+          const plat = platform ?? (CLIENT_PLATFORMS.has(page.platform) ? page.platform : undefined);
+          const handle = slots ? slots.forPlatform(plat) : undefined;
+          if (handle && !handle.bound()) {
+            return { page: page.name, platform: page.platform, error: ontologyUnboundPlatformHint(plat ?? handle.platform) };
+          }
           const spans = autoCoreSpansForPage(page, 12);
           const readList = spans.length ? spans : [{ start: page.anchorLine, end: page.anchorLine + 120, tag: "anchor" }];
           const segsOut: Array<{ start_line: number; end_line: number; ev_id: string; content: string; tag: string }> = [];
           let firstErr: string | undefined;
           for (const sp of readList) {
             try {
-              const { segments, error } = await readSpanWithSegments(page.relativePath, sp.start, sp.end);
+              const { segments, error } = await readSpanWithSegments(page.relativePath, sp.start, sp.end, handle?.target);
               for (const seg of segments) segsOut.push({ ...seg, tag: sp.tag });
               if (!firstErr && error) firstErr = error;
             } catch (err) {
@@ -928,29 +1128,48 @@ export function createOntologyReadTool(
         };
       }
       const resolvedItems = items ?? [];
-      let workspaceFilesForItems: string[] | null = null;
       const settled = await Promise.all(resolvedItems.map(async (item) => {
         let page: OntologyPage | undefined;
         if (ctx && item.page) {
           const q = item.page.trim().toLowerCase();
-          page = ctx.pages.find((p) => p.name.toLowerCase() === q)
-            ?? ctx.pages.find((p) => p.name.toLowerCase().includes(q) || p.relativePath.toLowerCase().includes(q));
+          const poolPages = (ctx.pages ?? []).filter((pg) => !item.platform || pg.platform === item.platform);
+          page = poolPages.find((pg) => pg.name.toLowerCase() === q)
+            ?? poolPages.find((pg) => pg.name.toLowerCase().includes(q) || pg.relativePath.toLowerCase().includes(q));
+        }
+        const plat = item.platform
+          ?? (page?.platform && CLIENT_PLATFORMS.has(page.platform) ? page.platform : undefined)
+          ?? extPlatform(item.relative_path);
+        const handle = slots ? slots.forPlatform(plat) : undefined;
+        if (handle && !handle.bound()) {
+          return [{
+            kind: "fail" as const,
+            value: {
+              input: { page: item.page, relative_path: item.relative_path, platform: item.platform },
+              platform: plat ?? handle.platform,
+              unbound: true,
+              error: ontologyUnboundPlatformHint(plat ?? handle.platform),
+            },
+          }];
         }
         let nameResolvedPath = "";
-        if (!page && !item.relative_path && item.page && fileIndex) {
-          workspaceFilesForItems ??= await loadFiles();
-          nameResolvedPath = matchWorkspacePathsByName(item.page, workspaceFilesForItems)[0] ?? "";
+        if (!page && !item.relative_path && item.page) {
+          const files = handle ? await handle.fileIndex() : await loadDefaultFiles();
+          nameResolvedPath = matchWorkspacePathsByName(item.page, files)[0] ?? "";
         }
         const relPath = (item.relative_path ?? page?.relativePath ?? nameResolvedPath ?? "").trim();
         if (!relPath) {
           return [{ kind: "fail", value: { input: item, error: "未匹配到页面；请传准确 page 名或 relative_path（可先用 ontology_map 的 query 参数查 relative_path）" } }];
         }
+        const outPlatform = plat
+          ?? (page?.platform && CLIENT_PLATFORMS.has(page.platform) ? page.platform : undefined)
+          ?? (handle && CLIENT_PLATFORMS.has(handle.platform) ? handle.platform : platformForSourcePath(relPath));
+        const target = handle?.target;
         const out: Array<{ kind: "ok" | "fail"; value: Record<string, unknown> }> = [];
         const pushRange = async (label: { symbol?: string } | null, s: number, e: number) => {
           try {
-            const { segments: segs, error } = await readSpanWithSegments(relPath, s, e);
+            const { segments: segs, error } = await readSpanWithSegments(relPath, s, e, target);
             if (!segs.length) {
-              out.push({ kind: "fail", value: { relative_path: relPath, ...label, error: error ?? "源码读取未返回可引用读页证据" } });
+              out.push({ kind: "fail", value: { relative_path: relPath, platform: outPlatform, ...label, error: error ?? "源码读取未返回可引用读页证据" } });
               return;
             }
             const joined = segs.map((x) => x.content).join("\n");
@@ -959,7 +1178,7 @@ export function createOntologyReadTool(
               value: {
                 name: page?.name ?? fileStemOf(relPath),
                 ...(label?.symbol ? { symbol: label.symbol } : {}),
-                platform: page?.platform ?? platformForSourcePath(relPath),
+                platform: outPlatform,
                 relative_path: relPath,
                 start_line: segs[0]!.start_line,
                 end_line: segs.at(-1)!.end_line,
@@ -973,17 +1192,19 @@ export function createOntologyReadTool(
           } catch (error) {
             out.push({
               kind: "fail",
-              value: { relative_path: relPath, ...label, error: error instanceof Error ? error.message : String(error) },
+              value: { relative_path: relPath, platform: outPlatform, ...label, error: error instanceof Error ? error.message : String(error) },
             });
           }
         };
 
         const names = (item.symbols ?? []).map((s) => s.trim()).filter(Boolean).slice(0, 12);
         if (names.length) {
-          let menu: FileMenu | undefined = page?.symbols
-            ? { symbols: page.symbols, fields: page.fields ?? [], routeUrls: page.routeUrls ?? [], outlineDegraded: page.outlineDegraded ?? false }
-            : undefined;
-          if (!menu && astCache) menu = await astCache.get(relPath);
+          const cache = handle?.astCache ?? astCache;
+          const menu: FileMenu | undefined = cache
+            ? await cache.get(relPath)
+            : (page?.symbols
+              ? { symbols: page.symbols, fields: page.fields ?? [], routeUrls: page.routeUrls ?? [], outlineDegraded: page.outlineDegraded ?? false }
+              : undefined);
           for (const symName of names) {
             const spans = menu ? findSymbolSpans(menu, symName) : [];
             if (!spans.length) {
@@ -992,7 +1213,7 @@ export function createOntologyReadTool(
               out.push({
                 kind: "fail",
                 value: {
-                  relative_path: relPath, symbol: symName,
+                  relative_path: relPath, platform: outPlatform, symbol: symName,
                   unmatched_symbol: true,
                   message: menu?.outlineDegraded ? "该文件 AST 菜单降级，可改用 start_line/end_line 窗口" : `未找到 ${symName}，请从 available_symbols 里照抄名字重试`,
                   available_symbols: (fuzzy.length ? fuzzy : menuNames).slice(0, 12),
