@@ -1,6 +1,6 @@
 # 评测线上线下一体化：部署清单与使用文档
 
-> 日期：2026-12-09；设计依据：[`superpowers/specs/2026-12-09-eval-online-offline-sync-design.md`](superpowers/specs/2026-12-09-eval-online-offline-sync-design.md)（v2 单副本方案）。
+> 日期：2026-12-09；设计依据：[`evaluation.md`](evaluation.md)（v2 单副本方案）。
 > 适用：生产容器部署（Dockerfile 用户侧维护）+ 本地 eval-mcp 接入 + 分期验收。
 
 ## 1. 架构总览（单副本）
@@ -36,7 +36,7 @@
 | `eval/node_modules` | 含 devDependencies 全量安装（promptfoo/tsx 在 devDependencies，勿用 `--omit=dev`）；线上 run 由 runtime spawn 子进程跑同一 CLI 管线 |
 | 卷化软链 | 镜像内 `eval/datasets` 与 `eval/reports` 软链到数据根卷（如 `/data/troubleshoot-odyssey/eval/datasets`、`/data/troubleshoot-odyssey/eval/reports`，实际路径以平台挂卷为准）。评测管线路径锚定代码位置，**不要用配置覆盖 evalDir/datasetsDir**（会分裂单副本）。题库、`reports/runs.json`、`reports/<runId>.json` 全部落卷，容器重建不丢 |
 | 题库播种层目录 | 镜像内置一份题库 YAML 播种层（如 `eval/datasets-seed/`），供持久卷为空时恢复。**配置 `HARMONY_AGENT_EVAL_SEED_DIR` 指向镜像播种层**（生产入口 app.ts 已接线，经 `createEvalLabModule` 的 `seedDir` 选项生效）：空卷首启自动播种，**仅空目录（含不存在）触发**，非空一律不动；只拷顶层 `.yaml/.yml`（`fixtures/` 不在播种范围，见 §5.6）。见 §2.3 确认项 |
-| mcp_server 运行环境 | 确认镜像含 uv/Python（知识 MCP 依赖；评测 preflight 会检查 `mcp_server` 与知识库目录在位） |
+| mcp_server 运行环境 | 确认镜像含 uv/Python（仓库源码检查 MCP 依赖；默认 preflight 不再检查知识库或知识 MCP） |
 
 ### 2.2 生产 `.env-prd` 追加项
 
@@ -62,7 +62,7 @@ HARMONY_AGENT_EVAL_SEED_DIR=<镜像播种层绝对路径>
 
 1. **数据根卷容量**：题库 + 报告 + 快照/镜像同卷，确认容量与告警。
 2. **生产实际域名/证书**：本地 eval-mcp 的 `EVAL_REMOTE_BASE_URL` 用 origin + appPrefix（如 `https://<生产域名>/xesapp-agent`），HTTPS 证书有效。
-3. **mcp_server 运行环境**：镜像内 uv/Python 可用（知识 MCP）。
+3. **mcp_server 运行环境**：镜像内 uv/Python 可用（仓库源码检查依赖）。
 4. **播种接线**：配置 `HARMONY_AGENT_EVAL_SEED_DIR` 指向镜像播种层（§2.1/§2.2，入口已接线）；否则卷重建后题库为空、评测无题可跑。
 5. **首部署观察一次孤儿对账日志**（T6 遗留观察项）：Linux `/proc` starttime 读取未在 darwin 端到端验证。容器首次部署后重启一次服务，确认 `runs.json` 中 running 记录被记 `interrupted`（error=「服务重启对账：run 被中断」），且**没有误杀**生产进程组（PID 身份守卫：记录与当前 starttime 都可得且一致才补杀；不一致说明 PID 已复用，绝不杀）。
 6. **诊断能力在位**：mirror 目录非空、jadx 可用（`EVAL_PRODUCTION_PREFLIGHT=1` 会在每次 run 的 provider 首遍 preflight 显式验证，缺项报错不静默）。
@@ -229,7 +229,7 @@ sync_pull(targetDir=eval/datasets)
 
 1. 逐项核对 §2.1 Dockerfile 清单与 §2.3 确认项（含播种接线、mcp_server 环境）。
 2. `EVAL_PRODUCTION_PREFLIGHT=1`；线上网页或 `POST /runs`（`case_id` 限定单题、`repeat=10`）触发单题 ×10。
-3. preflight 通过（镜像非空、jadx 在位、log-mcp/知识 MCP/judge 端点在位）；缺项时 run 显式报「生产能力缺项」，不静默硬跑。
+3. preflight 通过（默认检查 `仓库镜像目录`、`log-mcp`、`judge 端点（qwen4-max）`；`EVAL_PRODUCTION_PREFLIGHT=1` 时另含 `生产能力：镜像内容`、`生产能力：jadx 反编译`；不再检查知识库/知识 MCP）。缺项时 run 显式报错（生产缺口项报「生产能力缺项」），不静默硬跑。
 4. `GET /runs/<id>` 至 completed；报告落卷：持久卷上 `eval/reports/runs.json` 与 `eval/reports/<runId>.json` 存在；**重启容器后报告仍可查**。
 5. 与本地同题分数可比：本地 `make agent-eval`（或单题 CLI）跑同一题，对比成功率/幻觉率/判定分布口径一致（能力在位是前提）。
 6. run 期间观察主进程日志出现 `[snapshot-gc] 评测 run 在途，推迟本轮快照 GC`（若恰逢 GC 定时触发）。

@@ -2,7 +2,7 @@
 
 > 状态：P0 传输与 P1 受控联合排查均已实现；真实 Compass Agent 已做过受控联调。
 > 范围：Mastra TypeScript Runtime。
-> 关联：[当前架构](../docs/ARCHITECTURE.md)、[编排层实现](../docs/orchestration-layer-design.md)。
+> 关联：[当前架构](../docs/ARCHITECTURE.md)、[架构决策](../docs/decisions/0001-current-decisions.md)。
 
 本文是 Compass 这个 A2A Agent Slot 的接入契约。通用调查计划、自动协查、历史审批恢复、预算和联合报告由 Runtime Supervisor 所有；Compass 不拥有客户端编排，也不承担客户端日志查询。
 

@@ -9,7 +9,7 @@
 > 硬约束：不改 DiagnosisAgent；无 reason 也允许开跑（未比对）；知音楼推送/文档不做  
 
 
-> 相关：[`docs/triage-feedback-and-evaluation.md`](../docs/triage-feedback-and-evaluation.md)  
+> 相关：[`docs/evaluation.md`](../docs/evaluation.md)  
 > 代码入口：`runtime/src/bug-evaluation/`、`web/src/evaluation/`；页面 `/xesapp-agent/evaluation`
 
 对齐现状：Runtime = Hono + LibSQL（[`runtime/src/product/store.ts`](../runtime/src/product/store.ts)、[`runtime/src/migration/legacy.ts`](../runtime/src/migration/legacy.ts)）；Web = React + 侧边导航（[`web/src/components/Sidebar.tsx`](../web/src/components/Sidebar.tsx)，参考 [`web/src/usage/`](../web/src/usage/)）。

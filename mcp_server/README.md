@@ -192,9 +192,4 @@ precheck limit. It cannot estimate performance across all queries.
 
 ## Product runtime
 
-For the complete application flow, start `runtime/` through `make dev-api` or
-`make start` from the repository root. The product's Agent and HTTP request path
-are owned by Mastra. Python Agent and FastAPI source/tests remain in `agent/`
-and `server/` for historical review, but their Python project definitions and
-lockfiles have been removed; they are not supported runtime or test entry
-points. See the root migration specification for the remaining release gates.
+For the complete application flow, start `runtime/` through `make dev-api` or `make start` from the repository root. The product's Agent and HTTP request path are owned by the TypeScript Mastra runtime. The legacy Python Agent and FastAPI reference stack was removed on 2026-11-17, and the Markdown Knowledge MCP was removed in 2026-12; `mcp_server/` now provides only the repository inspection and code index MCP servers (`harmony_repo_mcp` and `harmony_code_index_mcp`).

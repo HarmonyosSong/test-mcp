@@ -16,7 +16,7 @@ React/Vite 网页 -> Mastra + Hono runtime -> 只读 MCP 能力 -> 模型供应�
 
 如需纠正已绑定的版本，可单独发一条「实际版本是 9.4.6」。同端明确改版时会重新取证。比较不同版本或平台时请直接说明对比目标。已定位和可能定位必须有可用的工具观测，校验失败时会提示继续核实。证据引用的有效性和因果判断的正确性仍需分别复核。
 
-[调查记录、并发与验收](docs/investigation-workbench.md) · [当前架构](docs/ARCHITECTURE.md)
+[当前架构](docs/ARCHITECTURE.md) · [源码快照](docs/source-snapshots.md) · [评测与案例](docs/evaluation.md)
 
 ## 功能
 
@@ -26,12 +26,12 @@ React/Vite 网页 -> Mastra + Hono runtime -> 只读 MCP 能力 -> 模型供应�
 - 本地 Markdown 知识库与 Knowledge MCP 已移除；服务端或跨域知识问题通过 Compass A2A 对端 Agent 协查。案例归档（`knowledge-cases/`）与案例上的 `knowledge_entry` 统计标签保留。
 - 动态源码绑定：按平台、产品线、形态、版本和构建号选择 `version-registry/` 中已核验的 ref/commit；缺少版本时选择唯一范围内最新已核验构建，产品线或形态只有在无法唯一判断时才追问。
 - 可选的 codebase-memory-mcp 已封装在 Repository MCP 内部，提供符号搜索、文件 outline 和调用路径候选；未配置时继续使用文本搜索，任何图结果都必须回读源码后才能成为证据。
-- 正式支持 DeepSeek `deepseek-flash`；同时保留 OpenAI、通义千问、Moonshot/Kimi、智谱 GLM、火山方舟/豆包及 OpenAI-compatible 配置入口作为实验/未验收选项。可配置不等于正式支持；评估入口和口径见 [`docs/triage-feedback-and-evaluation.md`](docs/triage-feedback-and-evaluation.md)。
+- 正式支持 DeepSeek `deepseek-flash`；同时保留 OpenAI、通义千问、Moonshot/Kimi、智谱 GLM、火山方舟/豆包及 OpenAI-compatible 配置入口作为实验/未验收选项。可配置不等于正式支持；评估入口和口径见 [`docs/evaluation.md`](docs/evaluation.md)。
 - 会话、动态快照和证据状态保存在 runtime 的 LibSQL；旧仓库登记表仅供一次性迁移读取，不参与当前源码选择。模型配置仍保存在 owner-only 的 `.data/model-config.json`，旧 `.data` JSON 可通过迁移命令导入。
 - 知音楼网页 SSO：未登录不可用业务 API；应用挂在 `/xesapp-agent` 前缀下。设计见 [`spec/sso-login-design.md`](spec/sso-login-design.md)。
-- 统一外部全栈 Agent（覆盖本项目前端、H5 和服务端）通过 Compass A2A Agent Slot 接入；诊断链路为单 loop：模型自主决定排查路径，`consult_compass` 是模型可见工具（预算 4 次/轮），完成态协查结论登记为 `kind=external` 正式观测，与本地观测同级引用。接入契约见 [`spec/compass-a2a-integration.md`](spec/compass-a2a-integration.md)，历史编排设计见带 superseded 说明的 [`docs/orchestration-layer-design.md`](docs/orchestration-layer-design.md)。
+- 统一外部全栈 Agent（覆盖本项目前端、H5 和服务端）通过 Compass A2A Agent Slot 接入；诊断链路为单 loop：模型自主决定排查路径，`consult_compass` 是模型可见工具（预算 4 次/轮），完成态协查结论登记为 `kind=external` 正式观测，与本地观测同级引用。接入契约见 [`spec/compass-a2a-integration.md`](spec/compass-a2a-integration.md)，当前架构决策见 [`docs/decisions/0001-current-decisions.md`](docs/decisions/0001-current-decisions.md)。
 - 客户端只有一个统一的 `DiagnosisAgent`，HarmonyOS、iOS 和 Android 通过会话端上下文、Skill 和版本快照适配处理差异；服务端或专项 Agent 通过 A2A Agent Slot 接入，Compass 是首个具体实例。
-- 当前架构图见 [`docs/diagrams/`](docs/diagrams/)（01 诊断主流程、02 知识与证据架构）。
+- 当前架构图（Mermaid）见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。
 - 使用统计（独立模块）：页面 `/xesapp-agent/usage`，API `/xesapp-agent/api/usage/stats`。配置 `HARMONY_AGENT_USAGE_DIGEST_GROUP_ID` 后，每天 9:40（可改）向指定群推送昨日 markdown 日报：标题「问题排查助手每日使用统计(YYYY-MM-DD)」，正文为姓名 / 工号 / 使用次数表格（按次数降序；无姓名则姓名列用工号）。
 
 ## 技术栈
@@ -200,7 +200,7 @@ Repository MCP 可按需挂载三个只读导航工具。用 `search_code_symbol
 | 内置 Tree-sitter | `HARMONY_AGENT_CODE_INDEX_MODE=builtin` | 在 Repository MCP 进程内按需解析 `.ts` 和 `.ets`，无需 CBM。ArkUI 组件需要[可选 ArkTS 扩展](mcp_server/README.md#optional-arkts-navigation)。其他文件继续用文本检索 |
 | 外部 CBM 0.12.1 | `fast` 且设置 `HARMONY_AGENT_CODE_INDEX_COMMAND=/absolute/path/to/codebase-memory-mcp` | 以允许的源码副本建图。`.data/codebase-memory` 下的 `source-views/` 和 `engine/` 可清理重建，容器可挂载持久卷 |
 
-修改配置后重启 Runtime。两种后端均在绑定快照内工作，排除已知依赖目录、符号链接和超大文件。检测到内容指纹变化时拒绝复用旧图。具体范围和验证结果见[核心能力说明](docs/agent-core-capabilities.md)。
+修改配置后重启 Runtime。两种后端均在绑定快照内工作，排除已知依赖目录、符号链接和超大文件。检测到内容指纹变化时拒绝复用旧图。当前架构与护栏边界见[当前架构](docs/ARCHITECTURE.md)。
 
 学员档案：配置 `HARMONY_AGENT_UCENTER_BASE_URL` 后挂载 `lookup_learner`（按学员编号查 uid/姓名/年级等）。仅确认学员信息时走 Skill `lookup-learner-profile`：有编号先查档案再查近 3 天登录线索，仅 uid 则直接查 log-mcp，输出 `判定：信息查询` 模板，不走故障排查。远程日志由独立 `log-mcp` 提供，Runtime 每轮经 HTTP 挂入工具会话（连不上则本轮降级）。
 
@@ -212,7 +212,7 @@ Repository MCP 可按需挂载三个只读导航工具。用 `search_code_symbol
 用户提示词 -> 解析端与版本 -> version-registry 选择 ref/commit -> GitLab archive -> 固定快照 -> 只读 MCP 检查
 ```
 
-版本登记表使用 `version-registry/<platform>/<product-line>.yaml`，Runtime 启动时加载并只接受 `verified: true` 的 commit。Web 新建会话不要求预选端、仓库或版本：Runtime 先读取用户提示词中的显式平台、产品线、形态、版本和构建；如果产品线未写出但平台、版本和形态只命中一条登记范围，也会自动补齐。未提供版本时选择唯一范围内最新已核验版本/构建；上下文不足或冲突时不猜测，也不在用户发送消息时直接返回版本错误，无法消歧时由助手追问。随后校验 GitLab commit，物化登记的 shell 与 component/config archive，生成只读组合工作区；快照暂未准备时确认上下文后下一轮自动重试。鸿蒙精确版本未登记时会查询同仓精确版本 tag（如 `7.105.0`），按返回的固定 commit 下载快照；查询或下载失败时保留实际错误，不改绑其它版本。安卓未登记版本按 `V版本-构建号-类型` 查询发布 tag；没有构建号时选同版本最新构建并注明现场构建尚未确认，手机/平板按实际命中消歧。旧会话中版本不匹配的鸿蒙或安卓对照快照会在下一轮重试精确绑定。iOS 精确版本未登记时也会查询同仓发布 tag；主工程下载后自动解析 Podfile.lock / Podfile，并按组件自身的 tag/commit 挂载 components/<组件名>，不要求包名或完整构建号。没有锁文件的声明版本仅供源码对照，缺失组件逐项记录，已成功的源码继续可用；规则详见 [`version-registry/README.md`](version-registry/README.md)。Web 在源码准备前建立流式连接并持续发送心跳。会话一旦绑定固定 commit，后续不会被远端分支变化影响。详细设计见 [`docs/multi-platform-version-snapshot-design.md`](docs/multi-platform-version-snapshot-design.md)。
+版本登记表使用 `version-registry/<platform>/<product-line>.yaml`，Runtime 启动时加载并只接受 `verified: true` 的 commit。Web 新建会话不要求预选端、仓库或版本：Runtime 先读取用户提示词中的显式平台、产品线、形态、版本和构建；如果产品线未写出但平台、版本和形态只命中一条登记范围，也会自动补齐。未提供版本时选择唯一范围内最新已核验版本/构建；上下文不足或冲突时不猜测，也不在用户发送消息时直接返回版本错误，无法消歧时由助手追问。随后校验 GitLab commit，物化登记的 shell 与 component/config archive，生成只读组合工作区；快照暂未准备时确认上下文后下一轮自动重试。鸿蒙精确版本未登记时会查询同仓精确版本 tag（如 `7.105.0`），按返回的固定 commit 下载快照；查询或下载失败时保留实际错误，不改绑其它版本。安卓未登记版本按 `V版本-构建号-类型` 查询发布 tag；没有构建号时选同版本最新构建并注明现场构建尚未确认，手机/平板按实际命中消歧。旧会话中版本不匹配的鸿蒙或安卓对照快照会在下一轮重试精确绑定。iOS 精确版本未登记时也会查询同仓发布 tag；主工程下载后自动解析 Podfile.lock / Podfile，并按组件自身的 tag/commit 挂载 components/<组件名>，不要求包名或完整构建号。没有锁文件的声明版本仅供源码对照，缺失组件逐项记录，已成功的源码继续可用；规则详见 [`version-registry/README.md`](version-registry/README.md)。Web 在源码准备前建立流式连接并持续发送心跳。会话一旦绑定固定 commit，后续不会被远端分支变化影响。版本解析细则见 [`version-registry/README.md`](version-registry/README.md) 与 [`docs/source-snapshots.md`](docs/source-snapshots.md)。
 
 ## 数据迁移
 
@@ -222,7 +222,7 @@ npm --prefix runtime run migrate -- --mode apply
 npm --prefix runtime run migrate -- --mode rollback --migration-id <id>
 ```
 
-迁移会创建备份、保留旧 JSON、不覆盖已发生变化的目标记录，并支持重复执行返回 `no_op`。完整步骤见 [`docs/mastra-migration-operations.md`](docs/mastra-migration-operations.md)。
+迁移会创建备份、保留旧 JSON、不覆盖已发生变化的目标记录，并支持重复执行返回 `no_op`。完整步骤见 [`docs/operations.md`](docs/operations.md)。
 
 ## 验证
 
@@ -233,9 +233,9 @@ make lint
 make build
 ```
 
-默认离线测试不会访问模型供应商。`make live-eval` 使用 Mastra runtime 与当前配置的真实模型运行固定诊断数据集，结果逐轮写入 `.data/evals/latest.json`；需要有效模型凭据，调用可能产生费用。provider 明确报告额度耗尽时，评测会停止后续请求，并在产物中记录 `complete: false` 和停止原因。评测指标口径见 [`docs/triage-feedback-and-evaluation.md`](docs/triage-feedback-and-evaluation.md)。
+默认离线测试不会访问模型供应商。`make live-eval` 使用 Mastra runtime 与当前配置的真实模型运行固定诊断数据集，结果逐轮写入 `.data/evals/latest.json`；需要有效模型凭据，调用可能产生费用。provider 明确报告额度耗尽时，评测会停止后续请求，并在产物中记录 `complete: false` 和停止原因。评测指标口径见 [`docs/evaluation.md`](docs/evaluation.md)。
 
-人工复核诊断案例可运行 `npm --prefix runtime run cases -- --help` 查看命令；案例默认保存在 `<data-root>/knowledge-cases/`。确认根因必须关联报告里实际观察到的源码或日志证据；`cases link CASE --name ID` 可在已确认案例上写入 `knowledge_entry` 标签供统计（不校验本地知识库文件）。流程说明见 [`docs/triage-feedback-and-evaluation.md`](docs/triage-feedback-and-evaluation.md)。
+人工复核诊断案例可运行 `npm --prefix runtime run cases -- --help` 查看命令；案例默认保存在 `<data-root>/knowledge-cases/`。确认根因必须关联报告里实际观察到的源码或日志证据；`cases link CASE --name ID` 可在已确认案例上写入 `knowledge_entry` 标签供统计（不校验本地知识库文件）。流程说明见 [`docs/evaluation.md`](docs/evaluation.md)。
 
 ## 常见启动问题
 
@@ -251,7 +251,7 @@ runtime/      Mastra Agent、Hono API、LibSQL、模型配置和迁移
 web/          React/Vite 工作台
 mcp_server/   Python FastMCP 仓库与代码索引服务
 skills/       声明式诊断 Skill
-docs/         当前架构、迁移规格、运维文档和历史设计记录
+docs/         当前架构、Ontology 模块、源码快照、评测与运维文档
 ```
 
-设计细节见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)（编排层旧设计见带 superseded 说明的 [`docs/orchestration-layer-design.md`](docs/orchestration-layer-design.md)）。能力开放项（真实学员日志链验收、多进程 lease/CAS 等）以 `ARCHITECTURE.md` §6 能力状态表为准；完整文档入口见 [`docs/README.md`](docs/README.md)。
+设计细节与已知能力边界见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)（含“能力状态与已知边界”节）。完整文档入口见 [`docs/README.md`](docs/README.md)。

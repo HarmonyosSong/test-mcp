@@ -14,7 +14,7 @@
 | 部署形态 | 独立 HTTP MCP 服务（Starlette + uvicorn），非 stdio 子进程 |
 | 边界 | 不含日志地图 / uid 注入 / evidence 标记 / 二次截断 |
 
-完整设计见 `docs/superpowers/specs/2026-11-17-logquery-mcp-design.md`。
+当前运行约束见根 `README.md` 与 [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md)（旧 superpowers 设计稿已清理）。
 
 ## 目录结构
 

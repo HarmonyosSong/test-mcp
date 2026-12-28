@@ -40,4 +40,4 @@ python3 scripts/generate_route_table_107.py --output /tmp/route-with-modules.yam
 - **统计输出**：结束打印 `apps/components/pages/ios/android_routed/modules/unresolved_components/unresolved_pages`；`coverage.modules` 记录模块来源与 unresolved 数。
 - **YAML 解析**：读取模块 YAML 优先 PyYAML，缺失或失败时回退 Ruby `YAML.safe_load` 转 JSON；输出 YAML 同样优先 PyYAML，缺失时回退 Ruby `YAML.dump`。
 
-说明、模块 ontology、覆盖范围和已知缺口见 [`docs/route-table-107.md`](../docs/route-table-107.md)。
+说明、模块 ontology、覆盖范围和已知缺口见 [`docs/ontology-modules.md`](../docs/ontology-modules.md)。

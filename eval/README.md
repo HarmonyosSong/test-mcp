@@ -101,7 +101,7 @@ npx promptfoo eval -c promptfooconfig.yaml --repeat 10 --no-cache --output repor
 
 ## 日志 fixture 精确回放（2026-12-10，A 方案）
 
-日志过保留期后题目腐化（微信支付题实证）。fixture 管线在**建题时捕获源会话的日志工具观测**，评测时以 mock log-mcp **精确回放**——日志过没过期都能复现当时的问题现场；**只回放原会话查过的**（题目难度不变、证据零新增；不做日志池、不代理真实日志）。设计与裁决：[`docs/superpowers/specs/2026-12-10-eval-log-fixture-replay-design.md`](../docs/superpowers/specs/2026-12-10-eval-log-fixture-replay-design.md)。
+日志过保留期后题目腐化（微信支付题实证）。fixture 管线在**建题时捕获源会话的日志工具观测**，评测时以 mock log-mcp **精确回放**——日志过没过期都能复现当时的问题现场；**只回放原会话查过的**（题目难度不变、证据零新增；不做日志池、不代理真实日志）。当前评测与 fixture 说明：[`docs/evaluation.md`](../docs/evaluation.md)。
 
 ### 存储与 fidelity 口径
 
@@ -164,7 +164,7 @@ npx promptfoo eval -c promptfooconfig.yaml --repeat 10 --no-cache --output repor
 ## 已知限制（v1）
 
 - **单轮问答**：不支持多轮追问场景。
-- **运行环境**：本地 CLI 依赖本机 mirror/知识库/log-mcp；线上容器评测已支持（镜像清单与 preflight 见 [`docs/eval-online-deployment.md`](../docs/eval-online-deployment.md)），非 CI 环境。
+- **运行环境**：本地 CLI 依赖本机 mirror 与 log-mcp（知识库已移除）；线上容器评测已支持（镜像清单与 preflight 见 [`docs/eval-online-deployment.md`](../docs/eval-online-deployment.md)），非 CI 环境。
 - **协查不等 settle**：见终稿即收尾（spec §6.6 拍板）；协查结果后追加进会话，评测取终稿判定，不含协查结论。
 - **重复报告**：`reports/latest.json` 每次覆盖；A/B 对比用 `npx promptfoo view`（内部 db 留痕）。
 
