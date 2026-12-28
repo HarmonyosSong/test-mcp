@@ -16,7 +16,7 @@ React/Vite 网页 -> Mastra + Hono runtime -> 只读 MCP 能力 -> 模型供应�
 
 如需纠正已绑定的版本，可单独发一条「实际版本是 9.4.6」。同端明确改版时会重新取证。比较不同版本或平台时请直接说明对比目标。已定位和可能定位必须有可用的工具观测，校验失败时会提示继续核实。证据引用的有效性和因果判断的正确性仍需分别复核。
 
-[当前架构](docs/ARCHITECTURE.md) · [Ontology 模块](docs/ontology-modules.md) · [源码快照](docs/source-snapshots.md) · [评测与案例](docs/evaluation.md)
+[当前架构](docs/ARCHITECTURE.md) · [Ontology 模块](docs/ontology-modules.md) · [源码快照](docs/source-snapshots.md) · [评测与案例](docs/evaluation.md) · [Agent 开发规范](AGENT_DEV_GUIDE.md)
 
 ## 功能
 
