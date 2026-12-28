@@ -182,7 +182,7 @@ test('导航结果没有回读时不能作为最终证据', () => {
     },
   });
   assert.equal(rejected.ok, false);
-  if (!rejected.ok) assert.match(rejected.feedback, /导航结果.*回读|read_project_file/);
+  if (!rejected.ok) assert.match(rejected.feedback, /ev-ID|read_project_file/);
 
   const tracker = new NavigationObservationTracker();
   tracker.markNavigationCall('trace_code_path');

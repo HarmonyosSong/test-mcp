@@ -22,6 +22,7 @@ export class InvestigationPlanCapability implements DiagnosisCapability {
   }
 
   systemSections(ctx: TurnDeps): string[] {
+    if (ctx.codeBackbone) return [];
     const guard = ctx.guard;
     const input = ctx.input;
     const covered = ctx.platforms.length > 1 && guard.stats.attempts

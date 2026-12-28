@@ -364,6 +364,7 @@ async def test_mcp_server_exposes_and_calls_read_only_tools(tmp_path: Path) -> N
         "search_project_text",
         "read_project_file",
         "get_symbol_menu",
+        "snapshot_file_index",
         "parse_hilog",
         "load_business_context",
     }
@@ -464,3 +465,30 @@ def test_allowed_files_limits_list_and_search_and_cursor(tmp_path) -> None:
         )
     with pytest.raises(ValueError, match="allowed_files"):
         inspector.search_project_text("target", allowed_files=["../escape.ets"])
+
+
+@pytest.mark.asyncio
+async def test_all_project_files_and_snapshot_file_index_return_full_sorted_index(tmp_path: Path) -> None:
+    # Create >600 text files where filesystem glob order cannot be trusted to include all pages in first 500.
+    for group in ["z_dir", "a_dir", "m_dir"]:
+        d = tmp_path / group
+        d.mkdir()
+        for i in range(210):
+            (d / f"Page{i:03d}.ets").write_text("@Entry\nstruct Page {}\n", encoding="utf-8")
+    inspector = ProjectInspector(tmp_path)
+    legacy = inspector.list_project_files(pattern="**/*", limit=500)
+    assert len(legacy) == 500
+
+    full = inspector.all_project_files(pattern="**/*")
+    assert full["total"] == 630
+    assert full["truncated"] is False
+    files = full["files"]
+    assert isinstance(files, list) and len(files) == 630
+    assert files == sorted(files)
+
+    server = create_mcp_server(tmp_path)
+    async with Client(server) as client:
+        res = await client.call_tool("snapshot_file_index", {"pattern": "**/*"})
+    payload = res.structured_content or {}
+    assert payload.get("total") == 630
+    assert len(payload.get("files") or []) == 630

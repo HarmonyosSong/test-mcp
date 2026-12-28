@@ -153,6 +153,7 @@ async function run(diagnosis: DiagnosisAgent, content: string, toolsets: unknown
     content,
     toolsets: toolsets as never,
     navigationPlanning,
+    sourceScopeRouting: false,
   })) events.push(event);
   return events;
 }

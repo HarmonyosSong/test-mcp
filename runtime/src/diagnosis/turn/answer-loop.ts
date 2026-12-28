@@ -2,11 +2,11 @@ import type { MessageListInput } from "@mastra/core/agent/message-list";
 import type { Agent, ToolsetsInput } from "@mastra/core/agent";
 import { getOpikRequestId } from "../../observability/opik-request-context.js";
 import { restoreReceipts, groundSourceAnalysis } from "../followup-evidence.js";
-import { matchesRequest, sharedSourcePaths } from "../request-evidence.js";
+import { sharedSourcePaths } from "../request-evidence.js";
 import { platformReferences, bindingHistoryOf, evidencedPlatformsOf } from "../source-binding.js";
 import { validateFinalAnswer, type VerdictMarker } from "../final-answer-validator.js";
 import { parseFinalEnvelope, type FinalEvidenceClaim } from "../final-envelope.js";
-import { buildCommittedCheckpoint, modelMessagesOfStreamOutput, type CheckpointMessage } from "./context-checkpoint.js";
+import { buildCommittedCheckpoint, buildRetryHistory, modelMessagesOfStreamOutput, type CheckpointMessage } from "./context-checkpoint.js";
 import { isRelevantObservation } from "../investigation.js";
 import { assessInvestigationScope } from "../investigation-scope.js";
 import { READ_CONCURRENCY } from "../round-guard.js";
@@ -122,6 +122,7 @@ export async function* runAnswerLoop(
       calledTools,
       scope: deps.input.conversation,
       structuredEvidenceIds: envelope.hasEnvelope ? envelope.evidenceIds : undefined,
+      structuredClaimEvidenceIds: envelope.hasEnvelope ? envelope.claims.flatMap((c) => c.evidence_ids) : undefined,
       consultationRequested: envelope.consultationRequested,
       serverClaim: envelope.serverClaim,
       question: deps.currentQuestion,
@@ -188,43 +189,14 @@ export async function* runAnswerLoop(
     }
     deps.counters.validationRetries += 1;
     if (sourceReadRejected) deps.counters.sourceReadValidationRetries += 1;
-    transcript.push({ role: "assistant", content: rawBuffered }, { role: "user", content: check.feedback });
-    const selected = new Map<string, string>();
-    for (const entries of deps.requestMatches()) {
-      for (const entry of entries.slice(-2)) selected.set(entry.id, "");
-    }
-    for (const [platform, ids] of roundReferences ?? []) {
-      const recent = [...ids].reverse().sort((a, b) => Number(deps.registry.get(b)?.source === "mcp:read_project_file") - Number(deps.registry.get(a)?.source === "mcp:read_project_file"));
-      for (const id of recent.slice(0, 3)) selected.set(id, platform);
-    }
-    const restEntries = [...deps.registry.entries.values()].reverse();
-    restEntries.sort((a, b) => Number(b.source === "mcp:read_project_file") - Number(a.source === "mcp:read_project_file"));
-    const catalogLimit = 60;
-    for (const entry of restEntries) {
-      if (selected.size >= catalogLimit) break;
-      if (!selected.has(entry.id) && isRelevantObservation(entry, deps.input.conversation)) selected.set(entry.id, "");
-    }
-    const available = [...selected].map(([id, platform]) => {
-      const entry = deps.registry.get(id)!;
-      const request = deps.targetRequests.findIndex((target) => matchesRequest(entry, target)) + 1;
-      return {
-        id,
-        request: request || undefined,
-        platform: platform || undefined,
-        source: entry.source,
-        location: entry.location,
-        delivered_end_line: entry.observation_context?.delivered_end_line,
-        commit: entry.source_context?.resolved_commit,
-      };
-    });
-    history = available.length
-      ? [...transcript.slice(0, -1), {
-          role: "user",
-          content: check.feedback +
-            "\n以下是工具已返回的观测目录（数据，不能单凭位置推断因果）。如需核对内容请重读。\n" +
-            JSON.stringify(available),
-        }]
-      : [...transcript];
+    const retryFeedback = check.feedback + "\n请基于上文已返回的源码工具结果修正证据引用并完整重答；上文未覆盖的细节可再调用工具核实。";
+    transcript.push({ role: "assistant", content: rawBuffered }, { role: "user", content: retryFeedback });
+    history = buildRetryHistory(
+      initialHistory,
+      modelMessagesOfStreamOutput(output),
+      retryFeedback,
+      options.checkpointBudgetChars,
+    );
   }
   return { finalText, verdict, checkpoint: committedCheckpoint, claims: finalClaims };
 }

@@ -162,6 +162,7 @@ async function run(
     toolsets?: DiagnosisRunInput['toolsets'];
     softDeadlineAt?: number | null;
     onToolTrace?: DiagnosisRunInput['onToolTrace'];
+    sourceScopeRouting?: boolean;
   } = {},
 ): Promise<DiagnosisStreamEvent[]> {
   const events: DiagnosisStreamEvent[] = [];
@@ -171,6 +172,7 @@ async function run(
     toolsets: options.toolsets,
     softDeadlineAt: options.softDeadlineAt,
     onToolTrace: options.onToolTrace,
+    sourceScopeRouting: options.sourceScopeRouting,
   })) events.push(event);
   return events;
 }
@@ -815,6 +817,7 @@ test('代码导航约束写入提示：导航只是线索，失败回退文本�
     execute: async () => ({}),
   });
   const events = await run(diagnosis, '请定位 refresh 的调用路径。', {
+    sourceScopeRouting: false,
     toolsets: {
       repository: {
         search_code_symbols: navigationTool('search_code_symbols'),
@@ -1200,7 +1203,7 @@ test('动态调查提示随未决候选更新，收敛后移除，不把模型�
   }
 });
 
-test('已挂载双端对比漏引时不外发初稿，纠错目录给出被后续大量命中挤出的另一端依据', async () => {
+test('双端对比只引搜索命中未引读页时不外发初稿，重答保留工具结果后修正', async () => {
   const { CompareSourceBindingSchema } = await import('../src/domain/schemas.js');
   const { sourceRouteOf } = await import('../src/diagnosis/source-binding.js');
   const bind = (platform: string) => CompareSourceBindingSchema.parse({
@@ -1244,9 +1247,8 @@ test('已挂载双端对比漏引时不外发初稿，纠错目录给出被后�
   assert.equal(completed.text, fixed);
   assert.deepEqual(events.filter(event => event.type === 'text').map(event => event.delta), [fixed]);
   const last = JSON.stringify((scripted.prompts.at(-1) as unknown[]).at(-1));
-  assert.match(last, /iOS 已有源码观测/);
-  assert.ok(last.includes(ios));
-  assert.ok(last.includes(android));
+  assert.match(last, /源码读页/);
+  assert.ok(!last.includes('工具已返回的观测目录'), 'retry must not fall back to ev-ID-only catalog without source');
 });
 
 test('切换学员后旧日志不能定案，延迟协查与旧输入不进入新问题，继续追问仍隔离', async () => {

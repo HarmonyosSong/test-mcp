@@ -106,7 +106,7 @@ class ProjectInspector:
         root: Path,
         *,
         max_file_bytes: int = 512_000,
-        max_search_files: int = 5_000,
+        max_search_files: int = 50_000,
     ) -> None:
         resolved = root.expanduser().resolve(strict=True)
         if not resolved.is_dir():
@@ -134,6 +134,24 @@ class ProjectInspector:
             if len(files) >= safe_limit:
                 break
         return sorted(files)
+
+    def all_project_files(
+        self,
+        pattern: str = "**/*",
+        max_files: int = 50_000,
+    ) -> dict[str, object]:
+        """全量排序文本相对路径索引：供 Ontology 路径解析与页面菜单定位内部使用（非源码证据）。
+
+        与 list_project_files 的区别：先收集全部匹配文本文件再按字典序排序，
+        绝不在文件系统遍历序上先截断前 500 个；仅在超过 max_files 时做确定性字典序截断并披露 total。
+        """
+        safe_cap = max(1, min(int(max_files), 100_000))
+        matched = sorted(
+            str(path.relative_to(self.root))
+            for path in self._iter_project_files(self._normalize_file_glob(pattern))
+        )
+        files = matched[:safe_cap]
+        return {"files": files, "total": len(matched), "truncated": len(matched) > len(files)}
 
     @staticmethod
     def _normalize_allowed_files(allowed_files: list[str] | None) -> set[str] | None:

@@ -122,7 +122,7 @@ def audit(data):
     queries = set(candidates(data, stats))
     stats["distinct_queries"] = len(queries)
     for root, query, pattern in sorted(queries):
-        inspector = ProjectInspector(root)
+        inspector = ProjectInspector(root, max_search_files=5_000)
         page = inspector.search_project_text(query, pattern)
         if page.matches or not page.scan_limit_reached or page.unreadable_files:
             stats["first_page_changed"] += 1

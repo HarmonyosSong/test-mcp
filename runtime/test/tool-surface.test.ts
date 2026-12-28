@@ -100,22 +100,24 @@ function fullFakeToolsets() {
   };
 }
 
-test("非 Ontology 模式：不挂载 ontology_map/ontology_read 与内部 get_symbol_menu，保留 prepare_source 与代码导航工具", async () => {
+test("Ontology 主干默认开启（非模块）：挂 ontology_map/ontology_read 与文本读搜，内部/旧导航工具与流程 Skill 不进模型面", async () => {
   const { events, offeredTools, systemText } = await runWithCapture([
     { text: "判定：信息查询\n知识回答。" },
   ], { toolsets: fullFakeToolsets(), content: "简单问一下规则" });
   const completed = events.at(-1);
   assert.equal(completed?.type, "completed");
-  assert.ok(!offeredTools.includes("ontology_map"));
-  assert.ok(!offeredTools.includes("ontology_read"));
-  assert.ok(!offeredTools.includes("get_symbol_menu"));
-  assert.ok(offeredTools.includes("prepare_source"));
-  assert.ok(offeredTools.includes("search_code_symbols"));
-  assert.ok(systemText.includes("prepare_source"));
-  assert.ok(systemText.includes("代码导航工具约束"));
+  for (const name of ["ontology_map", "ontology_read", "read_project_file", "search_project_text"]) {
+    assert.ok(offeredTools.includes(name), `非模块主干应提供 ${name}`);
+  }
+  for (const name of ["get_symbol_menu", "snapshot_file_index", "list_project_files", "search_code_symbols", "get_code_outline", "trace_code_path", "search_code_index", "record_investigation"]) {
+    assert.ok(!offeredTools.includes(name), `主干模式不应暴露冲突/内部工具 ${name}`);
+  }
+  assert.ok(!systemText.includes("先用 load_skill 加载其正文"));
+  assert.ok(!systemText.includes("代码导航工具约束"));
+  assert.ok(!systemText.includes("- locate-app-issue:"));
 });
 
-test("Ontology 模式：模型面摘除 prepare_source/code_index/旧图导航，排除 dynamic-source-context，保留读搜与 ontology 工具", async () => {
+test("模块 Ontology：模型面摘除 prepare_source/code_index/旧图/内部工具与流程 Skill，保留 ontology 工具与文本兜底", async () => {
   const modules: SourceRouteModuleHint[] = [{
     id: "settings",
     name: "设置",
@@ -136,13 +138,22 @@ test("Ontology 模式：模型面摘除 prepare_source/code_index/旧图导航�
 
   const completed = events.at(-1);
   assert.equal(completed?.type, "completed");
-  for (const name of ["ontology_map", "ontology_read", "read_project_file", "search_project_text", "list_project_files", "load_skill"]) {
-    assert.ok(offeredTools.includes(name), `Ontology 模式应提供 ${name}`);
+  for (const name of ["ontology_map", "ontology_read", "read_project_file", "search_project_text"]) {
+    assert.ok(offeredTools.includes(name), `模块 Ontology 应提供 ${name}`);
   }
-  for (const name of ["get_symbol_menu", "prepare_source", "prepare_h5_source", "search_code_symbols", "get_code_outline", "trace_code_path", "search_code_index"]) {
-    assert.ok(!offeredTools.includes(name), `Ontology 模式不应暴露冲突/内部工具 ${name}`);
+  for (const name of ["get_symbol_menu", "snapshot_file_index", "list_project_files", "prepare_source", "prepare_h5_source", "search_code_symbols", "get_code_outline", "trace_code_path", "search_code_index"]) {
+    assert.ok(!offeredTools.includes(name), `模块 Ontology 不应暴露冲突/内部工具 ${name}`);
   }
-  assert.ok(!systemText.includes("- dynamic-source-context:"), "技能目录不得列出冲突的 dynamic-source-context");
+  assert.ok(!systemText.includes("- dynamic-source-context:"), "技能目录不得列出流程型 dynamic-source-context");
   assert.ok(!systemText.includes("代码导航工具约束"), "Ontology 模式不应再注入旧图导航约束 prompt");
-  assert.ok(toolEndTexts.some((t) => t.includes("dynamic-source-context") && t.includes("unavailable skill")), "load_skill 应对 dynamic-source-context 拒绝加载");
+  assert.ok(toolEndTexts.some((t) => t.includes("dynamic-source-context") && t.includes("unavailable skill")), "load_skill 应对流程型 skill 拒绝加载");
+});
+
+test("sourceScopeRouting=false 显式关闭：回到非 Ontology 工具面（保留图导航与内部列表等旧工具供对照）", async () => {
+  const { offeredTools } = await runWithCapture([
+    { text: "判定：信息查询\n知识回答。" },
+  ], { toolsets: fullFakeToolsets(), content: "简单问一下规则", sourceScopeRouting: false });
+  assert.ok(!offeredTools.includes("ontology_map"));
+  assert.ok(!offeredTools.includes("ontology_read"));
+  assert.ok(offeredTools.includes("search_code_symbols"));
 });

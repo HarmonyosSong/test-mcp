@@ -8,23 +8,25 @@
 flowchart TD
   U[Web / 知音楼 Yach / CLI 评测] --> HTTP[Hono REST + SSE 路由<br/>conversations.ts / channel.ts]
   HTTP --> RR[runDiagnosisRound<br/>run-round.ts：准入/并发闸门/绑定/终态落库]
-  RR --> CS[createRoundCapabilitySession<br/>capabilities/session.ts：按轮并行挂载可选能力]
-  RR --> DA[DiagnosisAgent.stream<br/>diagnosis/agent.ts（约 471 行装配与事件转发）]
+  RR --> CS[createRoundCapabilitySession<br/>capabilities/session.ts：按轮并行挂载可选能力<br/>code_index 目录默认不挂载]
+  RR --> DA[DiagnosisAgent.stream<br/>diagnosis/agent.ts：能力装配与模型工具面收敛]
   DA --> AG[Mastra Agent 单 loop<br/>maxSteps 预算 + FinalResponseBudget]
-  AG --> SK[SkillsCapability<br/>SkillRegistry YAML frontmatter<br/>已加载 Skill 每步持续重注入]
-  AG --> SP[SourceRouteCapability + OntologyModuleContext<br/>默认开启 sourceScopeRouting，加载 route-tables/current.yaml]
-  AG --> RG[RoundGuard 工具护栏]
-  RG --> SRC[源码工具：read_project_file / search_project_text /<br/>list_project_files / parse_hilog / get_symbol_menu 内部]
-  RG --> ONT[ontology_map / ontology_read<br/>仅模块 Ontology 命中时挂载]
+  AG --> ONT[Ontology 唯一源码取证主干<br/>ontology_map 查 AST 菜单 / ontology_read 读方法源码]
+  AG --> FB[纯兜底定位与直读<br/>search_project_text / read_project_file<br/>不注入 allowed_files、不过滤结果]
+  AG --> SK[SkillsCapability（仅外部域手册）<br/>日志/取人/Token/协查；5 个流程 Skill 源码模式屏蔽]
+  AG --> SP[SourceRouteCapability<br/>全量 snapshot_file_index + 模块匹配 + 静态 Ontology 指引]
+  ONT --> RG[RoundGuard 工具护栏]
+  FB --> RG
+  RG --> SRC[read_project_file / search_project_text<br/>ontology_read 内部复用已 guard 的 read_project_file]
+  RG --> OBS[ObservationRegistry<br/>append-only 元数据，ev-ID 内容哈希]
   RG --> LOG[日志工具：log-mcp（可选）]
   RG --> CONS[协查工具：request_compass_followup /<br/>consult_compass（Compass A2A）]
-  RG --> OBS[ObservationRegistry<br/>append-only 元数据，ev-ID 内容哈希]
-  AG --> AL[runAnswerLoop<br/>turn/answer-loop.ts（约 230 行）]
+  AG --> AL[runAnswerLoop<br/>turn/answer-loop.ts]
   AL --> ENV[parseFinalEnvelope<br/>剥离 diagnosis-meta 并 expandHandles]
-  ENV --> VAL[validateFinalAnswer<br/>final-answer-validator.ts（约 397 行硬规则）]
+  ENV --> VAL[validateFinalAnswer<br/>final-answer-validator.ts（硬规则）]
   VAL -->|check.ok=true| CP[提交双轨检查点 messages_state<br/>正文/claims 持久化并外发]
   VAL -->|不合格且可重试| AG
-  CP --> UI[前端两层展示<br/>干净正文 + 折叠面板 claims/文件行号/调用链]
+  CP --> UI[前端两层展示<br/>干净正文 + 折叠面板 claims/文件行号]
 ```
 
 ## 2. 一轮诊断的执行链
@@ -32,23 +34,23 @@ flowchart TD
 1. **准入与快照准备**：`POST /conversations/:id/messages` 先过全局并发闸门与会话互斥，持久化用户消息与 `streaming` 占位；轮首按需触发源码快照准备（详见 [`source-snapshots.md`](source-snapshots.md)）。轮首**没有任何预查暗桩**：`turn/precheck.ts` 已物理删除，不会替模型自动调 `read_project_file`/`search_project_text`/`parse_hilog`，也不向用户消息拼接 `evidenceNote`。
 2. **能力会话挂载**（`capabilities/session.ts` `createRoundCapabilitySession`，默认并行 `Promise.allSettled` 发现）：
    - `log`（可选）：log-mcp 日志检索工具；
-   - `code_index`（可选，`includeCodeCatalog` 可关）：代码索引目录工具；
+   - `code_index`（目录工具，`includeCodeCatalog` 默认 false，不再默认每轮多拉起一个目录 MCP 进程）：显式传 `codeCatalogEnabled: true` 时才挂载，且 Ontology 主干下仍从模型可见工具面剔除；
    - `repository`（有 `workspacePath` 时必需）：源码仓库工具；
    - `learner` / `simulation_login`（可选）：学员查询与模拟登录工具；
    - **不再挂载 Knowledge MCP**（知识库与 `harmony_knowledge_mcp` 包已物理删除）。
    - 所有可选能力失败记入 `session.unavailable` 并继续本轮，不阻断诊断；`close()` 逆序断开客户端并触发 `AbortSignal`。
-3. **模型单 loop 与工具护栏**（`RoundGuard`）：模型自主决定工具调用顺序，按任务加载 `skills/*/SKILL.md`（最多建议 1–2 个直接相关技能；`SkillsCapability` 默认每步重注入已加载技能正文，防止长链路遗忘）。
+3. **模型单 loop 与 Ontology 唯一源码主干**（`RoundGuard`）：有源码工具且 `sourceScopeRouting !== false` 时 `deps.codeBackbone = true`：模型源码取证统一走 `ontology_map`（AST 方法菜单）+ `ontology_read`（按 `symbols` 精确读源码），`search_project_text`/`read_project_file` 仅作定位/直读兜底。流程编排型 5 个 Skill（`locate-app-issue`/`investigate-app-evidence`/`dynamic-source-context`/`report-app-diagnosis`/`compare-cross-platform`）不开放加载也不进目录；`InvestigationPlanCapability` 动态提示与 `SearchCandidatesCapability` 候选附加在主干下均关闭。日志/取人/Token/协查等外部工具手册型 Skill 仍可 `load_skill` 并按步重注入。
 4. **终稿循环**（`turn/answer-loop.ts`）：
    - 模型输出正文 + 末尾唯一 `diagnosis-meta` JSON 代码块；
    - 运行时先 `expandHandles`（把 `E#` 句柄替换为真实 `ev-ID`），再剥离 `diagnosis-meta`；
-   - 对干净正文跑 `validateFinalAnswer`；不合格且还有重试次数时把 `check.feedback` 回灌模型重写；
+   - 对干净正文跑 `validateFinalAnswer`；不合格且还有重试次数时用 `buildRetryHistory` 把**上一轮真实的 tool-call 与 tool 源码结果消息**连同 `check.feedback` 一起交给下一轮 `agent.stream`（不再丢掉工具源码只给 ev-ID 目录让模型盲写）；
    - 通过（`check.ok === true`）才提交双轨检查点并持久化终态；最终仍未通过的降级行为见 `answer-loop.ts`（不整篇模板替换有真实观测的草稿）。
 
 ## 3. 骨架模块（`runtime/src/diagnosis/turn/` 与 `turn/capabilities/`）
 
 - `agent.ts` 只负责 `TurnDeps` 初始化、`RoundGuard` 创建、Mastra `Agent` 组装、capability 列表装配与流事件转发。
 - `turn/capability.ts`：`DiagnosisCapability` 接口（`systemSections`、`wrapTool`、`onModelToolCall`/`onToolResult` 等）与两个桥接器。`createPrepareStepBridge` 记录自己产出的 system 片段并在下一步从入参剔除，防止 Mastra 持久化 `systemMessages` 后跨步重复叠加。
-- `agent.ts` 装配的核心 capabilities：`SourceRouteCapability`（源码范围路由与模块 Ontology 上下文）、`InvestigationPlanCapability`（非模块路径的提示段与计划上下文）、`SearchCandidatesCapability`（非模块搜索候选）、`SkillsCapability`、`FinalResponseBudgetCapability`（默认开启：进入 `maxSteps` 预留收尾区后关工具要求收尾，`finalResponseBudget.enabled: false` 可关）。
+- `agent.ts` 装配的核心 capabilities：`SourceRouteCapability`（模块路由匹配、全量文件索引缓存、静态 Ontology 指引、模块合并快照剥离 `target`）、`InvestigationPlanCapability`（`codeBackbone` 下 `systemSections` 直接返回空，仅保留统计 tracker）、`SearchCandidatesCapability`（主干下 `inputOptIn=false`，不改动搜索返回）、`SkillsCapability`、`FinalResponseBudgetCapability`（默认开启：进入 `maxSteps` 预留收尾区后关工具要求收尾，`finalResponseBudget.enabled: false` 可关）。
 
 ## 4. `RoundGuard` 保留的护栏（只防失控，不指挥流程）
 
@@ -58,14 +60,17 @@ flowchart TD
 - 连续无进展达到阈值只在结果里附 `round_guard_reminder` 软提醒，不硬阻断进收尾。
 - 软时限到期关闭全部工具并返回 `SOFT_DEADLINE_MESSAGE` 提示立即收尾（带 `soft_closed`），由调用方在收尾窗后硬 abort 兜底。
 
-## 5. Ontology × AST 取证（详见 [`ontology-modules.md`](ontology-modules.md)）
+## 5. Ontology × AST 唯一源码主干（详见 [`ontology-modules.md`](ontology-modules.md)）
 
-- `route-tables/current.yaml` 默认加载（`HARMONY_AGENT_ROUTE_TABLE` 可覆盖路径，`sourceScopeRouting: false` 仅供对照关闭）。
-- 当命中模块 `scopeKind === 'module'` 且模块 Ontology 生效时：
-  - 工作区为三端合并快照，模型直调 `read_project_file`/`search_project_text`/`list_project_files` 时 `SourceRouteCapability.wrapTool` 剥离 `target`（统一走 `incident` 主槽，避免未建子槽报 `unbound`）；物理端归属由扩展名 `file_platform` 记录（如 `.kt` → android，`.m` → ios，`.ets` → harmony）。
-  - 模型工具面摘除 `prepare_source`/`prepare_h5_source`、`code_index` 目录工具、旧图导航工具（`search_code_symbols`/`get_code_outline`/`trace_code_path`）与内部 `get_symbol_menu`；不注入 `prepare_source` 绑定提示与旧图导航提示；`load_skill` 白名单排除 `dynamic-source-context`。
-  - 挂载 `ontology_map`（紧凑页面/方法区间/路由跳转图菜单）与 `ontology_read`（按 `pages` 自动 AST 打包、`items`+`symbols` 按方法名、`start_line/end_line` 窗口三种模式），内部读页走 `read_project_file` 经 `RoundGuard` 与 `ObservationRegistry` 登记真实 `ev_id`。
-  - `ontology_read` 列入上下文外置 `STATE_TOOLS`（证据结果不被外置压缩丢弃）；返回句柄 `E1/E2...` 在终稿校验与输出前由 `deps.expandHandles` 自动还原为真实 `ev-ID`。
+- **模块与非模块统一走 Ontology**：只要会话有源码工具且 `sourceScopeRouting !== false`（默认开启），就挂载 `ontology_map` 与 `ontology_read`；`sourceScopeRouting: false` 为显式关闭 Ontology 的对照臂。模块命中（`matchSourceRouteModule` 纯函数匹配 `routeModules`）时额外预载 curated `OntologyModuleContext`。
+- **全量文件索引与真实路径解析**：Python 仓库 MCP 新增内部元数据工具 `snapshot_file_index`（`ProjectInspector.all_project_files`：先收集全部文本文件再按字典序排序，**绝不再用 `list_project_files(limit=500)` 的遍历序前 500 截断列表**做路由或补路径前缀）。该工具与 `get_symbol_menu` 都只供后端内部调用，模型工具面删除，不占 `RoundGuard` 模型工具次数也不登记为证据。
+  - 修复前 500 截断使模块 `allowedFiles` 只剩 11～236 个随机残存文件，66% YAML `source` 缺顶层前缀的页面 `matchWorkspacePath` 解析到不存在的裸路径（全量索引下 246/246 = 100% 可解析），导致 `outline_degraded` 大面积假死；现在 `enrichOntologyWithAstMenu`/`ensureContextReady` 始终按全量索引重解析 `relativePath`。
+- **非模块白名单已整体删除**：`source-scope-router.ts` 从 2,133 行精简为模块匹配纯函数与遥测类型；不再注入 `allowed_files`、不再过滤搜索结果行、不再打 `out_of_scope_read` 标签、不再后台 `callHidden` 预读源码算 import 依赖，旧的 `filterTraceRecord`/图工具 wrapper 全部物理删除。搜索工具默认扫描窗口 `max_search_files` 从 5,000 提升至 50,000（覆盖全仓文本文件一次扫完，消除宽搜假 0 命中）。
+- **模型可见源码工具面**（`codeBackbone` 下统一）：
+  - 保留：`ontology_map`（默认模块地图；`query` 按页面/类/文件名查全仓 AST 菜单；`paths` 直接拉文件 AST 菜单；`page` 拉指定模块页完整菜单）、`ontology_read`（`items`+`symbols` 精确整段方法、`pages` 核心方法打包、`start_line/end_line` 行窗口）、兜底 `search_project_text` 与 `read_project_file`；
+  - 移除：`search_code_symbols`/`get_code_outline`/`trace_code_path`（旧图三件套）、`search_code_index` 目录、`list_project_files`、`load_business_context`、内部 `get_symbol_menu`/`snapshot_file_index`、`record_investigation`；模块模式或 holder 已绑定时还移除 `prepare_source`/`prepare_h5_source`（避免无意义重绑与多起子槽 MCP 进程）。
+- 模块合并快照下 `SourceRouteCapability.wrapTool` 对直调 `read_project_file`/`search_project_text` 剥离 `target`（统一走主工作区，避免传 `target=android` 落到未绑定子槽报 `unbound`）；非模块模式保留 `target` 语义供多平台槽位对照。
+- `ontology_read` 内部调用已包 `RoundGuard` 的 `read_project_file`（自身外层不重复 `guard.wrap` 以免死锁），证据写入 `ObservationRegistry` 返回真实 `ev_id` 与 `E#` 短句柄（`deps.expandHandles` 在终稿校验前展开）；`ontology_read` 在 `STATE_TOOLS` 中不被上下文外置。软时限或预算耗尽时，`ontology_map`/`ontology_read` 通过 `isClosed` 与 `RoundGuard` **同步返回 `soft_closed` 关闭**，不再出现普通工具已关而 Ontology 工具还能读的假象。
 
 ## 6. 终稿契约：干净正文 + `diagnosis-meta` + 硬规则校验
 
@@ -85,16 +90,15 @@ flowchart TD
 - `evidence_ids`（字符串数组）：引用真实观测 `ev-ID`（或 `E#` 句柄，系统自动展开），或用户输入的 `ev-user-` ID；禁止自创。
 - `claims`（数组）：`{"text": "要点简述", "evidence_ids": [...]}`，供折叠面板展示“结论→依据→文件行号”。
 
-### 6.3 `validateFinalAnswer` 硬规则（397 行，无中文语义正则）
+### 6.3 `validateFinalAnswer` 硬规则（终稿瘦身后）
 
-只校验机器字段、ID 集合、观测元数据与固定协议标记：
+只校验机器可验证的协议/ID/元数据硬规则，不再用多端绑定完整性、逐端引用配额、正则猜“是否问服务端实际结果”、旧图导航/候选未回读或读页比例凑数规则整段打回：
 
-1. 非空、无伪工具调用标签/协议泄露/未渲染占位符；判定锚点存在且合法；
-2. 引用 ID 存在且与当前 scope 匹配（`isRelevantObservation`）；
+1. 非空、无伪工具调用标签/协议泄露/未渲染占位符；判定锚点存在且唯一合法；
+2. 引用 ID 存在且与当前 scope 匹配（`isRelevantObservation`）；`cited` 合并正文内联 ev-ID、顶层契约块 `evidence_ids` 与 **`claims[].evidence_ids`**（与提示“两处任选其一”承诺一致）；
 3. `consultation_requested` 与真实协查工具调用交叉核验；`server_claim` 与未截断完成态协查回执元数据交叉核验；
-4. 代码导航命中未回读、搜索候选未回读时禁止 `located`/`probable`；
-5. `routeReadCitationIssue` 整篇读页底线：源码类结论须引用真实 `read_project_file` 读页 `ev-ID`；**纯现场观测豁免**（未引用源码证据但已引用有效未截断非投影且相关的日志/协查观测，或本轮未读源码页时豁免；只引 `search_project_text` 命中仍要求补读源码）；
-6. `bindingHistory`/`platformReferences` 纯集合规则（多端漏绑/漏尝试/漏引）与 `missingIncident`、`targetRequests` 的 `request_hashes` 匹配、`ambiguousAttempt`、`hasEvidence` 等机器状态规则。
+4. `routeReadCitationIssue` 读页底线：引用源码证据（含只引搜索命中）时必须包含真实 `read_project_file` 读页 `ev-ID`（已读源码但零引用的 `info_lookup` 同样要求补引；**纯现场观测豁免**：未引用源码证据但已引用有效未截断非投影且相关的日志/协查观测，或本轮未读源码页时豁免）；
+5. incident `located`/`probable` 保留的现场证据硬规则：有效非截断观测存在（`hasEvidence`）、不全为截断回执、`missingIncident` 时不可单凭源码判 `located`、`targetRequests` 哈希匹配、`ambiguousAttempt` 元数据规则。
 
 `followup-text-guards.ts` 的文本启发式只供知音楼后台协查综合轮（`followup-analysis.ts`）使用，不在主诊断终稿 `validateFinalAnswer` 中调用。
 
@@ -125,7 +129,7 @@ flowchart TD
 
 ## 11. 能力状态与已知边界
 
-- **Ontology 模块覆盖有限但正在扩充**：`route-tables/current.yaml` 当前有 17 个模块 Ontology（见 [`ontology-modules.md`](ontology-modules.md)）；未命中模块的问题仍走通用源码路由/搜索路径（`source-scope-router.ts`、`InvestigationPlanCapability`、`SearchCandidatesCapability` 仍在非模块路径活跃），这是后续可继续收敛的区域。
+- **源码取证已统一 Ontology 主干，残余边界在事件总线间接调用**：`route-tables/current.yaml` 当前有 17 个模块 Ontology（见 [`ontology-modules.md`](ontology-modules.md)）；非模块问题也已走 `ontology_map`/`ontology_read`，非模块白名单路由已退役。纯文本检索对跨仓 RxBus/字符串事件订阅这类间接调用链仍可能触发多轮定位搜索，已由全量搜索窗口、字面量不加引号工具契约、无进展停搜提醒与统一软关闭收敛，不在快照内的调用方应如实写缺口而非臆造。
 - **单进程运行约束**：多进程并发准入 lease/CAS 尚不支持（见根 `README.md` 功能节）；会话内串行由 admission 与 slot 保护。
 - **案例 `knowledge_entry` 仅为统计标签**：知识检索已下线，`knowledge_entry` 不反查任何知识条目，也不注入模型上下文。
 - **本地源码镜像与 GitLab 下载**：绑定快照依赖本机 mirror 缓存或 `HARMONY_AGENT_GITLAB_TOKEN` 在线拉取；缺 token 且本地无精确快照时会返回缺口而非猜测版本。

@@ -121,6 +121,7 @@ async function run(diagnosis: DiagnosisAgent, content: string, toolsets: unknown
     content,
     toolsets: toolsets as never,
     navigationPlanning: false,
+    sourceScopeRouting: false,
     searchNavigationCandidates: options.searchNavigationCandidates,
     onToolTrace: entry => { traces.push(entry); },
   })) events.push(event);

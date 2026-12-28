@@ -829,7 +829,7 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
       abortSignal,
       // 本轮开始时刻：log-mcp 据此把本轮日志实时写进独立文件（秒级粒度）。
       roundStartedAtMs: Date.parse(assistantMessage.created_at) || Date.now(),
-    }, { includeCodeCatalog: options.codeCatalogEnabled ?? true });
+    }, { includeCodeCatalog: options.codeCatalogEnabled ?? false });
 
     const capabilityContext: CapabilityContext = {
       conversationId: conversation.id,

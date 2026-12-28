@@ -64,8 +64,9 @@ export const READ_CONCURRENCY = 4;
 type DispatchWaiter = { kind: 'read' | 'exclusive'; resolve: () => void };
 
 const NO_PROGRESS_REMINDER =
-  '近期多次调用未取得新的有效信息。请检查已有结果：调整有证据支持的排查方向、改用不同来源、' +
-  '向用户追问关键缺失信息，或用已有证据收尾；不要原样重复同一查询。';
+  '近期多次调用未取得新的有效信息（含重复命中或全仓空结果）。请立即停止继续换关键词、加引号、改 file_glob 或换 target 重搜同一目标：' +
+  '直接基于已读到的源码证据收尾回答，并在缺口中写明当前快照未检索到的环节（例如某事件订阅方或调用方不在当前挂载仓内）。' +
+  '若工具返回 soft_closed 或预算已耗尽，严禁再调用任何工具。';
 
 const SOFT_DEADLINE_MESSAGE =
   '本轮已到收尾时间，工具已关闭。请立即用已有证据给出当前结论，明确证据缺口和未完成事项；不得承诺稍后执行。';

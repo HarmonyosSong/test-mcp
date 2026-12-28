@@ -30,7 +30,7 @@ React/Vite 网页 -> Mastra + Hono runtime -> 只读 MCP 能力 -> 模型供应�
 - 会话、动态快照和证据状态保存在 runtime 的 LibSQL；旧仓库登记表仅供一次性迁移读取，不参与当前源码选择。模型配置仍保存在 owner-only 的 `.data/model-config.json`，旧 `.data` JSON 可通过迁移命令导入。
 - 知音楼网页 SSO：未登录不可用业务 API；应用挂在 `/xesapp-agent` 前缀下。设计见 [`spec/sso-login-design.md`](spec/sso-login-design.md)。
 - 统一外部全栈 Agent（覆盖本项目前端、H5 和服务端）通过 Compass A2A Agent Slot 接入；诊断链路为单 loop：模型自主决定排查路径，`consult_compass` 是模型可见工具（预算 4 次/轮），完成态协查结论登记为 `kind=external` 正式观测，与本地观测同级引用。接入契约见 [`spec/compass-a2a-integration.md`](spec/compass-a2a-integration.md)，当前架构决策见 [`docs/decisions/0001-current-decisions.md`](docs/decisions/0001-current-decisions.md)。
-- 客户端只有一个统一的 `DiagnosisAgent`，HarmonyOS、iOS 和 Android 通过会话端上下文、Skill 和版本快照适配处理差异；服务端或专项 Agent 通过 A2A Agent Slot 接入，Compass 是首个具体实例。
+- 客户端只有一个统一的 `DiagnosisAgent`，源码取证统一走 **Ontology × AST 主干**（`ontology_map` 查方法菜单、`ontology_read` 按符号读源码，模块与非模块同一主路径）；HarmonyOS、iOS 和 Android 通过版本快照与物理端文件识别适配差异，Skill 仅用于日志/取人等外部工具操作手册；服务端或专项 Agent 通过 A2A Agent Slot 接入，Compass 是首个具体实例。
 - 当前架构图（Mermaid）见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。
 - 使用统计（独立模块）：页面 `/xesapp-agent/usage`，API `/xesapp-agent/api/usage/stats`。配置 `HARMONY_AGENT_USAGE_DIGEST_GROUP_ID` 后，每天 9:40（可改）向指定群推送昨日 markdown 日报：标题「问题排查助手每日使用统计(YYYY-MM-DD)」，正文为姓名 / 工号 / 使用次数表格（按次数降序；无姓名则姓名列用工号）。
 
@@ -192,7 +192,7 @@ HARMONY_MASTRA_SERVE_WEB=true npm --prefix runtime start
 
 诊断轮不挂载知识 MCP（Knowledge MCP 已删除），聊天取证依赖源码（含 Ontology×AST）、日志与 Compass 协查。源码 MCP 只按当前会话动态解析出的固定 archive 快照启动；源码检查需要 Python/uv 已安装，并已通过 `make setup` 安装 `mcp_server/` 依赖。
 
-Repository MCP 可按需挂载三个只读导航工具。用 `search_code_symbols` 或 `get_code_outline` 找到当前快照内的限定名 `qn`，再用 `trace_code_path` 查调用关系。调用候选只能用于定位，引用代码前仍须通过 `read_project_file` 回读。索引不可用或没有命中时保留文本检索。
+Repository MCP 底层仍可按需保留图索引后端（供独立 MCP 或旧对照臂使用），但 **DiagnosisAgent 模型可见工具面默认统一收敛到 Ontology × AST 主干**：`ontology_map` 返回 AST 方法区间与 URL 字面量菜单、`ontology_read` 按 `symbols`/`pages`/行区间读取完整源码并返回真实读页 `ev-ID`；`search_project_text` 与 `read_project_file` 仅作纯定位/直读兜底，不做 `allowed_files` 白名单收窄或结果过滤。模型面不再暴露 `search_code_symbols`/`get_code_outline`/`trace_code_path`、`search_code_index` 目录与内部 `get_symbol_menu`/`snapshot_file_index`。
 
 | 使用方式 | Runtime 配置 | 范围与存储 |
 | --- | --- | --- |

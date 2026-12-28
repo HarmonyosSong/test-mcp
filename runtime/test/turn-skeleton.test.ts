@@ -16,10 +16,7 @@ import {
 } from "../src/diagnosis/turn/capability.js";
 import { SkillsCapability } from "../src/diagnosis/turn/capabilities/skills.js";
 import { FinalResponseBudgetCapability } from "../src/diagnosis/turn/capabilities/final-response-budget.js";
-import {
-  SourceRouteCapability,
-  sourceRouteScopePrompt,
-} from "../src/diagnosis/turn/capabilities/source-route.js";
+import { SourceRouteCapability } from "../src/diagnosis/turn/capabilities/source-route.js";
 import type { ToolsetsInput } from "@mastra/core/agent";
 
 function makeDeps(inputOverrides: Record<string, unknown> = {}): TurnDeps {
@@ -170,25 +167,20 @@ test("FinalResponseBudgetCapability：缺省开启并在步数预留区关闭全
   assert.equal(disabled.isActive(offDeps), false);
 });
 
-test("SourceRouteCapability：路由关闭时原始候选工具不包装，范围提示函数输出模块/页面约束", () => {
-  const route = new SourceRouteCapability({ enabled: false, question: "课程入口" });
-  const raw = route.wrapCandidateRawTools();
-  assert.equal(raw, undefined);
+test("SourceRouteCapability：关闭时无提示不包工具；主干下给静态 Ontology 指引且不包装搜索过滤", () => {
+  const off = new SourceRouteCapability({ enabled: false, question: "课程入口" });
+  const offDeps = makeDeps();
+  assert.deepEqual(off.systemSections(offDeps), []);
+  const rawTool = { execute: async (args: Record<string, unknown>) => args };
+  assert.equal(off.wrapTool(offDeps, "repository", "search_project_text", rawTool), rawTool);
 
-  const prompt = sourceRouteScopePrompt(
-    {
-      moduleName: "支付模块",
-      componentName: "PaymentPage",
-      allowedFiles: ["pages/Index.ets", "components/PayButton.ets"],
-      primaryFiles: ["pages/Index.ets"],
-      dependencyFiles: ["components/PayButton.ets"],
-      routeConfidence: "high",
-    },
-    { componentName: "PaymentPage", scopePath: "", pageRoute: "", moduleName: "支付模块" },
-  );
-  assert.ok(prompt?.startsWith("【模块路由范围】模块 支付模块"));
-  assert.ok(prompt?.includes("允许文件：pages/Index.ets、components/PayButton.ets"));
-  assert.ok(prompt?.includes("read_project_file"));
+  const on = new SourceRouteCapability({ enabled: true, question: "MessagePage 怎么加载" });
+  const onDeps = makeDeps({ content: "MessagePage 怎么加载" });
+  onDeps.codeBackbone = true;
+  const sections = on.systemSections(onDeps);
+  assert.equal(sections.length, 1);
+  assert.ok(sections[0]!.includes("ontology_map") && sections[0]!.includes("ontology_read"));
+  assert.equal(on.wrapTool(onDeps, "repository", "search_project_text", rawTool), rawTool);
 });
 
 test("createPrepareStepBridge：模拟 Mastra 持久化回传 systemMessages 时，动态片段不跨步叠加", () => {

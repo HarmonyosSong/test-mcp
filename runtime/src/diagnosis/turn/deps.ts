@@ -92,6 +92,8 @@ export class TurnDeps {
   investigationScopeAssessment: InvestigationScopeAssessment;
   readonly loadedSkills = new Set<string>();
   ontology: OntologyModuleContext | null = null;
+  /** Ontology 唯一源码主干是否激活（默认开启且有源码工具时由 agent 装配置 true）。 */
+  codeBackbone = false;
   readonly shortRefs = new Map<string, string>();
   private readonly evToShort = new Map<string, string>();
 

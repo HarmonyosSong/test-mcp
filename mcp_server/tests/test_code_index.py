@@ -83,6 +83,7 @@ async def test_code_navigation_is_hidden_until_backend_is_configured(
         "search_project_text",
         "read_project_file",
         "get_symbol_menu",
+        "snapshot_file_index",
         "parse_hilog",
         "load_business_context",
     }
@@ -116,6 +117,7 @@ async def test_mcp_navigation_is_private_read_only_and_reuses_one_scoped_index(
         "search_project_text",
         "read_project_file",
         "get_symbol_menu",
+        "snapshot_file_index",
         "parse_hilog",
         "load_business_context",
     }

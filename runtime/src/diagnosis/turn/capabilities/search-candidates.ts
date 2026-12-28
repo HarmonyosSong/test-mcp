@@ -47,7 +47,7 @@ export class SearchCandidatesCapability implements DiagnosisCapability {
       ...tool,
       execute: async (args: Record<string, unknown>, context: unknown) => {
         const response = await inner(args, context);
-        const routeContext = owner.sourceRoute.runtime.navigationContext() ?? undefined;
+        const routeContext = owner.sourceRoute.navigationContext() ?? undefined;
         const decision = decideSearchNavigationCandidate(
           owner.deps.currentQuestion,
           owner.deps.investigationScopeAssessment,

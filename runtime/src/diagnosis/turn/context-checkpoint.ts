@@ -100,6 +100,37 @@ function trimByGroups(messages: readonly CheckpointMessage[], maxChars: number):
   return validateCheckpointPairing(out) ? out : [];
 }
 
+/**
+ * 终稿校验打回后的重试历史：保留本轮真实产生的 assistant tool-call 与 tool 源码结果消息，
+ * 避免模型只剩 ev-ID 目录却看不到源码而盲写或重复全量搜索。
+ */
+export function buildRetryHistory(
+  initialHistory: readonly CheckpointMessage[],
+  rawModelMessages: unknown[],
+  feedback: string,
+  maxChars = 160_000,
+): CheckpointMessage[] {
+  const baseClean = cleanJsonMessages(initialHistory.filter((m) => m.role !== "system").map((m) => ({ ...m })));
+  const fallback = () => baseClean.concat([{ role: "user", content: feedback }]);
+  try {
+    const filtered = rawModelMessages
+      .map(asCheckpointMessage)
+      .filter((m): m is CheckpointMessage => m !== null && m.role !== "system");
+    const cleaned = cleanJsonMessages(filtered);
+    const lastUserIdx = cleaned.map((m) => m.role).lastIndexOf("user");
+    const afterLastUser = lastUserIdx >= 0 ? cleaned.slice(lastUserIdx + 1) : cleaned;
+    const toolSegment = afterLastUser.filter((m) => (m.role === "assistant" && hasToolCallPart(m)) || m.role === "tool");
+    if (!toolSegment.length) return fallback();
+    const candidate = [...baseClean, ...toolSegment, { role: "user", content: feedback }];
+    if (!validateCheckpointPairing(candidate)) return fallback();
+    const budget = Math.max(maxChars, 160_000);
+    const trimmed = trimByGroups(candidate, budget);
+    return trimmed.length && validateCheckpointPairing(trimmed) ? trimmed : candidate;
+  } catch {
+    return fallback();
+  }
+}
+
 /** 从流输出对象安全提取压缩器处理后的模型上下文消息（aiV5 ModelMessage[]）。 */
 export function modelMessagesOfStreamOutput(output: unknown): unknown[] {
   try {

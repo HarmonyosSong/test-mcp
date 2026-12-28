@@ -50,6 +50,15 @@ const MAX_TOOL_CALLS = 120;
 const MAX_STEPS = 96;
 const DEFAULT_HISTORY_BUDGET_CHARS = 24_000;
 
+/** 源码 Ontology 主干下屏蔽的流程编排型 Skill（避免与 ontology_map/ontology_read 主路径争抢路线）。 */
+const FLOW_SKILL_NAMES = new Set([
+  "locate-app-issue",
+  "investigate-app-evidence",
+  "dynamic-source-context",
+  "report-app-diagnosis",
+  "compare-cross-platform",
+]);
+
 /**
  * 学而思 App 诊断 Agent 外观：Mastra 作为底层模型循环内核，
  * 业务横切逻辑通过 TurnDeps + DiagnosisCapability 组合装配。
@@ -204,15 +213,18 @@ export class DiagnosisAgent {
         })
       : null;
 
+    const rawRepositoryTools = (input.toolsets as Record<string, unknown> | undefined)?.repository as
+      Record<string, { execute?: (args: Record<string, unknown>, context: unknown) => Promise<unknown> }> | undefined;
+    const hasSourceTools = Boolean(rawRepositoryTools?.read_project_file?.execute || rawRepositoryTools?.search_project_text?.execute);
+    const codeBackbone = input.sourceScopeRouting !== false && hasSourceTools;
+    deps.codeBackbone = codeBackbone;
+
     const availableTools = new Set<string>();
     for (const tools of Object.values(input.toolsets ?? {})) {
       for (const name of Object.keys(tools)) availableTools.add(name);
     }
     const codeNavigationAvailable = availableTools.has("search_code_symbols")
       || availableTools.has("get_code_outline") || availableTools.has("trace_code_path");
-
-    const rawRepositoryTools = (input.toolsets as Record<string, unknown> | undefined)?.repository as
-      Record<string, { execute?: (args: Record<string, unknown>, context: unknown) => Promise<unknown> }> | undefined;
 
     const sourceRoute = new SourceRouteCapability({
       enabled: input.sourceScopeRouting !== false,
@@ -224,24 +236,20 @@ export class DiagnosisAgent {
     });
     await sourceRoute.init();
     deps.ontology = sourceRoute.buildOntologyForRun();
-    // Ontology 模块模式下：旧的 code-index 图导航建议与 AST 关系候选不再介入，避免与 AST 符号菜单抢路。
-    const navigationPlanningEnabled = !deps.ontology && input.navigationPlanning !== false && codeNavigationAvailable;
-    const allowedSkillNames = new Set(this.skills.available("chat", availableTools)
-      .map((skill) => skill.name)
-      .filter((name) => !(deps.ontology && name === "dynamic-source-context")));
+    const navigationPlanningEnabled = !codeBackbone && !deps.ontology && input.navigationPlanning !== false && codeNavigationAvailable;
     const searchCandidates = new SearchCandidatesCapability({
       deps,
-      enabledByInput: !deps.ontology && input.searchNavigationCandidates === true,
+      enabledByInput: !codeBackbone && !deps.ontology && input.searchNavigationCandidates === true,
       signal: input.abortSignal,
       sourceRoute,
     });
-    const candidateRawTools = sourceRoute.wrapCandidateRawTools();
     searchCandidates.initCandidateTools({
-      search_code_symbols: candidateRawTools?.search_code_symbols,
-      get_code_outline: candidateRawTools?.get_code_outline,
-      trace_code_path: candidateRawTools?.trace_code_path,
+      search_code_symbols: rawRepositoryTools?.search_code_symbols,
+      get_code_outline: rawRepositoryTools?.get_code_outline,
+      trace_code_path: rawRepositoryTools?.trace_code_path,
     });
     const planCapability = new InvestigationPlanCapability({ enabled: navigationPlanningEnabled });
+    const allowedSkillNames = new Set<string>();
     const skillsCapability = new SkillsCapability({
       skills: this.skills, deps, availableSkillNames: allowedSkillNames,
       reinjectLoadedSkills: input.skillReinjection !== false,
@@ -269,53 +277,30 @@ export class DiagnosisAgent {
     ) as ToolsetsInput;
     const guardedToolsets = composeToolsets(deps, capabilities, baseGuardedToolsets);
 
-    const recordInvestigation = createRecordInvestigationTool(deps);
-    const loadSkill = skillsCapability.createLoadSkillTool();
-    const readEvidence = createReadEvidenceTool(evictor);
-    const ontologyTools: Record<string, unknown> = {};
-    if (deps.ontology) {
-      const astMenuCache = new AstMenuCache(async (args) => {
-        const menuTool = (guardedToolsets as unknown as Record<string, Record<string, { execute?: (a: unknown, c?: unknown) => Promise<unknown> }>>).repository?.get_symbol_menu;
-        if (!menuTool?.execute) return { files: [] };
-        return menuTool.execute(args, { abortSignal: input.abortSignal });
-      });
-      try {
-        await enrichOntologyWithAstMenu(deps.ontology, astMenuCache);
-      } catch {
-        // AST 菜单预取失败不阻断主流程，ontology_read 按行号窗口回退。
-      }
-      ontologyTools.ontology_map = createOntologyMapTool(() => deps.ontology, deps);
-      // 注意：ontology_read 内部会调用已包 RoundGuard 的 read_project_file。
-      // 外层绝不可再包独占的 guard.wrap，否则 activeExclusive 与内部只读调度互相等待造成死锁。
-      ontologyTools.ontology_read = createOntologyReadTool(
-        () => deps.ontology,
-        async (args) => {
-          const readTool = (guardedToolsets as unknown as Record<string, Record<string, { execute?: (a: unknown, c?: unknown) => Promise<unknown> }>>).repository?.read_project_file;
-          if (!readTool?.execute) return { isError: true, message: "read_project_file 当前不可用" };
-          return readTool.execute(args, { abortSignal: input.abortSignal });
-        },
-        { abortSignal: input.abortSignal, astCache: astMenuCache, handleFor: (evId) => deps.handleFor(evId), onInnerTrace: (entry) => input.onToolTrace?.(entry) },
-      );
-    }
-
-    // 模型实际可见的 toolsets：get_symbol_menu 仅供内部 AST 缓存调用；
-    // Ontology 模式下摘除 prepare_source、code_index 目录与旧图导航工具，避免与合并快照/AST 菜单冲突。
+    // 模型实际可见的 toolsets：内部 AST 菜单与全量文件索引工具只供 Ontology 后端调用；
+    // Ontology 主干下模型面统一收敛为 ontology_map / ontology_read + 纯兜底 search_project_text / read_project_file。
     const modelToolsets = (() => {
+      const ontologyActive = codeBackbone || Boolean(deps.ontology);
       const copy: Record<string, Record<string, unknown>> = {};
       for (const [srv, tools] of Object.entries(guardedToolsets as unknown as Record<string, Record<string, unknown>>)) {
-        if (deps.ontology && srv === "code_index") continue;
+        if (ontologyActive && srv === "code_index") continue;
         copy[srv] = { ...tools };
       }
       const repoTools = copy.repository;
       if (repoTools) {
         delete repoTools.get_symbol_menu;
-        if (deps.ontology) {
+        delete repoTools.snapshot_file_index;
+        if (ontologyActive) {
           delete repoTools.search_code_symbols;
           delete repoTools.get_code_outline;
           delete repoTools.trace_code_path;
+          delete repoTools.list_project_files;
+          delete repoTools.load_business_context;
         }
       }
-      if (deps.ontology) {
+      const holder = (input.sourceHolder as { bound?: (slot?: string) => boolean } | undefined);
+      const workspaceAlreadyBound = Boolean(holder?.bound?.("incident"));
+      if (deps.ontology || (ontologyActive && workspaceAlreadyBound)) {
         for (const tools of Object.values(copy)) {
           delete tools.prepare_source;
           delete tools.prepare_h5_source;
@@ -323,6 +308,69 @@ export class DiagnosisAgent {
       }
       return copy as unknown as ToolsetsInput;
     })();
+
+    const modelVisibleToolNames = new Set<string>(["load_skill"]);
+    for (const tools of Object.values(modelToolsets)) {
+      for (const name of Object.keys(tools as Record<string, unknown>)) modelVisibleToolNames.add(name);
+    }
+    for (const name of this.skills.available("chat", modelVisibleToolNames)
+      .map((skill) => skill.name)
+      .filter((name) => !(codeBackbone && FLOW_SKILL_NAMES.has(name)) && !(deps.ontology && name === "dynamic-source-context"))) {
+      allowedSkillNames.add(name);
+    }
+
+    const recordInvestigation = createRecordInvestigationTool(deps);
+    const loadSkill = skillsCapability.createLoadSkillTool();
+    const readEvidence = createReadEvidenceTool(evictor);
+    const ontologyTools: Record<string, unknown> = {};
+    if (codeBackbone || deps.ontology) {
+      const guardedRepo = (guardedToolsets as unknown as Record<string, Record<string, { execute?: (a: unknown, c?: unknown) => Promise<unknown> }>>).repository;
+      const astMenuCache = new AstMenuCache(async (args) => {
+        const rawMenu = rawRepositoryTools?.get_symbol_menu;
+        if (rawMenu?.execute) return rawMenu.execute(args, { abortSignal: input.abortSignal });
+        const menuTool = guardedRepo?.get_symbol_menu;
+        if (!menuTool?.execute) return { files: [] };
+        return menuTool.execute(args, { abortSignal: input.abortSignal });
+      });
+      let enrichedKey = "";
+      const ensureContextReady = async (mapCtx: Parameters<typeof enrichOntologyWithAstMenu>[0] | null) => {
+        if (!mapCtx) return;
+        const files = await sourceRoute.ensureFileUniverse();
+        const key = `${mapCtx.moduleId}|${files.length}|${files[0] ?? ""}`;
+        if (mapCtx.astMenuReady && enrichedKey === key) return;
+        await enrichOntologyWithAstMenu(mapCtx, astMenuCache, files.length ? files : undefined);
+        enrichedKey = key;
+      };
+      if (deps.ontology) {
+        try {
+          await ensureContextReady(deps.ontology);
+        } catch {
+          // AST 菜单预取失败不阻断主流程，调用 ontology_map/read 时会重试或按行号窗口回退。
+        }
+      }
+      ontologyTools.ontology_map = createOntologyMapTool(() => deps.ontology, deps, {
+        astCache: astMenuCache,
+        fileIndex: () => sourceRoute.ensureFileUniverse(),
+        ensureContextReady,
+        isClosed: () => guard.remainingCalls <= 0,
+      });
+      // 注意：ontology_read 内部会调用已包 RoundGuard 的 read_project_file。
+      // 外层绝不可再包独占的 guard.wrap，否则 activeExclusive 与内部只读调度互相等待造成死锁。
+      ontologyTools.ontology_read = createOntologyReadTool(
+        () => deps.ontology,
+        async (args) => {
+          const readTool = guardedRepo?.read_project_file;
+          if (!readTool?.execute) return { isError: true, message: "read_project_file 当前不可用" };
+          return readTool.execute(args, { abortSignal: input.abortSignal });
+        },
+        {
+          abortSignal: input.abortSignal, astCache: astMenuCache, handleFor: (evId) => deps.handleFor(evId),
+          onInnerTrace: (entry) => input.onToolTrace?.(entry),
+          fileIndex: () => sourceRoute.ensureFileUniverse(), ensureContextReady,
+          isClosed: () => guard.remainingCalls <= 0,
+        },
+      );
+    }
 
     const agent = new Agent({
       id: "app-diagnosis",
@@ -337,12 +385,13 @@ export class DiagnosisAgent {
         this.codeIndexWindowSummary,
         deps.ontology !== null,
         allowedSkillNames,
+        codeBackbone,
       ),
       model,
       ...(this.mastra ? { mastra: this.mastra } : {}),
       tools: {
-        record_investigation: guard.wrap(recordInvestigation, "agent", "record_investigation"),
-        load_skill: guard.wrap(loadSkill, "agent", "load_skill"),
+        ...(!codeBackbone ? { record_investigation: guard.wrap(recordInvestigation, "agent", "record_investigation") } : {}),
+        ...(allowedSkillNames.size ? { load_skill: guard.wrap(loadSkill, "agent", "load_skill") } : {}),
         ...ontologyTools,
         ...(readEvidence ? { read_evidence: guard.wrap(readEvidence, "agent", "read_evidence") } : {}),
       } as never,

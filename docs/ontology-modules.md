@@ -12,29 +12,33 @@ Ontology 与 AST 各司其职，避免两种极端（纯人工维护大段 summa
 
 ## 2. 模型可见工具
 
+> 2026-12-28 更新：Ontology 已升级为**唯一源码取证主干**。只要会话挂载源码工具且 `sourceScopeRouting !== false`，**模块和非模块都挂载 `ontology_map` 与 `ontology_read`**；非模块白名单路由（`allowed_files` 搜索收窄、结果后过滤、越界打标、后台依赖预读）与旧图导航三件套/`search_code_index` 已从模型工具面摘除。显式 `sourceScopeRouting: false` 保留为非 Ontology 对照臂。
+
 ### `ontology_map`
 
-- 不传参数：返回紧凑模块地图（各端 curated 页面、角色、锚点、核心方法区间摘要与 `pageLinks` 跳转边），体积小（几 KB 内）防外置。
+- 不传参数（模块命中时）：返回紧凑模块地图（各端 curated 页面、角色、锚点、核心方法区间摘要与 `pageLinks` 跳转边），体积小（几 KB 内）防外置。
 - 传 `platform`：只看某一端（`harmony`/`android`/`ios`）。
-- 传 `page`（字符串或 1–4 个页面名）：返回指定页面的完整 AST 符号列表。
+- **传 `query`（非模块首选）**：按页面名/类名/文件名关键词在**全量快照文件索引**上匹配候选文件并批量返回真实 AST `symbols`（`name`/`kind`/`start_line`/`end_line`）与 `route_urls`；同时把模块地图里同关键词命中的 curated 页排在前面。`query` 匹配文件路径而非方法名全文，按方法名找调用点请用 `search_project_text` 兜底。
+- **传 `paths`（已知文件路径列表，最多 30）**：按工作区相对路径（自动尝试精确/后缀/文件名解析）直接返回这些文件的 AST 方法菜单。
+- 传 `page`（字符串或 1–4 个模块页面名）：返回指定模块地图页面的完整 AST 符号列表。
 
 ### `ontology_read`
 
-三种入参模式（同一轮可混用的以 schema 为准）：
+三种入参模式（模块与非模块通用）：
 
-1. **`pages: ["页面A", "页面B"]`（推荐快路径）**：每批最多 8 个页面名；后端结合 AST 方法区间与 `summary` 点名方法自动打包核心方法整段（每页最多约 12 段并合并相邻片段），逐段走 `read_project_file` 返回真实源码与读页证据句柄。
-   - **跨端同名页**：若不同平台有同名 `page.name`（如磨耳朵 ObjC 风格同名类），精确同名命中的多页会**全部读取**，段标题写成 `页面名（harmony）`/`页面名（ios）` 区分，不会只读第一页。
-   - 片段读取严格按 `read_project_file` 返回的 `next_line` 推进（`next_line` 为 `null` 即到末尾，不越过 `total_lines` 重读）；单段失败不影响同页其他段。
-2. **`items` 精细模式**：传 `relative_path`（或 `page`）+ `symbols: ["方法名"]` 按 AST 行区间取完整方法，或直接传 `start_line`/`end_line` 取指定窗口；找不到符号名时返回 `available_symbols` 供照抄重试。
-3. **窗口回退**：无 AST 菜单时以 `anchorLine` 附近窗口兜底，并在结果里说明依据。
+1. **`pages: ["页面A", "页面B"]`（整页核心方法快路径）**：每批最多 8 个页面名；模块内命中 curated 页时按 AST 方法区间与 `summary` 点名方法自动打包（跨端精确同名页全部读取并以 `页面名（平台）` 标注）；未命中模块地图的页面名会按全量文件索引做文件名 stem 解析成真实文件再取 AST 菜单读取。
+   - 片段读取严格按 `read_project_file` 返回的 `next_line` 推进（`next_line` 为 `null` 即到末尾，不越过 `total_lines` 重读）；读不到时在结果里给出真实失败原因（文件不存在/行号越界/工具关闭等），不再静默吞掉。
+2. **`items` 精细模式（推荐按方法点菜）**：传 `relative_path`（或 `page`，非模块页面名也支持文件名解析）+ `symbols: ["方法名"]` 按 AST 行区间取完整方法，或直接传 `start_line`/`end_line` 取指定窗口；找不到符号名时返回 `available_symbols` 供照抄重试。每条 `items[]` 同时返回 `ev_id` 与 `handle`（`E#` 句柄）。
+3. **窗口回退**：无 AST 菜单时以 `anchorLine`（或 1）附近窗口兜底，并在结果里说明依据。
 
-返回结果中的 `[E#]` 句柄由 `deps.expandHandles` 在终稿前统一展开成真实 `ev-ID`，模型可直接把 `E#` 写进 `diagnosis-meta` 的 `evidence_ids` / `claims[].evidence_ids`。
+返回结果中的 `E#` 句柄由 `deps.expandHandles` 在终稿前统一展开成真实 `ev-ID`；模型把句柄或真实 `ev-ID` 写进 `diagnosis-meta` 的顶层 `evidence_ids` **或** `claims[].evidence_ids` 均可（校验器对两者等价计入）。
 
 ## 3. 模块路由匹配规则（`matchSourceRouteModule`）
 
 - 参与匹配的别名：模块 `name`、顶层 `aliases` 以及各 `platforms.<plat>.aliases`（如有），长度小于 2 的别名忽略。
-- 打分方式：对每个模块找“在本轮问题（不区分英文大小写）中出现的**最长 alias 长度**”作为该模块得分；不同模块最高分若**完全相同**则判 `module_ambiguous`，不进入模块 Ontology（回退通用源码路径）；不同分则取最高分模块。
-- `scopeKind === 'module'` 后，模块工作文件范围 `allowedFiles` 来自该模块在各端列出的组件 + 页面所属组件在快照中实际存在的组件目录文件集合。
+- **ASCII 别名前缀词边界**：纯 `[A-Za-z0-9_]` 组成的别名要求匹配位置前面不是字母/数字/下划线（`(?<![A-Za-z0-9_])` 不区分大小写），避免 `ChangeCourse` 误命中 `ExchangeCourse`、`order` 误命中 `border`、`mine` 误命中 `determine`；中文/混合别名仍用子串匹配。
+- 打分方式：对每个模块找“在本轮问题中出现的**最长命中 alias 长度**”作为该模块得分；不同模块最高分若**完全相同**则判 `module_ambiguous`，不进入模块 Ontology（`sourceScopeRouting !== false` 时仍可用通用 `ontology_map(query/paths)` 取证）；不同分则取最高分模块。
+- `scopeKind === 'module'` 后，模块路由 `allowedFiles` 仅作遥测记录（组件在全量索引中的真实文件），**不再注入 `search_project_text` 的 `allowed_files`**（顺带避免全量下模块文件数超过 Python `allowed_files ≤ 1024` 上限导致搜索报错）。curated 页面 `relativePath` 用**全量快照文件索引**经 `matchWorkspacePath` 后缀解析，100% 指向磁盘真实文件。
 
 别名设计纪律：
 
@@ -71,7 +75,7 @@ Ontology 与 AST 各司其职，避免两种极端（纯人工维护大段 summa
 1. **只编辑 `route-tables/modules/<id>.yaml`**（不要手改 `current.yaml` 里的 `modules` 段，会被下次合并覆盖）。格式与示例见 [`route-tables/modules/README.md`](../route-tables/modules/README.md)。
 2. **优先复用库存页面的 `source` 和 `route`**：`current.yaml` 的 `components[].pages[]` 已记录 107 官方扫描出的路径和路由，`page.name` 与 `page.component` 必须在库存中匹配（合并校验要求 `unresolved_pages=0`）。
 3. **无 URL route 的原生 push / Tab 根 / DialogFragment 页面**：`route` 写 `""` 并在 `known_gaps` 说明真实打开方式；若不在 107 宏扫描库存里，需先用真实源码核实文件路径与类定义/方法行号，再把该页补入 `current.yaml` 对应 `components[].pages`（带 `route_source: direct_push_verified` / `tab_root_verified` / `source_dialog_verified` 标记）。
-4. **每端精选核心页**：每端一般 2～10 页，控制 `formatOntologyGuide` 体积在几 KB 内；非页面 Manager/ViewModel 不塞进 `pages`（通过 `components` 纳入工作区并在 `summary`/`known_gaps` 点名）。
+4. **每端精选核心页**：每端一般 2～10 页（`formatOntologyGuide` 已是几行静态指引、不再内嵌全页方法表，全量方法菜单由 `ontology_map()` 工具按需返回；控制页数主要是为了让 `ontology_map` 默认菜单短小好读）；非页面 Manager/ViewModel 不塞进 `pages`（通过 `components` 纳入模块范围并在 `summary`/`known_gaps` 点名）。
 5. **执行合并与校验**（仓库根目录）：
 
    ```bash
@@ -109,3 +113,43 @@ Ontology 与 AST 各司其职，避免两种极端（纯人工维护大段 summa
 | 平均工具步数 / 平均耗时 | **19.6 步 / 46.3s** | 33.0 步 / 60.9s |
 
   - “4 组全中”12/12 对 7/12 的单侧 Fisher 精确检验 p ≈ 0.0186。注意样本量小（每臂 n=12）且同题两次重复非完全独立样本，且题目都是实现逻辑梳理类（非线上日志故障定位）；结论限于此范围。原始数据与完整报告归档在本地实验目录 `experiments/agent_e2e/skeleton-phase2-ontology-2026-12-25/batch2/`（不在 git 跟踪内，含 `REPORT-BATCH2-MODULES-2026-12-28.md` 与 `scores-batch2.json`）。
+
+## 8. Ontology 唯一源码主干改造与实测记录（2026-12-28）
+
+### 根因发现：同一个 500 截断同时弄坏模块 Ontology 与非模块白名单
+
+- 旧 `ensureDecision()` 调 `list_project_files({ pattern: "**/*", limit: 500 })`，而 Python `list_project_files` 先按 `root.glob` 文件系统遍历序凑满 500 个再排序：合并工作区前 500 里 `XesMine`/`XesCourseCenter` 只有 8 个根目录配置文件（`.gitignore`、`build-profile.json5` 等），业务源码基本不在内。
+- 实测 17 模块 246 个 curated 页：按当时生产 `dec.allowedFiles` 做 `matchWorkspacePath` 仅 **84/246（34.1%）** 能解析出真实存在的文件（`home` 4/13、`login` 3/12、`mine` 8/22、`xiaosi-ai` 1/4）；用全量文件列表则 **246/246（100%）** 可解析。
+- 当天上午 24 次真实模块模型运行 trace 验证后果：`ontology_map` 返回页中 66/89（74.2%）`relative_path` 不存在且 `outline_degraded=true`；`dec.allowedFiles` 触发搜索 `allowed_files` 收窄后，78 次被收窄搜索有 **54 次（69.2%）返回 0 命中**（如 `payment` 白名单只剩 8 个文件、6 次宽搜全 0 命中）。且若只放开 500 上限不修模块搜索收窄，全量模块 `allowedFiles` 为 1,443～10,113 个，**17/17 全超 Python `allowed_files ≤ 1024` 硬上限**会让搜索全部报错。
+
+### 非模块白名单 A/B 实验（16 题分层 × 2 次 × 2 臂 = 64 次真实模型运行，均不进 Ontology 模块、0 `ontology_*` 调用）
+
+按生产 `SourceRouteCapability` 真实预检把题分成三层（`moduleId` 全为 `null`）：
+- P 组（6 题，`applied=true, scopeKind='page'` 页面白名单真生效且目标/证据文件全在白名单内）；
+- C 组（5 题，`applied=true, scopeKind='component'`，但截断导致组件白名单全是 `.gitignore`/XML/README 配置，**业务源码文件 0 个、目标文件不在白名单**）；
+- N 组（5 题，`applied=false` 路由未收窄）。
+
+结果（A = 非模块白名单开 `sourceScopeRouting=true`，B = 关 `false`，两臂均关图导航与 `code_index` 目录）：
+
+| 分层 | 模型读到源码里的事实覆盖 A / B | 最终答案关键词覆盖 A / B | 平均输入 token A / B | 平均工具步数 A / B |
+| --- | --- | --- | --- | --- |
+| 总体（32 run/臂） | 93.8% / **100.0%** | 93.0% / **95.3%** | 324,274 / **293,290** | 19.0 / **17.4** |
+| P 页面白名单 | **100.0% / 100.0%**（持平） | 100.0% / 95.8% | 284,931 / 254,066 | 15.5 / 16.5 |
+| C 失真组件白名单 | **80.0% / 100.0%**（A 臂被挡源码） | 77.5% / **90.0%** | 238,714 / **178,033**（A 多烧 34%） | 16.8 / **12.2** |
+| N 未收窄 | 100.0% / 100.0% | 100.0% / 100.0% | 457,047 / 455,617 | 25.5 / 23.7 |
+
+结论：**非模块白名单整体砍掉**。P 组 B 臂读源码覆盖也已 100%，A 臂只有轻微措辞差异且更贵；C 组 A 臂直接阻止模型读到真实源码并多烧 34% token；N 组纯多余开销。非模块定位改由 `ontology_map(query)` 给 AST 方法菜单承接，不做任何搜索掐断。原始数据在本地实验目录 `experiments/agent_e2e/skeleton-phase2-ontology-2026-12-25/nonmodule-ab/`（不在 git 跟踪内）。
+
+### 同步落地的其他结构性修复
+
+- 上下文/终稿：终稿校验移除多端绑定完整性/逐端引用配额、`asksActualServerOutcome` 正则、旧图/候选未回读与读页 25% 比例规则，并把 `claims[].evidence_ids` 与顶层 `evidence_ids` 等价计入；重答改用 `buildRetryHistory` 保留上一轮真实 tool-call 与 tool 源码结果消息，不再丢源码只给 ev-ID 目录。
+- 流程 Skill 与平行提示源解耦：源码主干下不开放 5 个流程编排型 Skill（只保留日志/取人/Token/协查工具手册型 Skill），`InvestigationPlanCapability` 与 `SearchCandidatesCapability` 不再往模型上下文注入动态提示或候选；`formatOntologyGuide` 静态瘦身且不再每步注入“尚未读页面清单”催读，`InvestigationPlanCapability` 的 `investigationHint` 在主干下同步关闭。
+- 防打转兜底：文本搜索 `max_search_files` 默认 5,000 → 50,000（全仓文本一次扫完，消除 `**/*` 前 5,000 窗口假 0 命中；历史 5,000 窗口回放脚本显式固定 `5_000`）；`search_project_text` 工具契约明确“纯字面量、不加引号、完整空结果即不存在、1～2 次换词后写快照缺口收尾”；懒代理支持可选参数 `null` 并下发前剥掉 `null`；`ontology_map`/`ontology_read` 与 `RoundGuard` 共享 `isClosed` 软关闭状态，工具全关后模型看到一致的 `soft_closed` 信号立即收尾。
+
+### 改造后全量测试与真实模型抽样验证
+
+- 测试：TS `tsc --noEmit` 0 错误、`npm --prefix runtime test` **1149/1149 全绿**（新增 `ontology-backbone.test.ts` 端到端单测覆盖全量路径解析、非模块 `query`/`symbols`、零 `allowed_files` 注入、重答保留源码、同步软关闭等；删除已退役白名单/启发式校验死测试）；Python `mcp_server` **858/858 全绿**。
+- 真实模型抽样（生产默认参数、16,137 文件合并工作区、真实 Python repo MCP，不打线上日志/协查）：
+  - 模块：`cross-report` 20/20 页 AST 符号齐全（0 降级、0 错路径）、5 工具步 / 6 次模型请求 / 12.1 万输入 token / 0 打回；`login` 12/12 页 AST 符号齐全（0 降级、0 错路径），多次抽样稳定 `info_lookup` 完成、0 打回（如 33.8s / 13 步 / 32.6 万 token / 14 claims，对照改造前 `login` 82～162 万 token、20～38 次请求）。
+  - 非模块：`MessagePage` 3～4 工具步、15～17s、约 2.9 万输入 token 完成（纯 `ontology_map`+`ontology_read`），7/7 符号读取成功；`ScanCodePage` 7 步约 25s 完成（菜单未覆盖的 API 定义用 `search_project_text` 定位文件后 `ontology_map(paths)` 拉菜单），10/10 符号读取成功；跨仓事件总线题 `BlackListUserActivity` 从 258s / 208 万 token / 3 次打回 `verdict=null` 降到 124s / 75 万 token / 0 打回 `info_lookup` 正常完成并带真实证据 claims。
+  - 边界说明：上述为小样本抽样而非大样本线上统计；跨仓事件总线/字符串回调的间接订阅方不在当前快照内时，模型仍需数次文本搜索确认缺口。

@@ -265,3 +265,19 @@ test('同轮 compare 切换真实槽位后，旧端的成功与失败缓存均�
     await holder.close();
   }
 });
+
+test('懒代理剥离可选字段 null 避免底层 Python 非空标量校验报错', async () => {
+  let received: Record<string, unknown> | null = null;
+  const holder = {
+    resolveSlot: () => ({ slot: 'incident' as const }),
+    bound: () => true,
+    findTool: () => ({
+      execute: async (args: Record<string, unknown>) => { received = args; return { ok: true }; },
+    }),
+  };
+  const tools = createLazySourceToolset(holder as never).repository as Record<string, { execute: (a: unknown, c?: unknown) => Promise<unknown> }>;
+  await tools.read_project_file!.execute({ relative_path: 'A.ets', additional_ranges: null, max_chars: null, target: 'incident' });
+  assert.deepEqual(received, { relative_path: 'A.ets' });
+  await tools.search_project_text!.execute({ query: 'foo', file_glob: null, limit: null, cursor: null });
+  assert.deepEqual(received, { query: 'foo' });
+});

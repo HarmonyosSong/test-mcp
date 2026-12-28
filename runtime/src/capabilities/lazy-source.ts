@@ -154,26 +154,26 @@ const TARGET_PARAM = {
 const PROXY_TOOLS: Record<string, ProxySpec> = {
   read_project_file: {
     description:
-      'Read one snapshot text file. When truncated, continue from next_line. Up to five later disjoint additional_ranges share the line and character limits. Cite each returned range separately.',
+      'Read one snapshot text file (fallback: prefer ontology_read by symbols for code methods). When truncated, continue from next_line. Up to five later disjoint additional_ranges share the line and character limits. Cite each returned range separately.',
     schema: z.object({
       relative_path: z.string().min(1),
-      start_line: z.number().int().min(1).optional(),
-      end_line: z.number().int().min(1).optional(),
-      max_chars: z.number().int().positive().optional(),
+      start_line: z.number().int().min(1).nullish(),
+      end_line: z.number().int().min(1).nullish(),
+      max_chars: z.number().int().positive().nullish(),
       additional_ranges: z.array(z.object({
         start_line:z.number().int().positive(),end_line:z.number().int().positive(),
-      }).strict()).min(1).max(5).optional(),
+      }).strict()).min(1).max(5).nullish(),
       ...TARGET_PARAM,
     }),
     routable: true,
   },
   search_project_text: {
     description:
-      'Search snapshot files for a case-insensitive literal. Even on empty pages, pass next_cursor as cursor with the same target, query and file_glob. If limited without a cursor, narrow file_glob. Unreadable files leave gaps.',
+      'Case-insensitive literal substring search across ALL snapshot text files. Pass raw literal query text only: NEVER wrap query in quotes and never use regex syntax (e.g. pass blackListUser, not "blackListUser"). Narrow file_glob (e.g. "**/*.java") for speed. A complete empty result (matches=[], next_cursor=null, scan_limit_reached=false) means this literal is absent from the snapshot: do NOT retry the same string with quotes, different target or case variants. If a caller is not found after 1-2 informed keyword searches, report it as a snapshot gap and finish with existing read evidence.',
     schema: z.object({
       query: z.string().min(1),
-      file_glob: z.string().optional(),
-      limit: z.number().int().positive().optional(),
+      file_glob: z.string().nullish(),
+      limit: z.number().int().positive().nullish(),
       cursor: z.string().nullish(),
       ...TARGET_PARAM,
     }),
@@ -183,6 +183,15 @@ const PROXY_TOOLS: Record<string, ProxySpec> = {
     description: 'AST method/function spans and URL string literals for snapshot files (navigation only, internal).',
     schema: z.object({
       relative_paths: z.array(z.string().min(1)).min(1).max(60),
+      ...TARGET_PARAM,
+    }),
+    routable: true,
+  },
+  snapshot_file_index: {
+    description: 'Full sorted text file path index for Ontology routing (metadata only, internal).',
+    schema: z.object({
+      pattern: z.string().optional(),
+      max_files: z.number().int().positive().optional(),
       ...TARGET_PARAM,
     }),
     routable: true,
@@ -270,8 +279,9 @@ export function createLazySourceToolset(
       description: spec.description,
       inputSchema: spec.schema,
       execute: async (args, context) => {
-        // target 是代理层路由参数，下发前剥离（底层 MCP 工具不认识它）。
+        // target 是代理层路由参数，下发前剥离；可选字段的 null 一并剔除，避免底层 Python MCP 非空标量校验报错。
         const { target, ...rest } = args as Record<string, unknown>;
+        const cleanArgs = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined && v !== null));
         // 不可路由工具（parse_hilog）永远走主槽；可路由工具显式解析，未绑定明确报错不静默回落。
         const resolved = spec.routable ? holder.resolveSlot(target) : { slot: 'incident' as SourceSlot };
         if ('unbound' in resolved) {
@@ -294,7 +304,7 @@ export function createLazySourceToolset(
             limitation: slot === 'incident' ? (spec.unboundHint ?? UNBOUND_HINT) : platformUnboundHint(slot),
           };
         }
-        return tool.execute(rest, context);
+        return tool.execute(cleanArgs, context);
       },
     });
   }

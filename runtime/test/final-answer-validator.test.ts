@@ -154,20 +154,6 @@ test('hasActionablePriorConsultation：只有在途(sent)/完成(completed)的�
   assert.equal(hasActionablePriorConsultation([{ status: 'failed' }, { status: 'completed' }]), true);
 });
 
-test('多端问题漏绑「从未尝试」的端 → 打回；补绑后放行', () => {
-  const { registry, id } = registryWithObservation();
-  const text = `判定：已定位\n三端入参给法一致，见 ${id}。`;
-  const question = '鸿蒙、iOS、安卓三端 userinfo 接口 talModifyTime 入参怎么给';
-  // 复刻 2026-12-07 评测 three_0001 死因：只绑两端就收尾
-  const partial: BindingHistory = { attempted: new Set(['harmony', 'ios']), bound: new Set(['harmony', 'ios']), roundBound: new Set(['harmony', 'ios']) };
-  const check = validateFinalAnswer(text, registry, { question, bindingHistory: partial });
-  assert.equal(check.ok, false);
-  if (!check.ok) assert.match(check.feedback, /安卓|android/);
-
-  const full: BindingHistory = { attempted: new Set(['harmony', 'ios', 'android']), bound: new Set(['harmony', 'ios', 'android']), roundBound: new Set(['harmony', 'ios', 'android']) };
-  assert.equal(validateFinalAnswer(text, registry, { question, bindingHistory: full }).ok, true);
-});
-
 test('多端问题缺端但已尝试绑定失败（如实缺口）→ 放行', () => {
   const { registry, id } = registryWithObservation();
   const text = `判定：可能定位\n鸿蒙与 iOS 入参一致（${id}）；安卓快照未登记该版本，缺口已说明。`;
@@ -209,43 +195,12 @@ test('谎称端级读不到的中文正则已下线，不再按措辞正则打�
   assert.equal(validateFinalAnswer(text, registry, { question: 'iOS 入参怎么给', bindingHistory: unbound }).ok, true);
 });
 
-test('信息查询判定的多端逻辑查询漏绑同样打回（绑定完整性不由判定词 gating）', () => {
-  const { registry, id } = registryWithObservation();
-  // 复刻 conv-f83a287019：三端逻辑梳理，绑 harmony+android，ios 从未尝试，判定信息查询
-  const text = `判定：信息查询\n三端跨报逻辑梳理（${id}）。iOS 端未绑定，三端里只能给两端。`;
-  const question = '帮我梳理一下详细三端跨续报的逻辑，鸿蒙 iOS 安卓';
-  const history: BindingHistory = { attempted: new Set(['harmony', 'android']), bound: new Set(['harmony', 'android']), roundBound: new Set(['harmony', 'android']) };
-  const check = validateFinalAnswer(text, registry, { question, bindingHistory: history });
-  assert.equal(check.ok, false);
-  if (!check.ok) assert.match(check.feedback, /iOS/);
-});
-
 test('查学员信息（信息查询判定、未绑源码）不触发绑定完整性校验', () => {
   const { registry } = registryWithObservation();
   const text = '判定：信息查询\n学员信息如下。';
   const question = '学员在鸿蒙和 iOS 都有设备，查一下';
   const none: BindingHistory = { attempted: new Set(), bound: new Set(), roundBound: new Set([]) };
   assert.equal(validateFinalAnswer(text, registry, { question, bindingHistory: none }).ok, true);
-});
-
-test('「三端」不点名的多端查询漏绑同样打回（复刻 conv-2937fb9153）', () => {
-  const { registry, id } = registryWithObservation();
-  const text = `判定：信息查询\n三端跨报逻辑差异文档（${id}）。`;
-  const question = '帮我梳理一下详细三端跨续报的逻辑，期间调用什么接口 如何处理路由 不同业务报名入参数等，整理一个差异文档';
-  const history: BindingHistory = { attempted: new Set(['harmony', 'android']), bound: new Set(['harmony', 'android']), roundBound: new Set(['harmony', 'android']) };
-  const check = validateFinalAnswer(text, registry, { question, bindingHistory: history });
-  assert.equal(check.ok, false);
-  if (!check.ok) assert.match(check.feedback, /iOS/);
-});
-
-test('审计#1：工具异常判定不再是逃生门——本轮真绑过仍校验漏绑', () => {
-  const { registry, id } = registryWithObservation();
-  const text = `判定：工具异常\n三端逻辑（${id}），iOS 未绑定。`;
-  const question = '三端跨报逻辑梳理';
-  const history: BindingHistory = { attempted: new Set(['harmony', 'android']), bound: new Set(['harmony', 'android']), roundBound: new Set(['harmony', 'android']) };
-  const check = validateFinalAnswer(text, registry, { question, bindingHistory: history });
-  assert.equal(check.ok, false);
-  if (!check.ok) assert.match(check.feedback, /iOS/);
 });
 
 test('审计#8：多轮对比已挂载对照端、本轮零 prepare_source → 不误打回', () => {
@@ -281,24 +236,6 @@ test('审计#8：本轮重绑一端+已挂载其余两端 → 可用绑定齐全
   assert.equal(validateFinalAnswer(text, registry, { question, bindingHistory: history }).ok, true);
 });
 
-test('校验8：本轮真绑端零取证 → 打回；取证齐放行；仅历史可用不点亮守卫', () => {
-  const { registry, id } = registryWithObservation();
-  const text = `判定：信息查询\n鸿蒙实现已核实（${id}）；iOS/安卓待补，请确认是否继续逐端取证。`;
-  const question = '鸿蒙 iOS 安卓三端跨报逻辑梳理';
-  const full = { attempted: new Set(['harmony', 'ios', 'android'] as const), bound: new Set(['harmony', 'ios', 'android'] as const), roundBound: new Set(['harmony', 'ios', 'android'] as const) };
-  const check = validateFinalAnswer(text, registry, { question, bindingHistory: full, evidencedPlatforms: new Set(['harmony'] as const) });
-  assert.equal(check.ok, false);
-  if (!check.ok) {
-    assert.match(check.feedback, /iOS/);
-    assert.match(check.feedback, /安卓/);
-    assert.match(check.feedback, /绑定不是取证|读取\/搜索/);
-  }
-  assert.equal(validateFinalAnswer(text, registry, { question, bindingHistory: full, evidencedPlatforms: new Set(['harmony', 'ios', 'android'] as const) }).ok, true);
-  // 仅历史可用（roundBound 空）：多轮续查不点亮取证守卫（审计 #8 同口径）
-  const historical = { attempted: new Set(['harmony', 'ios', 'android'] as const), bound: new Set(['harmony', 'ios', 'android'] as const), roundBound: new Set<never>() };
-  assert.equal(validateFinalAnswer(text, registry, { question, bindingHistory: historical, evidencedPlatforms: new Set(['harmony'] as const) }).ok, true);
-});
-
 test('校验8 豁免：单端问题 / 不传 evidencedPlatforms（向后兼容）', () => {
   const { registry, id } = registryWithObservation();
   const text = `判定：信息查询\n实现已核实（${id}）。`;
@@ -306,41 +243,6 @@ test('校验8 豁免：单端问题 / 不传 evidencedPlatforms（向后兼容�
   assert.equal(validateFinalAnswer(text, registry, { question: '鸿蒙跨报逻辑', bindingHistory: single, evidencedPlatforms: new Set() }).ok, true);
   const full = { attempted: new Set(['harmony', 'ios', 'android'] as const), bound: new Set(['harmony', 'ios', 'android'] as const), roundBound: new Set(['harmony', 'ios', 'android'] as const) };
   assert.equal(validateFinalAnswer(text, registry, { question: '鸿蒙 iOS 安卓三端跨报', bindingHistory: full }).ok, true);
-});
-
-test('同名文件逐端引用，删去任一端、仅放在代码块或拿日志代替均会打回', async () => {
-  const { sourceRouteOf, platformReferences } = await import('../src/diagnosis/source-binding.js');
-  const mount = (platform: string) => [{ repository_id: platform, resolved_commit:'v1', mount_path:'' }];
-  const scope = {
-    platform:'harmony', source_repositories:mount('harmony'),
-    compare_sources:{
-      ios:{ platform:'ios', bound_at:'1', source_repositories:mount('ios') },
-      android:{ platform:'android', bound_at:'2', source_repositories:mount('android') },
-    },
-  };
-  const registry = new ObservationRegistry({ resolveSource: target => sourceRouteOf(scope, target) });
-  const platforms = ['harmony','android','ios'] as const;
-  for (const target of platforms) {
-    registry.capture('read_project_file', { target }, { path:'Route.ts', content:'return true;' });
-  }
-  registry.capture('query', {}, { logs:[{ message:'example' }] });
-  const refs = platformReferences(registry.entries.values(), scope);
-  const context = { scope, question:'三端差异', platformReferences:refs,
-    bindingHistory:{ attempted:new Set(platforms), bound:new Set(platforms), roundBound:new Set<never>() } };
-  const ids = [...registry.entries.keys()];
-  const check = (body: string) => validateFinalAnswer('判定：信息查询\n' + body, registry, context);
-  // 字符计数/行号文本冲突正则已下线，保留平台读页 ID 集合漏引硬规则
-  assert.equal(check(ids.join(' ')).ok, true);
-  for (const [i, label] of ['鸿蒙','安卓','iOS'].entries()) {
-    const omitted = ids.filter((_, n) => n !== i).join(' ');
-    const result = check(omitted + '\n```ts\n' + ids[i] + '\n```');
-    assert.equal(result.ok, false);
-    if (!result.ok) assert.ok(result.feedback.includes(label));
-  }
-  // Searching an unimplemented side can succeed with no matches and no ID.
-  refs.delete('ios');
-  assert.equal(check(ids.slice(0,2).join(' ')).ok, true);
-  assert.equal(validateFinalAnswer('判定：证据不足\n仅安卓', registry, { ...context, question:'安卓' }).ok, true);
 });
 
 test('缺现场硬规则按 missingIncident 布尔与观测 kind 元数据判断，不靠正文承认措辞正则', () => {
@@ -405,47 +307,6 @@ test('缺现场布尔字段触发时，源码推测不能判 located；正文承
   const reply = '判定：可能定位\n仅凭源码推测 ' + id;
   assert.equal(validateFinalAnswer(reply, registry, { missingIncident: true }).ok, true);
   assert.equal(validateFinalAnswer(reply.replace('可能定位', '已定位'), registry, { missingIncident: true }).ok, false);
-});
-
-test('未指定请求编号时也不能用客户端源码证明服务端实际结果', () => {
-  const {registry,id} = registryWithObservation();
-  const text = '判定：已定位（仅客户端，远端证据不足）\n客户端调用已核实 '+id;
-  for (const question of ['核实调用链，能否确认服务端已保存？','这次后端是否已经写入订单？',
-    '服务器收到数据了吗？','本次服务侧是否成功受理？']) {
-    const check = validateFinalAnswer(text,registry,{question});
-    assert.ok(!check.ok && check.feedback.includes('服务端实际结果'),question);
-    assert.equal(validateFinalAnswer('判定：可能定位\n服务端已保存 '+id,registry,{question}).ok,false);
-    assert.equal(validateFinalAnswer('判定：证据不足\n仅核实客户端 '+id,registry,{question}).ok,true);
-  }
-  for (const question of ['不问服务端是否已保存，只看客户端实参','假设服务器已收到，如何实现回调？',
-    '后端是否支持保存？','只问后端保存逻辑是否已经实现','确认客户端成功后服务端保存接口如何调用？']) {
-    assert.equal(validateFinalAnswer('判定：已定位\n实现见 '+id,registry,{question}).ok,true,question);
-  }
-  registry.capture('query',{}, {logs:[{message:'服务端订单确已写入'}]});
-  const log = [...registry.entries.values()].find(entry=>entry.kind==='log')!;
-  const question = '这次后端是否已经写入订单？';
-  assert.equal(validateFinalAnswer('判定：已定位\n写入记录 '+log.id,registry,{question}).ok,true);
-  for (const marker of ['projection','truncated']) {
-    const partial = {...log,observation_context:{[marker]:true}};
-    assert.equal(validateFinalAnswer('判定：已定位\n写入记录 '+log.id,
-      {has:()=>true,get:()=>partial},{question}).ok,false);
-  }
-});
-
-test('已挂载端明确要求逐端核实，漏查时退回，零命中和失败不要求编造引用',()=>{
-  const {registry,id} = registryWithObservation();
-  const text = '判定：证据不足\n鸿蒙见 '+id+'，安卓尚无可引用原文。';
-  const platforms = new Set(['harmony','android'] as const);
-  const options = {
-    question:'逐端核对鸿蒙和 Android 的调用链。',
-    bindingHistory:{bound:platforms,attempted:platforms,roundBound:new Set<never>()},
-    comparisonTargets:platforms,evidencedPlatforms:new Set(['harmony'] as const),
-  };
-  const check = validateFinalAnswer(text,registry,options);
-  assert.equal(check.ok,false);
-  if (!check.ok) assert.match(check.feedback,/安卓.*读取\/搜索/);
-  assert.ok(validateFinalAnswer(text,registry,{...options,evidencedPlatforms:platforms}).ok);
-  assert.ok(validateFinalAnswer(text,registry,{...options,comparisonTargets:new Set(['harmony'])}).ok);
 });
 
 test('快照缺失/条件假设等中文句子不再触发文本正则误报', () => {
@@ -907,4 +768,44 @@ test('显式源码路由：整篇同时引用读页与搜索定位信息时不�
     { requireReadPageCitation: true },
   );
   assert.equal(check.ok, true);
+});
+
+test('已退役的多端绑定完整性、逐端引用配额与正则猜服务端意图不再整段打回', () => {
+  const { registry, id } = registryWithObservation();
+  const partial: BindingHistory = { attempted: new Set(['harmony']), bound: new Set(['harmony']), roundBound: new Set(['harmony']) };
+  // 三端问题只绑一端：硬规则不整段打回，由模型在正文如实说明缺口
+  assert.equal(validateFinalAnswer(`判定：信息查询\n鸿蒙已核实（${id}），iOS/安卓待补`, registry, {
+    question: '三端入参怎么给', bindingHistory: partial,
+  }).ok, true);
+  // 正则猜服务端实际结果不再拦截有真实观测引用的 located
+  assert.equal(validateFinalAnswer(`判定：已定位\n已核实调用链 ${id}`, registry, {
+    question: '这次后端是否已经写入订单？',
+  }).ok, true);
+  // 读页引用只保留底线、不做 25% 比例配额：引用 1 个真实读页即通过（即使历史读过很多页）
+  for (let i = 0; i < 15; i += 1) {
+    registry.capture('read_project_file', { relative_path: `f${i}.ets` }, { path: `f${i}.ets`, content: 'x' });
+  }
+  assert.equal(validateFinalAnswer(`判定：信息查询\n结论见 ${id}`, registry, {
+    requireReadPageCitation: true, structuredEvidenceIds: [id], readHandleCatalog: 'many',
+  }).ok, true);
+});
+
+test('incident located 引用全部为截断回执元数据时仍按硬规则拒绝', () => {
+  const { registry } = registryWithObservation();
+  registry.capture('query', {}, { logs: [{ message: '服务端订单确已写入' }] });
+  const log = [...registry.entries.values()].find((entry) => entry.kind === 'log')!;
+  const partial = { ...log, observation_context: { truncated: true } };
+  assert.equal(validateFinalAnswer('判定：已定位\n写入记录 ' + log.id, { has: () => true, get: () => partial }, { question: '后端是否写入' }).ok, false);
+});
+
+test('契约块 claims[].evidence_ids 中的真实读页与顶层 evidence_ids 等价计入读页引用校验', () => {
+  const registry = new ObservationRegistry({ sourceContext: { repository_id: 'repo-1', resolved_commit: 'a'.repeat(40) } });
+  const captured = registry.capture('read_project_file', { relative_path: 'A.ets' }, { path: 'A.ets', start_line: 1, end_line: 2, content: 'a\nb' }) as { evidence_refs: Array<{ id: string }> };
+  const readId = captured.evidence_refs[0]!.id;
+  const check = validateFinalAnswer('判定：信息查询\n方法已读取。', registry, {
+    requireReadPageCitation: true,
+    structuredEvidenceIds: [],
+    structuredClaimEvidenceIds: [readId],
+  });
+  assert.equal(check.ok, true, JSON.stringify(check));
 });

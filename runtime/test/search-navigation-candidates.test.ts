@@ -270,7 +270,7 @@ test('声明范围很宽时，只读到后半段重叠不算回读候选位置',
   assert.equal(tracker.state().followedByRead, true);
 });
 
-test('未回读时，搜索结果附带的 AST 候选不能被登记为最终答案证据', () => {
+test('无真实证据 ID 的 located 结论仍被硬规则拦截（不因候选附带参数豁免）', () => {
   const registry = new ObservationRegistry();
   const question = '请列出所有 setMode 调用所在行。';
   const rejected = validateFinalAnswer('判定：已定位\nsetMode 由 cellForRowAt 在 537 行调用。', registry, {
@@ -281,7 +281,7 @@ test('未回读时，搜索结果附带的 AST 候选不能被登记为最终答
     },
   });
   assert.equal(rejected.ok, false);
-  if (!rejected.ok) assert.match(rejected.feedback, /AST 关系候选.*回读|read_project_file/);
+  if (!rejected.ok) assert.match(rejected.feedback, /ev-ID|read_project_file/);
 });
 
 test('中文业务问题无路由上下文时保持 not_eligible，路由命中页面后按 outbound 评估', () => {

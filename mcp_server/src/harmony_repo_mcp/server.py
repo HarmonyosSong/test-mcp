@@ -55,6 +55,11 @@ def create_mcp_server(workspace: Path) -> FastMCP:
         """
         return build_symbol_menu(inspector, relative_paths)
 
+    @server.tool(annotations={"readOnlyHint": True, "destructiveHint": False})
+    def snapshot_file_index(pattern: str = "**/*", max_files: int = 50_000) -> dict:
+        """Return full sorted text file paths for Ontology path resolution (metadata only, internal)."""
+        return inspector.all_project_files(pattern=pattern, max_files=max_files)
+
     register_file_reader_tools(server, inspector)
     register_log_parser_tools(server, inspector)
     register_business_context_tools(server, inspector)
