@@ -335,3 +335,124 @@ test('下游合并位置只按新增行列推进，额外位置不采信另一�
   await tool.execute({column:25,path:'B.ts'});
   assert.equal(guard.stalled,true);
 });
+
+test('签名归一：省略参数、显式 null 与默认值共享缓存签名（undefined 键保持区分）', async () => {
+  const guard = guardWith();
+  let calls = 0;
+  const tool = guard.wrap(fakeTool(async () => {
+    calls += 1;
+    return { path: 'src/a.ets', start_line: 1, end_line: 1, content: 'let x = 1' };
+  }), 'repository', 'read_project_file');
+
+  await tool.execute({ relative_path: 'src/a.ets' }, undefined);
+  await tool.execute({ relative_path: 'src/a.ets', target: null, start_line: null }, undefined);
+  await tool.execute({ relative_path: 'src/a.ets', target: 'incident', start_line: 1, max_chars: 6000 }, undefined);
+  await tool.execute({ relative_path: 'src/a.ets', max_chars: null }, undefined);
+  await tool.execute({ relative_path: 'src/a.ets', extra: undefined }, undefined);
+
+  assert.equal(calls, 2, 'null 参数等价省略命中缓存；显式 undefined 额外键仍区分签名');
+  assert.equal(guard.stats.cacheHits, 3);
+});
+
+test('完整空搜短路：同路由同 query/file_glob 换 limit 重搜直接复用，不重复扫描也不耗调用预算', async () => {
+  const guard = guardWith();
+  let calls = 0;
+  const tool = guard.wrap(fakeTool(async () => {
+    calls += 1;
+    return {
+      matches: [], scanned_files: 5000, unreadable_files: 0,
+      truncated: false, scan_limit_reached: false, next_cursor: null,
+    };
+  }), 'repository', 'search_project_text');
+
+  const first = await tool.execute({ query: 'blackListUser', limit: 5 }, undefined) as { result: { matches: unknown[] } };
+  assert.deepEqual(first.result.matches, []);
+  assert.equal(guard.stats.attempts, 1);
+
+  const second = await tool.execute({ query: 'blackListUser', limit: 50, target: 'incident' }, undefined) as {
+    already_scanned_empty?: boolean;
+    matches?: unknown[];
+    next_cursor?: string | null;
+    coverage_hint?: string;
+  };
+  assert.equal(second.already_scanned_empty, true);
+  assert.deepEqual(second.matches, []);
+  assert.equal(second.next_cursor, null);
+  assert.match(String(second.coverage_hint), /已完整扫描且为 0 命中/);
+  assert.equal(calls, 1, '换 limit 重搜不再触发真实扫描');
+  assert.equal(guard.stats.attempts, 1, '空搜短路不消耗调用硬预算');
+  assert.equal(guard.stats.cacheHits, 1);
+
+  await tool.execute({ query: 'otherSymbol', limit: 50 }, undefined);
+  await tool.execute({ query: 'blackListUser', limit: 50, file_glob: '**/*.kt' }, undefined);
+  assert.equal(calls, 3, '不同关键词或不同 file_glob 不受影响');
+});
+
+test('完整空搜按源码路由隔离：不同 target 路由互不短路', async () => {
+  const observations = new ObservationRegistry({
+    resolveSource: (target) => ({
+      platform: null,
+      mounts: [],
+      key: target === 'ios' ? 'route-ios' : 'route-main',
+    }),
+  });
+  const guard = guardWith({ observations });
+  let calls = 0;
+  const tool = guard.wrap(fakeTool(async () => {
+    calls += 1;
+    return {
+      matches: [], scanned_files: 1200, unreadable_files: 0,
+      truncated: false, scan_limit_reached: false, next_cursor: null,
+    };
+  }), 'repository', 'search_project_text');
+
+  await tool.execute({ query: 'k', target: 'incident' }, undefined);
+  await tool.execute({ query: 'k', target: 'ios' }, undefined);
+  assert.equal(calls, 2, '不同源码路由各自执行一次');
+  await tool.execute({ query: 'k', target: 'ios', limit: 99 }, undefined);
+  assert.equal(calls, 2, '同一 iOS 路由换 limit 被短路');
+});
+
+test('部分窗口空页不短路；全空游标链走到完整终端页后才短路', async () => {
+  const guard = guardWith();
+  let calls = 0;
+  const partial = guard.wrap(fakeTool(async (args) => {
+    calls += 1;
+    return {
+      matches: [], scanned_files: 5000, unreadable_files: 0,
+      scan_limit_reached: true, truncated: false,
+      next_cursor: args.cursor ? null : 'next-win',
+    };
+  }), 'repository', 'search_project_text');
+
+  await partial.execute({ query: 'p', limit: 10 }, undefined);
+  await partial.execute({ query: 'p', limit: 50 }, undefined);
+  assert.equal(calls, 2, '首屏为部分窗口空页（scan_limit_reached=true）不得短路换 limit');
+
+  calls = 0;
+  const chain = guard.wrap(fakeTool(async (args) => {
+    calls += 1;
+    if (!args.cursor) {
+      return {
+        matches: [], scanned_files: 5000, unreadable_files: 0,
+        scan_limit_reached: true, truncated: false, next_cursor: 'c1',
+      };
+    }
+    return {
+      matches: [], scanned_files: 300, unreadable_files: 0,
+      scan_limit_reached: false, truncated: false, next_cursor: null,
+    };
+  }), 'repository', 'search_project_text');
+
+  await chain.execute({ query: 'chain', limit: 5 }, undefined);
+  assert.equal(calls, 1);
+  const beforeDone = await chain.execute({ query: 'chain', limit: 99 }, undefined) as { result?: { next_cursor?: string } };
+  assert.equal(beforeDone.result?.next_cursor, 'c1');
+  assert.equal(calls, 2, '游标链未走完前换 limit 仍允许继续扫描');
+
+  await chain.execute({ query: 'chain', cursor: 'c1' }, undefined);
+  assert.equal(calls, 3);
+  const afterDone = await chain.execute({ query: 'chain', limit: 999 }, undefined) as { already_scanned_empty?: boolean };
+  assert.equal(afterDone.already_scanned_empty, true);
+  assert.equal(calls, 3, '整条游标链全空且完整走完后才短路');
+});

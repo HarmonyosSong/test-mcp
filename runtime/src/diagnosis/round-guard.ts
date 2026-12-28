@@ -1,5 +1,5 @@
 import { CODE_INDEX_MCP_TOOL_NAMES } from '../model/metadata.js';
-import { EmptySearchCoverage, searchHint } from './source-search.js';
+import { EmptySearchCoverage, lastSearchPage, nextEmptyWindow, searchHint, type SourceSearchPage } from './source-search.js';
 import { sourceReadHint } from './source-read.js';
 import { projectLogResult, unwrapLogResult } from './log-projection.js';
 import type { ObservationRegistry } from './observations.js';
@@ -10,8 +10,10 @@ import type { ObservationRegistry } from './observations.js';
  * 保留的护栏（资源与防呆，不指挥流程）：
  * - 独立读取有界并发，状态变更按提交顺序独占执行；
  * - 调用/失败硬上限（防烧钱兜底）；
- * - 同签名失败禁原样重试（transient 允许一次）；
- * - 可复用结果缓存（签名 + 注册表存在性校验）。
+ * - 同签名失败禁原样重试（transient 允许一次），签名前剔除值为 null 的 nullish 参数（等价省略后取默认）；
+ * - 可复用结果缓存（签名 + 注册表存在性校验）；
+ * - 完整空搜短路：同一源码路由 + query + file_glob 已完整扫描为 0 命中后，
+ *   再次不带 cursor 发起同范围搜索（含换 limit）直接复用空结果，不再重复全仓扫描。
  *
  * 从编排改为软提醒的：
  * - 连续无进展不再硬阻断进 finalize 阶段；达到阈值时在工具结果里附提醒文本，
@@ -86,8 +88,16 @@ function stableValue(value: unknown): unknown {
   return [typeof value, value];
 }
 
+function withoutNullArgs(args: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(args).filter(([, value]) => value !== null));
+}
+
 function stableSignature(server: string, name: string, args: Record<string, unknown>): string {
-  return JSON.stringify([server, name, stableValue({ ...(DEFAULT_TOOL_ARGS[name] ?? {}), ...args })]);
+  return JSON.stringify([server, name, stableValue({ ...(DEFAULT_TOOL_ARGS[name] ?? {}), ...withoutNullArgs(args) })]);
+}
+
+function emptySearchScopeKey(routeKey: string, args: Record<string, unknown>): string {
+  return JSON.stringify([routeKey, args.query ?? '', args.file_glob ?? '**/*']);
 }
 
 function transientFailure(error: unknown): boolean {
@@ -227,6 +237,8 @@ export class RoundGuard {
 
   private readonly searchCoverage = new EmptySearchCoverage();
   readonly emptySearches = this.searchCoverage.routes;
+  private readonly completedEmptySearches = new Map<string, number>();
+  private readonly pendingEmptyCursors = new Set<string>();
   private readonly cache = new Map<string, unknown>();
   private readonly failedSignatures = new Map<string, boolean>();
   private readonly resultSignatures = new Set<string>();
@@ -392,6 +404,24 @@ export class RoundGuard {
         return this.maybeNudge(cached);
       }
     }
+    const emptyKey = name === 'search_project_text' && args.cursor == null
+      ? emptySearchScopeKey(route?.key ?? '', args)
+      : null;
+    if (emptyKey && this.completedEmptySearches.has(emptyKey)) {
+      this.stats.cacheHits += 1;
+      this.noteNoProgress(true);
+      return this.maybeNudge({
+        matches: [],
+        scanned_files: this.completedEmptySearches.get(emptyKey),
+        unreadable_files: 0,
+        truncated: false,
+        scan_limit_reached: false,
+        next_cursor: null,
+        already_scanned_empty: true,
+        coverage_hint: '该字面量在当前源码路由与 file_glob 下已完整扫描且为 0 命中（改 limit 重搜结果相同）。' +
+          '请勿换 limit、加引号或改大小写重搜同一目标；请换有依据的新符号/关键词，或直接基于已读证据收尾并写明缺口。',
+      });
+    }
     if (this.failedSignatures.get(signature) === false) {
       this.stats.blocked += 1;
       throw new Error('同一调用签名已失败，禁止原样重试；请更换有依据的参数或报告证据缺口');
@@ -429,6 +459,7 @@ export class RoundGuard {
         if (typeof result === 'object' && result !== null && !Array.isArray(result)) {
           const page = { ...result, matches: 'matches' in result && Array.isArray(result.matches) ? result.matches : undefined };
           if (route) this.searchCoverage.observe(route.key, args, page);
+          this.observeEmptySearchCompletion(route?.key ?? '', args, page);
           const coverage = searchHint(page);
           if (coverage) guided = { ...result, coverage_hint: coverage };
         }
@@ -479,6 +510,26 @@ export class RoundGuard {
       throw error;
     } finally {
       if (isRead) this.executingReads -= 1;
+    }
+  }
+
+  /** 仅当整条游标链每一页均为 0 命中且终端页完整扫完时，才把该 (route, query, file_glob) 记为完整空搜。 */
+  private observeEmptySearchCompletion(routeKey: string, args: Record<string, unknown>, page: SourceSearchPage): void {
+    if (!Array.isArray(page.matches) || page.matches.length) return;
+    if (typeof page.scanned_files !== 'number' || !Number.isSafeInteger(page.scanned_files) || page.scanned_files <= 0 ||
+        (page.unreadable_files !== undefined && page.unreadable_files !== 0)) return;
+    const key = emptySearchScopeKey(routeKey, args);
+    const cursorKey = (cursor: string) => JSON.stringify([key, cursor]);
+    if (args.cursor != null && (typeof args.cursor !== 'string' || !this.pendingEmptyCursors.has(cursorKey(args.cursor)))) return;
+    const next = nextEmptyWindow(page);
+    if (next && next !== args.cursor) {
+      this.pendingEmptyCursors.add(cursorKey(next));
+      return;
+    }
+    if (lastSearchPage(page) ||
+        (args.cursor == null && page.next_cursor == null &&
+         page.truncated === undefined && page.scan_limit_reached === undefined)) {
+      this.completedEmptySearches.set(key, page.scanned_files);
     }
   }
 
