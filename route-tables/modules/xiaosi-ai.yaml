@@ -1,0 +1,81 @@
+schema_version: 1
+module:
+  id: xiaosi-ai
+  name: 小思AI
+  aliases:
+  - 小思AI
+  - 小思ai
+  - 小思
+  - AI小思
+  - 小思助手
+  - 小思对话
+  - 小思悬浮窗
+  - 小思AI助手
+  - 小思语音
+  - xiaosiAI
+  - xiaosi
+  - MainAIPage
+  - AiFullScreenDialog
+  business: 小思 AI 对话助手（客户端原生承载容器 + 内嵌 H5/WebSocket 会话）：鸿蒙 MainAIPage（talxesapp://xes/MainAIPage，加载 xiaosiAIUrl 默认
+    https://mobile.speiyou.com/ai/chat，AIWebNodeController 保活、AIDialogViewModel 会话与返回控制、小思悬浮窗 JSBridge 与 TTS/ASR
+    音频互斥）；安卓 HomeActivity 的 AI 小思 Tab（XES_AI_CONFIG_XIAO_SI 与 XES_MAIN_AI_XIAO_SI_STATE 开关）与 AiFullScreenDialog（WebSocket
+    会话弹窗）及 AppWebViewActivity 的悬浮球 JSBridge（xesApp_nativeAbility_showAIFloat/hideAIFloat）。严格区分：AI 搜索/AI 拍搜（AiSearchActivity、AISearchResultPage、AIOpenTakePicturePage）属于搜索拍照业务，不在小思
+    AI 模块内；H5 前端工程在独立仓（xes_ai_chat_web），不在原生快照内。
+  platforms:
+    harmony:
+      components:
+      - XesWebView
+      pages:
+      - name: MainAIPage
+        component: XesWebView
+        source: XesWebView/src/main/ets/components/AIPage/MainAIPage.ets:12
+        route: talxesapp://xes/MainAIPage
+        role: entry
+        summary: 鸿蒙小思 AI 主页面容器（`talxesapp://xes/MainAIPage`）：从全局存储读取 `xiaosiAIUrl`（默认 `https://mobile.speiyou.com/ai/chat`，`xiaosiAIUrlUpdate`
+          监听 URL 变化），通过 `AIWebNodeController` 挂载保活 Web 节点，`aboutToAppear` 更新会话 URL，页面隐藏/返回时控制容器显隐与小思弹窗返回（同文件 `RefreshCallback`/`refreshEvent`）。
+      summary: 鸿蒙小思 AI 原生侧集中在 XesWebView 的 AIPage 目录与桥接文件：MainAIPage 是页面壳，AIWebNodeController（NodeContainer 保活）、AIDialogViewModel（URL/返回逻辑）和悬浮窗
+        JSBridge（RegisterHandlerUtil 中“小思AI 展示/关闭”处理）为配套核心文件。
+      known_gaps:
+      - curated pages 只收有路由页面 MainAIPage；同目录非页面核心文件 components/AIPage/AIWebNodeController.ets、AIDialogViewModel.ets
+        以及 components/RegisterHandlerUtil.ets（小思悬浮窗 handler）、NativeCallH5Util.ets 均在 XesWebView 模块工作区文件内，可直接 read_project_file
+        读取。
+      - 小思 AI 对话 H5 前端工程位于独立仓 xes_ai_chat_web（默认线上地址 https://mobile.speiyou.com/ai/chat），不在客户端原生快照内。
+    android:
+      components:
+      - apphome
+      pages:
+      - name: AiFullScreenDialog
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/home/dialog/AiFullScreenDialog.kt:62
+        route: ''
+        role: action
+        summary: 安卓小思 AI 全屏会话弹窗 Fragment（DialogFragment，无独立 ARouter route）：通过 `showDialog` 触发会话初始化与连接（源码含 `wss://openai.speiyou.com/ws-gateway/api/v1/ws`
+          等正式/灰度/测试 WebSocket 网关地址），管理沉浸式窗口尺寸与生命周期（`onCreate`、`onViewCreated`、dismiss 释放连接）。
+      - name: HomeActivity
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/home/HomeActivity.kt
+        route: /xes/app/HomeActivity
+        role: entry
+        summary: 安卓小思 AI 首页 Tab/弹窗调度入口（ARouter `/xes/app/HomeActivity`）：AI 相关核心集中在 `createAiFullScreenDialog` 与
+          Tab 装配逻辑——读取 `XES_AI_CONFIG_XIAO_SI` 和开关状态动态插入 AI Tab，`createAiFullScreenDialog` 创建并复用 AiFullScreenDialog
+          实例，点击后走全屏 `showDialog` 弹出。
+      - name: AppWebViewActivity
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/web/AppWebViewActivity.java
+        route: /xes/app/AppWebViewActivity
+        role: action
+        summary: 安卓 H5 内小思 AI 弹窗与悬浮球桥接宿主（`/xes/app/AppWebViewActivity`）：通过 `openAiFullScreenDialog` 以 `AI_FRAGMENT_TAG`
+          打开/复用 AiFullScreenDialog（权限弹窗前用 `dismissAiFullScreenDialogIfNeeded` 临时收起避免遮挡）；`registerDanjunFloatHandlers`/`canShowDanjunFloat`
+          处理 H5 的 `xesApp_nativeAbility_showAIFloat`/`hideAIFloat` 悬浮球显隐桥接。
+      summary: 安卓小思 AI 无独立 @Route Activity，以 AiFullScreenDialog（WebSocket 全屏会话弹窗）+ HomeActivity AI Tab 调度 + AppWebViewActivity
+        悬浮球/弹窗桥接三位一体实现，均位于 apphome 组件内。
+      known_gaps:
+      - AiFullScreenDialog 为 DialogFragment 弹窗，无 ARouter @Route（route 留空，已作为已验证 DialogFragment 页面补入路由表组件库存）；其 WebSocket
+        连接与消息协议封装在同目录的 ViewModel/管理类文件中（AiFullScreenDialog.kt 同包及 mvp/home 目录），可在模块工作区继续阅读。AI 搜索/拍搜页（AiSearchActivity/AISearchResultPage）刻意未纳入本模块。
+    ios:
+      components: []
+      pages: []
+      summary: ''
+      known_gaps:
+      - iOS 侧在 107 本地 Pod 源码快照中未检索到独立原生小思 AI 页面类或 ai/chat 字面量：小思 AI 对话主体为独立 H5 前端工程（xes_ai_chat_web），iOS 原生侧承载可能在二进制框架或未挂载组件中。按不编造路由原则
+        iOS curated pages 与 components 留空，建议用 search_project_text 在已挂载源码中搜索 Browser/JSBridge 相关线索或挂载小思 H5 仓核实。

@@ -1,0 +1,119 @@
+schema_version: 1
+module:
+  id: schedule
+  name: 课表
+  aliases:
+  - 课表
+  - 课表模块
+  - 课表页面
+  - 课程表
+  - 我的课表
+  - 未来课表
+  - 课表日程
+  - 上课日程
+  - 课表日历
+  - 课程日历
+  - ClassSchedule
+  - Timetable
+  - ClassCalendar
+  - CourseSchedule
+  business: 三端课表与上课日程：课表页/学习 Tab 课表入口（周/日历视图展示讲次时间、校区/线上信息与冲突提醒）、未来课表、按 Tab 切换的班级课表与已结束课表，以及一对一排课日程页（作为对照单独列出）。边界：调课/转班操作流分别归
+    course-adjust 与 transfer-class 模块，本模块聚焦课表展示与日程查询，不混入调课流程。
+  platforms:
+    harmony:
+      components:
+      - XesStudy
+      - XesCalendar
+      pages:
+      - name: StudyTabPage
+        component: XesStudy
+        source: XesStudy/src/main/ets/components/StudyTabPage.ets:101
+        route: talxesapp://xes/XesStudy/StudyTabPage
+        role: entry
+        summary: 鸿蒙学习 Tab 主页面（`talxesapp://xes/XesStudy/StudyTabPage`）：学习域总入口，含课程数据列表源管理与筛选（`filterChange`），直接提供课表日历（`talxesapp://Study/ClassCalendarPage`）与已结课（`talxesapp://Study/EndClassPage`）等路由跳转。
+      - name: XesClassSchedulePage
+        component: XesStudy
+        source: XesStudy/src/main/ets/components/classSchedule/XesClassSchedulePage.ets:25
+        route: talxesapp://Study/ClassSchedulePage
+        role: list
+        summary: 鸿蒙课表页（`talxesapp://Study/ClassSchedulePage`）：`getTimetableListApi` 请求课表讲次数据，`getConflictClassListApi`
+          与 `generateConflictRemindHTML` 生成时间冲突提醒 HTML，`getStartOfDayTimestamp` 按自然日起点对齐日程。
+      - name: XesClassCalendarPage
+        component: XesStudy
+        source: XesStudy/src/main/ets/components/classSchedule/XesClassCalendarPage.ets:35
+        route: talxesapp://Study/ClassCalendarPage
+        role: list
+        summary: 鸿蒙课程日历课表页（`talxesapp://Study/ClassCalendarPage`）：`Calendar`/`TabLet` 渲染日历与分 Tab 课表，`getCurriculumListApi`
+          与 `getTimetableListApi` 拉取课程/课表列表，支持多账号/学员切换（`getAccountListApi`、`onAccountChange` 与 `toggleChanged`）。
+      - name: OneOnOneSchedule
+        component: XesCourseCenter
+        source: XesCourseCenter/src/main/ets/scheduleModule/View/OneOnOneSchedule.ets:31
+        route: talxesapp://xes/course/OneOnOneSchedule
+        role: list
+        summary: 一对一排课日程页（`talxesapp://xes/course/OneOnOneSchedule`，与班课课表区分）：按筛选栏选择条件（`initFillterBar`、`filterColumnSelectCallBack`）过滤
+          1v1 可排日程列表（`initList`），偏购课前的时段挑选而非已有班课课表。
+      summary: 鸿蒙课表在 XesStudy 的 classSchedule 目录（XesClassSchedulePage 周/列表课表与 XesClassCalendarPage 日历课表），学习 Tab（StudyTabPage）是主要入口之一，XesCalendar
+        日历组件已纳入模块工作区。
+      known_gaps:
+      - XesCalendar 组件在 107 @XESEntry 扫描中无独立路由页（日历基础视图组件），已纳入平台 components 供工作区文件覆盖；课表接口与 ViewModel 数据拼装位于 XesStudy
+        classSchedule 非页面文件中，可在模块工作区继续阅读。
+    android:
+      components:
+      - classroom
+      pages:
+      - name: NewClassScheduleActivity
+        component: classroom
+        source: classroom/src/main/java/com/xes/classroom/mvp/schedule/activity/NewClassScheduleActivity.java
+        route: /classroom/ClassScheduleActivity
+        role: entry
+        summary: 安卓新课表主页面（ARouter `/classroom/ClassScheduleActivity`）：`initCalendar` 初始化日历控件并请求月视图标记点（`requestPreAndNowAndNextMonthPint`/`requestCalendarPoint`），`check2SyncCalendar`
+          检查系统日历权限并支持同步课表到本地日历，点击讲次可跳 `/ClassLearn/ClassLearnDetail`。
+      - name: FutureClassScheduleActivity
+        component: classroom
+        source: classroom/src/main/java/com/xes/classroom/mvp/schedule/activity/FutureClassScheduleActivity.java
+        route: /classroom/FutureClassScheduleActivity
+        role: list
+        summary: 安卓未来课表页（`/classroom/FutureClassScheduleActivity`）：`checkIntentParams` 解析筛选参数，`initCalendar` 展示未来日期课表，`tryMoveMonthTitle`
+          处理月份标题吸顶与列表联动，`setEmptyStatus` 处理空课表展示。
+      - name: MyClassActivity
+        component: classroom
+        source: classroom/src/main/java/com/xes/classroom/mvp/schedule/activity/MyClassActivity.java
+        route: /classroom/MyClassActivity
+        role: list
+        summary: 安卓我的课程/班级课表页（`/classroom/MyClassActivity`）：多 Tab 课程列表容器（`setTabViewWidth`、`switchTab`、`initTabListener`
+          切换不同课程分类 Tab），按 Tab 展示班级/课程日程列表。
+      - name: NewEndClassActivity
+        component: classroom
+        source: classroom/src/main/java/com/xes/classroom/mvp/schedule/activity/NewEndClassActivity.java
+        route: /classroom/NewEndClassActivity
+        role: list
+        summary: 安卓已结束课程列表页（`/classroom/NewEndClassActivity`）：`initAdapter` 配置已结课列表适配器，`requestList`/`getClassListResult`
+          分页加载已结束班级，`requestUnfinishedTask` 拉取未完成任务提示。
+      summary: 安卓课表在 classroom 模块（NewClassScheduleActivity 主课表带系统日历同步、FutureClassScheduleActivity 未来课表、MyClassActivity
+        我的课程多 Tab、NewEndClassActivity 已结课列表）。
+      known_gaps:
+      - 课表接口与日历绘制自定义 View 在 classroom 非 Activity 文件中，已包含在 classroom 组件工作区文件中；1v1 排课挑选页在购课链路中（非班课课表主入口），安卓本模块以 classroom
+        班课课表为主。
+    ios:
+      components:
+      - XesAppMain
+      pages:
+      - name: XesAppFutureTimetableViewController
+        component: XesAppMain
+        source: XesAppMain/XesAppMain/Class/Business/Timetable/Controller/XesAppFutureTimetableViewController.m:31
+        route: talxesapp://Main/FutureClassScheduleActivity
+        role: entry
+        summary: iOS 课表/未来课程表主控制器（`talxesapp://Main/FutureClassScheduleActivity`）：`-requestClassDateListInfoWithDate:`
+          拉取有课日期标记，`-loadDataWithDate:isSelected:` 与 `-requestClassListInfoWithDate:isSelected:` 按选中日期加载当日课程列表，并处理月维度冲突班级日期数据（`-handleQueryConflictClassDateListSuccessWithMonthKey:`）。
+      - name: XesAppOneOnOneScheduleViewController
+        component: XesAppCourseCenter
+        source: XesAppCourseCenter/Classes/CourseClassList/CoursePath/ViewController/XesAppOneOnOneScheduleViewController.m:73
+        route: talxesapp://CourseCenter/XesAppOneVOneGoodsList
+        role: list
+        summary: iOS 一对一排课日程页（`talxesapp://CourseCenter/XesAppOneVOneGoodsList`，作为课表对照而非班课课表）：`-loadFilterData`/`-requestData`
+          按城市/校区筛选加载可约时段列表，与班课课表视图结构不同。
+      summary: iOS 课表主入口为 XesAppFutureTimetableViewController（XesAppMain 的 Timetable 目录），日历/列表子视图与冲突数据处理集中在 Timetable
+        目录的 View/ViewModel 文件中。
+      known_gaps:
+      - iOS 班课课表的日历/格子视图以自定义 UIView 子组件呈现，107 路由扫描只收录入口控制器 XesAppFutureTimetableViewController；Timetable 目录全部源码均在本模块
+        iOS 工作区文件内，可通过 search_project_text / read_project_file 读取子视图实现。

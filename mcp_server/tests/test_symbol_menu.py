@@ -93,6 +93,74 @@ async def test_symbol_menu_handles_missing_and_path_escape(tmp_path: Path):
         assert len(bad) == 2
         assert all(f["outline_degraded"] for f in bad)
         with pytest.raises(ToolError, match="relative_paths"):
-            await client.call_tool(
-                "get_symbol_menu", {"relative_paths": []}, raise_on_error=True
-            )
+            await client.call_tool("get_symbol_menu", {"relative_paths": []}, raise_on_error=True)
+
+
+@pytest.mark.asyncio
+async def test_symbol_menu_recovers_objc_methods_despite_local_parse_errors(tmp_path: Path):
+    (tmp_path / "Cashier.m").write_text(
+        """#import "Cashier.h"
+#define PAY_KEY @"talxesapp://Order/Pay"
+@implementation Cashier
+- (void)viewDidLoad {
+    NSURL *u = [NSURL URLWithString:@"talxesapp://Order/Pay"];
+    [super viewDidLoad];
+}
+- (void)requestList {
+    NSString *api = @"/backstage/xes/pay/v1/getTypeList";
+}
+- (void)payNow:(id)order withType:(NSInteger)kind {
+    if (kind == 1) { [self requestList]; }
+}
+@end
+""",
+        encoding="utf-8",
+    )
+    async with Client(create_mcp_server(tmp_path)) as client:
+        res = await client.call_tool("get_symbol_menu", {"relative_paths": ["Cashier.m"]})
+    f = res.data["files"][0]
+    names = {s["name"] for s in f["symbols"]}
+    assert {"-viewDidLoad", "-requestList", "-payNow:withType:"}.issubset(names), f
+    assert all(s["kind"] == "method" for s in f["symbols"])
+    load = next(s for s in f["symbols"] if s["name"] == "-viewDidLoad")
+    assert load["start_line"] == 4 and load["end_line"] == 7
+    assert any("talxesapp://Order/Pay" in u["url"] for u in f["route_urls"])
+    assert f["outline_degraded"] is False
+
+
+@pytest.mark.asyncio
+async def test_symbol_menu_supports_files_larger_than_128kb_and_kotlin_classes(tmp_path: Path):
+    padding = "// filler comment line for large page file\n" * 4200
+    (tmp_path / "BigWeb.java").write_text(
+        "public class BigWeb {\n"
+        + padding
+        + "    public void openAi() { }\n    public void closeAi() {}\n}\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "AiDialog.kt").write_text(
+        """package demo
+open class AiDialog : BaseDialog() {
+    fun showDialog() {
+        connectSocket()
+    }
+    private fun connectSocket() {}
+    companion object {
+        fun createTag() = "ai"
+    }
+}
+""",
+        encoding="utf-8",
+    )
+    assert (tmp_path / "BigWeb.java").stat().st_size > 128_000
+    async with Client(create_mcp_server(tmp_path)) as client:
+        res = await client.call_tool(
+            "get_symbol_menu", {"relative_paths": ["BigWeb.java", "AiDialog.kt"]}
+        )
+    by = {f["relative_path"]: f for f in res.data["files"]}
+    big_names = {s["name"] for s in by["BigWeb.java"]["symbols"]}
+    assert {"openAi", "closeAi"}.issubset(big_names)
+    assert by["BigWeb.java"]["outline_degraded"] is False
+    kt_names = {s["name"] for s in by["AiDialog.kt"]["symbols"]}
+    assert {"showDialog", "connectSocket", "createTag"}.issubset(kt_names)
+    for s in by["AiDialog.kt"]["symbols"]:
+        assert s["owner"] == "AiDialog" and s["kind"] == "method"

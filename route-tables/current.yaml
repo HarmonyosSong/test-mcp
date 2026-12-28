@@ -14,7 +14,7 @@ coverage:
     explicit :path local pods); pages=@XesAppCurrentClassService + XESRouterModel
     registerURLModel scanned from each Pod 107 tag per app variant; identical page
     route across app variants is one page row with apps[]
-  modules: modules=4 from route-tables/modules/*.yaml (module/capability ontology;
+  modules: modules=11 from route-tables/modules/*.yaml (module/capability ontology;
     unresolved_components=0, unresolved_pages=0)
 sources:
   harmony:
@@ -406,6 +406,8 @@ components:
     kind: page
     route: talxesapp://xes/login/LoginPage
     source: XesBusiness/XesLogin/src/main/ets/xeslogin/pages/LoginPage.ets:48
+  module_ids:
+  - login
 - platform: harmony
   name: xesBusinessComm
   type: har
@@ -613,6 +615,7 @@ components:
   module_ids:
   - course-adjust
   - cross-report
+  - schedule
   - transfer-class
 - platform: harmony
   name: XesOrder
@@ -713,6 +716,7 @@ components:
   - course-adjust
   - cross-report
   - order
+  - payment
   - transfer-class
 - platform: harmony
   name: XesStudy
@@ -790,7 +794,9 @@ components:
     route: xegapp://grindingear/hearingform
     source: XesStudy/src/main/ets/components/CloudLearningForEnglish/View/XEGGrindEarHearingFormViewController.ets:16
   module_ids:
+  - audio
   - course-adjust
+  - schedule
 - platform: harmony
   name: XesHomePage
   type: har
@@ -814,6 +820,8 @@ components:
     kind: page
     route: talxesapp://xes/video/VideoDetailComponent
     source: XesHomePage/src/main/ets/components/video/VideoDetailComponent.ets:28
+  module_ids:
+  - home
 - platform: harmony
   name: XesMine
   type: har
@@ -1004,6 +1012,7 @@ components:
   module_ids:
   - course-adjust
   - cross-report
+  - login
   - transfer-class
 - platform: harmony
   name: XesUtilTool
@@ -1031,6 +1040,9 @@ components:
     kind: page
     route: talxesapp://xes/MainAIPage
     source: XesWebView/src/main/ets/components/AIPage/MainAIPage.ets:12
+  module_ids:
+  - h5
+  - xiaosi-ai
 - platform: harmony
   name: XesMediaModule
   type: har
@@ -1046,6 +1058,8 @@ components:
     kind: page
     route: talxesapp://XesMediaModule/XesPlayerPage
     source: XesMediaModule/src/main/ets/MediaPlayerView/XesPlayerPage.ets:11
+  module_ids:
+  - audio
 - platform: harmony
   name: XesCommonUI
   type: har
@@ -1060,6 +1074,8 @@ components:
   source_path: XesCalendar
   business: 日历/课表与日程；关键词：课表、日历、calendar、经纬度、地图
   pages: []
+  module_ids:
+  - schedule
 - platform: harmony
   name: XesAnalytics
   type: har
@@ -1134,6 +1150,7 @@ components:
     source: XesClassLearn/src/main/ets/page/PointCardPage.ets:9
   module_ids:
   - cross-report
+  - h5
   - transfer-class
 - platform: harmony
   name: XesLogService
@@ -1256,12 +1273,20 @@ components:
   - name: XesBaseActivity
     kind: activity
     source: apphome/src/main/java/com/xes/jazhanghui/activity/base/XesBaseActivity.java
+  - name: AiFullScreenDialog
+    kind: dialog_fragment
+    source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/home/dialog/AiFullScreenDialog.kt:62
+    route_source: source_dialog_verified
   source_ref: apphome-V7.107.0.9-SNAPSHOT-2874
   source_commit: 387c543c167ff7903803a075992cf89540f93ad1
   module_ids:
+  - audio
   - course-adjust
   - cross-report
+  - h5
+  - home
   - transfer-class
+  - xiaosi-ai
 - platform: android
   name: atc_course
   type: android_gradle_module
@@ -1445,6 +1470,8 @@ components:
     route_line: 52
   source_ref: classroom-V7.107.0.9-SNAPSHOT-2874
   source_commit: 387c543c167ff7903803a075992cf89540f93ad1
+  module_ids:
+  - schedule
 - platform: android
   name: common_ktx
   type: android_gradle_module
@@ -1747,6 +1774,7 @@ components:
   module_ids:
   - course-adjust
   - cross-report
+  - home
 - platform: android
   name: purchase
   type: android_gradle_module
@@ -1840,6 +1868,7 @@ components:
   - course-adjust
   - cross-report
   - order
+  - payment
   - transfer-class
 - platform: android
   name: search
@@ -2142,6 +2171,7 @@ components:
   module_ids:
   - course-adjust
   - cross-report
+  - login
   - transfer-class
 - platform: android
   name: vip
@@ -2285,6 +2315,8 @@ components:
     route_line: 54
   source_ref: xeslogin-V7.107.0.12-SNAPSHOT-11
   source_commit: 6020646ac10eb8675fcf2a0c1f3b983d72909f5f
+  module_ids:
+  - login
 - platform: android
   name: xesscan
   type: android_gradle_module
@@ -2695,6 +2727,8 @@ components:
       senior_school_ios: SeniorSchool_v7.107.0_1_20261203
       xes_app_ios: XesApp_v7.107.0_1_20261203
     description: 英语口语岛任务入口
+  module_ids:
+  - h5
 - platform: ios
   name: CloudLearning_CommonPaper_HD
   type: pod
@@ -3451,6 +3485,8 @@ components:
       senior_school_ios: SeniorSchool_v7.107.0_1_20261203
       xes_app_ios: XesApp_v7.107.0_1_20261203
     description: 英语口语岛任务入口
+  module_ids:
+  - audio
 - platform: ios
   name: CloudLearning_GameTask
   type: pod
@@ -3656,6 +3692,7 @@ components:
       xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
   module_ids:
   - cross-report
+  - h5
 - platform: ios
   name: XesAppCameraKit
   type: pod
@@ -3982,6 +4019,7 @@ components:
   module_ids:
   - course-adjust
   - cross-report
+  - schedule
   - transfer-class
 - platform: ios
   name: XesAppEncryption
@@ -3997,6 +4035,8 @@ components:
   business: JSBridge
   pages: []
   page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+  module_ids:
+  - h5
 - platform: ios
   name: XesAppKit
   type: pod
@@ -4098,9 +4138,20 @@ components:
     source_refs:
       senior_school_ios: SeniorSchool_v7.107.0_1_20261203
       xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesAppColorfulHomePageVC
+    kind: page
+    source: XesAppMain/XesAppMain/Class/Home/ViewController/Home8.0/XesAppColorfulHomePageVC.m:65
+    route_source: tab_root_verified
+  - name: XesAppColorfulHomeVC
+    kind: page
+    source: XesAppMain/XesAppMain/Class/Home/ViewController/Home8.0/XesAppColorfulHomeVC.m:33
+    route_source: tab_root_verified
   module_ids:
   - course-adjust
   - cross-report
+  - home
+  - login
+  - schedule
   - transfer-class
 - platform: ios
   name: XesAppMediator
@@ -4395,10 +4446,15 @@ components:
     source_refs:
       senior_school_ios: SeniorSchool_v7.107.0_1_20261203
       xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesAppCashierDeskViewController
+    kind: page
+    source: XesAppOrder/Classes/OrderBusiness/ShoppingCharts/Controller/XesAppCashierDeskViewController.m:109
+    route_source: direct_push_verified
   module_ids:
   - course-adjust
   - cross-report
   - order
+  - payment
   - transfer-class
 - platform: ios
   name: XesAppProtect
@@ -4595,8 +4651,13 @@ components:
       senior_school_ios: SeniorSchool_v7.107.0_1_20261203
       xes_app_ios: XesApp_v7.107.0_1_20261203
       xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
+  - name: XesAppLoginViewController
+    kind: page
+    source: XesAppUserCenter/Classes/ViewController/Login/XesAppLoginViewController.m:99
+    route_source: direct_push_verified
   module_ids:
   - cross-report
+  - login
 - platform: ios
   name: XesAppWebImage
   type: pod
@@ -4855,6 +4916,8 @@ components:
       senior_school_hd_ios: SeniorSchoolHD_v5.107.0_1_20261203
       xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
     description: 语文电台列表页
+  module_ids:
+  - audio
 - platform: ios
   name: CloudLearning_CourseLearn_HD
   type: pod
@@ -5256,6 +5319,128 @@ components:
       xuejiayun_ios_hd: XesAppHD_v5.107.0_1_20261203
     description: 英语口语岛任务入口
 modules:
+- id: audio
+  name: 音频
+  aliases:
+  - 音频
+  - 音频播放
+  - 音频播放器
+  - 播放器
+  - 音频播放失败
+  - 磨耳朵
+  - 英语磨耳朵
+  - 课文音频
+  - 听音频
+  - 音频列表
+  - AudioPlayer
+  - AudioPlay
+  - GrindingEar
+  business: 音频播放与磨耳朵/泛听：通用音频播放器页（播放/暂停、进度拖拽、歌词/字幕、倍速、定时关闭、循环/单曲播放模式）、播放列表，以及英语磨耳朵业务（频道列表、频道收听列表、听单表单与后台/子窗口播放控制）。边界：纯视频播放器不作为主
+    curated 页；磨耳朵频道入口与播放详情在鸿蒙/iOS 的本地页面壳与底层播放器 SDK 中协作，部分列表由 H5 或跨端容器承载。
+  platforms:
+    harmony:
+      components:
+      - XesMediaModule
+      pages:
+      - name: XesAppAudioPlayerPage
+        component: XesMediaModule
+        source: XesMediaModule/src/main/ets/MediaAudioPlayView/XesAppAudioPlayerPage.ets:38
+        route: talxesapp://XesMediaModule/XesAppAudioPlayerPage
+        role: entry
+        summary: 鸿蒙通用音频播放器页（`talxesapp://XesMediaModule/XesAppAudioPlayerPage`）：`initPlayer`
+          初始化播放器，`startAndPauseAction`/`startAction` 控制播放暂停，歌词下载（`downloadLrc`）与播放模式/列表状态监听（`__playModelChange`/`__playListChange`），完成后回调
+          `completedListener` 切下一首。
+      - name: XesMusicPlayerList
+        component: XesStudy
+        source: XesStudy/src/main/ets/components/CloudLearningForEnglish/View/XesMusicPlayerList.ets:8
+        route: talxesapp://english/enAnswer/XesMusicPlayerList
+        role: list
+        summary: 鸿蒙英语音频/音乐播放列表页（`talxesapp://english/enAnswer/XesMusicPlayerList`）：`build`
+          渲染播放列表项与时长格式化（`getMMSSFromMS`），作为磨耳朵/音频播放列表容器页。
+      - name: XEGGrindingEarChannelListViewController
+        component: XesStudy
+        source: XesStudy/src/main/ets/components/CloudLearningForEnglish/View/XEGGrindingEarChannelListViewController.ets:10
+        route: talxesapp://english/enAnswer/BookAudioActivity
+        role: entry
+        summary: 鸿蒙磨耳朵频道列表页（`talxesapp://english/enAnswer/BookAudioActivity`）：`getCourseData`
+          拉取磨耳朵课程频道数据，`listView` 渲染频道列表，点击频道跳磨耳朵收听页 `talxesapp://english/englishPassiveListen/listenChanelActivity`。
+      - name: XEGGrindEarChannelViewController
+        component: XesStudy
+        source: XesStudy/src/main/ets/components/CloudLearningForEnglish/View/XEGGrindEarChannelViewController.ets:10
+        route: talxesapp://english/englishPassiveListen/listenChanelActivity
+        role: list
+        summary: 鸿蒙磨耳朵频道内容页（`talxesapp://english/englishPassiveListen/listenChanelActivity`）：`getCourseData`
+          加载当前频道音频列表，`listView` 展示音频条目，并提供听单表单路由跳转 `xegapp://grindingear/hearingform`。
+      - name: XEGGrindEarHearingFormViewController
+        component: XesStudy
+        source: XesStudy/src/main/ets/components/CloudLearningForEnglish/View/XEGGrindEarHearingFormViewController.ets:16
+        route: xegapp://grindingear/hearingform
+        role: action
+        summary: 鸿蒙磨耳朵听单/播放表单页（`xegapp://grindingear/hearingform`）：`convertToXesAudioPlayList`
+          与 `setXesAudioPlayModel` 把听单数据组装成播放器歌单并下发播放参数，`itemClickAction` 点选音频，`createSubWindow`
+          与 `onBackgroundAction` 处理子窗口/后台播放形态。
+      summary: 鸿蒙通用音频播放器在 XesMediaModule（XesAppAudioPlayerPage）；英语磨耳朵本地页面在 XesStudy
+        的 CloudLearningForEnglish/View 目录（频道列表→频道内容→听单表单），底层媒体播放能力由媒体/播放器组件提供。
+      known_gaps:
+      - 磨耳朵列表页代码较薄（大量列表数据与播放控制委托给 ViewModel/公共播放管理类与跨端播放器组件），完整播放器内核与接口请求文件在 XesMediaModule/XesStudy
+        非页面文件中，可通过模块工作区搜索阅读。
+    android:
+      components:
+      - apphome
+      pages:
+      - name: AudioPlayActivity
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/audioplay/view/AudioPlayActivity.java
+        route: "/xes/app/AudioPlayActivity"
+        role: entry
+        summary: 安卓音频/泛听播放器页（ARouter `/xes/app/AudioPlayActivity`）：基于公共播放器 SDK（`AudioPlayManager`、`PlayMode`
+          循环模式）实现播放页；支持歌词展示（`showLrcData`）、进度拖拽（`onProgressChanged`/`onStartTrackingTouch`）、倍速与定时关闭（SpeedBean/TimerBean
+          弹窗）及被动收听常量（PassiveListenConstant）适配磨耳朵场景。
+      summary: 安卓本地音频播放核心页为 apphome 的 AudioPlayActivity（内部 import PassiveListenConstant，即被动收听/磨耳朵播放也复用此页），核心播放状态机在
+        AudioPlayManager 与 AudioPlayPresenter 中。
+      known_gaps:
+      - 安卓磨耳朵频道列表页不在 107 本地 14 个组件的 Activity 路由扫描内（磨耳朵入口含 H5 路由如 /grindingear/home、/grindingear/player，在
+        AppWebViewActivity 与公共播放器模块中承接）；AudioPlayManager、AudioPlayPresenter、AudioPlayContract
+        均在 apphome 工作区文件内可读。
+    ios:
+      components:
+      - CloudLearning_English
+      pages:
+      - name: XEGGrindingEarChannelListViewController
+        component: CloudLearning_English
+        source: CloudLearning_English/CloudLearning_English_GrindingEar/ChannelList/XEGGrindingEarChannelListViewController.m:17
+        route: talxesapp://english/enAnswer/BookAudioActivity
+        role: entry
+        summary: iOS 磨耳朵频道列表页（`talxesapp://english/enAnswer/BookAudioActivity`）：实现
+          Mediator 参数初始化入口（`+initWithParam:callBack:`、`+invoke:param:callBack:`），`-addCollectionViewController`
+          挂载频道列表集合视图并监听前后台展示状态。
+      - name: XEGGrindEarChannelViewController
+        component: CloudLearning_English
+        source: CloudLearning_English/CloudLearning_English_GrindingEar/Channel/ViewController/XEGGrindEarChannelViewController.m:50
+        route: talxesapp://english/englishPassiveListen/listenChanelActivity
+        role: list
+        summary: iOS 磨耳朵频道收听列表页（`talxesapp://english/englishPassiveListen/listenChanelActivity`）：`-configListenListTableAry:`
+          配置收听列表数据源，`list` 页 UI 布局与可见性生命周期（`-viewWillAppear:`/`-viewDidAppear:`）管理列表加载与刷新。
+      - name: XEGGrindEarHearingFormViewController
+        component: CloudLearning_English
+        source: CloudLearning_English/CloudLearning_English_GrindingEar/HearingForm/ViewController/XEGGrindEarHearingFormViewController.m:48
+        route: talxesapp://english/englishPassiveListen/listenListActivity
+        role: action
+        summary: iOS 磨耳朵听单列表/播放页（`talxesapp://english/englishPassiveListen/listenListActivity`）：`-playStatu:playUrlString:`
+          根据播放状态与音频 URL 触发播放控制，`+createViewControllerWithParameters:` 支持参数创建入口，列表与播放条布局随生命周期刷新。
+      - name: XCHAudioListVC
+        component: CloudLearning_Chinese_HD
+        source: CloudLearning_Chinese/CloudLearning_Chinese_Radio/ViewController/XCHAudioListVC.m:45
+        route: xchapp://radio/radioListPage
+        role: list
+        summary: iOS 语文广播/音频列表页（`xchapp://radio/radioListPage`，磨耳朵外的音频列表示例）：`-requstChineseAudioByType:`
+          按类型请求语文音频数据，`-loadData` 与 `-reloadDetail` 驱动列表与详情刷新（与英语磨耳朵业务区分）。
+      summary: iOS 英语磨耳朵完整链路在 CloudLearning_English 的 CloudLearning_English_GrindingEar
+        目录（频道列表→频道收听→听单播放三页），另附语文广播音频列表 XCHAudioListVC 作对照。
+      known_gaps:
+      - iOS 全局底部悬浮播放器与音频播放内核在公共播放器框架（TALPlayer* / 本地播放器封装）中，不在 curated pages 路由列表内；可通过模块或源码搜索
+        playUrlString/AVPlayer 相关封装补读。
+  source_file: route-tables/modules/audio.yaml
 - id: course-adjust
   name: 调课
   aliases:
@@ -5979,6 +6164,415 @@ modules:
         kuaBaoClassId/originClassId）、XesAppTPCheckOrderViewController.h:15/枚举 pageSource=2
         与 .m:70-77。
   source_file: route-tables/modules/cross-report.yaml
+- id: h5
+  name: H5
+  aliases:
+  - H5
+  - h5页面
+  - H5页面
+  - WebView
+  - webview
+  - 网页容器
+  - H5容器
+  - JSBridge
+  - jsbridge
+  - 网页跳转
+  - H5跳转
+  - H5白屏
+  - 网页白屏
+  - H5返回
+  - H5入口
+  - 网页
+  business: 客户端 H5/WebView 承载与原生桥接：通用 WebView 容器（URL 加载、Cookie/UA 注入、进度与返回手势、token
+    同步与登录态回调）、语音专用 Web 容器（ASR/VAD/音频播放原生桥接）、动态 H5 Tab、JSBridge handler 注册与 Scheme/ARouter
+    跳转分发。H5 前端页面工程位于独立 H5 仓库（需 prepare_h5_source 挂载后搜索），本模块聚焦原生侧容器、桥接与路由层。
+  platforms:
+    harmony:
+      components:
+      - XesWebView
+      pages:
+      - name: XesWebview
+        component: XesWebView
+        source: XesWebView/src/main/ets/components/XesWebview.ets:150
+        route: talxesapp://Main/Browser
+        role: entry
+        summary: 鸿蒙通用 WebView 容器主页（`talxesapp://Main/Browser`）：支持 `reloadUrl` 重载与返回手势开关（`setGestureBackEnabled`），监听账号态/token
+          变化并同步 H5（`tokenChangedCallback`/`sendTokenChangedToH5`），桥接恢复定时器（`scheduleBridgeResume`）处理
+          Web 桥接就绪时序；源码含大量 H5 路由跳转 URL 字面量。
+      - name: SpeakingWebPage
+        component: XesWebView
+        source: XesWebView/src/main/ets/components/SpeakingWeb/SpeakingWebPage.ets:20
+        route: talxesapp://common/speaking
+        role: detail
+        summary: 鸿蒙语音评测专用 Web 页（`talxesapp://common/speaking`）：`parsePageUrl` 解析语音练习
+          H5 链接参数，`build` 内嵌专用语音 Web 容器；语音交互桥接集中在 SpeakingWeb 目录的桥接与音频类中。
+      - name: ClassLearnWebView
+        component: XesClassLearn
+        source: XesClassLearn/src/main/ets/components/ClassLearnWebView.ets:11
+        route: talxesapp://classLearn/ClassLearnWebView
+        role: detail
+        summary: 鸿蒙课堂业务 WebView 容器（`talxesapp://classLearn/ClassLearnWebView`）：`setCookieAndUA`
+          注入登录态 Cookie 与自定义 UA（含 passport 域名校验 URL），`setCloseVisibly` 控制关闭按钮显隐，服务课堂内嵌
+          H5 页面。
+      summary: 鸿蒙 WebView 容器集中在 XesWebView（XesWebview 主容器 2818 行，桥接处理集中在 RegisterHandlerUtil/NativeCallH5Util
+        等文件），语音容器在 SpeakingWeb 子目录；课堂业务另有 ClassLearnWebView 轻量壳。
+      known_gaps:
+      - 具体 H5 前端页面的 HTML/JS 源码在独立 H5 仓库中（不在本原生快照内），若问题定位到 H5 前端逻辑需挂载对应 H5 仓核实；原生侧桥接实现（RegisterHandlerUtil
+        等）已在模块工作区文件中。
+    android:
+      components:
+      - apphome
+      pages:
+      - name: AppWebViewActivity
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/web/AppWebViewActivity.java
+        route: "/xes/app/AppWebViewActivity"
+        role: entry
+        summary: 安卓通用 WebView 容器 Activity（ARouter `/xes/app/AppWebViewActivity`）：`startWebView`
+          系列方法加载并分发各类 H5 页面，内部注册桥接 handler 处理 H5 调原生（文件上传、相机拍照、登录 passport 跳转、语音/磨耳朵路径如
+          `/grindingear/player`）以及小思悬浮球桥接。
+      - name: DynamicTabH5Fragment
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/dynamic_tab/DynamicTabH5Fragment.kt
+        route: "/xes/app/DynamicTabH5Fragment"
+        role: list
+        summary: 安卓动态 H5 Tab Fragment（`/xes/app/DynamicTabH5Fragment`）：首页或频道动态下发的
+          H5 Tab 页，`initWeb` 初始化 WebView，`generateUA` 生成带业务标识的 UA，`setBridgeHandler`
+          注入桥接接口。
+      - name: SchemeManagerActivity
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/web/SchemeManagerActivity.java
+        route: "/xes/app/SchemeManagerActivity"
+        role: action
+        summary: 安卓 Scheme 路由分发管理 Activity（`/xes/app/SchemeManagerActivity`）：`jumFromSchemeUrl`
+          与 `startScheme`/`startSchemeWithData` 解析 talxesapp:// 及 H5 传入 URL 并映射到原生页面（如
+          `/classroom/ClassScheduleActivity`、`/PermissionSettingPage/studentLogin`
+          等），是 H5 跳原生路由的核心分发器。
+      - name: SchameFilterActivity
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/base/SchameFilterActivity.java
+        route: "/xes/app/arouter/manager"
+        role: action
+        summary: 安卓外部 Scheme 过滤入口（`/xes/app/arouter/manager`）：`onCreate` 拦截外部唤端链接并转入路由分发（如客服跳转），处理唤端参数与安全过滤。
+      summary: 安卓通用 WebView 与路由桥接集中在 apphome（AppWebViewActivity 5630 行承载主要 H5 容器与桥接
+        handler，SchemeManagerActivity 负责 URL→原生页面分发，DynamicTabH5Fragment 负责动态 H5 Tab）。
+      known_gaps:
+      - AppWebViewActivity 超过 5600 行，AST 菜单按上限截取前 120 个方法（优先结合 summary 点名的方法与 symbols
+        参数按需补读）；具体 H5 前端工程代码不在本工作区，需另行挂载 H5 仓。
+    ios:
+      components:
+      - XesAppBusinessService
+      - XesAppJSBridge
+      pages:
+      - name: XesAppMainBrowserVC
+        component: XesAppBusinessService
+        source: XesAppBusinessService/Classes/WebView/XesAppMainBrowserVC.m:119
+        route: mediator://BusinessService/BrowserVC
+        role: entry
+        summary: iOS 通用主浏览器容器（路由 `mediator://BusinessService/BrowserVC`）：支持 URL 加载（`-loadRequest:`）、Cookie
+          注册与同步（`-registerGroupLoginCookieWithRequest:`、`-addCookieName:domain:expires:`
+          处理登录态 Cookie），内部拦截并跳转大量 talxesapp:// 原生路由（支付、合同、购物车、地址等），是 H5 调原生跳转的主要宿主。
+      - name: XesAppSpeakingWebVC
+        component: CloudLearning_CommonPaper
+        source: CloudLearning_CommonPaper/Speaking/XesAppSpeakingWebVC.m:35
+        route: mediator://common/speaking
+        role: detail
+        summary: iOS 语音评测 H5 容器（路由 `mediator://common/speaking`）：`-registerSpeakingPracticeHandlers`
+          注册语音练习桥接方法，`ensureUrlAudioPlayer` 处理 URL 音频播放，监听前后台切换（`-xesApp_speaking_appDidEnterBackground:`）控制录音/播放生命周期，展示
+          H5 业务容器如何扩展原生桥接。
+      summary: iOS 通用浏览器容器为 XesAppMainBrowserVC（XesAppBusinessService），JSBridge 基础封装在
+        XesAppJSBridge 组件（已纳入 components 工作区），语音等业务 H5 壳继承/扩展通用容器（如 XesAppSpeakingWebVC）。
+      known_gaps:
+      - iOS 大量业务 H5 入口是继承通用 Browser 的壳子类（CloudLearning_CommonPaper 等 Pod 内有数十个路由壳类），未全部塞入
+        curated pages；可通过 search_project_text 搜索 Browser 子类或对应 route 字符串定位具体业务壳。
+  source_file: route-tables/modules/h5.yaml
+- id: home
+  name: 首页
+  aliases:
+  - 首页
+  - 首页模块
+  - 首页逻辑
+  - 首页弹窗
+  - 首页Tab
+  - 首页推荐
+  - 主页面
+  - 首页入口
+  - 首页框架
+  - HomeTab
+  - HomePage
+  - HomeActivity
+  business: 三端首页主框架与首页频道：首页 Tab 容器与年级/城市定位初始化、底部多 Tab 主框架（选课/课堂/会员/我的等 Fragment 切换与路由分发）、首页弹窗（普通运营弹窗/课程弹窗/青少年与隐私弹窗）、首页选课楼层与学科频道、家长端首页与首页动态
+    H5 Tab。边界：个人中心 Mine Tab 页面不并入首页；纯 H5 容器通用桥接细节见 h5 模块。
+  platforms:
+    harmony:
+      components:
+      - XesHomePage
+      pages:
+      - name: HomeTabPage
+        component: XesHomePage
+        source: XesHomePage/src/main/ets/components/HomeTabPage.ets:70
+        route: talxesapp://xes/home/HomeTabPage
+        role: entry
+        summary: 鸿蒙首页主 Tab 页（`talxesapp://xes/home/HomeTabPage`）：`aboutToAppear` 与
+          `delayRequestHomeData` 触发首页数据请求，年级选择读写本地缓存（`updateSelectionGrade`/`changeGrade`/`readLocalSelect`）并刷新内容，跳转普通弹窗
+          `talxesapp://xes/home/HomeNormalDialogPage`、购物车 `talxesapp://Order/ShoppingCart`
+          及登录页。
+      - name: HomeNormalDialogPage
+        component: XesHomePage
+        source: XesHomePage/src/main/ets/components/dialog/HomeNormalDialogPage.ets:14
+        route: talxesapp://xes/home/HomeNormalDialogPage
+        role: action
+        summary: 鸿蒙首页普通弹窗容器页（`talxesapp://xes/home/HomeNormalDialogPage`）：按优先级依次弹出运营/隐私/青少年模式弹窗（`showPriorityDialog`
+          及二级优先弹窗函数 `showSecondPriorityDialog`/`showSecondYoungPriDialog`）。
+      - name: HomeCourseDialogPage
+        component: XesHomePage
+        source: XesHomePage/src/main/ets/components/dialog/HomeCourseDialogPage.ets:7
+        route: talxesapp://xes/home/HomeCourseDialogPage
+        role: action
+        summary: 鸿蒙首页课程弹窗页（`talxesapp://xes/home/HomeCourseDialogPage`）：`courseDialogTitle`
+          与 `build` 渲染课程推荐/广告弹窗内容，由首页或支付成功页等入口唤起。
+      - name: VideoDetailComponent
+        component: XesHomePage
+        source: XesHomePage/src/main/ets/components/video/VideoDetailComponent.ets:28
+        route: talxesapp://xes/video/VideoDetailComponent
+        role: detail
+        summary: 鸿蒙首页视频详情页（`talxesapp://xes/video/VideoDetailComponent`）：`requestData`
+          请求视频详情与上下集数据，`homeContent` 渲染播放区与信息区，支持下拉/分页状态控制（`footerLayoutNoMore`）。
+      summary: 鸿蒙首页在 XesHomePage 组件（HomeTabPage 主 Tab、两类弹窗页、VideoDetailComponent 视频详情）；HomeTabPage
+        的楼层子组件与数据 ViewModel 在 XesHomePage 目录内。
+      known_gaps:
+      - 首页各楼层卡片与数据请求接口封装在 XesHomePage 非 @XESEntry 子组件/ViewModel 文件中，已包含在模块工作区内；底部主
+        Tab 容器壳若在入口 Ability/Entry 模块内，不在 XesHomePage 组件目录中。
+    android:
+      components:
+      - apphome
+      pages:
+      - name: HomeActivity
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/home/HomeActivity.kt
+        route: "/xes/app/HomeActivity"
+        role: entry
+        summary: 安卓首页主框架 Activity（ARouter `/xes/app/HomeActivity`）：`initTabAndFragment`
+          装配首页/课堂/会员等底部 Tab 与 Fragment（如 `/classroom/ClassRoomFragment`、`/member/VipHomeFragment`），处理
+          AI Tab 弹窗创建（`createAiFullScreenDialog`）及 Fragment 切换刷新。
+      - name: CoursePackageFragment
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/navigator/view/fragment/CoursePackageFragment.java
+        route: ''
+        role: list
+        summary: 安卓首页课程包/组合楼层 Fragment（无独立 ARouter route）：轻量容器 Fragment（67 行，`newInstance`
+          构建参数），承载课程包组合内容视图。
+      - name: DynamicTabH5Fragment
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/dynamic_tab/DynamicTabH5Fragment.kt
+        route: "/xes/app/DynamicTabH5Fragment"
+        role: action
+        summary: 安卓首页动态 H5 Tab Fragment（`/xes/app/DynamicTabH5Fragment`）：动态运营 Tab
+          直接内嵌 H5，`initWeb` 初始化 WebView，`generateUA` 拼接自定义 UA，`setBridgeHandler` 注册原生桥接处理
+          H5 跳转与交互。
+      - name: HomeNewFragment
+        component: course
+        source: course/src/main/java/com/tal/xes/business/course/mvvm/home/fragment/HomeNewFragment.kt
+        route: ''
+        role: list
+        summary: 安卓新版选课首页 Fragment（无独立 ARouter route，宿主于首页 Tab）：`onGetHomeFloors`/`addFloorToHomeBean`
+          解析首页楼层配置并渲染长短视频卡片流（`playVideoWhenIdle`/`playVideo` 控制列表内视频自动播放）。
+      - name: HomeSubjectsFragment
+        component: course
+        source: course/src/main/java/com/tal/xes/business/course/mvvm/home/fragment/HomeSubjectsFragment.kt
+        route: "/course/HomeSubjectsFragment"
+        role: list
+        summary: 安卓首页学科频道页 Fragment（`/course/HomeSubjectsFragment`）：`initPagerView`/`tabBind`
+          构建学科子 Tab 联动，`querySubjectList` 拉取学科列表，`showSubjects`/`refreshSubjects`
+          更新学科频道内容。
+      - name: HomeParentNewFragment
+        component: course
+        source: course/src/main/java/com/tal/xes/business/course/mvvm/home/fragment/HomeParentNewFragment.kt
+        route: "/course/HomeParentFragmentNew"
+        role: list
+        summary: 安卓家长端新版首页 Fragment（`/course/HomeParentFragmentNew`）：家长视角首页，`onGetGradeList`/`onGetCityList`
+          拉取年级与城市筛选，`onGetNum` 获取角标数量，信息未完善时检查跳 `/xeslogin/CompleteBusinessActivity`。
+      - name: SchameFilterActivity
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/base/SchameFilterActivity.java
+        route: "/xes/app/arouter/manager"
+        role: action
+        summary: 安卓 Scheme 过滤分发页（`/xes/app/arouter/manager`）：`onCreate` 接收外部 Scheme/Intent
+          URL 并转发路由分发（如客服跳转 `/xes/app/startSobot`），是外部链接/推送进入首页各模块的收口入口。
+      summary: 安卓首页主框架在 apphome（HomeActivity 底部 Tab 调度、DynamicTabH5Fragment 动态 H5
+        Tab），首页选课楼层内容在 course 模块 mvvm/home 包（HomeNewFragment、HomeSubjectsFragment、HomeParentNewFragment），外部
+        Scheme 分发在 apphome base/web 下。
+      known_gaps:
+      - 部分首页 Fragment（HomeNewFragment、CoursePackageFragment）无独立 ARouter @Route（route
+        留空），由 HomeActivity/子容器直接实例化装载；首页接口定义与楼层 ViewModel 在 course/apphome 非 Fragment
+        文件中可读。
+    ios:
+      components:
+      - XesAppMain
+      pages:
+      - name: XesAppColorfulHomePageVC
+        component: XesAppMain
+        source: XesAppMain/XesAppMain/Class/Home/ViewController/Home8.0/XesAppColorfulHomePageVC.m:65
+        route: ''
+        role: entry
+        summary: iOS 新版首页主控制器（Tab 根页面，无独立 URL scheme route）：`-viewDidLoad` 加载首页内容，`-setupGrade:cityCode:localCityCode:`
+          设置年级与城市维度，`-updateSectionData:` 刷新首页 Section 数据并配置悬浮窗（`-configFloatingWindow`）。
+      - name: XesAppColorfulHomeVC
+        component: XesAppMain
+        source: XesAppMain/XesAppMain/Class/Home/ViewController/Home8.0/XesAppColorfulHomeVC.m:33
+        route: ''
+        role: list
+        summary: iOS 首页内容列表主控制器（Home8.0 目录，与 XesAppColorfulHomePageVC 同目录协作）：负责城市/年级变化时重载内容（`-reloadGradeWhenCityChange:`）与通知刷新（`-addNotification`），页面内跳转购物车
+          `talxesapp://Main/ShoppingCart`。
+      summary: iOS 首页 8.0 在 XesAppMain 的 Class/Home/ViewController/Home8.0 目录（XesAppColorfulHomePageVC
+        与 XesAppColorfulHomeVC），底部 Tab 容器 XesAppTabBarController 在同一 Pod 的 NavAndTab
+        目录内可读。
+      known_gaps:
+      - iOS 首页为底部 Tab 根页面，XesAppColorfulHomePageVC / XesAppColorfulHomeVC 无独立 URL
+        scheme route（route 留空）；首页 Section/ViewModel/弹窗 View 在 Class/Home/ 子目录中，均在本模块工作区内。
+  source_file: route-tables/modules/home.yaml
+- id: login
+  name: 登录
+  aliases:
+  - 登录
+  - 登陆
+  - 登录模块
+  - 登录流程
+  - 登录逻辑
+  - 登录失败
+  - 一键登录
+  - 验证码登录
+  - 密码登录
+  - 手机号登录
+  - 微信登录
+  - 免密登录
+  - 学生登录
+  - 账号登录
+  - 找回密码
+  - 修改密码
+  - 换绑手机号
+  - Login
+  - login
+  - xesLogin
+  business: 三端登录与账号认证：手机号/验证码/密码/微信等登录方式、学生免密登录与密码登录、未登录身份核验、找回/修改密码、换绑手机号与实名认证入口。登录后
+    token 获取与账号态刷新分布在登录页 Presenter/ViewModel 与公共账号 SDK 中。边界：个人资料编辑与通用设置页不属于本模块，仅保留直接服务登录/认证环节的页面。
+  platforms:
+    harmony:
+      components:
+      - xesLogin
+      pages:
+      - name: LoginPage
+        component: xesLogin
+        source: XesBusiness/XesLogin/src/main/ets/xeslogin/pages/LoginPage.ets:48
+        route: talxesapp://xes/login/LoginPage
+        role: entry
+        summary: 鸿蒙登录主页面（`talxesapp://xes/login/LoginPage`）：在 `aboutToAppear` 初始化登录上下文，`loginPageContent`
+          渲染密码/验证码/快捷登录切换，`wechatLogin` 处理微信登录；未登录核验跳 `talxesapp://settings/IdentityVerifyNotLogin`，找回学员编号跳
+          `talxesapp://main/SearchStudentNoPage`。
+      - name: IdentityVerifyNotLogin
+        component: XesMine
+        source: XesMine/src/main/ets/components/settings/pages/IdentityVerifyNotLogin.ets:23
+        route: talxesapp://settings/IdentityVerifyNotLogin
+        role: action
+        summary: 未登录态身份核验与验证码确认页（`talxesapp://settings/IdentityVerifyNotLogin`）：手机号与区号输入（`phoneNumberField`）、发送验证码（`getVerifyCode`）与倒计时（`startTimer`），`confirmAction`
+          校验通过后重置密码跳 `talxesapp://settings/ResetPasswd`。
+      - name: StudentLoginWithPassword
+        component: XesMine
+        source: XesMine/src/main/ets/components/settings/pages/StudentLoginWithPassword.ets:8
+        route: talxesapp://settings/StudentLoginWithPassword
+        role: action
+        summary: 鸿蒙学生密码登录入口页（`talxesapp://settings/StudentLoginWithPassword`）：轻量包装页，`aboutToAppear`
+          初始化页面上下文，主体密码输入与提交流程由设置域 ViewModel/子组件承担（设置域完整组件文件在本模块工作区中可按需阅读）。
+      summary: 鸿蒙登录页集中在 xesLogin 模块的 LoginPage.ets（含账号/密码/快捷登录切换、隐私弹窗、kickOut 踢下线），辅助学生密码登录与未登录身份核验入口在
+        XesMine 设置域路由页中。
+      known_gaps:
+      - 鸿蒙 xesLogin 大部分登录子组件（账号密码输入框、一键登录视图、协议弹窗）为非 @XESEntry 内部组件，不单独列为 curated pages，但已包含在模块工作区文件中；运营商一键登录
+        SDK 封装在底层 SDK 文件中。
+    android:
+      components:
+      - xeslogin
+      pages:
+      - name: LoginActivity
+        component: xeslogin
+        source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/LoginActivity.java
+        route: "/xeslogin/LoginActivity"
+        role: entry
+        summary: 安卓主登录 Activity（ARouter `/xeslogin/LoginActivity`）：`showPasswordLoginView`
+          与 `showQuickLoginView` 切换密码/快捷验证码登录视图，支持 1v1 定制环境（`is1V1` 与环境 baseUrl 选择），验证码登录子流程跳转
+          `/xeslogin/InputCodeActivity`。
+      - name: InputCodeActivity
+        component: xeslogin
+        source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/InputCodeActivity.java
+        route: "/xeslogin/InputCodeActivity"
+        role: action
+        summary: 安卓短信验证码输入与登录页（`/xeslogin/InputCodeActivity`）：`getSmsCode` 拉取并重发验证码（`changeBtnStatus`
+          倒计时），`codeLoginEvent` 提交验证码登录并按成功/失败结果回调处理。
+      - name: ForgetPasswordActivity
+        component: xeslogin
+        source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/ForgetPasswordActivity.java
+        route: "/xeslogin/ForgetPasswordActivity"
+        role: action
+        summary: 找回密码页（`/xeslogin/ForgetPasswordActivity`）：`getCellphoneCode` 获取手机验证码，输入变化监听（`cellphoneTextChanged`/`codeTextChanged`）与按钮可用态控制（`textEnable`/`btnEanble`）驱动密码重置。
+      - name: ChangePasswordNewActivity
+        component: xeslogin
+        source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/ChangePasswordNewActivity.java
+        route: "/xeslogin/ChangePasswordNewActivity"
+        role: action
+        summary: 修改/重置密码页（`/xeslogin/ChangePasswordNewActivity`）：通过 `getAccountSharedInfo`
+          读取账号共享信息，`resetPassword` 提交新密码并重置，`btnEanble` 控制提交按钮可用状态。
+      - name: ChangeCellphoneNewActivity
+        component: xeslogin
+        source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/ChangeCellphoneNewActivity.java
+        route: "/xeslogin/ChangeCellphoneNewActivity"
+        role: action
+        summary: 换绑手机号页（`/xeslogin/ChangeCellphoneNewActivity`）：`showAreaDialog` 切换国际区号，输入手机号与验证码后校验并提交换绑（输入变化监听
+          `cellphoneTextChanged`/`codeTextChanged` 驱动按钮状态）。
+      - name: AuthenticateActivity
+        component: xeslogin
+        source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/AuthenticateActivity.java
+        route: "/xeslogin/AuthenticateActivity"
+        role: action
+        summary: 实名/身份认证核验页（`/xeslogin/AuthenticateActivity`）：`getCellphoneCode` 获取核验短信码，`checkCode`
+          校验验证码完成身份认证，失败走 `onError` 提示。
+      - name: LoginNoPwActivity
+        component: ucenter
+        source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/LoginNoPwActivity.kt
+        route: "/PermissionSettingPage/studentLogin"
+        role: list
+        summary: 学生免密/无密码登录开关页（ARouter `/PermissionSettingPage/studentLogin`，与 iOS
+          route 后缀一致）：列表展示可开启免密登录的学员（`refreshData`/`setupRecyclerView`），`onSwitch`
+          切换某学员免密开关、`onGetSwitch` 查询开关状态，内部入口关联 `/xeslogin/LoginActivity`。
+      summary: 安卓登录主链路在 xeslogin 模块（LoginActivity 分发密码/快捷登录 → InputCodeActivity 验证码登录；ForgetPassword/ChangePassword/ChangeCellphoneNew/Authenticate
+        处理密码、手机号与实名认证）；学生免密开关在 ucenter 的 LoginNoPwActivity。
+      known_gaps:
+      - 安卓运营商一键登录 SDK 与登录接口封装在 Presenter/Model/Manager 非页面文件中（位于模块工作区内可读）；三方微信登录授权回调依赖微信
+        SDK Activity。
+    ios:
+      components:
+      - XesAppUserCenter
+      pages:
+      - name: XesAppLoginViewController
+        component: XesAppUserCenter
+        source: XesAppUserCenter/Classes/ViewController/Login/XesAppLoginViewController.m:99
+        route: ''
+        role: entry
+        summary: iOS 登录主控制器（原生 push，无独立 URL scheme route）：`-setupAccountInputView`
+          与 `-setupCodeInputView` 组装账号/验证码输入视图，支持密码与验证码形态切换（`-createTipsViewFromPasswordOrCode:`），由
+          `XesAppUserCenterManager` / 微信登录 ViewModel 等触发弹出。
+      - name: XesAppPasswordlessLoginViewController
+        component: XesAppMain
+        source: XesAppMain/XesAppMain/Class/Mine/Mine/Controller/XesAppPasswordlessLoginViewController.m:33
+        route: talxesapp://PermissionSettingPage/studentLogin
+        role: list
+        summary: iOS 学生免密登录开关页（`talxesapp://PermissionSettingPage/studentLogin`）：`-requestSwitchData`
+          拉取学员免密登录开关数据，`-refreshData` 刷新列表与开关展示，路由后缀与安卓免密登录页对齐。
+      summary: iOS 主登录为原生 push 的 XesAppLoginViewController（XesAppUserCenter），免密学生登录开关页走
+        URL route（XesAppMain 的 XesAppPasswordlessLoginViewController）。
+      known_gaps:
+      - XesAppLoginViewController 为 alloc init 后直接 push 的页面，无独立 URL scheme route（route
+        留空）；微信/一键登录 ViewModel（如 XesAppWechatLoginViewModel）与 Helper 唤起逻辑位于 XesAppUserCenter
+        组件目录内，可通过模块内搜索阅读。
+  source_file: route-tables/modules/login.yaml
 - id: order
   name: 订单
   aliases:
@@ -5987,11 +6581,8 @@ modules:
   - 订单逻辑
   - 订单流程
   - 订单业务
-  - 支付订单
-  - 订单支付
   - 确认订单
   - 订单详情
-  - 收银台
   - 购课单
   - 购物车
   - 待付款订单
@@ -6003,11 +6594,11 @@ modules:
   - 优惠券
   - 跨报订单
   - Order
-  - Purchase
   - XesOrder
   - XesAppOrder
   business: 三端订单与支付业务：购课单/购物车选课结算 → 确认订单（优惠券、地址、开课须知、电子合同、订单挽留）→ 收银台支付（支付宝、微信、一网通/招行、银联、数字人民币、分笔付、零元付等）→
     支付成功与待付款/已付款订单管理 → 申请退费/退费进度/退款记录/奖学金或联报金退费 → 我的电子合同；同时覆盖转班订单确认（多退少补）、拼团订单、 支付记录与订单优惠券。
+    支付拉起、收银台渠道与支付通道细节由 payment 模块承接；本模块聚焦订单创建/确认/详情/列表、退费退款、电子合同与优惠券。
   platforms:
     harmony:
       components:
@@ -6469,6 +7060,311 @@ modules:
       - XesAppPayBeforeVC 在 current.yaml 有两条记录（SeniorSchool 标签 :50、XesApp 标签 :55），本模块合并为一条，
         source 取 XesApp 标签 :55，两 app 变体共享同一路由 talxesapp://Main/PayBefore。
   source_file: route-tables/modules/order.yaml
+- id: payment
+  name: 支付
+  aliases:
+  - 支付
+  - 支付模块
+  - 支付流程
+  - 支付逻辑
+  - 支付失败
+  - 支付方式
+  - 付款方式
+  - 收银台
+  - 拉起支付
+  - 支付渠道
+  - 支付参数
+  - 支付接口
+  - 支付订单
+  - 订单支付
+  - 微信支付
+  - 支付宝
+  - 付款
+  - Payment
+  - Cashier
+  - Checkstand
+  business: 支付拉起与收银台结算：收银台主页（支付方式列表、分笔付/分期、签约协议）、待付款订单支付入口、第三方支付通道拉起（微信、支付宝、数字人民币/招行一网通、网银与
+    H5 支付页）、支付成功结果与支付记录。边界：订单创建/确认订单详情/订单列表管理以及退费退款申请、电子合同与优惠券规则主体归 order 模块；本模块从待付款/去支付进入收银台到支付结果与支付回跳为主线。
+  platforms:
+    harmony:
+      components:
+      - XesOrder
+      pages:
+      - name: XesAppCashierDeskViewController
+        component: XesOrder
+        source: XesOrder/src/main/ets/components/cashDesk/XesAppCashierDeskViewController.ets:42
+        route: talxesapp://xesorder/XesAppCashierDesk
+        role: entry
+        summary: 鸿蒙收银台主页面（`talxesapp://xesorder/XesAppCashierDesk`）：`payListView`
+          展示支付方式列表，`payAmount` 与 `payTimeLimit` 展示金额与倒计时，分笔付视图（`splitPayWholeView`）与签约弹窗（`createSignContractDialog`）处理分期/签约；支付完成跳
+          `talxesapp://Order/PaySuccess`，协议页走 `talxesapp://Main/Browser`。
+      - name: BeforePayPage
+        component: XesOrder
+        source: XesOrder/src/main/ets/components/orderBusiness/BeforePayPage.ets:34
+        route: talxesapp://Order/BeforePay
+        role: list
+        summary: 待付款订单列表页（`talxesapp://Order/BeforePay`）：`requestBeforeOrderListData`
+          拉取待付款订单并按服务端时间校准倒计时（`increaseServerTime`），支持取消支付（`requestCancelPaymentOrder`）并跳转收银台
+          `talxesapp://xesorder/XesAppCashierDesk` 继续付款。
+      - name: PaySuccessPage
+        component: XesOrder
+        source: XesOrder/src/main/ets/components/orderBusiness/PaySuccessPage.ets:15
+        route: talxesapp://Order/PaySuccess
+        role: detail
+        summary: 支付成功结果页（`talxesapp://Order/PaySuccess`）：`loadPayDialogInfo` 与 `showPayDialogByType`
+          按订单类型展示不同结果/引导弹窗，查询教师列表（`getTeacherList`）；底部可返回已付款列表 `talxesapp://Order/AfterPay`
+          或首页 Tab。
+      - name: AfterPayPage
+        component: XesOrder
+        source: XesOrder/src/main/ets/components/orderBusiness/AfterPayPage.ets:42
+        route: talxesapp://Order/AfterPay
+        role: list
+        summary: 已付款订单列表页（`talxesapp://Order/AfterPay`）：`requestAfterOrderListData`
+          拉取已付订单，`filterChange`/`dealFilterData` 处理筛选；作为支付后管理入口，内含去退费跳转 `talxesapp://Order/RefundApply`（退费详情归
+          order 模块）。
+      - name: XesPayBrowser
+        component: XesOrder
+        source: XesOrder/src/main/ets/components/until/XesPayBrowser.ets:6
+        route: talxesapp://order/payBrowser
+        role: helper
+        summary: 支付专用 H5 桥接页（`talxesapp://order/payBrowser`）：轻量包装容器，`aboutToAppear`
+          解析支付链接参数，`build` 渲染内嵌 Web 支付页，用于第三方支付链接或收银台 H5 承载。
+      - name: CheckOrderPage
+        component: XesOrder
+        source: XesOrder/src/main/ets/components/orderBusiness/CheckOrderPage.ets:38
+        route: talxesapp://Order/CheckOrder
+        role: action
+        summary: 核对订单/变更单去支付页（`talxesapp://Order/CheckOrder`）：`goPayOrder` 校验后衔接收银台
+          `talxesapp://xesorder/XesAppCashierDesk`；处理转班未支付订单（`requestUnpayChangeOrder`）与优惠券选择（`requestCouponsList`），连接订单核对与支付拉起。
+      summary: 鸿蒙收银台在 XesOrder 的 cashDesk 目录（XesAppCashierDeskViewController），支付前后订单列表为
+        BeforePayPage/AfterPayPage，支付结果为 PaySuccessPage；渠道 SDK 拉起与网络请求在 cashDesk/until
+        等非页面类中。
+      known_gaps:
+      - 支付渠道 SDK 调起/回调封装（微信 OpenSDK、支付宝 SDK、数字人民币/一网通签名请求）位于 XesOrder 下非路由 Manager/Request
+        文件，curated pages 聚焦页面层，Manager 文件在模块工作区内可直接搜索阅读。
+    android:
+      components:
+      - purchase
+      pages:
+      - name: CheckstandActivity
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/CheckstandActivity.java
+        route: "/purchase/CheckstandActivity"
+        role: entry
+        summary: 安卓收银台主页面（ARouter `/purchase/CheckstandActivity`）：`getPayTradeParam`/`putCommonParams`
+          组装支付参数，`requestTrade` 发起普通交易、`requestDcepTrade` 发起数字人民币交易；含支付宝拉起 scheme
+          `alipays://platformapi/startApp` 与收银台域名跳转逻辑。
+      - name: OrderPayActivity
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/OrderPayActivity.java
+        route: "/purchase/OrderPayActivity"
+        role: entry
+        summary: 安卓订单支付宿主 Activity（`/purchase/OrderPayActivity`）：`initTableBar` 构建支付/退款
+          Tab 并装载子 Fragment（`loadMultipleRootFragment`），支付前执行 `checkCourse` 与奖学金检查（`checkScholarShip`）。
+      - name: OrderPayFragment
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/fragment/OrderPayFragment.java
+        route: ''
+        role: action
+        summary: 安卓支付核心 Fragment（无独立 ARouter route，由 OrderPayActivity 装载）：`setListener`
+          绑定支付与取消按钮，`goSignContact`/`lookContract` 处理合同签署与查看，`setPayOrRefundData`
+          根据支付或退费模式渲染数据。
+      - name: AlipayPayActivity
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/pay/AlipayPayActivity.java
+        route: ''
+        role: action
+        summary: 支付宝支付拉起 Activity（无 ARouter route，显式 Intent 启动）：在 `onCreate` 中调用支付宝
+          SDK 发起支付，按支付成功/失败/取消回调收口并 `finishActivity` 返回。
+      - name: PayWebviewActivity
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/PayWebviewActivity.java
+        route: ''
+        role: helper
+        summary: 网页支付与回调拦截容器（无 ARouter route）：`postUrl` 加载支付表单/链接，`shouldOverrideUrlLoading`
+          拦截微信 WAP 支付 scheme（`weixin://wap/pay?`）与支付回跳地址（`talxesapp://payback`）。
+      - name: PaySuccessActivity
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/PaySuccessActivity.java
+        route: "/purchase/PaySuccessActivity"
+        role: detail
+        summary: 安卓支付成功页（`/purchase/PaySuccessActivity`）：`queryNeedContractSuccees`
+          检查合同签署状态、`queryPaymentTypeSuccess` 查询支付方式结果，`createCouponUrl` 生成优惠券领取链接，提供客服咨询与回购课单入口。
+      - name: PayHistoryActivity
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/PayHistoryActivity.java
+        route: "/purchase/PayHistoryActivity"
+        role: list
+        summary: 支付历史记录页（`/purchase/PayHistoryActivity`）：`start` 静态入口启动，`onGetPayHistory`
+          回调刷新支付明细列表，支持查看退费详情（`getRefundDetial`/`onGetRefundDetialSucc`）与重试（`doRetry`）。
+      summary: 安卓支付主体在 purchase 模块：CheckstandActivity 收银台、OrderPayActivity+OrderPayFragment
+        订单支付容器、AlipayPayActivity 支付宝拉起、PayWebviewActivity 网页支付回调拦截、PaySuccessActivity
+        支付成功与 PayHistoryActivity 支付记录。
+      known_gaps:
+      - OrderPayFragment、AlipayPayActivity、PayWebviewActivity 无独立 ARouter @Route 路径（route
+        留空），通过宿主 Activity 装载或显式 Intent 进入；外部支付 SDK 回调 Activity 在 purchase 其他非页面文件中，可在模块内搜索读取。
+    ios:
+      components:
+      - XesAppOrder
+      pages:
+      - name: XesAppCashierDeskViewController
+        component: XesAppOrder
+        source: XesAppOrder/Classes/OrderBusiness/ShoppingCharts/Controller/XesAppCashierDeskViewController.m:109
+        route: ''
+        role: action
+        summary: iOS 原生收银台主控制器（无 URL scheme route，由确认订单 `XesAppSCConfirmOrderVC`、待付款
+          `XesAppPayBeforeVC`、转班订单直接 push）：拉取支付方式 `/backstage/xes/pay/v1/getTypeList`、分笔付明细
+          `/backstage/xes/pay/v1/splitPayDetail` 与模式切换 `/backstage/xes/pay/v1/switchSplitMode`，含数字人民币支付
+          `/backstage/xes/pay/v1/doTrade/dcep` 与跳结果页 `talxesapp://CourseCenter/CCSuccess`。
+      - name: XesAppPayBeforeVC
+        component: XesAppOrder
+        source: XesAppOrder/Classes/OrderBusiness/PayBefore/Controller/XesAppPayBeforeVC.m:50
+        route: talxesapp://Main/PayBefore
+        role: list
+        summary: iOS 待付款列表页（`talxesapp://Main/PayBefore`）：`-loadData` 拉取待付款数据，按服务端时间（`-increaseServerTime`）过滤超时订单；点击付款后进入收银台或转班核对
+          `talxesapp://Order/XesAppTPCheckOrder`，由列表侧 push 收银台控制器。
+      - name: XesAppPayAfterVC
+        component: XesAppOrder
+        source: XesAppOrder/Classes/OrderBusiness/PayAfter/Controller/XesAppPayAfterVC.m:57
+        route: talxesapp://Main/PayAfter
+        role: list
+        summary: iOS 已付款列表页（`talxesapp://Main/PayAfter`）：展示已支付订单列表与电子合同状态（`-loadElectronicContract`、`-configNavWithHasContract:`），是支付完成后查看订单与合同/退费的承接页。
+      - name: XesAppPaySuccessVC
+        component: XesAppOrder
+        source: XesAppOrder/Classes/OrderBusiness/ShoppingCharts/Controller/XesAppPaySuccessVC.m:69
+        route: talxesapp://Main/PaySuccess
+        role: detail
+        summary: iOS 支付成功页（`talxesapp://Main/PaySuccess`）：`-viewDidLoad` 构建成功结果视图，请求教师列表
+          `/backstage/xes/order/v1/finish/teacherList` 与赠品支付方式 `/backstage/xes/order/v1/order/queryGiftPaymentType`，提供客服咨询入口。
+      summary: iOS 收银台 XesAppCashierDeskViewController 为原生 push 页面（无 scheme route），从确认订单/待付款/转班核对直接跳入；支付前后列表与成功页分别走
+        talxesapp://Main/PayBefore、PayAfter、PaySuccess。
+      known_gaps:
+      - XesAppCashierDeskViewController 未注册 URL route（route 留空），跳转通过实例引用与回调传递订单/支付状态；支付请求拼装与
+        SDK 封装在 XesAppOrder 的 Model/Manager 文件中，已包含在模块工作区。
+  source_file: route-tables/modules/payment.yaml
+- id: schedule
+  name: 课表
+  aliases:
+  - 课表
+  - 课表模块
+  - 课表页面
+  - 课程表
+  - 我的课表
+  - 未来课表
+  - 课表日程
+  - 上课日程
+  - 课表日历
+  - 课程日历
+  - ClassSchedule
+  - Timetable
+  - ClassCalendar
+  - CourseSchedule
+  business: 三端课表与上课日程：课表页/学习 Tab 课表入口（周/日历视图展示讲次时间、校区/线上信息与冲突提醒）、未来课表、按 Tab 切换的班级课表与已结束课表，以及一对一排课日程页（作为对照单独列出）。边界：调课/转班操作流分别归
+    course-adjust 与 transfer-class 模块，本模块聚焦课表展示与日程查询，不混入调课流程。
+  platforms:
+    harmony:
+      components:
+      - XesStudy
+      - XesCalendar
+      pages:
+      - name: StudyTabPage
+        component: XesStudy
+        source: XesStudy/src/main/ets/components/StudyTabPage.ets:101
+        route: talxesapp://xes/XesStudy/StudyTabPage
+        role: entry
+        summary: 鸿蒙学习 Tab 主页面（`talxesapp://xes/XesStudy/StudyTabPage`）：学习域总入口，含课程数据列表源管理与筛选（`filterChange`），直接提供课表日历（`talxesapp://Study/ClassCalendarPage`）与已结课（`talxesapp://Study/EndClassPage`）等路由跳转。
+      - name: XesClassSchedulePage
+        component: XesStudy
+        source: XesStudy/src/main/ets/components/classSchedule/XesClassSchedulePage.ets:25
+        route: talxesapp://Study/ClassSchedulePage
+        role: list
+        summary: 鸿蒙课表页（`talxesapp://Study/ClassSchedulePage`）：`getTimetableListApi`
+          请求课表讲次数据，`getConflictClassListApi` 与 `generateConflictRemindHTML` 生成时间冲突提醒
+          HTML，`getStartOfDayTimestamp` 按自然日起点对齐日程。
+      - name: XesClassCalendarPage
+        component: XesStudy
+        source: XesStudy/src/main/ets/components/classSchedule/XesClassCalendarPage.ets:35
+        route: talxesapp://Study/ClassCalendarPage
+        role: list
+        summary: 鸿蒙课程日历课表页（`talxesapp://Study/ClassCalendarPage`）：`Calendar`/`TabLet`
+          渲染日历与分 Tab 课表，`getCurriculumListApi` 与 `getTimetableListApi` 拉取课程/课表列表，支持多账号/学员切换（`getAccountListApi`、`onAccountChange`
+          与 `toggleChanged`）。
+      - name: OneOnOneSchedule
+        component: XesCourseCenter
+        source: XesCourseCenter/src/main/ets/scheduleModule/View/OneOnOneSchedule.ets:31
+        route: talxesapp://xes/course/OneOnOneSchedule
+        role: list
+        summary: 一对一排课日程页（`talxesapp://xes/course/OneOnOneSchedule`，与班课课表区分）：按筛选栏选择条件（`initFillterBar`、`filterColumnSelectCallBack`）过滤
+          1v1 可排日程列表（`initList`），偏购课前的时段挑选而非已有班课课表。
+      summary: 鸿蒙课表在 XesStudy 的 classSchedule 目录（XesClassSchedulePage 周/列表课表与 XesClassCalendarPage
+        日历课表），学习 Tab（StudyTabPage）是主要入口之一，XesCalendar 日历组件已纳入模块工作区。
+      known_gaps:
+      - XesCalendar 组件在 107 @XESEntry 扫描中无独立路由页（日历基础视图组件），已纳入平台 components 供工作区文件覆盖；课表接口与
+        ViewModel 数据拼装位于 XesStudy classSchedule 非页面文件中，可在模块工作区继续阅读。
+    android:
+      components:
+      - classroom
+      pages:
+      - name: NewClassScheduleActivity
+        component: classroom
+        source: classroom/src/main/java/com/xes/classroom/mvp/schedule/activity/NewClassScheduleActivity.java
+        route: "/classroom/ClassScheduleActivity"
+        role: entry
+        summary: 安卓新课表主页面（ARouter `/classroom/ClassScheduleActivity`）：`initCalendar`
+          初始化日历控件并请求月视图标记点（`requestPreAndNowAndNextMonthPint`/`requestCalendarPoint`），`check2SyncCalendar`
+          检查系统日历权限并支持同步课表到本地日历，点击讲次可跳 `/ClassLearn/ClassLearnDetail`。
+      - name: FutureClassScheduleActivity
+        component: classroom
+        source: classroom/src/main/java/com/xes/classroom/mvp/schedule/activity/FutureClassScheduleActivity.java
+        route: "/classroom/FutureClassScheduleActivity"
+        role: list
+        summary: 安卓未来课表页（`/classroom/FutureClassScheduleActivity`）：`checkIntentParams`
+          解析筛选参数，`initCalendar` 展示未来日期课表，`tryMoveMonthTitle` 处理月份标题吸顶与列表联动，`setEmptyStatus`
+          处理空课表展示。
+      - name: MyClassActivity
+        component: classroom
+        source: classroom/src/main/java/com/xes/classroom/mvp/schedule/activity/MyClassActivity.java
+        route: "/classroom/MyClassActivity"
+        role: list
+        summary: 安卓我的课程/班级课表页（`/classroom/MyClassActivity`）：多 Tab 课程列表容器（`setTabViewWidth`、`switchTab`、`initTabListener`
+          切换不同课程分类 Tab），按 Tab 展示班级/课程日程列表。
+      - name: NewEndClassActivity
+        component: classroom
+        source: classroom/src/main/java/com/xes/classroom/mvp/schedule/activity/NewEndClassActivity.java
+        route: "/classroom/NewEndClassActivity"
+        role: list
+        summary: 安卓已结束课程列表页（`/classroom/NewEndClassActivity`）：`initAdapter` 配置已结课列表适配器，`requestList`/`getClassListResult`
+          分页加载已结束班级，`requestUnfinishedTask` 拉取未完成任务提示。
+      summary: 安卓课表在 classroom 模块（NewClassScheduleActivity 主课表带系统日历同步、FutureClassScheduleActivity
+        未来课表、MyClassActivity 我的课程多 Tab、NewEndClassActivity 已结课列表）。
+      known_gaps:
+      - 课表接口与日历绘制自定义 View 在 classroom 非 Activity 文件中，已包含在 classroom 组件工作区文件中；1v1 排课挑选页在购课链路中（非班课课表主入口），安卓本模块以
+        classroom 班课课表为主。
+    ios:
+      components:
+      - XesAppMain
+      pages:
+      - name: XesAppFutureTimetableViewController
+        component: XesAppMain
+        source: XesAppMain/XesAppMain/Class/Business/Timetable/Controller/XesAppFutureTimetableViewController.m:31
+        route: talxesapp://Main/FutureClassScheduleActivity
+        role: entry
+        summary: iOS 课表/未来课程表主控制器（`talxesapp://Main/FutureClassScheduleActivity`）：`-requestClassDateListInfoWithDate:`
+          拉取有课日期标记，`-loadDataWithDate:isSelected:` 与 `-requestClassListInfoWithDate:isSelected:`
+          按选中日期加载当日课程列表，并处理月维度冲突班级日期数据（`-handleQueryConflictClassDateListSuccessWithMonthKey:`）。
+      - name: XesAppOneOnOneScheduleViewController
+        component: XesAppCourseCenter
+        source: XesAppCourseCenter/Classes/CourseClassList/CoursePath/ViewController/XesAppOneOnOneScheduleViewController.m:73
+        route: talxesapp://CourseCenter/XesAppOneVOneGoodsList
+        role: list
+        summary: iOS 一对一排课日程页（`talxesapp://CourseCenter/XesAppOneVOneGoodsList`，作为课表对照而非班课课表）：`-loadFilterData`/`-requestData`
+          按城市/校区筛选加载可约时段列表，与班课课表视图结构不同。
+      summary: iOS 课表主入口为 XesAppFutureTimetableViewController（XesAppMain 的 Timetable
+        目录），日历/列表子视图与冲突数据处理集中在 Timetable 目录的 View/ViewModel 文件中。
+      known_gaps:
+      - iOS 班课课表的日历/格子视图以自定义 UIView 子组件呈现，107 路由扫描只收录入口控制器 XesAppFutureTimetableViewController；Timetable
+        目录全部源码均在本模块 iOS 工作区文件内，可通过 search_project_text / read_project_file 读取子视图实现。
+  source_file: route-tables/modules/schedule.yaml
 - id: transfer-class
   name: 转班
   aliases:
@@ -6867,3 +7763,90 @@ modules:
       - current.yaml 中 XesAppCourseCenter/XesAppOrder 相关页面 apps 含 xes_app_ios 与 senior_school_ios；HD
         变体未单独核对 （本模块 iOS 源码以学而思 107 tag XesApp_v7.107.0_1_20261203 为主）。
   source_file: route-tables/modules/transfer-class.yaml
+- id: xiaosi-ai
+  name: 小思AI
+  aliases:
+  - 小思AI
+  - 小思ai
+  - 小思
+  - AI小思
+  - 小思助手
+  - 小思对话
+  - 小思悬浮窗
+  - 小思AI助手
+  - 小思语音
+  - xiaosiAI
+  - xiaosi
+  - MainAIPage
+  - AiFullScreenDialog
+  business: 小思 AI 对话助手（客户端原生承载容器 + 内嵌 H5/WebSocket 会话）：鸿蒙 MainAIPage（talxesapp://xes/MainAIPage，加载
+    xiaosiAIUrl 默认 https://mobile.speiyou.com/ai/chat，AIWebNodeController 保活、AIDialogViewModel
+    会话与返回控制、小思悬浮窗 JSBridge 与 TTS/ASR 音频互斥）；安卓 HomeActivity 的 AI 小思 Tab（XES_AI_CONFIG_XIAO_SI
+    与 XES_MAIN_AI_XIAO_SI_STATE 开关）与 AiFullScreenDialog（WebSocket 会话弹窗）及 AppWebViewActivity
+    的悬浮球 JSBridge（xesApp_nativeAbility_showAIFloat/hideAIFloat）。严格区分：AI 搜索/AI 拍搜（AiSearchActivity、AISearchResultPage、AIOpenTakePicturePage）属于搜索拍照业务，不在小思
+    AI 模块内；H5 前端工程在独立仓（xes_ai_chat_web），不在原生快照内。
+  platforms:
+    harmony:
+      components:
+      - XesWebView
+      pages:
+      - name: MainAIPage
+        component: XesWebView
+        source: XesWebView/src/main/ets/components/AIPage/MainAIPage.ets:12
+        route: talxesapp://xes/MainAIPage
+        role: entry
+        summary: 鸿蒙小思 AI 主页面容器（`talxesapp://xes/MainAIPage`）：从全局存储读取 `xiaosiAIUrl`（默认
+          `https://mobile.speiyou.com/ai/chat`，`xiaosiAIUrlUpdate` 监听 URL 变化），通过 `AIWebNodeController`
+          挂载保活 Web 节点，`aboutToAppear` 更新会话 URL，页面隐藏/返回时控制容器显隐与小思弹窗返回（同文件 `RefreshCallback`/`refreshEvent`）。
+      summary: 鸿蒙小思 AI 原生侧集中在 XesWebView 的 AIPage 目录与桥接文件：MainAIPage 是页面壳，AIWebNodeController（NodeContainer
+        保活）、AIDialogViewModel（URL/返回逻辑）和悬浮窗 JSBridge（RegisterHandlerUtil 中“小思AI 展示/关闭”处理）为配套核心文件。
+      known_gaps:
+      - curated pages 只收有路由页面 MainAIPage；同目录非页面核心文件 components/AIPage/AIWebNodeController.ets、AIDialogViewModel.ets
+        以及 components/RegisterHandlerUtil.ets（小思悬浮窗 handler）、NativeCallH5Util.ets
+        均在 XesWebView 模块工作区文件内，可直接 read_project_file 读取。
+      - 小思 AI 对话 H5 前端工程位于独立仓 xes_ai_chat_web（默认线上地址 https://mobile.speiyou.com/ai/chat），不在客户端原生快照内。
+    android:
+      components:
+      - apphome
+      pages:
+      - name: AiFullScreenDialog
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/home/dialog/AiFullScreenDialog.kt:62
+        route: ''
+        role: action
+        summary: 安卓小思 AI 全屏会话弹窗 Fragment（DialogFragment，无独立 ARouter route）：通过 `showDialog`
+          触发会话初始化与连接（源码含 `wss://openai.speiyou.com/ws-gateway/api/v1/ws` 等正式/灰度/测试
+          WebSocket 网关地址），管理沉浸式窗口尺寸与生命周期（`onCreate`、`onViewCreated`、dismiss 释放连接）。
+      - name: HomeActivity
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/home/HomeActivity.kt
+        route: "/xes/app/HomeActivity"
+        role: entry
+        summary: 安卓小思 AI 首页 Tab/弹窗调度入口（ARouter `/xes/app/HomeActivity`）：AI 相关核心集中在
+          `createAiFullScreenDialog` 与 Tab 装配逻辑——读取 `XES_AI_CONFIG_XIAO_SI` 和开关状态动态插入
+          AI Tab，`createAiFullScreenDialog` 创建并复用 AiFullScreenDialog 实例，点击后走全屏 `showDialog`
+          弹出。
+      - name: AppWebViewActivity
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/web/AppWebViewActivity.java
+        route: "/xes/app/AppWebViewActivity"
+        role: action
+        summary: 安卓 H5 内小思 AI 弹窗与悬浮球桥接宿主（`/xes/app/AppWebViewActivity`）：通过 `openAiFullScreenDialog`
+          以 `AI_FRAGMENT_TAG` 打开/复用 AiFullScreenDialog（权限弹窗前用 `dismissAiFullScreenDialogIfNeeded`
+          临时收起避免遮挡）；`registerDanjunFloatHandlers`/`canShowDanjunFloat` 处理 H5 的 `xesApp_nativeAbility_showAIFloat`/`hideAIFloat`
+          悬浮球显隐桥接。
+      summary: 安卓小思 AI 无独立 @Route Activity，以 AiFullScreenDialog（WebSocket 全屏会话弹窗）+
+        HomeActivity AI Tab 调度 + AppWebViewActivity 悬浮球/弹窗桥接三位一体实现，均位于 apphome 组件内。
+      known_gaps:
+      - AiFullScreenDialog 为 DialogFragment 弹窗，无 ARouter @Route（route 留空，已作为已验证 DialogFragment
+        页面补入路由表组件库存）；其 WebSocket 连接与消息协议封装在同目录的 ViewModel/管理类文件中（AiFullScreenDialog.kt
+        同包及 mvp/home 目录），可在模块工作区继续阅读。AI 搜索/拍搜页（AiSearchActivity/AISearchResultPage）刻意未纳入本模块。
+    ios:
+      components: []
+      pages: []
+      summary: ''
+      known_gaps:
+      - iOS 侧在 107 本地 Pod 源码快照中未检索到独立原生小思 AI 页面类或 ai/chat 字面量：小思 AI 对话主体为独立 H5 前端工程（xes_ai_chat_web），iOS
+        原生侧承载可能在二进制框架或未挂载组件中。按不编造路由原则 iOS curated pages 与 components 留空，建议用 search_project_text
+        在已挂载源码中搜索 Browser/JSBridge 相关线索或挂载小思 H5 仓核实。
+  source_file: route-tables/modules/xiaosi-ai.yaml

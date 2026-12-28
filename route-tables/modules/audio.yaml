@@ -1,0 +1,117 @@
+schema_version: 1
+module:
+  id: audio
+  name: 音频
+  aliases:
+  - 音频
+  - 音频播放
+  - 音频播放器
+  - 播放器
+  - 音频播放失败
+  - 磨耳朵
+  - 英语磨耳朵
+  - 课文音频
+  - 听音频
+  - 音频列表
+  - AudioPlayer
+  - AudioPlay
+  - GrindingEar
+  business: 音频播放与磨耳朵/泛听：通用音频播放器页（播放/暂停、进度拖拽、歌词/字幕、倍速、定时关闭、循环/单曲播放模式）、播放列表，以及英语磨耳朵业务（频道列表、频道收听列表、听单表单与后台/子窗口播放控制）。边界：纯视频播放器不作为主
+    curated 页；磨耳朵频道入口与播放详情在鸿蒙/iOS 的本地页面壳与底层播放器 SDK 中协作，部分列表由 H5 或跨端容器承载。
+  platforms:
+    harmony:
+      components:
+      - XesMediaModule
+      pages:
+      - name: XesAppAudioPlayerPage
+        component: XesMediaModule
+        source: XesMediaModule/src/main/ets/MediaAudioPlayView/XesAppAudioPlayerPage.ets:38
+        route: talxesapp://XesMediaModule/XesAppAudioPlayerPage
+        role: entry
+        summary: 鸿蒙通用音频播放器页（`talxesapp://XesMediaModule/XesAppAudioPlayerPage`）：`initPlayer` 初始化播放器，`startAndPauseAction`/`startAction`
+          控制播放暂停，歌词下载（`downloadLrc`）与播放模式/列表状态监听（`__playModelChange`/`__playListChange`），完成后回调 `completedListener`
+          切下一首。
+      - name: XesMusicPlayerList
+        component: XesStudy
+        source: XesStudy/src/main/ets/components/CloudLearningForEnglish/View/XesMusicPlayerList.ets:8
+        route: talxesapp://english/enAnswer/XesMusicPlayerList
+        role: list
+        summary: 鸿蒙英语音频/音乐播放列表页（`talxesapp://english/enAnswer/XesMusicPlayerList`）：`build` 渲染播放列表项与时长格式化（`getMMSSFromMS`），作为磨耳朵/音频播放列表容器页。
+      - name: XEGGrindingEarChannelListViewController
+        component: XesStudy
+        source: XesStudy/src/main/ets/components/CloudLearningForEnglish/View/XEGGrindingEarChannelListViewController.ets:10
+        route: talxesapp://english/enAnswer/BookAudioActivity
+        role: entry
+        summary: 鸿蒙磨耳朵频道列表页（`talxesapp://english/enAnswer/BookAudioActivity`）：`getCourseData` 拉取磨耳朵课程频道数据，`listView`
+          渲染频道列表，点击频道跳磨耳朵收听页 `talxesapp://english/englishPassiveListen/listenChanelActivity`。
+      - name: XEGGrindEarChannelViewController
+        component: XesStudy
+        source: XesStudy/src/main/ets/components/CloudLearningForEnglish/View/XEGGrindEarChannelViewController.ets:10
+        route: talxesapp://english/englishPassiveListen/listenChanelActivity
+        role: list
+        summary: 鸿蒙磨耳朵频道内容页（`talxesapp://english/englishPassiveListen/listenChanelActivity`）：`getCourseData` 加载当前频道音频列表，`listView`
+          展示音频条目，并提供听单表单路由跳转 `xegapp://grindingear/hearingform`。
+      - name: XEGGrindEarHearingFormViewController
+        component: XesStudy
+        source: XesStudy/src/main/ets/components/CloudLearningForEnglish/View/XEGGrindEarHearingFormViewController.ets:16
+        route: xegapp://grindingear/hearingform
+        role: action
+        summary: 鸿蒙磨耳朵听单/播放表单页（`xegapp://grindingear/hearingform`）：`convertToXesAudioPlayList` 与 `setXesAudioPlayModel`
+          把听单数据组装成播放器歌单并下发播放参数，`itemClickAction` 点选音频，`createSubWindow` 与 `onBackgroundAction` 处理子窗口/后台播放形态。
+      summary: 鸿蒙通用音频播放器在 XesMediaModule（XesAppAudioPlayerPage）；英语磨耳朵本地页面在 XesStudy 的 CloudLearningForEnglish/View
+        目录（频道列表→频道内容→听单表单），底层媒体播放能力由媒体/播放器组件提供。
+      known_gaps:
+      - 磨耳朵列表页代码较薄（大量列表数据与播放控制委托给 ViewModel/公共播放管理类与跨端播放器组件），完整播放器内核与接口请求文件在 XesMediaModule/XesStudy 非页面文件中，可通过模块工作区搜索阅读。
+    android:
+      components:
+      - apphome
+      pages:
+      - name: AudioPlayActivity
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/audioplay/view/AudioPlayActivity.java
+        route: /xes/app/AudioPlayActivity
+        role: entry
+        summary: 安卓音频/泛听播放器页（ARouter `/xes/app/AudioPlayActivity`）：基于公共播放器 SDK（`AudioPlayManager`、`PlayMode` 循环模式）实现播放页；支持歌词展示（`showLrcData`）、进度拖拽（`onProgressChanged`/`onStartTrackingTouch`）、倍速与定时关闭（SpeedBean/TimerBean
+          弹窗）及被动收听常量（PassiveListenConstant）适配磨耳朵场景。
+      summary: 安卓本地音频播放核心页为 apphome 的 AudioPlayActivity（内部 import PassiveListenConstant，即被动收听/磨耳朵播放也复用此页），核心播放状态机在
+        AudioPlayManager 与 AudioPlayPresenter 中。
+      known_gaps:
+      - 安卓磨耳朵频道列表页不在 107 本地 14 个组件的 Activity 路由扫描内（磨耳朵入口含 H5 路由如 /grindingear/home、/grindingear/player，在 AppWebViewActivity
+        与公共播放器模块中承接）；AudioPlayManager、AudioPlayPresenter、AudioPlayContract 均在 apphome 工作区文件内可读。
+    ios:
+      components:
+      - CloudLearning_English
+      pages:
+      - name: XEGGrindingEarChannelListViewController
+        component: CloudLearning_English
+        source: CloudLearning_English/CloudLearning_English_GrindingEar/ChannelList/XEGGrindingEarChannelListViewController.m:17
+        route: talxesapp://english/enAnswer/BookAudioActivity
+        role: entry
+        summary: iOS 磨耳朵频道列表页（`talxesapp://english/enAnswer/BookAudioActivity`）：实现 Mediator 参数初始化入口（`+initWithParam:callBack:`、`+invoke:param:callBack:`），`-addCollectionViewController`
+          挂载频道列表集合视图并监听前后台展示状态。
+      - name: XEGGrindEarChannelViewController
+        component: CloudLearning_English
+        source: CloudLearning_English/CloudLearning_English_GrindingEar/Channel/ViewController/XEGGrindEarChannelViewController.m:50
+        route: talxesapp://english/englishPassiveListen/listenChanelActivity
+        role: list
+        summary: iOS 磨耳朵频道收听列表页（`talxesapp://english/englishPassiveListen/listenChanelActivity`）：`-configListenListTableAry:`
+          配置收听列表数据源，`list` 页 UI 布局与可见性生命周期（`-viewWillAppear:`/`-viewDidAppear:`）管理列表加载与刷新。
+      - name: XEGGrindEarHearingFormViewController
+        component: CloudLearning_English
+        source: CloudLearning_English/CloudLearning_English_GrindingEar/HearingForm/ViewController/XEGGrindEarHearingFormViewController.m:48
+        route: talxesapp://english/englishPassiveListen/listenListActivity
+        role: action
+        summary: iOS 磨耳朵听单列表/播放页（`talxesapp://english/englishPassiveListen/listenListActivity`）：`-playStatu:playUrlString:`
+          根据播放状态与音频 URL 触发播放控制，`+createViewControllerWithParameters:` 支持参数创建入口，列表与播放条布局随生命周期刷新。
+      - name: XCHAudioListVC
+        component: CloudLearning_Chinese_HD
+        source: CloudLearning_Chinese/CloudLearning_Chinese_Radio/ViewController/XCHAudioListVC.m:45
+        route: xchapp://radio/radioListPage
+        role: list
+        summary: iOS 语文广播/音频列表页（`xchapp://radio/radioListPage`，磨耳朵外的音频列表示例）：`-requstChineseAudioByType:` 按类型请求语文音频数据，`-loadData`
+          与 `-reloadDetail` 驱动列表与详情刷新（与英语磨耳朵业务区分）。
+      summary: iOS 英语磨耳朵完整链路在 CloudLearning_English 的 CloudLearning_English_GrindingEar 目录（频道列表→频道收听→听单播放三页），另附语文广播音频列表
+        XCHAudioListVC 作对照。
+      known_gaps:
+      - iOS 全局底部悬浮播放器与音频播放内核在公共播放器框架（TALPlayer* / 本地播放器封装）中，不在 curated pages 路由列表内；可通过模块或源码搜索 playUrlString/AVPlayer
+        相关封装补读。

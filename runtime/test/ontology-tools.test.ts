@@ -277,3 +277,38 @@ test("autoCoreSpansForPage 合并标签去重，不堆叠 line-ref+line-ref", as
     assert.ok(!sp.tag.includes("line-ref+line-ref"), `tag 不应重复堆叠 line-ref: ${sp.tag}`);
   }
 });
+
+
+test("ontology_read pages 精确同名命中多平台页面时全部读取并在标题标注平台", async () => {
+  const hint: SourceRouteModuleHint = {
+    id: "audio-dup",
+    name: "音频",
+    platforms: {
+      harmony: {
+        pages: [{ name: "SharedPlayer", component: "XesStudy", source: "XesStudy/SharedPlayer.ets:10", role: "list", route: "talxesapp://h", summary: "load(:12)" }],
+      },
+      ios: {
+        pages: [{ name: "SharedPlayer", component: "CloudLearning_English", source: "Pod/SharedPlayer.m:20", role: "list", route: "talxesapp://i", summary: "load(:25)" }],
+      },
+    },
+  };
+  const ctx = buildOntologyModuleContext(hint, []);
+  for (const p of ctx.pages) {
+    p.symbols = [{ name: "load", owner: p.name, kind: "method", start_line: p.anchorLine + 2, end_line: p.anchorLine + 10, lines: 9 }];
+  }
+  const readPaths: string[] = [];
+  const tool = createOntologyReadTool(() => ctx, async (args) => {
+    readPaths.push(args.relative_path);
+    return {
+      result: { content: `body-of-${args.relative_path}`, start_line: args.start_line, end_line: args.end_line },
+      evidence_refs: [{ id: `ev-${args.relative_path.replace(/\W/g, "")}-${args.start_line}`, observation_context: { delivered_end_line: args.end_line } }],
+    };
+  });
+  const out = await tool.execute!({ pages: ["SharedPlayer"] }) as { evidence_text: string };
+  assert.ok(readPaths.some((p) => p.includes("XesStudy/SharedPlayer.ets")), "鸿蒙同名页被读取");
+  assert.ok(readPaths.some((p) => p.includes("Pod/SharedPlayer.m")), "iOS 同名页也被读取");
+  assert.ok(out.evidence_text.includes("body-of-XesStudy/SharedPlayer.ets"));
+  assert.ok(out.evidence_text.includes("body-of-Pod/SharedPlayer.m"));
+  assert.ok(out.evidence_text.includes("SharedPlayer（harmony）"), "同名页标题标注 harmony 平台");
+  assert.ok(out.evidence_text.includes("SharedPlayer（ios）"), "同名页标题标注 ios 平台");
+});

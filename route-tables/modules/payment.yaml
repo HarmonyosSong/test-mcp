@@ -1,0 +1,172 @@
+schema_version: 1
+module:
+  id: payment
+  name: 支付
+  aliases:
+  - 支付
+  - 支付模块
+  - 支付流程
+  - 支付逻辑
+  - 支付失败
+  - 支付方式
+  - 付款方式
+  - 收银台
+  - 拉起支付
+  - 支付渠道
+  - 支付参数
+  - 支付接口
+  - 支付订单
+  - 订单支付
+  - 微信支付
+  - 支付宝
+  - 付款
+  - Payment
+  - Cashier
+  - Checkstand
+  business: 支付拉起与收银台结算：收银台主页（支付方式列表、分笔付/分期、签约协议）、待付款订单支付入口、第三方支付通道拉起（微信、支付宝、数字人民币/招行一网通、网银与 H5 支付页）、支付成功结果与支付记录。边界：订单创建/确认订单详情/订单列表管理以及退费退款申请、电子合同与优惠券规则主体归
+    order 模块；本模块从待付款/去支付进入收银台到支付结果与支付回跳为主线。
+  platforms:
+    harmony:
+      components:
+      - XesOrder
+      pages:
+      - name: XesAppCashierDeskViewController
+        component: XesOrder
+        source: XesOrder/src/main/ets/components/cashDesk/XesAppCashierDeskViewController.ets:42
+        route: talxesapp://xesorder/XesAppCashierDesk
+        role: entry
+        summary: 鸿蒙收银台主页面（`talxesapp://xesorder/XesAppCashierDesk`）：`payListView` 展示支付方式列表，`payAmount` 与 `payTimeLimit`
+          展示金额与倒计时，分笔付视图（`splitPayWholeView`）与签约弹窗（`createSignContractDialog`）处理分期/签约；支付完成跳 `talxesapp://Order/PaySuccess`，协议页走
+          `talxesapp://Main/Browser`。
+      - name: BeforePayPage
+        component: XesOrder
+        source: XesOrder/src/main/ets/components/orderBusiness/BeforePayPage.ets:34
+        route: talxesapp://Order/BeforePay
+        role: list
+        summary: 待付款订单列表页（`talxesapp://Order/BeforePay`）：`requestBeforeOrderListData` 拉取待付款订单并按服务端时间校准倒计时（`increaseServerTime`），支持取消支付（`requestCancelPaymentOrder`）并跳转收银台
+          `talxesapp://xesorder/XesAppCashierDesk` 继续付款。
+      - name: PaySuccessPage
+        component: XesOrder
+        source: XesOrder/src/main/ets/components/orderBusiness/PaySuccessPage.ets:15
+        route: talxesapp://Order/PaySuccess
+        role: detail
+        summary: 支付成功结果页（`talxesapp://Order/PaySuccess`）：`loadPayDialogInfo` 与 `showPayDialogByType` 按订单类型展示不同结果/引导弹窗，查询教师列表（`getTeacherList`）；底部可返回已付款列表
+          `talxesapp://Order/AfterPay` 或首页 Tab。
+      - name: AfterPayPage
+        component: XesOrder
+        source: XesOrder/src/main/ets/components/orderBusiness/AfterPayPage.ets:42
+        route: talxesapp://Order/AfterPay
+        role: list
+        summary: 已付款订单列表页（`talxesapp://Order/AfterPay`）：`requestAfterOrderListData` 拉取已付订单，`filterChange`/`dealFilterData`
+          处理筛选；作为支付后管理入口，内含去退费跳转 `talxesapp://Order/RefundApply`（退费详情归 order 模块）。
+      - name: XesPayBrowser
+        component: XesOrder
+        source: XesOrder/src/main/ets/components/until/XesPayBrowser.ets:6
+        route: talxesapp://order/payBrowser
+        role: helper
+        summary: 支付专用 H5 桥接页（`talxesapp://order/payBrowser`）：轻量包装容器，`aboutToAppear` 解析支付链接参数，`build` 渲染内嵌 Web 支付页，用于第三方支付链接或收银台
+          H5 承载。
+      - name: CheckOrderPage
+        component: XesOrder
+        source: XesOrder/src/main/ets/components/orderBusiness/CheckOrderPage.ets:38
+        route: talxesapp://Order/CheckOrder
+        role: action
+        summary: 核对订单/变更单去支付页（`talxesapp://Order/CheckOrder`）：`goPayOrder` 校验后衔接收银台 `talxesapp://xesorder/XesAppCashierDesk`；处理转班未支付订单（`requestUnpayChangeOrder`）与优惠券选择（`requestCouponsList`），连接订单核对与支付拉起。
+      summary: 鸿蒙收银台在 XesOrder 的 cashDesk 目录（XesAppCashierDeskViewController），支付前后订单列表为 BeforePayPage/AfterPayPage，支付结果为
+        PaySuccessPage；渠道 SDK 拉起与网络请求在 cashDesk/until 等非页面类中。
+      known_gaps:
+      - 支付渠道 SDK 调起/回调封装（微信 OpenSDK、支付宝 SDK、数字人民币/一网通签名请求）位于 XesOrder 下非路由 Manager/Request 文件，curated pages 聚焦页面层，Manager
+        文件在模块工作区内可直接搜索阅读。
+    android:
+      components:
+      - purchase
+      pages:
+      - name: CheckstandActivity
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/CheckstandActivity.java
+        route: /purchase/CheckstandActivity
+        role: entry
+        summary: 安卓收银台主页面（ARouter `/purchase/CheckstandActivity`）：`getPayTradeParam`/`putCommonParams` 组装支付参数，`requestTrade`
+          发起普通交易、`requestDcepTrade` 发起数字人民币交易；含支付宝拉起 scheme `alipays://platformapi/startApp` 与收银台域名跳转逻辑。
+      - name: OrderPayActivity
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/OrderPayActivity.java
+        route: /purchase/OrderPayActivity
+        role: entry
+        summary: 安卓订单支付宿主 Activity（`/purchase/OrderPayActivity`）：`initTableBar` 构建支付/退款 Tab 并装载子 Fragment（`loadMultipleRootFragment`），支付前执行
+          `checkCourse` 与奖学金检查（`checkScholarShip`）。
+      - name: OrderPayFragment
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/fragment/OrderPayFragment.java
+        route: ''
+        role: action
+        summary: 安卓支付核心 Fragment（无独立 ARouter route，由 OrderPayActivity 装载）：`setListener` 绑定支付与取消按钮，`goSignContact`/`lookContract`
+          处理合同签署与查看，`setPayOrRefundData` 根据支付或退费模式渲染数据。
+      - name: AlipayPayActivity
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/pay/AlipayPayActivity.java
+        route: ''
+        role: action
+        summary: 支付宝支付拉起 Activity（无 ARouter route，显式 Intent 启动）：在 `onCreate` 中调用支付宝 SDK 发起支付，按支付成功/失败/取消回调收口并 `finishActivity`
+          返回。
+      - name: PayWebviewActivity
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/PayWebviewActivity.java
+        route: ''
+        role: helper
+        summary: 网页支付与回调拦截容器（无 ARouter route）：`postUrl` 加载支付表单/链接，`shouldOverrideUrlLoading` 拦截微信 WAP 支付 scheme（`weixin://wap/pay?`）与支付回跳地址（`talxesapp://payback`）。
+      - name: PaySuccessActivity
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/PaySuccessActivity.java
+        route: /purchase/PaySuccessActivity
+        role: detail
+        summary: 安卓支付成功页（`/purchase/PaySuccessActivity`）：`queryNeedContractSuccees` 检查合同签署状态、`queryPaymentTypeSuccess`
+          查询支付方式结果，`createCouponUrl` 生成优惠券领取链接，提供客服咨询与回购课单入口。
+      - name: PayHistoryActivity
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/PayHistoryActivity.java
+        route: /purchase/PayHistoryActivity
+        role: list
+        summary: 支付历史记录页（`/purchase/PayHistoryActivity`）：`start` 静态入口启动，`onGetPayHistory` 回调刷新支付明细列表，支持查看退费详情（`getRefundDetial`/`onGetRefundDetialSucc`）与重试（`doRetry`）。
+      summary: 安卓支付主体在 purchase 模块：CheckstandActivity 收银台、OrderPayActivity+OrderPayFragment 订单支付容器、AlipayPayActivity
+        支付宝拉起、PayWebviewActivity 网页支付回调拦截、PaySuccessActivity 支付成功与 PayHistoryActivity 支付记录。
+      known_gaps:
+      - OrderPayFragment、AlipayPayActivity、PayWebviewActivity 无独立 ARouter @Route 路径（route 留空），通过宿主 Activity 装载或显式
+        Intent 进入；外部支付 SDK 回调 Activity 在 purchase 其他非页面文件中，可在模块内搜索读取。
+    ios:
+      components:
+      - XesAppOrder
+      pages:
+      - name: XesAppCashierDeskViewController
+        component: XesAppOrder
+        source: XesAppOrder/Classes/OrderBusiness/ShoppingCharts/Controller/XesAppCashierDeskViewController.m:109
+        route: ''
+        role: action
+        summary: iOS 原生收银台主控制器（无 URL scheme route，由确认订单 `XesAppSCConfirmOrderVC`、待付款 `XesAppPayBeforeVC`、转班订单直接
+          push）：拉取支付方式 `/backstage/xes/pay/v1/getTypeList`、分笔付明细 `/backstage/xes/pay/v1/splitPayDetail` 与模式切换 `/backstage/xes/pay/v1/switchSplitMode`，含数字人民币支付
+          `/backstage/xes/pay/v1/doTrade/dcep` 与跳结果页 `talxesapp://CourseCenter/CCSuccess`。
+      - name: XesAppPayBeforeVC
+        component: XesAppOrder
+        source: XesAppOrder/Classes/OrderBusiness/PayBefore/Controller/XesAppPayBeforeVC.m:50
+        route: talxesapp://Main/PayBefore
+        role: list
+        summary: iOS 待付款列表页（`talxesapp://Main/PayBefore`）：`-loadData` 拉取待付款数据，按服务端时间（`-increaseServerTime`）过滤超时订单；点击付款后进入收银台或转班核对
+          `talxesapp://Order/XesAppTPCheckOrder`，由列表侧 push 收银台控制器。
+      - name: XesAppPayAfterVC
+        component: XesAppOrder
+        source: XesAppOrder/Classes/OrderBusiness/PayAfter/Controller/XesAppPayAfterVC.m:57
+        route: talxesapp://Main/PayAfter
+        role: list
+        summary: iOS 已付款列表页（`talxesapp://Main/PayAfter`）：展示已支付订单列表与电子合同状态（`-loadElectronicContract`、`-configNavWithHasContract:`），是支付完成后查看订单与合同/退费的承接页。
+      - name: XesAppPaySuccessVC
+        component: XesAppOrder
+        source: XesAppOrder/Classes/OrderBusiness/ShoppingCharts/Controller/XesAppPaySuccessVC.m:69
+        route: talxesapp://Main/PaySuccess
+        role: detail
+        summary: iOS 支付成功页（`talxesapp://Main/PaySuccess`）：`-viewDidLoad` 构建成功结果视图，请求教师列表 `/backstage/xes/order/v1/finish/teacherList`
+          与赠品支付方式 `/backstage/xes/order/v1/order/queryGiftPaymentType`，提供客服咨询入口。
+      summary: iOS 收银台 XesAppCashierDeskViewController 为原生 push 页面（无 scheme route），从确认订单/待付款/转班核对直接跳入；支付前后列表与成功页分别走
+        talxesapp://Main/PayBefore、PayAfter、PaySuccess。
+      known_gaps:
+      - XesAppCashierDeskViewController 未注册 URL route（route 留空），跳转通过实例引用与回调传递订单/支付状态；支付请求拼装与 SDK 封装在 XesAppOrder
+        的 Model/Manager 文件中，已包含在模块工作区。

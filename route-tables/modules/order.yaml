@@ -3,549 +3,412 @@ module:
   id: order
   name: 订单
   aliases:
-    - 订单
-    - 订单模块
-    - 订单逻辑
-    - 订单流程
-    - 订单业务
-    - 支付订单
-    - 订单支付
-    - 确认订单
-    - 订单详情
-    - 收银台
-    - 购课单
-    - 购物车
-    - 待付款订单
-    - 已付款订单
-    - 退款
-    - 退费
-    - 电子合同
-    - 订单优惠券
-    - 优惠券
-    - 跨报订单
-    - Order
-    - Purchase
-    - XesOrder
-    - XesAppOrder
-  business: >-
-    三端订单与支付业务：购课单/购物车选课结算 → 确认订单（优惠券、地址、开课须知、电子合同、订单挽留）→
-    收银台支付（支付宝、微信、一网通/招行、银联、数字人民币、分笔付、零元付等）→ 支付成功与待付款/已付款订单管理
-    → 申请退费/退费进度/退款记录/奖学金或联报金退费 → 我的电子合同；同时覆盖转班订单确认（多退少补）、拼团订单、
-    支付记录与订单优惠券。
+  - 订单
+  - 订单模块
+  - 订单逻辑
+  - 订单流程
+  - 订单业务
+  - 确认订单
+  - 订单详情
+  - 购课单
+  - 购物车
+  - 待付款订单
+  - 已付款订单
+  - 退款
+  - 退费
+  - 电子合同
+  - 订单优惠券
+  - 优惠券
+  - 跨报订单
+  - Order
+  - XesOrder
+  - XesAppOrder
+  business: 三端订单与支付业务：购课单/购物车选课结算 → 确认订单（优惠券、地址、开课须知、电子合同、订单挽留）→ 收银台支付（支付宝、微信、一网通/招行、银联、数字人民币、分笔付、零元付等）→ 支付成功与待付款/已付款订单管理
+    → 申请退费/退费进度/退款记录/奖学金或联报金退费 → 我的电子合同；同时覆盖转班订单确认（多退少补）、拼团订单、 支付记录与订单优惠券。 支付拉起、收银台渠道与支付通道细节由 payment 模块承接；本模块聚焦订单创建/确认/详情/列表、退费退款、电子合同与优惠券。
   platforms:
     harmony:
       components:
-        - XesOrder
+      - XesOrder
       pages:
-        - name: BuyClassListPager
-          component: XesOrder
-          source: XesOrder/src/main/ets/components/shoppingCart/BuyClassListPager.ets:48
-          route: talxesapp://Order/ShoppingCart
-          role: entry
-          summary: >-
-            购课单（购物车）入口，@XESEntry path=talxesapp://Order/ShoppingCart。postOrderList 拉取
-            backstage/xes/order/v1/order/list；BuyClassListViewModel 与 CartRootListDataSource 负责勾选/分期/加购、
-            冲突提醒 getConflictRemind(backstage/xes/study/v1/conflict/remind)、联报明细 getJointReportDetails、
-            实时金额 getCurrentAmount、领券 queryBuyClassGetCouponReleaseList/sendCoupon、删除 postRegistCancel；
-            结算前做开课须知 batchCheckCourseNotice，再 postOrderPrepareOrder 并 push ConfirmOrderPage；支持编辑删除、
-            组合加购、免费课程与冲突提示。
-        - name: ConfirmOrderPage
-          component: XesOrder
-          source: XesOrder/src/main/ets/components/orderBusiness/ConfirmOrderPage.ets:66
-          route: talxesapp://Order/ConfirmOrder
-          role: detail
-          summary: >-
-            确认订单（与订单详情共用），消费 ConfirmOrderRouteParams（data/requestBean/signNowBean/开课须知透传）。
-            调用 cancelAllVirtualCoupons、prepareOrderCouponsStatus、confirmOrderPrepareOrder(backstage/xes/order/v1/order/prepareOrder)、
-            redeemPyOrder(order/v1/popupShow)、doChangeOrder(order/v1/saveOrder 或 saveOrderAndContract)、
-            exchangeCodeSubmitOrder/exchangeCodeOrderRes、signUpNowOrder；处理优惠券选择(PYCouponPage)、地址
-            (talxesapp://main/deliveryAddress)、订单挽留弹窗、1v1 合同签署检查 shouldMoveContractSignToCashier；
-            下单成功后 replace 到 XesAppCashierDeskViewController；含奖学金/虚拟商品/讲义邮寄分支。
-        - name: XesAppCashierDeskViewController
-          component: XesOrder
-          source: XesOrder/src/main/ets/components/cashDesk/XesAppCashierDeskViewController.ets:42
-          route: talxesapp://xesorder/XesAppCashierDesk
-          role: action
-          summary: >-
-            统一收银台，解析 CashDeskOrderModel(classInfoArray/registerIds/classIds/finalOrderModel/changeOrder/
-            fromBeforeVC 等) 与 XesAppCashDeskModel。串行调用 requestPromptInfo(pay/v1/promptInfo 协议/1v1 合同)、
-            requestPayDetail(pay/v1/splitPayDetail 分笔明细与倒计时)、requestTypeList(pay/v1/getTypeList)、
-            requestDoTrade(doTrade)、requestFuturePay(v1/py/futurePay/pre)、requestSwitchSplitModeData(switchSplitMode)；
-            XesPayUtil.pay 按 XESPayPlatform 分发支付宝(105)/招行一网通(104)/微信 App(116)/微信 H5(103→XesPayBrowser)
-            等，queryPayStatus 轮询 getPayState；支付成功 push PaySuccessPage，支持分笔付、协议勾选与变更单。
-        - name: BeforePayPage
-          component: XesOrder
-          source: XesOrder/src/main/ets/components/orderBusiness/BeforePayPage.ets:34
-          route: talxesapp://Order/BeforePay
-          role: list
-          summary: >-
-            待付款订单列表：getBeforeOrderList(backstage/xes/order/v1/wait/list)、取消 cancelPaymentOrder(order/v1/cancel)、
-            getUnPayChangeOrder/getUnpayDetailList、开课须知校验并 confirmCourseNoticeSign；按
-            PayOrderCardModel/PaymentOrderListModel 展示倒计时、金额与按钮，去支付/订单详情(CheckOrder/OrderDetail)
-            并组装 CashDeskOrderModel 跳收银台；支持转班少补与普通报班分支。
-        - name: OrderDetailPage
-          component: XesOrder
-          source: XesOrder/src/main/ets/components/orderBusiness/OrderDetailPage.ets:28
-          route: talxesapp://Order/OrderDetail
-          role: detail
-          summary: >-
-            订单详情（主要服务待付款/转班场景）：getUnpayDetailList(backstage/xes/pay/v1/unpay/show)、
-            cancelAllVirtualCoupons(coupon/v1/virtual/cancel)、redeemPyOrder(order/v1/popupShow) 挽留；开课须知
-            needSign 前置校验并 confirmCourseNoticeSign；展示抬头/地址/商品/价格明细、倒计时(isLockOrder/leftSecond)；
-            点击支付组装 CashDeskOrderModel push 收银台。
-        - name: CheckOrderPage
-          component: XesOrder
-          source: XesOrder/src/main/ets/components/orderBusiness/CheckOrderPage.ets:38
-          route: talxesapp://Order/CheckOrder
-          role: detail
-          summary: >-
-            转班订单确认（多退少补）：getUnPayChangeOrder(backstage/xes/pay/v1/change/order)、
-            postChangeClassDisplayOrderDetail(coupon/v1/changeClass/displayOrderDetails)、
-            postCouponSelectedList(coupon/v1/changeClass/selectedList)、policyChangeOrder(order/v3/policy/doChangeOrder)
-            并轮询 changeOrderQueryProgress(order/v1/policy/queryProgress)，处理 operateStatus 0/100/200/-100/-200/
-            -1000/-2000；含地址 RSA 加密与地址选择、优惠券选择(PYCouponPage)、课程大纲弹窗(CurriculumListPopup)，
-            成功后进收银台。
-        - name: AfterPayPage
-          component: XesOrder
-          source: XesOrder/src/main/ets/components/orderBusiness/AfterPayPage.ets:42
-          route: talxesapp://Order/AfterPay
-          role: list
-          summary: >-
-            已付款订单列表：getAfterOrderList(backstage/xes/order/v1/finish/orderList) + 筛选
-            getAfterOrderFilterItem(order/v1/list/filterItems，按学科/学期/商品类型)；申请退款 applyRefund
-            (refund/v1/apply) 后跳 RefundApply 或失败页 OrderDetailRefundPage；退款进度跳 RefundDetail；
-            合同查看/签订经 Main/Browser H5、老师企微/微信、地图、支付记录 BuyRecord、转班与退费入口。
-        - name: PaySuccessPage
-          component: XesOrder
-          source: XesOrder/src/main/ets/components/orderBusiness/PaySuccessPage.ets:15
-          route: talxesapp://Order/PaySuccess
-          role: detail
-          summary: >-
-            支付成功结果页：接收 orderNo/goodsId 等参数，调用 getBanner(order/v1/getBanner)、
-            teacherList(order/v1/finish/teacherList) 展示活动横幅/活动素材与老师班级群引导；提供“查看已支付订单”
-            (push talxesapp://Order/AfterPay)、活动弹窗、返回首页(HomeTabPage) 等动作；被收银台、
-            RegisterAndPayComponent 等进入。
-        - name: BuyRecordPage
-          component: XesOrder
-          source: XesOrder/src/main/ets/components/orderBusiness/BuyRecordPage.ets:15
-          route: talxesapp://Order/BuyRecord
-          role: detail
-          summary: >-
-            支付记录：getBuyRecordList(backstage/xes/pay/v1/record) 分页展示订单/支付记录，点击查看退款明细时调用
-            getMoreRefundDetail(v1/py/policy/moreRefund/detail)；AfterOrderDataSource 管理分页；从 AfterPayPage、
-            RefundApply、RefundDetail 进入。
-        - name: RefundList
-          component: XesOrder
-          source: XesOrder/src/main/ets/components/refund/RefundList.ets:71
-          route: talxesapp://Order/RefundList
-          role: list
-          summary: >-
-            退款/退费列表：getRefundList(backstage/xes/order/v1/cancelorder) 分页；按 refundStatus 区分“退款成功”
-            (1) 与“退款进度”按钮，点击 push RefundDetail；含查看合同(contractUrl+contractPdfId H5)入口、
-            下拉刷新、空态与网络错误重试；从我的 Tab、消息/路由拦截器进入。
-        - name: RefundApply
-          component: XesOrder
-          source: XesOrder/src/main/ets/components/refund/RefundApply.ets:11
-          route: talxesapp://Order/RefundApply
-          role: action
-          summary: >-
-            申请退费：applyRefundSubmit(v2/py/refund/rejectionSubmitV2) 提交、getRefundApplyResult
-            (v2/py/refund/getRejectionResult) 轮询、applyRefundGetCode(v2/py/refund/code) 验证码；
-            pushForResult 到 RefundReason 选原因；展示协议、教材费/退款金额/报名明细；成功后 replace
-            RefundApplySuccess；从 AfterPayPage 退费入口进入。
-        - name: RefundDetail
-          component: XesOrder
-          source: XesOrder/src/main/ets/components/refund/RefundDetail.ets:13
-          route: talxesapp://Order/RefundDetail
-          role: detail
-          summary: >-
-            退费详情：getRefundDetail(backstage/xes/refund/v1/getDetails?registerId) 展示退费 tips/进度节点/金额/
-            课程与报名信息，支持跳客服/退费帮助 H5、跳班级详情(talxesapp://xes/course/ClassDetailPage)、刷新重试；
-            从 RefundList/AfterPayPage 进入。
-      summary: >-
-        Harmony 端由 HAR 组件 XesOrder(@xes/order 1.0.334) 统一承载订单全链路，页面均通过 @XESEntry 注册
-        talxesapp://Order/*、talxesapp://xesorder/XesAppCashierDesk、talxesapp://order/payBrowser。上游入口：XesMine
+      - name: BuyClassListPager
+        component: XesOrder
+        source: XesOrder/src/main/ets/components/shoppingCart/BuyClassListPager.ets:48
+        route: talxesapp://Order/ShoppingCart
+        role: entry
+        summary: 购课单（购物车）入口，@XESEntry path=talxesapp://Order/ShoppingCart。postOrderList 拉取 backstage/xes/order/v1/order/list；BuyClassListViewModel
+          与 CartRootListDataSource 负责勾选/分期/加购、 冲突提醒 getConflictRemind(backstage/xes/study/v1/conflict/remind)、联报明细
+          getJointReportDetails、 实时金额 getCurrentAmount、领券 queryBuyClassGetCouponReleaseList/sendCoupon、删除 postRegistCancel；
+          结算前做开课须知 batchCheckCourseNotice，再 postOrderPrepareOrder 并 push ConfirmOrderPage；支持编辑删除、 组合加购、免费课程与冲突提示。
+      - name: ConfirmOrderPage
+        component: XesOrder
+        source: XesOrder/src/main/ets/components/orderBusiness/ConfirmOrderPage.ets:66
+        route: talxesapp://Order/ConfirmOrder
+        role: detail
+        summary: 确认订单（与订单详情共用），消费 ConfirmOrderRouteParams（data/requestBean/signNowBean/开课须知透传）。 调用 cancelAllVirtualCoupons、prepareOrderCouponsStatus、confirmOrderPrepareOrder(backstage/xes/order/v1/order/prepareOrder)、
+          redeemPyOrder(order/v1/popupShow)、doChangeOrder(order/v1/saveOrder 或 saveOrderAndContract)、 exchangeCodeSubmitOrder/exchangeCodeOrderRes、signUpNowOrder；处理优惠券选择(PYCouponPage)、地址
+          (talxesapp://main/deliveryAddress)、订单挽留弹窗、1v1 合同签署检查 shouldMoveContractSignToCashier； 下单成功后 replace 到
+          XesAppCashierDeskViewController；含奖学金/虚拟商品/讲义邮寄分支。
+      - name: XesAppCashierDeskViewController
+        component: XesOrder
+        source: XesOrder/src/main/ets/components/cashDesk/XesAppCashierDeskViewController.ets:42
+        route: talxesapp://xesorder/XesAppCashierDesk
+        role: action
+        summary: 统一收银台，解析 CashDeskOrderModel(classInfoArray/registerIds/classIds/finalOrderModel/changeOrder/ fromBeforeVC
+          等) 与 XesAppCashDeskModel。串行调用 requestPromptInfo(pay/v1/promptInfo 协议/1v1 合同)、 requestPayDetail(pay/v1/splitPayDetail
+          分笔明细与倒计时)、requestTypeList(pay/v1/getTypeList)、 requestDoTrade(doTrade)、requestFuturePay(v1/py/futurePay/pre)、requestSwitchSplitModeData(switchSplitMode)；
+          XesPayUtil.pay 按 XESPayPlatform 分发支付宝(105)/招行一网通(104)/微信 App(116)/微信 H5(103→XesPayBrowser) 等，queryPayStatus
+          轮询 getPayState；支付成功 push PaySuccessPage，支持分笔付、协议勾选与变更单。
+      - name: BeforePayPage
+        component: XesOrder
+        source: XesOrder/src/main/ets/components/orderBusiness/BeforePayPage.ets:34
+        route: talxesapp://Order/BeforePay
+        role: list
+        summary: 待付款订单列表：getBeforeOrderList(backstage/xes/order/v1/wait/list)、取消 cancelPaymentOrder(order/v1/cancel)、
+          getUnPayChangeOrder/getUnpayDetailList、开课须知校验并 confirmCourseNoticeSign；按 PayOrderCardModel/PaymentOrderListModel
+          展示倒计时、金额与按钮，去支付/订单详情(CheckOrder/OrderDetail) 并组装 CashDeskOrderModel 跳收银台；支持转班少补与普通报班分支。
+      - name: OrderDetailPage
+        component: XesOrder
+        source: XesOrder/src/main/ets/components/orderBusiness/OrderDetailPage.ets:28
+        route: talxesapp://Order/OrderDetail
+        role: detail
+        summary: 订单详情（主要服务待付款/转班场景）：getUnpayDetailList(backstage/xes/pay/v1/unpay/show)、 cancelAllVirtualCoupons(coupon/v1/virtual/cancel)、redeemPyOrder(order/v1/popupShow)
+          挽留；开课须知 needSign 前置校验并 confirmCourseNoticeSign；展示抬头/地址/商品/价格明细、倒计时(isLockOrder/leftSecond)； 点击支付组装 CashDeskOrderModel
+          push 收银台。
+      - name: CheckOrderPage
+        component: XesOrder
+        source: XesOrder/src/main/ets/components/orderBusiness/CheckOrderPage.ets:38
+        route: talxesapp://Order/CheckOrder
+        role: detail
+        summary: 转班订单确认（多退少补）：getUnPayChangeOrder(backstage/xes/pay/v1/change/order)、 postChangeClassDisplayOrderDetail(coupon/v1/changeClass/displayOrderDetails)、
+          postCouponSelectedList(coupon/v1/changeClass/selectedList)、policyChangeOrder(order/v3/policy/doChangeOrder)
+          并轮询 changeOrderQueryProgress(order/v1/policy/queryProgress)，处理 operateStatus 0/100/200/-100/-200/ -1000/-2000；含地址
+          RSA 加密与地址选择、优惠券选择(PYCouponPage)、课程大纲弹窗(CurriculumListPopup)， 成功后进收银台。
+      - name: AfterPayPage
+        component: XesOrder
+        source: XesOrder/src/main/ets/components/orderBusiness/AfterPayPage.ets:42
+        route: talxesapp://Order/AfterPay
+        role: list
+        summary: 已付款订单列表：getAfterOrderList(backstage/xes/order/v1/finish/orderList) + 筛选 getAfterOrderFilterItem(order/v1/list/filterItems，按学科/学期/商品类型)；申请退款
+          applyRefund (refund/v1/apply) 后跳 RefundApply 或失败页 OrderDetailRefundPage；退款进度跳 RefundDetail； 合同查看/签订经 Main/Browser
+          H5、老师企微/微信、地图、支付记录 BuyRecord、转班与退费入口。
+      - name: PaySuccessPage
+        component: XesOrder
+        source: XesOrder/src/main/ets/components/orderBusiness/PaySuccessPage.ets:15
+        route: talxesapp://Order/PaySuccess
+        role: detail
+        summary: 支付成功结果页：接收 orderNo/goodsId 等参数，调用 getBanner(order/v1/getBanner)、 teacherList(order/v1/finish/teacherList)
+          展示活动横幅/活动素材与老师班级群引导；提供“查看已支付订单” (push talxesapp://Order/AfterPay)、活动弹窗、返回首页(HomeTabPage) 等动作；被收银台、 RegisterAndPayComponent
+          等进入。
+      - name: BuyRecordPage
+        component: XesOrder
+        source: XesOrder/src/main/ets/components/orderBusiness/BuyRecordPage.ets:15
+        route: talxesapp://Order/BuyRecord
+        role: detail
+        summary: 支付记录：getBuyRecordList(backstage/xes/pay/v1/record) 分页展示订单/支付记录，点击查看退款明细时调用 getMoreRefundDetail(v1/py/policy/moreRefund/detail)；AfterOrderDataSource
+          管理分页；从 AfterPayPage、 RefundApply、RefundDetail 进入。
+      - name: RefundList
+        component: XesOrder
+        source: XesOrder/src/main/ets/components/refund/RefundList.ets:71
+        route: talxesapp://Order/RefundList
+        role: list
+        summary: 退款/退费列表：getRefundList(backstage/xes/order/v1/cancelorder) 分页；按 refundStatus 区分“退款成功” (1) 与“退款进度”按钮，点击
+          push RefundDetail；含查看合同(contractUrl+contractPdfId H5)入口、 下拉刷新、空态与网络错误重试；从我的 Tab、消息/路由拦截器进入。
+      - name: RefundApply
+        component: XesOrder
+        source: XesOrder/src/main/ets/components/refund/RefundApply.ets:11
+        route: talxesapp://Order/RefundApply
+        role: action
+        summary: 申请退费：applyRefundSubmit(v2/py/refund/rejectionSubmitV2) 提交、getRefundApplyResult (v2/py/refund/getRejectionResult)
+          轮询、applyRefundGetCode(v2/py/refund/code) 验证码； pushForResult 到 RefundReason 选原因；展示协议、教材费/退款金额/报名明细；成功后
+          replace RefundApplySuccess；从 AfterPayPage 退费入口进入。
+      - name: RefundDetail
+        component: XesOrder
+        source: XesOrder/src/main/ets/components/refund/RefundDetail.ets:13
+        route: talxesapp://Order/RefundDetail
+        role: detail
+        summary: 退费详情：getRefundDetail(backstage/xes/refund/v1/getDetails?registerId) 展示退费 tips/进度节点/金额/ 课程与报名信息，支持跳客服/退费帮助
+          H5、跳班级详情(talxesapp://xes/course/ClassDetailPage)、刷新重试； 从 RefundList/AfterPayPage 进入。
+      summary: 'Harmony 端由 HAR 组件 XesOrder(@xes/order 1.0.334) 统一承载订单全链路，页面均通过 @XESEntry 注册 talxesapp://Order/*、talxesapp://xesorder/XesAppCashierDesk、talxesapp://order/payBrowser。上游入口：XesMine
         (MineTabViewModel: CouponPage/ShoppingCart/BeforePay/CrossReportListPage/AfterPay/RefundList)、XesCourseCenter
         (RegisterAndPayComponent/RegisterClassPage/GoodsDetailBottomComponent/ChangeConfirmView/ChangeCourseSuccessPage
-        → ShoppingCart/ConfirmOrder/CheckOrder/BeforePay/PaySuccess/TransferDetail)、XesHomePage(HomeTabPage →
-        ShoppingCart) 以及全局 XESRouterInterceptor(push/消息路由)。主链路：BuyClassListPager → ConfirmOrderPage →
-        XesAppCashierDeskViewController → PaySuccessPage；订单管理：BeforePayPage/OrderDetailPage/CheckOrderPage 与
-        AfterPayPage；退款：AfterPayPage → RefundList/RefundApply/RefundReason/RefundDetail/RefundApplySuccess；
-        辅助：BuyRecordPage/TransferDetailPage/XesPayBrowser/CrossReport*。API 入口：orderBusiness/Netwrok/
-        OrderBusinessApi.ets、components/network/OrderNetApi.ets、components/network/CouponNetApi.ets、
-        shoppingCart/net/BuyClassListApi.ets、cashDesk/XesAppCashDeskRequest.ets、until/XesPayViewModel.ets；状态与
-        ViewModel：BuyClassListViewModel+CartRootListDataSource、ConfirmOrderViewModel、OrderQueryStateModel
-        (operateStatus 0/100/200/-100/-200/-1000)、OrderDetailModel/OrderModel、XesAppCashDeskModel
-        (CashDeskOrderModel/分笔/协议/支付方式)、XesPayModel(XESPayPlatform/XESTradeModel)。组件依赖：
-        @xes/router、@xes/util-tool、@xes/network、@xes/business-comm、@xes/common-ui、@xes/webview、
-        @cashier_alipay/cashiersdk、cmbapi（见 XesOrder/oh-package.json5）。职责特征：前端直连订单/支付/优惠券接口，
-        开课须知、分笔付、1v1 合同签约下沉到确认页与收银台，合同展示复用 Main/Browser H5。
+        → ShoppingCart/ConfirmOrder/CheckOrder/BeforePay/PaySuccess/TransferDetail)、XesHomePage(HomeTabPage → ShoppingCart)
+        以及全局 XESRouterInterceptor(push/消息路由)。主链路：BuyClassListPager → ConfirmOrderPage → XesAppCashierDeskViewController
+        → PaySuccessPage；订单管理：BeforePayPage/OrderDetailPage/CheckOrderPage 与 AfterPayPage；退款：AfterPayPage → RefundList/RefundApply/RefundReason/RefundDetail/RefundApplySuccess；
+        辅助：BuyRecordPage/TransferDetailPage/XesPayBrowser/CrossReport*。API 入口：orderBusiness/Netwrok/ OrderBusinessApi.ets、components/network/OrderNetApi.ets、components/network/CouponNetApi.ets、
+        shoppingCart/net/BuyClassListApi.ets、cashDesk/XesAppCashDeskRequest.ets、until/XesPayViewModel.ets；状态与 ViewModel：BuyClassListViewModel+CartRootListDataSource、ConfirmOrderViewModel、OrderQueryStateModel
+        (operateStatus 0/100/200/-100/-200/-1000)、OrderDetailModel/OrderModel、XesAppCashDeskModel (CashDeskOrderModel/分笔/协议/支付方式)、XesPayModel(XESPayPlatform/XESTradeModel)。组件依赖：
+        @xes/router、@xes/util-tool、@xes/network、@xes/business-comm、@xes/common-ui、@xes/webview、 @cashier_alipay/cashiersdk、cmbapi（见
+        XesOrder/oh-package.json5）。职责特征：前端直连订单/支付/优惠券接口， 开课须知、分笔付、1v1 合同签约下沉到确认页与收银台，合同展示复用 Main/Browser H5。'
       known_gaps:
-        - >-
-          XesOrder 无独立电子合同列表/签署页：ConfirmOrderPage(:453) 与 XesAppCashierDeskViewController(:1167)
-          拼接 contractUrl 后通过 talxesapp://Main/Browser 打开 H5 或在收银台内做 1v1 合同弹窗；合同模型
-          PaymentOrderContractModel(OrderModel.ets:302)/ConfirmOrderContractModel 仅在确认/收银流程内使用。
-        - >-
-          current.yaml 的 XesOrder 还收录了 CouponPage(:13)、PYCouponPage(:46)、CrossReportListPage(:60)、
-          CrossReportSucceedListPage(:32)、CrossReportTipsPage(:8)、TransferDetailPage(:10)、RefundReason(:15)、
-          RefundApplySuccess(:4)、OrderDetailRefundPage(:5)、XesPayBrowser(:6) 等页面，本次只展开 12 个订单核心页，
-          未逐一列出；其中 XesPayBrowser 是微信 H5 支付 webview 桥接页，CrossReport 为跨报子流程。
-        - >-
-          已付款订单明细在 AfterPayPage 内联列表/弹窗与合同/退款入口中处理，没有独立“已付款订单详情”路由；
-          OrderDetailPage 实际调用 pay/v1/unpay/show，偏待付款详情。
-        - >-
-          订单接口分散在 OrderBusinessApi/OrderNetApi/CouponNetApi/BuyClassListApi/XesAppCashDeskRequest/
-          XesPayViewModel 六个文件，未收敛统一 order API 门面；合同无独立 API 封装，URL 由确认页/收银台出参拼接。
+      - XesOrder 无独立电子合同列表/签署页：ConfirmOrderPage(:453) 与 XesAppCashierDeskViewController(:1167) 拼接 contractUrl 后通过
+        talxesapp://Main/Browser 打开 H5 或在收银台内做 1v1 合同弹窗；合同模型 PaymentOrderContractModel(OrderModel.ets:302)/ConfirmOrderContractModel
+        仅在确认/收银流程内使用。
+      - current.yaml 的 XesOrder 还收录了 CouponPage(:13)、PYCouponPage(:46)、CrossReportListPage(:60)、 CrossReportSucceedListPage(:32)、CrossReportTipsPage(:8)、TransferDetailPage(:10)、RefundReason(:15)、
+        RefundApplySuccess(:4)、OrderDetailRefundPage(:5)、XesPayBrowser(:6) 等页面，本次只展开 12 个订单核心页， 未逐一列出；其中 XesPayBrowser
+        是微信 H5 支付 webview 桥接页，CrossReport 为跨报子流程。
+      - 已付款订单明细在 AfterPayPage 内联列表/弹窗与合同/退款入口中处理，没有独立“已付款订单详情”路由； OrderDetailPage 实际调用 pay/v1/unpay/show，偏待付款详情。
+      - 订单接口分散在 OrderBusinessApi/OrderNetApi/CouponNetApi/BuyClassListApi/XesAppCashDeskRequest/ XesPayViewModel
+        六个文件，未收敛统一 order API 门面；合同无独立 API 封装，URL 由确认页/收银台出参拼接。
     android:
       components:
-        - purchase
+      - purchase
       pages:
-        - name: CourseCartActivity
-          component: purchase
-          source: purchase/src/main/java/com/tal/xes/business/purchase/mvvm/cart/CourseCartActivity.kt:67
-          route: /purchase/CourseCartActivity
-          role: entry
-          summary: >-
-            购课单 8.0（MVVM）：BaseMvvmActivity + ViewBinding purchase_activity_course_cart；@Route(path=
-            ARouterPath.Course.ACTIVITY_COURSE_CART, :66)。CourseCartViewModel + CourseCartRemoteRepository +
-            API.kt/CartNetManager.kt：postOrderList(/backstage/xes/order/v1/order/list)、
-            prepareOrder(/order/v1/order/prepareOrder)、currentAmount(/order/v1/regist/currentAmount)、
-            conflict/remind、jointReportDetails、joinComboGoods、originClass、regist/v1/cancel、coupon release；
-            开课须知 batchCheck/confirm；去结算前 checkCourseStartNoticeThenSettle 并跳
-            /purchase/PYConfirmOrderActivity(fromWhereType=confirmOrder)。
-        - name: PYComfirmOrderActivity
-          component: purchase
-          source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/PYComfirmOrderActivity.java:135
-          route: /purchase/PYConfirmOrderActivity
-          role: detail
-          summary: >-
-            确认订单与待付款订单详情：@Route(/purchase/PYConfirmOrderActivity, :134；类名拼写 PYComfirm)。
-            fromWhereType 区分购课单与待付款(item 点击进入)来源；PYComfirmOrderPresenter/OrderCoursePresenter：
-            createOrder→/backstage/xes/order/v1/order/prepareOrder、立即报名 /v1/exchangeCode/prepareOrder、
-            doSaveOrder(/order/v1/saveOrder、/order/v1/order/saveOrderAndContract)、saveOrderResult/orderRes、
-            selectCoupon(/order/v2/order/selectCoupon)、popupShow 挽留、优惠券/地址/开课须知/合同签署；
-            下单后 IntentUtil.toCheckstand 跳 CheckstandActivity。
-        - name: CheckstandActivity
-          component: purchase
-          source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/CheckstandActivity.java:144
-          route: /purchase/CheckstandActivity
-          role: action
-          summary: >-
-            收银台：CheckstandPresenter + CheckstandContract；getTypeList(/backstage/xes/pay/v1/getTypeList)、
-            splitPayDetail、promptInfo、doTrade(/backstage/xes/pay/v1/doTrade)、doTrade/dcep、futurePay/pre、
-            futurePay/doTrade、futurePay/url、switchSplitMode、getPayState、newSaveOrder(/v1/py/futurePay/pre)；
-            支持支付宝、微信、招行一网通(CMBEventHandler)、银联/Visa、数字人民币、分笔付与协议勾选；支付成功
-            startPaySuccessActivity，取消/失败可回 OrderPayActivity(WAITPAY) 或继续支付。
-        - name: OrderPayActivity
-          component: purchase
-          source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/OrderPayActivity.java:49
-          route: /purchase/OrderPayActivity
-          role: list
-          summary: >-
-            订单列表容器：按 Intent PAYTYPE 区分 WAITPAY/PAY/REFUND/PAID(ValueMap.OrderType 0/1/2/3)，
-            setTitle 待付款/已付款/退款/订单；装载 OrderPayFragment，并在奖学金 tab 开关命中时挂载
-            OrderScholarShipFragment（其 /xes/order/v1/scholarship/tab 与 OrderPresenter.getPayOrRefundOrder
-            预取调用在 107 中已注释，列表数据改由 Fragment 内 OrderCoursePresenter 加载）；payType=PAY 时
-            queryNeedContract(/backstage/xes/eContract/v1/getContractRule) 控制菜单“合同”入口，点击进入
-            MyElectronicAgreementActivity。
-        - name: OrderPayFragment
-          component: purchase
-          source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/fragment/OrderPayFragment.java:106
-          route: null
-          role: list
-          summary: >-
-            订单列表核心 Fragment（不单独注册 ARouter，由 OrderPayActivity 装载）：MvpFragment<OrderCoursePresenter>；
-            待付款 getOrderList(/order/v1/wait/list)+取消 pyOrderCancle(/order/v1/cancel)+开课须知签署；已付款/退款
-            getFinishOrRefundOrder(/order/v1/finish/orderList、/order/v1/cancelorder)、筛选
-            getPayConditionList(/order/v1/list/filterItems)、申请退款 applyRefund(/refund/v1/apply)、合同签署/查看、
-            退款进度与老师微信；OrderPayFilterPresenter 维护 goodsType/subject/term 筛选。
-        - name: PaySuccessActivity
-          component: purchase
-          source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/PaySuccessActivity.java:81
-          route: /purchase/PaySuccessActivity
-          role: detail
-          summary: >-
-            支付成功：CouponUrlPresenter/CouponUrlContact；queryPaymentType、checkHasSchoolReminder、
-            getCouponBanner(/backstage/xes/order/v1/getBanner)、getTutorTeacherList(/order/v1/finish/teacherList)、
-            queryNeedContract；按来源展示 兑换成功/签约成功/0元付成功 等标题；跳 OrderPayActivity(PAY)/
-            CourseCartActivity/签约 H5/添加老师微信。
-        - name: PayHistoryActivity
-          component: purchase
-          source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/PayHistoryActivity.java:41
-          route: /purchase/PayHistoryActivity
-          role: detail
-          summary: >-
-            支付记录：PayHistoryPresenter；getPayHistory(/backstage/xes/pay/v1/record)、
-            getRefundDetial(/v1/py/policy/moreRefund/detail)；展示订单号/支付时间/缴费课次/支付方式/查询退款；
-            从 TuifeiProgressActivity 的“退款历史”进入。
-        - name: TuifeiActivity
-          component: purchase
-          source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/tuifei/view/TuifeiActivity.java:87
-          route: null
-          role: action
-          summary: >-
-            申请退费（无 ARouter 注解，显式 Intent 启动）：TuifeiPresenter/TuifeiContract；getRefundReason
-            (/v1/py/policy/refund/getRefundSecondLevelReasons)、getCode(/v2/py/refund/code)、commitTuifei
-            (/v2/py/refund/rejectionSubmitV2)+loopRefundQueue(/v2/py/refund/getRejectionResult) 轮询 3 次；
-            页面含退费原因、验证码、退费协议、教材费与退款金额确认。
-        - name: TuifeiProgressActivity
-          component: purchase
-          source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/tuifei/view/TuifeiProgressActivity.java:60
-          route: null
-          role: detail
-          summary: >-
-            退费进度（显式 Intent）：TuifeiProgressPresenter.loadTuifeiProgress(registerid, goodsType,
-            orderDetailId)；TuifeiStagesBean.refundInfo/refundTransac/refundTips；支持课程与会员卡(goodsType/
-            orderDetailId)、退款历史跳 PayHistoryActivity、退款协议 H5 与退款进度节点。
-        - name: ScholarshipRefundRequestActivity
-          component: purchase
-          source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/tuifei/view/ScholarshipRefundRequestActivity.kt:51
-          route: null
-          role: action
-          summary: >-
-            奖学金订单退费申请：ScholarshipRefundPresenter；getVerifyCode(/v2/py/refund/code)、submitRefund
-            (/xes/refund/scholarship/refundSubmit) 后凭 refundAsynKey 轮询(/xes/refund/scholarship/refundRes，
-            最多 3 次)；展示奖学金/联报金信息、退费协议与验证码；成功后跳 ScholarshipRefundProgressActivity
-            (/xes/refund/scholarship/refundProgress)。
-        - name: MyElectronicAgreementActivity
-          component: purchase
-          source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/MyElectronicAgreementActivity.java:18
-          route: null
-          role: list
-          summary: >-
-            我的电子合同（显式 Intent）：MyElectronicAgreementPresenter.getContractList
-            (/v1/py/contract/getContractList)；ContractResponse/ElectronicAgreementAdapter/ProtocolListDialog/
-            SignContactDialog 展示合同列表、协议详情与签署入口；从 OrderPayActivity 等进入。
-        - name: TuanOrderPayListActivity
-          component: purchase
-          source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/purchasegroup/view/activity/TuanOrderPayListActivity.java:52
-          route: null
-          role: list
-          summary: >-
-            拼团订单列表（purchasegroup，显式 Intent）：TuanOrderPresenter/TuanOrderContract；按 WAITPAY/PAY/
-            REFUND 调用 getOrderList(/v1/py/groupon/student/payWaitIndentList)、getFinishOrRefundOrder
-            (/paidIndentList、/rebateIndentList)、pyOrderCancle；跳 PurchaseSuccActivity/拼团详情/分享图，
-            配合 PurchaseRefundDetialActivity、ScholarshipRefundProgressActivity 处理拼团退费。
-      summary: >-
-        Android 端由 Gradle 模块 purchase 承载订单/支付/收银台/退费/电子合同/拼团订单。激活页面中仅 6 个有
-        ARouter @Route：CourseCartActivity、PYComfirmOrderActivity(/purchase/PYConfirmOrderActivity)、CheckstandActivity、
-        OrderPayActivity、PayHistoryActivity、PaySuccessActivity；其余 TuifeiActivity/TuifeiProgressActivity/
-        ScholarshipRefundRequestActivity/JointRefundActivity/MyElectronicAgreementActivity/TuanOrderPayListActivity/
-        PurchaseRefundDetialActivity/PayWebviewActivity/AlipayPayActivity 等通过显式 Intent 或内部跳转，current.yaml
-        因此无 route。主链路：CourseCartActivity(postOrderList→prepareOrder+开课须知) → PYComfirmOrderActivity(确认订单/
-        待付款详情：prepareOrder/selectCoupon/saveOrder/合同/挽留) → CheckstandActivity(getTypeList/splitPayDetail/
-        promptInfo/doTrade/futurePay/getPayState→支付宝/微信/招行一网通/银联/数字人民币/分笔付) → PaySuccessActivity；
-        订单管理：OrderPayActivity(tab WAITPAY/PAY/REFUND/PAID) + OrderPayFragment/OrderScholarShipFragment；退费：
-        OrderPayFragment 列表申请退款 → TuifeiActivity(getCode+commitTuifei+轮询) → TuifeiProgressActivity/PayHistoryActivity，
-        奖学金单走 ScholarshipRefundRequestActivity/ScholarshipRefundProgressActivity；合同：MyElectronicAgreementActivity；
+      - name: CourseCartActivity
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/mvvm/cart/CourseCartActivity.kt:67
+        route: /purchase/CourseCartActivity
+        role: entry
+        summary: 购课单 8.0（MVVM）：BaseMvvmActivity + ViewBinding purchase_activity_course_cart；@Route(path= ARouterPath.Course.ACTIVITY_COURSE_CART,
+          :66)。CourseCartViewModel + CourseCartRemoteRepository + API.kt/CartNetManager.kt：postOrderList(/backstage/xes/order/v1/order/list)、
+          prepareOrder(/order/v1/order/prepareOrder)、currentAmount(/order/v1/regist/currentAmount)、 conflict/remind、jointReportDetails、joinComboGoods、originClass、regist/v1/cancel、coupon
+          release； 开课须知 batchCheck/confirm；去结算前 checkCourseStartNoticeThenSettle 并跳 /purchase/PYConfirmOrderActivity(fromWhereType=confirmOrder)。
+      - name: PYComfirmOrderActivity
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/PYComfirmOrderActivity.java:135
+        route: /purchase/PYConfirmOrderActivity
+        role: detail
+        summary: 确认订单与待付款订单详情：@Route(/purchase/PYConfirmOrderActivity, :134；类名拼写 PYComfirm)。 fromWhereType 区分购课单与待付款(item
+          点击进入)来源；PYComfirmOrderPresenter/OrderCoursePresenter： createOrder→/backstage/xes/order/v1/order/prepareOrder、立即报名
+          /v1/exchangeCode/prepareOrder、 doSaveOrder(/order/v1/saveOrder、/order/v1/order/saveOrderAndContract)、saveOrderResult/orderRes、
+          selectCoupon(/order/v2/order/selectCoupon)、popupShow 挽留、优惠券/地址/开课须知/合同签署； 下单后 IntentUtil.toCheckstand
+          跳 CheckstandActivity。
+      - name: CheckstandActivity
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/CheckstandActivity.java:144
+        route: /purchase/CheckstandActivity
+        role: action
+        summary: 收银台：CheckstandPresenter + CheckstandContract；getTypeList(/backstage/xes/pay/v1/getTypeList)、 splitPayDetail、promptInfo、doTrade(/backstage/xes/pay/v1/doTrade)、doTrade/dcep、futurePay/pre、
+          futurePay/doTrade、futurePay/url、switchSplitMode、getPayState、newSaveOrder(/v1/py/futurePay/pre)； 支持支付宝、微信、招行一网通(CMBEventHandler)、银联/Visa、数字人民币、分笔付与协议勾选；支付成功
+          startPaySuccessActivity，取消/失败可回 OrderPayActivity(WAITPAY) 或继续支付。
+      - name: OrderPayActivity
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/OrderPayActivity.java:49
+        route: /purchase/OrderPayActivity
+        role: list
+        summary: 订单列表容器：按 Intent PAYTYPE 区分 WAITPAY/PAY/REFUND/PAID(ValueMap.OrderType 0/1/2/3)， setTitle 待付款/已付款/退款/订单；装载
+          OrderPayFragment，并在奖学金 tab 开关命中时挂载 OrderScholarShipFragment（其 /xes/order/v1/scholarship/tab 与 OrderPresenter.getPayOrRefundOrder
+          预取调用在 107 中已注释，列表数据改由 Fragment 内 OrderCoursePresenter 加载）；payType=PAY 时 queryNeedContract(/backstage/xes/eContract/v1/getContractRule)
+          控制菜单“合同”入口，点击进入 MyElectronicAgreementActivity。
+      - name: OrderPayFragment
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/fragment/OrderPayFragment.java:106
+        route: null
+        role: list
+        summary: 订单列表核心 Fragment（不单独注册 ARouter，由 OrderPayActivity 装载）：MvpFragment<OrderCoursePresenter>； 待付款 getOrderList(/order/v1/wait/list)+取消
+          pyOrderCancle(/order/v1/cancel)+开课须知签署；已付款/退款 getFinishOrRefundOrder(/order/v1/finish/orderList、/order/v1/cancelorder)、筛选
+          getPayConditionList(/order/v1/list/filterItems)、申请退款 applyRefund(/refund/v1/apply)、合同签署/查看、 退款进度与老师微信；OrderPayFilterPresenter
+          维护 goodsType/subject/term 筛选。
+      - name: PaySuccessActivity
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/PaySuccessActivity.java:81
+        route: /purchase/PaySuccessActivity
+        role: detail
+        summary: 支付成功：CouponUrlPresenter/CouponUrlContact；queryPaymentType、checkHasSchoolReminder、 getCouponBanner(/backstage/xes/order/v1/getBanner)、getTutorTeacherList(/order/v1/finish/teacherList)、
+          queryNeedContract；按来源展示 兑换成功/签约成功/0元付成功 等标题；跳 OrderPayActivity(PAY)/ CourseCartActivity/签约 H5/添加老师微信。
+      - name: PayHistoryActivity
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/PayHistoryActivity.java:41
+        route: /purchase/PayHistoryActivity
+        role: detail
+        summary: 支付记录：PayHistoryPresenter；getPayHistory(/backstage/xes/pay/v1/record)、 getRefundDetial(/v1/py/policy/moreRefund/detail)；展示订单号/支付时间/缴费课次/支付方式/查询退款；
+          从 TuifeiProgressActivity 的“退款历史”进入。
+      - name: TuifeiActivity
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/tuifei/view/TuifeiActivity.java:87
+        route: null
+        role: action
+        summary: 申请退费（无 ARouter 注解，显式 Intent 启动）：TuifeiPresenter/TuifeiContract；getRefundReason (/v1/py/policy/refund/getRefundSecondLevelReasons)、getCode(/v2/py/refund/code)、commitTuifei
+          (/v2/py/refund/rejectionSubmitV2)+loopRefundQueue(/v2/py/refund/getRejectionResult) 轮询 3 次； 页面含退费原因、验证码、退费协议、教材费与退款金额确认。
+      - name: TuifeiProgressActivity
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/tuifei/view/TuifeiProgressActivity.java:60
+        route: null
+        role: detail
+        summary: 退费进度（显式 Intent）：TuifeiProgressPresenter.loadTuifeiProgress(registerid, goodsType, orderDetailId)；TuifeiStagesBean.refundInfo/refundTransac/refundTips；支持课程与会员卡(goodsType/
+          orderDetailId)、退款历史跳 PayHistoryActivity、退款协议 H5 与退款进度节点。
+      - name: ScholarshipRefundRequestActivity
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/tuifei/view/ScholarshipRefundRequestActivity.kt:51
+        route: null
+        role: action
+        summary: 奖学金订单退费申请：ScholarshipRefundPresenter；getVerifyCode(/v2/py/refund/code)、submitRefund (/xes/refund/scholarship/refundSubmit)
+          后凭 refundAsynKey 轮询(/xes/refund/scholarship/refundRes， 最多 3 次)；展示奖学金/联报金信息、退费协议与验证码；成功后跳 ScholarshipRefundProgressActivity
+          (/xes/refund/scholarship/refundProgress)。
+      - name: MyElectronicAgreementActivity
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/MyElectronicAgreementActivity.java:18
+        route: null
+        role: list
+        summary: 我的电子合同（显式 Intent）：MyElectronicAgreementPresenter.getContractList (/v1/py/contract/getContractList)；ContractResponse/ElectronicAgreementAdapter/ProtocolListDialog/
+          SignContactDialog 展示合同列表、协议详情与签署入口；从 OrderPayActivity 等进入。
+      - name: TuanOrderPayListActivity
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/purchasegroup/view/activity/TuanOrderPayListActivity.java:52
+        route: null
+        role: list
+        summary: 拼团订单列表（purchasegroup，显式 Intent）：TuanOrderPresenter/TuanOrderContract；按 WAITPAY/PAY/ REFUND 调用 getOrderList(/v1/py/groupon/student/payWaitIndentList)、getFinishOrRefundOrder
+          (/paidIndentList、/rebateIndentList)、pyOrderCancle；跳 PurchaseSuccActivity/拼团详情/分享图， 配合 PurchaseRefundDetialActivity、ScholarshipRefundProgressActivity
+          处理拼团退费。
+      summary: Android 端由 Gradle 模块 purchase 承载订单/支付/收银台/退费/电子合同/拼团订单。激活页面中仅 6 个有 ARouter @Route：CourseCartActivity、PYComfirmOrderActivity(/purchase/PYConfirmOrderActivity)、CheckstandActivity、
+        OrderPayActivity、PayHistoryActivity、PaySuccessActivity；其余 TuifeiActivity/TuifeiProgressActivity/ ScholarshipRefundRequestActivity/JointRefundActivity/MyElectronicAgreementActivity/TuanOrderPayListActivity/
+        PurchaseRefundDetialActivity/PayWebviewActivity/AlipayPayActivity 等通过显式 Intent 或内部跳转，current.yaml 因此无 route。主链路：CourseCartActivity(postOrderList→prepareOrder+开课须知)
+        → PYComfirmOrderActivity(确认订单/ 待付款详情：prepareOrder/selectCoupon/saveOrder/合同/挽留) → CheckstandActivity(getTypeList/splitPayDetail/
+        promptInfo/doTrade/futurePay/getPayState→支付宝/微信/招行一网通/银联/数字人民币/分笔付) → PaySuccessActivity； 订单管理：OrderPayActivity(tab
+        WAITPAY/PAY/REFUND/PAID) + OrderPayFragment/OrderScholarShipFragment；退费： OrderPayFragment 列表申请退款 → TuifeiActivity(getCode+commitTuifei+轮询)
+        → TuifeiProgressActivity/PayHistoryActivity， 奖学金单走 ScholarshipRefundRequestActivity/ScholarshipRefundProgressActivity；合同：MyElectronicAgreementActivity；
         拼团：TuanOrderPayListActivity/PurchaseSuccActivity。API 入口：api/API.kt(CartNetManager 购课单)、api/PurchaseApis.java
-        (订单/支付/合同/退费/拼团全量 Retrofit 接口)、net/PurchaseNetManager.kt、net/CartNetManager.kt；Presenter：
-        CheckstandPresenter、PYComfirmOrderPresenter、OrderCoursePresenter、OrderPresenter、OrderPayFilterPresenter、
-        TuifeiPresenter、TuifeiProgressPresenter、ScholarshipRefundPresenter、PayHistoryPresenter、
-        MyElectronicAgreementPresenter、TuanOrderPresenter；状态：ValueMap.OrderType(0待支付/1已支付/2退款/3合同页已支付)、
+        (订单/支付/合同/退费/拼团全量 Retrofit 接口)、net/PurchaseNetManager.kt、net/CartNetManager.kt；Presenter： CheckstandPresenter、PYComfirmOrderPresenter、OrderCoursePresenter、OrderPresenter、OrderPayFilterPresenter、
+        TuifeiPresenter、TuifeiProgressPresenter、ScholarshipRefundPresenter、PayHistoryPresenter、 MyElectronicAgreementPresenter、TuanOrderPresenter；状态：ValueMap.OrderType(0待支付/1已支付/2退款/3合同页已支付)、
         OrderWaitResult/OrderRefundResult/CreateOrderResult/SaveOrderResult/TuifeiStagesBean/ScholarshipRefundProgressInfo。
-        组件依赖：build.gradle 中 compileOnly project(:common_ktx/:commonbusiness/:classroom/:xeslogin/:atc_course)
-        与 alipaySdk-15.7.7、cmbsdk-release-1.1.0，ARouter + RxJava Flowable/NetSubscriber + EventBus。
-        职责特征：Android 将购课单 8.0 改为 MVVM(CourseCartViewModel+Repository)，订单/收银/退费保留 MVP；无独立订单详情
-        Activity，待付款/转班详情复用 PYComfirmOrderActivity；拼团与奖学金退费也在 purchase 内。
+        组件依赖：build.gradle 中 compileOnly project(:common_ktx/:commonbusiness/:classroom/:xeslogin/:atc_course) 与
+        alipaySdk-15.7.7、cmbsdk-release-1.1.0，ARouter + RxJava Flowable/NetSubscriber + EventBus。 职责特征：Android 将购课单
+        8.0 改为 MVVM(CourseCartViewModel+Repository)，订单/收银/退费保留 MVP；无独立订单详情 Activity，待付款/转班详情复用 PYComfirmOrderActivity；拼团与奖学金退费也在
+        purchase 内。
       known_gaps:
-        - >-
-          current.yaml 的 purchase 还有 AlipayPayActivity、PayWebviewActivity、JointRefundActivity、
-          PurchaseRefundDetialActivity、PurchaseSuccActivity、RefundApplySuccActivity、
-          ScholarshipRefundProgressActivity、TuifeiExpandReasonActivity、OrderScholarShipFragment 等页面/Fragment，
-          本次只展开 12 个核心页面；其中多数无 ARouter @Route，靠显式 Intent 启动，route 未编造。
-        - >-
-          Android 无独立“订单详情”Activity：待付款点订单进入 PYComfirmOrderActivity(fromWhereType)，已付款/退款订单详情
-          由 OrderPayFragment 列表/弹窗与 OrderPayActivity 承载。
-        - >-
-          部分核心页面在 current.yaml 无 route（OrderPayFragment/TuifeiActivity/TuifeiProgressActivity/
-          ScholarshipRefundRequestActivity/MyElectronicAgreementActivity/TuanOrderPayListActivity 等），源码中由
-          Intent 直接 new 或 ARouterPath 常量外部路由；如需路由检索需补充导航常量或启动方映射。
-        - >-
-          订单/支付接口集中在 api/PurchaseApis.java 与 api/API.kt，域名前缀与部分路径（如 v1/py/groupon、
-          v1/py/contract、xes/refund/scholarship）风格不统一；课程冲突/开课须知/奖学金等跨业务数据与课程模块、
-          business service 共享，未在 purchase 内单独建模。
+      - current.yaml 的 purchase 还有 AlipayPayActivity、PayWebviewActivity、JointRefundActivity、 PurchaseRefundDetialActivity、PurchaseSuccActivity、RefundApplySuccActivity、
+        ScholarshipRefundProgressActivity、TuifeiExpandReasonActivity、OrderScholarShipFragment 等页面/Fragment， 本次只展开
+        12 个核心页面；其中多数无 ARouter @Route，靠显式 Intent 启动，route 未编造。
+      - Android 无独立“订单详情”Activity：待付款点订单进入 PYComfirmOrderActivity(fromWhereType)，已付款/退款订单详情 由 OrderPayFragment 列表/弹窗与
+        OrderPayActivity 承载。
+      - 部分核心页面在 current.yaml 无 route（OrderPayFragment/TuifeiActivity/TuifeiProgressActivity/ ScholarshipRefundRequestActivity/MyElectronicAgreementActivity/TuanOrderPayListActivity
+        等），源码中由 Intent 直接 new 或 ARouterPath 常量外部路由；如需路由检索需补充导航常量或启动方映射。
+      - 订单/支付接口集中在 api/PurchaseApis.java 与 api/API.kt，域名前缀与部分路径（如 v1/py/groupon、 v1/py/contract、xes/refund/scholarship）风格不统一；课程冲突/开课须知/奖学金等跨业务数据与课程模块、
+        business service 共享，未在 purchase 内单独建模。
     ios:
       components:
-        - XesAppOrder
+      - XesAppOrder
       pages:
-        - name: XesAppShoppingListViewController
-          component: XesAppOrder
-          source: XesAppOrder/Classes/OrderBusiness/ShoppingCharts8.0/Controller/XesAppShoppingListViewController.m:103
-          route: talxesapp://Main/ShoppingCart
-          role: entry
-          summary: >-
-            购课单 8.0：注册 ClassName=ShoppingCart InModuleName=Main(:103)，title“购课单”。XesAppShopListViewModel
-            负责 loadShopList、courseConflict、union/getDiscountPrice、deleteProduct、pickupCoupons、addPromotion；
-            开课须知缓存 key/batchCheck/detail/confirm；去结算时 XesAppConfirmOrderViewModel.prepareOrderWithGoodsType
-            创建预订单并 push XesAppSCConfirmOrderVC(带 classInfoArray/orderModel/开课须知透传)；fromType 区分
-            Home/Detail/Mine，支持编辑删除/推荐/续报。
-        - name: XesAppSCConfirmOrderVC
-          component: XesAppOrder
-          source: XesAppOrder/Classes/OrderBusiness/ShoppingCharts/Controller/XesAppSCConfirmOrderVC.m:120
-          route: talxesapp://Order/ConfirmOrder
-          role: detail
-          summary: >-
-            确认订单/订单详情（isFromPayBefore 时标题“订单详情”）：注册 ConfirmOrder(Order, :120)。属性
-            orderModel/paymentOrderModel/classInfoArray/payways/lockOrder/isFromShoppingCart/
-            isFromCourseDetailSignUpNow/goodsId/goodsType；调用 prepareOrder(/order/v1/order/prepareOrder)、
-            prepareOrderCouponsStatus(/order/v2/order/selectCoupon 或 v1)、优惠券 XesAppUseCouponsVC、地址、订单挽留
-            /order/v1/popupShow；合同 needSignContract/checkView、开课须知 needSign/confirm；savedOrder 走
-            /order/v1/saveOrder 或 /order/v1/order/saveOrderAndContract；1v1 立即报名走 mediator
-            courseSignUpNow(/v1/exchangeCode/*)；成功 push XesAppCashierDeskViewController。
-        - name: XesAppPayBeforeVC
-          component: XesAppOrder
-          source: XesAppOrder/Classes/OrderBusiness/PayBefore/Controller/XesAppPayBeforeVC.m:55
-          route: talxesapp://Main/PayBefore
-          role: list
-          summary: >-
-            待付款列表：注册 PayBefore(Main, :55；SeniorSchool 标签同样注册)。getMinePaymenyOrderListWithPage
-            (/backstage/xes/order/v1/wait/list)，按服务端时间过滤超时订单并自动取消过期单，轮播倒计时；
-            cancelPaymentOrderWithOrderID/OrderNo(/order/v1/cancel)；开课须知 fetch detail/confirm；去支付时不经过
-            确认页：普通单 getOldOrderWithOrderID(/pay/v1/unpay/show) 组装 FinalOrderModel 直接 push
-            XesAppCashierDeskViewController，转班少补单走 XesAppRPOrderViewModel 组装后同样进入收银台。
-        - name: XesAppPayAfterVC
-          component: XesAppOrder
-          source: XesAppOrder/Classes/OrderBusiness/PayAfter/Controller/XesAppPayAfterVC.m:57
-          route: talxesapp://Main/PayAfter
-          role: list
-          summary: >-
-            已付款订单/电子合同入口：注册 PayAfter(Main, :57) 并注册 switchTag: 服务；isElectronicContract 时标题
-            “订单”且加载电子合同列表，否则“已付款”并显示筛选栏(科目/学期/商品类型，/order/v1/list/filterItems)。
-            getMinePaidOrderListOrElectronicContractWithPage(/order/v1/finish/orderList 或
-            /v1/py/contract/getOrderDetail)、getMineRefundOrderListWithPage(/order/v1/cancelorder)；
-            合同按钮经 getContractRule(/backstage/xes/eContract/v1/getContractRule) 控制并 push
-            XesAppMyElectronicContractViewController；申请退费走 XesAppDrawbackViewModel →
-            XesAppRefundApplyVC；退款进度 → XesAppDrawbackDetailController；支付记录 → XesAppBuyRecordViewController。
-        - name: XesAppRefundSegmentVC
-          component: XesAppOrder
-          source: XesAppOrder/Classes/OrderBusiness/Refund/Controller/XesAppRefundSegmentVC.m:28
-          route: talxesapp://Main/PayRefund
-          role: list
-          summary: >-
-            退款分段容器：注册 PayRefund(Main, :28) 并注册 switchTag: 服务；子控制器为课程退款 XesAppMineRefundVC
-            与奖学金退款 XesAppScholarshipRefundVC，XesAppScholarshipRefundVM getRefundTabSwitchWithParam(scene=2)
-            决定是否展示奖学金 tab；通过 switchTag: 切换并通知子页刷新。
-        - name: XesAppPaySuccessVC
-          component: XesAppOrder
-          source: XesAppOrder/Classes/OrderBusiness/ShoppingCharts/Controller/XesAppPaySuccessVC.m:69
-          route: talxesapp://Main/PaySuccess
-          role: detail
-          summary: >-
-            支付成功：注册 PaySuccess(Main, :69)；loadDiscountCouponData(/backstage/xes/order/v1/getBanner)、
-            loadTeacherWeChatData(/order/v1/finish/teacherList)、活动 addAlert、电子合同/再购/签订提示；
-            支持继续学习、查看订单/已付款列表(showPayAfterVC→XesAppPayAfterVC)、添加老师微信、客服入口。
-        - name: XesAppBuyRecordViewController
-          component: XesAppOrder
-          source: XesAppOrder/Classes/OrderBusiness/BuyRecord/Controller/XesAppBuyRecordViewController.m:48
-          route: talxesapp://Order/BuyRecordVC
-          role: detail
-          summary: >-
-            支付记录：注册 ClassName=BuyRecordVC InModuleName=Order(:48，注释行 :47 为 talxesapp://Order/BuyRecordVC)；
-            getBuyRecordWithRegistryIds(/backstage/xes/pay/v1/record，入参 registryIds/goodsType/orderDetailId)；
-            点击退费弹窗 XesAppRefundPromptBox 查看退款明细(/v1/py/policy/moreRefund/detail)；从 PayAfterVC、
-            DrawbackDetailController、RefundApplyVC 进入。
-        - name: XesAppUseCouponsVC
-          component: XesAppOrder
-          source: XesAppOrder/Classes/OrderBusiness/Coupons/Controller/XesAppUseCouponsVC.m:60
-          route: mediator://XesAppOrder/XesAppUseCouponsVC
-          role: action
-          summary: >-
-            使用优惠券：注册 ClassName=XesAppUseCouponsVC InModuleName=XesAppOrder(:60)。XesAppChooseCouponsViewModel/
-            XesAppCouponsViewModel；普通/会员卡走 /backstage/xes/coupon/v2/order/couponList + couponDetails，
-            调课转班走 /coupon/v1/changeClass/couponList + popupMsg；支持默认选中(displayDefaultSelection)、
-            筛选(myPage/filterItems)、折扣明细、帮助说明；确认后通过 selectedCouponsBlock 回传确认订单页。
-        - name: XesAppMineCouponsVC
-          component: XesAppOrder
-          source: XesAppOrder/Classes/OrderBusiness/Coupons/Controller/XesAppMineCouponsVC.m:39
-          route: talxesapp://Order/MineCoupons
-          role: list
-          summary: >-
-            我的优惠券：注册 MineCoupons(Order, :39) 与 CouponActivity(center, :40)；子页
-            XesAppMineCouponsChildVC 展示未使用/已使用/已过期；XesAppMineCouponsViewModel 调 myPage/couponList
-            (kXesAppMineCouponListUrl)、filterItems、exchange/add(/backstage/xes/coupon/add)、
-            getCouponRoutingInfo；从我的/订单入口进入。
-        - name: XesAppTPCheckOrderViewController
-          component: XesAppOrder
-          source: XesAppOrder/Classes/OrderBusiness/TransferClass/TransferClassOrder/Controller/XesAppTPCheckOrderViewController.m:72
-          route: talxesapp://Order/XesAppTPCheckOrder
-          role: detail
-          summary: >-
-            转班订单确认：注册 XesAppTPCheckOrder(Order, :72)；pageSource(XesPageOrderSourceTransfer/Pay/CrossReport)
-            区分转班入口、待付款入口、跨报成功记录页；XesAppOrderViewModel：displayOrderDetails
-            (/coupon/v1/changeClass/displayOrderDetails)、showChangeOrder(/pay/v1/change/order)、
-            couponSelectedList(/coupon/v1/changeClass/selectedList)、doChangeOrder(/order/v3/policy/doChangeOrder)、
-            queryProgress(/order/v1/policy/queryProgress)；少补订单进入 XesAppCashierDeskViewController。
-        - name: XesAppPinTuanOrderVC
-          component: XesAppOrder
-          source: XesAppOrder/Classes/OrderBusiness/PinTuan/Controller/XesAppPinTuanOrderVC.m:27
-          route: talxesapp://mine/groupOrder
-          role: list
-          summary: >-
-            我的拼团订单：注册 groupOrder(mine, :27)，title“我的拼团订单”；segment 分为已付款/待支付/退款，
-            分别挂载 XesAppPinTuanOrderAfterVC/BeforeVC/RefundVC（基类 XesAppPinTuanOrderBaseVC）；
-            XesAppPinTuanOrderViewModel 使用 /v1/py/groupon/course_detail/original_buy、/backstage/xes/groupon/v1/order/
-            prepareOrder、/v1/py/groupon/submitOrder、/order/v1/saveOrderResult、/v1/py/groupon/student/
-            payWaitIndentList、paidIndentList、rebateIndentList 等接口，支持拼团支付/成团结果/退款。
-        - name: XesAppTheElectronicContractViewController
-          component: XesAppOrder
-          source: XesAppOrder/Classes/OrderBusiness/TheElectronicContract/Controller/XesAppTheElectronicContractViewController.m:39
-          route: mediator://Main/TheElectronicContract
-          role: action
-          summary: >-
-            电子签名：注册 ClassName=TheElectronicContract InModuleName=Main(:39，等价 talxesapp://Main/
-            TheElectronicContract)，title“电子签名”。手写板 XesAppWritingBoardView 采集签名，重写/确定后经
-            XesAppOSSFileUploadUtil(BusinessTypeElectronicSignature) 上传 jpg 并回传 URL；用于合同签署链路，
-            从确认订单/收银台合同流程进入。
-      summary: >-
-        iOS 端由本地 Pod XesAppOrder(107 标签 XesApp_v7.107.0_1_20261203，SeniorSchool_v7.107.0_1_20261203，
-        podspec 1.6.84；Podfile 远程版本记录 1.6.85) 承载订单/支付/退费/合同/购课单。页面通过
-        XesAppMediatorManager.registerClass(ClassName, InModuleName) 在 XesAppLaunchReLoadFunc 中注册，由
-        XesAppMain/XesAppCourseCenter/XesMine 等通过 talxesapp://Main|Order|mine/* 或类直接调用；current.yaml 收录的
-        apps 为 xes_app_ios 与 senior_school_ios。主链路：XesAppShoppingListViewController(购课单) →
-        XesAppConfirmOrderViewModel.prepareOrder → XesAppSCConfirmOrderVC(确认/订单详情) → 直接 alloc/init
-        XesAppCashierDeskViewController(无注册路由) → XesAppPaySuccessVC；订单管理：XesAppPayBeforeVC(待付款)、
-        XesAppPayAfterVC(已付款/订单/电子合同入口)；退款：XesAppPayAfterVC → XesAppDrawbackViewModel →
-        XesAppRefundApplyVC/XesAppDrawbackDetailController，退款列表 XesAppRefundSegmentVC(课程+奖学金子 VC)；
-        合同：XesAppMyElectronicContractViewController + XesAppTheElectronicContractViewController；其他：优惠券
-        XesAppUseCouponsVC/XesAppMineCouponsVC、支付记录 XesAppBuyRecordViewController、转班确认
-        XesAppTPCheckOrderViewController、拼团 XesAppPinTuanOrderVC。API 入口：XesAppOrderAPI.h 常量(优惠券/确认订单/
-        开课须知/调课转班/会员卡/退费推广位) + VC/ViewModel 内联 URL：XesAppShoppingCartViewModel.m(wait/list、cancel、
-        finish/orderList、cancelorder、unpay/show、popupShow、pay/v1/record、virtual/cancel)、
-        XesAppCashierDeskViewController.m(splitPayDetail、promptInfo、getTypeList、switchSplitMode、futurePay/pre、
+      - name: XesAppShoppingListViewController
+        component: XesAppOrder
+        source: XesAppOrder/Classes/OrderBusiness/ShoppingCharts8.0/Controller/XesAppShoppingListViewController.m:103
+        route: talxesapp://Main/ShoppingCart
+        role: entry
+        summary: 购课单 8.0：注册 ClassName=ShoppingCart InModuleName=Main(:103)，title“购课单”。XesAppShopListViewModel 负责
+          loadShopList、courseConflict、union/getDiscountPrice、deleteProduct、pickupCoupons、addPromotion； 开课须知缓存 key/batchCheck/detail/confirm；去结算时
+          XesAppConfirmOrderViewModel.prepareOrderWithGoodsType 创建预订单并 push XesAppSCConfirmOrderVC(带 classInfoArray/orderModel/开课须知透传)；fromType
+          区分 Home/Detail/Mine，支持编辑删除/推荐/续报。
+      - name: XesAppSCConfirmOrderVC
+        component: XesAppOrder
+        source: XesAppOrder/Classes/OrderBusiness/ShoppingCharts/Controller/XesAppSCConfirmOrderVC.m:120
+        route: talxesapp://Order/ConfirmOrder
+        role: detail
+        summary: 确认订单/订单详情（isFromPayBefore 时标题“订单详情”）：注册 ConfirmOrder(Order, :120)。属性 orderModel/paymentOrderModel/classInfoArray/payways/lockOrder/isFromShoppingCart/
+          isFromCourseDetailSignUpNow/goodsId/goodsType；调用 prepareOrder(/order/v1/order/prepareOrder)、 prepareOrderCouponsStatus(/order/v2/order/selectCoupon
+          或 v1)、优惠券 XesAppUseCouponsVC、地址、订单挽留 /order/v1/popupShow；合同 needSignContract/checkView、开课须知 needSign/confirm；savedOrder
+          走 /order/v1/saveOrder 或 /order/v1/order/saveOrderAndContract；1v1 立即报名走 mediator courseSignUpNow(/v1/exchangeCode/*)；成功
+          push XesAppCashierDeskViewController。
+      - name: XesAppPayBeforeVC
+        component: XesAppOrder
+        source: XesAppOrder/Classes/OrderBusiness/PayBefore/Controller/XesAppPayBeforeVC.m:55
+        route: talxesapp://Main/PayBefore
+        role: list
+        summary: 待付款列表：注册 PayBefore(Main, :55；SeniorSchool 标签同样注册)。getMinePaymenyOrderListWithPage (/backstage/xes/order/v1/wait/list)，按服务端时间过滤超时订单并自动取消过期单，轮播倒计时；
+          cancelPaymentOrderWithOrderID/OrderNo(/order/v1/cancel)；开课须知 fetch detail/confirm；去支付时不经过 确认页：普通单 getOldOrderWithOrderID(/pay/v1/unpay/show)
+          组装 FinalOrderModel 直接 push XesAppCashierDeskViewController，转班少补单走 XesAppRPOrderViewModel 组装后同样进入收银台。
+      - name: XesAppPayAfterVC
+        component: XesAppOrder
+        source: XesAppOrder/Classes/OrderBusiness/PayAfter/Controller/XesAppPayAfterVC.m:57
+        route: talxesapp://Main/PayAfter
+        role: list
+        summary: '已付款订单/电子合同入口：注册 PayAfter(Main, :57) 并注册 switchTag: 服务；isElectronicContract 时标题 “订单”且加载电子合同列表，否则“已付款”并显示筛选栏(科目/学期/商品类型，/order/v1/list/filterItems)。
+          getMinePaidOrderListOrElectronicContractWithPage(/order/v1/finish/orderList 或 /v1/py/contract/getOrderDetail)、getMineRefundOrderListWithPage(/order/v1/cancelorder)；
+          合同按钮经 getContractRule(/backstage/xes/eContract/v1/getContractRule) 控制并 push XesAppMyElectronicContractViewController；申请退费走
+          XesAppDrawbackViewModel → XesAppRefundApplyVC；退款进度 → XesAppDrawbackDetailController；支付记录 → XesAppBuyRecordViewController。'
+      - name: XesAppRefundSegmentVC
+        component: XesAppOrder
+        source: XesAppOrder/Classes/OrderBusiness/Refund/Controller/XesAppRefundSegmentVC.m:28
+        route: talxesapp://Main/PayRefund
+        role: list
+        summary: '退款分段容器：注册 PayRefund(Main, :28) 并注册 switchTag: 服务；子控制器为课程退款 XesAppMineRefundVC 与奖学金退款 XesAppScholarshipRefundVC，XesAppScholarshipRefundVM
+          getRefundTabSwitchWithParam(scene=2) 决定是否展示奖学金 tab；通过 switchTag: 切换并通知子页刷新。'
+      - name: XesAppPaySuccessVC
+        component: XesAppOrder
+        source: XesAppOrder/Classes/OrderBusiness/ShoppingCharts/Controller/XesAppPaySuccessVC.m:69
+        route: talxesapp://Main/PaySuccess
+        role: detail
+        summary: 支付成功：注册 PaySuccess(Main, :69)；loadDiscountCouponData(/backstage/xes/order/v1/getBanner)、 loadTeacherWeChatData(/order/v1/finish/teacherList)、活动
+          addAlert、电子合同/再购/签订提示； 支持继续学习、查看订单/已付款列表(showPayAfterVC→XesAppPayAfterVC)、添加老师微信、客服入口。
+      - name: XesAppBuyRecordViewController
+        component: XesAppOrder
+        source: XesAppOrder/Classes/OrderBusiness/BuyRecord/Controller/XesAppBuyRecordViewController.m:48
+        route: talxesapp://Order/BuyRecordVC
+        role: detail
+        summary: 支付记录：注册 ClassName=BuyRecordVC InModuleName=Order(:48，注释行 :47 为 talxesapp://Order/BuyRecordVC)；
+          getBuyRecordWithRegistryIds(/backstage/xes/pay/v1/record，入参 registryIds/goodsType/orderDetailId)； 点击退费弹窗
+          XesAppRefundPromptBox 查看退款明细(/v1/py/policy/moreRefund/detail)；从 PayAfterVC、 DrawbackDetailController、RefundApplyVC
+          进入。
+      - name: XesAppUseCouponsVC
+        component: XesAppOrder
+        source: XesAppOrder/Classes/OrderBusiness/Coupons/Controller/XesAppUseCouponsVC.m:60
+        route: mediator://XesAppOrder/XesAppUseCouponsVC
+        role: action
+        summary: 使用优惠券：注册 ClassName=XesAppUseCouponsVC InModuleName=XesAppOrder(:60)。XesAppChooseCouponsViewModel/
+          XesAppCouponsViewModel；普通/会员卡走 /backstage/xes/coupon/v2/order/couponList + couponDetails， 调课转班走 /coupon/v1/changeClass/couponList
+          + popupMsg；支持默认选中(displayDefaultSelection)、 筛选(myPage/filterItems)、折扣明细、帮助说明；确认后通过 selectedCouponsBlock
+          回传确认订单页。
+      - name: XesAppMineCouponsVC
+        component: XesAppOrder
+        source: XesAppOrder/Classes/OrderBusiness/Coupons/Controller/XesAppMineCouponsVC.m:39
+        route: talxesapp://Order/MineCoupons
+        role: list
+        summary: 我的优惠券：注册 MineCoupons(Order, :39) 与 CouponActivity(center, :40)；子页 XesAppMineCouponsChildVC 展示未使用/已使用/已过期；XesAppMineCouponsViewModel
+          调 myPage/couponList (kXesAppMineCouponListUrl)、filterItems、exchange/add(/backstage/xes/coupon/add)、 getCouponRoutingInfo；从我的/订单入口进入。
+      - name: XesAppTPCheckOrderViewController
+        component: XesAppOrder
+        source: XesAppOrder/Classes/OrderBusiness/TransferClass/TransferClassOrder/Controller/XesAppTPCheckOrderViewController.m:72
+        route: talxesapp://Order/XesAppTPCheckOrder
+        role: detail
+        summary: 转班订单确认：注册 XesAppTPCheckOrder(Order, :72)；pageSource(XesPageOrderSourceTransfer/Pay/CrossReport)
+          区分转班入口、待付款入口、跨报成功记录页；XesAppOrderViewModel：displayOrderDetails (/coupon/v1/changeClass/displayOrderDetails)、showChangeOrder(/pay/v1/change/order)、
+          couponSelectedList(/coupon/v1/changeClass/selectedList)、doChangeOrder(/order/v3/policy/doChangeOrder)、
+          queryProgress(/order/v1/policy/queryProgress)；少补订单进入 XesAppCashierDeskViewController。
+      - name: XesAppPinTuanOrderVC
+        component: XesAppOrder
+        source: XesAppOrder/Classes/OrderBusiness/PinTuan/Controller/XesAppPinTuanOrderVC.m:27
+        route: talxesapp://mine/groupOrder
+        role: list
+        summary: 我的拼团订单：注册 groupOrder(mine, :27)，title“我的拼团订单”；segment 分为已付款/待支付/退款， 分别挂载 XesAppPinTuanOrderAfterVC/BeforeVC/RefundVC（基类
+          XesAppPinTuanOrderBaseVC）； XesAppPinTuanOrderViewModel 使用 /v1/py/groupon/course_detail/original_buy、/backstage/xes/groupon/v1/order/
+          prepareOrder、/v1/py/groupon/submitOrder、/order/v1/saveOrderResult、/v1/py/groupon/student/ payWaitIndentList、paidIndentList、rebateIndentList
+          等接口，支持拼团支付/成团结果/退款。
+      - name: XesAppTheElectronicContractViewController
+        component: XesAppOrder
+        source: XesAppOrder/Classes/OrderBusiness/TheElectronicContract/Controller/XesAppTheElectronicContractViewController.m:39
+        route: mediator://Main/TheElectronicContract
+        role: action
+        summary: 电子签名：注册 ClassName=TheElectronicContract InModuleName=Main(:39，等价 talxesapp://Main/ TheElectronicContract)，title“电子签名”。手写板
+          XesAppWritingBoardView 采集签名，重写/确定后经 XesAppOSSFileUploadUtil(BusinessTypeElectronicSignature) 上传 jpg 并回传
+          URL；用于合同签署链路， 从确认订单/收银台合同流程进入。
+      summary: iOS 端由本地 Pod XesAppOrder(107 标签 XesApp_v7.107.0_1_20261203，SeniorSchool_v7.107.0_1_20261203， podspec
+        1.6.84；Podfile 远程版本记录 1.6.85) 承载订单/支付/退费/合同/购课单。页面通过 XesAppMediatorManager.registerClass(ClassName, InModuleName)
+        在 XesAppLaunchReLoadFunc 中注册，由 XesAppMain/XesAppCourseCenter/XesMine 等通过 talxesapp://Main|Order|mine/* 或类直接调用；current.yaml
+        收录的 apps 为 xes_app_ios 与 senior_school_ios。主链路：XesAppShoppingListViewController(购课单) → XesAppConfirmOrderViewModel.prepareOrder
+        → XesAppSCConfirmOrderVC(确认/订单详情) → 直接 alloc/init XesAppCashierDeskViewController(无注册路由) → XesAppPaySuccessVC；订单管理：XesAppPayBeforeVC(待付款)、
+        XesAppPayAfterVC(已付款/订单/电子合同入口)；退款：XesAppPayAfterVC → XesAppDrawbackViewModel → XesAppRefundApplyVC/XesAppDrawbackDetailController，退款列表
+        XesAppRefundSegmentVC(课程+奖学金子 VC)； 合同：XesAppMyElectronicContractViewController + XesAppTheElectronicContractViewController；其他：优惠券
+        XesAppUseCouponsVC/XesAppMineCouponsVC、支付记录 XesAppBuyRecordViewController、转班确认 XesAppTPCheckOrderViewController、拼团
+        XesAppPinTuanOrderVC。API 入口：XesAppOrderAPI.h 常量(优惠券/确认订单/ 开课须知/调课转班/会员卡/退费推广位) + VC/ViewModel 内联 URL：XesAppShoppingCartViewModel.m(wait/list、cancel、
+        finish/orderList、cancelorder、unpay/show、popupShow、pay/v1/record、virtual/cancel)、 XesAppCashierDeskViewController.m(splitPayDetail、promptInfo、getTypeList、switchSplitMode、futurePay/pre、
         doTrade/dcep)、XesAppPayManager.m(getPayState)、XesAppMyElectronicContractViewModel.m(eContract/getContractRule、
-        contract/getContractList)、XesAppOrderViewModel.m(doChangeOrder、queryProgress)。ViewModel/状态：
-        XesAppConfirmOrderViewModel、XesAppShoppingCartViewModel、XesAppShopListViewModel、XesAppDrawbackViewModel、
-        XesAppPayAfterMenuViewModel、XesAppCouponsViewModel/XesAppMineCouponsViewModel、
-        XesAppMyElectronicContractViewModel、XesAppPinTuanOrderViewModel；模型 XesAppFinalOrderModel、
-        XesAppSplitPayModel、XesAppOrderRedeemModel、XesAppCourseStartNoticeModel、XesAppPaymentOrderModel。组件依赖：
-        XesAppAliPaySDK/AliPaySDK、AlicloudUTDID 1.6.1.1、XesAppOnenetPaySDK、XesAppKit、XesAppBusinessService、
-        Masonry、XesAppCategory 及 AVFoundation/CoreTelephony/WebKit(podspec)。职责特征：支付 SDK 统一收口到
-        XesAppPayManager(支付宝/一网通/微信/招行/银联/数字人民币)，XesAppPayAfterVC 复用为电子合同列表(isElectronicContract)，
-        退款拆为课程与奖学金两个子 VC；收银台、申请退费、退费详情、我的电子合同等关键页未注册路由而是直接实例化。
+        contract/getContractList)、XesAppOrderViewModel.m(doChangeOrder、queryProgress)。ViewModel/状态： XesAppConfirmOrderViewModel、XesAppShoppingCartViewModel、XesAppShopListViewModel、XesAppDrawbackViewModel、
+        XesAppPayAfterMenuViewModel、XesAppCouponsViewModel/XesAppMineCouponsViewModel、 XesAppMyElectronicContractViewModel、XesAppPinTuanOrderViewModel；模型
+        XesAppFinalOrderModel、 XesAppSplitPayModel、XesAppOrderRedeemModel、XesAppCourseStartNoticeModel、XesAppPaymentOrderModel。组件依赖：
+        XesAppAliPaySDK/AliPaySDK、AlicloudUTDID 1.6.1.1、XesAppOnenetPaySDK、XesAppKit、XesAppBusinessService、 Masonry、XesAppCategory
+        及 AVFoundation/CoreTelephony/WebKit(podspec)。职责特征：支付 SDK 统一收口到 XesAppPayManager(支付宝/一网通/微信/招行/银联/数字人民币)，XesAppPayAfterVC
+        复用为电子合同列表(isElectronicContract)， 退款拆为课程与奖学金两个子 VC；收银台、申请退费、退费详情、我的电子合同等关键页未注册路由而是直接实例化。
       known_gaps:
-        - >-
-          XesAppCashierDeskViewController（收银台，XesAppOrder/Classes/OrderBusiness/ShoppingCharts/Controller/
-          XesAppCashierDeskViewController.m:113，title 收银台 :139）未出现在 current.yaml 的 XesAppOrder.pages，
-          由 ConfirmOrder/PayBefore/TPCheckOrder/PinTuan 直接 alloc/init push，无 XesAppMediatorManager 注册路由；
-          未在 pages 中编造 route，建议补录。
-        - >-
-          申请退费/退费详情/退费成功页未注册路由，current.yaml 未收录：XesAppRefundApplyVC.m:73/title 申请退费 :80、
-          XesAppDrawbackDetailController.m:47/title 退费详情 :101、XesAppRefundApplySuccessVC.m:26、
-          XesAppRefundResonViewController.m:35、XesAppMineRefundVC.m:38、XesAppScholarshipRefundVC.m:16、
-          XesAppScholarshipRefundApplyVC.m:36、XesAppScholarshipRufundDetailVC.m:25。
-        - >-
-          XesAppMyElectronicContractViewController（我的电子合同，TheElectronicContract/Controller/
-          XesAppMyElectronicContractViewController.m:27/title :33）未注册路由、current.yaml 未收录；由 PayAfterVC
-          直接 push。
-        - >-
-          XesAppBuyRecordViewController 在 current.yaml 的 route 为 talxesapp://CourseCenter/CourseClassList，
-          但源码 :46 该行为注释，实际注册 ClassName=BuyRecordVC InModuleName=Order(:48)，且 XesAppCourseCenter
-          调用 talxesapp://Order/BuyRecordVC；本模块采用源码实际路由 talxesapp://Order/BuyRecordVC，建议同步修正
-          current.yaml。
-        - >-
-          iOS 订单接口无统一网络层：XesAppOrderAPI.h 只声明部分常量，收银台/支付成功/购物车/合同/拼团等在 VC 与
-          ViewModel 内联 URL_REQUEST；XesAppPayManager 通过全局 handlerURL + 支付 SDK 回调处理支付结果。
-        - >-
-          XesAppPayBeforeVC 在 current.yaml 有两条记录（SeniorSchool 标签 :50、XesApp 标签 :55），本模块合并为一条，
-          source 取 XesApp 标签 :55，两 app 变体共享同一路由 talxesapp://Main/PayBefore。
+      - XesAppCashierDeskViewController（收银台，XesAppOrder/Classes/OrderBusiness/ShoppingCharts/Controller/ XesAppCashierDeskViewController.m:113，title
+        收银台 :139）未出现在 current.yaml 的 XesAppOrder.pages， 由 ConfirmOrder/PayBefore/TPCheckOrder/PinTuan 直接 alloc/init
+        push，无 XesAppMediatorManager 注册路由； 未在 pages 中编造 route，建议补录。
+      - 申请退费/退费详情/退费成功页未注册路由，current.yaml 未收录：XesAppRefundApplyVC.m:73/title 申请退费 :80、 XesAppDrawbackDetailController.m:47/title
+        退费详情 :101、XesAppRefundApplySuccessVC.m:26、 XesAppRefundResonViewController.m:35、XesAppMineRefundVC.m:38、XesAppScholarshipRefundVC.m:16、
+        XesAppScholarshipRefundApplyVC.m:36、XesAppScholarshipRufundDetailVC.m:25。
+      - XesAppMyElectronicContractViewController（我的电子合同，TheElectronicContract/Controller/ XesAppMyElectronicContractViewController.m:27/title
+        :33）未注册路由、current.yaml 未收录；由 PayAfterVC 直接 push。
+      - XesAppBuyRecordViewController 在 current.yaml 的 route 为 talxesapp://CourseCenter/CourseClassList， 但源码 :46
+        该行为注释，实际注册 ClassName=BuyRecordVC InModuleName=Order(:48)，且 XesAppCourseCenter 调用 talxesapp://Order/BuyRecordVC；本模块采用源码实际路由
+        talxesapp://Order/BuyRecordVC，建议同步修正 current.yaml。
+      - iOS 订单接口无统一网络层：XesAppOrderAPI.h 只声明部分常量，收银台/支付成功/购物车/合同/拼团等在 VC 与 ViewModel 内联 URL_REQUEST；XesAppPayManager
+        通过全局 handlerURL + 支付 SDK 回调处理支付结果。
+      - XesAppPayBeforeVC 在 current.yaml 有两条记录（SeniorSchool 标签 :50、XesApp 标签 :55），本模块合并为一条， source 取 XesApp 标签 :55，两
+        app 变体共享同一路由 talxesapp://Main/PayBefore。

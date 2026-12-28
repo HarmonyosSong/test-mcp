@@ -595,11 +595,22 @@ export function createOntologyReadTool(
       if (pages?.length) {
         // Unpaced whole-page AST method packing: ontology_read is a STATE_TOOL (never offloaded),
         // so returning complete pages avoids mid-page re-fetch loops and read_evidence thrash.
-        const groups = await Promise.all(pages.slice(0, 8).map(async (q) => {
+        // Exact name may match the same class name on multiple platforms (e.g. ObjC-style Harmony + iOS): read all of them.
+        const matched: Array<{ query: string; page?: OntologyPage }> = [];
+        for (const q of pages.slice(0, 8)) {
           const query = q.trim().toLowerCase();
-          const page = ctx?.pages.find((p) => p.name.toLowerCase() === query)
-            ?? ctx?.pages.find((p) => p.name.toLowerCase().includes(query) || p.relativePath.toLowerCase().includes(query));
-          if (!page) return { page: q, error: "未匹配页面名" };
+          const exact = (ctx?.pages ?? []).filter((p) => p.name.toLowerCase() === query);
+          const chosen = exact.length
+            ? exact
+            : (ctx?.pages ?? []).filter((p) =>
+              p.name.toLowerCase().includes(query) || p.relativePath.toLowerCase().includes(query)).slice(0, 1);
+          if (!chosen.length) matched.push({ query: q });
+          for (const page of chosen) {
+            if (matched.length < 16) matched.push({ query: q, page });
+          }
+        }
+        const groups = await Promise.all(matched.map(async ({ query, page }) => {
+          if (!page) return { page: query, platform: "", error: "未匹配页面名" };
           const spans = autoCoreSpansForPage(page, 12);
           const readList = spans.length ? spans : [{ start: page.anchorLine, end: page.anchorLine + 120, tag: "anchor" }];
           const segsOut: Array<{ start_line: number; end_line: number; ev_id: string; content: string; tag: string }> = [];
@@ -613,16 +624,20 @@ export function createOntologyReadTool(
           }
           return { page: page.name, platform: page.platform, path: page.relativePath, segs: segsOut };
         }));
+        const pageCounts = new Map<string, number>();
+        for (const g of groups) pageCounts.set(g.page, (pageCounts.get(g.page) ?? 0) + 1);
         const blocks: string[] = [];
         for (const g of groups) {
-          const anyGroup = g as { page: string; error?: string; segs?: Array<{ start_line: number; end_line: number; ev_id: string; content: string; tag: string }> };
+          const anyGroup = g as { page: string; platform?: string; error?: string; segs?: Array<{ start_line: number; end_line: number; ev_id: string; content: string; tag: string }> };
           if (anyGroup.error || !anyGroup.segs) {
             blocks.push(`=== ${anyGroup.page} [读取失败: ${anyGroup.error}] ===`);
             continue;
           }
+          const label = (pageCounts.get(anyGroup.page) ?? 0) > 1 && anyGroup.platform
+            ? `${anyGroup.page}（${anyGroup.platform}）` : anyGroup.page;
           for (const seg of anyGroup.segs) {
             const handle = options.handleFor ? options.handleFor(seg.ev_id) : seg.ev_id;
-            blocks.push(`=== ${anyGroup.page} · ${seg.tag} (${seg.start_line}-${seg.end_line}) [${handle}] ===\n${seg.content}`);
+            blocks.push(`=== ${label} · ${seg.tag} (${seg.start_line}-${seg.end_line}) [${handle}] ===\n${seg.content}`);
           }
         }
         return {

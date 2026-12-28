@@ -1,0 +1,135 @@
+schema_version: 1
+module:
+  id: login
+  name: 登录
+  aliases:
+  - 登录
+  - 登陆
+  - 登录模块
+  - 登录流程
+  - 登录逻辑
+  - 登录失败
+  - 一键登录
+  - 验证码登录
+  - 密码登录
+  - 手机号登录
+  - 微信登录
+  - 免密登录
+  - 学生登录
+  - 账号登录
+  - 找回密码
+  - 修改密码
+  - 换绑手机号
+  - Login
+  - login
+  - xesLogin
+  business: 三端登录与账号认证：手机号/验证码/密码/微信等登录方式、学生免密登录与密码登录、未登录身份核验、找回/修改密码、换绑手机号与实名认证入口。登录后 token 获取与账号态刷新分布在登录页 Presenter/ViewModel
+    与公共账号 SDK 中。边界：个人资料编辑与通用设置页不属于本模块，仅保留直接服务登录/认证环节的页面。
+  platforms:
+    harmony:
+      components:
+      - xesLogin
+      pages:
+      - name: LoginPage
+        component: xesLogin
+        source: XesBusiness/XesLogin/src/main/ets/xeslogin/pages/LoginPage.ets:48
+        route: talxesapp://xes/login/LoginPage
+        role: entry
+        summary: 鸿蒙登录主页面（`talxesapp://xes/login/LoginPage`）：在 `aboutToAppear` 初始化登录上下文，`loginPageContent` 渲染密码/验证码/快捷登录切换，`wechatLogin`
+          处理微信登录；未登录核验跳 `talxesapp://settings/IdentityVerifyNotLogin`，找回学员编号跳 `talxesapp://main/SearchStudentNoPage`。
+      - name: IdentityVerifyNotLogin
+        component: XesMine
+        source: XesMine/src/main/ets/components/settings/pages/IdentityVerifyNotLogin.ets:23
+        route: talxesapp://settings/IdentityVerifyNotLogin
+        role: action
+        summary: 未登录态身份核验与验证码确认页（`talxesapp://settings/IdentityVerifyNotLogin`）：手机号与区号输入（`phoneNumberField`）、发送验证码（`getVerifyCode`）与倒计时（`startTimer`），`confirmAction`
+          校验通过后重置密码跳 `talxesapp://settings/ResetPasswd`。
+      - name: StudentLoginWithPassword
+        component: XesMine
+        source: XesMine/src/main/ets/components/settings/pages/StudentLoginWithPassword.ets:8
+        route: talxesapp://settings/StudentLoginWithPassword
+        role: action
+        summary: 鸿蒙学生密码登录入口页（`talxesapp://settings/StudentLoginWithPassword`）：轻量包装页，`aboutToAppear` 初始化页面上下文，主体密码输入与提交流程由设置域
+          ViewModel/子组件承担（设置域完整组件文件在本模块工作区中可按需阅读）。
+      summary: 鸿蒙登录页集中在 xesLogin 模块的 LoginPage.ets（含账号/密码/快捷登录切换、隐私弹窗、kickOut 踢下线），辅助学生密码登录与未登录身份核验入口在 XesMine 设置域路由页中。
+      known_gaps:
+      - 鸿蒙 xesLogin 大部分登录子组件（账号密码输入框、一键登录视图、协议弹窗）为非 @XESEntry 内部组件，不单独列为 curated pages，但已包含在模块工作区文件中；运营商一键登录 SDK
+        封装在底层 SDK 文件中。
+    android:
+      components:
+      - xeslogin
+      pages:
+      - name: LoginActivity
+        component: xeslogin
+        source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/LoginActivity.java
+        route: /xeslogin/LoginActivity
+        role: entry
+        summary: 安卓主登录 Activity（ARouter `/xeslogin/LoginActivity`）：`showPasswordLoginView` 与 `showQuickLoginView`
+          切换密码/快捷验证码登录视图，支持 1v1 定制环境（`is1V1` 与环境 baseUrl 选择），验证码登录子流程跳转 `/xeslogin/InputCodeActivity`。
+      - name: InputCodeActivity
+        component: xeslogin
+        source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/InputCodeActivity.java
+        route: /xeslogin/InputCodeActivity
+        role: action
+        summary: 安卓短信验证码输入与登录页（`/xeslogin/InputCodeActivity`）：`getSmsCode` 拉取并重发验证码（`changeBtnStatus` 倒计时），`codeLoginEvent`
+          提交验证码登录并按成功/失败结果回调处理。
+      - name: ForgetPasswordActivity
+        component: xeslogin
+        source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/ForgetPasswordActivity.java
+        route: /xeslogin/ForgetPasswordActivity
+        role: action
+        summary: 找回密码页（`/xeslogin/ForgetPasswordActivity`）：`getCellphoneCode` 获取手机验证码，输入变化监听（`cellphoneTextChanged`/`codeTextChanged`）与按钮可用态控制（`textEnable`/`btnEanble`）驱动密码重置。
+      - name: ChangePasswordNewActivity
+        component: xeslogin
+        source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/ChangePasswordNewActivity.java
+        route: /xeslogin/ChangePasswordNewActivity
+        role: action
+        summary: 修改/重置密码页（`/xeslogin/ChangePasswordNewActivity`）：通过 `getAccountSharedInfo` 读取账号共享信息，`resetPassword`
+          提交新密码并重置，`btnEanble` 控制提交按钮可用状态。
+      - name: ChangeCellphoneNewActivity
+        component: xeslogin
+        source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/ChangeCellphoneNewActivity.java
+        route: /xeslogin/ChangeCellphoneNewActivity
+        role: action
+        summary: 换绑手机号页（`/xeslogin/ChangeCellphoneNewActivity`）：`showAreaDialog` 切换国际区号，输入手机号与验证码后校验并提交换绑（输入变化监听
+          `cellphoneTextChanged`/`codeTextChanged` 驱动按钮状态）。
+      - name: AuthenticateActivity
+        component: xeslogin
+        source: xeslogin/src/main/java/com/tal/xes/xeslogin/view/activity/AuthenticateActivity.java
+        route: /xeslogin/AuthenticateActivity
+        role: action
+        summary: 实名/身份认证核验页（`/xeslogin/AuthenticateActivity`）：`getCellphoneCode` 获取核验短信码，`checkCode` 校验验证码完成身份认证，失败走
+          `onError` 提示。
+      - name: LoginNoPwActivity
+        component: ucenter
+        source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/LoginNoPwActivity.kt
+        route: /PermissionSettingPage/studentLogin
+        role: list
+        summary: 学生免密/无密码登录开关页（ARouter `/PermissionSettingPage/studentLogin`，与 iOS route 后缀一致）：列表展示可开启免密登录的学员（`refreshData`/`setupRecyclerView`），`onSwitch`
+          切换某学员免密开关、`onGetSwitch` 查询开关状态，内部入口关联 `/xeslogin/LoginActivity`。
+      summary: 安卓登录主链路在 xeslogin 模块（LoginActivity 分发密码/快捷登录 → InputCodeActivity 验证码登录；ForgetPassword/ChangePassword/ChangeCellphoneNew/Authenticate
+        处理密码、手机号与实名认证）；学生免密开关在 ucenter 的 LoginNoPwActivity。
+      known_gaps:
+      - 安卓运营商一键登录 SDK 与登录接口封装在 Presenter/Model/Manager 非页面文件中（位于模块工作区内可读）；三方微信登录授权回调依赖微信 SDK Activity。
+    ios:
+      components:
+      - XesAppUserCenter
+      pages:
+      - name: XesAppLoginViewController
+        component: XesAppUserCenter
+        source: XesAppUserCenter/Classes/ViewController/Login/XesAppLoginViewController.m:99
+        route: ''
+        role: entry
+        summary: iOS 登录主控制器（原生 push，无独立 URL scheme route）：`-setupAccountInputView` 与 `-setupCodeInputView` 组装账号/验证码输入视图，支持密码与验证码形态切换（`-createTipsViewFromPasswordOrCode:`），由
+          `XesAppUserCenterManager` / 微信登录 ViewModel 等触发弹出。
+      - name: XesAppPasswordlessLoginViewController
+        component: XesAppMain
+        source: XesAppMain/XesAppMain/Class/Mine/Mine/Controller/XesAppPasswordlessLoginViewController.m:33
+        route: talxesapp://PermissionSettingPage/studentLogin
+        role: list
+        summary: iOS 学生免密登录开关页（`talxesapp://PermissionSettingPage/studentLogin`）：`-requestSwitchData` 拉取学员免密登录开关数据，`-refreshData`
+          刷新列表与开关展示，路由后缀与安卓免密登录页对齐。
+      summary: iOS 主登录为原生 push 的 XesAppLoginViewController（XesAppUserCenter），免密学生登录开关页走 URL route（XesAppMain 的 XesAppPasswordlessLoginViewController）。
+      known_gaps:
+      - XesAppLoginViewController 为 alloc init 后直接 push 的页面，无独立 URL scheme route（route 留空）；微信/一键登录 ViewModel（如 XesAppWechatLoginViewModel）与
+        Helper 唤起逻辑位于 XesAppUserCenter 组件目录内，可通过模块内搜索阅读。

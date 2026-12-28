@@ -1,0 +1,115 @@
+schema_version: 1
+module:
+  id: h5
+  name: H5
+  aliases:
+  - H5
+  - h5页面
+  - H5页面
+  - WebView
+  - webview
+  - 网页容器
+  - H5容器
+  - JSBridge
+  - jsbridge
+  - 网页跳转
+  - H5跳转
+  - H5白屏
+  - 网页白屏
+  - H5返回
+  - H5入口
+  - 网页
+  business: 客户端 H5/WebView 承载与原生桥接：通用 WebView 容器（URL 加载、Cookie/UA 注入、进度与返回手势、token 同步与登录态回调）、语音专用 Web 容器（ASR/VAD/音频播放原生桥接）、动态
+    H5 Tab、JSBridge handler 注册与 Scheme/ARouter 跳转分发。H5 前端页面工程位于独立 H5 仓库（需 prepare_h5_source 挂载后搜索），本模块聚焦原生侧容器、桥接与路由层。
+  platforms:
+    harmony:
+      components:
+      - XesWebView
+      pages:
+      - name: XesWebview
+        component: XesWebView
+        source: XesWebView/src/main/ets/components/XesWebview.ets:150
+        route: talxesapp://Main/Browser
+        role: entry
+        summary: 鸿蒙通用 WebView 容器主页（`talxesapp://Main/Browser`）：支持 `reloadUrl` 重载与返回手势开关（`setGestureBackEnabled`），监听账号态/token
+          变化并同步 H5（`tokenChangedCallback`/`sendTokenChangedToH5`），桥接恢复定时器（`scheduleBridgeResume`）处理 Web 桥接就绪时序；源码含大量
+          H5 路由跳转 URL 字面量。
+      - name: SpeakingWebPage
+        component: XesWebView
+        source: XesWebView/src/main/ets/components/SpeakingWeb/SpeakingWebPage.ets:20
+        route: talxesapp://common/speaking
+        role: detail
+        summary: 鸿蒙语音评测专用 Web 页（`talxesapp://common/speaking`）：`parsePageUrl` 解析语音练习 H5 链接参数，`build` 内嵌专用语音 Web
+          容器；语音交互桥接集中在 SpeakingWeb 目录的桥接与音频类中。
+      - name: ClassLearnWebView
+        component: XesClassLearn
+        source: XesClassLearn/src/main/ets/components/ClassLearnWebView.ets:11
+        route: talxesapp://classLearn/ClassLearnWebView
+        role: detail
+        summary: 鸿蒙课堂业务 WebView 容器（`talxesapp://classLearn/ClassLearnWebView`）：`setCookieAndUA` 注入登录态 Cookie 与自定义
+          UA（含 passport 域名校验 URL），`setCloseVisibly` 控制关闭按钮显隐，服务课堂内嵌 H5 页面。
+      summary: 鸿蒙 WebView 容器集中在 XesWebView（XesWebview 主容器 2818 行，桥接处理集中在 RegisterHandlerUtil/NativeCallH5Util 等文件），语音容器在
+        SpeakingWeb 子目录；课堂业务另有 ClassLearnWebView 轻量壳。
+      known_gaps:
+      - 具体 H5 前端页面的 HTML/JS 源码在独立 H5 仓库中（不在本原生快照内），若问题定位到 H5 前端逻辑需挂载对应 H5 仓核实；原生侧桥接实现（RegisterHandlerUtil 等）已在模块工作区文件中。
+    android:
+      components:
+      - apphome
+      pages:
+      - name: AppWebViewActivity
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/web/AppWebViewActivity.java
+        route: /xes/app/AppWebViewActivity
+        role: entry
+        summary: 安卓通用 WebView 容器 Activity（ARouter `/xes/app/AppWebViewActivity`）：`startWebView` 系列方法加载并分发各类 H5 页面，内部注册桥接
+          handler 处理 H5 调原生（文件上传、相机拍照、登录 passport 跳转、语音/磨耳朵路径如 `/grindingear/player`）以及小思悬浮球桥接。
+      - name: DynamicTabH5Fragment
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/dynamic_tab/DynamicTabH5Fragment.kt
+        route: /xes/app/DynamicTabH5Fragment
+        role: list
+        summary: 安卓动态 H5 Tab Fragment（`/xes/app/DynamicTabH5Fragment`）：首页或频道动态下发的 H5 Tab 页，`initWeb` 初始化 WebView，`generateUA`
+          生成带业务标识的 UA，`setBridgeHandler` 注入桥接接口。
+      - name: SchemeManagerActivity
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/web/SchemeManagerActivity.java
+        route: /xes/app/SchemeManagerActivity
+        role: action
+        summary: 安卓 Scheme 路由分发管理 Activity（`/xes/app/SchemeManagerActivity`）：`jumFromSchemeUrl` 与 `startScheme`/`startSchemeWithData`
+          解析 talxesapp:// 及 H5 传入 URL 并映射到原生页面（如 `/classroom/ClassScheduleActivity`、`/PermissionSettingPage/studentLogin`
+          等），是 H5 跳原生路由的核心分发器。
+      - name: SchameFilterActivity
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/base/SchameFilterActivity.java
+        route: /xes/app/arouter/manager
+        role: action
+        summary: 安卓外部 Scheme 过滤入口（`/xes/app/arouter/manager`）：`onCreate` 拦截外部唤端链接并转入路由分发（如客服跳转），处理唤端参数与安全过滤。
+      summary: 安卓通用 WebView 与路由桥接集中在 apphome（AppWebViewActivity 5630 行承载主要 H5 容器与桥接 handler，SchemeManagerActivity
+        负责 URL→原生页面分发，DynamicTabH5Fragment 负责动态 H5 Tab）。
+      known_gaps:
+      - AppWebViewActivity 超过 5600 行，AST 菜单按上限截取前 120 个方法（优先结合 summary 点名的方法与 symbols 参数按需补读）；具体 H5 前端工程代码不在本工作区，需另行挂载
+        H5 仓。
+    ios:
+      components:
+      - XesAppBusinessService
+      - XesAppJSBridge
+      pages:
+      - name: XesAppMainBrowserVC
+        component: XesAppBusinessService
+        source: XesAppBusinessService/Classes/WebView/XesAppMainBrowserVC.m:119
+        route: mediator://BusinessService/BrowserVC
+        role: entry
+        summary: iOS 通用主浏览器容器（路由 `mediator://BusinessService/BrowserVC`）：支持 URL 加载（`-loadRequest:`）、Cookie 注册与同步（`-registerGroupLoginCookieWithRequest:`、`-addCookieName:domain:expires:`
+          处理登录态 Cookie），内部拦截并跳转大量 talxesapp:// 原生路由（支付、合同、购物车、地址等），是 H5 调原生跳转的主要宿主。
+      - name: XesAppSpeakingWebVC
+        component: CloudLearning_CommonPaper
+        source: CloudLearning_CommonPaper/Speaking/XesAppSpeakingWebVC.m:35
+        route: mediator://common/speaking
+        role: detail
+        summary: iOS 语音评测 H5 容器（路由 `mediator://common/speaking`）：`-registerSpeakingPracticeHandlers` 注册语音练习桥接方法，`ensureUrlAudioPlayer`
+          处理 URL 音频播放，监听前后台切换（`-xesApp_speaking_appDidEnterBackground:`）控制录音/播放生命周期，展示 H5 业务容器如何扩展原生桥接。
+      summary: iOS 通用浏览器容器为 XesAppMainBrowserVC（XesAppBusinessService），JSBridge 基础封装在 XesAppJSBridge 组件（已纳入 components
+        工作区），语音等业务 H5 壳继承/扩展通用容器（如 XesAppSpeakingWebVC）。
+      known_gaps:
+      - iOS 大量业务 H5 入口是继承通用 Browser 的壳子类（CloudLearning_CommonPaper 等 Pod 内有数十个路由壳类），未全部塞入 curated pages；可通过 search_project_text
+        搜索 Browser 子类或对应 route 字符串定位具体业务壳。

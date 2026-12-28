@@ -1,0 +1,136 @@
+schema_version: 1
+module:
+  id: home
+  name: 首页
+  aliases:
+  - 首页
+  - 首页模块
+  - 首页逻辑
+  - 首页弹窗
+  - 首页Tab
+  - 首页推荐
+  - 主页面
+  - 首页入口
+  - 首页框架
+  - HomeTab
+  - HomePage
+  - HomeActivity
+  business: 三端首页主框架与首页频道：首页 Tab 容器与年级/城市定位初始化、底部多 Tab 主框架（选课/课堂/会员/我的等 Fragment 切换与路由分发）、首页弹窗（普通运营弹窗/课程弹窗/青少年与隐私弹窗）、首页选课楼层与学科频道、家长端首页与首页动态
+    H5 Tab。边界：个人中心 Mine Tab 页面不并入首页；纯 H5 容器通用桥接细节见 h5 模块。
+  platforms:
+    harmony:
+      components:
+      - XesHomePage
+      pages:
+      - name: HomeTabPage
+        component: XesHomePage
+        source: XesHomePage/src/main/ets/components/HomeTabPage.ets:70
+        route: talxesapp://xes/home/HomeTabPage
+        role: entry
+        summary: 鸿蒙首页主 Tab 页（`talxesapp://xes/home/HomeTabPage`）：`aboutToAppear` 与 `delayRequestHomeData` 触发首页数据请求，年级选择读写本地缓存（`updateSelectionGrade`/`changeGrade`/`readLocalSelect`）并刷新内容，跳转普通弹窗
+          `talxesapp://xes/home/HomeNormalDialogPage`、购物车 `talxesapp://Order/ShoppingCart` 及登录页。
+      - name: HomeNormalDialogPage
+        component: XesHomePage
+        source: XesHomePage/src/main/ets/components/dialog/HomeNormalDialogPage.ets:14
+        route: talxesapp://xes/home/HomeNormalDialogPage
+        role: action
+        summary: 鸿蒙首页普通弹窗容器页（`talxesapp://xes/home/HomeNormalDialogPage`）：按优先级依次弹出运营/隐私/青少年模式弹窗（`showPriorityDialog`
+          及二级优先弹窗函数 `showSecondPriorityDialog`/`showSecondYoungPriDialog`）。
+      - name: HomeCourseDialogPage
+        component: XesHomePage
+        source: XesHomePage/src/main/ets/components/dialog/HomeCourseDialogPage.ets:7
+        route: talxesapp://xes/home/HomeCourseDialogPage
+        role: action
+        summary: 鸿蒙首页课程弹窗页（`talxesapp://xes/home/HomeCourseDialogPage`）：`courseDialogTitle` 与 `build` 渲染课程推荐/广告弹窗内容，由首页或支付成功页等入口唤起。
+      - name: VideoDetailComponent
+        component: XesHomePage
+        source: XesHomePage/src/main/ets/components/video/VideoDetailComponent.ets:28
+        route: talxesapp://xes/video/VideoDetailComponent
+        role: detail
+        summary: 鸿蒙首页视频详情页（`talxesapp://xes/video/VideoDetailComponent`）：`requestData` 请求视频详情与上下集数据，`homeContent`
+          渲染播放区与信息区，支持下拉/分页状态控制（`footerLayoutNoMore`）。
+      summary: 鸿蒙首页在 XesHomePage 组件（HomeTabPage 主 Tab、两类弹窗页、VideoDetailComponent 视频详情）；HomeTabPage 的楼层子组件与数据 ViewModel
+        在 XesHomePage 目录内。
+      known_gaps:
+      - 首页各楼层卡片与数据请求接口封装在 XesHomePage 非 @XESEntry 子组件/ViewModel 文件中，已包含在模块工作区内；底部主 Tab 容器壳若在入口 Ability/Entry 模块内，不在
+        XesHomePage 组件目录中。
+    android:
+      components:
+      - apphome
+      pages:
+      - name: HomeActivity
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/home/HomeActivity.kt
+        route: /xes/app/HomeActivity
+        role: entry
+        summary: 安卓首页主框架 Activity（ARouter `/xes/app/HomeActivity`）：`initTabAndFragment` 装配首页/课堂/会员等底部 Tab 与 Fragment（如
+          `/classroom/ClassRoomFragment`、`/member/VipHomeFragment`），处理 AI Tab 弹窗创建（`createAiFullScreenDialog`）及
+          Fragment 切换刷新。
+      - name: CoursePackageFragment
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/navigator/view/fragment/CoursePackageFragment.java
+        route: ''
+        role: list
+        summary: 安卓首页课程包/组合楼层 Fragment（无独立 ARouter route）：轻量容器 Fragment（67 行，`newInstance` 构建参数），承载课程包组合内容视图。
+      - name: DynamicTabH5Fragment
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/dynamic_tab/DynamicTabH5Fragment.kt
+        route: /xes/app/DynamicTabH5Fragment
+        role: action
+        summary: 安卓首页动态 H5 Tab Fragment（`/xes/app/DynamicTabH5Fragment`）：动态运营 Tab 直接内嵌 H5，`initWeb` 初始化 WebView，`generateUA`
+          拼接自定义 UA，`setBridgeHandler` 注册原生桥接处理 H5 跳转与交互。
+      - name: HomeNewFragment
+        component: course
+        source: course/src/main/java/com/tal/xes/business/course/mvvm/home/fragment/HomeNewFragment.kt
+        route: ''
+        role: list
+        summary: 安卓新版选课首页 Fragment（无独立 ARouter route，宿主于首页 Tab）：`onGetHomeFloors`/`addFloorToHomeBean` 解析首页楼层配置并渲染长短视频卡片流（`playVideoWhenIdle`/`playVideo`
+          控制列表内视频自动播放）。
+      - name: HomeSubjectsFragment
+        component: course
+        source: course/src/main/java/com/tal/xes/business/course/mvvm/home/fragment/HomeSubjectsFragment.kt
+        route: /course/HomeSubjectsFragment
+        role: list
+        summary: 安卓首页学科频道页 Fragment（`/course/HomeSubjectsFragment`）：`initPagerView`/`tabBind` 构建学科子 Tab 联动，`querySubjectList`
+          拉取学科列表，`showSubjects`/`refreshSubjects` 更新学科频道内容。
+      - name: HomeParentNewFragment
+        component: course
+        source: course/src/main/java/com/tal/xes/business/course/mvvm/home/fragment/HomeParentNewFragment.kt
+        route: /course/HomeParentFragmentNew
+        role: list
+        summary: 安卓家长端新版首页 Fragment（`/course/HomeParentFragmentNew`）：家长视角首页，`onGetGradeList`/`onGetCityList` 拉取年级与城市筛选，`onGetNum`
+          获取角标数量，信息未完善时检查跳 `/xeslogin/CompleteBusinessActivity`。
+      - name: SchameFilterActivity
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/base/SchameFilterActivity.java
+        route: /xes/app/arouter/manager
+        role: action
+        summary: 安卓 Scheme 过滤分发页（`/xes/app/arouter/manager`）：`onCreate` 接收外部 Scheme/Intent URL 并转发路由分发（如客服跳转 `/xes/app/startSobot`），是外部链接/推送进入首页各模块的收口入口。
+      summary: 安卓首页主框架在 apphome（HomeActivity 底部 Tab 调度、DynamicTabH5Fragment 动态 H5 Tab），首页选课楼层内容在 course 模块 mvvm/home
+        包（HomeNewFragment、HomeSubjectsFragment、HomeParentNewFragment），外部 Scheme 分发在 apphome base/web 下。
+      known_gaps:
+      - 部分首页 Fragment（HomeNewFragment、CoursePackageFragment）无独立 ARouter @Route（route 留空），由 HomeActivity/子容器直接实例化装载；首页接口定义与楼层
+        ViewModel 在 course/apphome 非 Fragment 文件中可读。
+    ios:
+      components:
+      - XesAppMain
+      pages:
+      - name: XesAppColorfulHomePageVC
+        component: XesAppMain
+        source: XesAppMain/XesAppMain/Class/Home/ViewController/Home8.0/XesAppColorfulHomePageVC.m:65
+        route: ''
+        role: entry
+        summary: iOS 新版首页主控制器（Tab 根页面，无独立 URL scheme route）：`-viewDidLoad` 加载首页内容，`-setupGrade:cityCode:localCityCode:`
+          设置年级与城市维度，`-updateSectionData:` 刷新首页 Section 数据并配置悬浮窗（`-configFloatingWindow`）。
+      - name: XesAppColorfulHomeVC
+        component: XesAppMain
+        source: XesAppMain/XesAppMain/Class/Home/ViewController/Home8.0/XesAppColorfulHomeVC.m:33
+        route: ''
+        role: list
+        summary: iOS 首页内容列表主控制器（Home8.0 目录，与 XesAppColorfulHomePageVC 同目录协作）：负责城市/年级变化时重载内容（`-reloadGradeWhenCityChange:`）与通知刷新（`-addNotification`），页面内跳转购物车
+          `talxesapp://Main/ShoppingCart`。
+      summary: iOS 首页 8.0 在 XesAppMain 的 Class/Home/ViewController/Home8.0 目录（XesAppColorfulHomePageVC 与 XesAppColorfulHomeVC），底部
+        Tab 容器 XesAppTabBarController 在同一 Pod 的 NavAndTab 目录内可读。
+      known_gaps:
+      - iOS 首页为底部 Tab 根页面，XesAppColorfulHomePageVC / XesAppColorfulHomeVC 无独立 URL scheme route（route 留空）；首页 Section/ViewModel/弹窗
+        View 在 Class/Home/ 子目录中，均在本模块工作区内。
