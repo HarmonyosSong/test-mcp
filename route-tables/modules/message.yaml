@@ -1,0 +1,75 @@
+schema_version: 1
+module:
+  id: message
+  name: 站内消息
+  aliases:
+  - 消息中心
+  - 消息列表
+  - 消息会话
+  - 会话列表
+  - MessagePage
+  - MessageDetailPage
+  - NewMessageListActivity
+  - XesAppSessionListVC
+  business: 站内消息与 IM 会话消息（消息/会话列表、消息详情与聊天会话页）；不含推送通道 SDK 本身，不含评价列表/课程评价页（ClassAppraise/EvaluateList
+    归 appraise）。
+  platforms:
+    harmony:
+      components:
+      - XesMine
+      pages:
+      - name: MessagePage
+        component: XesMine
+        source: XesMine/src/main/ets/components/message/MessagePage.ets:23
+        route: talxesapp://Mine/sessionlist
+        role: entry
+        summary: 站内消息会话列表入口页，加载会话并跳转详情
+      - name: MessageDetailPage
+        component: XesMine
+        source: XesMine/src/main/ets/components/message/MessageDetailPage.ets:27
+        route: talxesapp://mine/sessionDetail
+        role: detail
+        summary: 站内消息详情/会话内容页
+      summary: XesMine 下 MessagePage（会话列表）-> MessageDetailPage（消息详情）。
+      known_gaps: []
+    android:
+      components:
+      - classgroup
+      pages:
+      - name: NewMessageListActivity
+        component: classgroup
+        source: classgroup/src/main/java/com/tal/xes/app/message/mvvm/activity/NewMessageListActivity.kt
+        route: /classgroup/message/MessageListActivity
+        role: entry
+        summary: 站内消息列表 Activity（路由 /classgroup/message/MessageListActivity）
+      - name: MessageDetailActivity
+        component: classgroup
+        source: classgroup/src/main/java/com/tal/xes/app/message/mvvm/activity/MessageDetailActivity.kt
+        route: /classgroup/message/MessageDetailActivity
+        role: detail
+        summary: 站内消息详情 Activity
+      summary: classgroup 承担消息列表与详情主链路；apphome 另有 BusinessNoticeActivity 等业务通知页可按需检索。
+      known_gaps:
+      - apphome 下 BusinessNoticeActivity、ReplyMeActivity 等细分通知子页未列入精选 pages，可在 classgroup/apphome
+        源码范围按类名检索。
+    ios:
+      components:
+      - XesAppMain
+      pages:
+      - name: XesAppSessionListVC
+        component: XesAppMain
+        source: XesAppMain/XesAppMain/Class/Chats/Sessions(会话)/Controller/XesAppSessionListVC.m:48
+        route: talxesapp://Main/sessionlist
+        role: entry
+        summary: 会话列表页（talxesapp://Main/sessionlist）
+      - name: XesAppNIMSessionDetailVC
+        component: XesAppMain
+        source: XesAppMain/XesAppMain/Class/Chats/NIM(网易云信)/NIMKit/Sections/SessionList/XesAppNIMSessionDetailVC.m:50
+        route: talxesapp://Main/NIMSessionDetailVC
+        role: detail
+        summary: 网易云信 NIM 会话聊天详情页
+      summary: XesAppMain 内基于网易云信 NIM：XesAppSessionListVC 会话列表 -> XesAppNIMSessionDetailVC
+        会话详情。
+      known_gaps:
+      - NIMKit 底层会话列表视图/Cell 在 XesAppMain/XesAppMain/Class/Chats/NIM(网易云信) 目录内，非独立
+        Pod。

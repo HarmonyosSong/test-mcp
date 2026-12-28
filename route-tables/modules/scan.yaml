@@ -1,0 +1,62 @@
+schema_version: 1
+module:
+  id: scan
+  name: 扫一扫
+  aliases:
+  - 扫码
+  - 扫码识别
+  - 二维码扫描
+  - ScanCodePage
+  - RichScanActivity
+  - XesAppQRCodeScanManager
+  business: 扫一扫相机扫码与二维码识别（相机采集、扫码框视图、扫码结果回调与分发）；不含小思 AI 拍照搜题/拍搜（TakePhotoAndSearchActivity），不含我的二维码名片出示页与签到二维码出示页（SignQRCode）。
+  platforms:
+    harmony:
+      components:
+      - XesMine
+      - xesBusinessComm
+      pages:
+      - name: ScanCodePage
+        component: XesMine
+        source: XesMine/src/main/ets/components/exchangeCourse/ScanCodePage.ets:15
+        route: talxesapp://Mine/ScanCodePage
+        role: entry
+        summary: 扫码识别页（使用 business-comm 的 ScanEngine 相机扫码并处理识别结果，兼承接扫码积分/兑换）
+      summary: 扫码页在 XesMine/ScanCodePage，底层相机扫码引擎 ScanEngine 在 xesBusinessComm（XesBusinessComm/src/main/ets/scanEngine）。
+      known_gaps:
+      - SignQRCode 为出示签到二维码而非扫码识别，未纳入本模块精选页。
+    android:
+      components:
+      - xesscan
+      pages:
+      - name: RichScanActivity
+        component: xesscan
+        source: xesscan/src/main/java/com/tal/xes/app/scan/mvvm/RichScanActivity.kt
+        route: /xesscan/RichScanActivity
+        role: entry
+        summary: 扫一扫主入口 Activity
+      - name: CaptureActivity
+        component: xesscan
+        source: xesscan/src/main/java/com/tal/xes/app/scan/lib_zxing/activity/CaptureActivity.java
+        route: ''
+        role: helper
+        summary: zxing 相机采集底层 Activity（无独立 URL 路由）
+      - name: CaptureFragment
+        component: xesscan
+        source: xesscan/src/main/java/com/tal/xes/app/scan/lib_zxing/activity/CaptureFragment.java
+        route: ''
+        role: helper
+        summary: zxing 相机采集 Fragment（无独立 URL 路由）
+      summary: xesscan 承载扫一扫主流程（RichScanActivity）与 zxing Capture 容器；course 的 CourseScanActivity
+        为课程扫码分支未纳入精选。
+      known_gaps: []
+    ios:
+      components:
+      - XesAppTools
+      - XesAppBusinessService
+      pages: []
+      summary: iOS 扫一扫核心在 XesAppTools 的 ScanQRCode 目录（XesAppQRCodeScanManager 采集 +
+        XesAppQRCodeScanView 扫描视图），图片识码用 XesAppBusinessService 的 XCLScanEngine；非独立路由
+        VC。
+      known_gaps:
+      - iOS 扫一扫由自定义相机视图 XesAppQRCodeScanView/Manager 承载而非独立路由页面，精选 pages 留空；在本模块挂载组件范围按上述类名检索即可。

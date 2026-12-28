@@ -189,10 +189,41 @@ test('未注入接口集合时保持现状链：全部推断组件照常 tag 反
       gitlabBaseUrl: 'https://git.example.test',
       contractsDir,
     });
-    const ids = result.componentRepositories.map((repo) => repo.repository_id).sort();
-    assert.deepEqual(ids, ['group/BusinessModules', 'group/BusinessModules', 'group/cloudlearning'].sort());
+    const mounts = result.componentRepositories.map((repo) => repo.mount_path).sort();
+    assert.deepEqual(mounts, [
+      'components/BusinessModules', 'components/ahome', 'components/apphome', 'components/classlearn',
+    ].sort(), '接口清单外的两个模块与另一个仓库的 ahome/classlearn 各自按 mount_path 独立挂载');
     const text = result.limitations.join('\n');
     assert.equal(/打包记录 git 清单/.test(text), false);
+  });
+});
+
+test('安卓接口注入子目录按 settings.gradle 真实目录名修正，同仓同 commit 不同 mount_path 不误去重', async () => {
+  await fixture({
+    'settings.gradle': ANDROID_SETTINGS.replace("project(':classlearn')", "project(':classclean')").replace('../cloudlearning/classlearn', '../cloudlearning/classlearn'),
+    'gradle.properties': ANDROID_PROPERTIES,
+    'contracts/android-components.yaml': ANDROID_RULES,
+  }, async ({ workspace, contractsDir }) => {
+    const client = mockClient({
+      'ahome-V5.105.0.2': [{ name: 'ahome-V5.105.0.2-290', commit: SHA_AHOME }],
+      'classlearn-V5.105.0.2': [{ name: 'classlearn-V5.105.0.2-291', commit: SHA_AHOME }],
+    });
+    const interfaceSubdir: VersionRegistryRepository = {
+      repository_id: 'group/cloudlearning', role: 'component', mount_path: 'components/classclean',
+      source_subdir: 'classclean', ref: 'release/261105', expected_commit: SHA_IF,
+    };
+    const result = await resolvePlatformComponents({
+      platform: 'android',
+      shellWorkspacePath: workspace,
+      selectionRepositories: [SHELL, interfaceSubdir],
+      client,
+      gitlabBaseUrl: 'https://git.example.test',
+      contractsDir,
+      packageExactRepoIds: new Set(['group/BusinessModules']),
+    });
+    const cls = result.componentRepositories.find((repo) => repo.source_subdir === 'classlearn');
+    assert.ok(cls, 'classclean 已按 settings.gradle 修正为真实目录 classlearn');
+    assert.equal(cls?.mount_path, 'components/classlearn');
   });
 });
 

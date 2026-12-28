@@ -91,10 +91,10 @@ export async function resolveVersionSource(
 }
 
 /**
- * 接口数据合成 selection：壳以接口 commit 为准；组件按 repo+commit 分组挂载
- * （legacy 安卓链同款语义——同仓同 commit 合并一份快照，同仓多 commit 分挂并加 commit 后缀），
- * 保留接口携带的全部精确 commit。直接构造绕过 select 的 build 选择语义
- * （合成条目只有单构建，现场 build 与打包记录不一致时以 limitation 标注而非拒绝）。
+ * 接口数据合成 selection：壳以接口 commit 为准；组件保留接口携带的全部精确 commit。
+ * 安卓组件按模块逐个挂载（mount_path=components/<artifact>、source_subdir=<artifact>），
+ * 防止 mono-repo 不同模块 commit 不同时整仓复制互串版本；iOS 等非 mono-repo 组件仍按 repo+commit 分组挂载。
+ * 直接构造绕过 select 的 build 选择语义（合成条目只有单构建，现场 build 与打包记录不一致时以 limitation 标注而非拒绝）。
  */
 function synthesizePackageGitSelection(
   data: PackageGitData,
@@ -113,37 +113,60 @@ function synthesizePackageGitSelection(
     expected_commit: data.shell.commit,
   };
   const repositories: VersionRegistryRepository[] = [shell];
-  // 发布列车同款合并：key = repo@commit，同组共享一份快照。
-  const groups = new Map<string, { repositoryId: string; commit: string; ref: string }>();
-  for (const component of data.exactComponents) {
-    const key = `${component.repositoryId}@${component.commit}`;
-    if (!groups.has(key)) {
-      groups.set(key, {
-        repositoryId: component.repositoryId,
-        commit: component.commit,
+  const usedMountPaths = new Set<string>(['']);
+  if (input.platform === 'android') {
+    for (const component of data.exactComponents) {
+      const sep = component.moduleName.lastIndexOf(':');
+      const candidate = (sep >= 0 ? component.moduleName.slice(sep + 1) : component.moduleName).trim();
+      const validSubdir = /^(?!\.\.?$)[A-Za-z0-9_.-]+$/.test(candidate);
+      const subdir = validSubdir ? candidate : component.repositoryId.split('/').pop()!;
+      const baseMount = `components/${subdir}`;
+      let mountPath = baseMount;
+      if (usedMountPaths.has(mountPath)) mountPath = `${baseMount}__${component.commit.slice(0, 8)}`;
+      let index = 2;
+      while (usedMountPaths.has(mountPath)) mountPath = `${baseMount}__${component.commit.slice(0, 8)}_${index++}`;
+      usedMountPaths.add(mountPath);
+      repositories.push({
+        repository_id: component.repositoryId,
+        role: 'component',
+        mount_path: mountPath,
+        ...(validSubdir ? { source_subdir: subdir } : {}),
         ref: component.branch || component.commit,
+        expected_commit: component.commit,
       });
     }
-  }
-  const commitsPerRepo = new Map<string, number>();
-  for (const group of groups.values()) {
-    commitsPerRepo.set(group.repositoryId, (commitsPerRepo.get(group.repositoryId) ?? 0) + 1);
-  }
-  const usedMountPaths = new Set<string>(['']);
-  for (const group of groups.values()) {
-    const repoName = group.repositoryId.split('/').pop()!;
-    let mountPath = commitsPerRepo.get(group.repositoryId) === 1
-      ? `components/${repoName}`
-      : `components/${repoName}__${group.commit.slice(0, 8)}`;
-    if (usedMountPaths.has(mountPath)) mountPath = `${mountPath}__${group.commit.slice(0, 8)}`;
-    usedMountPaths.add(mountPath);
-    repositories.push({
-      repository_id: group.repositoryId,
-      role: 'component',
-      mount_path: mountPath,
-      ref: group.ref,
-      expected_commit: group.commit,
-    });
+  } else {
+    // 非安卓（iOS 等）保持按 repo@commit 分组挂载：同组共享一份快照。
+    const groups = new Map<string, { repositoryId: string; commit: string; ref: string }>();
+    for (const component of data.exactComponents) {
+      const key = `${component.repositoryId}@${component.commit}`;
+      if (!groups.has(key)) {
+        groups.set(key, {
+          repositoryId: component.repositoryId,
+          commit: component.commit,
+          ref: component.branch || component.commit,
+        });
+      }
+    }
+    const commitsPerRepo = new Map<string, number>();
+    for (const group of groups.values()) {
+      commitsPerRepo.set(group.repositoryId, (commitsPerRepo.get(group.repositoryId) ?? 0) + 1);
+    }
+    for (const group of groups.values()) {
+      const repoName = group.repositoryId.split('/').pop()!;
+      let mountPath = commitsPerRepo.get(group.repositoryId) === 1
+        ? `components/${repoName}`
+        : `components/${repoName}__${group.commit.slice(0, 8)}`;
+      if (usedMountPaths.has(mountPath)) mountPath = `${mountPath}__${group.commit.slice(0, 8)}`;
+      usedMountPaths.add(mountPath);
+      repositories.push({
+        repository_id: group.repositoryId,
+        role: 'component',
+        mount_path: mountPath,
+        ref: group.ref,
+        expected_commit: group.commit,
+      });
+    }
   }
   const build: VersionRegistryBuild = {
     build: data.shell.buildNum || undefined,

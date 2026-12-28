@@ -518,3 +518,42 @@ test('接口同仓多 commit 按 repo+commit 分组挂载，保留全部精确 c
     assert.equal(result.limitations.some((line) => line.includes('多个 commit')), false);
   });
 });
+
+test('安卓接口 hit 合成 selection：按模块逐个挂载 mount_path=components/<模块> 且带 source_subdir 与精确 commit', async () => {
+  await withRegistry(async (registry) => {
+    const moduleOf = (name: string, commit: string, branch = 'release/261105') => ({
+      module_name: `com.tal.xes.app:${name}`, module_version: '7.106.0', branch,
+      commit,
+      gitRepoUrl: 'https://git.100tal.com/peiyou_xueersiapp_XesApp/XesApp_Business_Modules.git',
+      businessGroup: '', enableModule: '', quoteProjectName: '', targetRepo: '',
+    });
+    const payload = packageGitPayload({
+      app_git_url: 'https://git.100tal.com/peiyou_xueersiapp_XesApp/xesApp_Android.git',
+      modules: [
+        moduleOf('apphome', '1'.repeat(40)),
+        moduleOf('course', '1'.repeat(40)),
+        moduleOf('ucenter', '2'.repeat(40), 'release/ucenter'),
+      ],
+    });
+    const options = {
+      ...packageGitOptions(async () => Response.json(payload)),
+      rules: [{
+        platform: 'android' as const, productLine: 'xueersi' as const, formFactor: 'phone' as const,
+        packageName: 'com.tal.xes.app',
+      }],
+    };
+    const result = await resolveVersionSource(registry, null, {
+      platform: 'android', productLine: 'xueersi', formFactor: 'phone', version: '7.106.0',
+    }, undefined, undefined, options);
+    const components = result.selection.repositories.filter((repo) => repo.role === 'component');
+    assert.equal(components.length, 3, '同 commit 的 apphome/course 也不整仓合并，各挂各的子目录');
+    assert.deepEqual(
+      components.map((repo) => `${repo.mount_path}|${repo.source_subdir}|${repo.expected_commit.slice(0, 8)}|${repo.ref}`).sort(),
+      [
+        `components/apphome|apphome|${'1'.repeat(8)}|release/261105`,
+        `components/course|course|${'1'.repeat(8)}|release/261105`,
+        `components/ucenter|ucenter|${'2'.repeat(8)}|release/ucenter`,
+      ].sort(),
+    );
+  });
+});

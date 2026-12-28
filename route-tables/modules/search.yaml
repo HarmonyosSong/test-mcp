@@ -1,0 +1,100 @@
+schema_version: 1
+module:
+  id: search
+  name: 课程搜索
+  aliases:
+  - 关键词搜索
+  - 普通搜索
+  - 搜索联想
+  - 搜索结果页
+  - AI 搜索
+  - SearchPage
+  - SearchResultPage
+  - SearchActivity
+  - SearchResultActivity
+  business: 课程/首页关键词搜索（搜索入口与联想、搜索结果列表、课程搜索下的 AI 搜索页）；不含小思 AI 对话助手（小思/小思AI 归 xiaosi-ai），不含拍照搜题/拍搜与订单内筛选。
+  platforms:
+    harmony:
+      components:
+      - XesCourseCenter
+      pages:
+      - name: SearchPage
+        component: XesCourseCenter
+        source: XesCourseCenter/src/main/ets/search/SearchPage.ets:12
+        route: talxesapp://search/searchPage
+        role: entry
+        summary: 普通关键词搜索入口与联想页
+      - name: NewSearchPage
+        component: XesCourseCenter
+        source: XesCourseCenter/src/main/ets/search/NewSearchPage.ets:10
+        route: talxesapp://search/NewSearchPage
+        role: entry
+        summary: 新版搜索主页/搜索容器页
+      - name: SearchResultPage
+        component: XesCourseCenter
+        source: XesCourseCenter/src/main/ets/search/SearchResultPage.ets:48
+        route: talxesapp://search/SearchResultPage
+        role: list
+        summary: 关键词搜索结果列表页
+      - name: AISearchResultPage
+        component: XesCourseCenter
+        source: XesCourseCenter/src/main/ets/search/AISearchResultPage.ets:9
+        route: talxesapp://search/AISearchResultPage
+        role: list
+        summary: AI 搜索结果页（非小思对话页）
+      summary: 搜索页集中在 XesCourseCenter/search：SearchPage/NewSearchPage -> SearchResultPage（关键词）与
+        AISearchResultPage（AI 搜索）。
+      known_gaps: []
+    android:
+      components:
+      - search
+      pages:
+      - name: SearchActivity
+        component: search
+        source: search/src/main/java/com/tal/xes/business/search/mvvm/SearchActivity.kt
+        route: /search/SearchActivity
+        role: entry
+        summary: 关键词搜索主 Activity
+      - name: SearchResultActivity
+        component: search
+        source: search/src/main/java/com/tal/xes/business/search/mvvm/SearchResultActivity.kt
+        route: /search/SearchResultActivity
+        role: list
+        summary: 关键词搜索结果 Activity
+      - name: AiSearchActivity
+        component: search
+        source: search/src/main/java/com/tal/xes/business/search/mvvm/AiSearchActivity.kt
+        route: /search/AiSearchActivity
+        role: entry
+        summary: AI 搜索入口 Activity
+      - name: AiSearchResultActivity
+        component: search
+        source: search/src/main/java/com/tal/xes/business/search/mvvm/AiSearchResultActivity.kt
+        route: /search/AiSearchResultActivity
+        role: list
+        summary: AI 搜索结果 Activity
+      summary: Android search 组件内：SearchActivity -> SearchResultActivity；AI 搜索为 AiSearchActivity
+        -> AiSearchResultActivity。
+      known_gaps:
+      - AiCloseSearchResultActivity 为 AI 搜索分支页，未列入精选 pages，可在 search 组件内检索。
+    ios:
+      components:
+      - XesAppCourseCenter
+      pages:
+      - name: XesAppSearchSuggestVC
+        component: XesAppCourseCenter
+        source: XesAppCourseCenter/Classes/NewSearch/Controller/XesAppSearchSuggestVC.m:72
+        route: talxesapp://CourseCenter/NewSearchVC?cityID=""&localCityID=""&gradeID=""
+        role: entry
+        summary: 搜索联想/搜索建议页（挂在 NewSearchVC 路由上）
+      - name: XesAppSearchRecallResultVC
+        component: XesAppCourseCenter
+        source: XesAppCourseCenter/Classes/NewSearch/Controller/XesAppSearchRecallResultVC.m:79
+        route: ''
+        role: list
+        summary: 搜索召回结果列表页（由搜索流程 push 进入，无独立 URL 注册）
+      summary: iOS 搜索在 XesAppCourseCenter/Classes/NewSearch：XesAppSearchSuggestVC（联想/入口）与
+        XesAppSearchRecallResultVC（召回结果）。
+      known_gaps:
+      - NewSearchVC 主容器类未单列进 107 精选 pages，可在 XesAppCourseCenter/Classes/NewSearch/Controller
+        下按文件名读取。

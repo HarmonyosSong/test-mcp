@@ -1,0 +1,80 @@
+schema_version: 1
+module:
+  id: study-data
+  name: 学习资料
+  aliases:
+  - 学习资料库
+  - 资料库
+  - 资料预览
+  - StudyDataPage
+  - StudyDataLnkPage
+  business: 学习资料/课程资料库（资料列表、外链资料 Web 页、图片资料、视频资料、PDF 预览与课程资料入口）；不含课后作业作答（homework-task）与错题本（error-book）。
+  platforms:
+    harmony:
+      components:
+      - XesStudy
+      pages:
+      - name: StudyDataPage
+        component: XesStudy
+        source: XesStudy/src/main/ets/components/datalib/StudyDataPage.ets:53
+        route: talxesapp://xes/study/StudyDataPage
+        role: entry
+        summary: 学习资料列表主页（datalib）
+      - name: StudyDataLnkPage
+        component: XesStudy
+        source: XesStudy/src/main/ets/components/datalib/StudyDataLnkPage.ets:7
+        route: talxesapp://xes/study/StudyDataLnkPage
+        role: detail
+        summary: 已注册外链路由页（注意：列表 openMaterial 实际走 talxesapp://Main/Browser，本页非列表主分发目标）
+      - name: StudyDataPicturePage
+        component: XesStudy
+        source: XesStudy/src/main/ets/components/datalib/StudyDataPicturePage.ets:6
+        route: talxesapp://xes/study/StudyDataPicturePage
+        role: detail
+        summary: 已注册图片路由页（注意：列表 openMaterial 实际走 talxesapp://Main/ImageBrowser，本页非列表主分发目标）
+      - name: StudyDataVideoPage
+        component: XesStudy
+        source: XesStudy/src/main/ets/components/datalib/StudyDataVideoPage.ets:6
+        route: talxesapp://xes/study/StudyDataVideoPage
+        role: detail
+        summary: 已注册视频路由页（注意：列表 openMaterial 实际跳 XesMediaModule/XesPlayerPage，本页非列表主分发目标）
+      - name: PDFPreviewView
+        component: XesStudy
+        source: XesStudy/src/main/ets/components/datalib/PDFPreviewView.ets:13
+        route: talxesapp://xes/study/PDFPreviewView
+        role: detail
+        summary: 资料库 PDF 文件预览页（StudyDataPage.openMaterial 的 PDF 分支实际跳转目标）
+      summary: Harmony 学习资料集中在 XesStudy/datalib：StudyDataPage.openMaterial 按类型分发——PDF
+        跳 PDFPreviewView，外链走 talxesapp://Main/Browser，图片走 talxesapp://Main/ImageBrowser，视频跳
+        XesMediaModule/XesPlayerPage；StudyDataLnkPage/Picture/Video 为已注册路由页但非列表主分发目标。
+      known_gaps:
+      - 视频播放底层复用媒体播放模块（XesMediaModule/XesPlayerPage），不在本模块重复收录。
+    android:
+      components:
+      - commonbusiness
+      pages:
+      - name: PdfViewerAndPrintActivity
+        component: commonbusiness
+        source: commonbusiness/src/main/java/com/xes/business/pdf/PdfViewerAndPrintActivity.java
+        route: ''
+        role: detail
+        summary: 资料 PDF 预览与打印 Activity（无独立 URL 路由）
+      summary: Android PDF 预览在 commonbusiness/PdfViewerAndPrintActivity；课程学习资料列表主体在
+        cloudlearning 聚合仓的 classlearn 与 ahome 模块（见 known_gaps）。
+      known_gaps:
+      - Android 学习资料列表主类为 cloudlearning 仓的 classlearn/.../ClassResourceActivity.kt
+        与 ahome/.../CourseResourceActivity.kt、CourseResourceChildActivity.kt（模块未进
+        107 组件库存；挂载 cloudlearning 快照后可按类名检索）。
+    ios:
+      components:
+      - CloudLearning_CourseLearn
+      pages:
+      - name: XesAppCourseInfoVC
+        component: CloudLearning_CourseLearn
+        source: CloudLearning_CourseLearn/CourseInfo/XesAppCourseInfoVC.m:32
+        route: talxesapp://subjective/CourseResourceActivity/init
+        role: entry
+        summary: iOS 学习资料/课程资料列表页（标题“学习资料”）
+      summary: iOS 学习资料入口为 CloudLearning_CourseLearn 的 XesAppCourseInfoVC（talxesapp://subjective/CourseResourceActivity/init）。
+      known_gaps:
+      - 具体 PDF/视频/图片文件打开预览复用通用预览组件或播放器，可在 XesAppCourseInfoVC 调用链中追踪。

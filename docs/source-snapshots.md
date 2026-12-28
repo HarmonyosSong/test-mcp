@@ -13,9 +13,10 @@
 
 - **Web / IM 轮首自动准备**：用户消息触发 `runDiagnosisRound` 的源码准备流程；首帧 SSE 先建立流式连接并发送心跳，快照下载/挂载完成后继续诊断。
 - **模型按需工具 `prepare_source`**（非 Ontology 模块模式下可见）：传入可选 `platform`、`version`、`form_factor` 等触发精确快照绑定；产品线路未指定时默认学而思产品线（学家云需指明）；绑定失败/版本歧义返回结构化缺口而不是换绑其它版本。H5 仓使用 `prepare_h5_source`（与客户端快照分开）。
-- **多仓合并工作区**：绑定成功后 `source_repositories` 记录每个仓库的 `repository_id`、`role`（`shell` 或组件角色）、`mount_path`、`resolved_commit`，运行时挂载为只读组合工作区：
-  - 主 `shell` 仓库 `mount_path` 为 `""`（仓库根即工作区根，如鸿蒙 monorepo 的 `XesOrder/...`、`XesBusiness/XesLogin/...`）；
-  - iOS/Android 组件挂载在 `components/<挂载名>/...`（生产 iOS 组件常按 Pod 名挂载，Android 组件按仓库挂载名挂载；后缀匹配解析组件内路径）；
+- **多仓合并工作区**：绑定成功后 `source_repositories` 记录每个仓库的 `repository_id`、`role`（`shell` 或组件角色）、`mount_path`、可选 `source_subdir`、`resolved_commit`，运行时挂载为只读组合工作区：
+  - 主 `shell` 仓库 `mount_path` 为 `""`（仓库根即工作区根，如鸿蒙 monorepo 的 `XesOrder/...`、`XesBusiness/XesLogin/...`，Android 壳的 `app/src/...`）；
+  - iOS 组件按 Pod 名挂载在 `components/<Pod名>/...`（整仓复制）；
+  - Android 组件按模块逐个挂载在 `components/<模块>/`（`mount_path`）并带 `source_subdir: <模块>`，物化时只把该仓对应 commit 快照的 `<source_subdir>` 子目录复制到 `components/<模块>/<模块>/...`——mono-repo（如 `XesApp_Business_Modules`）中不同模块钉不同 commit 时不会把其它模块的错误版本副本整仓混进来，同 commit 的多个模块仍共享底层按 commit 缓存的仓库快照不重复下载；声明子目录在快照内缺失时记入 `missing_subdirs` 并写入 `source_limitations`（绝不静默退化为整仓复制），剥掉 `mount_path` 后即为仓内真实相对路径（`observations` 证据归属精确到该模块的 commit）；
   - 组合快照构建有严格安全约束：拒绝越界 `mount_path`、文件冲突和指向外部的符号链接（仓内相对符号链接复制实体保留），对应测试见 `multi-repository-snapshot` 相关用例。
 - **绑定不是取证**：绑定成功只让工具可读源码；结论仍须实际调用 `read_project_file`（或经 `ontology_read` 内部读页）或 `search_project_text` 获得观测。只读搜索命中只能说明命中过，不能替代读页证据。
 

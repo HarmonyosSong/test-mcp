@@ -131,7 +131,7 @@ test('gradle.properties 只接受三/四段数字钉版本，忽略注释与非�
   ]));
 });
 
-test('组件解析：正式 tag 优先、同 commit 合并快照、未映射仓库如实记录缺口', async () => {
+test('组件解析：正式 tag 优先、同 commit 多模块各自按子目录挂载、未映射仓库如实记录缺口', async () => {
   await workspace(async (path) => {
     const client = mockClient({
       'apphome-V7.105.0.5': [
@@ -142,19 +142,29 @@ test('组件解析：正式 tag 优先、同 commit 合并快照、未映射仓�
       'classgroup-V7.105.0.5': [{ name: 'classgroup-V7.105.0.5-2771', commit: SHA_A }],
     });
     const result = await resolveAndroidComponents({ workspacePath: path, client, rules: RULES });
-    // 两个模块同 commit → 合并为一份快照，正式 tag（build 2771）优先于 SNAPSHOT 与低构建号
-    assert.deepEqual(result.repositories, [{
-      repository_id: 'group/XesApp_Business_Modules',
-      role: 'component',
-      mount_path: 'components/XesApp_Business_Modules',
-      ref: 'apphome-V7.105.0.5-2771',
-      expected_commit: SHA_A,
-    }]);
+    assert.deepEqual(result.repositories, [
+      {
+        repository_id: 'group/XesApp_Business_Modules',
+        role: 'component',
+        mount_path: 'components/apphome',
+        source_subdir: 'apphome',
+        ref: 'apphome-V7.105.0.5-2771',
+        expected_commit: SHA_A,
+      },
+      {
+        repository_id: 'group/XesApp_Business_Modules',
+        role: 'component',
+        mount_path: 'components/classgroup',
+        source_subdir: 'classgroup',
+        ref: 'classgroup-V7.105.0.5-2771',
+        expected_commit: SHA_A,
+      },
+    ]);
     assert.match(result.limitations.join(), /cloudlearning/);
   });
 });
 
-test('同仓库不同 commit 的组件分别挂载并以 commit 后缀区分', async () => {
+test('同仓库不同 commit 的组件各自挂载到 components/<模块> 并保留精确 commit 与 source_subdir', async () => {
   await workspace(async (path) => {
     const client = mockClient({
       'apphome-V7.105.0.5': [{ name: 'apphome-V7.105.0.5-2771', commit: SHA_A }],
@@ -162,10 +172,11 @@ test('同仓库不同 commit 的组件分别挂载并以 commit 后缀区分', a
     });
     const result = await resolveAndroidComponents({ workspacePath: path, client, rules: RULES });
     const mounts = result.repositories.map((repository) => repository.mount_path).sort();
-    assert.deepEqual(mounts, [
-      `components/XesApp_Business_Modules__${SHA_A.slice(0, 8)}`,
-      `components/XesApp_Business_Modules__${SHA_B.slice(0, 8)}`,
-    ]);
+    assert.deepEqual(mounts, ['components/apphome', 'components/classgroup']);
+    const subdirs = result.repositories.map((repository) => repository.source_subdir).sort();
+    assert.deepEqual(subdirs, ['apphome', 'classgroup']);
+    const byCommit = Object.fromEntries(result.repositories.map((repository) => [repository.source_subdir, repository.expected_commit]));
+    assert.deepEqual(byCommit, { apphome: SHA_A, classgroup: SHA_B });
   });
 });
 
@@ -193,9 +204,12 @@ project(':sobot').setProjectDir(new File('../XesApp_Business_Modules/sobot'))
         ['commonktx', '7.106.0.0'],
       ]),
     });
-    // course 以钉版本为准（7.106.0.0 而非出包记录的 9.9.9.9）
-    assert.equal(result.repositories.length, 1, '三个组件同 commit 合并为一份快照');
-    assert.equal(result.repositories[0]!.expected_commit, SHA_A);
+    // course 以钉版本为准（7.106.0.0 而非出包记录的 9.9.9.9）；三个模块各自挂载子目录但共享同一 commit
+    assert.equal(result.repositories.length, 3);
+    assert.ok(result.repositories.every((repository) => repository.expected_commit === SHA_A));
+    assert.deepEqual(result.repositories.map((repository) => repository.mount_path).sort(), [
+      'components/common_ktx', 'components/course', 'components/gametask',
+    ]);
     const text = result.limitations.join();
     assert.match(text, /course 钉版本 7\.106\.0\.0 与出包记录 9\.9\.9\.9 不一致；以钉版本为准/);
     assert.match(text, /钉版本取自分发平台出包记录（gradle\.properties 未钉）：gametask、common_ktx/);

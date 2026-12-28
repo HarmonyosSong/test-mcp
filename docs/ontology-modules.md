@@ -46,7 +46,7 @@ Ontology 与 AST 各司其职，避免两种极端（纯人工维护大段 summa
 - **避免与相邻模块共享同长度高频词**：例如 `收银台`、`支付流程`、`支付方式` 归 `payment`；`订单`、`订单详情`、`退费` 归 `order`；`小思` 归 `xiaosi-ai`（`AI 搜索`/`AI 拍搜`刻意不进 `xiaosi-ai`）。拿不准时在 `module-ontology-expansion.test.ts` 路由矩阵里加测试跑真实 `buildSourceScopeRoute`。
 - 不要把单独“课程”“页面”“接口”等过泛词放进 `aliases`。
 
-## 4. 当前模块覆盖（17 个）
+## 4. 当前模块覆盖（22 个）
 
 | 模块 id | 中文名 | 每端 curated 页数（h/a/i） |
 | --- | --- | --- |
@@ -60,13 +60,20 @@ Ontology 与 AST 各司其职，避免两种极端（纯人工维护大段 summa
 | `home` | 首页 | 4 / 7 / 2 |
 | `homework-task` | 作业任务 | 3 / 4 / 5 |
 | `login` | 登录 | 3 / 7 / 2 |
+| `message` | 站内消息 | 2 / 2 / 2 |
 | `mine` | 个人中心 | 8 / 8 / 6 |
 | `order` | 订单 | 12 / 12 / 12 |
 | `payment` | 支付 | 6 / 7 / 4 |
 | `replay` | 回放 | 1 / 1 / 1 |
+| `scan` | 扫一扫 | 1 / 3 / 0 |
 | `schedule` | 课表 | 4 / 4 / 2 |
+| `search` | 课程搜索 | 4 / 4 / 2 |
+| `service-center` | 服务中心 | 3 / 4 / 3 |
+| `study-data` | 学习资料 | 5 / 1 / 1 |
 | `transfer-class` | 转班 | 10 / 10 / 7 |
 | `xiaosi-ai` | 小思AI | 1 / 3 / 0 |
+
+其中 `message`、`scan`、`search`、`study-data`、`service-center` 为第三批新增模块（与既有 17 模块已收录页面零重叠；别名避开裸「搜索」防与 `小思` 等同长词打平判 `module_ambiguous`，并用「课程搜索/关键词搜索/普通搜索」等更具体别名承接）。第三批同时向 `current.yaml` 组件库存补入 5 个经本地源码核实行号与路由的 iOS 页（`XesAppSessionListVC`、`XesAppServiceCenterVC`/`HomeVC`/`MapVC`、`XesAppSearchRecallResultVC`）。`scan` 的 iOS 精选页为 0 是刻意设计：iOS 扫一扫为 `XesAppTools` 内 `XesAppQRCodeScanView`/`XesAppQRCodeScanManager` 自定义相机视图而非独立路由 VC，按 `components` 范围 + `summary`/`known_gaps` 点名类名检索。
 
 `route-tables/current.yaml` 同时保留 107 组件/Pod 与页面库存（`components`/`apps`），模块文件在 `route-tables/modules/<id>.yaml`，合并规则见下一节。组件/页面库存的版本来源（107 各端 tag 与 commit）写在 `current.yaml` 的 `sources` 字段中；`route-tables/107.yaml` 为未合并模块 Ontology 的基表副本。
 

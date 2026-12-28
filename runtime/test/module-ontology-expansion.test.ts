@@ -30,17 +30,18 @@ const workspaceFiles = Array.from(new Set([
   ...modulePageSources,
 ])).filter(Boolean) as string[];
 
-test("current.yaml 包含 17 个已合并 Ontology 模块且组件/页面引用零未解析", () => {
+test("current.yaml 包含 22 个已合并 Ontology 模块且组件/页面引用零未解析", () => {
   const ids = new Set((doc.modules ?? []).map((m) => m.id));
   for (const expected of [
     "course-adjust", "cross-report", "order", "transfer-class",
     "login", "payment", "schedule", "home", "h5", "audio", "xiaosi-ai",
     "error-book", "homework-task", "contract", "mine", "appraise", "replay",
+    "message", "scan", "search", "study-data", "service-center",
   ]) {
     assert.ok(ids.has(expected), `missing module ${expected}`);
   }
-  assert.equal(ids.size, 17);
-  assert.match(doc.coverage?.modules ?? "", /modules=17/);
+  assert.equal(ids.size, 22);
+  assert.match(doc.coverage?.modules ?? "", /modules=22/);
   assert.match(doc.coverage?.modules ?? "", /unresolved_components=0/);
   assert.match(doc.coverage?.modules ?? "", /unresolved_pages=0/);
 });
@@ -73,6 +74,20 @@ test("新增模块的自然语言问题命中对应 module scope 且页面路径
     ["老师评价和校区评价提交怎么实现的", "appraise"],
     ["帮我梳理一下三端课程回放模块的逻辑", "replay"],
     ["直播回放列表和回看页面怎么实现的", "replay"],
+    ["站内消息列表怎么实现的", "message"],
+    ["消息中心的消息详情页打不开", "message"],
+    ["会话列表 XesAppSessionListVC 怎么刷新数据", "message"],
+    ["帮我梳理一下扫一扫和扫码识别的流程", "scan"],
+    ["RichScanActivity 扫码结果怎么回调的", "scan"],
+    ["关键词搜索和搜索联想怎么实现的", "search"],
+    ["普通搜索 SearchResultPage 结果怎么渲染", "search"],
+    ["AI 搜索页搜索结果怎么渲染", "search"],
+    ["帮我梳理一下学习资料模块的逻辑", "study-data"],
+    ["学习资料库的 PDF 预览怎么实现的", "study-data"],
+    ["资料预览 StudyDataLnkPage 怎么打开链接", "study-data"],
+    ["帮我梳理一下服务中心模块的逻辑", "service-center"],
+    ["校区服务网点详情和地图怎么实现的", "service-center"],
+    ["服务中心列表筛选怎么做的", "service-center"],
   ];
   for (const [prompt, expectedId] of cases) {
     const route = buildSourceScopeRoute(prompt, workspaceFiles, doc.components, doc.modules);
@@ -107,4 +122,11 @@ test("模块别名边界：订单详情/退费归 order，收银台归 payment�
   assert.equal(routeOf("我的课表怎么展示").moduleId, "schedule");
   assert.equal(routeOf("修改密码流程怎么实现").moduleId, "login");
   assert.equal(routeOf("首页短视频详情怎么播放").moduleId, "home");
+  assert.notEqual(routeOf("AI 搜索页搜索结果怎么渲染").moduleId, "xiaosi-ai");
+  assert.equal(routeOf("小思AI对话怎么实现的").moduleId, "xiaosi-ai");
+  assert.equal(routeOf("校区评价提交怎么实现的").moduleId, "appraise");
+  assert.notEqual(routeOf("校区评价提交怎么实现的").moduleId, "service-center");
+  assert.equal(routeOf("个人资料和编辑资料怎么实现").moduleId, "mine");
+  assert.notEqual(routeOf("个人资料和编辑资料怎么实现").moduleId, "study-data");
+  assert.equal(routeOf("扫一扫 RichScanActivity").moduleId, "scan");
 });

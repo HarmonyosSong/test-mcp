@@ -19,6 +19,7 @@ const RegistryRepositorySchema = z.strictObject({
   // Shell is mounted at the composite root; component/config repositories use
   // a relative path under that root.
   mount_path: z.string().trim().max(500).optional().default(''),
+  source_subdir: z.string().trim().regex(/^(?!\.\.?$)[A-Za-z0-9_.-]+$/).optional(),
   ref: z.string().trim().min(1).max(500),
   expected_commit: z.string().regex(/^[0-9a-f]{40,64}$/),
 });

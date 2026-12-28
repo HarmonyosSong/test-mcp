@@ -1,0 +1,95 @@
+schema_version: 1
+module:
+  id: service-center
+  name: 服务中心
+  aliases:
+  - 校区服务
+  - 校区详情
+  - 服务网点
+  - ServiceCenterPage
+  - ServiceCenterActivity
+  - XesAppServiceCenterVC
+  business: 服务中心/校区服务网点（服务中心列表与筛选、网点详情与班级订阅、地图位置展示与选点）；不含师生/校区评价打分（校区评价归 appraise）。
+  platforms:
+    harmony:
+      components:
+      - XesMine
+      pages:
+      - name: ServiceCenterPage
+        component: XesMine
+        source: XesMine/src/main/ets/components/servicecenter/pages/ServiceCenterPage.ets:25
+        route: talxesapp://Mine/ServiceCenter
+        role: entry
+        summary: 服务中心/校区服务主列表页
+      - name: ServiceCenterDetailPage
+        component: XesMine
+        source: XesMine/src/main/ets/components/servicecenter/pages/ServiceCenterDetailPage.ets:56
+        route: talxesapp://Mine/ServiceCenterDetailPage
+        role: detail
+        summary: 服务中心网点详情页
+      - name: ServiceCenterMapPage
+        component: XesMine
+        source: XesMine/src/main/ets/components/servicecenter/pages/ServiceCenterMapPage.ets:17
+        route: talxesapp://Mine/ServiceMapCenter
+        role: detail
+        summary: 服务中心地图位置页
+      summary: XesMine/servicecenter：ServiceCenterPage 列表 -> ServiceCenterDetailPage
+        详情与 ServiceCenterMapPage 地图。
+      known_gaps: []
+    android:
+      components:
+      - ucenter
+      - apphome
+      pages:
+      - name: ServiceCenterActivity
+        component: ucenter
+        source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/ServiceCenterActivity.java
+        route: /center/ServiceCenterActivity
+        role: entry
+        summary: 服务中心主 Activity
+      - name: ServiceCenterListFragment
+        component: ucenter
+        source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/fragment/ServiceCenterListFragment.java
+        route: ''
+        role: list
+        summary: 服务中心网点列表 Fragment
+      - name: ServiceCenterSelectClassListActivity
+        component: ucenter
+        source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/ServiceCenterSelectClassListActivity.java
+        route: ''
+        role: action
+        summary: 服务中心选择班级列表 Activity
+      - name: ServiceCenterMapDetailActivity
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/servicecenter/view/ServiceCenterMapDetailActivity.java
+        route: /xes/app/ServiceCenterMapDetailActivity
+        role: detail
+        summary: 服务中心地图详情 Activity
+      summary: Android 服务中心主体在 ucenter（ServiceCenterActivity + ListFragment + SelectClassList），地图详情在
+        apphome/ServiceCenterMapDetailActivity。
+      known_gaps: []
+    ios:
+      components:
+      - XesAppMain
+      pages:
+      - name: XesAppServiceCenterVC
+        component: XesAppMain
+        source: XesAppMain/XesAppMain/Class/Business/ServiceCenter/SCHome/Controller/XesAppServiceCenterVC.m:100
+        route: talxesapp://Main/ServiceCenter
+        role: entry
+        summary: 服务中心首页（列表与筛选）
+      - name: XesAppServiceCenterHomeVC
+        component: XesAppMain
+        source: XesAppMain/XesAppMain/Class/Business/ServiceCenter/SCDetail/Controller/XesAppServiceCenterHomeVC.m:138
+        route: talxesapp://Main/ServiceCenterHome
+        role: detail
+        summary: 服务中心网点详情与班级订阅页
+      - name: XesAppServiceCenterMapVC
+        component: XesAppMain
+        source: XesAppMain/XesAppMain/Class/Business/ServiceCenter/Map/Controller/XesAppServiceCenterMapVC.m:49
+        route: talxesapp://Main/map
+        role: detail
+        summary: 服务中心地图页（talxesapp://Main/map）
+      summary: XesAppMain Business/ServiceCenter：SCHome/XesAppServiceCenterVC 列表筛选
+        -> SCDetail/XesAppServiceCenterHomeVC 详情订阅，地图为 Map/XesAppServiceCenterMapVC。
+      known_gaps: []

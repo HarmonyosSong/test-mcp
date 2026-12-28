@@ -22,7 +22,7 @@ python3 scripts/merge_module_ontology.py --check --strict
 - 从零重算 `components[].module_ids` 并刷新 `coverage.modules`，不写隐式路径或机器绝对路径；
 - 使用 Ruby Psych 输出（与现有 `current.yaml` 序列化格式一致，不产生无关格式 diff）。
 
-## 当前模块清单（17 个）
+## 当前模块清单（22 个）
 
 | id | 名称与范围 | 源文件 |
 | --- | --- | --- |
@@ -36,11 +36,16 @@ python3 scripts/merge_module_ontology.py --check --strict
 | `home` | 首页（首页主框架、弹窗、选课楼层/学科频道、H5 Tab） | `home.yaml` |
 | `homework-task` | 作业任务（作业作答/视频录制/分享、任务中心链路） | `homework-task.yaml` |
 | `login` | 登录（密码/验证码/学生免密/找回改密码与换绑） | `login.yaml` |
+| `message` | 站内消息（消息/会话列表、消息详情与 IM 聊天会话） | `message.yaml` |
 | `mine` | 个人中心（我的 Tab、设置、账号安全、资料/学员/地址、隐私权限） | `mine.yaml` |
 | `order` | 订单（订单确认/列表/详情、退费退款、优惠券；合同归 contract） | `order.yaml` |
 | `payment` | 支付（收银台、支付通道拉起、支付结果与记录） | `payment.yaml` |
 | `replay` | 回放（课程回放讲次列表与筛选跳转；不含首页短视频） | `replay.yaml` |
+| `scan` | 扫一扫（相机扫码识别、zxing/ScanEngine/QRCodeScanView；不含拍搜与签到码出示） | `scan.yaml` |
 | `schedule` | 课表（班课课表、日历、未来/已结课；1v1 排课作对照） | `schedule.yaml` |
+| `search` | 课程搜索（关键词搜索、联想与结果、AI 搜索页；与小思对话区分） | `search.yaml` |
+| `service-center` | 服务中心（校区服务网点列表/详情/订阅与地图；与校区评价区分） | `service-center.yaml` |
+| `study-data` | 学习资料（资料列表、链接/图片/视频/PDF 预览与课程资料入口） | `study-data.yaml` |
 | `transfer-class` | 转班（更换班级/调班流程） | `transfer-class.yaml` |
 | `xiaosi-ai` | 小思AI（小思对话容器/WS 弹窗/悬浮球；排除 AI 搜索拍搜） | `xiaosi-ai.yaml` |
 

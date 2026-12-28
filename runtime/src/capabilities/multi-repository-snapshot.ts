@@ -22,6 +22,8 @@ export type CompositeRepositoryInput = {
   snapshot: RepositorySnapshot;
   role: CompositeRepositoryRole;
   mountPath: string;
+  /** mono-repo 子目录挂载：只复制仓内该单层子目录到 mountPath/<sourceSubdir>，避免同仓其它模块错版本副本混入。 */
+  sourceSubdir?: string;
 };
 
 export type CompositeRepositoryManifestEntry = {
@@ -40,6 +42,8 @@ export type CompositeRepositoryManifest = {
   created_at: string;
   /** 物化时跳过的死链/循环符号链接（组件仓带挂载路径前缀）；无则缺省。 */
   skipped_symlinks?: string[];
+  /** 声明了 sourceSubdir 但快照内不存在对应目录的挂载点；无则缺省（不静默改复制整仓）。 */
+  missing_subdirs?: string[];
 };
 
 export class MultiRepositorySnapshotError extends Error {
@@ -76,6 +80,14 @@ function validateMountPath(mountPath: string): string {
   return value;
 }
 
+function validateSourceSubdir(sourceSubdir: string): string {
+  const value = sourceSubdir.trim();
+  if (!/^(?!\.\.?$)[A-Za-z0-9_.-]+$/.test(value)) {
+    throw new MultiRepositorySnapshotError(`invalid repository source_subdir: ${sourceSubdir}`);
+  }
+  return value;
+}
+
 function validateInputs(inputs: readonly CompositeRepositoryInput[]): CompositeRepositoryManifestEntry[] {
   const shells = inputs.filter((item) => item.role === 'shell');
   // shell 至多一个；允许 0 个（H5 仓先行挂载、App 尚未绑定的纯挂载点组合场景）。
@@ -83,6 +95,10 @@ function validateInputs(inputs: readonly CompositeRepositoryInput[]): CompositeR
   const mounts = new Set<string>();
   const entries = inputs.map((item) => {
     const mountPath = item.role === 'shell' ? '' : validateMountPath(item.mountPath);
+    if (item.sourceSubdir !== undefined) validateSourceSubdir(item.sourceSubdir);
+    if (item.role === 'shell' && item.sourceSubdir !== undefined) {
+      throw new MultiRepositorySnapshotError('shell 仓库不支持 sourceSubdir');
+    }
     if (item.role === 'shell' && item.mountPath !== '') {
       throw new MultiRepositorySnapshotError('shell 仓库的 mount_path 必须为空');
     }
@@ -250,6 +266,7 @@ export async function materializeMultiRepositorySnapshot(options: {
   };
   try {
     const skippedSymlinks: string[] = [];
+    const missingSubdirs: string[] = [];
     const shell = options.repositories.find((item) => item.role === 'shell');
     if (shell) skippedSymlinks.push(...(await copyTree(shell.snapshot.workspace_path, stage)).skippedSymlinks);
     for (const item of options.repositories) {
@@ -258,10 +275,28 @@ export async function materializeMultiRepositorySnapshot(options: {
       const mountRoot = resolve(stage, mountPath);
       if (!isWithin(stage, mountRoot)) throw new MultiRepositorySnapshotError(`组合挂载路径越界: ${mountPath}`);
       await mkdir(mountRoot, { recursive: true, mode: 0o700 });
+      if (item.sourceSubdir !== undefined) {
+        const subdir = validateSourceSubdir(item.sourceSubdir);
+        const sourceDir = join(item.snapshot.workspace_path, subdir);
+        let existsDir = false;
+        try {
+          existsDir = (await stat(sourceDir)).isDirectory();
+        } catch (error) {
+          if (!isErrno(error, 'ENOENT')) throw error;
+        }
+        if (!existsDir) {
+          missingSubdirs.push(`${mountPath}（期望子目录 ${subdir}）`);
+          continue;
+        }
+        const { skippedSymlinks: skipped } = await copyTree(item.snapshot.workspace_path, mountRoot, subdir);
+        skippedSymlinks.push(...skipped.map((path) => `${mountPath}/${path}`));
+        continue;
+      }
       const { skippedSymlinks: skipped } = await copyTree(item.snapshot.workspace_path, mountRoot);
       skippedSymlinks.push(...skipped.map((path) => `${mountPath}/${path}`));
     }
     if (skippedSymlinks.length) manifest.skipped_symlinks = skippedSymlinks;
+    if (missingSubdirs.length) manifest.missing_subdirs = missingSubdirs;
     await writeFile(join(stage, MANIFEST_NAME), `${JSON.stringify(manifest, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
     try {
       await rename(stage, workspace);

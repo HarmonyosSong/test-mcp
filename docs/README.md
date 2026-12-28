@@ -5,7 +5,7 @@
 | 文档 | 内容 | 适用读者 |
 | --- | --- | --- |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | 当前运行时架构：TS 单 loop 骨架、Capability 接口、`RoundGuard`、Ontology × AST、`diagnosis-meta` 契约、硬规则校验、双轨检查点、前端两层展示、已知边界 | 所有开发与 reviewer |
-| [`ontology-modules.md`](ontology-modules.md) | Ontology × AST 工具分工、路由表与 17 个模块清单、别名匹配规则、新增/修改模块与合并校验流程 | 模块维护者、诊断策略开发者 |
+| [`ontology-modules.md`](ontology-modules.md) | Ontology × AST 工具分工、路由表与 22 个模块清单、别名匹配规则、新增/修改模块与合并校验流程 | 模块维护者、诊断策略开发者 |
 | [`source-snapshots.md`](source-snapshots.md) | 源码快照绑定入口、多仓合并工作区与 `target` 规则、证据身份（commit/path）与只读边界 | 工具层/快照层开发者 |
 | [`evaluation.md`](evaluation.md) | 离线测试、`live-eval`、`eval/` promptfoo 评测与 eval-lab、案例归档/复核与 `knowledge_entry` 统计标签 | 评测与案例复核使用者 |
 | [`operations.md`](operations.md) | 数据根 `dataRoot` 目录约定、旧 JSON→LibSQL 迁移/回滚、log-mcp 环境安全开关 | 本地运行与运维人员 |

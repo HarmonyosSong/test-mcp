@@ -1,7 +1,8 @@
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 import type { GitLabArchiveClient } from './gitlab-archive.js';
-import { loadAndroidComponentRules, resolveAndroidComponents } from './android-components.js';
+import { loadAndroidComponentRules, parseSettingsGradleModules, resolveAndroidComponents } from './android-components.js';
 import { loadIosComponentRules, normalizePodName, resolveIosComponents } from './ios-components.js';
 import type { VersionRegistryRepository } from './version-registry.js';
 
@@ -90,17 +91,64 @@ export async function resolvePlatformComponents(options: {
   }
   if (options.platform === 'android') {
     try {
+      const rules = await loadAndroidComponentRules(resolve(options.contractsDir, 'android-components.yaml'));
       const components = await resolveAndroidComponents({
         workspacePath: options.shellWorkspacePath,
         client: options.client,
-        rules: await loadAndroidComponentRules(resolve(options.contractsDir, 'android-components.yaml')),
+        rules,
         signal: options.signal,
         distVersions: options.distVersions,
         exactRepoIds: options.packageExactRepoIds,
       });
       limitations.push(...components.limitations);
       for (const component of components.repositories) {
-        if (!componentRepositories.some((item) => item.repository_id === component.repository_id && item.expected_commit === component.expected_commit)) componentRepositories.push(component);
+        if (!componentRepositories.some((item) => item.repository_id === component.repository_id
+          && item.expected_commit === component.expected_commit
+          && item.mount_path === component.mount_path)) {
+          componentRepositories.push(component);
+        }
+      }
+      // 接口 module_name 的 artifact 段与 settings.gradle 目录名偶有差异（如 classclean -> classlearn）：
+      // 以壳内 settings.gradle 真实目录名为准修正 source_subdir，确保复制的是真实子目录。
+      try {
+        const settingsText = await readFile(resolve(options.shellWorkspacePath, 'settings.gradle'), 'utf8');
+        const dirByRepoAndNorm = new Map<string, Map<string, string>>();
+        const norm = (name: string) => name.toLowerCase().replace(/[-_]/g, '');
+        const localModules = parseSettingsGradleModules(settingsText);
+        const normMapFor = (repoDir: string) => {
+          const repoId = rules.repo_map[repoDir];
+          if (!repoId) return undefined;
+          const normMap = dirByRepoAndNorm.get(repoId) ?? new Map<string, string>();
+          dirByRepoAndNorm.set(repoId, normMap);
+          return normMap;
+        };
+        for (const { repoDir, module } of localModules) {
+          normMapFor(repoDir)?.set(norm(module), module);
+        }
+        // project(':别名') 与目录名可能不同（如 ':classclean' 指向 classlearn）：同行解析别名 → 目录名。
+        for (const line of settingsText.split(/\r?\n/)) {
+          const aliasMatch = /project\(\s*['"]:([^'"]+)['"]\s*\)\.setProjectDir/.exec(line);
+          if (!aliasMatch) continue;
+          const hit = localModules.find(({ module }) =>
+            line.includes(`/${module}'`) || line.includes(`/${module}"`) ||
+            line.includes(`'${module}')`) || line.includes(`"${module}")`));
+          if (!hit) continue;
+          const normMap = normMapFor(hit.repoDir);
+          const key = norm(aliasMatch[1]!);
+          if (normMap && !normMap.has(key)) normMap.set(key, hit.module);
+        }
+        for (const item of componentRepositories) {
+          if (item.role !== 'component' || !item.source_subdir) continue;
+          const actual = dirByRepoAndNorm.get(item.repository_id)?.get(norm(item.source_subdir));
+          if (!actual || actual === item.source_subdir) continue;
+          item.source_subdir = actual;
+          const candidateMount = `components/${actual}`;
+          if (!componentRepositories.some((other) => other !== item && other.mount_path === candidateMount)) {
+            item.mount_path = candidateMount;
+          }
+        }
+      } catch {
+        // settings.gradle 不可读时保留原 source_subdir；物化阶段缺目录会如实记入 missing_subdirs。
       }
     } catch (error) {
       options.signal?.throwIfAborted();

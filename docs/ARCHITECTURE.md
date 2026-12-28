@@ -129,7 +129,7 @@ flowchart TD
 
 ## 11. 能力状态与已知边界
 
-- **源码取证已统一 Ontology 主干，残余边界在事件总线间接调用**：`route-tables/current.yaml` 当前有 17 个模块 Ontology（见 [`ontology-modules.md`](ontology-modules.md)）；非模块问题也已走 `ontology_map`/`ontology_read`，非模块白名单路由已退役。纯文本检索对跨仓 RxBus/字符串事件订阅这类间接调用链仍可能触发多轮定位搜索，已由全量搜索窗口、字面量不加引号工具契约、无进展停搜提醒与统一软关闭收敛，不在快照内的调用方应如实写缺口而非臆造。
+- **源码取证已统一 Ontology 主干，残余边界在事件总线间接调用**：`route-tables/current.yaml` 当前有 22 个模块 Ontology（见 [`ontology-modules.md`](ontology-modules.md)）；非模块问题也已走 `ontology_map`/`ontology_read`，非模块白名单路由已退役。纯文本检索对跨仓 RxBus/字符串事件订阅这类间接调用链仍可能触发多轮定位搜索，已由全量搜索窗口、字面量不加引号工具契约、无进展停搜提醒与统一软关闭收敛，不在快照内的调用方应如实写缺口而非臆造。
 - **单进程运行约束**：多进程并发准入 lease/CAS 尚不支持（见根 `README.md` 功能节）；会话内串行由 admission 与 slot 保护。
 - **案例 `knowledge_entry` 仅为统计标签**：知识检索已下线，`knowledge_entry` 不反查任何知识条目，也不注入模型上下文。
 - **本地源码镜像与 GitLab 下载**：绑定快照依赖本机 mirror 缓存或 `HARMONY_AGENT_GITLAB_TOKEN` 在线拉取；缺 token 且本地无精确快照时会返回缺口而非猜测版本。

@@ -93,6 +93,7 @@ export const SourceRepositoryBindingSchema = z.strictObject({
   resolved_commit: z.string().trim().min(1).max(128),
   role: z.enum(['shell', 'component', 'config']),
   mount_path: z.string().trim().max(2_000),
+  source_subdir: z.string().trim().regex(/^(?!\.\.?$)[A-Za-z0-9_.-]+$/).optional(),
 }).superRefine((value, ctx) => {
   const parts = value.mount_path.split('/');
   if (value.mount_path !== '' && (

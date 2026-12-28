@@ -221,3 +221,64 @@ test('组合快照物化失败时 message 带底层原因（cause 不被吞）',
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('sourceSubdir 只复制选中子目录到 mountPath/<子目录>，缺失子目录记入 missing_subdirs 而不整仓兜底', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'multi-repository-subdir-'));
+  try {
+    const shell = join(root, 'shell');
+    const bmA = join(root, 'bm-a');
+    const bmB = join(root, 'bm-b');
+    await mkdir(shell, { recursive: true });
+    await writeFile(join(shell, 'Shell.kt'), 'class Shell\n');
+    for (const [dir, tag] of [[bmA, 'A'], [bmB, 'B']] as const) {
+      await mkdir(join(dir, 'ucenter', 'src'), { recursive: true });
+      await writeFile(join(dir, 'ucenter', 'src', 'Uc.kt'), `ucenter from ${tag}\n`);
+      await mkdir(join(dir, 'course', 'src'), { recursive: true });
+      await writeFile(join(dir, 'course', 'src', 'Course.kt'), `course from ${tag}\n`);
+    }
+
+    const input = [
+      { snapshot: snapshot('repo-shell', 'shell', shell, commit('a')), role: 'shell' as const, mountPath: '' },
+      {
+        snapshot: snapshot('repo-bm', 'BusinessModules', bmA, commit('b')),
+        role: 'component' as const, mountPath: 'components/ucenter', sourceSubdir: 'ucenter',
+      },
+      {
+        snapshot: snapshot('repo-bm', 'BusinessModules', bmB, commit('c')),
+        role: 'component' as const, mountPath: 'components/course', sourceSubdir: 'course',
+      },
+    ];
+    const result = await materializeMultiRepositorySnapshot({ snapshotRoot: root, repositories: input });
+    assert.equal(await readFile(join(result.workspace_path, 'components/ucenter/ucenter/src/Uc.kt'), 'utf8'), 'ucenter from A\n');
+    assert.equal(await readFile(join(result.workspace_path, 'components/course/course/src/Course.kt'), 'utf8'), 'course from B\n');
+    assert.equal(await readFile(join(result.workspace_path, 'Shell.kt'), 'utf8'), 'class Shell\n');
+    // 不存在未选中的串版本目录：ucenter 挂载下不应有 course，course 挂载下不应有 ucenter。
+    await assert.rejects(readFile(join(result.workspace_path, 'components/ucenter/course/src/Course.kt'), 'utf8'));
+    await assert.rejects(readFile(join(result.workspace_path, 'components/course/ucenter/src/Uc.kt'), 'utf8'));
+    assert.equal(result.missing_subdirs, undefined);
+
+    const missing = await materializeMultiRepositorySnapshot({
+      snapshotRoot: root,
+      repositories: [
+        input[0]!,
+        {
+          snapshot: snapshot('repo-bm2', 'BusinessModules', bmA, commit('d')),
+          role: 'component' as const, mountPath: 'components/ghost', sourceSubdir: 'ghost_module',
+        },
+      ],
+    });
+    assert.equal(missing.missing_subdirs?.length, 1);
+    assert.match(missing.missing_subdirs![0]!, /components\/ghost/);
+    await assert.rejects(readFile(join(missing.workspace_path, 'components/ghost/Shell.kt'), 'utf8'));
+
+    await assert.rejects(
+      materializeMultiRepositorySnapshot({
+        snapshotRoot: root,
+        repositories: [{ ...input[1]!, sourceSubdir: '../escape' }],
+      }),
+      MultiRepositorySnapshotError,
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

@@ -13,8 +13,9 @@ coverage:
   ios: components=107 Podfile local pods (incl. pod_cloudlearn_hd _HD pods, pod_other,
     explicit :path local pods); pages=@XesAppCurrentClassService + XESRouterModel
     registerURLModel scanned from each Pod 107 tag per app variant; identical page
-    route across app variants is one page row with apps[]
-  modules: modules=17 from route-tables/modules/*.yaml (module/capability ontology;
+    route across app variants is one page row with apps[]；另补入 5 个经本地源码核实的 iOS 页（route_source
+    标注 XesAppRouterTool/XesAppMediatorManager/direct_push_verified）
+  modules: modules=22 from route-tables/modules/*.yaml (module/capability ontology;
     unresolved_components=0, unresolved_pages=0)
 sources:
   harmony:
@@ -455,6 +456,8 @@ components:
     kind: page
     route: talxesapp://main/TestPage
     source: XesBusiness/XesBusinessComm/src/main/ets/xesConfigure/XesTestPage.ets:6
+  module_ids:
+  - scan
 - platform: harmony
   name: XesNetwork
   type: har
@@ -618,6 +621,7 @@ components:
   - cross-report
   - replay
   - schedule
+  - search
   - transfer-class
 - platform: harmony
   name: XesOrder
@@ -800,6 +804,7 @@ components:
   - audio
   - course-adjust
   - schedule
+  - study-data
 - platform: harmony
   name: XesHomePage
   type: har
@@ -1017,7 +1022,10 @@ components:
   - course-adjust
   - cross-report
   - login
+  - message
   - mine
+  - scan
+  - service-center
   - transfer-class
 - platform: harmony
   name: XesUtilTool
@@ -1296,6 +1304,7 @@ components:
   - h5
   - home
   - homework-task
+  - service-center
   - transfer-class
   - xiaosi-ai
 - platform: android
@@ -1445,6 +1454,7 @@ components:
   source_commit: 387c543c167ff7903803a075992cf89540f93ad1
   module_ids:
   - appraise
+  - message
 - platform: android
   name: classroom
   type: android_gradle_module
@@ -1588,6 +1598,7 @@ components:
   module_ids:
   - cross-report
   - homework-task
+  - study-data
 - platform: android
   name: course
   type: android_gradle_module
@@ -1922,6 +1933,8 @@ components:
     route_line: 53
   source_ref: search-V7.107.0.9-SNAPSHOT-2874
   source_commit: 387c543c167ff7903803a075992cf89540f93ad1
+  module_ids:
+  - search
 - platform: android
   name: sobot
   type: android_gradle_module
@@ -2190,6 +2203,7 @@ components:
   - cross-report
   - login
   - mine
+  - service-center
   - transfer-class
 - platform: android
   name: vip
@@ -2355,6 +2369,8 @@ components:
     route_line: 65
   source_ref: xesscan-V7.107.0.9-SNAPSHOT-2874
   source_commit: 387c543c167ff7903803a075992cf89540f93ad1
+  module_ids:
+  - scan
 - platform: android
   name: live
   type: android_gradle_module
@@ -3164,6 +3180,7 @@ components:
     description: 分享页
   module_ids:
   - homework-task
+  - study-data
 - platform: ios
   name: CloudLearning_English
   type: pod
@@ -3715,6 +3732,7 @@ components:
   - cross-report
   - h5
   - replay
+  - scan
 - platform: ios
   name: XesAppCameraKit
   type: pod
@@ -4038,10 +4056,18 @@ components:
     source_refs:
       senior_school_ios: SeniorSchool_v7.107.0_1_20261203
       xes_app_ios: XesApp_v7.107.0_1_20261203
+  - name: XesAppSearchRecallResultVC
+    kind: page
+    route: ''
+    route_source: direct_push_verified
+    source: XesAppCourseCenter/Classes/NewSearch/Controller/XesAppSearchRecallResultVC.m:79
+    apps:
+    - xes_app_ios
   module_ids:
   - course-adjust
   - cross-report
   - schedule
+  - search
   - transfer-class
 - platform: ios
   name: XesAppEncryption
@@ -4172,14 +4198,44 @@ components:
     kind: page
     source: XesAppMain/XesAppMain/Class/Mine/Mine/Controller/XesAppMineController.m:80
     route_source: tab_root_verified
+  - name: XesAppSessionListVC
+    kind: page
+    route: talxesapp://Main/sessionlist
+    route_source: XesAppRouterTool
+    source: XesAppMain/XesAppMain/Class/Chats/Sessions(会话)/Controller/XesAppSessionListVC.m:48
+    apps:
+    - xes_app_ios
+  - name: XesAppServiceCenterVC
+    kind: page
+    route: talxesapp://Main/ServiceCenter
+    route_source: XesAppRouterTool
+    source: XesAppMain/XesAppMain/Class/Business/ServiceCenter/SCHome/Controller/XesAppServiceCenterVC.m:100
+    apps:
+    - xes_app_ios
+  - name: XesAppServiceCenterHomeVC
+    kind: page
+    route: talxesapp://Main/ServiceCenterHome
+    route_source: XesAppMediatorManager
+    source: XesAppMain/XesAppMain/Class/Business/ServiceCenter/SCDetail/Controller/XesAppServiceCenterHomeVC.m:138
+    apps:
+    - xes_app_ios
+  - name: XesAppServiceCenterMapVC
+    kind: page
+    route: talxesapp://Main/map
+    route_source: XesAppRouterTool
+    source: XesAppMain/XesAppMain/Class/Business/ServiceCenter/Map/Controller/XesAppServiceCenterMapVC.m:49
+    apps:
+    - xes_app_ios
   module_ids:
   - appraise
   - course-adjust
   - cross-report
   - home
   - login
+  - message
   - mine
   - schedule
+  - service-center
   - transfer-class
 - platform: ios
   name: XesAppMediator
@@ -4611,6 +4667,8 @@ components:
   business: 工具类
   pages: []
   page_coverage: no_explicit_XESRouter_registration_found_in_107_tag
+  module_ids:
+  - scan
 - platform: ios
   name: XesAppUIKit
   type: pod
@@ -7136,6 +7194,80 @@ modules:
         留空）；微信/一键登录 ViewModel（如 XesAppWechatLoginViewModel）与 Helper 唤起逻辑位于 XesAppUserCenter
         组件目录内，可通过模块内搜索阅读。
   source_file: route-tables/modules/login.yaml
+- id: message
+  name: 站内消息
+  aliases:
+  - 消息中心
+  - 消息列表
+  - 消息会话
+  - 会话列表
+  - MessagePage
+  - MessageDetailPage
+  - NewMessageListActivity
+  - XesAppSessionListVC
+  business: 站内消息与 IM 会话消息（消息/会话列表、消息详情与聊天会话页）；不含推送通道 SDK 本身，不含评价列表/课程评价页（ClassAppraise/EvaluateList
+    归 appraise）。
+  platforms:
+    harmony:
+      components:
+      - XesMine
+      pages:
+      - name: MessagePage
+        component: XesMine
+        source: XesMine/src/main/ets/components/message/MessagePage.ets:23
+        route: talxesapp://Mine/sessionlist
+        role: entry
+        summary: 站内消息会话列表入口页，加载会话并跳转详情
+      - name: MessageDetailPage
+        component: XesMine
+        source: XesMine/src/main/ets/components/message/MessageDetailPage.ets:27
+        route: talxesapp://mine/sessionDetail
+        role: detail
+        summary: 站内消息详情/会话内容页
+      summary: XesMine 下 MessagePage（会话列表）-> MessageDetailPage（消息详情）。
+      known_gaps: []
+    android:
+      components:
+      - classgroup
+      pages:
+      - name: NewMessageListActivity
+        component: classgroup
+        source: classgroup/src/main/java/com/tal/xes/app/message/mvvm/activity/NewMessageListActivity.kt
+        route: "/classgroup/message/MessageListActivity"
+        role: entry
+        summary: 站内消息列表 Activity（路由 /classgroup/message/MessageListActivity）
+      - name: MessageDetailActivity
+        component: classgroup
+        source: classgroup/src/main/java/com/tal/xes/app/message/mvvm/activity/MessageDetailActivity.kt
+        route: "/classgroup/message/MessageDetailActivity"
+        role: detail
+        summary: 站内消息详情 Activity
+      summary: classgroup 承担消息列表与详情主链路；apphome 另有 BusinessNoticeActivity 等业务通知页可按需检索。
+      known_gaps:
+      - apphome 下 BusinessNoticeActivity、ReplyMeActivity 等细分通知子页未列入精选 pages，可在 classgroup/apphome
+        源码范围按类名检索。
+    ios:
+      components:
+      - XesAppMain
+      pages:
+      - name: XesAppSessionListVC
+        component: XesAppMain
+        source: XesAppMain/XesAppMain/Class/Chats/Sessions(会话)/Controller/XesAppSessionListVC.m:48
+        route: talxesapp://Main/sessionlist
+        role: entry
+        summary: 会话列表页（talxesapp://Main/sessionlist）
+      - name: XesAppNIMSessionDetailVC
+        component: XesAppMain
+        source: XesAppMain/XesAppMain/Class/Chats/NIM(网易云信)/NIMKit/Sections/SessionList/XesAppNIMSessionDetailVC.m:50
+        route: talxesapp://Main/NIMSessionDetailVC
+        role: detail
+        summary: 网易云信 NIM 会话聊天详情页
+      summary: XesAppMain 内基于网易云信 NIM：XesAppSessionListVC 会话列表 -> XesAppNIMSessionDetailVC
+        会话详情。
+      known_gaps:
+      - NIMKit 底层会话列表视图/Cell 在 XesAppMain/XesAppMain/Class/Chats/NIM(网易云信) 目录内，非独立
+        Pod。
+  source_file: route-tables/modules/message.yaml
 - id: mine
   name: 个人中心
   aliases:
@@ -8104,6 +8236,67 @@ modules:
       - 点击确认后进入的视频播放内核为独立的播放器组件/全屏播放器 VC（不在本地 107 路由库存的 PlayBackClass 页内），可在模块工作区内搜
         PlayBack / Player 相关类追踪播放器挂载与播放记录上报。
   source_file: route-tables/modules/replay.yaml
+- id: scan
+  name: 扫一扫
+  aliases:
+  - 扫码
+  - 扫码识别
+  - 二维码扫描
+  - ScanCodePage
+  - RichScanActivity
+  - XesAppQRCodeScanManager
+  business: 扫一扫相机扫码与二维码识别（相机采集、扫码框视图、扫码结果回调与分发）；不含小思 AI 拍照搜题/拍搜（TakePhotoAndSearchActivity），不含我的二维码名片出示页与签到二维码出示页（SignQRCode）。
+  platforms:
+    harmony:
+      components:
+      - XesMine
+      - xesBusinessComm
+      pages:
+      - name: ScanCodePage
+        component: XesMine
+        source: XesMine/src/main/ets/components/exchangeCourse/ScanCodePage.ets:15
+        route: talxesapp://Mine/ScanCodePage
+        role: entry
+        summary: 扫码识别页（使用 business-comm 的 ScanEngine 相机扫码并处理识别结果，兼承接扫码积分/兑换）
+      summary: 扫码页在 XesMine/ScanCodePage，底层相机扫码引擎 ScanEngine 在 xesBusinessComm（XesBusinessComm/src/main/ets/scanEngine）。
+      known_gaps:
+      - SignQRCode 为出示签到二维码而非扫码识别，未纳入本模块精选页。
+    android:
+      components:
+      - xesscan
+      pages:
+      - name: RichScanActivity
+        component: xesscan
+        source: xesscan/src/main/java/com/tal/xes/app/scan/mvvm/RichScanActivity.kt
+        route: "/xesscan/RichScanActivity"
+        role: entry
+        summary: 扫一扫主入口 Activity
+      - name: CaptureActivity
+        component: xesscan
+        source: xesscan/src/main/java/com/tal/xes/app/scan/lib_zxing/activity/CaptureActivity.java
+        route: ''
+        role: helper
+        summary: zxing 相机采集底层 Activity（无独立 URL 路由）
+      - name: CaptureFragment
+        component: xesscan
+        source: xesscan/src/main/java/com/tal/xes/app/scan/lib_zxing/activity/CaptureFragment.java
+        route: ''
+        role: helper
+        summary: zxing 相机采集 Fragment（无独立 URL 路由）
+      summary: xesscan 承载扫一扫主流程（RichScanActivity）与 zxing Capture 容器；course 的 CourseScanActivity
+        为课程扫码分支未纳入精选。
+      known_gaps: []
+    ios:
+      components:
+      - XesAppTools
+      - XesAppBusinessService
+      pages: []
+      summary: iOS 扫一扫核心在 XesAppTools 的 ScanQRCode 目录（XesAppQRCodeScanManager 采集 +
+        XesAppQRCodeScanView 扫描视图），图片识码用 XesAppBusinessService 的 XCLScanEngine；非独立路由
+        VC。
+      known_gaps:
+      - iOS 扫一扫由自定义相机视图 XesAppQRCodeScanView/Manager 承载而非独立路由页面，精选 pages 留空；在本模块挂载组件范围按上述类名检索即可。
+  source_file: route-tables/modules/scan.yaml
 - id: schedule
   name: 课表
   aliases:
@@ -8227,6 +8420,278 @@ modules:
       - iOS 班课课表的日历/格子视图以自定义 UIView 子组件呈现，107 路由扫描只收录入口控制器 XesAppFutureTimetableViewController；Timetable
         目录全部源码均在本模块 iOS 工作区文件内，可通过 search_project_text / read_project_file 读取子视图实现。
   source_file: route-tables/modules/schedule.yaml
+- id: search
+  name: 课程搜索
+  aliases:
+  - 关键词搜索
+  - 普通搜索
+  - 搜索联想
+  - 搜索结果页
+  - AI 搜索
+  - SearchPage
+  - SearchResultPage
+  - SearchActivity
+  - SearchResultActivity
+  business: 课程/首页关键词搜索（搜索入口与联想、搜索结果列表、课程搜索下的 AI 搜索页）；不含小思 AI 对话助手（小思/小思AI 归 xiaosi-ai），不含拍照搜题/拍搜与订单内筛选。
+  platforms:
+    harmony:
+      components:
+      - XesCourseCenter
+      pages:
+      - name: SearchPage
+        component: XesCourseCenter
+        source: XesCourseCenter/src/main/ets/search/SearchPage.ets:12
+        route: talxesapp://search/searchPage
+        role: entry
+        summary: 普通关键词搜索入口与联想页
+      - name: NewSearchPage
+        component: XesCourseCenter
+        source: XesCourseCenter/src/main/ets/search/NewSearchPage.ets:10
+        route: talxesapp://search/NewSearchPage
+        role: entry
+        summary: 新版搜索主页/搜索容器页
+      - name: SearchResultPage
+        component: XesCourseCenter
+        source: XesCourseCenter/src/main/ets/search/SearchResultPage.ets:48
+        route: talxesapp://search/SearchResultPage
+        role: list
+        summary: 关键词搜索结果列表页
+      - name: AISearchResultPage
+        component: XesCourseCenter
+        source: XesCourseCenter/src/main/ets/search/AISearchResultPage.ets:9
+        route: talxesapp://search/AISearchResultPage
+        role: list
+        summary: AI 搜索结果页（非小思对话页）
+      summary: 搜索页集中在 XesCourseCenter/search：SearchPage/NewSearchPage -> SearchResultPage（关键词）与
+        AISearchResultPage（AI 搜索）。
+      known_gaps: []
+    android:
+      components:
+      - search
+      pages:
+      - name: SearchActivity
+        component: search
+        source: search/src/main/java/com/tal/xes/business/search/mvvm/SearchActivity.kt
+        route: "/search/SearchActivity"
+        role: entry
+        summary: 关键词搜索主 Activity
+      - name: SearchResultActivity
+        component: search
+        source: search/src/main/java/com/tal/xes/business/search/mvvm/SearchResultActivity.kt
+        route: "/search/SearchResultActivity"
+        role: list
+        summary: 关键词搜索结果 Activity
+      - name: AiSearchActivity
+        component: search
+        source: search/src/main/java/com/tal/xes/business/search/mvvm/AiSearchActivity.kt
+        route: "/search/AiSearchActivity"
+        role: entry
+        summary: AI 搜索入口 Activity
+      - name: AiSearchResultActivity
+        component: search
+        source: search/src/main/java/com/tal/xes/business/search/mvvm/AiSearchResultActivity.kt
+        route: "/search/AiSearchResultActivity"
+        role: list
+        summary: AI 搜索结果 Activity
+      summary: Android search 组件内：SearchActivity -> SearchResultActivity；AI 搜索为 AiSearchActivity
+        -> AiSearchResultActivity。
+      known_gaps:
+      - AiCloseSearchResultActivity 为 AI 搜索分支页，未列入精选 pages，可在 search 组件内检索。
+    ios:
+      components:
+      - XesAppCourseCenter
+      pages:
+      - name: XesAppSearchSuggestVC
+        component: XesAppCourseCenter
+        source: XesAppCourseCenter/Classes/NewSearch/Controller/XesAppSearchSuggestVC.m:72
+        route: talxesapp://CourseCenter/NewSearchVC?cityID=""&localCityID=""&gradeID=""
+        role: entry
+        summary: 搜索联想/搜索建议页（挂在 NewSearchVC 路由上）
+      - name: XesAppSearchRecallResultVC
+        component: XesAppCourseCenter
+        source: XesAppCourseCenter/Classes/NewSearch/Controller/XesAppSearchRecallResultVC.m:79
+        route: ''
+        role: list
+        summary: 搜索召回结果列表页（由搜索流程 push 进入，无独立 URL 注册）
+      summary: iOS 搜索在 XesAppCourseCenter/Classes/NewSearch：XesAppSearchSuggestVC（联想/入口）与
+        XesAppSearchRecallResultVC（召回结果）。
+      known_gaps:
+      - NewSearchVC 主容器类未单列进 107 精选 pages，可在 XesAppCourseCenter/Classes/NewSearch/Controller
+        下按文件名读取。
+  source_file: route-tables/modules/search.yaml
+- id: service-center
+  name: 服务中心
+  aliases:
+  - 校区服务
+  - 校区详情
+  - 服务网点
+  - ServiceCenterPage
+  - ServiceCenterActivity
+  - XesAppServiceCenterVC
+  business: 服务中心/校区服务网点（服务中心列表与筛选、网点详情与班级订阅、地图位置展示与选点）；不含师生/校区评价打分（校区评价归 appraise）。
+  platforms:
+    harmony:
+      components:
+      - XesMine
+      pages:
+      - name: ServiceCenterPage
+        component: XesMine
+        source: XesMine/src/main/ets/components/servicecenter/pages/ServiceCenterPage.ets:25
+        route: talxesapp://Mine/ServiceCenter
+        role: entry
+        summary: 服务中心/校区服务主列表页
+      - name: ServiceCenterDetailPage
+        component: XesMine
+        source: XesMine/src/main/ets/components/servicecenter/pages/ServiceCenterDetailPage.ets:56
+        route: talxesapp://Mine/ServiceCenterDetailPage
+        role: detail
+        summary: 服务中心网点详情页
+      - name: ServiceCenterMapPage
+        component: XesMine
+        source: XesMine/src/main/ets/components/servicecenter/pages/ServiceCenterMapPage.ets:17
+        route: talxesapp://Mine/ServiceMapCenter
+        role: detail
+        summary: 服务中心地图位置页
+      summary: XesMine/servicecenter：ServiceCenterPage 列表 -> ServiceCenterDetailPage
+        详情与 ServiceCenterMapPage 地图。
+      known_gaps: []
+    android:
+      components:
+      - ucenter
+      - apphome
+      pages:
+      - name: ServiceCenterActivity
+        component: ucenter
+        source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/ServiceCenterActivity.java
+        route: "/center/ServiceCenterActivity"
+        role: entry
+        summary: 服务中心主 Activity
+      - name: ServiceCenterListFragment
+        component: ucenter
+        source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/fragment/ServiceCenterListFragment.java
+        route: ''
+        role: list
+        summary: 服务中心网点列表 Fragment
+      - name: ServiceCenterSelectClassListActivity
+        component: ucenter
+        source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/ServiceCenterSelectClassListActivity.java
+        route: ''
+        role: action
+        summary: 服务中心选择班级列表 Activity
+      - name: ServiceCenterMapDetailActivity
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/servicecenter/view/ServiceCenterMapDetailActivity.java
+        route: "/xes/app/ServiceCenterMapDetailActivity"
+        role: detail
+        summary: 服务中心地图详情 Activity
+      summary: Android 服务中心主体在 ucenter（ServiceCenterActivity + ListFragment + SelectClassList），地图详情在
+        apphome/ServiceCenterMapDetailActivity。
+      known_gaps: []
+    ios:
+      components:
+      - XesAppMain
+      pages:
+      - name: XesAppServiceCenterVC
+        component: XesAppMain
+        source: XesAppMain/XesAppMain/Class/Business/ServiceCenter/SCHome/Controller/XesAppServiceCenterVC.m:100
+        route: talxesapp://Main/ServiceCenter
+        role: entry
+        summary: 服务中心首页（列表与筛选）
+      - name: XesAppServiceCenterHomeVC
+        component: XesAppMain
+        source: XesAppMain/XesAppMain/Class/Business/ServiceCenter/SCDetail/Controller/XesAppServiceCenterHomeVC.m:138
+        route: talxesapp://Main/ServiceCenterHome
+        role: detail
+        summary: 服务中心网点详情与班级订阅页
+      - name: XesAppServiceCenterMapVC
+        component: XesAppMain
+        source: XesAppMain/XesAppMain/Class/Business/ServiceCenter/Map/Controller/XesAppServiceCenterMapVC.m:49
+        route: talxesapp://Main/map
+        role: detail
+        summary: 服务中心地图页（talxesapp://Main/map）
+      summary: XesAppMain Business/ServiceCenter：SCHome/XesAppServiceCenterVC 列表筛选
+        -> SCDetail/XesAppServiceCenterHomeVC 详情订阅，地图为 Map/XesAppServiceCenterMapVC。
+      known_gaps: []
+  source_file: route-tables/modules/service-center.yaml
+- id: study-data
+  name: 学习资料
+  aliases:
+  - 学习资料库
+  - 资料库
+  - 资料预览
+  - StudyDataPage
+  - StudyDataLnkPage
+  business: 学习资料/课程资料库（资料列表、外链资料 Web 页、图片资料、视频资料、PDF 预览与课程资料入口）；不含课后作业作答（homework-task）与错题本（error-book）。
+  platforms:
+    harmony:
+      components:
+      - XesStudy
+      pages:
+      - name: StudyDataPage
+        component: XesStudy
+        source: XesStudy/src/main/ets/components/datalib/StudyDataPage.ets:53
+        route: talxesapp://xes/study/StudyDataPage
+        role: entry
+        summary: 学习资料列表主页（datalib）
+      - name: StudyDataLnkPage
+        component: XesStudy
+        source: XesStudy/src/main/ets/components/datalib/StudyDataLnkPage.ets:7
+        route: talxesapp://xes/study/StudyDataLnkPage
+        role: detail
+        summary: 已注册外链路由页（注意：列表 openMaterial 实际走 talxesapp://Main/Browser，本页非列表主分发目标）
+      - name: StudyDataPicturePage
+        component: XesStudy
+        source: XesStudy/src/main/ets/components/datalib/StudyDataPicturePage.ets:6
+        route: talxesapp://xes/study/StudyDataPicturePage
+        role: detail
+        summary: 已注册图片路由页（注意：列表 openMaterial 实际走 talxesapp://Main/ImageBrowser，本页非列表主分发目标）
+      - name: StudyDataVideoPage
+        component: XesStudy
+        source: XesStudy/src/main/ets/components/datalib/StudyDataVideoPage.ets:6
+        route: talxesapp://xes/study/StudyDataVideoPage
+        role: detail
+        summary: 已注册视频路由页（注意：列表 openMaterial 实际跳 XesMediaModule/XesPlayerPage，本页非列表主分发目标）
+      - name: PDFPreviewView
+        component: XesStudy
+        source: XesStudy/src/main/ets/components/datalib/PDFPreviewView.ets:13
+        route: talxesapp://xes/study/PDFPreviewView
+        role: detail
+        summary: 资料库 PDF 文件预览页（StudyDataPage.openMaterial 的 PDF 分支实际跳转目标）
+      summary: Harmony 学习资料集中在 XesStudy/datalib：StudyDataPage.openMaterial 按类型分发——PDF
+        跳 PDFPreviewView，外链走 talxesapp://Main/Browser，图片走 talxesapp://Main/ImageBrowser，视频跳
+        XesMediaModule/XesPlayerPage；StudyDataLnkPage/Picture/Video 为已注册路由页但非列表主分发目标。
+      known_gaps:
+      - 视频播放底层复用媒体播放模块（XesMediaModule/XesPlayerPage），不在本模块重复收录。
+    android:
+      components:
+      - commonbusiness
+      pages:
+      - name: PdfViewerAndPrintActivity
+        component: commonbusiness
+        source: commonbusiness/src/main/java/com/xes/business/pdf/PdfViewerAndPrintActivity.java
+        route: ''
+        role: detail
+        summary: 资料 PDF 预览与打印 Activity（无独立 URL 路由）
+      summary: Android PDF 预览在 commonbusiness/PdfViewerAndPrintActivity；课程学习资料列表主体在
+        cloudlearning 聚合仓的 classlearn 与 ahome 模块（见 known_gaps）。
+      known_gaps:
+      - Android 学习资料列表主类为 cloudlearning 仓的 classlearn/.../ClassResourceActivity.kt
+        与 ahome/.../CourseResourceActivity.kt、CourseResourceChildActivity.kt（模块未进
+        107 组件库存；挂载 cloudlearning 快照后可按类名检索）。
+    ios:
+      components:
+      - CloudLearning_CourseLearn
+      pages:
+      - name: XesAppCourseInfoVC
+        component: CloudLearning_CourseLearn
+        source: CloudLearning_CourseLearn/CourseInfo/XesAppCourseInfoVC.m:32
+        route: talxesapp://subjective/CourseResourceActivity/init
+        role: entry
+        summary: iOS 学习资料/课程资料列表页（标题“学习资料”）
+      summary: iOS 学习资料入口为 CloudLearning_CourseLearn 的 XesAppCourseInfoVC（talxesapp://subjective/CourseResourceActivity/init）。
+      known_gaps:
+      - 具体 PDF/视频/图片文件打开预览复用通用预览组件或播放器，可在 XesAppCourseInfoVC 调用链中追踪。
+  source_file: route-tables/modules/study-data.yaml
 - id: transfer-class
   name: 转班
   aliases:

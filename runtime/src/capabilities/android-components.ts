@@ -104,7 +104,9 @@ async function resolveModuleTag(
 /**
  * 安卓组件解析：壳工程快照的 settings.gradle 声明本地组件（../仓库目录/模块），
  * gradle.properties 钉住各组件版本；per-module tag 定位 commit。
- * 发布列车下同版本模块共享 commit——按（仓库, commit）分组，每组只物化一份快照。
+ * 每个选中模块独立挂载到 components/<module> 并记录 source_subdir（模块目录名）：
+ * mono-repo 中不同模块常钉在不同 commit，若按 repo@commit 整仓复制会把同仓其它模块的
+ * 非目标 commit 副本混进工作区（串版本）。底层仓库快照仍按 commit 缓存复用，不重复下载。
  * distVersions（分发平台出包记录）补 gradle.properties 未钉的组件，并交叉验证已钉版本。
  */
 export async function resolveAndroidComponents(options: {
@@ -203,28 +205,33 @@ export async function resolveAndroidComponents(options: {
       else limitations.push(`${batch[index]!.module} 未挂载：${result.reason instanceof Error ? result.reason.message : '解析失败'}。`);
     });
   }
-  // 发布列车：同仓库同 commit 的模块共享一份快照。
-  const groups = new Map<string, { repositoryId: string; commit: string; ref: string; modules: string[]; snapshot: boolean }>();
-  for (const item of resolved) {
-    const key = `${item.repositoryId}@${item.commit}`;
-    const group = groups.get(key) ?? { repositoryId: item.repositoryId, commit: item.commit, ref: item.ref, modules: [], snapshot: false };
-    group.modules.push(item.module);
-    group.snapshot = group.snapshot || item.snapshot;
-    groups.set(key, group);
-  }
+  // 逐模块输出（各自保留解析到的精确 ref/commit 与 source_subdir）；同 ref 的 SNAPSHOT 提示合并汇总。
   const repositories: VersionRegistryRepository[] = [];
-  for (const group of groups.values()) {
-    const repoName = group.repositoryId.split('/').pop()!;
-    const sameRepoCount = [...groups.values()].filter((candidate) => candidate.repositoryId === group.repositoryId).length;
-    const mount = sameRepoCount === 1 ? `components/${repoName}` : `components/${repoName}__${group.commit.slice(0, 8)}`;
+  const usedMountPaths = new Set<string>();
+  const snapshotGroups = new Map<string, string[]>();
+  for (const item of resolved) {
+    const baseMount = `components/${item.module}`;
+    let mount = baseMount;
+    if (usedMountPaths.has(mount)) mount = `${baseMount}__${item.commit.slice(0, 8)}`;
+    let collisionIndex = 2;
+    while (usedMountPaths.has(mount)) mount = `${baseMount}__${item.commit.slice(0, 8)}_${collisionIndex++}`;
+    usedMountPaths.add(mount);
     repositories.push({
-      repository_id: group.repositoryId,
+      repository_id: item.repositoryId,
       role: 'component',
       mount_path: mount,
-      ref: group.ref,
-      expected_commit: group.commit,
+      ref: item.ref,
+      expected_commit: item.commit,
+      source_subdir: item.module,
     });
-    if (group.snapshot) limitations.push(`组件 ${group.modules.join('、')} 该版本只有 SNAPSHOT 构建 tag（${group.ref}），供实现对照。`);
+    if (item.snapshot) {
+      const list = snapshotGroups.get(item.ref) ?? [];
+      list.push(item.module);
+      snapshotGroups.set(item.ref, list);
+    }
+  }
+  for (const [ref, modules] of snapshotGroups) {
+    limitations.push(`组件 ${modules.join('、')} 该版本只有 SNAPSHOT 构建 tag（${ref}），供实现对照。`);
   }
   return { repositories, limitations };
 }

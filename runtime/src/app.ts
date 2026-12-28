@@ -205,6 +205,7 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
                 expected_commit: repository.resolved_commit,
                 role: repository.role,
                 mount_path: repository.mount_path,
+                ...(repository.source_subdir ? { source_subdir: repository.source_subdir } : {}),
               })),
             },
             // Recompute component gaps, retaining any shell version mismatch.
@@ -298,6 +299,7 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
           resolved_commit: snapshot.resolved_commit,
           role: registryRepository.role,
           mount_path: registryRepository.mount_path ?? '',
+          ...(registryRepository.source_subdir ? { source_subdir: registryRepository.source_subdir } : {}),
         }));
         let workspacePath = shell.snapshot.workspace_path;
         if (snapshots.length > 1) {
@@ -307,9 +309,13 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
               snapshot,
               role: registryRepository.role,
               mountPath: registryRepository.mount_path ?? '',
+              sourceSubdir: registryRepository.source_subdir,
             })),
           });
           workspacePath = composite.workspace_path;
+          if (composite.missing_subdirs?.length) {
+            limitations.push(`部分组件在绑定 commit 快照内未找到对应子目录，未复制（避免串入其它模块版本）：${composite.missing_subdirs.join('、')}。`);
+          }
           // 死链符号链接（CocoaPods 构建产物常见）已跳过不复制——透出让诊断知晓快照与仓的差异。
           if (composite.skipped_symlinks?.length) {
             const list = composite.skipped_symlinks;
