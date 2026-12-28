@@ -19,6 +19,7 @@ python3 scripts/merge_module_ontology.py --check --strict  # 模块 YAML 与 cur
 - **`make agent-eval`（`npm --prefix eval run eval`）**：独立 promptfoo 评测系统（`eval/` 包）——先 `tsx src/generate-tests.ts` 从题库生成测试，再 `promptfoo eval -c promptfooconfig.yaml --repeat 10 --no-cache` 跑 gold 集并按成功率/幻觉率等口径出报告（见 `eval/README.md` 与 `eval/promptfooconfig.yaml`）。
   - 当前题库 `eval/datasets/seed.yaml` 的部分 `gold.trace`（给 LLM judge 看的“正确链路参考”，非硬断言）仍保留历史运行中的 `lookup_issue`/`get_knowledge_entry` 等旧工具轨迹——知识检索已下线，正式重跑对比前建议刷新这些参考链路，避免 judge 拿旧链路当参照。
 - **eval-lab（Web 题库与线上 run）**：挂载于 `/api/eval-lab`（或带 appPrefix），题库 CRUD、run 管理、日志 fixture 捕获/回放（建题时捕获源会话日志观测，评测时用 mock log-mcp 精确回放，避免线上日志过保留期后题目腐化）。线上部署、`EVAL_SERVICE_TOKEN` 与 preflight 见 [`eval-online-deployment.md`](eval-online-deployment.md)。
+  - **批量日志 fixture 留存（2026-12-28 起）**：`seed.yaml` 共 11 题，当前已留存 **8 题 fixture（194 条 `fidelity=full` 观测、0 截断）**到 `eval/datasets/fixtures/`，全部通过 `npm --prefix eval run audit-log-fixtures` 本地回放审计（0 miss、0 mismatch）。其中 7 题由多会话并集留存（每题合并最多 8 个同学员/同问题会话的日志观测、优先保留非空全量条目，提高评测时模型换查询词的命中率）。剩余 3 题（`case-20261209-1d7220e7f7`、`case-20261209-955e7b996a`、`case-20261209-2956fcb6fe`）本机 DB 无源会话 trace，需在生产数据根上补抓（见 [`eval-online-deployment.md`](eval-online-deployment.md) §5.6）。复跑批量留存：`npm --prefix eval run retain-log-fixtures`（默认不覆盖已有 fixture、不访问线上日志，只从本地 trace/offload 提取并在内存回放自检后写盘；加 `-- --overwrite` 才重写）。
   - preflight 默认检查 `仓库镜像目录`、`log-mcp`、`judge 端点（qwen4-max）` 三项；`EVAL_PRODUCTION_PREFLIGHT=1` 追加 `生产能力：镜像内容`、`生产能力：jadx 反编译` 两项（共 5 项），缺项显式报「生产能力缺项」。**不再检查知识库目录或知识 MCP**（已删除）。
 
 ## 3. 本地模块/Ontology 实验基准（外部实验目录）

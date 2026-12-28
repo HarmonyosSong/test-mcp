@@ -1,0 +1,1359 @@
+{
+  "case_id": "android_0001",
+  "source_conversation": "conv-df3d71b613",
+  "source_conversations": [
+    "conv-df3d71b613",
+    "conv-ad736eb59a",
+    "conv-7e6ffe6720",
+    "conv-30bfc51e8b",
+    "conv-aa1a7f2e9f",
+    "conv-7d0ea7114e",
+    "conv-d5fa6a4d04",
+    "conv-4c6eddab10"
+  ],
+  "captured_at": "2026-12-28T04:57:42.271Z",
+  "tool_schemas": {
+    "search_services": {
+      "type": "object",
+      "properties": {
+        "keyword": {
+          "description": "服务名 / topic / username / uid 模糊匹配",
+          "minLength": 1,
+          "title": "Keyword",
+          "type": "string"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "keyword"
+      ],
+      "title": "search_servicesArguments"
+    },
+    "list_services": {
+      "type": "object",
+      "properties": {
+        "permission": {
+          "default": "authorized",
+          "description": "authorized（默认）/ unauthorized",
+          "title": "Permission",
+          "type": "string"
+        },
+        "page": {
+          "default": 1,
+          "description": "页码，从 1 起",
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "size": {
+          "default": 20,
+          "description": "每页条数，上限 100",
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Size",
+          "type": "integer"
+        },
+        "keyword": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "可选过滤",
+          "title": "Keyword"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "title": "list_servicesArguments"
+    },
+    "get_fields": {
+      "type": "object",
+      "properties": {
+        "serviceId": {
+          "description": "由 search_services / list_services 返回",
+          "minimum": 1,
+          "title": "Serviceid",
+          "type": "integer"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "serviceId"
+      ],
+      "title": "get_fieldsArguments"
+    },
+    "get_storage_type": {
+      "type": "object",
+      "properties": {
+        "serviceId": {
+          "minimum": 1,
+          "title": "Serviceid",
+          "type": "integer"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "serviceId"
+      ],
+      "title": "get_storage_typeArguments"
+    },
+    "count": {
+      "type": "object",
+      "properties": {
+        "serviceId": {
+          "minimum": 1,
+          "title": "Serviceid",
+          "type": "integer"
+        },
+        "time": {
+          "default": "15m",
+          "description": "时间范围。支持：15m/1h/7d/昨天/今天/近7天；今天9:00到10:00；2026-11-11 07:00-07:40；2026-11-11 07:00:00 to 2026-11-11 07:40:00。分隔符可用 到/-/至/to/~，时间可带秒。",
+          "title": "Time",
+          "type": "string"
+        },
+        "query": {
+          "default": "*",
+          "description": "Lucene",
+          "title": "Query",
+          "type": "string"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "serviceId"
+      ],
+      "title": "countArguments"
+    },
+    "query": {
+      "type": "object",
+      "properties": {
+        "serviceId": {
+          "minimum": 1,
+          "title": "Serviceid",
+          "type": "integer"
+        },
+        "time": {
+          "default": "15m",
+          "description": "时间范围。支持：15m/1h/7d/昨天/今天/近7天；今天9:00到10:00；2026-11-11 07:00-07:40；2026-11-11 07:00:00 to 2026-11-11 07:40:00。分隔符可用 到/-/至/to/~，时间可带秒。",
+          "title": "Time",
+          "type": "string"
+        },
+        "query": {
+          "default": "*",
+          "description": "Lucene",
+          "title": "Query",
+          "type": "string"
+        },
+        "page": {
+          "default": 1,
+          "description": "页码（非偏移）",
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "full": {
+          "default": false,
+          "description": "是否返回全字段（仍过脱敏）",
+          "title": "Full",
+          "type": "boolean"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "serviceId"
+      ],
+      "title": "queryArguments"
+    },
+    "dsl_search": {
+      "type": "object",
+      "properties": {
+        "serviceId": {
+          "minimum": 1,
+          "title": "Serviceid",
+          "type": "integer"
+        },
+        "dsl": {
+          "additionalProperties": true,
+          "description": "ES Query Body",
+          "title": "Dsl",
+          "type": "object"
+        },
+        "size": {
+          "anyOf": [
+            {
+              "maximum": 200,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "与 from 之和 ≤ 10000",
+          "title": "Size"
+        },
+        "from_": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "偏移量（DSL 语义）",
+          "title": "From"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "serviceId",
+        "dsl"
+      ],
+      "title": "dsl_searchArguments"
+    },
+    "cloud_accounts": {
+      "type": "object",
+      "properties": {
+        "vendor": {
+          "default": "aliyun",
+          "description": "aliyun（默认）/ tencent（当前报错）",
+          "title": "Vendor",
+          "type": "string"
+        }
+      },
+      "title": "cloud_accountsArguments"
+    },
+    "cloud_collections": {
+      "type": "object",
+      "properties": {
+        "account": {
+          "description": "账号 ID（覆盖配置默认时必传）",
+          "minLength": 1,
+          "title": "Account",
+          "type": "string"
+        },
+        "vendor": {
+          "default": "aliyun",
+          "description": "aliyun（默认）/ tencent（当前报错）",
+          "title": "Vendor",
+          "type": "string"
+        }
+      },
+      "required": [
+        "account"
+      ],
+      "title": "cloud_collectionsArguments"
+    },
+    "cloud_topics": {
+      "type": "object",
+      "properties": {
+        "account": {
+          "description": "账号 ID",
+          "minLength": 1,
+          "title": "Account",
+          "type": "string"
+        },
+        "collection": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "可选过滤",
+          "title": "Collection"
+        },
+        "vendor": {
+          "default": "aliyun",
+          "description": "aliyun（默认）/ tencent（当前报错）",
+          "title": "Vendor",
+          "type": "string"
+        }
+      },
+      "required": [
+        "account"
+      ],
+      "title": "cloud_topicsArguments"
+    },
+    "cloud_count": {
+      "type": "object",
+      "properties": {
+        "topic": {
+          "description": "主题 ID",
+          "minLength": 1,
+          "title": "Topic",
+          "type": "string"
+        },
+        "time": {
+          "default": "15m",
+          "description": "时间范围。支持：15m/1h/7d/昨天/今天/近7天；今天9:00到10:00；2026-11-11 07:00-07:40；2026-11-11 07:00:00 to 2026-11-11 07:40:00。分隔符可用 到/-/至/to/~，时间可带秒。",
+          "title": "Time",
+          "type": "string"
+        },
+        "vendor": {
+          "default": "aliyun",
+          "description": "aliyun（默认）/ tencent（当前报错）",
+          "title": "Vendor",
+          "type": "string"
+        },
+        "account": {
+          "default": "1743276692096170",
+          "description": "账号 ID",
+          "title": "Account",
+          "type": "string"
+        },
+        "collection": {
+          "default": "pysy-front-log",
+          "description": "集合 ID",
+          "title": "Collection",
+          "type": "string"
+        },
+        "region": {
+          "default": "cn-beijing",
+          "description": "地域，跨 region 时由调用方显式传",
+          "title": "Region",
+          "type": "string"
+        }
+      },
+      "required": [
+        "topic"
+      ],
+      "title": "cloud_countArguments"
+    },
+    "cloud_search": {
+      "type": "object",
+      "properties": {
+        "topic": {
+          "description": "主题 ID",
+          "minLength": 1,
+          "title": "Topic",
+          "type": "string"
+        },
+        "time": {
+          "default": "15m",
+          "description": "时间范围。支持：15m/1h/7d/昨天/今天/近7天；今天9:00到10:00；2026-11-11 07:00-07:40；2026-11-11 07:00:00 to 2026-11-11 07:40:00。分隔符可用 到/-/至/to/~，时间可带秒。",
+          "title": "Time",
+          "type": "string"
+        },
+        "query": {
+          "default": "*",
+          "description": "检索条件，默认关键词。查人相关传学员 uid 裸数字（如 5570040），不要学员编号/card，不要 uid:/card: 字段语法。日常排查不要用 | select * / select … from log。默认 compact（full=false）；窄条件缺细节时再 full=true。",
+          "title": "Query",
+          "type": "string"
+        },
+        "size": {
+          "default": 30,
+          "description": "每页条数，最大 1000",
+          "maximum": 1000,
+          "minimum": 1,
+          "title": "Size",
+          "type": "integer"
+        },
+        "from_": {
+          "default": 0,
+          "description": "偏移量（非页码）",
+          "minimum": 0,
+          "title": "From",
+          "type": "integer"
+        },
+        "reverse": {
+          "default": false,
+          "description": "是否倒序",
+          "title": "Reverse",
+          "type": "boolean"
+        },
+        "full": {
+          "default": false,
+          "description": "是否返回完整日志条目；默认 false=compact，窄条件缺细节时再 true",
+          "title": "Full",
+          "type": "boolean"
+        },
+        "vendor": {
+          "default": "aliyun",
+          "description": "aliyun（默认）/ tencent（当前报错）",
+          "title": "Vendor",
+          "type": "string"
+        },
+        "account": {
+          "default": "1743276692096170",
+          "description": "账号 ID",
+          "title": "Account",
+          "type": "string"
+        },
+        "collection": {
+          "default": "pysy-front-log",
+          "description": "集合 ID",
+          "title": "Collection",
+          "type": "string"
+        },
+        "region": {
+          "default": "cn-beijing",
+          "description": "地域",
+          "title": "Region",
+          "type": "string"
+        }
+      },
+      "required": [
+        "topic"
+      ],
+      "title": "cloud_searchArguments"
+    },
+    "cloud_probe": {
+      "type": "object",
+      "properties": {
+        "region": {
+          "description": "地域（必填，无配置默认）",
+          "minLength": 1,
+          "title": "Region",
+          "type": "string"
+        },
+        "account": {
+          "description": "账号 ID",
+          "minLength": 1,
+          "title": "Account",
+          "type": "string"
+        },
+        "collection": {
+          "description": "集合 ID",
+          "minLength": 1,
+          "title": "Collection",
+          "type": "string"
+        },
+        "vendor": {
+          "default": "aliyun",
+          "description": "aliyun（默认）/ tencent（当前报错）",
+          "title": "Vendor",
+          "type": "string"
+        }
+      },
+      "required": [
+        "region",
+        "account",
+        "collection"
+      ],
+      "title": "cloud_probeArguments"
+    },
+    "search_both_logs": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "description": "两侧共用时间窗。时间范围。支持：15m/1h/7d/昨天/今天/近7天；今天9:00到10:00；2026-11-11 07:00-07:40；2026-11-11 07:00:00 to 2026-11-11 07:40:00。分隔符可用 到/-/至/to/~，时间可带秒。",
+          "title": "Time",
+          "type": "string"
+        },
+        "keyword": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "日志中心搜服务用（发现 service_id）",
+          "title": "Keyword"
+        },
+        "serviceId": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "已知 service_id 时直接查",
+          "title": "Serviceid"
+        },
+        "query": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "检索条件。日志中心侧作 Lucene；云日志侧作关键词。查人相关请传学员 uid 裸数字（如 5570040），不要传学员编号/card，不要写 uid:/card: 字段语法。若同时传了 cloud 且未设置 cloud.query，则云日志侧也使用该值（勿只传 cloud={}）。",
+          "title": "Query"
+        },
+        "page": {
+          "default": 1,
+          "description": "日志中心页码（1 起）",
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "per_service_size": {
+          "default": 20,
+          "description": "每个命中 service 返回条数",
+          "maximum": 200,
+          "minimum": 1,
+          "title": "Per Service Size",
+          "type": "integer"
+        },
+        "cloud": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "云日志参数，缺省即不查云日志",
+          "title": "Cloud"
+        },
+        "max_services": {
+          "default": 10,
+          "description": "日志中心最多查多少个命中 service",
+          "minimum": 1,
+          "title": "Max Services",
+          "type": "integer"
+        },
+        "max_topics": {
+          "default": 20,
+          "description": "云日志最多扫多少个 topic",
+          "minimum": 1,
+          "title": "Max Topics",
+          "type": "integer"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "time"
+      ],
+      "title": "search_both_logsArguments"
+    }
+  },
+  "entries": [
+    {
+      "tool": "list_services",
+      "args": {
+        "env": "prod",
+        "keyword": "xueersi",
+        "page": 1,
+        "permission": "authorized",
+        "size": 50
+      },
+      "result_text": "{\"source\":\"logcenter\",\"permission\":\"authorized\",\"page\":1,\"size\":50,\"total\":0,\"total_page\":0,\"count\":0,\"services\":[]}",
+      "fidelity": "full"
+    },
+    {
+      "tool": "list_services",
+      "args": {
+        "env": "prod",
+        "keyword": null,
+        "page": 1,
+        "permission": "authorized",
+        "size": 100
+      },
+      "result_text": "{\"source\":\"logcenter\",\"permission\":\"authorized\",\"page\":1,\"size\":100,\"total\":17,\"total_page\":1,\"count\":17,\"services\":[{\"id\":1116,\"name\":\"学而思培优Pad-Android\",\"topic\":\"basiclog-monitor_26_1003041\",\"username\":\"常现伟\",\"uid\":\"247141\",\"log_type\":12,\"status\":2},{\"id\":846,\"name\":\"学而思培优App-Android\",\"topic\":\"basiclog-monitor_26_1002935\",\"username\":\"季明辉\",\"uid\":\"066188\",\"log_type\":12,\"status\":2},{\"id\":7356,\"name\":\"素质-培优虚拟装扮商城C端-测试\",\"topic\":\"basiclog-sys_1005534\",\"username\":\"王飞月\",\"uid\":\"076004\",\"log_type\":2,\"status\":2},{\"id\":7355,\"name\":\"素质-培优虚拟装扮商城C端\",\"topic\":\"basiclog-sys_1005533\",\"username\":\"王飞月\",\"uid\":\"318785\",\"log_type\":2,\"status\":2},{\"id\":10101,\"name\":\"素质-教师App-h5-生产-b类日志\",\"topic\":\"basiclog-interactive_1005498\",\"username\":\"谭启超\",\"uid\":\"347273\",\"log_type\":1,\"status\":2},{\"id\":11170,\"name\":\"素质-素质-培优云学习-英语-pv\",\"topic\":\"basiclog-pv_1005384\",\"username\":\"谭启超\",\"uid\":\"347273\",\"log_type\":3,\"status\":2},{\"id\":3019,\"name\":\"诊断测评交互日志\",\"topic\":\"basiclog-interactive_1003071\",\"username\":\"谭启超\",\"uid\":\"347273\",\"log_type\":1,\"status\":2},{\"id\":1028,\"name\":\"学而思培优APP-HD-iOS\",\"topic\":\"basiclog-monitor_26_1002996\",\"username\":\"张鑫鑫\",\"uid\":\"213785\",\"log_type\":12,\"status\":2},{\"id\":6846,\"name\":\"素质-培优云学习-英语-h5\",\"topic\":\"basiclog-sys_1005384\",\"username\":\"肖思伟\",\"uid\":\"264964\",\"log_type\":2,\"status\":2},{\"id\":10099,\"name\":\"素质-教师App-h5-测试-a类日志\",\"topic\":\"basiclog-pv_1005499\",\"username\":\"谭启超\",\"uid\":\"347273\",\"log_type\":3,\"status\":2},{\"id\":10098,\"name\":\"素质-教师App-h5-测试-b类日志\",\"topic\":\"basiclog-interactive_1005499\",\"username\":\"谭启超\",\"uid\":\"347273\",\"log_type\":1,\"status\":2},{\"id\":7178,\"name\":\"素质-教师App-h5-测试-c类日志\",\"topic\":\"basiclog-sys_1005499\",\"username\":\"聂玉峰\",\"uid\":\"291998\",\"log_type\":2,\"status\":2},{\"id\":7177,\"name\":\"素质-教师App-h5-生产-c类日志\",\"topic\":\"basiclog-sys_1005498\",\"username\":\"聂玉峰\",\"uid\":\"291998\",\"log_type\":2,\"status\":2},{\"id\":10100,\"name\":\"素质-教师App-h5-生产-a类日志\",\"topic\":\"basiclog-pv_1005498\",\"username\":\"谭启超\",\"uid\":\"347273\",\"log_type\":3,\"status\":2},{\"id\":847,\"name\":\"学而思培优App-iOS\",\"topic\":\"basiclog-monitor_26_1002936\",\"username\":\"张鑫鑫\",\"uid\":\"213785\",\"log_type\":12,\"status\":2},{\"id\":9691,\"name\":\"【生产】-素质-磨耳朵C端\",\"topic\":\"basiclog-interactive_1005770\",\"username\":\"韦东方\",\"uid\":\"235331\",\"log_type\":1,\"status\":2},{\"id\":9521,\"name\":\"【测试】素质-素质-素质培优-磨耳朵C端\",\"topic\":\"basiclog-interactive_1005747\",\"username\":\"韦东方\",\"uid\":\"235331\",\"log_type\":1,\"status\":2}]}",
+      "fidelity": "full"
+    },
+    {
+      "tool": "search_both_logs",
+      "args": {
+        "cloud": {},
+        "env": "prod",
+        "keyword": null,
+        "max_services": 3,
+        "max_topics": 20,
+        "page": 1,
+        "per_service_size": 20,
+        "query": "cmbapi OR CMBApiEntryActivity OR \"cmb.pb\"",
+        "serviceId": null,
+        "time": "3d"
+      },
+      "result_text": "{\"logcenter\":{\"scanned_services\":0,\"matched_services\":0,\"results\":[],\"elapsed_ms\":0,\"truncated\":{\"services_skipped\":0,\"topics_skipped\":0}},\"cloud\":{\"scanned_topics\":13,\"matched_topics\":0,\"results\":[],\"elapsed_ms\":1153,\"truncated\":{\"services_skipped\":0,\"topics_skipped\":0,\"logs_omitted\":0}},\"partial_failures\":[{\"side\":\"logcenter\",\"error\":{\"code\":\"bad_request\",\"message\":\"keyword 或 serviceId 至少传一个\"}}],\"truncated\":{\"services_skipped\":0,\"topics_skipped\":0,\"logs_omitted\":0}}",
+      "fidelity": "full"
+    },
+    {
+      "tool": "search_both_logs",
+      "args": {
+        "cloud": {},
+        "env": "prod",
+        "keyword": null,
+        "max_services": 2,
+        "max_topics": 20,
+        "page": 1,
+        "per_service_size": 20,
+        "query": "cmbapi OR CMBApiEntryActivity OR \"cmb.pb\"",
+        "serviceId": 846,
+        "time": "3d"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n- logcenter.scanned_services: 1\n- logcenter.matched_services: 1\n\n## logcenter（20 条）；service_id=846 service_name=null total=647 elapsed_ms=898\n公共：log_type=basiclog-monitor_26_1002935\n\n| @timestamp | c | i | l | requestTime | rip | stimestamp |\n|---|---|---|---|---|---|---|\n| 2026-11-27T02:59:19.250Z | {\"infoType\":\"5\",\"monitorLogType\":\"2\",\"pp\":{\"cit\":\"\",\"lt\":\"2026/11/27 10:48:33\",\"pro\":\"\",\"session\":\"<redacted>\",\"vn\":\"1080601\",\"user_id\":\"517f91baaf8240d1b2aef39f59a02dae\",\"vnNum\":1080601,\"buildNum\":\"55380\",\"buildTime\":\"2026-11-16-10:17:02\",\"businessChannel\":\"xueersi\",\"commitId\":\"547399251d0255aaf4c583ef220a9aa7fd89d4c8\",\"seqId\":3069,\"time\":\"1795748189424\",\"sn\":\"\",\"apmVer\":\"2.2.32\",\"app_clientid\":\"XesPyAndroid\",\"channel\":\"huawei\",\"clientIdentifier\":\"TAL2205BD1EC1B413F3B3FCB1C90A3BE6A9A78D\",\"devid\":\"8\",\"os\":\"12\",\"access\":\"wifi\",\"br\":\"HUAWEI\",\"dm\":\"LIO-AN00\",\"isRoot\":false,\"ver\":\"7.106.1\"},\"traceInfo\":{\"dalvikPssKb\":21580,\"isLowMemory\":false,\"lowMemThresholdKb\":221184,\"otherPssKb\":186802,\"scene\":\"cmbapi.CMBApiEntryActivity\",\"totalPssKb\":358849,\"availMemKb\":1483884,\"totalMemKb\":7647596,\"nativePssKb\":24661}} | 174 | 1795748356302 |  | 117.187.63.118 | 1795748357804 |\n| 2026-11-27T02:59:18.942Z | {\"infoType\":\"9\",\"monitorLogType\":\"2\",\"pp\":{\"devid\":\"8\",\"session\":\"<redacted>\",\"sn\":\"\",\"user_id\":\"517f91baaf8240d1b2aef39f59a02dae\",\"buildNum\":\"55380\",\"buildTime\":\"2026-11-16-10:17:02\",\"businessChannel\":\"xueersi\",\"clientIdentifier\":\"TAL2205BD1EC1B413F3B3FCB1C90A3BE6A9A78D\",\"seqId\":3084,\"time\":\"1795748356338\",\"vn\":\"1080601\",\"vnNum\":1080601,\"apmVer\":\"2.2.32\",\"commitId\":\"547399251d0255aaf4c583ef220a9aa7fd89d4c8\",\"isRoot\":false,\"os\":\"12\",\"pro\":\"\",\"access\":\"wifi\",\"br\":\"HUAWEI\",\"cit\":\"\",\"dm\":\"LIO-AN00\",\"app_clientid\":\"XesPyAndroid\",\"channel\":\"huawei\",\"lt\":\"2026/11/27 10:48:33\",\"ver\":\"7.106.1\"},\"traceInfo\":{\"startupTime\":51,\"startupType\":\"hot\",\"adTime\":0,\"applicationTime\":0,\"scene\":\"cmbapi.CMBApiEntryActivity\",\"startupHomeTime\":0}} | 174 | 1795748356649 |  | 117.187.63.118 | 1795748357868 |\n| 2026-11-27T02:56:31.344Z | {\"infoType\":\"9\",\"monitorLogType\":\"2\",\"pp\":{\"vnNum\":1080601,\"ver\":\"7.106.1\",\"cit\":\"\",\"clientIdentifier\":\"TAL2205BD1EC1B413F3B3FCB1C90A3BE6A9A78D\",\"pro\":\"\",\"session\":\"<redacted>\",\"buildNum\":\"55380\",\"businessChannel\":\"xueersi\",\"dm\":\"LIO-AN00\",\"isRoot\":false,\"lt\":\"2026/11/27 10:48:33\",\"seqId\":3072,\"sn\":\"\",\"time\":\"1795748189426\",\"apmVer\":\"2.2.32\",\"user_id\":\"517f91baaf8240d1b2aef39f59a02dae\",\"app_clientid\":\"XesPyAndroid\",\"br\":\"HUAWEI\",\"buildTime\":\"2026-11-16-10:17:02\",\"channel\":\"huawei\",\"commitId\":\"547399251d0255aaf4c583ef220a9aa7fd89d4c8\",\"devid\":\"8\",\"os\":\"12\",\"access\":\"wifi\",\"vn\":\"1080601\"},\"traceInfo\":{\"startupHomeTime\":0,\"startupTime\":3,\"startupType\":\"hot\",\"adTime\":0,\"applicationTime\":0,\"scene\":\"cmbapi.CMBApiEntryActivity\"}} | 172 | 1795748189440 |  | 117.187.63.118 | 1795748190206 |\n| 2026-11-27T02:56:24.330Z | {\"infoType\":\"5\",\"monitorLogType\":\"2\",\"pp\":{\"cit\":\"\",\"clientIdentifier\":\"TAL2205BD1EC1B413F3B3FCB1C90A3BE6A9A78D\",\"seqId\":3027,\"user_id\":\"517f91baaf8240d1b2aef39f59a02dae\",\"vn\":\"1080601\",\"buildNum\":\"55380\",\"businessChannel\":\"xueersi\",\"channel\":\"huawei\",\"dm\":\"LIO-AN00\",\"isRoot\":false,\"sn\":\"\",\"time\":\"1795748101889\",\"apmVer\":\"2.2.32\",\"buildTime\":\"2026-11-16-10:17:02\",\"devid\":\"8\",\"lt\":\"2026/11/27 10:48:33\",\"os\":\"12\",\"session\":\"<redacted>\",\"ver\":\"7.106.1\",\"vnNum\":1080601,\"access\":\"wifi\",\"app_clientid\":\"XesPyAndroid\",\"br\":\"HUAWEI\",\"commitId\":\"547399251d0255aaf4c583ef220a9aa7fd89d4c8\",\"pro\":\"\"},\"traceInfo\":{\"nativePssKb\":24035,\"otherPssKb\":199700,\"totalMemKb\":7647596,\"dalvikPssKb\":39878,\"lowMemThresholdKb\":221184,\"scene\":\"cmbapi.CMBApiEntryActivity\",\"totalPssKb\":405396,\"availMemKb\":1512004,\"isLowMemory\":false}} | 174 | 1795748181315 |  | 117.187.63.118 | 1795748182047 |\n| 2026-11-27T02:56:24.301Z | {\"monitorLogType\":\"2\",\"pp\":{\"pro\":\"\",\"session\":\"<redacted>\",\"sn\":\"\",\"time\":\"1795748095157\",\"ver\":\"7.106.1\",\"businessChannel\":\"xueersi\",\"cit\":\"\",\"devid\":\"8\",\"vnNum\":1080601,\"access\":\"wifi\",\"buildNum\":\"55380\",\"vn\":\"1080601\",\"dm\":\"LIO-AN00\",\"isRoot\":false,\"apmVer\":\"2.2.32\",\"br\":\"HUAWEI\",\"channel\":\"huawei\",\"commitId\":\"547399251d0255aaf4c583ef220a9aa7fd89d4c8\",\"lt\":\"2026/11/27 10:48:33\",\"os\":\"12\",\"seqId\":3024,\"user_id\":\"517f91baaf8240d1b2aef39f59a02dae\",\"app_clientid\":\"XesPyAndroid\",\"buildTime\":\"2026-11-16-10:17:02\",\"clientIdentifier\":\"TAL2205BD1EC1B413F3B3FCB1C90A3BE6A9A78D\"},\"traceInfo\":{\"dalvikPssKb\":13412,\"isLowMemory\":false,\"lowMemThresholdKb\":221184,\"scene\":\"cmbapi.CMBApiEntryActivity\",\"availMemKb\":1902212,\"nativePssKb\":25785,\"otherPssKb\":194054,\"totalMemKb\":7647596,\"totalPssKb\":384961},\"infoType\":\"5\"} | 174 | 1795748181314 |  | 117.187.63.118 | 1795748182047 |\n| 2026-11-27T02:56:24.153Z | {\"traceInfo\":{\"isLowMemory\":false,\"lowMemThresholdKb\":221184,\"otherPssKb\":191953,\"scene\":\"cmbapi.CMBApiEntryActivity\",\"totalMemKb\":7647596,\"totalPssKb\":366170,\"availMemKb\":1628984,\"dalvikPssKb\":23869,\"nativePssKb\":24649},\"infoType\":\"5\",\"monitorLogType\":\"2\",\"pp\":{\"clientIdentifier\":\"TAL2205BD1EC1B413F3B3FCB1C90A3BE6A9A78D\",\"commitId\":\"547399251d0255aaf4c583ef220a9aa7fd89d4c8\",\"devid\":\"8\",\"isRoot\":false,\"lt\":\"2026/11/27 10:48:33\",\"user_id\":\"517f91baaf8240d1b2aef39f59a02dae\",\"access\":\"wifi\",\"apmVer\":\"2.2.32\",\"br\":\"HUAWEI\",\"channel\":\"huawei\",\"cit\":\"\",\"os\":\"12\",\"pro\":\"\",\"ver\":\"7.106.1\",\"vnNum\":1080601,\"buildTime\":\"2026-11-16-10:17:02\",\"businessChannel\":\"xueersi\",\"session\":\"<redacted>\",\"sn\":\"\",\"vn\":\"1080601\",\"app_clientid\":\"XesPyAndroid\",\"buildNum\":\"55380\",\"dm\":\"LIO-AN00\",\"seqId\":3044,\"time\":\"1795748140747\"}} | 174 | 1795748181316 |  | 117.187.63.118 | 1795748182048 |\n| 2026-11-27T02:56:24.145Z | {\"infoType\":\"9\",\"monitorLogType\":\"2\",\"pp\":{\"br\":\"HUAWEI\",\"buildNum\":\"55380\",\"clientIdentifier\":\"TAL2205BD1EC1B413F3B3FCB1C90A3BE6A9A78D\",\"isRoot\":false,\"lt\":\"2026/11/27 10:48:33\",\"apmVer\":\"2.2.32\",\"app_clientid\":\"XesPyAndroid\",\"time\":\"1795748181318\",\"dm\":\"LIO-AN00\",\"pro\":\"\",\"channel\":\"huawei\",\"commitId\":\"547399251d0255aaf4c583ef220a9aa7fd89d4c8\",\"devid\":\"8\",\"os\":\"12\",\"session\":\"<redacted>\",\"user_id\":\"517f91baaf8240d1b2aef39f59a02dae\",\"access\":\"wifi\",\"buildTime\":\"2026-11-16-10:17:02\",\"seqId\":3063,\"sn\":\"\",\"ver\":\"7.106.1\",\"vn\":\"1080601\",\"vnNum\":1080601,\"businessChannel\":\"xueersi\",\"cit\":\"\"},\"traceInfo\":{\"startupType\":\"hot\",\"adTime\":0,\"applicationTime\":0,\"scene\":\"cmbapi.CMBApiEntryActivity\",\"startupHomeTime\":0,\"startupTime\":10}} | 171 | 1795748181610 |  | 117.187.63.118 | 1795748182102 |\n| 2026-11-27T02:56:24.130Z | {\"monitorLogType\":\"2\",\"pp\":{\"buildTime\":\"2026-11-16-10:17:02\",\"isRoot\":false,\"session\":\"<redacted>\",\"sn\":\"\",\"user_id\":\"517f91baaf8240d1b2aef39f59a02dae\",\"ver\":\"7.106.1\",\"vnNum\":1080601,\"clientIdentifier\":\"TAL2205BD1EC1B413F3B3FCB1C90A3BE6A9A78D\",\"pro\":\"\",\"lt\":\"2026/11/27 10:48:33\",\"apmVer\":\"2.2.32\",\"br\":\"HUAWEI\",\"businessChannel\":\"xueersi\",\"channel\":\"huawei\",\"cit\":\"\",\"devid\":\"8\",\"dm\":\"LIO-AN00\",\"vn\":\"1080601\",\"access\":\"wifi\",\"app_clientid\":\"XesPyAndroid\",\"buildNum\":\"55380\",\"commitId\":\"547399251d0255aaf4c583ef220a9aa7fd89d4c8\",\"os\":\"12\",\"seqId\":3035,\"time\":\"1795748110656\"},\"traceInfo\":{\"availMemKb\":1584128,\"isLowMemory\":false,\"lowMemThresholdKb\":221184,\"scene\":\"cmbapi.CMBApiEntryActivity\",\"dalvikPssKb\":21712,\"nativePssKb\":25099,\"otherPssKb\":211650,\"totalMemKb\":7647596,\"totalPssKb\":384704},\"infoType\":\"5\"} | 174 | 1795748181316 |  | 117.187.63.118 | 1795748182048 |\n| 2026-11-27T02:55:13.669Z | {\"traceInfo\":{\"adTime\":0,\"applicationTime\":0,\"scene\":\"cmbapi.CMBApiEntryActivity\",\"startupHomeTime\":0,\"startupTime\":8,\"startupType\":\"hot\"},\"infoType\":\"9\",\"monitorLogType\":\"2\",\"pp\":{\"devid\":\"8\",\"user_id\":\"517f91baaf8240d1b2aef39f59a02dae\",\"vn\":\"1080601\",\"buildTime\":\"2026-11-16-10:17:02\",\"businessChannel\":\"xueersi\",\"channel\":\"huawei\",\"cit\":\"\",\"dm\":\"LIO-AN00\",\"time\":\"1795748110663\",\"access\":\"wifi\",\"apmVer\":\"2.2.32\",\"br\":\"HUAWEI\",\"sn\":\"\",\"isRoot\":false,\"lt\":\"2026/11/27 10:48:33\",\"os\":\"12\",\"pro\":\"\",\"app_clientid\":\"XesPyAndroid\",\"buildNum\":\"55380\",\"clientIdentifier\":\"TAL2205BD1EC1B413F3B3FCB1C90A3BE6A9A78D\",\"commitId\":\"547399251d0255aaf4c583ef220a9aa7fd89d4c8\",\"seqId\":3037,\"session\":\"<redacted>\",\"ver\":\"7.106.1\",\"vnNum\":1080601}} | 172 | 1795748110670 |  | 117.187.63.118 | 1795748112334 |\n| 2026-11-27T02:55:04.556Z | {\"infoType\":\"9\",\"monitorLogType\":\"2\",\"pp\":{\"cit\":\"\",\"clientIdentifier\":\"TAL2205BD1EC1B413F3B3FCB1C90A3BE6A9A78D\",\"seqId\":3031,\"sn\":\"\",\"vn\":\"1080601\",\"session\":\"<redacted>\",\"access\":\"wifi\",\"app_clientid\":\"XesPyAndroid\",\"br\":\"HUAWEI\",\"buildNum\":\"55380\",\"devid\":\"8\",\"isRoot\":false,\"os\":\"12\",\"time\":\"1795748101898\",\"ver\":\"7.106.1\",\"vnNum\":1080601,\"businessChannel\":\"xueersi\",\"channel\":\"huawei\",\"user_id\":\"517f91baaf8240d1b2aef39f59a02dae\",\"apmVer\":\"2.2.32\",\"buildTime\":\"2026-11-16-10:17:02\",\"commitId\":\"547399251d0255aaf4c583ef220a9aa7fd89d4c8\",\"dm\":\"LIO-AN00\",\"lt\":\"2026/11/27 10:48:33\",\"pro\":\"\"},\"traceInfo\":{\"scene\":\"cmbapi.CMBApiEntryActivity\",\"startupHomeTime\":0,\"startupTime\":7,\"startupType\":\"hot\",\"adTime\":0,\"applicationTime\":0}} | 174 | 1795748101902 |  | 117.187.63.118 | 1795748103243 |\n| 2026-11-27T02:54:38.090Z | {\"infoType\":\"5\",\"monitorLogType\":\"2\",\"pp\":{\"commitId\":\"547399251d0255aaf4c583ef220a9aa7fd89d4c8\",\"os\":\"12\",\"pro\":\"\",\"apmVer\":\"2.2.32\",\"cit\":\"\",\"clientIdentifier\":\"TAL2205BD1EC1B413F3B3FCB1C90A3BE6A9A78D\",\"seqId\":2993,\"vn\":\"1080601\",\"buildTime\":\"2026-11-16-10:17:02\",\"devid\":\"8\",\"isRoot\":false,\"user_id\":\"517f91baaf8240d1b2aef39f59a02dae\",\"ver\":\"7.106.1\",\"vnNum\":1080601,\"channel\":\"huawei\",\"session\":\"<redacted>\",\"sn\":\"\",\"buildNum\":\"55380\",\"businessChannel\":\"xueersi\",\"dm\":\"LIO-AN00\",\"lt\":\"2026/11/27 10:48:33\",\"time\":\"1795748064962\",\"access\":\"wifi\",\"app_clientid\":\"XesPyAndroid\",\"br\":\"HUAWEI\"},\"traceInfo\":{\"nativePssKb\":125111,\"otherPssKb\":250883,\"scene\":\"cmbapi.CMBApiEntryActivity\",\"totalMemKb\":7647596,\"totalPssKb\":408539,\"dalvikPssKb\":14188,\"isLowMemory\":false,\"availMemKb\":1369456,\"lowMemThresholdKb\":221184}} | 174 | 1795748075415 |  | 117.187.63.118 | 1795748076775 |\n| 2026-11-27T02:54:38.090Z | {\"traceInfo\":{\"dalvikPssKb\":27475,\"isLowMemory\":false,\"lowMemThresholdKb\":221184,\"scene\":\"cmbapi.CMBApiEntryActivity\",\"totalMemKb\":7647596,\"availMemKb\":1808248,\"nativePssKb\":120891,\"otherPssKb\":335119,\"totalPssKb\":483801},\"infoType\":\"5\",\"monitorLogType\":\"2\",\"pp\":{\"app_clientid\":\"XesPyAndroid\",\"commitId\":\"547399251d0255aaf4c583ef220a9aa7fd89d4c8\",\"dm\":\"LIO-AN00\",\"vn\":\"1080601\",\"session\":\"<redacted>\",\"apmVer\":\"2.2.32\",\"businessChannel\":\"xueersi\",\"clientIdentifier\":\"TAL2205BD1EC1B413F3B3FCB1C90A3BE6A9A78D\",\"devid\":\"8\",\"pro\":\"\",\"os\":\"12\",\"seqId\":2971,\"sn\":\"\",\"access\":\"wifi\",\"br\":\"HUAWEI\",\"channel\":\"huawei\",\"cit\":\"\",\"lt\":\"2026/11/27 10:48:33\",\"time\":\"1795748049310\",\"vnNum\":1080601,\"buildNum\":\"55380\",\"buildTime\":\"2026-11-16-10:17:02\",\"isRoot\":false,\"user_id\":\"517f91baaf8240d1b2aef39f59a02dae\",\"ver\":\"7.106.1\"}} | 174 | 1795748075422 |  | 117.187.63.118 | 1795748076775 |\n| 2026-11-27T02:54:38.090Z | {\"infoType\":\"5\",\"monitorLogType\":\"2\",\"pp\":{\"businessChannel\":\"xueersi\",\"lt\":\"2026/11/27 10:48:33\",\"sn\":\"\",\"time\":\"1795747954155\",\"buildTime\":\"2026-11-16-10:17:02\",\"os\":\"12\",\"seqId\":2968,\"session\":\"<redacted>\",\"pro\":\"\",\"user_id\":\"517f91baaf8240d1b2aef39f59a02dae\",\"vn\":\"1080601\",\"apmVer\":\"2.2.32\",\"buildNum\":\"55380\",\"channel\":\"huawei\",\"clientIdentifier\":\"TAL2205BD1EC1B413F3B3FCB1C90A3BE6A9A78D\",\"dm\":\"LIO-AN00\",\"devid\":\"8\",\"isRoot\":false,\"ver\":\"7.106.1\",\"access\":\"wifi\",\"app_clientid\":\"XesPyAndroid\",\"br\":\"HUAWEI\",\"cit\":\"\",\"commitId\":\"547399251d0255aaf4c583ef220a9aa7fd89d4c8\",\"vnNum\":1080601},\"traceInfo\":{\"dalvikPssKb\":39728,\"otherPssKb\":320903,\"scene\":\"cmbapi.CMBApiEntryActivity\",\"availMemKb\":2209432,\"isLowMemory\":false,\"lowMemThresholdKb\":221184,\"nativePssKb\":125239,\"totalMemKb\":7647596,\"totalPssKb\":486091}} | 174 | 1795748075424 |  | 117.187.63.118 | 1795748076775 |\n| 2026-11-27T02:54:28.265Z | {\"infoType\":\"9\",\"monitorLogType\":\"2\",\"pp\":{\"sn\":\"\",\"user_id\":\"517f91baaf8240d1b2aef39f59a02dae\",\"access\":\"wifi\",\"app_clientid\":\"XesPyAndroid\",\"businessChannel\":\"xueersi\",\"clientIdentifier\":\"TAL2205BD1EC1B413F3B3FCB1C90A3BE6A9A78D\",\"commitId\":\"547399251d0255aaf4c583ef220a9aa7fd89d4c8\",\"pro\":\"\",\"ver\":\"7.106.1\",\"buildNum\":\"55380\",\"time\":\"1795748049320\",\"vn\":\"1080601\",\"vnNum\":1080601,\"apmVer\":\"2.2.32\",\"br\":\"HUAWEI\",\"buildTime\":\"2026-11-16-10:17:02\",\"isRoot\":false,\"seqId\":2987,\"session\":\"<redacted>\",\"channel\":\"huawei\",\"cit\":\"\",\"devid\":\"8\",\"dm\":\"LIO-AN00\",\"lt\":\"2026/11/27 10:48:33\",\"os\":\"12\"},\"traceInfo\":{\"startupTime\":11,\"startupType\":\"hot\",\"adTime\":0,\"applicationTime\":0,\"scene\":\"cmbapi.CMBApiEntryActivity\",\"startupHomeTime\":0}} | 174 | 1795748064965 |  | 117.187.63.118 | 1795748066675 |\n| 2026-11-27T02:54:19.217Z | {\"traceInfo\":{\"adTime\":0,\"applicationTime\":0,\"scene\":\"cmbapi.CMBApiEntryActivity\",\"startupHomeTime\":0,\"startupTime\":6,\"startupType\":\"hot\"},\"infoType\":\"9\",\"monitorLogType\":\"2\",\"pp\":{\"vnNum\":1080601,\"buildNum\":\"55380\",\"businessChannel\":\"xueersi\",\"cit\":\"\",\"devid\":\"8\",\"dm\":\"MAA-AN10\",\"session\":\"<redacted>\",\"sn\":\"\",\"time\":\"1795748057172\",\"access\":\"5G\",\"apmVer\":\"2.2.32\",\"app_clientid\":\"XesPyAndroid\",\"clientIdentifier\":\"TAL2205B904780BF74810AAEBAB363020559D9F\",\"lt\":\"2026/11/27 10:52:22\",\"user_id\":\"a2ce3e36a99946a1a9ae853859f9a568\",\"channel\":\"honor\",\"commitId\":\"547399251d0255aaf4c583ef220a9aa7fd89d4c8\",\"isRoot\":false,\"os\":\"16\",\"seqId\":2773,\"br\":\"HONOR\",\"buildTime\":\"2026-11-16-10:17:02\",\"pro\":\"\",\"ver\":\"7.106.1\",\"vn\":\"1080601\"}} | 75 | 1795748057344 |  | 39.144.231.80 | 1795748057396 |\n| 2026-11-27T02:47:08.224Z | {\"monitorLogType\":\"1\",\"netWorkLogEntity\":{\"domain\":\"xes-common.speiyou.com\",\"dns\":\"43.144.247.105\",\"host\":\"xes-common.speiyou.com\",\"httpType\":\"GET\",\"startTime\":\"1795676436839\",\"scene\":\"cmbapi.CMBApiEntryActivity\",\"speed\":0,\"costTime\":19,\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":\\\"0\\\"},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":\\\"0\\\"},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":\\\"18\\\"},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":\\\"19\\\"},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":\\\"19\\\"}]\",\"pageIndex\":\"1795676416082\",\"requestUrl\":\"https://xes-common.speiyou.com/aliyun/v1/sls/log\",\"httpCode\":200,\"requestStatus\":1,\"responseTime\":1,\"sysErrorCode\":1},\"pp\":{\"channel\":\"xiaomi\",\"cit\":\"\",\"dm\":\"PKB110\",\"os\":\"15\",\"user_id\":\"d0feeca3b74c41b1be0abeaafe19f98f\",\"ver\":\"7.106.1\",\"access\":\"wifi\",\"commitId\":\"547399251d0255aaf4c583ef220a9aa7fd89d4c8\",\"isRoot\":false,\"lt\":\"2026/11/27 10:45:28\",\"session\":\"<redacted>\",\"buildTime\":\"2026-11-16-10:17:02\",\"br\":\"OPPO\",\"buildNum\":\"55380\",\"devid\":\"8\",\"pro\":\"\",\"time\":\"1795676436858\",\"vn\":\"1080601\",\"app_clientid\":\"XesPyAndroid\",\"businessChannel\":\"xueersi\",\"clientIdentifier\":\"TAL22056FF1A1ECF90D0FA3983E011E621CF164\",\"seqId\":5215,\"sn\":\"\",\"vnNum\":1080601,\"apmVer\":\"2.2.32\"}} | 194312 | 1795747626131 | 2026-11-26 15:00:36.839 | 223.12.214.200 | 1795747626207 |\n| 2026-11-27T02:47:08.224Z | {\"monitorLogType\":\"1\",\"netWorkLogEntity\":{\"costTime\":42,\"dns\":\"43.144.247.105\",\"host\":\"xes-common.speiyou.com\",\"requestStatus\":1,\"scene\":\"cmbapi.CMBApiEntryActivity\",\"httpCode\":200,\"httpType\":\"GET\",\"pageIndex\":\"1795676416082\",\"speed\":0,\"responseTime\":1,\"sysErrorCode\":1,\"domain\":\"xes-common.speiyou.com\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":\\\"0\\\"},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":\\\"1\\\"},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":\\\"42\\\"},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":\\\"42\\\"},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":\\\"43\\\"}]\",\"requestUrl\":\"https://xes-common.speiyou.com/aliyun/v1/sls/log\",\"startTime\":\"1795676441700\"},\"pp\":{\"seqId\":5301,\"session\":\"<redacted>\",\"time\":\"1795676441743\",\"ver\":\"7.106.1\",\"businessChannel\":\"xueersi\",\"channel\":\"xiaomi\",\"isRoot\":false,\"lt\":\"2026/11/27 10:45:28\",\"os\":\"15\",\"pro\":\"\",\"sn\":\"\",\"access\":\"wifi\",\"clientIdentifier\":\"TAL22056FF1A1ECF90D0FA3983E011E621CF164\",\"buildNum\":\"55380\",\"commitId\":\"547399251d0255aaf4c583ef220a9aa7fd89d4c8\",\"devid\":\"8\",\"dm\":\"PKB110\",\"user_id\":\"d0feeca3b74c41b1be0abeaafe19f98f\",\"vnNum\":1080601,\"apmVer\":\"2.2.32\",\"br\":\"OPPO\",\"cit\":\"\",\"vn\":\"1080601\",\"app_clientid\":\"XesPyAndroid\",\"buildTime\":\"2026-11-16-10:17:02\"}} | 194312 | 1795747626152 | 2026-11-26 15:00:41.700 | 223.12.214.200 | 1795747626208 |\n| 2026-11-27T02:47:08.224Z | {\"monitorLogType\":\"1\",\"netWorkLogEntity\":{\"host\":\"xes-common.speiyou.com\",\"scene\":\"cmbapi.CMBApiEntryActivity\",\"startTime\":\"1795676441700\",\"sysErrorCode\":1,\"domain\":\"xes-common.speiyou.com\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":\\\"0\\\"},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":\\\"0\\\"},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":\\\"31\\\"},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":\\\"33\\\"},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":\\\"33\\\"}]\",\"responseTime\":2,\"costTime\":33,\"httpCode\":200,\"httpType\":\"GET\",\"requestUrl\":\"https://xes-common.speiyou.com/aliyun/v1/sls/log\",\"dns\":\"43.144.247.105\",\"pageIndex\":\"1795676416082\",\"requestStatus\":1,\"speed\":0},\"pp\":{\"sn\":\"\",\"user_id\":\"d0feeca3b74c41b1be0abeaafe19f98f\",\"vnNum\":1080601,\"buildNum\":\"55380\",\"channel\":\"xiaomi\",\"devid\":\"8\",\"os\":\"15\",\"pro\":\"\",\"commitId\":\"547399251d0255aaf4c583ef220a9aa7fd89d4c8\",\"isRoot\":false,\"time\":\"1795676441734\",\"access\":\"wifi\",\"apmVer\":\"2.2.32\",\"br\":\"OPPO\",\"cit\":\"\",\"clientIdentifier\":\"TAL22056FF1A1ECF90D0FA3983E011E621CF164\",\"ver\":\"7.106.1\",\"buildTime\":\"2026-11-16-10:17:02\",\"businessChannel\":\"xueersi\",\"dm\":\"PKB110\",\"lt\":\"2026/11/27 10:45:28\",\"session\":\"<redacted>\",\"app_clientid\":\"XesPyAndroid\",\"seqId\":5297,\"vn\":\"1080601\"}} | 194312 | 1795747626163 | 2026-11-26 15:00:41.700 | 223.12.214.200 | 1795747626208 |\n| 2026-11-27T02:47:08.202Z | {\"monitorLogType\":\"1\",\"netWorkLogEntity\":{\"costTime\":29,\"scene\":\"cmbapi.CMBApiEntryActivity\",\"speed\":0,\"dns\":\"43.144.247.105\",\"domain\":\"xes-common.speiyou.com\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":\\\"0\\\"},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":\\\"1\\\"},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":\\\"29\\\"},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":\\\"29\\\"},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":\\\"29\\\"}]\",\"requestStatus\":1,\"sysErrorCode\":1,\"host\":\"xes-common.speiyou.com\",\"httpCode\":200,\"pageIndex\":\"1795676416082\",\"httpType\":\"GET\",\"requestUrl\":\"https://xes-common.speiyou.com/aliyun/v1/sls/log\",\"startTime\":\"1795676432008\"},\"pp\":{\"devid\":\"8\",\"isRoot\":false,\"time\":\"1795676432037\",\"user_id\":\"d0feeca3b74c41b1be0abeaafe19f98f\",\"app_clientid\":\"XesPyAndroid\",\"businessChannel\":\"xueersi\",\"commitId\":\"547399251d0255aaf4c583ef220a9aa7fd89d4c8\",\"seqId\":5199,\"session\":\"<redacted>\",\"sn\":\"\",\"ver\":\"7.106.1\",\"vnNum\":1080601,\"br\":\"OPPO\",\"clientIdentifier\":\"TAL22056FF1A1ECF90D0FA3983E011E621CF164\",\"buildNum\":\"55380\",\"dm\":\"PKB110\",\"buildTime\":\"2026-11-16-10:17:02\",\"channel\":\"xiaomi\",\"cit\":\"\",\"lt\":\"2026/11/27 10:45:28\",\"os\":\"15\",\"pro\":\"\",\"access\":\"wifi\",\"apmVer\":\"2.2.32\",\"vn\":\"1080601\"}} | 194312 | 1795747626164 | 2026-11-26 15:00:32.008 | 223.12.214.200 | 1795747626208 |\n| 2026-11-27T02:47:08.202Z | {\"monitorLogType\":\"1\",\"netWorkLogEntity\":{\"dns\":\"43.144.247.105\",\"requestUrl\":\"https://xes-common.speiyou.com/aliyun/v1/sls/log\",\"startTime\":\"1795676436854\",\"host\":\"xes-common.speiyou.com\",\"pageIndex\":\"1795676416082\",\"scene\":\"cmbapi.CMBApiEntryActivity\",\"speed\":0,\"sysErrorCode\":1,\"domain\":\"xes-common.speiyou.com\",\"httpCode\":200,\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":\\\"0\\\"},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":\\\"0\\\"},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":\\\"22\\\"},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":\\\"22\\\"},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":\\\"22\\\"}]\",\"costTime\":22,\"httpType\":\"GET\",\"requestStatus\":1},\"pp\":{\"os\":\"15\",\"seqId\":5219,\"vnNum\":1080601,\"app_clientid\":\"XesPyAndroid\",\"clientIdentifier\":\"TAL22056FF1A1ECF90D0FA3983E011E621CF164\",\"buildTime\":\"2026-11-16-10:17:02\",\"businessChannel\":\"xueersi\",\"isRoot\":false,\"sn\":\"\",\"time\":\"1795676436876\",\"user_id\":\"d0feeca3b74c41b1be0abeaafe19f98f\",\"br\":\"OPPO\",\"buildNum\":\"55380\",\"vn\":\"1080601\",\"cit\":\"\",\"devid\":\"8\",\"dm\":\"PKB110\",\"lt\":\"2026/11/27 10:45:28\",\"session\":\"<redacted>\",\"ver\":\"7.106.1\",\"apmVer\":\"2.2.32\",\"channel\":\"xiaomi\",\"pro\":\"\",\"access\":\"wifi\",\"commitId\":\"547399251d0255aaf4c583ef220a9aa7fd89d4c8\"}} | 194312 | 1795747626167 | 2026-11-26 15:00:36.854 | 223.12.214.200 | 1795747626208 |\n- logcenter.elapsed_ms: 919\n- logcenter.truncated.services_skipped: 0\n- logcenter.truncated.topics_skipped: 0\n- logcenter.truncated.logs_omitted: 0\n- cloud.scanned_topics: 13\n- cloud.matched_topics: 0\n- cloud.results: []\n- cloud.elapsed_ms: 689\n- cloud.truncated.services_skipped: 0\n- cloud.truncated.topics_skipped: 0\n- cloud.truncated.logs_omitted: 0\n- partial_failures: []\n- truncated.services_skipped: 0\n- truncated.topics_skipped: 0\n- truncated.logs_omitted: 0\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "search_services",
+      "args": {
+        "env": "prod",
+        "keyword": "cmb"
+      },
+      "result_text": "{\"source\":\"logcenter\",\"result_type\":\"not_found\",\"services\":[]}",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_topics",
+      "args": {
+        "account": "1743276692096170",
+        "collection": null,
+        "vendor": "aliyun"
+      },
+      "result_text": "{\"source\":\"cloud\",\"vendor\":\"aliyun\",\"account\":\"1743276692096170\",\"topics\":[{\"topic_id\":\"apiserver-cb9dd1b0af7f14f28939f16f8076ba504\",\"topic_name\":\"apiserver-cb9dd1b0af7f14f28939f16f8076ba504\",\"collection_id\":\"pysy-tst-ali-ack-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"apiserver-cc72555979a2148819cb12bb3a0270c0f\",\"topic_name\":\"apiserver-cc72555979a2148819cb12bb3a0270c0f\",\"collection_id\":\"k8s-log-cc72555979a2148819cb12bb3a0270c0f\",\"region\":\"cn-beijing\"},{\"topic_id\":\"audit-cb9dd1b0af7f14f28939f16f8076ba504\",\"topic_name\":\"audit-cb9dd1b0af7f14f28939f16f8076ba504\",\"collection_id\":\"pysy-tst-ali-ack-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"audit-cc72555979a2148819cb12bb3a0270c0f\",\"topic_name\":\"audit-cc72555979a2148819cb12bb3a0270c0f\",\"collection_id\":\"k8s-log-cc72555979a2148819cb12bb3a0270c0f\",\"region\":\"cn-beijing\"},{\"topic_id\":\"ccm-cb9dd1b0af7f14f28939f16f8076ba504\",\"topic_name\":\"ccm-cb9dd1b0af7f14f28939f16f8076ba504\",\"collection_id\":\"pysy-tst-ali-ack-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"ccm-cc72555979a2148819cb12bb3a0270c0f\",\"topic_name\":\"ccm-cc72555979a2148819cb12bb3a0270c0f\",\"collection_id\":\"k8s-log-cc72555979a2148819cb12bb3a0270c0f\",\"region\":\"cn-beijing\"},{\"topic_id\":\"config-operation-log\",\"topic_name\":\"config-operation-log\",\"collection_id\":\"k8s-log-cc72555979a2148819cb12bb3a0270c0f\",\"region\":\"cn-beijing\"},{\"topic_id\":\"config-operation-log\",\"topic_name\":\"config-operation-log\",\"collection_id\":\"pysy-tst-ali-ack-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"default-cms-1743276692096170-cn-beijing__entity\",\"topic_name\":\"default-cms-1743276692096170-cn-beijing__entity\",\"collection_id\":\"default-cms-1743276692096170-cn-beijing\",\"region\":\"cn-beijing\"},{\"topic_id\":\"default-cms-1743276692096170-cn-beijing__topo\",\"topic_name\":\"default-cms-1743276692096170-cn-beijing__topo\",\"collection_id\":\"default-cms-1743276692096170-cn-beijing\",\"region\":\"cn-beijing\"},{\"topic_id\":\"kcm-cb9dd1b0af7f14f28939f16f8076ba504\",\"topic_name\":\"kcm-cb9dd1b0af7f14f28939f16f8076ba504\",\"collection_id\":\"pysy-tst-ali-ack-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"kcm-cc72555979a2148819cb12bb3a0270c0f\",\"topic_name\":\"kcm-cc72555979a2148819cb12bb3a0270c0f\",\"collection_id\":\"k8s-log-cc72555979a2148819cb12bb3a0270c0f\",\"region\":\"cn-beijing\"},{\"topic_id\":\"nginx\",\"topic_name\":\"nginx\",\"collection_id\":\"beike\",\"region\":\"cn-beijing\"},{\"topic_id\":\"nginx-ingress\",\"topic_name\":\"nginx-ingress\",\"collection_id\":\"pysy-tst-ali-ack-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"nginx-ingress-metrics\",\"topic_name\":\"nginx-ingress-metrics\",\"collection_id\":\"pysy-tst-ali-ack-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"nginx-ingress-metrics\",\"topic_name\":\"nginx-ingress-metrics\",\"collection_id\":\"k8s-log-cc72555979a2148819cb12bb3a0270c0f\",\"region\":\"cn-beijing\"},{\"topic_id\":\"prod-android\",\"topic_name\":\"prod-android\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"prod-cloudlearn\",\"topic_name\":\"prod-cloudlearn\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"prod-cloudlearn-human\",\"topic_name\":\"prod-cloudlearn-human\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"prod-cloudlearn-words\",\"topic_name\":\"prod-cloudlearn-words\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"prod-evaluation\",\"topic_name\":\"prod-evaluation\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"prod-ios\",\"topic_name\":\"prod-ios\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"prod-print\",\"topic_name\":\"prod-print\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"py-slb\",\"topic_name\":\"py-slb\",\"collection_id\":\"slsaudit-center-1743276692096170-cn-beijing\",\"region\":\"cn-beijing\"},{\"topic_id\":\"scheduler-cb9dd1b0af7f14f28939f16f8076ba504\",\"topic_name\":\"scheduler-cb9dd1b0af7f14f28939f16f8076ba504\",\"collection_id\":\"pysy-tst-ali-ack-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"scheduler-cc72555979a2148819cb12bb3a0270c0f\",\"topic_name\":\"scheduler-cc72555979a2148819cb12bb3a0270c0f\",\"collection_id\":\"k8s-log-cc72555979a2148819cb12bb3a0270c0f\",\"region\":\"cn-beijing\"},{\"topic_id\":\"security-inspector-configaudit-cc72555979a2\",\"topic_name\":\"security-inspector-configaudit-cc72555979a2\",\"collection_id\":\"k8s-log-cc72555979a2148819cb12bb3a0270c0f\",\"region\":\"cn-beijing\"},{\"topic_id\":\"test-android\",\"topic_name\":\"test-android\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"test-cloudlearn\",\"topic_name\":\"test-cloudlearn\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"test-cloudlearn-human\",\"topic_name\":\"test-cloudlearn-human\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"test-evaluation\",\"topic_name\":\"test-evaluation\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"test-ios\",\"topic_name\":\"test-ios\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"test-print\",\"topic_name\":\"test-print\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"}],\"total\":33}",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "cmb",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 50,
+        "time": "3d",
+        "topic": "prod-android",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795487797 end=1795746997 total=0 progress=Complete elapsed_ms=2 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "招商银行",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 50,
+        "time": "3d",
+        "topic": "prod-android",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795487798 end=1795746998 total=0 progress=Complete elapsed_ms=3 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "pay",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 20,
+        "time": "3d",
+        "topic": "prod-android",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（10 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795487799 end=1795746999 total=20 progress=Complete elapsed_ms=336 count=10 returned_count=10 truncated=true content_truncated=true omitted_count=10 has_more=true next_from=10\n公共：__topic__=; exception=; sn=\n\n| timestamp | __source__ | __tag__:__client_ip__ | __time__ | _truncated | appid | core | customtraceid | desc | eventid | eventname | gid | pageid | preview | uid |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n| 1795737219383 | Android | 223.104.83.127 | 1795737223 |  | log-eagle-0005-prod | 1 | 742af235-bba5-4e16-a184-d760fa44f2e4 | 回调测评结果给H5：{\"result\":{\"accuracy\":84,\"audioSentenceId\":\"<id-card>-12\",\"cosUrl\":\"\",\"details\":[{\"snt_details\":[{\"char\":\"Sugar\",\"chn_char\":\"Sugar\",\"score\":91},{\"char\":\"helps\",\"chn_char\":\"helps\",\"score\":84},{\"char\":\"keep\",\"chn_char\":\"keep\",\"score\":83},{\"char\":\"our\",\"chn_char\":\"our\",\"score\":78},{\"char\":\"bodies\",\"chn_char\":\"bodies\",\"score\":71},{\"char\":\"going\",\"chn_char\":\"going\",\"score\":89}]},{\"snt_details\":[{\"char\":\"Too\",\"chn_char\":\"Too\",\"score\":77},{\"char\":\"much\",\"chn_char\":\"much\",\"score\":82},{\"char\":\"sugar\",\"chn_char\":\"sugar\",\"score\":80}]},{\"snt_details\":[{\"char\":\"though\",\"chn_char\":\"though\",\"score\":0}]},{\"snt_details\":[{\"char\":\"can\",\"chn_char\":\"can\",\"score\":80},{\"char\":\"slow\",\"chn_char\":\"slow\",\"score\":97},{\"char\":\"us\",\"chn_char\":\"us\",\"score\":88},{\"char\":\"down\",\"chn_char\":\"down\",\"score\":82}]},{\"snt_details\":[{\"char\":\"It\\u0027s\",\"chn_char\":\"It\\u0027s\",\"score\":96},{\"char\":\"important\",\"chn_char\":\"important\",\"score\":79},{\"char\":\"to\",\"chn_char\":\"to\",\"score\":95},{\"char\":\"pay\",\"chn_char\":\"pay\",\"score\":79},{\"char\":\"attention\",\"chn_char\":\"attention\",\"score\":95},{\"char\":\"to\",\"chn_char\":\"to\",\"score\":77},{\"char\":\"what\",\"chn_char\":\"what\",\"score\":92},{\"char\":\"we\",\"chn_char\":\"we\",\"score\":97},{\"char\":\"eat\",\"chn_char\":\"eat\",\"score\":94}]},{\"snt_details\":[{\"char\":\"Sugar\",\"chn_char\":\"Sugar\",\"score\":94},{\"char\":\"can\",\"chn_char\":\"can\",\"score\":93},{\"char\":\"be\",\"chn_char\":\"be\",\"score\":86},{\"char\":\"almost\",\"chn_char\":\"almost\",\"score\":90},{\"char\":\"anywhere\",\"chn_char\":\"anywhere\",\"score\":97}]}],\"fluency\":84,\"integrity\":86,\"overall\":84,\"url\":\"/storage/emulated/0/Android/data/com.xes.cloudlearning.hd/files/xesEnglish/enlibrary/LOCALPATH/a2149b8b-27e9-4757-88f4-7ccadcbbb00e.mp3\",\"volume\":71.75,\"wavetime\":16279}} | 英语绘本 | TalVoiceEvalManager | 5 | 学而思HD |  | 17246277 |\n| 1795737219298 | Android | 223.104.83.127 | 1795737223 |  | log-eagle-0005-prod | 1 | 742af235-bba5-4e16-a184-d760fa44f2e4 | 测评完成：{\"code\":1002,\"data\":{\"model_version\":\"evl.engeneral.child.off.v2.5.1\",\"core_type\":\"en.pred.score\",\"rank\":100,\"grade_tight\":1,\"speech_duration\":16279,\"volume\":71.75,\"fluency\":{\"overall\":84},\"sentences\":[{\"text\":\"Sugar helps keep our bodies going.\",\"score\":84,\"snt_details\":[{\"word\":\"Sugar\",\"score\":91,\"is_oov\":0,\"start\":460,\"end\":1120},{\"word\":\"helps\",\"score\":84,\"is_oov\":0,\"start\":1220,\"end\":1600},{\"word\":\"keep\",\"score\":83,\"is_oov\":0,\"start\":1640,\"end\":1940},{\"word\":\"our\",\"score\":78,\"is_oov\":0,\"start\":2020,\"end\":2240},{\"word\":\"bodies\",\"score\":71,\"is_oov\":0,\"start\":2320,\"end\":2680},{\"word\":\"going\",\"score\":89,\"is_oov\":0,\"start\":2720,\"end\":3100}]},{\"text\":\"Too much sugar,\",\"score\":80,\"snt_details\":[{\"word\":\"Too\",\"score\":77,\"is_oov\":0,\"start\":3400,\"end\":3660},{\"word\":\"much\",\"score\":82,\"is_oov\":0,\"start\":3740,\"end\":4000},{\"word\":\"sugar\",\"score\":80,\"is_oov\":0,\"start\":4060,\"end\":4460}]},{\"text\":\"though,\",\"score\":0,\"snt_details\":[{\"word\":\"though\",\"score\":0,\"is_oov\":0,\"start\":0,\"end\":0}]},{\"text\":\"can slow us down.\",\"score\":88,\"snt_details\":[{\"word\":\"can\",\"score\":80,\"is_oov\":0,\"start\":5480,\"end\":5660},{\"word\":\"slow\",\"score\":97,\"is_oov\":0,\"start\":5700,\"end\":5960},{\"word\":\"us\",\"score\":88,\"is_oov\":0,\"start\":6160,\"end\":6320},{\"word\":\"down\",\"score\":82,\"is_oov\":0,\"start\":6380,\"end\":6680}]},{\"text\":\"It's important to pay attention to what we eat.\",\"score\":88,\"snt_details\":[{\"word\":\"It's\",\"score\":96,\"is_oov\":0,\"start\":7420,\"end\":7720},{\"word\":\"important\",\"score\":79,\"is_oov\":0,\"start\":7780,\"end\":8440},{\"word\":\"to\",\"score\":95,\"is_oov\":0,\"start\":8480,\"end\":8580},{\"word\":\"pay\",\"score\":79,\"is_oov\":0,\"start\":8640,\"end\":9180},{\"word\":\"attention\",\"score\":95,\"is_oov\":0,\"start\":9560,\"end\":10360},{\"word\":\"to\",\"score\":77,\"is_oov\":0,\"start\":10440,\"end\":10780},{\"word\":\"what\",\"score\":92,\"is_oov\":0,\"start\":10880,\"end\":11600},{\"word\":\"we\",\"score\":97,\"is_oov\":0,\"start\":11660,\"end\":11900},{\"word\":\"eat\",\"score\":94,\"is_oov\":0,\"start\":12020,\"end\":12320}]},{\"text\":\"Sugar can be almost anywhere!\",\"score\":93,\"snt_details\":[{\"word\":\"Sugar\",\"score\":94,\"is_oov\":0,\"start\":12620,\"end\":13080},{\"word\":\"can\",\"score\":93,\"is_oov\":0,\"start\":13140,\"end\":13380},{\"word\":\"be\",\"score\":86,\"is_oov\":0,\"start\":13480,\"end\":13940},{\"word\":\"almost\",\"score\":90,\"is_oov\":0,\"start\":14000,\"end\":14820},{\"word\":\"anywhere\",\"score\":97,\"is_oov\":0,\"start\":14900,\"end\":15720}]}],\"total_score\":84,\"pron_score\":84,\"integrity\":86},\"msg\":\"\",\"requestId\":\"4a5adf84-7881-41f8-9dcc-e5dc9d02d7c8\"} | 英语绘本 | TalVoiceEvalManager | 5 | 学而思HD |  | 17246277 |\n| 1795737202803 | Android | 223.104.83.127 | 1795737207 |  | log-eagle-0005-prod | 1 | 742af235-bba5-4e16-a184-d760fa44f2e4 | 开始离线测评：{\"businessType\":\"英语绘本\",\"core_type\":\"en.pred.score\",\"grade_tight\":1,\"noise_reduction\":false,\"pron_weight\":1,\"rank\":100,\"scale\":1.0,\"support_phonics\":false,\"support_repeat\":false,\"text\":\"Sugar helps keep our bodies going. Too much sugar, though, can slow us down. It\\u0027s important to pay attention to what we eat. Sugar can be almost anywhere!\",\"traceId\":\"742af235-bba5-4e16-a184-d760fa44f2e4\"} | 英语绘本 | TalVoiceEvalManager | 5 | 学而思HD |  | 17246277 |\n| 1795736869800 | Android | 122.233.212.102 | 1795736873 |  | log-eagle-0005-prod | 1 | c2a924b2-a1c6-47e5-807c-da5642a13453 | 回调测评结果给H5：{\"result\":{\"accuracy\":80,\"audioSentenceId\":\"<id-card>-7\",\"cosUrl\":\"\",\"details\":[{\"snt_details\":[{\"char\":\"I\\u0027ll\",\"chn_char\":\"I\\u0027ll\",\"score\":90},{\"char\":\"pay\",\"chn_char\":\"pay\",\"score\":83},{\"char\":\"you\",\"chn_char\":\"you\",\"score\":78},{\"char\":\"four\",\"chn_char\":\"four\",\"score\":88},{\"char\":\"dollars\",\"chn_char\":\"dollars\",\"score\":63},{\"char\":\"an\",\"chn_char\":\"an\",\"score\":76},{\"char\":\"hour\",\"chn_char\":\"hour\",\"score\":85},{\"char\":\"to\",\"chn_char\":\"to\",\"score\":77},{\"char\":\"pull\",\"chn_char\":\"pull\",\"score\":73},{\"char\":\"these\",\"chn_char\":\"these\",\"score\":84},{\"char\":\"weeds\",\"chn_char\":\"weeds\",\"score\":88}]},{\"snt_details\":[{\"char\":\"said\",\"chn_char\":\"said\",\"score\":84},{\"char\":\"Mrs\",\"chn_char\":\"Mrs\",\"score\":68}]},{\"snt_details\":[{\"char\":\"Tom\",\"chn_char\":\"Tom\",\"score\":79}]}],\"fluency\":71,\"integrity\":100,\"overall\":78,\"url\":\"/storage/emulated/0/Android/data/com.xes.cloudlearning.hd/files/xesEnglish/enlibrary/LOCALPATH/573e1d33-c40b-4fab-ae56-41c2f848f8c2.mp3\",\"volume\":61.52,\"wavetime\":20439}} | 英语绘本 | TalVoiceEvalManager | 5 | 学而思HD |  | 22305100 |\n| 1795736869647 | Android | 122.233.212.102 | 1795736873 |  | log-eagle-0005-prod | 1 | c2a924b2-a1c6-47e5-807c-da5642a13453 | 测评完成：{\"code\":1002,\"data\":{\"model_version\":\"evl.engeneral.child.off.v2.5.1\",\"core_type\":\"en.pred.score\",\"rank\":100,\"grade_tight\":1,\"speech_duration\":20439,\"volume\":61.52000045776367,\"fluency\":{\"overall\":71},\"sentences\":[{\"text\":\"I'll pay you four dollars an hour to pull these weeds,\",\"score\":80,\"snt_details\":[{\"word\":\"I'll\",\"score\":90,\"is_oov\":0,\"start\":420,\"end\":840},{\"word\":\"pay\",\"score\":83,\"is_oov\":0,\"start\":880,\"end\":1140},{\"word\":\"you\",\"score\":78,\"is_oov\":0,\"start\":1420,\"end\":1800},{\"word\":\"four\",\"score\":88,\"is_oov\":0,\"start\":2660,\"end\":3100},{\"word\":\"dollars\",\"score\":63,\"is_oov\":0,\"start\":3160,\"end\":3860},{\"word\":\"an\",\"score\":76,\"is_oov\":0,\"start\":5820,\"end\":7260},{\"word\":\"hour\",\"score\":85,\"is_oov\":0,\"start\":9740,\"end\":10620},{\"word\":\"to\",\"score\":77,\"is_oov\":0,\"start\":10800,\"end\":11360},{\"word\":\"pull\",\"score\":73,\"is_oov\":0,\"start\":11740,\"end\":12420},{\"word\":\"these\",\"score\":84,\"is_oov\":0,\"start\":12540,\"end\":13280},{\"word\":\"weeds\",\"score\":88,\"is_oov\":0,\"start\":15240,\"end\":15720}]},{\"text\":\"said Mrs.\",\"score\":78,\"snt_details\":[{\"word\":\"said\",\"score\":84,\"is_oov\":0,\"start\":16300,\"end\":17020},{\"word\":\"Mrs\",\"score\":68,\"is_oov\":0,\"start\":17580,\"end\":18100}]},{\"text\":\"Tom.\",\"score\":79,\"snt_details\":[{\"word\":\"Tom\",\"score\":79,\"is_oov\":0,\"start\":19380,\"end\":19940}]}],\"total_score\":78,\"pron_score\":80,\"integrity\":100},\"msg\":\"\",\"requestId\":\"9a431f36-4dd2-4ac0-908e-1ef50368cb31\"} | 英语绘本 | TalVoiceEvalManager | 5 | 学而思HD |  | 22305100 |\n| 1795736849086 | Android | 122.233.212.102 | 1795736853 |  | log-eagle-0005-prod | 1 | c2a924b2-a1c6-47e5-807c-da5642a13453 | 开始离线测评：{\"businessType\":\"英语绘本\",\"core_type\":\"en.pred.score\",\"grade_tight\":1,\"noise_reduction\":false,\"pron_weight\":1,\"rank\":100,\"scale\":1.0,\"support_phonics\":false,\"support_repeat\":false,\"text\":\" I\\u0027ll pay you four dollars an hour to pull these weeds,  said Mrs. Tom.\",\"traceId\":\"c2a924b2-a1c6-47e5-807c-da5642a13453\"} | 英语绘本 | TalVoiceEvalManager | 5 | 学而思HD |  | 22305100 |\n| 1795736845454 | Android | 122.233.212.102 | 1795736848 |  | log-eagle-0005-prod | 1 | c2a924b2-a1c6-47e5-807c-da5642a13453 | 回调测评结果给H5：{\"result\":{\"accuracy\":81,\"audioSentenceId\":\"<id-card>-7\",\"cosUrl\":\"\",\"details\":[{\"snt_details\":[{\"char\":\"I\\u0027ll\",\"chn_char\":\"I\\u0027ll\",\"score\":85},{\"char\":\"pay\",\"chn_char\":\"pay\",\"score\":82},{\"char\":\"you\",\"chn_char\":\"you\",\"score\":85},{\"char\":\"four\",\"chn_char\":\"four\",\"score\":95},{\"char\":\"dollars\",\"chn_char\":\"dollars\",\"score\":85},{\"char\":\"an\",\"chn_char\":\"an\",\"score\":95},{\"char\":\"hour\",\"chn_char\":\"hour\",\"score\":71},{\"char\":\"to\",\"chn_char\":\"to\",\"score\":81},{\"char\":\"pull\",\"chn_char\":\"pull\",\"score\":79},{\"char\":\"these\",\"chn_char\":\"these\",\"score\":84},{\"char\":\"weeds\",\"chn_char\":\"weeds\",\"score\":59}]},{\"snt_details\":[{\"char\":\"said\",\"chn_char\":\"said\",\"score\":78},{\"char\":\"Mrs\",\"chn_char\":\"Mrs\",\"score\":92}]},{\"snt_details\":[{\"char\":\"Tom\",\"chn_char\":\"Tom\",\"score\":81}]}],\"fluency\":73,\"integrity\":100,\"overall\":80,\"url\":\"/storage/emulated/0/Android/data/com.xes.cloudlearning.hd/files/xesEnglish/enlibrary/LOCALPATH/4e10beae-cf69-45e8-8014-e9cae5452ca4.mp3\",\"volume\":64.299995,\"wavetime\":30199}} | 英语绘本 | TalVoiceEvalManager | 5 | 学而思HD |  | 22305100 |\n| 1795736845254 | Android | 122.233.212.102 | 1795736848 |  | log-eagle-0005-prod | 1 | c2a924b2-a1c6-47e5-807c-da5642a13453 | 测评完成：{\"code\":1002,\"data\":{\"model_version\":\"evl.engeneral.child.off.v2.5.1\",\"core_type\":\"en.pred.score\",\"rank\":100,\"grade_tight\":1,\"speech_duration\":30199,\"volume\":64.2999954223633,\"fluency\":{\"overall\":73},\"sentences\":[{\"text\":\"I'll pay you four dollars an hour to pull these weeds,\",\"score\":81,\"snt_details\":[{\"word\":\"I'll\",\"score\":85,\"is_oov\":0,\"start\":480,\"end\":820},{\"word\":\"pay\",\"score\":82,\"is_oov\":0,\"start\":880,\"end\":1100},{\"word\":\"you\",\"score\":85,\"is_oov\":0,\"start\":1320,\"end\":1520},{\"word\":\"four\",\"score\":95,\"is_oov\":0,\"start\":2600,\"end\":2920},{\"word\":\"dollars\",\"score\":85,\"is_oov\":0,\"start\":2980,\"end\":3740},{\"word\":\"an\",\"score\":95,\"is_oov\":0,\"start\":4520,\"end\":5160},{\"word\":\"hour\",\"score\":71,\"is_oov\":0,\"start\":7060,\"end\":7900},{\"word\":\"to\",\"score\":81,\"is_oov\":0,\"start\":7940,\"end\":8200},{\"word\":\"pull\",\"score\":79,\"is_oov\":0,\"start\":8380,\"end\":9380},{\"word\":\"these\",\"score\":84,\"is_oov\":0,\"start\":9620,\"end\":10560},{\"word\":\"weeds\",\"score\":59,\"is_oov\":0,\"start\":13080,\"end\":13700}]},{\"text\":\"said Mrs.\",\"score\":83,\"snt_details\":[{\"word\":\"said\",\"score\":78,\"is_oov\":0,\"start\":26540,\"end\":27420},{\"word\":\"Mrs\",\"score\":92,\"is_oov\":0,\"start\":28480,\"end\":28920}]},{\"text\":\"Tom.\",\"score\":81,\"snt_details\":[{\"word\":\"Tom\",\"score\":81,\"is_oov\":0,\"start\":29080,\"end\":29580}]}],\"total_score\":80,\"pron_score\":81,\"integrity\":100},\"msg\":\"\",\"requestId\":\"81ef3eb4-f02e-4c67-849c-bcc34eedf3ba\"} | 英语绘本 | TalVoiceEvalManager | 5 | 学而思HD |  | 22305100 |\n| 1795736814642 | Android | 113.248.68.31 | 1795736816 |  | log-eagle-0005-prod | 1 |  | 回调测评结果给H5：{\"result\":{\"accuracy\":4,\"audioSentenceId\":\"1400061187625791488-5\",\"cosUrl\":\"\",\"details\":[{\"char\":\"war\",\"chn_char\":\"war\",\"score\":3},{\"char\":\"with\",\"chn_char\":\"with\",\"score\":3},{\"char\":\"great\",\"chn_char\":\"great\",\"score\":3},{\"char\":\"britain\",\"chn_char\":\"britain\",\"score\":3},{\"char\":\"soon\",\"chn_char\":\"soon\",\"score\":3},{\"char\":\"after\",\"chn_char\":\"after\",\"score\":3},{\"char\":\"abigail\",\"chn_char\":\"abigail\",\"score\":3},{\"char\":\"and\",\"chn_char\":\"and\",\"score\":3},{\"char\":\"john\",\"chn_char\":\"john\",\"score\":3},{\"char\":\"were\",\"chn_char\":\"were\",\"score\":3},{\"char\":\"married\",\"chn_char\":\"married\",\"score\":3},{\"char\":\"great\",\"chn_char\":\"great\",\"score\":3},{\"char\":\"britain\",\"chn_char\":\"britain\",\"score\":3},{\"char\":\"began\",\"chn_char\":\"began\",\"score\":3},{\"char\":\"to\",\"chn_char\":\"to\",\"score\":3},{\"char\":\"treat\",\"chn_char\":\"treat\",\"score\":3},{\"char\":\"the\",\"chn_char\":\"the\",\"score\":3},{\"char\":\"colonies\",\"chn_char\":\"colonies\",\"score\":3},{\"char\":\"unfairly\",\"chn_char\":\"unfairly\",\"score\":3},{\"char\":\"people\",\"chn_char\":\"people\",\"score\":3},{\"char\":\"had\",\"chn_char\":\"had\",\"score\":3},{\"char\":\"to\",\"chn_char\":\"to\",\"score\":3},{\"char\":\"pay\",\"chn_char\":\"pay\",\"score\":3},{\"char\":\"many\",\"chn_char\":\"many\",\"score\":3},{\"char\":\"high\",\"chn_char\":\"high\",\"score\":3},{\"char\":\"taxes\",\"chn_char\":\"taxes\",\"score\":3},{\"char\":\"abigail\",\"chn_char\":\"abigail\",\"score\":3},{\"char\":\"john\",\"chn_char\":\"john\",\"score\":3},{\"char\":\"and\",\"chn_char\":\"and\",\"score\":3},{\"char\":\"many\",\"chn_char\":\"many\",\"score\":3},{\"char\":\"others\",\"chn_char\":\"others\",\"score\":3},{\"char\":\"wanted\",\"chn_char\":\"wanted\",\"score\":3},{\"char\":\"the\",\"chn_char\":\"the\",\"score\":3},{\"char\":\"colonies\",\"chn_char\":\"colonies\",\"score\":3},{\"char\":\"to\",\"chn_char\":\"to\",\"score\":3},{\"char\":\"become\",\"chn_char\":\"become\",\"score\":3},{\"char\":\"independent\",\"chn_char\":\"independent\",\"score\":3}],\"eval_type\":1,\"fluency\":3,\"integrity\":0,\"overall\":12,\"url\":\"/storage/emulated/0/Android/data/com.xes.jazhanghui.activity/files/xesEnglish/enlibrary/LOCALPATH/f082d0b7-5bed-442f-bbf8-97717025dbd4.mp3\",\"volume\":59.66,\"wavetime\":470}} | 初始化 | TalVoiceEvalManager | 2 | 学而思 |  | 16913832 |\n|  |  |  |  | true |  |  |  |  |  |  |  |  | {\"__time__\":\"1795736816\",\"__source__\":\"Android\",\"__topic__\":\"\",\"__tag__:__client_ip__\":\"113.248.68.31\",\"uid\":\"16913832\",\"eventid\":\"初始化\",\"eventname\":\"TalVoiceEvalManager\",\"customtraceid\":\"\",\"timestamp\":\"1795736814630\",\"desc\":\"在线测评结果:{\\\"action\\\":\\\"finish\\\",\\\"code\\\":20000,\\\"msg\\\":\\\"success\\\",\\\"mod_name\\\":\\\"\\\",\\\"requestId\\\":\\\"17957368137121575779937655230464\\\",\\\"data\\\":{\\\"model_version\\\":\\\"evl.engeneral.child.v1.16.2\\\",\\\"core_type\\\":\\\"en.snt.score\\\",\\\"words\\\":[{\\\"score\\\":3,\\\"word\\\":\\\"war\\\",\\\"is_oov\\\":0,\\\"is_g2p\\\":0,\\\"start\\\":0,\\\"end\\\":0,\\\"total_score\\\":0,\\\"integrity\\\":0,\\\"pron_score\\\":0,\\\"fluency\\\":{\\\"overall\\\":0},\\\"phones\\\":[{\\\"phone\\\":\\\"W\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"w\\\",\\\"score\\\":40},{\\\"phone\\\":\\\"AO1\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"ɔ:\\\",\\\"score\\\":40},{\\\"phone\\\":\\\"R\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"r\\\",\\\"score\\\":40}],\\\"details\\\":null},{\\\"score\\\":3,\\\"word\\\":\\\"with\\\",\\\"is_oov\\\":0,\\\"is_g2p\\\":0,\\\"start\\\":0,\\\"end\\\":0,\\\"total_score\\\":0,\\\"integrity\\\":0,\\\"pron_score\\\":0,\\\"fluency\\\":{\\\"overall\\\":0},\\\"phones\\\":[{\\\"phone\\\":\\\"W\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"w\\\",\\\"score\\\":40},{\\\"phone\\\":\\\"IH0\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"ɪ\\\",\\\"score\\\":40},{\\\"phone\\\":\\\"DH\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"ð\\\",\\\"score\\\":40}],\\\"details\\\":null},{\\\"score\\\":3,\\\"word\\\":\\\"great\\\",\\\"is_oov\\\":0,\\\"is_g2p\\\":0,\\\"start\\\":0,\\\"end\\\":0,\\\"total_score\\\":0,\\\"integrity\\\":0,\\\"pron_score\\\":0,\\\"fluency\\\":{\\\"overall\\\":0},\\\"phones\\\":[{\\\"phone\\\":\\\"G\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"g\\\",\\\"score\\\":40},{\\\"phone\\\":\\\"R\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"r\\\",\\\"score\\\":40},{\\\"phone\\\":\\\"EY1\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"eɪ\\\",\\\"score\\\":40},{\\\"phone\\\":\\\"T\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"t\\\",\\\"score\\\":40}],\\\"details\\\":null},{\\\"score\\\":3,\\\"word\\\":\\\"britain\\\",\\\"is_oov\\\":0,\\\"is_g2p\\\":0,\\\"start\\\":0,\\\"end\\\":0,\\\"total_score\\\":0,\\\"integrity\\\":0,\\\"pron_score\\\":0,\\\"fluency\\\":{\\\"overall\\\":0},\\\"phones\\\":[{\\\"phone\\\":\\\"B\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"b\\\",\\\"score\\\":40},{\\\"phone\\\":\\\"R\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"r\\\",\\\"score\\\":40},{\\\"phone\\\":\\\"IH1\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"ɪ\\\",\\\"score\\\":40},{\\\"phone\\\":\\\"T\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"t\\\",\\\"score\\\":40},{\\\"phone\\\":\\\"AH0\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"ə\\\",\\\"score\\\":40},{\\\"phone\\\":\\\"N\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"n\\\",\\\"score\\\":40}],\\\"details\\\":null},{\\\"score\\\":3,\\\"word\\\":\\\"soon\\\",\\\"is_oov\\\":0,\\\"is_g2p\\\":0,\\\"start\\\":0,\\\"end\\\":0,\\\"total_score\\\":0,\\\"integrity\\\":0,\\\"pron_score\\\":0,\\\"fluency\\\":{\\\"overall\\\":0},\\\"phones\\\":[{\\\"phone\\\":\\\"S\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"s\\\",\\\"score\\\":40},{\\\"phone\\\":\\\"UW1\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"u:\\\",\\\"score\\\":40},{\\\"phone\\\":\\\"N\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"n\\\",\\\"score\\\":40}],\\\"details\\\":null},{\\\"score\\\":3,\\\"word\\\":\\\"after\\\",\\\"is_oov\\\":0,\\\"is_g2p\\\":0,\\\"start\\\":0,\\\"end\\\":0,\\\"total_score\\\":0,\\\"integrity\\\":0,\\\"pron_score\\\":0,\\\"fluency\\\":{\\\"overall\\\":0},\\\"phones\\\":[{\\\"phone\\\":\\\"AE1\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"æ\\\",\\\"score\\\":40},{\\\"phone\\\":\\\"F\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"f\\\",\\\"score\\\":40},{\\\"phone\\\":\\\"T\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"t\\\",\\\"score\\\":40},{\\\"phone\\\":\\\"ER0\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"ər\\\",\\\"score\\\":40}],\\\"details\\\":null},{\\\"score\\\":3,\\\"word\\\":\\\"abigail\\\",\\\"is_oov\\\":0,\\\"is_g2p\\\":0,\\\"start\\\":0,\\\"end\\\":0,\\\"total_score\\\":0,\\\"integrity\\\":0,\\\"pron_score\\\":0,\\\"fluency\\\":{\\\"overall\\\":0},\\\"phones\\\":[{\\\"phone\\\":\\\"AE1\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"æ\\\",\\\"score\\\":40},{\\\"phone\\\":\\\"B\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"b\\\",\\\"score\\\":40},{\\\"phone\\\":\\\"AH0\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"ə\\\",\\\"score\\\":40},{\\\"phone\\\":\\\"G\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"g\\\",\\\"score\\\":40},{\\\"phone\\\":\\\"EY2\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"eɪ\\\",\\\"score\\\":40},{\\\"phone\\\":\\\"L\\\",\\\"start\\\":0,\\\"end\\\":0,\\\"phone_ipa\\\":\\\"l\\\",\\\"score\\\":40}],\\\"details\\\":null},{\\\"score\\\":3,\\\"word\\\":\\\"and\\\",\\\"is_oov\\\":0,\\\"is_g2p\\\":…[日志内容已截断] |  |\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "search_both_logs",
+      "args": {
+        "time": "3d",
+        "keyword": "支付",
+        "query": "招商银行",
+        "page": 1,
+        "per_service_size": 20,
+        "cloud": {},
+        "max_services": 10,
+        "max_topics": 20,
+        "env": "prod"
+      },
+      "result_text": "{\"logcenter\":{\"scanned_services\":0,\"matched_services\":0,\"results\":[],\"elapsed_ms\":326,\"truncated\":{\"services_skipped\":0,\"topics_skipped\":0,\"logs_omitted\":0}},\"cloud\":{\"scanned_topics\":13,\"matched_topics\":0,\"results\":[],\"elapsed_ms\":1323,\"truncated\":{\"services_skipped\":0,\"topics_skipped\":0,\"logs_omitted\":0}},\"partial_failures\":[],\"truncated\":{\"services_skipped\":0,\"topics_skipped\":0,\"logs_omitted\":0}}",
+      "fidelity": "full"
+    },
+    {
+      "tool": "search_both_logs",
+      "args": {
+        "cloud": {},
+        "env": "prod",
+        "keyword": "xueersi",
+        "max_services": 10,
+        "max_topics": 20,
+        "page": 1,
+        "per_service_size": 20,
+        "query": "shengpay OR CMB OR cmbchina OR 招商",
+        "time": "3d"
+      },
+      "result_text": "{\"logcenter\":{\"scanned_services\":0,\"matched_services\":0,\"results\":[],\"elapsed_ms\":184,\"truncated\":{\"services_skipped\":0,\"topics_skipped\":0,\"logs_omitted\":0}},\"cloud\":{\"scanned_topics\":13,\"matched_topics\":0,\"results\":[],\"elapsed_ms\":851,\"truncated\":{\"services_skipped\":0,\"topics_skipped\":0,\"logs_omitted\":0}},\"partial_failures\":[],\"truncated\":{\"services_skipped\":0,\"topics_skipped\":0,\"logs_omitted\":0}}",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "招商银行",
+        "region": "cn-beijing",
+        "reverse": false,
+        "size": 30,
+        "time": "3d",
+        "topic": "prod-android",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795427945 end=1795687145 total=0 progress=Complete elapsed_ms=6 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "cmbchina",
+        "region": "cn-beijing",
+        "reverse": false,
+        "size": 30,
+        "time": "3d",
+        "topic": "prod-android",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795427946 end=1795687146 total=0 progress=Complete elapsed_ms=1 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_count",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "region": "cn-beijing",
+        "time": "3d",
+        "topic": "prod-android",
+        "vendor": "aliyun"
+      },
+      "result_text": "{\"source\":\"cloud\",\"vendor\":\"aliyun\",\"account\":\"1743276692096170\",\"collection\":\"pysy-front-log\",\"topic\":\"prod-android\",\"region\":\"cn-beijing\",\"time\":\"3d\",\"start\":1795427948,\"end\":1795687148,\"total\":5540660}",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "pay",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 10,
+        "time": "3d",
+        "topic": "prod-android",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（10 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795427949 end=1795687149 total=10 progress=Complete elapsed_ms=400 count=10 returned_count=10 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n公共：__source__=Android; __topic__=; eventname=TalVoiceEvalManager; appid=log-eagle-0005-prod; exception=; core=1; sn=\n\n| timestamp | __tag__:__client_ip__ | __time__ | customtraceid | desc | eventid | gid | pageid | uid |\n|---|---|---|---|---|---|---|---|---|\n| 1795686238934 | 223.104.68.70 | 1795686243 | 0cd83372-8694-4ef6-80b4-d133f23328fa | 回调测评结果给H5：{\"result\":{\"accuracy\":83,\"audioSentenceId\":\"1402573845000257536-8\",\"cosUrl\":\"\",\"details\":[{\"snt_details\":[{\"char\":\"We\",\"chn_char\":\"We\",\"score\":95},{\"char\":\"pay\",\"chn_char\":\"pay\",\"score\":23},{\"char\":\"our\",\"chn_char\":\"our\",\"score\":89},{\"char\":\"bill\",\"chn_char\":\"bill\",\"score\":80}]},{\"snt_details\":[{\"char\":\"We\",\"chn_char\":\"We\",\"score\":96},{\"char\":\"go\",\"chn_char\":\"go\",\"score\":93},{\"char\":\"out\",\"chn_char\":\"out\",\"score\":85},{\"char\":\"to\",\"chn_char\":\"to\",\"score\":99},{\"char\":\"eat\",\"chn_char\":\"eat\",\"score\":94}]}],\"fluency\":80,\"integrity\":100,\"overall\":83,\"url\":\"/storage/emulated/0/Android/data/com.xes.jazhanghui.activity/files/xesEnglish/enlibrary/LOCALPATH/bb79593d-23f3-4b93-9c19-b8ad51ea237b.mp3\",\"volume\":67.9,\"wavetime\":15319}} | 英语绘本 | 2 | 学而思 | 22963207 |\n| 1795686238829 | 223.104.68.70 | 1795686243 | 0cd83372-8694-4ef6-80b4-d133f23328fa | 测评完成：{\"code\":1002,\"data\":{\"model_version\":\"evl.engeneral.child.off.v2.5.1\",\"core_type\":\"en.pred.score\",\"rank\":100,\"grade_tight\":1,\"speech_duration\":15319,\"volume\":67.9000015258789,\"fluency\":{\"overall\":80},\"sentences\":[{\"text\":\"We pay our bill.\",\"score\":71,\"snt_details\":[{\"word\":\"We\",\"score\":95,\"is_oov\":0,\"start\":240,\"end\":480},{\"word\":\"pay\",\"score\":23,\"is_oov\":0,\"start\":660,\"end\":1580},{\"word\":\"our\",\"score\":89,\"is_oov\":0,\"start\":1660,\"end\":2020},{\"word\":\"bill\",\"score\":80,\"is_oov\":0,\"start\":2100,\"end\":2840}]},{\"text\":\"We go out to eat.\",\"score\":93,\"snt_details\":[{\"word\":\"We\",\"score\":96,\"is_oov\":0,\"start\":12380,\"end\":12620},{\"word\":\"go\",\"score\":93,\"is_oov\":0,\"start\":12800,\"end\":13140},{\"word\":\"out\",\"score\":85,\"is_oov\":0,\"start\":13440,\"end\":14040},{\"word\":\"to\",\"score\":99,\"is_oov\":0,\"start\":14180,\"end\":14400},{\"word\":\"eat\",\"score\":94,\"is_oov\":0,\"start\":14540,\"end\":14900}]}],\"total_score\":83,\"pron_score\":83,\"integrity\":100},\"msg\":\"\",\"requestId\":\"774e5eb9-c255-42b1-b165-da2a8bcf7ace\"} | 英语绘本 | 2 | 学而思 | 22963207 |\n| 1795686223238 | 223.104.68.70 | 1795686228 | 0cd83372-8694-4ef6-80b4-d133f23328fa | 开始离线测评：{\"businessType\":\"英语绘本\",\"core_type\":\"en.pred.score\",\"grade_tight\":1,\"noise_reduction\":false,\"pron_weight\":1,\"rank\":100,\"scale\":1.0,\"support_phonics\":false,\"support_repeat\":false,\"text\":\"We pay our bill. We go out to eat.\",\"traceId\":\"0cd83372-8694-4ef6-80b4-d133f23328fa\"} | 英语绘本 | 2 | 学而思 | 22963207 |\n| 1795685441202 | 39.144.46.30 | 1795685444 | e95b35c5-27c1-4157-b3a0-d6e97cc65b19 | 回调测评结果给H5：{\"result\":{\"accuracy\":83,\"audioSentenceId\":\"<id-card>-3\",\"cosUrl\":\"\",\"details\":[{\"snt_details\":[{\"char\":\"Harriet\",\"chn_char\":\"Harriet\",\"score\":84},{\"char\":\"had\",\"chn_char\":\"had\",\"score\":96},{\"char\":\"to\",\"chn_char\":\"to\",\"score\":74},{\"char\":\"work\",\"chn_char\":\"work\",\"score\":90},{\"char\":\"hard\",\"chn_char\":\"hard\",\"score\":94},{\"char\":\"for\",\"chn_char\":\"for\",\"score\":96},{\"char\":\"no\",\"chn_char\":\"no\",\"score\":67},{\"char\":\"pay\",\"chn_char\":\"pay\",\"score\":88}]},{\"snt_details\":[{\"char\":\"Harriet\",\"chn_char\":\"Harriet\",\"score\":84},{\"char\":\"was\",\"chn_char\":\"was\",\"score\":86},{\"char\":\"not\",\"chn_char\":\"not\",\"score\":75},{\"char\":\"treated\",\"chn_char\":\"treated\",\"score\":78},{\"char\":\"well\",\"chn_char\":\"well\",\"score\":79}]}],\"fluency\":77,\"integrity\":100,\"overall\":82,\"url\":\"/storage/emulated/0/Android/data/com.xes.cloudlearning.hd/files/xesEnglish/enlibrary/LOCALPATH/f6c1607d-550d-4ee7-be8c-7bc9f8095865.mp3\",\"volume\":69.119995,\"wavetime\":10039}} | 英语绘本 | 5 | 学而思HD | 18581745 |\n| 1795685441144 | 39.144.46.30 | 1795685444 | e95b35c5-27c1-4157-b3a0-d6e97cc65b19 | 测评完成：{\"code\":1002,\"data\":{\"model_version\":\"evl.engeneral.child.off.v2.5.1\",\"core_type\":\"en.pred.score\",\"rank\":100,\"grade_tight\":1,\"speech_duration\":10039,\"volume\":69.1199951171875,\"fluency\":{\"overall\":77},\"sentences\":[{\"text\":\"Harriet had to work hard for no pay.\",\"score\":85,\"snt_details\":[{\"word\":\"Harriet\",\"score\":84,\"is_oov\":0,\"start\":60,\"end\":740},{\"word\":\"had\",\"score\":96,\"is_oov\":0,\"start\":820,\"end\":1180},{\"word\":\"to\",\"score\":74,\"is_oov\":0,\"start\":1260,\"end\":1560},{\"word\":\"work\",\"score\":90,\"is_oov\":0,\"start\":1660,\"end\":2180},{\"word\":\"hard\",\"score\":94,\"is_oov\":0,\"start\":2320,\"end\":2700},{\"word\":\"for\",\"score\":96,\"is_oov\":0,\"start\":2840,\"end\":3280},{\"word\":\"no\",\"score\":67,\"is_oov\":0,\"start\":3640,\"end\":4300},{\"word\":\"pay\",\"score\":88,\"is_oov\":0,\"start\":4780,\"end\":4980}]},{\"text\":\"Harriet was not treated well.\",\"score\":81,\"snt_details\":[{\"word\":\"Harriet\",\"score\":84,\"is_oov\":0,\"start\":6100,\"end\":7120},{\"word\":\"was\",\"score\":86,\"is_oov\":0,\"start\":7200,\"end\":7540},{\"word\":\"not\",\"score\":75,\"is_oov\":0,\"start\":7700,\"end\":8360},{\"word\":\"treated\",\"score\":78,\"is_oov\":0,\"start\":8640,\"end\":9280},{\"word\":\"well\",\"score\":79,\"is_oov\":0,\"start\":9440,\"end\":9820}]}],\"total_score\":82,\"pron_score\":83,\"integrity\":100},\"msg\":\"\",\"requestId\":\"df0851e9-d960-44fd-aa85-e53a8a09c8ca\"} | 英语绘本 | 5 | 学而思HD | 18581745 |\n| 1795685430023 | 39.144.46.30 | 1795685432 | e95b35c5-27c1-4157-b3a0-d6e97cc65b19 | 回调测评结果给H5：{\"result\":{\"accuracy\":0,\"audioSentenceId\":\"<id-card>-3\",\"cosUrl\":\"\",\"details\":[{\"snt_details\":[{\"char\":\"Harriet\",\"chn_char\":\"Harriet\",\"score\":0},{\"char\":\"had\",\"chn_char\":\"had\",\"score\":0},{\"char\":\"to\",\"chn_char\":\"to\",\"score\":0},{\"char\":\"work\",\"chn_char\":\"work\",\"score\":0},{\"char\":\"hard\",\"chn_char\":\"hard\",\"score\":0},{\"char\":\"for\",\"chn_char\":\"for\",\"score\":0},{\"char\":\"no\",\"chn_char\":\"no\",\"score\":0},{\"char\":\"pay\",\"chn_char\":\"pay\",\"score\":0}]},{\"snt_details\":[{\"char\":\"Harriet\",\"chn_char\":\"Harriet\",\"score\":0},{\"char\":\"was\",\"chn_char\":\"was\",\"score\":0},{\"char\":\"not\",\"chn_char\":\"not\",\"score\":0},{\"char\":\"treated\",\"chn_char\":\"treated\",\"score\":0},{\"char\":\"well\",\"chn_char\":\"well\",\"score\":0}]}],\"fluency\":92,\"integrity\":0,\"overall\":0,\"url\":\"/storage/emulated/0/Android/data/com.xes.cloudlearning.hd/files/xesEnglish/enlibrary/LOCALPATH/b8ca7e14-5736-4b47-9b23-399a409c14ae.mp3\",\"volume\":67.909996,\"wavetime\":2519}} | 英语绘本 | 5 | 学而思HD | 18581745 |\n| 1795685429988 | 39.144.46.30 | 1795685432 | e95b35c5-27c1-4157-b3a0-d6e97cc65b19 | 测评完成：{\"code\":1002,\"data\":{\"model_version\":\"evl.engeneral.child.off.v2.5.1\",\"core_type\":\"en.pred.score\",\"rank\":100,\"grade_tight\":1,\"speech_duration\":2519,\"volume\":67.90999603271484,\"fluency\":{\"overall\":92},\"sentences\":[{\"text\":\"Harriet had to work hard for no pay.\",\"score\":0,\"snt_details\":[{\"word\":\"Harriet\",\"score\":0,\"is_oov\":0,\"start\":0,\"end\":0},{\"word\":\"had\",\"score\":0,\"is_oov\":0,\"start\":0,\"end\":0},{\"word\":\"to\",\"score\":0,\"is_oov\":0,\"start\":0,\"end\":0},{\"word\":\"work\",\"score\":0,\"is_oov\":0,\"start\":0,\"end\":0},{\"word\":\"hard\",\"score\":0,\"is_oov\":0,\"start\":0,\"end\":0},{\"word\":\"for\",\"score\":0,\"is_oov\":0,\"start\":0,\"end\":0},{\"word\":\"no\",\"score\":0,\"is_oov\":0,\"start\":0,\"end\":0},{\"word\":\"pay\",\"score\":0,\"is_oov\":0,\"start\":0,\"end\":0}]},{\"text\":\"Harriet was not treated well.\",\"score\":0,\"snt_details\":[{\"word\":\"Harriet\",\"score\":0,\"is_oov\":0,\"start\":0,\"end\":0},{\"word\":\"was\",\"score\":0,\"is_oov\":0,\"start\":0,\"end\":0},{\"word\":\"not\",\"score\":0,\"is_oov\":0,\"start\":0,\"end\":0},{\"word\":\"treated\",\"score\":0,\"is_oov\":0,\"start\":0,\"end\":0},{\"word\":\"well\",\"score\":0,\"is_oov\":0,\"start\":0,\"end\":0}]}],\"total_score\":0,\"pron_score\":0,\"integrity\":0},\"msg\":\"\",\"requestId\":\"e18a654e-86f9-43ca-be69-4f3693a97952\"} | 英语绘本 | 5 | 学而思HD | 18581745 |\n| 1795685423646 | 39.144.46.30 | 1795685426 | e95b35c5-27c1-4157-b3a0-d6e97cc65b19 | 回调测评结果给H5：{\"result\":{\"accuracy\":81,\"audioSentenceId\":\"<id-card>-3\",\"cosUrl\":\"\",\"details\":[{\"snt_details\":[{\"char\":\"Harriet\",\"chn_char\":\"Harriet\",\"score\":78},{\"char\":\"had\",\"chn_char\":\"had\",\"score\":95},{\"char\":\"to\",\"chn_char\":\"to\",\"score\":79},{\"char\":\"work\",\"chn_char\":\"work\",\"score\":92},{\"char\":\"hard\",\"chn_char\":\"hard\",\"score\":86},{\"char\":\"for\",\"chn_char\":\"for\",\"score\":80},{\"char\":\"no\",\"chn_char\":\"no\",\"score\":80},{\"char\":\"pay\",\"chn_char\":\"pay\",\"score\":94}]},{\"snt_details\":[{\"char\":\"Harriet\",\"chn_char\":\"Harriet\",\"score\":86},{\"char\":\"was\",\"chn_char\":\"was\",\"score\":88},{\"char\":\"not\",\"chn_char\":\"not\",\"score\":76},{\"char\":\"treated\",\"chn_char\":\"treated\",\"score\":18},{\"char\":\"well\",\"chn_char\":\"well\",\"score\":82}]}],\"fluency\":74,\"integrity\":100,\"overall\":80,\"url\":\"/storage/emulated/0/Android/data/com.xes.cloudlearning.hd/files/xesEnglish/enlibrary/LOCALPATH/ff7d918e-c5b9-4d9c-be83-9c62fe4402af.mp3\",\"volume\":68.119995,\"wavetime\":11799}} | 英语绘本 | 5 | 学而思HD | 18581745 |\n| 1795685423566 | 39.144.46.30 | 1795685426 | e95b35c5-27c1-4157-b3a0-d6e97cc65b19 | 测评完成：{\"code\":1002,\"data\":{\"model_version\":\"evl.engeneral.child.off.v2.5.1\",\"core_type\":\"en.pred.score\",\"rank\":100,\"grade_tight\":1,\"speech_duration\":11799,\"volume\":68.1199951171875,\"fluency\":{\"overall\":74},\"sentences\":[{\"text\":\"Harriet had to work hard for no pay.\",\"score\":84,\"snt_details\":[{\"word\":\"Harriet\",\"score\":78,\"is_oov\":0,\"start\":180,\"end\":1140},{\"word\":\"had\",\"score\":95,\"is_oov\":0,\"start\":1240,\"end\":1580},{\"word\":\"to\",\"score\":79,\"is_oov\":0,\"start\":1660,\"end\":1940},{\"word\":\"work\",\"score\":92,\"is_oov\":0,\"start\":2080,\"end\":2640},{\"word\":\"hard\",\"score\":86,\"is_oov\":0,\"start\":2800,\"end\":3260},{\"word\":\"for\",\"score\":80,\"is_oov\":0,\"start\":3300,\"end\":3820},{\"word\":\"no\",\"score\":80,\"is_oov\":0,\"start\":3900,\"end\":4060},{\"word\":\"pay\",\"score\":94,\"is_oov\":0,\"start\":4280,\"end\":4500}]},{\"text\":\"Harriet was not treated well.\",\"score\":75,\"snt_details\":[{\"word\":\"Harriet\",\"score\":86,\"is_oov\":0,\"start\":6060,\"end\":7320},{\"word\":\"was\",\"score\":88,\"is_oov\":0,\"start\":7460,\"end\":7820},{\"word\":\"not\",\"score\":76,\"is_oov\":0,\"start\":8000,\"end\":8720},{\"word\":\"treated\",\"score\":18,\"is_oov\":0,\"start\":9320,\"end\":10080},{\"word\":\"well\",\"score\":82,\"is_oov\":0,\"start\":11080,\"end\":11540}]}],\"total_score\":80,\"pron_score\":81,\"integrity\":100},\"msg\":\"\",\"requestId\":\"f4ca3b7c-c844-44ff-bdc6-b656679204dd\"} | 英语绘本 | 5 | 学而思HD | 18581745 |\n| 1795661732689 | 123.146.119.187 | 1795661734 |  | 回调测评结果给H5：{\"result\":{\"accuracy\":4,\"audioSentenceId\":\"1474424463385579520-20\",\"cosUrl\":\"\",\"details\":[{\"char\":\"leara\",\"chn_char\":\"leara\",\"score\":3},{\"char\":\"finds\",\"chn_char\":\"finds\",\"score\":3},{\"char\":\"a\",\"chn_char\":\"a\",\"score\":3},{\"char\":\"hat\",\"chn_char\":\"hat\",\"score\":3},{\"char\":\"for\",\"chn_char\":\"for\",\"score\":3},{\"char\":\"her\",\"chn_char\":\"her\",\"score\":3},{\"char\":\"sister\",\"chn_char\":\"sister\",\"score\":3},{\"char\":\"it\",\"chn_char\":\"it\",\"score\":3},{\"char\":\"costs\",\"chn_char\":\"costs\",\"score\":3},{\"char\":\"fifty-seven\",\"chn_char\":\"fifty-seven\",\"score\":3},{\"char\":\"cents\",\"chn_char\":\"cents\",\"score\":3},{\"char\":\"she\",\"chn_char\":\"she\",\"score\":3},{\"char\":\"pays\",\"chn_char\":\"pays\",\"score\":3},{\"char\":\"for\",\"chn_char\":\"for\",\"score\":3},{\"char\":\"it\",\"chn_char\":\"it\",\"score\":3},{\"char\":\"with\",\"chn_char\":\"with\",\"score\":3},{\"char\":\"three\",\"chn_char\":\"three\",\"score\":3},{\"char\":\"quarters\",\"chn_char\":\"quarters\",\"score\":3},{\"char\":\"that\",\"chn_char\":\"that\",\"score\":3},{\"char\":\"is\",\"chn_char\":\"is\",\"score\":3},{\"char\":\"seventy-five\",\"chn_char\":\"seventy-five\",\"score\":3},{\"char\":\"cents\",\"chn_char\":\"cents\",\"score\":3},{\"char\":\"she\",\"chn_char\":\"she\",\"score\":3},{\"char\":\"can\\u0027t\",\"chn_char\":\"can\\u0027t\",\"score\":3},{\"char\":\"pay\",\"chn_char\":\"pay\",\"score\":3},{\"char\":\"with\",\"chn_char\":\"with\",\"score\":3},{\"char\":\"just\",\"chn_char\":\"just\",\"score\":3},{\"char\":\"two\",\"chn_char\":\"two\",\"score\":3},{\"char\":\"quarters\",\"chn_char\":\"quarters\",\"score\":3},{\"char\":\"because\",\"chn_char\":\"because\",\"score\":3},{\"char\":\"fifty\",\"chn_char\":\"fifty\",\"score\":3},{\"char\":\"cents\",\"chn_char\":\"cents\",\"score\":3},{\"char\":\"is\",\"chn_char\":\"is\",\"score\":3},{\"char\":\"less\",\"chn_char\":\"less\",\"score\":3},{\"char\":\"than\",\"chn_char\":\"than\",\"score\":3},{\"char\":\"the\",\"chn_char\":\"the\",\"score\":3},{\"char\":\"price\",\"chn_char\":\"price\",\"score\":3},{\"char\":\"of\",\"chn_char\":\"of\",\"score\":3},{\"char\":\"the\",\"chn_char\":\"the\",\"score\":3},{\"char\":\"hat\",\"chn_char\":\"hat\",\"score\":3}],\"eval_type\":1,\"fluency\":3,\"integrity\":0,\"overall\":8,\"url\":\"/storage/emulated/0/Android/data/com.xes.jazhanghui.activity/files/xesEnglish/enlibrary/LOCALPATH/b7c25126-27b4-4c69-928d-56c182f9de9a.mp3\",\"volume\":36.12,\"wavetime\":110}} | 初始化 | 2 | 学而思 | 16913832 |\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "收银台",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 20,
+        "time": "3d",
+        "topic": "prod-android",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795427952 end=1795687152 total=0 progress=Complete elapsed_ms=2 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "拉起",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 20,
+        "time": "3d",
+        "topic": "prod-android",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795427952 end=1795687152 total=0 progress=Complete elapsed_ms=2 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "search_services",
+      "args": {
+        "env": "prod",
+        "keyword": "pay"
+      },
+      "result_text": "{\"source\":\"logcenter\",\"result_type\":\"unauthorized_found\",\"services\":[{\"id\":11902,\"name\":\"parent-pay-rpc\",\"topic\":\"container_parent-pay-rpc\",\"username\":\"孙卓标\",\"uid\":\"034474\",\"log_type\":null,\"status\":null},{\"id\":2488,\"name\":\"paymentapi\",\"topic\":\"container-paymentapi_12_2488\",\"username\":\"冯凯\",\"uid\":\"225588\",\"log_type\":null,\"status\":null},{\"id\":4356,\"name\":\"monkey-pay-service日志收集\",\"topic\":\"container-trace_14_4356\",\"username\":\"周聪\",\"uid\":\"148014\",\"log_type\":null,\"status\":null},{\"id\":6170,\"name\":\"nextscmqueuepaymsg\",\"topic\":\"container-trace_77_6170\",\"username\":\"杨成林\",\"uid\":\"175501\",\"log_type\":null,\"status\":null},{\"id\":1684,\"name\":\"paymentv2api日志\",\"topic\":\"container-paymentv2api_12_1684\",\"username\":\"肖涛\",\"uid\":\"171784\",\"log_type\":null,\"status\":null},{\"id\":10706,\"name\":\"science-pay-rpc\",\"topic\":\"container_science-pay-rpc\",\"username\":\"宋文波\",\"uid\":\"363482\",\"log_type\":null,\"status\":null},{\"id\":10879,\"name\":\"container_learning-prod-pay\",\"topic\":\"container_learning-prod-pay\",\"username\":\"陈广超\",\"uid\":\"177652\",\"log_type\":null,\"status\":null},{\"id\":8876,\"name\":\"container_math_pay\",\"topic\":\"container_math_pay\",\"username\":\"尤家荞\",\"uid\":\"370540\",\"log_type\":null,\"status\":null},{\"id\":7837,\"name\":\"pay-rpc\",\"topic\":\"container_pay_rpc\",\"username\":\"周志\",\"uid\":\"148614\",\"log_type\":null,\"status\":null},{\"id\":9393,\"name\":\"gz-campaign-daemon-cpm-paydataproccess\",\"topic\":\"container_gz-camp-dm-paydataproccessxeslog_8_9393\",\"username\":\"曹志宏\",\"uid\":\"293671\",\"log_type\":null,\"status\":null},{\"id\":8406,\"name\":\"pay-rpc-wx-channels-callback\",\"topic\":\"container_pay-rpc-wx-channels-callback\",\"username\":\"周志\",\"uid\":\"148614\",\"log_type\":null,\"status\":null},{\"id\":8407,\"name\":\"pay-rpc-wx-channel\",\"topic\":\"container_77_8407\",\"username\":\"周志\",\"uid\":\"148614\",\"log_type\":null,\"status\":null},{\"id\":8408,\"name\":\"pay-rpc-wx\",\"topic\":\"container_77_8408\",\"username\":\"周志\",\"uid\":\"148614\",\"log_type\":null,\"status\":null},{\"id\":8409,\"name\":\"pay-rpc-wx-channel-1\",\"topic\":\"container_77_8409\",\"username\":\"周志\",\"uid\":\"148614\",\"log_type\":null,\"status\":null},{\"id\":10180,\"name\":\"yw_pay-rpc\",\"topic\":\"container_yw_pay-rpc\",\"username\":\"王一晨\",\"uid\":\"132519\",\"log_type\":null,\"status\":null},{\"id\":5261,\"name\":\"payment\",\"topic\":\"container-trace_76_5261\",\"username\":\"王志鹏\",\"uid\":\"278367\",\"log_type\":null,\"status\":null},{\"id\":5262,\"name\":\"paymentapi\",\"topic\":\"container-trace_76_5262\",\"username\":\"王志鹏\",\"uid\":\"278367\",\"log_type\":null,\"status\":null},{\"id\":5270,\"name\":\"paymentv2api\",\"topic\":\"container-trace_76_5270\",\"username\":\"王志鹏\",\"uid\":\"278367\",\"log_type\":null,\"status\":null},{\"id\":1683,\"name\":\"payment日志服务\",\"topic\":\"container-payment.xueersi.com_12_1683\",\"username\":\"肖涛\",\"uid\":\"171784\",\"log_type\":null,\"status\":null},{\"id\":5593,\"name\":\"pay-trade-txprod\",\"topic\":\"container-catalinarolling_78_5593\",\"username\":\"陈闯\",\"uid\":\"129903\",\"log_type\":null,\"status\":null}]}",
+      "fidelity": "full"
+    },
+    {
+      "tool": "search_services",
+      "args": {
+        "env": "prod",
+        "keyword": "order"
+      },
+      "result_text": "{\"source\":\"logcenter\",\"result_type\":\"unauthorized_found\",\"services\":[{\"id\":809,\"name\":\"order_api\",\"topic\":\"basiclog-trace_14_10000276\",\"username\":\"周聪\",\"uid\":\"148014\",\"log_type\":null,\"status\":null},{\"id\":12259,\"name\":\"dm-order-consumer\",\"topic\":\"container_12_12259\",\"username\":\"李闯\",\"uid\":\"094799\",\"log_type\":null,\"status\":null},{\"id\":12168,\"name\":\"tf-replay-recorder\",\"topic\":\"container_1_12168\",\"username\":\"杨志伟\",\"uid\":\"403296\",\"log_type\":null,\"status\":null},{\"id\":8287,\"name\":\"【kf-binlog】wx_kfgzt_workbench_server->xes_workorders\",\"topic\":\"topic\",\"username\":\"槐永太\",\"uid\":\"048886\",\"log_type\":null,\"status\":null},{\"id\":7525,\"name\":\"wms_return_stock_orders\",\"topic\":\"topic\",\"username\":\"赵一鸣\",\"uid\":\"085809\",\"log_type\":null,\"status\":null},{\"id\":4466,\"name\":\"ads-bury-order-paid\",\"topic\":\"container-adengineburyorderpaid_8_4466\",\"username\":\"马运运\",\"uid\":\"086718\",\"log_type\":null,\"status\":null},{\"id\":10103,\"name\":\"eye_script_dy_order\",\"topic\":\"container_eye_script_dy_order\",\"username\":\"杨兴亚\",\"uid\":\"081471\",\"log_type\":null,\"status\":null},{\"id\":10117,\"name\":\"eye_script_dy-order-50591207\",\"topic\":\"container_eye_script_dy-order-50591207\",\"username\":\"杨兴亚\",\"uid\":\"081471\",\"log_type\":null,\"status\":null},{\"id\":10119,\"name\":\"eye_script_wx-order-wx5a6ba2986eaa4e62\",\"topic\":\"container_wx-order-wx5a6ba2986eaa4e62\",\"username\":\"杨兴亚\",\"uid\":\"081471\",\"log_type\":null,\"status\":null},{\"id\":11655,\"name\":\"dy-order-195598619\",\"topic\":\"container_98_11655\",\"username\":\"李闯\",\"uid\":\"094799\",\"log_type\":null,\"status\":null},{\"id\":10120,\"name\":\"eye_script_wx-order-wxd06cde3e7bd0dbf3\",\"topic\":\"container_eye_script_wx-order-wxd06cde3e7bd0dbf3\",\"username\":\"杨兴亚\",\"uid\":\"081471\",\"log_type\":null,\"status\":null},{\"id\":10121,\"name\":\"eye_script_ks-order-2922019663\",\"topic\":\"container_eye_script_ks-order-2922019663\",\"username\":\"杨兴亚\",\"uid\":\"081471\",\"log_type\":null,\"status\":null},{\"id\":10122,\"name\":\"eye_script_ks-order-3197432736\",\"topic\":\"container_eye_script_ks-order-3197432736\",\"username\":\"杨兴亚\",\"uid\":\"081471\",\"log_type\":null,\"status\":null},{\"id\":10123,\"name\":\"eye_script_red-order-6151a06cec474e0001cfc3b6\",\"topic\":\"container_eye_script_red-order-6151a06cec474e0001cfc3b6\",\"username\":\"杨兴亚\",\"uid\":\"081471\",\"log_type\":null,\"status\":null},{\"id\":10124,\"name\":\"eye_script_red-order-63d4daf6783b7900010d1cc5\",\"topic\":\"container_eye_script_red-order-63d4daf6783b7900010d1cc5\",\"username\":\"杨兴亚\",\"uid\":\"081471\",\"log_type\":null,\"status\":null},{\"id\":7335,\"name\":\"wms-svc-sale-order-pack-other-out\",\"topic\":\"container_40_7335\",\"username\":\"赵一鸣\",\"uid\":\"085809\",\"log_type\":null,\"status\":null},{\"id\":9709,\"name\":\"be_member_rights_command_clean_book_order\",\"topic\":\"container_be_member_rights_command_clean_book_order\",\"username\":\"杨兴亚\",\"uid\":\"081471\",\"log_type\":null,\"status\":null},{\"id\":3117,\"name\":\"orderserverprod\",\"topic\":\"container_8_3117\",\"username\":\"刘鹏飞\",\"uid\":\"264106\",\"log_type\":null,\"status\":null},{\"id\":11700,\"name\":\"order-timeout-cancel-script\",\"topic\":\"container_order-timeout-cancel-script\",\"username\":\"隋同贤\",\"uid\":\"107320\",\"log_type\":null,\"status\":null},{\"id\":4594,\"name\":\"porder-api\",\"topic\":\"container-trace_71_4594\",\"username\":\"程川川\",\"uid\":\"264560\",\"log_type\":null,\"status\":null},{\"id\":7648,\"name\":\"scm-order-daemon\",\"topic\":\"container_trace_40_7645\",\"username\":\"刘恩松\",\"uid\":\"171534\",\"log_type\":null,\"status\":null},{\"id\":7823,\"name\":\"prep-class-job-orderConsumer\",\"topic\":\"container_prep-class-job-orderconsumer\",\"username\":\"刘李晶\",\"uid\":\"311104\",\"log_type\":null,\"status\":null},{\"id\":10106,\"name\":\"kf-workorder-task-online-json\",\"topic\":\"container_kf-workorder-task-online-json\",\"username\":\"辛育全\",\"uid\":\"234780\",\"log_type\":null,\"status\":null},{\"id\":1031,\"name\":\"[续报]orderv2api日志\",\"topic\":\"container-trace_12_1031\",\"username\":\"郭绍民\",\"uid\":\"142191\",\"log_type\":null,\"status\":null},{\"id\":5824,\"name\":\"kf-workorders-api\",\"topic\":\"container-trace_12_5824\",\"username\":\"曾强\",\"uid\":\"226145\",\"log_type\":null,\"status\":null},{\"id\":1096,\"name\":\"交易orderapi日志\",\"topic\":\"basiclog-trace_12_1096\",\"username\":\"郭绍民\",\"uid\":\"142191\",\"log_type\":null,\"status\":null},{\"id\":4211,\"name\":\"monkey-order-api日志收集\",\"topic\":\"container-trace_14_4211\",\"username\":\"周聪\",\"uid\":\"148014\",\"log_type\":null,\"status\":null},{\"id\":11274,\"name\":\"orderapi灰度\",\"topic\":\"container_orderapi_12_11274\",\"username\":\"杜芝若\",\"uid\":\"349513\",\"log_type\":null,\"status\":null},{\"id\":9152,\"name\":\"xes_plarform_order_4\",\"topic\":\"topic\",\"username\":\"郭绍民\",\"uid\":\"142191\",\"log_type\":null,\"status\":null},{\"id\":9150,\"name\":\"xes_plarform_order_2\",\"topic\":\"topic\",\"username\":\"郭绍民\",\"uid\":\"142191\",\"log_type\":null,\"status\":null},{\"id\":9151,\"name\":\"xes_plarform_order_3\",\"topic\":\"topic\",\"username\":\"郭绍民\",\"uid\":\"142191\",\"log_type\":null,\"status\":null},{\"id\":9149,\"name\":\"xes_plarform_order_1\",\"topic\":\"topic\",\"username\":\"郭绍民\",\"uid\":\"142191\",\"log_type\":null,\"status\":null},{\"id\":8632,\"name\":\"recorder-online\",\"topic\":\"container_9_8632\",\"username\":\"崔文超\",\"uid\":\"349340\",\"log_type\":null,\"status\":null},{\"id\":10495,\"name\":\"gm_tal_after_sale_order_binlog_gray\",\"topic\":\"topic\",\"username\":\"刘恩松\",\"uid\":\"171534\",\"log_type\":null,\"status\":null},{\"id\":10496,\"name\":\"gm_platform_after_sale_order_binlog_fz\",\"topic\":\"topic\",\"username\":\"刘恩松\",\"uid\":\"171534\",\"log_type\":null,\"status\":null},{\"id\":10494,\"name\":\"gm_platform_after_sale_order_binlog_gray\",\"topic\":\"topic\",\"username\":\"刘恩松\",\"uid\":\"171534\",\"log_type\":null,\"status\":null},{\"id\":10492,\"name\":\"gm_platform_after_sale_order_binlog\",\"topic\":\"topic\",\"username\":\"刘恩松\",\"uid\":\"171534\",\"log_type\":null,\"status\":null},{\"id\":10497,\"name\":\"gm_tal_after_sale_order_binlog_fz\",\"topic\":\"topic\",\"username\":\"刘恩松\",\"uid\":\"171534\",\"log_type\":null,\"status\":null},{\"id\":10493,\"name\":\"gm_tal_after_sale_order_binlog\",\"topic\":\"topic\",\"username\":\"刘恩松\",\"uid\":\"171534\",\"log_type\":null,\"status\":null},{\"id\":10481,\"name\":\"拉旺店通订单定时任务\",\"topic\":\"container_ls-pull-wdt-order\",\"username\":\"赵志刚\",\"uid\":\"373936\",\"log_type\":null,\"status\":null},{\"id\":10443,\"name\":\"business-order-provider-doublealive-gray\",\"topic\":\"container_businessorderprovidergray\",\"username\":\"宗召展\",\"uid\":\"146970\",\"log_type\":null,\"status\":null},{\"id\":10442,\"name\":\"business-order-server-doublealive-gray\",\"topic\":\"container_businessorderservergray\",\"username\":\"宗召展\",\"uid\":\"146970\",\"log_type\":null,\"status\":null},{\"id\":9373,\"name\":\"kf-workorder-job-online\",\"topic\":\"container_kf-workorder-job-online\",\"username\":\"辛育全\",\"uid\":\"234780\",\"log_type\":null,\"status\":null},{\"id\":9374,\"name\":\"kf-workorder-job-online-json\",\"topic\":\"container_kf-workorder-job-online-json\",\"username\":\"辛育全\",\"uid\":\"234780\",\"log_type\":null,\"status\":null},{\"id\":8889,\"name\":\"order2es-gray\",\"topic\":\"container_order2es_12_8889\",\"username\":\"王明\",\"uid\":\"V0029684\",\"log_type\":null,\"status\":null},{\"id\":9467,\"name\":\"invoice-orders-equal-online\",\"topic\":\"container_check-invoices-orders-equal\",\"username\":\"何晓东\",\"uid\":\"297933\",\"log_type\":null,\"status\":null},{\"id\":5641,\"name\":\"porder_pts\",\"topic\":\"container-trace_12_5641\",\"username\":\"赵泽溥\",\"uid\":\"255986\",\"log_type\":null,\"status\":null},{\"id\":8731,\"name\":\"order2es-sync-diffdata-db2es-online\",\"topic\":\"container_order2es_12_8731\",\"username\":\"王明\",\"uid\":\"V0029684\",\"log_type\":null,\"status\":null},{\"id\":7972,\"name\":\"scm-order-product-gray\",\"topic\":\"container_scm-order-product-gray\",\"username\":\"韩青松\",\"uid\":\"119436\",\"log_type\":null,\"status\":null},{\"id\":7219,\"name\":\"赠品订单对外服务api\",\"topic\":\"container_scm-order_40_7219\",\"username\":\"吴冰洋\",\"uid\":\"290899\",\"log_type\":null,\"status\":null},\"[…44 more items]\"]}",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "ActivityNotFound",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 20,
+        "time": "3d",
+        "topic": "prod-android",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795427958 end=1795687158 total=0 progress=Complete elapsed_ms=257 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "openURL",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 20,
+        "time": "3d",
+        "topic": "prod-android",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795427958 end=1795687158 total=0 progress=Complete elapsed_ms=27 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "topic": "prod-android",
+        "time": "3d",
+        "query": "招商银行",
+        "size": 20,
+        "from_": 0,
+        "reverse": true,
+        "full": false,
+        "vendor": "aliyun",
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "region": "cn-beijing"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795488420 end=1795747620 total=0 progress=Complete elapsed_ms=66 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "招商银行",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 10,
+        "time": "3d",
+        "topic": "prod-ios",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-ios（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795488423 end=1795747623 total=0 progress=Complete elapsed_ms=242 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "Onenet",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 10,
+        "time": "3d",
+        "topic": "prod-android",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795488424 end=1795747624 total=0 progress=Complete elapsed_ms=258 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "pay",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 5,
+        "time": "1h",
+        "topic": "prod-android",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=1h start=1795744028 end=1795747628 total=0 progress=Complete elapsed_ms=2 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "*",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 3,
+        "time": "1h",
+        "topic": "prod-android",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（3 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=1h start=1795744030 end=1795747630 total=3 progress=Complete elapsed_ms=3 count=3 returned_count=3 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n公共：__source__=Android; __topic__=; customtraceid=; core=1; sn=\n\n| timestamp | __tag__:__client_ip__ | __time__ | appid | desc | eventid | eventname | exception | gid | pageid | uid |\n|---|---|---|---|---|---|---|---|---|---|---|\n| 1795747620614 | 220.197.72.8 | 1795747626 | log-fe-native-android-001-prod | 断开连接 | WS_POINT_5 | WS | {\"request_id\":\"\",\"session_id\":\"\",\"active\":false,\"current_state\":\"Idle\",\"app_version\":\"7.105.5\",\"os_version\":\"16\",\"device_model\":\"V2502A\",\"isForeground\":true,\"isNetAvailable\":true,\"data\":\"reason=NORMAL-1000-Normal Closure\"} |  | AiFullScreenDialog |  |\n| 1795747616729 | 220.197.72.8 | 1795747626 | log-fe-native-android-001-prod | 断开连接 | WS_POINT_5 | WS | {\"request_id\":\"\",\"session_id\":\"\",\"active\":false,\"current_state\":\"Idle\",\"app_version\":\"7.105.5\",\"os_version\":\"16\",\"device_model\":\"V2502A\",\"isForeground\":true,\"isNetAvailable\":true,\"data\":\"reason=NORMAL-1000-Normal Closure\"} |  | AiFullScreenDialog | 17461425 |\n| 1795747621512 | 120.225.27.124 | 1795747625 | log-eagle-0005-prod | 回调测评结果给H5：{\"result\":{\"accuracy\":4,\"audioSentenceId\":\"1382103279000756224-20\",\"cosUrl\":\"\",\"details\":[{\"char\":\"zookeeper\",\"chn_char\":\"zookeeper\",\"score\":3},{\"char\":\"is\",\"chn_char\":\"is\",\"score\":3},{\"char\":\"sleeping\",\"chn_char\":\"sleeping\",\"score\":3},{\"char\":\"animals\",\"chn_char\":\"animals\",\"score\":3},{\"char\":\"are\",\"chn_char\":\"are\",\"score\":3},{\"char\":\"drawing\",\"chn_char\":\"drawing\",\"score\":3},{\"char\":\"a\",\"chn_char\":\"a\",\"score\":3},{\"char\":\"moustache\",\"chn_char\":\"moustache\",\"score\":3},{\"char\":\"on\",\"chn_char\":\"on\",\"score\":3},{\"char\":\"his\",\"chn_char\":\"his\",\"score\":3},{\"char\":\"face\",\"chn_char\":\"face\",\"score\":3}],\"eval_type\":1,\"fluency\":3,\"integrity\":0,\"overall\":0,\"url\":\"/storage/emulated/0/Android/data/com.xes.jazhanghui.activity/files/xesEnglish/enlibrary/LOCALPATH/4e9e19d1-2b2f-4612-8c82-5e68e3b9b2c6.mp3\",\"volume\":29.16,\"wavetime\":2030}} | 初始化 | TalVoiceEvalManager |  | 2 | 学而思 | 16357535 |\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "8-4-1",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 3,
+        "time": "3d",
+        "topic": "prod-android",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795488433 end=1795747633 total=0 progress=Complete elapsed_ms=144 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "招商",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 3,
+        "time": "3d",
+        "topic": "prod-android",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795488434 end=1795747634 total=0 progress=Complete elapsed_ms=83 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "search_both_logs",
+      "args": {
+        "cloud": {
+          "query": "cmb"
+        },
+        "env": "prod",
+        "keyword": null,
+        "max_services": 10,
+        "max_topics": 20,
+        "page": 1,
+        "per_service_size": 20,
+        "query": "cmb",
+        "serviceId": null,
+        "time": "3d"
+      },
+      "result_text": "{\"logcenter\":{\"scanned_services\":0,\"matched_services\":0,\"results\":[],\"elapsed_ms\":0,\"truncated\":{\"services_skipped\":0,\"topics_skipped\":0}},\"cloud\":{\"scanned_topics\":13,\"matched_topics\":0,\"results\":[],\"elapsed_ms\":1542,\"truncated\":{\"services_skipped\":0,\"topics_skipped\":0,\"logs_omitted\":0}},\"partial_failures\":[{\"side\":\"logcenter\",\"error\":{\"code\":\"bad_request\",\"message\":\"keyword 或 serviceId 至少传一个\"}}],\"truncated\":{\"services_skipped\":0,\"topics_skipped\":0,\"logs_omitted\":0}}",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "招行",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 20,
+        "time": "3d",
+        "topic": "*",
+        "vendor": "aliyun"
+      },
+      "result_text": "",
+      "fidelity": "full",
+      "is_error": true
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "招行",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 30,
+        "time": "3d",
+        "topic": "prod-android",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795489003 end=1795748203 total=0 progress=Complete elapsed_ms=48 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "cmb",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 20,
+        "time": "3d",
+        "topic": "prod-android",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795489005 end=1795748205 total=0 progress=Complete elapsed_ms=2 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "招行app支付参数配置获取成功",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 20,
+        "time": "3d",
+        "topic": "prod-android",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795489008 end=1795748208 total=0 progress=Complete elapsed_ms=2 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "CMBApiImp",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 20,
+        "time": "3d",
+        "topic": "prod-android",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795489008 end=1795748208 total=0 progress=Complete elapsed_ms=50 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "*",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 2,
+        "time": "3d",
+        "topic": "prod-android",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（2 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795489010 end=1795748210 total=2 progress=Complete elapsed_ms=4 count=2 returned_count=2 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n公共：__time__=1795748206; __source__=Android; __topic__=; __tag__:__client_ip__=183.210.171.7; uid=24779281; eventname=WS; customtraceid=; pageid=; appid=log-fe-native-android-001-prod; core=1; gid=; sn=\n\n| timestamp | desc | eventid | exception |\n|---|---|---|---|\n| 1795748200392 | 接收消息 | WS_POINT_4 | {\"request_id\":\"\",\"session_id\":\"\",\"active\":false,\"current_state\":\"Ready\",\"app_version\":\"5.106.0\",\"os_version\":\"13\",\"device_model\":\"TALIH-PD2A\",\"isForeground\":true,\"isNetAvailable\":true,\"data\":\"type=text, data={\\\"header\\\":{\\\"request_id\\\":\\\"8747a0ba3f6b47b498a36016cc69ad2e\\\",\\\"session_id\\\":\\\"\\\",\\\"connection_id\\\":\\\"1e23ecfffeec89a0-00000006-00175c5e-2386c468e2d6fa0b-04ccca0b\\\",\\\"app_id\\\":\\\"122401\\\",\\\"agent_id\\\":\\\"\\\",\\\"namespace\\\":\\\"Connection\\\",\\\"name\\\":\\\"Pong\\\",\\\"status\\\":\\\"20000000\\\",\\\"status_text\\\":\\\"Success\\\"}}\"} |\n| 1795748200357 | 发送消息 | WS_POINT_3 | {\"request_id\":\"\",\"session_id\":\"\",\"active\":false,\"current_state\":\"Ready\",\"app_version\":\"5.106.0\",\"os_version\":\"13\",\"device_model\":\"TALIH-PD2A\",\"isForeground\":true,\"isNetAvailable\":true,\"data\":\"name=Ping, data={\\\"header\\\":{\\\"agent_id\\\":\\\"\\\",\\\"app_id\\\":\\\"122401\\\",\\\"client_type\\\":\\\"5\\\",\\\"connection_id\\\":\\\"1e23ecfffeec89a0-00000006-00175c5e-2386c468e2d6fa0b-04ccca0b\\\",\\\"device_id\\\":\\\"TAL2205E027CC884E3867C514D53251DD7DC67E\\\",\\\"message_id\\\":\\\"\\\",\\\"name\\\":\\\"Ping\\\",\\\"namespace\\\":\\\"Connection\\\",\\\"request_id\\\":\\\"8747a0ba3f6b47b498a36016cc69ad2e\\\",\\\"session_id\\\":\\\"\\\",\\\"status\\\":0,\\\"status_text\\\":\\\"\\\",\\\"user_id\\\":\\\"f563c5a631c24da48bf3f9a5fef7c3a8\\\"},\\\"payload\\\":{}}\"} |\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "支付",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 10,
+        "time": "3d",
+        "topic": "prod-android",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795487802 end=1795747002 total=0 progress=Complete elapsed_ms=3 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "ActivityNotFoundException",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 10,
+        "time": "3d",
+        "topic": "prod-android",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795487803 end=1795747003 total=0 progress=Complete elapsed_ms=164 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "CheckstandActivity",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 10,
+        "time": "3d",
+        "topic": "prod-android",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795487807 end=1795747007 total=0 progress=Complete elapsed_ms=2 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "cmbapi",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 10,
+        "time": "3d",
+        "topic": "prod-android",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795487808 end=1795747008 total=0 progress=Complete elapsed_ms=2 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": true,
+        "query": "*",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 2,
+        "time": "15m",
+        "topic": "prod-android",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（2 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=15m start=1795746110 end=1795747010 total=2 progress=Complete elapsed_ms=5 count=2 returned_count=2 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n公共：appid=log-fe-native-android-001-prod; sn=; gid=; eventname=WS; customtraceid=; core=1; __topic__=; __tag__:__receive_time__=1795747004; __time__=1795747003; __source__=Android\n\n| timestamp | __tag__:__client_ip__ | __tag__:__pack_id__ | currentTime | currentTimeFormat | desc | eventid | exception | pageid | uid |\n|---|---|---|---|---|---|---|---|---|---|\n| 1795746997575 | 103.85.174.178 | CEBE80192BED686A-0 | 1795746997583 | 2026-11-27 10:36:37 | 断开连接 | WS_POINT_5 | {\"request_id\":\"\",\"session_id\":\"\",\"active\":false,\"current_state\":\"Idle\",\"app_version\":\"7.106.1\",\"os_version\":\"12\",\"device_model\":\"DCO-AL00\",\"isForeground\":true,\"isNetAvailable\":true,\"data\":\"reason=NORMAL-1000-Normal Closure\"} | AiSearchActivity | 7922994 |\n| 1795746998383 | 114.244.195.120 | 839510570E1A8122-3 | 1795746998260 | 2026-11-27 10:36:38 | 接收消息 | WS_POINT_4 | {\"request_id\":\"\",\"session_id\":\"\",\"active\":false,\"current_state\":\"Ready\",\"app_version\":\"5.106.0\",\"os_version\":\"15\",\"device_model\":\"PA2511\",\"isForeground\":true,\"isNetAvailable\":true,\"data\":\"type=text, data={\\\"header\\\":{\\\"request_id\\\":\\\"14f2c1748ab94e05876dc458a79e4924\\\",\\\"session_id\\\":\\\"\\\",\\\"connection_id\\\":\\\"5e7c75fffe69a56c-00000006-001756f4-0565a124ea0359e8-628b9587\\\",\\\"app_id\\\":\\\"122401\\\",\\\"agent_id\\\":\\\"\\\",\\\"namespace\\\":\\\"Connection\\\",\\\"name\\\":\\\"Pong\\\",\\\"status\\\":\\\"20000000\\\",\\\"status_text\\\":\\\"Success\\\"}}\"} |  | 17524295 |\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "search_both_logs",
+      "args": {
+        "time": "3d",
+        "query": "招商银行",
+        "cloud": {}
+      },
+      "result_text": "{\"logcenter\":{\"scanned_services\":0,\"matched_services\":0,\"results\":[],\"elapsed_ms\":0,\"truncated\":{\"services_skipped\":0,\"topics_skipped\":0}},\"cloud\":{\"scanned_topics\":13,\"matched_topics\":0,\"results\":[],\"elapsed_ms\":1139,\"truncated\":{\"services_skipped\":0,\"topics_skipped\":0,\"logs_omitted\":0}},\"partial_failures\":[{\"side\":\"logcenter\",\"error\":{\"code\":\"bad_request\",\"message\":\"keyword 或 serviceId 至少传一个\"}}],\"truncated\":{\"services_skipped\":0,\"topics_skipped\":0,\"logs_omitted\":0}}",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "query": "cmb",
+        "time": "3d",
+        "topic": "prod-android",
+        "full": false,
+        "size": 20
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795417555 end=1795676755 total=0 progress=Complete elapsed_ms=121 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "query": "ActivityNotFoundException",
+        "time": "3d",
+        "topic": "prod-android",
+        "full": false,
+        "size": 20
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795417555 end=1795676755 total=0 progress=Complete elapsed_ms=48 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "query": "招商",
+        "time": "3d",
+        "topic": "prod-android",
+        "full": false,
+        "size": 20
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795417555 end=1795676755 total=0 progress=Complete elapsed_ms=4 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "full": false,
+        "query": "Checkstand",
+        "size": 10,
+        "time": "3d",
+        "topic": "prod-android"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795417565 end=1795676765 total=0 progress=Complete elapsed_ms=3 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "full": false,
+        "query": "支付",
+        "size": 10,
+        "time": "3d",
+        "topic": "prod-android"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795417565 end=1795676765 total=0 progress=Complete elapsed_ms=3 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "collection": "pysy-front-log",
+        "query": "cmb",
+        "size": 30,
+        "time": "3d",
+        "topic": "prod-android"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795421519 end=1795680719 total=0 progress=Complete elapsed_ms=64 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "collection": "pysy-front-log",
+        "query": "招商",
+        "size": 30,
+        "time": "3d",
+        "topic": "prod-android"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795421519 end=1795680719 total=0 progress=Complete elapsed_ms=3 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "collection": "pysy-front-log",
+        "query": "scheme",
+        "size": 20,
+        "time": "3d",
+        "topic": "prod-android"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-android（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795421524 end=1795680724 total=0 progress=Complete elapsed_ms=59 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    }
+  ],
+  "dropped": []
+}

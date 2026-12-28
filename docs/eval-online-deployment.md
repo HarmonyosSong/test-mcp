@@ -212,7 +212,9 @@ sync_pull(targetDir=eval/datasets)
 - **播种不含 fixtures**：空卷播种只拷播种层顶层 `.yaml/.yml`（§2.1），`fixtures/` 不在播种范围。卷重建后题库可自动恢复，但 fixture 题会退回「无 fixture」行为（照旧打真 log-mcp，日志已过期的题将查空）——需从 git 审计导出恢复 `eval/datasets/fixtures/`。
 - **sync_pull 不含 fixtures**：语义镜像只重序列化题库 YAML，**不拉 fixture 文件**。本地 CLI 评测要回放 fixture 题，须另行同步 `eval/datasets/fixtures/` 目录（git 审计导出或手动拷贝）；缺文件时该题按无 fixture 跑，不报错。此为当前已知边界（§7），如需随 sync_pull 自动拉取可后续加 fixtures 同步端点。
 - **git 审计包含 fixtures**：本地 agent 对镜像目录做审计 commit 时，`eval/datasets/fixtures/*.json` 一并纳入（`git add eval/datasets` 天然覆盖）；fixture 文件含源会话日志原文，体积可观（单题可达数百 KB），属预期。
-- **捕获依赖线上观测**：捕获端点读生产会话的 trace/offload 数据（数据根卷），并要求生产 log-mcp 在线抓 inputSchema 快照；观测目录不存在报 404、schema 抓取失败报 500（不静默降级）。
+- **捕获依赖线上观测**：捕获端点读生产会话的 trace/offload 数据（数据根卷），并要求生产 log-mcp 在线抓 inputSchema 快照；观测目录不存在报 404、schema 抓取失败报 500（不静默降级）。捕获本身只读本地 trace 文件，**不会重新查询已过保留期的线上日志**——只要源会话 trace 还在本地/卷上，就能把当时查到的真实日志抢救成 fixture。
+- **把本地多留存的 fixture 合入生产持久卷**：git 里的 `eval/datasets/fixtures/*.json` 不会随 `sync_pull` 或空卷播种自动进生产卷。合入时用**不覆盖**方式增量拷入持久卷（`cp -n` 或 `rsync --ignore-existing`），避免覆盖生产上新抓的 fixture；拷完可用 `npm --prefix eval run audit-log-fixtures` 在对应环境校验回放。
+- **生产侧补抓本机无 trace 的题**：单题补抓走正式端点 `POST /api/eval-lab/datasets/seed.yaml/cases/<caseId>/capture-log-fixtures`，请求体 `{"conversation_id": "<源会话conv-id>", "message_id": "<可选，限定某一轮助手消息>"}`（挂载前缀按部署 `appPrefix` + `/api/eval-lab`，带鉴权 token/SSO 会话）。批量从生产 DB + trace 目录并集留存可执行 `npm --prefix eval run retain-log-fixtures -- --db <dataRoot>/mastra/runtime.db --datasets <datasetsDir>`（默认只写还没有 fixture 的题，内存回放自检失败不落盘）。当前 `seed.yaml` 待生产补抓的 3 个题号：`case-20261209-1d7220e7f7`、`case-20261209-955e7b996a`、`case-20261209-2956fcb6fe`（若已在线上补抓，运行 `retain-log-fixtures` 会自动跳过已有文件）。
 
 ## 6. 验收清单（照设计 §7 分期展开）
 

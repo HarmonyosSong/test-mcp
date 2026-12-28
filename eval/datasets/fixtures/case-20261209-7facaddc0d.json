@@ -1,0 +1,599 @@
+{
+  "case_id": "case-20261209-7facaddc0d",
+  "source_conversation": "conv-ed833895a6",
+  "source_conversations": [
+    "conv-ed833895a6"
+  ],
+  "captured_at": "2026-12-28T04:57:42.352Z",
+  "tool_schemas": {
+    "search_services": {
+      "type": "object",
+      "properties": {
+        "keyword": {
+          "description": "服务名 / topic / username / uid 模糊匹配",
+          "minLength": 1,
+          "title": "Keyword",
+          "type": "string"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "keyword"
+      ],
+      "title": "search_servicesArguments"
+    },
+    "list_services": {
+      "type": "object",
+      "properties": {
+        "permission": {
+          "default": "authorized",
+          "description": "authorized（默认）/ unauthorized",
+          "title": "Permission",
+          "type": "string"
+        },
+        "page": {
+          "default": 1,
+          "description": "页码，从 1 起",
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "size": {
+          "default": 20,
+          "description": "每页条数，上限 100",
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Size",
+          "type": "integer"
+        },
+        "keyword": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "可选过滤",
+          "title": "Keyword"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "title": "list_servicesArguments"
+    },
+    "get_fields": {
+      "type": "object",
+      "properties": {
+        "serviceId": {
+          "description": "由 search_services / list_services 返回",
+          "minimum": 1,
+          "title": "Serviceid",
+          "type": "integer"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "serviceId"
+      ],
+      "title": "get_fieldsArguments"
+    },
+    "get_storage_type": {
+      "type": "object",
+      "properties": {
+        "serviceId": {
+          "minimum": 1,
+          "title": "Serviceid",
+          "type": "integer"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "serviceId"
+      ],
+      "title": "get_storage_typeArguments"
+    },
+    "count": {
+      "type": "object",
+      "properties": {
+        "serviceId": {
+          "minimum": 1,
+          "title": "Serviceid",
+          "type": "integer"
+        },
+        "time": {
+          "default": "15m",
+          "description": "时间范围。支持：15m/1h/7d/昨天/今天/近7天；今天9:00到10:00；2026-11-11 07:00-07:40；2026-11-11 07:00:00 to 2026-11-11 07:40:00。分隔符可用 到/-/至/to/~，时间可带秒。",
+          "title": "Time",
+          "type": "string"
+        },
+        "query": {
+          "default": "*",
+          "description": "Lucene",
+          "title": "Query",
+          "type": "string"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "serviceId"
+      ],
+      "title": "countArguments"
+    },
+    "query": {
+      "type": "object",
+      "properties": {
+        "serviceId": {
+          "minimum": 1,
+          "title": "Serviceid",
+          "type": "integer"
+        },
+        "time": {
+          "default": "15m",
+          "description": "时间范围。支持：15m/1h/7d/昨天/今天/近7天；今天9:00到10:00；2026-11-11 07:00-07:40；2026-11-11 07:00:00 to 2026-11-11 07:40:00。分隔符可用 到/-/至/to/~，时间可带秒。",
+          "title": "Time",
+          "type": "string"
+        },
+        "query": {
+          "default": "*",
+          "description": "Lucene",
+          "title": "Query",
+          "type": "string"
+        },
+        "page": {
+          "default": 1,
+          "description": "页码（非偏移）",
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "full": {
+          "default": false,
+          "description": "是否返回全字段（仍过脱敏）",
+          "title": "Full",
+          "type": "boolean"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "serviceId"
+      ],
+      "title": "queryArguments"
+    },
+    "dsl_search": {
+      "type": "object",
+      "properties": {
+        "serviceId": {
+          "minimum": 1,
+          "title": "Serviceid",
+          "type": "integer"
+        },
+        "dsl": {
+          "additionalProperties": true,
+          "description": "ES Query Body",
+          "title": "Dsl",
+          "type": "object"
+        },
+        "size": {
+          "anyOf": [
+            {
+              "maximum": 200,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "与 from 之和 ≤ 10000",
+          "title": "Size"
+        },
+        "from_": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "偏移量（DSL 语义）",
+          "title": "From"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "serviceId",
+        "dsl"
+      ],
+      "title": "dsl_searchArguments"
+    },
+    "cloud_accounts": {
+      "type": "object",
+      "properties": {
+        "vendor": {
+          "default": "aliyun",
+          "description": "aliyun（默认）/ tencent（当前报错）",
+          "title": "Vendor",
+          "type": "string"
+        }
+      },
+      "title": "cloud_accountsArguments"
+    },
+    "cloud_collections": {
+      "type": "object",
+      "properties": {
+        "account": {
+          "description": "账号 ID（覆盖配置默认时必传）",
+          "minLength": 1,
+          "title": "Account",
+          "type": "string"
+        },
+        "vendor": {
+          "default": "aliyun",
+          "description": "aliyun（默认）/ tencent（当前报错）",
+          "title": "Vendor",
+          "type": "string"
+        }
+      },
+      "required": [
+        "account"
+      ],
+      "title": "cloud_collectionsArguments"
+    },
+    "cloud_topics": {
+      "type": "object",
+      "properties": {
+        "account": {
+          "description": "账号 ID",
+          "minLength": 1,
+          "title": "Account",
+          "type": "string"
+        },
+        "collection": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "可选过滤",
+          "title": "Collection"
+        },
+        "vendor": {
+          "default": "aliyun",
+          "description": "aliyun（默认）/ tencent（当前报错）",
+          "title": "Vendor",
+          "type": "string"
+        }
+      },
+      "required": [
+        "account"
+      ],
+      "title": "cloud_topicsArguments"
+    },
+    "cloud_count": {
+      "type": "object",
+      "properties": {
+        "topic": {
+          "description": "主题 ID",
+          "minLength": 1,
+          "title": "Topic",
+          "type": "string"
+        },
+        "time": {
+          "default": "15m",
+          "description": "时间范围。支持：15m/1h/7d/昨天/今天/近7天；今天9:00到10:00；2026-11-11 07:00-07:40；2026-11-11 07:00:00 to 2026-11-11 07:40:00。分隔符可用 到/-/至/to/~，时间可带秒。",
+          "title": "Time",
+          "type": "string"
+        },
+        "vendor": {
+          "default": "aliyun",
+          "description": "aliyun（默认）/ tencent（当前报错）",
+          "title": "Vendor",
+          "type": "string"
+        },
+        "account": {
+          "default": "1743276692096170",
+          "description": "账号 ID",
+          "title": "Account",
+          "type": "string"
+        },
+        "collection": {
+          "default": "pysy-front-log",
+          "description": "集合 ID",
+          "title": "Collection",
+          "type": "string"
+        },
+        "region": {
+          "default": "cn-beijing",
+          "description": "地域，跨 region 时由调用方显式传",
+          "title": "Region",
+          "type": "string"
+        }
+      },
+      "required": [
+        "topic"
+      ],
+      "title": "cloud_countArguments"
+    },
+    "cloud_search": {
+      "type": "object",
+      "properties": {
+        "topic": {
+          "description": "主题 ID",
+          "minLength": 1,
+          "title": "Topic",
+          "type": "string"
+        },
+        "time": {
+          "default": "15m",
+          "description": "时间范围。支持：15m/1h/7d/昨天/今天/近7天；今天9:00到10:00；2026-11-11 07:00-07:40；2026-11-11 07:00:00 to 2026-11-11 07:40:00。分隔符可用 到/-/至/to/~，时间可带秒。",
+          "title": "Time",
+          "type": "string"
+        },
+        "query": {
+          "default": "*",
+          "description": "检索条件，默认关键词。查人相关传学员 uid 裸数字（如 5570040），不要学员编号/card，不要 uid:/card: 字段语法。日常排查不要用 | select * / select … from log。默认 compact（full=false）；窄条件缺细节时再 full=true。",
+          "title": "Query",
+          "type": "string"
+        },
+        "size": {
+          "default": 30,
+          "description": "每页条数，最大 1000",
+          "maximum": 1000,
+          "minimum": 1,
+          "title": "Size",
+          "type": "integer"
+        },
+        "from_": {
+          "default": 0,
+          "description": "偏移量（非页码）",
+          "minimum": 0,
+          "title": "From",
+          "type": "integer"
+        },
+        "reverse": {
+          "default": false,
+          "description": "是否倒序",
+          "title": "Reverse",
+          "type": "boolean"
+        },
+        "full": {
+          "default": false,
+          "description": "是否返回完整日志条目；默认 false=compact，窄条件缺细节时再 true",
+          "title": "Full",
+          "type": "boolean"
+        },
+        "vendor": {
+          "default": "aliyun",
+          "description": "aliyun（默认）/ tencent（当前报错）",
+          "title": "Vendor",
+          "type": "string"
+        },
+        "account": {
+          "default": "1743276692096170",
+          "description": "账号 ID",
+          "title": "Account",
+          "type": "string"
+        },
+        "collection": {
+          "default": "pysy-front-log",
+          "description": "集合 ID",
+          "title": "Collection",
+          "type": "string"
+        },
+        "region": {
+          "default": "cn-beijing",
+          "description": "地域",
+          "title": "Region",
+          "type": "string"
+        }
+      },
+      "required": [
+        "topic"
+      ],
+      "title": "cloud_searchArguments"
+    },
+    "cloud_probe": {
+      "type": "object",
+      "properties": {
+        "region": {
+          "description": "地域（必填，无配置默认）",
+          "minLength": 1,
+          "title": "Region",
+          "type": "string"
+        },
+        "account": {
+          "description": "账号 ID",
+          "minLength": 1,
+          "title": "Account",
+          "type": "string"
+        },
+        "collection": {
+          "description": "集合 ID",
+          "minLength": 1,
+          "title": "Collection",
+          "type": "string"
+        },
+        "vendor": {
+          "default": "aliyun",
+          "description": "aliyun（默认）/ tencent（当前报错）",
+          "title": "Vendor",
+          "type": "string"
+        }
+      },
+      "required": [
+        "region",
+        "account",
+        "collection"
+      ],
+      "title": "cloud_probeArguments"
+    },
+    "search_both_logs": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "description": "两侧共用时间窗。时间范围。支持：15m/1h/7d/昨天/今天/近7天；今天9:00到10:00；2026-11-11 07:00-07:40；2026-11-11 07:00:00 to 2026-11-11 07:40:00。分隔符可用 到/-/至/to/~，时间可带秒。",
+          "title": "Time",
+          "type": "string"
+        },
+        "keyword": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "日志中心搜服务用（发现 service_id）",
+          "title": "Keyword"
+        },
+        "serviceId": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "已知 service_id 时直接查",
+          "title": "Serviceid"
+        },
+        "query": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "检索条件。日志中心侧作 Lucene；云日志侧作关键词。查人相关请传学员 uid 裸数字（如 5570040），不要传学员编号/card，不要写 uid:/card: 字段语法。若同时传了 cloud 且未设置 cloud.query，则云日志侧也使用该值（勿只传 cloud={}）。",
+          "title": "Query"
+        },
+        "page": {
+          "default": 1,
+          "description": "日志中心页码（1 起）",
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "per_service_size": {
+          "default": 20,
+          "description": "每个命中 service 返回条数",
+          "maximum": 200,
+          "minimum": 1,
+          "title": "Per Service Size",
+          "type": "integer"
+        },
+        "cloud": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "云日志参数，缺省即不查云日志",
+          "title": "Cloud"
+        },
+        "max_services": {
+          "default": 10,
+          "description": "日志中心最多查多少个命中 service",
+          "minimum": 1,
+          "title": "Max Services",
+          "type": "integer"
+        },
+        "max_topics": {
+          "default": 20,
+          "description": "云日志最多扫多少个 topic",
+          "minimum": 1,
+          "title": "Max Topics",
+          "type": "integer"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "time"
+      ],
+      "title": "search_both_logsArguments"
+    }
+  },
+  "entries": [
+    {
+      "tool": "search_both_logs",
+      "args": {
+        "time": "3d",
+        "keyword": null,
+        "serviceId": null,
+        "query": "24774930",
+        "page": 1,
+        "per_service_size": 20,
+        "cloud": {},
+        "max_services": 10,
+        "max_topics": 20,
+        "env": "prod"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n- logcenter.scanned_services: 0\n- logcenter.matched_services: 0\n- logcenter.results: []\n- logcenter.elapsed_ms: 0\n- logcenter.truncated.services_skipped: 0\n- logcenter.truncated.topics_skipped: 0\n- cloud.scanned_topics: 13\n- cloud.matched_topics: 2\n\n## prod-evaluation（15 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing total=15 elapsed_ms=441\n公共：appid=log-eagle-0014-prod; cardId=265021808590; core=1; eventid=studentLoginModule; eventname=学员登录; exception={\"env\":\"app\"}; gid=; rsd=Mozilla/5.0 (iPhone; CPU iPhone OS 17_6_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148  clientType=1 XesApp/7.106.0/XesApp_iOS  lang=ZH  dv=C8E6BF22-EA76-46A4-992A-13B425F49E3A  version=7.106.0  systemVersion=17.6.1 cityCode=021 isOnline: true screenWidth: 428 screenHeight: 926; sn=c8e6bf22-ea76-46a4-992a-13b425f49e3a; status=success; ua=Mozilla/5.0 (iPhone; CPU iPhone OS 17_6_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148  clientType=1 XesApp/7.106.0/XesApp_iOS  lang=ZH  dv=C8E6BF22-EA76-46A4-992A-13B425F49E3A  version=7.106.0  systemVersion=17.6.1 cityCode=021; uid=24774930; __topic__=\n\n| timestamp | clickid | __source__ | __tag__:__client_ip__ | __tag__:__receive_time__ | __time__ | currenthref | customtraceid | desc | pageid |\n|---|---|---|---|---|---|---|---|---|---|\n| 1796215071329 | studentLogin | 223.107.246.231 | 223.107.246.231 | 1796215071 | 1796215071 | https://evaluation.speiyou.com/h5/list/mylist?examineeCode=265021808590&examineeName=%E5%91%A8%E9%92%B0%E9%9C%8F | 524bbd8b-1786-46c5-a19d-cf7ee418a14c | 学员登录完成 | 诊断系统 |\n| 1796215071284 | studentSetUserInfo | 223.107.246.231 | 223.107.246.231 | 1796215071 | 1796215071 | https://evaluation.speiyou.com/h5/list/mylist?examineeCode=265021808590&examineeName=%E5%91%A8%E9%92%B0%E9%9C%8F | 524bbd8b-1786-46c5-a19d-cf7ee418a14c | 学员登陆成功-设置用户信息 | 诊断系统 |\n| 1796202033662 | studentSetUserInfo | 223.107.246.231 | 223.107.246.231 | 1796202033 | 1796202033 | https://evaluation.speiyou.com/h5/result?gradeId=4&reportType=4&from=polymerize&secondId=c2c4a330f039475b938b1af939264929&diagnosisMethod=5&batchId=0&type=1&diagnosisId=25169fc42cf684bd92123b022d3c749f&reportId=0b16c5a4731f1d311cab34b83659c2ae | b2d1ab0b-5d0f-4a51-b0f1-bb4006bae60c | 学员登陆成功-设置用户信息 | 诊断报告 |\n| 1796202025115 | studentSetUserInfo | 223.107.246.231 | 223.107.246.231 | 1796202025 | 1796202025 | https://evaluation.speiyou.com/h5/list/mylist?examineeCode=265021808590&examineeName=%E5%91%A8%E9%92%B0%E9%9C%8F | b2d1ab0b-5d0f-4a51-b0f1-bb4006bae60c | 学员登陆成功-设置用户信息 | 诊断系统 |\n| 1796202025157 | studentLogin | 223.107.246.231 | 223.107.246.231 | 1796202025 | 1796202025 | https://evaluation.speiyou.com/h5/list/mylist?examineeCode=265021808590&examineeName=%E5%91%A8%E9%92%B0%E9%9C%8F | b2d1ab0b-5d0f-4a51-b0f1-bb4006bae60c | 学员登录完成 | 诊断系统 |\n| 1796198958458 | studentSetUserInfo | 39.144.104.42 | 39.144.104.42 | 1796198958 | 1796198958 | https://evaluation.speiyou.com/h5/list/mylist?examineeCode=265021808590&examineeName=%E5%91%A8%E9%92%B0%E9%9C%8F | 8f67de9c-538f-45f1-b110-de90e8e7c12b | 学员登陆成功-设置用户信息 | 诊断系统 |\n| 1796198958580 | studentLogin | 39.144.104.42 | 39.144.104.42 | 1796198958 | 1796198958 | https://evaluation.speiyou.com/h5/list/mylist?examineeCode=265021808590&examineeName=%E5%91%A8%E9%92%B0%E9%9C%8F | 8f67de9c-538f-45f1-b110-de90e8e7c12b | 学员登录完成 | 诊断系统 |\n| 1796194356071 | studentSetUserInfo | 39.144.104.42 | 39.144.104.42 | 1796194356 | 1796194356 | https://evaluation.speiyou.com/h5/list/mylist?examineeCode=265021808590&examineeName=%E5%91%A8%E9%92%B0%E9%9C%8F | 0647b4a5-d2b1-4abc-8948-5f3304f32bf8 | 学员登陆成功-设置用户信息 | 诊断系统 |\n| 1796194356154 | studentLogin | 39.144.104.42 | 39.144.104.42 | 1796194356 | 1796194356 | https://evaluation.speiyou.com/h5/list/mylist?examineeCode=265021808590&examineeName=%E5%91%A8%E9%92%B0%E9%9C%8F | 0647b4a5-d2b1-4abc-8948-5f3304f32bf8 | 学员登录完成 | 诊断系统 |\n| 1796178242883 | studentSetUserInfo | 117.136.120.68 | 117.136.120.68 | 1796178243 | 1796178243 | https://evaluation.speiyou.com/h5/list/mylist?examineeCode=265021808590&examineeName=%E5%91%A8%E9%92%B0%E9%9C%8F | f5879022-9923-4853-af6f-200925c6296f | 学员登陆成功-设置用户信息 | 诊断系统 |\n| 1796178242943 | studentLogin | 117.136.120.68 | 117.136.120.68 | 1796178243 | 1796178243 | https://evaluation.speiyou.com/h5/list/mylist?examineeCode=265021808590&examineeName=%E5%91%A8%E9%92%B0%E9%9C%8F | f5879022-9923-4853-af6f-200925c6296f | 学员登录完成 | 诊断系统 |\n| 1796165074189 | studentLogin | 183.192.132.26 | 183.192.132.26 | 1796165074 | 1796165074 | https://evaluation.speiyou.com/h5/list/mylist?examineeCode=265021808590&examineeName=%E5%91%A8%E9%92%B0%E9%9C%8F | 46c434e9-99ab-42e5-a74a-d81bb65e582e | 学员登录完成 | 诊断系统 |\n| 1796165074147 | studentSetUserInfo | 183.192.132.26 | 183.192.132.26 | 1796165074 | 1796165074 | https://evaluation.speiyou.com/h5/list/mylist?examineeCode=265021808590&examineeName=%E5%91%A8%E9%92%B0%E9%9C%8F | 46c434e9-99ab-42e5-a74a-d81bb65e582e | 学员登陆成功-设置用户信息 | 诊断系统 |\n| 1796165012200 | studentSetUserInfo | 183.192.132.26 | 183.192.132.26 | 1796165012 | 1796165012 | https://evaluation.speiyou.com/h5/list/mylist?examineeCode=265021808590&examineeName=%E5%91%A8%E9%92%B0%E9%9C%8F | 9527b77f-1eae-4e28-afc1-cec78c78d912 | 学员登陆成功-设置用户信息 | 诊断系统 |\n| 1796165012286 | studentLogin | 183.192.132.26 | 183.192.132.26 | 1796165012 | 1796165012 | https://evaluation.speiyou.com/h5/list/mylist?examineeCode=265021808590&examineeName=%E5%91%A8%E9%92%B0%E9%9C%8F | 9527b77f-1eae-4e28-afc1-cec78c78d912 | 学员登录完成 | 诊断系统 |\n\n## prod-ios（2 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing total=2 elapsed_ms=314\n公共：osVersion=17.6.1; session_id=<redacted>; appid=log-fe-native-iOS-001-prod; clientType=1; guid=C8E6BF22-EA76-46A4-992A-13B425F49E3A; status=success; user_id=d4cc5c1d01614e22847262a8fbf6317f; sn=C8E6BF22-EA76-46A4-992A-13B425F49E3A; packageName=com.xes.jzh; device_id=C8E6BF22-EA76-46A4-992A-13B425F49E3A; ua=学而思手机; bundleName=XesApp-Release; city=上海市; version=7.106.0; pageid=AIWebView; appName=学而思; uid=24774930; OS=iOS; model=iPhone 13 Pro Max; cityCode=021; eventname=WS; desc=发送MessageNotice.SearchTask; buildVersion=20261105113222; eventid=WS_POINT_3; __topic__=normal; __tag__:__client_ip__=183.192.132.26; __source__=com.talapm.alicloudlog.upload\n\n| timestamp | __tag__:__pack_id__ | __tag__:__receive_time__ | __time__ | customtraceid | exception |\n|---|---|---|---|---|---|\n| 1796357609435 | BEB9D3083F0C1863-2 | 1796357614 | 1796357614 | ws_6282778201414df792e56f363b4fda1e | {\"payload\":{},\"header\":{\"agent_id\":\"xiaosi_chat\",\"device_id\":\"AWhABbbVZd2ONgdOU+tziTZ6Ow1+gl+l3BvZAB\\/8\\/cOs5I3jiJNgeTwdYg7XNcKA\",\"request_id\":\"e26df22be54c4c11b8204b1c7d7c4341\",\"session_id\":\"\",\"namespace\":\"MessageNotice\",\"user_id\":\"24774930\",\"client_type\":\"1\",\"name\":\"SearchTask\"}} |\n| 1796357601423 | BEB9D3083F0C1863-0 | 1796357604 | 1796357603 | ws_55ab4a77b56c40529892c041c6c4c7bc | {\"payload\":{},\"header\":{\"agent_id\":\"xiaosi_chat\",\"device_id\":\"AWhABbbVZd2ONgdOU+tziTZ6Ow1+gl+l3BvZAB\\/8\\/cOs5I3jiJNgeTwdYg7XNcKA\",\"request_id\":\"7e6d8d3636a7496d86f77a31aa8f0452\",\"session_id\":\"\",\"namespace\":\"MessageNotice\",\"user_id\":\"24774930\",\"client_type\":\"1\",\"name\":\"SearchTask\"}} |\n- cloud.elapsed_ms: 790\n- cloud.truncated.services_skipped: 0\n- cloud.truncated.topics_skipped: 0\n- cloud.truncated.logs_omitted: 0\n- partial_failures.0.side: logcenter\n- partial_failures.0.error.code: bad_request\n- partial_failures.0.error.message: keyword 或 serviceId 至少传一个\n- truncated.services_skipped: 0\n- truncated.topics_skipped: 0\n- truncated.logs_omitted: 0\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    }
+  ],
+  "dropped": []
+}

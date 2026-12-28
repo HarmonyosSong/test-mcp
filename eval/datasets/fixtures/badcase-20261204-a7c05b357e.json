@@ -1,0 +1,863 @@
+{
+  "case_id": "badcase-20261204-a7c05b357e",
+  "source_conversation": "conv-d1a347de3b",
+  "source_conversations": [
+    "conv-d1a347de3b",
+    "conv-490d0c513f",
+    "conv-a7c05b357e",
+    "conv-a7a077483e"
+  ],
+  "captured_at": "2026-12-28T04:57:42.328Z",
+  "tool_schemas": {
+    "search_services": {
+      "type": "object",
+      "properties": {
+        "keyword": {
+          "description": "服务名 / topic / username / uid 模糊匹配",
+          "minLength": 1,
+          "title": "Keyword",
+          "type": "string"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "keyword"
+      ],
+      "title": "search_servicesArguments"
+    },
+    "list_services": {
+      "type": "object",
+      "properties": {
+        "permission": {
+          "default": "authorized",
+          "description": "authorized（默认）/ unauthorized",
+          "title": "Permission",
+          "type": "string"
+        },
+        "page": {
+          "default": 1,
+          "description": "页码，从 1 起",
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "size": {
+          "default": 20,
+          "description": "每页条数，上限 100",
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Size",
+          "type": "integer"
+        },
+        "keyword": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "可选过滤",
+          "title": "Keyword"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "title": "list_servicesArguments"
+    },
+    "get_fields": {
+      "type": "object",
+      "properties": {
+        "serviceId": {
+          "description": "由 search_services / list_services 返回",
+          "minimum": 1,
+          "title": "Serviceid",
+          "type": "integer"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "serviceId"
+      ],
+      "title": "get_fieldsArguments"
+    },
+    "get_storage_type": {
+      "type": "object",
+      "properties": {
+        "serviceId": {
+          "minimum": 1,
+          "title": "Serviceid",
+          "type": "integer"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "serviceId"
+      ],
+      "title": "get_storage_typeArguments"
+    },
+    "count": {
+      "type": "object",
+      "properties": {
+        "serviceId": {
+          "minimum": 1,
+          "title": "Serviceid",
+          "type": "integer"
+        },
+        "time": {
+          "default": "15m",
+          "description": "时间范围。支持：15m/1h/7d/昨天/今天/近7天；今天9:00到10:00；2026-11-11 07:00-07:40；2026-11-11 07:00:00 to 2026-11-11 07:40:00。分隔符可用 到/-/至/to/~，时间可带秒。",
+          "title": "Time",
+          "type": "string"
+        },
+        "query": {
+          "default": "*",
+          "description": "Lucene",
+          "title": "Query",
+          "type": "string"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "serviceId"
+      ],
+      "title": "countArguments"
+    },
+    "query": {
+      "type": "object",
+      "properties": {
+        "serviceId": {
+          "minimum": 1,
+          "title": "Serviceid",
+          "type": "integer"
+        },
+        "time": {
+          "default": "15m",
+          "description": "时间范围。支持：15m/1h/7d/昨天/今天/近7天；今天9:00到10:00；2026-11-11 07:00-07:40；2026-11-11 07:00:00 to 2026-11-11 07:40:00。分隔符可用 到/-/至/to/~，时间可带秒。",
+          "title": "Time",
+          "type": "string"
+        },
+        "query": {
+          "default": "*",
+          "description": "Lucene",
+          "title": "Query",
+          "type": "string"
+        },
+        "page": {
+          "default": 1,
+          "description": "页码（非偏移）",
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "full": {
+          "default": false,
+          "description": "是否返回全字段（仍过脱敏）",
+          "title": "Full",
+          "type": "boolean"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "serviceId"
+      ],
+      "title": "queryArguments"
+    },
+    "dsl_search": {
+      "type": "object",
+      "properties": {
+        "serviceId": {
+          "minimum": 1,
+          "title": "Serviceid",
+          "type": "integer"
+        },
+        "dsl": {
+          "additionalProperties": true,
+          "description": "ES Query Body",
+          "title": "Dsl",
+          "type": "object"
+        },
+        "size": {
+          "anyOf": [
+            {
+              "maximum": 200,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "与 from 之和 ≤ 10000",
+          "title": "Size"
+        },
+        "from_": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "偏移量（DSL 语义）",
+          "title": "From"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "serviceId",
+        "dsl"
+      ],
+      "title": "dsl_searchArguments"
+    },
+    "cloud_accounts": {
+      "type": "object",
+      "properties": {
+        "vendor": {
+          "default": "aliyun",
+          "description": "aliyun（默认）/ tencent（当前报错）",
+          "title": "Vendor",
+          "type": "string"
+        }
+      },
+      "title": "cloud_accountsArguments"
+    },
+    "cloud_collections": {
+      "type": "object",
+      "properties": {
+        "account": {
+          "description": "账号 ID（覆盖配置默认时必传）",
+          "minLength": 1,
+          "title": "Account",
+          "type": "string"
+        },
+        "vendor": {
+          "default": "aliyun",
+          "description": "aliyun（默认）/ tencent（当前报错）",
+          "title": "Vendor",
+          "type": "string"
+        }
+      },
+      "required": [
+        "account"
+      ],
+      "title": "cloud_collectionsArguments"
+    },
+    "cloud_topics": {
+      "type": "object",
+      "properties": {
+        "account": {
+          "description": "账号 ID",
+          "minLength": 1,
+          "title": "Account",
+          "type": "string"
+        },
+        "collection": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "可选过滤",
+          "title": "Collection"
+        },
+        "vendor": {
+          "default": "aliyun",
+          "description": "aliyun（默认）/ tencent（当前报错）",
+          "title": "Vendor",
+          "type": "string"
+        }
+      },
+      "required": [
+        "account"
+      ],
+      "title": "cloud_topicsArguments"
+    },
+    "cloud_count": {
+      "type": "object",
+      "properties": {
+        "topic": {
+          "description": "主题 ID",
+          "minLength": 1,
+          "title": "Topic",
+          "type": "string"
+        },
+        "time": {
+          "default": "15m",
+          "description": "时间范围。支持：15m/1h/7d/昨天/今天/近7天；今天9:00到10:00；2026-11-11 07:00-07:40；2026-11-11 07:00:00 to 2026-11-11 07:40:00。分隔符可用 到/-/至/to/~，时间可带秒。",
+          "title": "Time",
+          "type": "string"
+        },
+        "vendor": {
+          "default": "aliyun",
+          "description": "aliyun（默认）/ tencent（当前报错）",
+          "title": "Vendor",
+          "type": "string"
+        },
+        "account": {
+          "default": "1743276692096170",
+          "description": "账号 ID",
+          "title": "Account",
+          "type": "string"
+        },
+        "collection": {
+          "default": "pysy-front-log",
+          "description": "集合 ID",
+          "title": "Collection",
+          "type": "string"
+        },
+        "region": {
+          "default": "cn-beijing",
+          "description": "地域，跨 region 时由调用方显式传",
+          "title": "Region",
+          "type": "string"
+        }
+      },
+      "required": [
+        "topic"
+      ],
+      "title": "cloud_countArguments"
+    },
+    "cloud_search": {
+      "type": "object",
+      "properties": {
+        "topic": {
+          "description": "主题 ID",
+          "minLength": 1,
+          "title": "Topic",
+          "type": "string"
+        },
+        "time": {
+          "default": "15m",
+          "description": "时间范围。支持：15m/1h/7d/昨天/今天/近7天；今天9:00到10:00；2026-11-11 07:00-07:40；2026-11-11 07:00:00 to 2026-11-11 07:40:00。分隔符可用 到/-/至/to/~，时间可带秒。",
+          "title": "Time",
+          "type": "string"
+        },
+        "query": {
+          "default": "*",
+          "description": "检索条件，默认关键词。查人相关传学员 uid 裸数字（如 5570040），不要学员编号/card，不要 uid:/card: 字段语法。日常排查不要用 | select * / select … from log。默认 compact（full=false）；窄条件缺细节时再 full=true。",
+          "title": "Query",
+          "type": "string"
+        },
+        "size": {
+          "default": 30,
+          "description": "每页条数，最大 1000",
+          "maximum": 1000,
+          "minimum": 1,
+          "title": "Size",
+          "type": "integer"
+        },
+        "from_": {
+          "default": 0,
+          "description": "偏移量（非页码）",
+          "minimum": 0,
+          "title": "From",
+          "type": "integer"
+        },
+        "reverse": {
+          "default": false,
+          "description": "是否倒序",
+          "title": "Reverse",
+          "type": "boolean"
+        },
+        "full": {
+          "default": false,
+          "description": "是否返回完整日志条目；默认 false=compact，窄条件缺细节时再 true",
+          "title": "Full",
+          "type": "boolean"
+        },
+        "vendor": {
+          "default": "aliyun",
+          "description": "aliyun（默认）/ tencent（当前报错）",
+          "title": "Vendor",
+          "type": "string"
+        },
+        "account": {
+          "default": "1743276692096170",
+          "description": "账号 ID",
+          "title": "Account",
+          "type": "string"
+        },
+        "collection": {
+          "default": "pysy-front-log",
+          "description": "集合 ID",
+          "title": "Collection",
+          "type": "string"
+        },
+        "region": {
+          "default": "cn-beijing",
+          "description": "地域",
+          "title": "Region",
+          "type": "string"
+        }
+      },
+      "required": [
+        "topic"
+      ],
+      "title": "cloud_searchArguments"
+    },
+    "cloud_probe": {
+      "type": "object",
+      "properties": {
+        "region": {
+          "description": "地域（必填，无配置默认）",
+          "minLength": 1,
+          "title": "Region",
+          "type": "string"
+        },
+        "account": {
+          "description": "账号 ID",
+          "minLength": 1,
+          "title": "Account",
+          "type": "string"
+        },
+        "collection": {
+          "description": "集合 ID",
+          "minLength": 1,
+          "title": "Collection",
+          "type": "string"
+        },
+        "vendor": {
+          "default": "aliyun",
+          "description": "aliyun（默认）/ tencent（当前报错）",
+          "title": "Vendor",
+          "type": "string"
+        }
+      },
+      "required": [
+        "region",
+        "account",
+        "collection"
+      ],
+      "title": "cloud_probeArguments"
+    },
+    "search_both_logs": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "description": "两侧共用时间窗。时间范围。支持：15m/1h/7d/昨天/今天/近7天；今天9:00到10:00；2026-11-11 07:00-07:40；2026-11-11 07:00:00 to 2026-11-11 07:40:00。分隔符可用 到/-/至/to/~，时间可带秒。",
+          "title": "Time",
+          "type": "string"
+        },
+        "keyword": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "日志中心搜服务用（发现 service_id）",
+          "title": "Keyword"
+        },
+        "serviceId": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "已知 service_id 时直接查",
+          "title": "Serviceid"
+        },
+        "query": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "检索条件。日志中心侧作 Lucene；云日志侧作关键词。查人相关请传学员 uid 裸数字（如 5570040），不要传学员编号/card，不要写 uid:/card: 字段语法。若同时传了 cloud 且未设置 cloud.query，则云日志侧也使用该值（勿只传 cloud={}）。",
+          "title": "Query"
+        },
+        "page": {
+          "default": 1,
+          "description": "日志中心页码（1 起）",
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "per_service_size": {
+          "default": 20,
+          "description": "每个命中 service 返回条数",
+          "maximum": 200,
+          "minimum": 1,
+          "title": "Per Service Size",
+          "type": "integer"
+        },
+        "cloud": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "云日志参数，缺省即不查云日志",
+          "title": "Cloud"
+        },
+        "max_services": {
+          "default": 10,
+          "description": "日志中心最多查多少个命中 service",
+          "minimum": 1,
+          "title": "Max Services",
+          "type": "integer"
+        },
+        "max_topics": {
+          "default": 20,
+          "description": "云日志最多扫多少个 topic",
+          "minimum": 1,
+          "title": "Max Topics",
+          "type": "integer"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "time"
+      ],
+      "title": "search_both_logsArguments"
+    }
+  },
+  "entries": [
+    {
+      "tool": "search_both_logs",
+      "args": {
+        "time": "3d",
+        "keyword": null,
+        "serviceId": null,
+        "query": "14482449",
+        "page": 1,
+        "per_service_size": 20,
+        "cloud": {},
+        "max_services": 10,
+        "max_topics": 20,
+        "env": "prod"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n- logcenter.scanned_services: 0\n- logcenter.matched_services: 0\n- logcenter.results: []\n- logcenter.elapsed_ms: 0\n- logcenter.truncated.services_skipped: 0\n- logcenter.truncated.topics_skipped: 0\n- cloud.scanned_topics: 13\n- cloud.matched_topics: 1\n\n## prod-ios（17 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing total=20 elapsed_ms=238 logs_omitted=3\n公共：status=success; __topic__=HarmonyOS; __source__=HarmonyOS; request_id=; appid=; exception=\n\n| timestamp | traceId | OS | __tag__:__client_ip__ | __tag__:__pack_id__ | __tag__:__receive_time__ | __time__ | appName | app_ver | buildVersion | bundleName | cc | customtraceid | desc | dev_id | device_id | eventid | eventname | httpCode | httpType | lifecycle | manufacturer | model | monitorLogType | osVersion | os_vers | page_name | page_path | pageid | requestStatus | requestUrl | screen_size | session_id | source | ua | uid | version |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n| 1796134200122 | network_apm_17961341999500.6octk46flv4 |  | 182.245.130.219 | 77049DBA192F85E9-6 | 1796134203 | 1796134203 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"172\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/course/v1/evaluate/getEvaluateList\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961341999500.6octk46flv4\",\"resPonseBodySize\":\"1572\",\"startTime\":\"1796134199950\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\… | network_apm_17961341999500.6octk46flv4 | network_apm |  |  | network_apm | network_apm | 200 | POST |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/backstage/xes/course/v1/evaluate/getEvaluateList |  |  |  |  |  |  |\n| 1796134200084 | network_apm_17961341999610.6jvozow0s4 |  | 182.245.130.219 | 77049DBA192F85E9-6 | 1796134203 | 1796134203 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"123\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/regist/v1/regist/num\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17961341999610.6jvozow0s4\",\"resPonseBodySize\":\"76\",\"startTime\":\"1796134199961\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseS… | network_apm_17961341999610.6jvozow0s4 | network_apm |  |  | network_apm | network_apm | 200 | GET |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/backstage/xes/regist/v1/regist/num |  |  |  |  |  |  |\n| 1796134200050 | network_apm_17961341999600.erz5mc29e6t |  | 182.245.130.219 | 77049DBA192F85E9-6 | 1796134203 | 1796134203 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"90\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/user/v2/multi/queryByCityOrder\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961341999600.erz5mc29e6t\",\"resPonseBodySize\":\"178\",\"startTime\":\"1796134199960\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\"… | network_apm_17961341999600.erz5mc29e6t | network_apm |  |  | network_apm | network_apm | 200 | POST |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/backstage/xes/user/v2/multi/queryByCityOrder |  |  |  |  |  |  |\n| 1796134199959 | network_apm_17961341997330.yb91im2is |  | 182.245.130.219 | 77049DBA192F85E9-6 | 1796134203 | 1796134203 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"226\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/regist/v2/button/signUpButton\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961341997330.yb91im2is\",\"resPonseBodySize\":\"175\",\"startTime\":\"1796134199733\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\… | network_apm_17961341997330.yb91im2is | network_apm |  |  | network_apm | network_apm | 200 | POST |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/backstage/xes/regist/v2/button/signUpButton |  |  |  |  |  |  |\n| 1796134199945 | network_apm_17961341997080.q885hjduua9 |  | 182.245.130.219 | 77049DBA192F85E9-6 | 1796134203 | 1796134203 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"237\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/course/v2/class/detail\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961341997080.q885hjduua9\",\"resPonseBodySize\":\"11829\",\"startTime\":\"1796134199708\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"re… | network_apm_17961341997080.q885hjduua9 | network_apm |  |  | network_apm | network_apm | 200 | POST |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/backstage/xes/course/v2/class/detail |  |  |  |  |  |  |\n| 1796134199856 | network_apm_17961341997160.o7wcevv6yqt |  | 182.245.130.219 | 77049DBA192F85E9-6 | 1796134203 | 1796134203 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"140\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/homepage/v1/floatingWindowInfo\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961341997160.o7wcevv6yqt\",\"resPonseBodySize\":\"69\",\"startTime\":\"1796134199716\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\"… | network_apm_17961341997160.o7wcevv6yqt | network_apm |  |  | network_apm | network_apm | 200 | POST |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/backstage/xes/homepage/v1/floatingWindowInfo |  |  |  |  |  |  |\n| 1796134147047 | network_apm_17961341466010.2ben6zbsm7l |  | 182.245.130.219 | 77049DBA192F85E9-4 | 1796134151 | 1796134151 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"446\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/order/v1/finish/orderList\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961341466010.2ben6zbsm7l\",\"resPonseBodySize\":\"36430\",\"startTime\":\"1796134146601\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\… | network_apm_17961341466010.2ben6zbsm7l | network_apm |  |  | network_apm | network_apm | 200 | POST |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/backstage/xes/order/v1/finish/orderList |  |  |  |  |  |  |\n| 1796134146857 | network_apm_17961341466000.9trl9d40wy9 |  | 182.245.130.219 | 77049DBA192F85E9-4 | 1796134151 | 1796134151 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"257\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/order/v1/list/filterItems\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961341466000.9trl9d40wy9\",\"resPonseBodySize\":\"594\",\"startTime\":\"1796134146600\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"r… | network_apm_17961341466000.9trl9d40wy9 | network_apm |  |  | network_apm | network_apm | 200 | POST |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/backstage/xes/order/v1/list/filterItems |  |  |  |  |  |  |\n| 1796134146599 |  | HarmonyOS | 182.245.130.219 | 77049DBA192F85E9-3 | 1796134146 | 1796134146 | talxesapp://Order/AfterPay | 7.106.0 | 1791669570 | talxesapp://Order/AfterPay | {\"monitorLogType\":\"2\",\"infoType\":\"11\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796134146599\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"14482449\",\"vn\":\"1791669570\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/01 22:09:06\",\"session\":0,\"access\":\"\",\"ver\":\"7.106.0\",\"clientIdentifier\":\"TAL2606DE098FF755851B8911145849991AF746\",\"devid\":\"TAL2606DE098FF755851B8911145849991AF746\",\"appid\":\"\",\"app_clientid\":\"talxesapp://Order/AfterPay\",\"seqId\":0,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura 80 Pro+\",\"pro\":\"\"},\"traceInfo\":{\"pageInfo\":{\"pageClassName\":\"AfterPayPage\",\"pageIndex\":\"AfterPayPage-1796134146599\",\"time\":0,\"pageType\":\"… | page_lifecycle_1796134146599_4 | 页面显示 | TAL2606DE098FF755851B8911145849991AF746 | TAL2606DE098FF755851B8911145849991AF746 | page_show | page_trace |  |  | show | HUAWEI | HUAWEI Pura 80 Pro+ |  | OpenHarmony-7.0.0.111 | OpenHarmony-7.0.0.111 | AfterPayPage | talxesapp://Order/AfterPay | talxesapp://Order/AfterPay |  |  | 1276*2848 | <redacted> | aspectpro | talxesapp://Order/AfterPay | 14482449 | 7.106.0 |\n| 1796120967378 | network_apm_17961209672870.6lskz9fmjj5 |  | 111.202.152.40 | 6074DA3F6EBD6B04-A | 1796120969 | 1796120969 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"91\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"0\",\"dnsTime\":\"\",\"ipList\":\"0\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/im/users/ad151b0936bf4c3f9ef426e89a36f749\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17961209672870.6lskz9fmjj5\",\"resPonseBodySize\":\"383\",\"startTime\":\"1796120967287\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId… | network_apm_17961209672870.6lskz9fmjj5 | network_apm |  |  | network_apm | network_apm | 200 | GET |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/v1/im/users/ad151b0936bf4c3f9ef426e89a36f749 |  |  |  |  |  |  |\n| 1796120967358 | network_apm_17961209672810.cybs4kj0x6c |  | 111.202.152.40 | 6074DA3F6EBD6B04-A | 1796120969 | 1796120969 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"77\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"0.118\",\"dnsTime\":\"\",\"ipList\":\"0.118\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/im/users/ad151b0936bf4c3f9ef426e89a36f749\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17961209672810.cybs4kj0x6c\",\"resPonseBodySize\":\"383\",\"startTime\":\"1796120967281\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,… | network_apm_17961209672810.cybs4kj0x6c | network_apm |  |  | network_apm | network_apm | 200 | GET |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/v1/im/users/ad151b0936bf4c3f9ef426e89a36f749 |  |  |  |  |  |  |\n| 1796120966219 | network_apm_17961209659040.hxnsbvtl9s8 |  | 111.202.152.40 | 6074DA3F6EBD6B04-A | 1796120969 | 1796120969 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"315\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"0.807\",\"dnsTime\":\"\",\"ipList\":\"0.807\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/user/queryStudentPoints\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17961209659040.hxnsbvtl9s8\",\"resPonseBodySize\":\"96\",\"startTime\":\"1796120965904\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"t… | network_apm_17961209659040.hxnsbvtl9s8 | network_apm |  |  | network_apm | network_apm | 200 | GET |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/v1/user/queryStudentPoints |  |  |  |  |  |  |\n| 1796120966218 | network_apm_17961209659030.68tpkj1bv1 |  | 111.202.152.40 | 6074DA3F6EBD6B04-A | 1796120969 | 1796120969 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"315\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"1.703\",\"dnsTime\":\"\",\"ipList\":\"1.703\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/regist/v1/regist/num\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17961209659030.68tpkj1bv1\",\"resPonseBodySize\":\"76\",\"startTime\":\"1796120965903\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":… | network_apm_17961209659030.68tpkj1bv1 | network_apm |  |  | network_apm | network_apm | 200 | GET |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/backstage/xes/regist/v1/regist/num |  |  |  |  |  |  |\n| 1796120966193 | network_apm_17961209659310.1q5cm3y5g5w |  | 111.202.152.40 | 6074DA3F6EBD6B04-A | 1796120969 | 1796120969 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"262\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"0.534\",\"dnsTime\":\"\",\"ipList\":\"0.534\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/common/v2/menu\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17961209659310.1q5cm3y5g5w\",\"resPonseBodySize\":\"12188\",\"startTime\":\"1796120965931\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1}… | network_apm_17961209659310.1q5cm3y5g5w | network_apm |  |  | network_apm | network_apm | 200 | GET |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/backstage/xes/common/v2/menu |  |  |  |  |  |  |\n| 1796120966190 | network_apm_17961209659050.8s3m6767sid |  | 111.202.152.40 | 6074DA3F6EBD6B04-A | 1796120969 | 1796120969 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"285\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"0.43\",\"dnsTime\":\"\",\"ipList\":\"0.43\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/sharks/v1/im/card/laterUnread/ad151b0936bf4c3f9ef426e89a36f749\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17961209659050.8s3m6767sid\",\"resPonseBodySize\":\"3188\",\"startTime\":\"1796120965905\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\… | network_apm_17961209659050.8s3m6767sid | network_apm |  |  | network_apm | network_apm | 200 | GET |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/backstage/sharks/v1/im/card/laterUnread/ad151b0936bf4c3f9ef426e89a36f749 |  |  |  |  |  |  |\n| 1796120966188 | network_apm_17961209659040.l1ol3gf16b |  | 111.202.152.40 | 6074DA3F6EBD6B04-A | 1796120969 | 1796120969 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"284\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"0.358\",\"dnsTime\":\"\",\"ipList\":\"0.358\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/pay/v1/wait/num\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961209659040.l1ol3gf16b\",\"resPonseBodySize\":\"100\",\"startTime\":\"1796120965904\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},… | network_apm_17961209659040.l1ol3gf16b | network_apm |  |  | network_apm | network_apm | 200 | POST |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/backstage/xes/pay/v1/wait/num |  |  |  |  |  |  |\n| 1796120966184 | network_apm_17961209659040.876s52futa |  | 111.202.152.40 | 6074DA3F6EBD6B04-A | 1796120969 | 1796120969 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"280\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"0.383\",\"dnsTime\":\"\",\"ipList\":\"0.383\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/sharks/v1/im/chat/msg/unreadStatusCount\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961209659040.876s52futa\",\"resPonseBodySize\":\"83\",\"startTime\":\"1796120965904\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time… | network_apm_17961209659040.876s52futa | network_apm |  |  | network_apm | network_apm | 200 | POST |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/backstage/sharks/v1/im/chat/msg/unreadStatusCount |  |  |  |  |  |  |\n- cloud.elapsed_ms: 715\n- cloud.truncated.services_skipped: 0\n- cloud.truncated.topics_skipped: 0\n- cloud.truncated.logs_omitted: 3\n- partial_failures.0.side: logcenter\n- partial_failures.0.error.code: bad_request\n- partial_failures.0.error.message: keyword 或 serviceId 至少传一个\n- truncated.services_skipped: 0\n- truncated.topics_skipped: 0\n- truncated.logs_omitted: 3\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "14482449 and transfer",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 50,
+        "time": "3d",
+        "topic": "prod-ios",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-ios（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1796119546 end=1796378746 total=0 progress=Complete elapsed_ms=76 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "14482449 and 转班",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 50,
+        "time": "3d",
+        "topic": "prod-ios",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-ios（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1796119546 end=1796378746 total=0 progress=Complete elapsed_ms=3 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_topics",
+      "args": {
+        "account": "1743276692096170",
+        "collection": null,
+        "vendor": "aliyun"
+      },
+      "result_text": "{\"source\":\"cloud\",\"vendor\":\"aliyun\",\"account\":\"1743276692096170\",\"topics\":[{\"topic_id\":\"apiserver-cb9dd1b0af7f14f28939f16f8076ba504\",\"topic_name\":\"apiserver-cb9dd1b0af7f14f28939f16f8076ba504\",\"collection_id\":\"pysy-tst-ali-ack-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"apiserver-cc72555979a2148819cb12bb3a0270c0f\",\"topic_name\":\"apiserver-cc72555979a2148819cb12bb3a0270c0f\",\"collection_id\":\"k8s-log-cc72555979a2148819cb12bb3a0270c0f\",\"region\":\"cn-beijing\"},{\"topic_id\":\"audit-cb9dd1b0af7f14f28939f16f8076ba504\",\"topic_name\":\"audit-cb9dd1b0af7f14f28939f16f8076ba504\",\"collection_id\":\"pysy-tst-ali-ack-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"audit-cc72555979a2148819cb12bb3a0270c0f\",\"topic_name\":\"audit-cc72555979a2148819cb12bb3a0270c0f\",\"collection_id\":\"k8s-log-cc72555979a2148819cb12bb3a0270c0f\",\"region\":\"cn-beijing\"},{\"topic_id\":\"ccm-cb9dd1b0af7f14f28939f16f8076ba504\",\"topic_name\":\"ccm-cb9dd1b0af7f14f28939f16f8076ba504\",\"collection_id\":\"pysy-tst-ali-ack-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"ccm-cc72555979a2148819cb12bb3a0270c0f\",\"topic_name\":\"ccm-cc72555979a2148819cb12bb3a0270c0f\",\"collection_id\":\"k8s-log-cc72555979a2148819cb12bb3a0270c0f\",\"region\":\"cn-beijing\"},{\"topic_id\":\"config-operation-log\",\"topic_name\":\"config-operation-log\",\"collection_id\":\"k8s-log-cc72555979a2148819cb12bb3a0270c0f\",\"region\":\"cn-beijing\"},{\"topic_id\":\"config-operation-log\",\"topic_name\":\"config-operation-log\",\"collection_id\":\"pysy-tst-ali-ack-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"default-cms-1743276692096170-cn-beijing__entity\",\"topic_name\":\"default-cms-1743276692096170-cn-beijing__entity\",\"collection_id\":\"default-cms-1743276692096170-cn-beijing\",\"region\":\"cn-beijing\"},{\"topic_id\":\"default-cms-1743276692096170-cn-beijing__topo\",\"topic_name\":\"default-cms-1743276692096170-cn-beijing__topo\",\"collection_id\":\"default-cms-1743276692096170-cn-beijing\",\"region\":\"cn-beijing\"},{\"topic_id\":\"kcm-cb9dd1b0af7f14f28939f16f8076ba504\",\"topic_name\":\"kcm-cb9dd1b0af7f14f28939f16f8076ba504\",\"collection_id\":\"pysy-tst-ali-ack-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"kcm-cc72555979a2148819cb12bb3a0270c0f\",\"topic_name\":\"kcm-cc72555979a2148819cb12bb3a0270c0f\",\"collection_id\":\"k8s-log-cc72555979a2148819cb12bb3a0270c0f\",\"region\":\"cn-beijing\"},{\"topic_id\":\"nginx\",\"topic_name\":\"nginx\",\"collection_id\":\"beike\",\"region\":\"cn-beijing\"},{\"topic_id\":\"nginx-ingress\",\"topic_name\":\"nginx-ingress\",\"collection_id\":\"pysy-tst-ali-ack-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"nginx-ingress-metrics\",\"topic_name\":\"nginx-ingress-metrics\",\"collection_id\":\"pysy-tst-ali-ack-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"nginx-ingress-metrics\",\"topic_name\":\"nginx-ingress-metrics\",\"collection_id\":\"k8s-log-cc72555979a2148819cb12bb3a0270c0f\",\"region\":\"cn-beijing\"},{\"topic_id\":\"prod-android\",\"topic_name\":\"prod-android\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"prod-cloudlearn\",\"topic_name\":\"prod-cloudlearn\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"prod-cloudlearn-human\",\"topic_name\":\"prod-cloudlearn-human\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"prod-cloudlearn-words\",\"topic_name\":\"prod-cloudlearn-words\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"prod-evaluation\",\"topic_name\":\"prod-evaluation\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"prod-ios\",\"topic_name\":\"prod-ios\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"prod-print\",\"topic_name\":\"prod-print\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"py-slb\",\"topic_name\":\"py-slb\",\"collection_id\":\"slsaudit-center-1743276692096170-cn-beijing\",\"region\":\"cn-beijing\"},{\"topic_id\":\"scheduler-cb9dd1b0af7f14f28939f16f8076ba504\",\"topic_name\":\"scheduler-cb9dd1b0af7f14f28939f16f8076ba504\",\"collection_id\":\"pysy-tst-ali-ack-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"scheduler-cc72555979a2148819cb12bb3a0270c0f\",\"topic_name\":\"scheduler-cc72555979a2148819cb12bb3a0270c0f\",\"collection_id\":\"k8s-log-cc72555979a2148819cb12bb3a0270c0f\",\"region\":\"cn-beijing\"},{\"topic_id\":\"security-inspector-configaudit-cc72555979a2\",\"topic_name\":\"security-inspector-configaudit-cc72555979a2\",\"collection_id\":\"k8s-log-cc72555979a2148819cb12bb3a0270c0f\",\"region\":\"cn-beijing\"},{\"topic_id\":\"test-android\",\"topic_name\":\"test-android\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"test-cloudlearn\",\"topic_name\":\"test-cloudlearn\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"test-cloudlearn-human\",\"topic_name\":\"test-cloudlearn-human\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"test-evaluation\",\"topic_name\":\"test-evaluation\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"test-ios\",\"topic_name\":\"test-ios\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"test-print\",\"topic_name\":\"test-print\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"}],\"total\":33}",
+      "fidelity": "full"
+    },
+    {
+      "tool": "search_both_logs",
+      "args": {
+        "cloud": {},
+        "env": "prod",
+        "keyword": null,
+        "max_services": 10,
+        "max_topics": 20,
+        "page": 1,
+        "per_service_size": 20,
+        "query": "changeClass",
+        "serviceId": null,
+        "time": "3d"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n- logcenter.scanned_services: 0\n- logcenter.matched_services: 0\n- logcenter.results: []\n- logcenter.elapsed_ms: 0\n- logcenter.truncated.services_skipped: 0\n- logcenter.truncated.topics_skipped: 0\n- cloud.scanned_topics: 13\n- cloud.matched_topics: 2\n\n## prod-ios（17 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing total=20 elapsed_ms=384 logs_omitted=3\n公共：eventid=network_apm; eventname=network_apm; status=success; desc=network_apm; monitorLogType=1; httpType=POST; httpCode=200; requestStatus=1; __topic__=HarmonyOS; __source__=HarmonyOS\n\n| timestamp | traceId | __tag__:__client_ip__ | __tag__:__pack_id__ | __tag__:__receive_time__ | __time__ | cc | customtraceid | requestUrl |\n|---|---|---|---|---|---|---|---|---|\n| 1796378744463 | network_apm_17963787442020.yurpzlc0l8q | 124.64.22.58 | B117674DBF858B01-F | 1796378749 | 1796378749 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"261\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/diff\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963787442020.yurpzlc0l8q\",\"resPonseBodySize\":\"1831\",\"startTime\":\"1796378744202\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\… | network_apm_17963787442020.yurpzlc0l8q | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/diff |\n| 1796378744416 | network_apm_17963787442010.4nvzoy3zncd | 124.64.22.58 | B117674DBF858B01-F | 1796378749 | 1796378749 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"215\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/conflict\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963787442010.4nvzoy3zncd\",\"resPonseBodySize\":\"153\",\"startTime\":\"1796378744201\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\… | network_apm_17963787442010.4nvzoy3zncd | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/conflict |\n| 1796378731023 | network_apm_17963787308560.lwpukqovzdd | 124.64.22.58 | B117674DBF858B01-E | 1796378735 | 1796378736 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"167\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/targetList\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963787308560.lwpukqovzdd\",\"resPonseBodySize\":\"1015\",\"startTime\":\"1796378730856\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"t… | network_apm_17963787308560.lwpukqovzdd | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/targetList |\n| 1796378729214 | network_apm_17963787289670.7rno76qpatx | 124.64.22.58 | B117674DBF858B01-D | 1796378728 | 1796378729 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"247\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/searchCondition\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963787289670.7rno76qpatx\",\"resPonseBodySize\":\"2805\",\"startTime\":\"1796378728967\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag… | network_apm_17963787289670.7rno76qpatx | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/searchCondition |\n| 1796378725633 | network_apm_17963787254520.7end1zp0mdn | 124.64.22.58 | B117674DBF858B01-D | 1796378728 | 1796378729 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"181\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/searchCondition\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963787254520.7end1zp0mdn\",\"resPonseBodySize\":\"5151\",\"startTime\":\"1796378725452\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag… | network_apm_17963787254520.7end1zp0mdn | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/searchCondition |\n| 1796378719737 | network_apm_17963787196120.hbi3bjndtc | 116.169.7.137 | 45C0747D5927A398-F | 1796378722 | 1796378723 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"125\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/successPage\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963787196120.hbi3bjndtc\",\"resPonseBodySize\":\"756\",\"startTime\":\"1796378719612\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"r… | network_apm_17963787196120.hbi3bjndtc | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/successPage |\n| 1796378719601 | network_apm_17963787194170.t53plzmlu8d | 116.169.7.137 | 45C0747D5927A398-F | 1796378722 | 1796378723 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"184\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/queryChangeClassResult\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963787194170.t53plzmlu8d\",\"resPonseBodySize\":\"191\",\"startTime\":\"1796378719417\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callI… | network_apm_17963787194170.t53plzmlu8d | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/queryChangeClassResult |\n| 1796378718614 | network_apm_17963787184740.0ki6lsn1zas | 116.169.7.137 | 45C0747D5927A398-F | 1796378722 | 1796378723 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"140\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/queryChangeClassResult\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963787184740.0ki6lsn1zas\",\"resPonseBodySize\":\"180\",\"startTime\":\"1796378718474\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callI… | network_apm_17963787184740.0ki6lsn1zas | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/queryChangeClassResult |\n| 1796378718473 | network_apm_17963787180780.5d756mxl8tc | 116.169.7.137 | 45C0747D5927A398-F | 1796378722 | 1796378723 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"395\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/addChangeClass\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963787180780.5d756mxl8tc\",\"resPonseBodySize\":\"255\",\"startTime\":\"1796378718078\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{… | network_apm_17963787180780.5d756mxl8tc | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/addChangeClass |\n| 1796378717695 | network_apm_17963787175230.8pyoc692i6g | 124.64.22.58 | B117674DBF858B01-C | 1796378722 | 1796378722 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"172\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/searchCondition\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963787175230.8pyoc692i6g\",\"resPonseBodySize\":\"24075\",\"startTime\":\"1796378717523\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"ta… | network_apm_17963787175230.8pyoc692i6g | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/searchCondition |\n| 1796378717610 | network_apm_17963787175210.v11lp5x2808 | 124.64.22.58 | B117674DBF858B01-C | 1796378722 | 1796378722 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"89\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/targetList\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963787175210.v11lp5x2808\",\"resPonseBodySize\":\"6948\",\"startTime\":\"1796378717521\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"ta… | network_apm_17963787175210.v11lp5x2808 | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/targetList |\n| 1796378717540 | network_apm_17963787174000.8f1wrudr47n | 124.64.22.58 | B117674DBF858B01-C | 1796378722 | 1796378722 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"140\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/targetList\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963787174000.8f1wrudr47n\",\"resPonseBodySize\":\"7230\",\"startTime\":\"1796378717400\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"t… | network_apm_17963787174000.8f1wrudr47n | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/targetList |\n| 1796378717539 | network_apm_17963787174010.v1gnnfpmyi7 | 124.64.22.58 | B117674DBF858B01-C | 1796378722 | 1796378722 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"138\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/searchCondition\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963787174010.v1gnnfpmyi7\",\"resPonseBodySize\":\"7172\",\"startTime\":\"1796378717401\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag… | network_apm_17963787174010.v1gnnfpmyi7 | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/searchCondition |\n| 1796378717538 | network_apm_17963787173830.qfesoqxu51 | 124.64.22.58 | B117674DBF858B01-C | 1796378722 | 1796378722 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"155\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/targetList\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963787173830.qfesoqxu51\",\"resPonseBodySize\":\"357\",\"startTime\":\"1796378717383\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag… | network_apm_17963787173830.qfesoqxu51 | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/targetList |\n| 1796378717512 | network_apm_17963787173830.ys51p7z824 | 124.64.22.58 | B117674DBF858B01-C | 1796378722 | 1796378722 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"129\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/targetList\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963787173830.ys51p7z824\",\"resPonseBodySize\":\"6948\",\"startTime\":\"1796378717383\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"ta… | network_apm_17963787173830.ys51p7z824 | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/targetList |\n| 1796378717511 | network_apm_17963787173830.mxz9jv2a4lh | 124.64.22.58 | B117674DBF858B01-C | 1796378722 | 1796378722 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"128\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/targetList\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963787173830.mxz9jv2a4lh\",\"resPonseBodySize\":\"7230\",\"startTime\":\"1796378717383\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"t… | network_apm_17963787173830.mxz9jv2a4lh | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/targetList |\n| 1796378717498 | network_apm_17963787173830.1t4jbl7tnb | 124.64.22.58 | B117674DBF858B01-C | 1796378722 | 1796378722 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"115\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/targetList\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963787173830.1t4jbl7tnb\",\"resPonseBodySize\":\"357\",\"startTime\":\"1796378717383\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag… | network_apm_17963787173830.1t4jbl7tnb | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/targetList |\n\n## test-ios（1 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing total=11 elapsed_ms=293 logs_omitted=10\n公共：eventid=network_apm; eventname=network_apm; customtraceid=network_apm_17963687776000.7mjscmy3lbo; timestamp=1796368777710; status=success; desc=network_apm; cc={\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"110\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"gamma-xesapi.speiyou.com\",\"dns\":\"0.25\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"gamma-xesapi.speiyou.com\",\"requestUrl\":\"https://gamma-xesapi.speiyou.com/backstage/xes/changeClass/v1/course/list\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963687776000.7mjscmy3lbo\",\"resPonseBodySize\":\"69\",\"startTime\":\"1796368777600\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"ca…; monitorLogType=1; traceId=network_apm_17963687776000.7mjscmy3lbo; requestUrl=https://gamma-xesapi.speiyou.com/backstage/xes/changeClass/v1/course/list; httpType=POST; httpCode=200; requestStatus=1; __topic__=HarmonyOS; __tag__:__pack_id__=22417BA14F89711A-E; __tag__:__client_ip__=111.202.152.35; __tag__:__receive_time__=1796368780; __time__=1796368780; __source__=HarmonyOS\n\n（全部字段恒定，每行内容同上「公共」块）\n- cloud.elapsed_ms: 982\n- cloud.truncated.services_skipped: 0\n- cloud.truncated.topics_skipped: 0\n- cloud.truncated.logs_omitted: 13\n- partial_failures.0.side: logcenter\n- partial_failures.0.error.code: bad_request\n- partial_failures.0.error.message: keyword 或 serviceId 至少传一个\n- truncated.services_skipped: 0\n- truncated.topics_skipped: 0\n- truncated.logs_omitted: 13\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": true,
+        "query": "14482449 and course/list",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 20,
+        "time": "3d",
+        "topic": "prod-ios",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-ios（2 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1796119564 end=1796378764 total=2 progress=Complete elapsed_ms=81 count=2 returned_count=2 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n公共：eventid=network_apm; eventname=network_apm; status=success; desc=network_apm; monitorLogType=1; requestUrl=https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/list; httpType=POST; httpCode=200; requestStatus=1; __topic__=HarmonyOS; __tag__:__client_ip__=111.202.152.40; __source__=HarmonyOS\n\n| timestamp | traceId | __tag__:__pack_id__ | __tag__:__receive_time__ | __time__ | cc | customtraceid |\n|---|---|---|---|---|---|---|\n| 1796120500734 | network_apm_17961204997770.5v4snjx7zn | 6074DA3F6EBD6B04-7 | 1796120503 | 1796120503 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"957\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"307.021\",\"dnsTime\":\"\",\"ipList\":\"307.021\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/list\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961204997770.5v4snjx7zn\",\"resPonseBodySize\":\"3660\",\"startTime\":\"1796120499777\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":957,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":957,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":957,\\\"callId\\\":1}]\",\"requestStatus\":1,\"sysErrorCode\":0,\"sysErrorMsg\":\"\"},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796120500734\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"14482449\",\"vn\":\"1756557878\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/01 18:21:39\",\"session\":44,\"access\":\"WIFI\",\"ver\":\"7.107.0\",\"clientIdentifier\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"devid\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":69,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura 70\",\"pro\":\"\"}} | network_apm_17961204997770.5v4snjx7zn |\n| 1796116836558 | network_apm_17961168364320.lyngst3q7vb | 6074DA3F6EBD6B04-6 | 1796120500 | 1796120500 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"126\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"0.176\",\"dnsTime\":\"\",\"ipList\":\"0.176\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/list\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961168364320.lyngst3q7vb\",\"resPonseBodySize\":\"3660\",\"startTime\":\"1796116836432\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":126,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":126,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":126,\\\"callId\\\":1}]\",\"requestStatus\":1,\"sysErrorCode\":0,\"sysErrorMsg\":\"\"},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796116836558\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"14482449\",\"vn\":\"1756557878\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/01 17:20:36\",\"session\":44,\"access\":\"WIFI\",\"ver\":\"7.107.0\",\"clientIdentifier\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"devid\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":68,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura 70\",\"pro\":\"\"}} | network_apm_17961168364320.lyngst3q7vb |\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "14482449 and ClassChangePage",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 20,
+        "time": "3d",
+        "topic": "prod-ios",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-ios（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1796119565 end=1796378765 total=0 progress=Complete elapsed_ms=40 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": true,
+        "query": "network_apm_17961204997770.5v4snjx7zn",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 5,
+        "time": "3d",
+        "topic": "prod-ios",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-ios（1 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1796119567 end=1796378767 total=1 progress=Complete elapsed_ms=76 count=1 returned_count=1 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n公共：eventid=network_apm; eventname=network_apm; customtraceid=network_apm_17961204997770.5v4snjx7zn; timestamp=1796120500734; status=success; desc=network_apm; cc={\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"957\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"307.021\",\"dnsTime\":\"\",\"ipList\":\"307.021\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/list\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961204997770.5v4snjx7zn\",\"resPonseBodySize\":\"3660\",\"startTime\":\"1796120499777\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":957,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":957,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":957,\\\"callId\\\":1}]\",\"requestStatus\":1,\"sysErrorCode\":0,\"sysErrorMsg\":\"\"},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796120500734\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"14482449\",\"vn\":\"1756557878\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/01 18:21:39\",\"session\":44,\"access\":\"WIFI\",\"ver\":\"7.107.0\",\"clientIdentifier\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"devid\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":69,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura 70\",\"pro\":\"\"}}; monitorLogType=1; traceId=network_apm_17961204997770.5v4snjx7zn; requestUrl=https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/list; httpType=POST; httpCode=200; requestStatus=1; __topic__=HarmonyOS; __tag__:__pack_id__=6074DA3F6EBD6B04-7; __tag__:__client_ip__=111.202.152.40; __tag__:__receive_time__=1796120503; __time__=1796120503; __source__=HarmonyOS\n\n（全部字段恒定，每行内容同上「公共」块）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "search_both_logs",
+      "args": {
+        "time": "3d",
+        "keyword": "kuaBao",
+        "serviceId": null,
+        "query": "14482449",
+        "page": 1,
+        "per_service_size": 20,
+        "cloud": {},
+        "max_services": 10,
+        "max_topics": 20,
+        "env": "prod"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n- logcenter.scanned_services: 0\n- logcenter.matched_services: 0\n- logcenter.results: []\n- logcenter.elapsed_ms: 253\n- logcenter.truncated.services_skipped: 0\n- logcenter.truncated.topics_skipped: 0\n- logcenter.truncated.logs_omitted: 0\n- cloud.scanned_topics: 13\n- cloud.matched_topics: 1\n\n## prod-ios（17 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing total=20 elapsed_ms=294 logs_omitted=3\n公共：status=success; __topic__=HarmonyOS; __source__=HarmonyOS; request_id=; appid=; exception=\n\n| timestamp | traceId | OS | __tag__:__client_ip__ | __tag__:__pack_id__ | __tag__:__receive_time__ | __time__ | appName | app_ver | buildVersion | bundleName | cc | customtraceid | desc | dev_id | device_id | eventid | eventname | httpCode | httpType | lifecycle | manufacturer | model | monitorLogType | osVersion | os_vers | page_name | page_path | pageid | requestStatus | requestUrl | screen_size | session_id | source | ua | uid | version |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n| 1796134200122 | network_apm_17961341999500.6octk46flv4 |  | 182.245.130.219 | 77049DBA192F85E9-6 | 1796134203 | 1796134203 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"172\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/course/v1/evaluate/getEvaluateList\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961341999500.6octk46flv4\",\"resPonseBodySize\":\"1572\",\"startTime\":\"1796134199950\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\… | network_apm_17961341999500.6octk46flv4 | network_apm |  |  | network_apm | network_apm | 200 | POST |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/backstage/xes/course/v1/evaluate/getEvaluateList |  |  |  |  |  |  |\n| 1796134200084 | network_apm_17961341999610.6jvozow0s4 |  | 182.245.130.219 | 77049DBA192F85E9-6 | 1796134203 | 1796134203 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"123\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/regist/v1/regist/num\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17961341999610.6jvozow0s4\",\"resPonseBodySize\":\"76\",\"startTime\":\"1796134199961\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseS… | network_apm_17961341999610.6jvozow0s4 | network_apm |  |  | network_apm | network_apm | 200 | GET |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/backstage/xes/regist/v1/regist/num |  |  |  |  |  |  |\n| 1796134200050 | network_apm_17961341999600.erz5mc29e6t |  | 182.245.130.219 | 77049DBA192F85E9-6 | 1796134203 | 1796134203 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"90\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/user/v2/multi/queryByCityOrder\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961341999600.erz5mc29e6t\",\"resPonseBodySize\":\"178\",\"startTime\":\"1796134199960\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\"… | network_apm_17961341999600.erz5mc29e6t | network_apm |  |  | network_apm | network_apm | 200 | POST |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/backstage/xes/user/v2/multi/queryByCityOrder |  |  |  |  |  |  |\n| 1796134199959 | network_apm_17961341997330.yb91im2is |  | 182.245.130.219 | 77049DBA192F85E9-6 | 1796134203 | 1796134203 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"226\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/regist/v2/button/signUpButton\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961341997330.yb91im2is\",\"resPonseBodySize\":\"175\",\"startTime\":\"1796134199733\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\… | network_apm_17961341997330.yb91im2is | network_apm |  |  | network_apm | network_apm | 200 | POST |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/backstage/xes/regist/v2/button/signUpButton |  |  |  |  |  |  |\n| 1796134199945 | network_apm_17961341997080.q885hjduua9 |  | 182.245.130.219 | 77049DBA192F85E9-6 | 1796134203 | 1796134203 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"237\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/course/v2/class/detail\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961341997080.q885hjduua9\",\"resPonseBodySize\":\"11829\",\"startTime\":\"1796134199708\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"re… | network_apm_17961341997080.q885hjduua9 | network_apm |  |  | network_apm | network_apm | 200 | POST |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/backstage/xes/course/v2/class/detail |  |  |  |  |  |  |\n| 1796134199856 | network_apm_17961341997160.o7wcevv6yqt |  | 182.245.130.219 | 77049DBA192F85E9-6 | 1796134203 | 1796134203 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"140\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/homepage/v1/floatingWindowInfo\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961341997160.o7wcevv6yqt\",\"resPonseBodySize\":\"69\",\"startTime\":\"1796134199716\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\"… | network_apm_17961341997160.o7wcevv6yqt | network_apm |  |  | network_apm | network_apm | 200 | POST |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/backstage/xes/homepage/v1/floatingWindowInfo |  |  |  |  |  |  |\n| 1796134147047 | network_apm_17961341466010.2ben6zbsm7l |  | 182.245.130.219 | 77049DBA192F85E9-4 | 1796134151 | 1796134151 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"446\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/order/v1/finish/orderList\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961341466010.2ben6zbsm7l\",\"resPonseBodySize\":\"36430\",\"startTime\":\"1796134146601\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\… | network_apm_17961341466010.2ben6zbsm7l | network_apm |  |  | network_apm | network_apm | 200 | POST |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/backstage/xes/order/v1/finish/orderList |  |  |  |  |  |  |\n| 1796134146857 | network_apm_17961341466000.9trl9d40wy9 |  | 182.245.130.219 | 77049DBA192F85E9-4 | 1796134151 | 1796134151 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"257\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/order/v1/list/filterItems\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961341466000.9trl9d40wy9\",\"resPonseBodySize\":\"594\",\"startTime\":\"1796134146600\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"r… | network_apm_17961341466000.9trl9d40wy9 | network_apm |  |  | network_apm | network_apm | 200 | POST |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/backstage/xes/order/v1/list/filterItems |  |  |  |  |  |  |\n| 1796134146599 |  | HarmonyOS | 182.245.130.219 | 77049DBA192F85E9-3 | 1796134146 | 1796134146 | talxesapp://Order/AfterPay | 7.106.0 | 1791669570 | talxesapp://Order/AfterPay | {\"monitorLogType\":\"2\",\"infoType\":\"11\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796134146599\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"14482449\",\"vn\":\"1791669570\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/01 22:09:06\",\"session\":0,\"access\":\"\",\"ver\":\"7.106.0\",\"clientIdentifier\":\"TAL2606DE098FF755851B8911145849991AF746\",\"devid\":\"TAL2606DE098FF755851B8911145849991AF746\",\"appid\":\"\",\"app_clientid\":\"talxesapp://Order/AfterPay\",\"seqId\":0,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura 80 Pro+\",\"pro\":\"\"},\"traceInfo\":{\"pageInfo\":{\"pageClassName\":\"AfterPayPage\",\"pageIndex\":\"AfterPayPage-1796134146599\",\"time\":0,\"pageType\":\"… | page_lifecycle_1796134146599_4 | 页面显示 | TAL2606DE098FF755851B8911145849991AF746 | TAL2606DE098FF755851B8911145849991AF746 | page_show | page_trace |  |  | show | HUAWEI | HUAWEI Pura 80 Pro+ |  | OpenHarmony-7.0.0.111 | OpenHarmony-7.0.0.111 | AfterPayPage | talxesapp://Order/AfterPay | talxesapp://Order/AfterPay |  |  | 1276*2848 | <redacted> | aspectpro | talxesapp://Order/AfterPay | 14482449 | 7.106.0 |\n| 1796120967378 | network_apm_17961209672870.6lskz9fmjj5 |  | 111.202.152.40 | 6074DA3F6EBD6B04-A | 1796120969 | 1796120969 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"91\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"0\",\"dnsTime\":\"\",\"ipList\":\"0\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/im/users/ad151b0936bf4c3f9ef426e89a36f749\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17961209672870.6lskz9fmjj5\",\"resPonseBodySize\":\"383\",\"startTime\":\"1796120967287\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId… | network_apm_17961209672870.6lskz9fmjj5 | network_apm |  |  | network_apm | network_apm | 200 | GET |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/v1/im/users/ad151b0936bf4c3f9ef426e89a36f749 |  |  |  |  |  |  |\n| 1796120967358 | network_apm_17961209672810.cybs4kj0x6c |  | 111.202.152.40 | 6074DA3F6EBD6B04-A | 1796120969 | 1796120969 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"77\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"0.118\",\"dnsTime\":\"\",\"ipList\":\"0.118\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/im/users/ad151b0936bf4c3f9ef426e89a36f749\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17961209672810.cybs4kj0x6c\",\"resPonseBodySize\":\"383\",\"startTime\":\"1796120967281\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,… | network_apm_17961209672810.cybs4kj0x6c | network_apm |  |  | network_apm | network_apm | 200 | GET |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/v1/im/users/ad151b0936bf4c3f9ef426e89a36f749 |  |  |  |  |  |  |\n| 1796120966219 | network_apm_17961209659040.hxnsbvtl9s8 |  | 111.202.152.40 | 6074DA3F6EBD6B04-A | 1796120969 | 1796120969 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"315\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"0.807\",\"dnsTime\":\"\",\"ipList\":\"0.807\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/user/queryStudentPoints\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17961209659040.hxnsbvtl9s8\",\"resPonseBodySize\":\"96\",\"startTime\":\"1796120965904\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"t… | network_apm_17961209659040.hxnsbvtl9s8 | network_apm |  |  | network_apm | network_apm | 200 | GET |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/v1/user/queryStudentPoints |  |  |  |  |  |  |\n| 1796120966218 | network_apm_17961209659030.68tpkj1bv1 |  | 111.202.152.40 | 6074DA3F6EBD6B04-A | 1796120969 | 1796120969 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"315\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"1.703\",\"dnsTime\":\"\",\"ipList\":\"1.703\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/regist/v1/regist/num\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17961209659030.68tpkj1bv1\",\"resPonseBodySize\":\"76\",\"startTime\":\"1796120965903\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":… | network_apm_17961209659030.68tpkj1bv1 | network_apm |  |  | network_apm | network_apm | 200 | GET |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/backstage/xes/regist/v1/regist/num |  |  |  |  |  |  |\n| 1796120966193 | network_apm_17961209659310.1q5cm3y5g5w |  | 111.202.152.40 | 6074DA3F6EBD6B04-A | 1796120969 | 1796120969 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"262\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"0.534\",\"dnsTime\":\"\",\"ipList\":\"0.534\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/common/v2/menu\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17961209659310.1q5cm3y5g5w\",\"resPonseBodySize\":\"12188\",\"startTime\":\"1796120965931\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1}… | network_apm_17961209659310.1q5cm3y5g5w | network_apm |  |  | network_apm | network_apm | 200 | GET |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/backstage/xes/common/v2/menu |  |  |  |  |  |  |\n| 1796120966190 | network_apm_17961209659050.8s3m6767sid |  | 111.202.152.40 | 6074DA3F6EBD6B04-A | 1796120969 | 1796120969 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"285\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"0.43\",\"dnsTime\":\"\",\"ipList\":\"0.43\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/sharks/v1/im/card/laterUnread/ad151b0936bf4c3f9ef426e89a36f749\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17961209659050.8s3m6767sid\",\"resPonseBodySize\":\"3188\",\"startTime\":\"1796120965905\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\… | network_apm_17961209659050.8s3m6767sid | network_apm |  |  | network_apm | network_apm | 200 | GET |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/backstage/sharks/v1/im/card/laterUnread/ad151b0936bf4c3f9ef426e89a36f749 |  |  |  |  |  |  |\n| 1796120966188 | network_apm_17961209659040.l1ol3gf16b |  | 111.202.152.40 | 6074DA3F6EBD6B04-A | 1796120969 | 1796120969 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"284\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"0.358\",\"dnsTime\":\"\",\"ipList\":\"0.358\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/pay/v1/wait/num\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961209659040.l1ol3gf16b\",\"resPonseBodySize\":\"100\",\"startTime\":\"1796120965904\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},… | network_apm_17961209659040.l1ol3gf16b | network_apm |  |  | network_apm | network_apm | 200 | POST |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/backstage/xes/pay/v1/wait/num |  |  |  |  |  |  |\n| 1796120966184 | network_apm_17961209659040.876s52futa |  | 111.202.152.40 | 6074DA3F6EBD6B04-A | 1796120969 | 1796120969 |  |  |  |  | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"280\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"0.383\",\"dnsTime\":\"\",\"ipList\":\"0.383\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/sharks/v1/im/chat/msg/unreadStatusCount\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961209659040.876s52futa\",\"resPonseBodySize\":\"83\",\"startTime\":\"1796120965904\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time… | network_apm_17961209659040.876s52futa | network_apm |  |  | network_apm | network_apm | 200 | POST |  |  |  | 1 |  |  |  |  |  | 1 | https://xesapi.speiyou.com/backstage/sharks/v1/im/chat/msg/unreadStatusCount |  |  |  |  |  |  |\n- cloud.elapsed_ms: 690\n- cloud.truncated.services_skipped: 0\n- cloud.truncated.topics_skipped: 0\n- cloud.truncated.logs_omitted: 3\n- partial_failures: []\n- truncated.services_skipped: 0\n- truncated.topics_skipped: 0\n- truncated.logs_omitted: 3\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "kuaBao",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 50,
+        "time": "2026-11-30 00:00:00 to 2026-12-02 23:59:59",
+        "topic": "prod-ios",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-ios（12 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=2026-11-30 00:00:00 to 2026-12-02 23:59:59 start=1795968000 end=1796227199 total=50 progress=Complete elapsed_ms=213 count=12 returned_count=12 truncated=true content_truncated=false omitted_count=38 has_more=true next_from=12\n公共：__source__=HarmonyOS; __topic__=HarmonyOS; eventid=network_apm; eventname=network_apm; status=success; desc=network_apm; httpCode=200; requestStatus=1; monitorLogType=1\n\n| timestamp | traceId | __tag__:__client_ip__ | __time__ | cc | customtraceid | httpType | requestUrl |\n|---|---|---|---|---|---|---|---|\n| 1796203675810 | network_apm_17962036757460.m0bh07e5j | 183.202.15.212 | 1796203680 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"64\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17962036757460.m0bh07e5j\",\"resPonseBodySize\":\"106\",\"startTime\":\"1796203675746\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":64,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":64,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":64,\\\"callId\\\":1}]\",\"requestStatus\":1},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796203675810\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"3636429\",\"vn\":\"1791669570\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/02 17:27:55\",\"session\":86,\"access\":\"WIFI\",\"ver\":\"7.106.0\",\"clientIdentifier\":\"TAL2606E6AEF98F4A3D2C7B29E45DAC813D3C91\",\"devid\":\"TAL2606E6AEF98F4A3D2C7B29E45DAC813D3C91\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":111,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Mate 80 Pro\",\"pro\":\"\"}} | network_apm_17962036757460.m0bh07e5j | GET | https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey |\n| 1796203675743 | network_apm_17962036756450.bzj35prvtn | 183.202.15.212 | 1796203680 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"98\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/term\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17962036756450.bzj35prvtn\",\"resPonseBodySize\":\"347\",\"startTime\":\"1796203675645\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":98,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":98,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":98,\\\"callId\\\":1}]\",\"requestStatus\":1},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796203675743\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"3636429\",\"vn\":\"1791669570\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/02 17:27:55\",\"session\":86,\"access\":\"WIFI\",\"ver\":\"7.106.0\",\"clientIdentifier\":\"TAL2606E6AEF98F4A3D2C7B29E45DAC813D3C91\",\"devid\":\"TAL2606E6AEF98F4A3D2C7B29E45DAC813D3C91\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":110,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Mate 80 Pro\",\"pro\":\"\"}} | network_apm_17962036756450.bzj35prvtn | POST | https://xesapi.speiyou.com/v1/py/kuaBao/term |\n| 1796203659146 | network_apm_17962036590790.u5geagk7tfl | 221.204.241.141 | 1796203664 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"67\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17962036590790.u5geagk7tfl\",\"resPonseBodySize\":\"106\",\"startTime\":\"1796203659079\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":67,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":67,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":67,\\\"callId\\\":1}]\",\"requestStatus\":1},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796203659146\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"24457804\",\"vn\":\"1791669570\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/02 17:27:39\",\"session\":3,\"access\":\"WIFI\",\"ver\":\"7.106.0\",\"clientIdentifier\":\"TAL2606F25DB16B22C168AEFA700831E04E8476\",\"devid\":\"TAL2606F25DB16B22C168AEFA700831E04E8476\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":44,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Mate 70 Air\",\"pro\":\"\"}} | network_apm_17962036590790.u5geagk7tfl | GET | https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey |\n| 1796203659077 | network_apm_17962036589660.7ukr67q5cq7 | 221.204.241.141 | 1796203664 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"111\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/term\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17962036589660.7ukr67q5cq7\",\"resPonseBodySize\":\"347\",\"startTime\":\"1796203658966\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":111,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":111,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":111,\\\"callId\\\":1}]\",\"requestStatus\":1},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796203659077\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"24457804\",\"vn\":\"1791669570\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/02 17:27:38\",\"session\":3,\"access\":\"WIFI\",\"ver\":\"7.106.0\",\"clientIdentifier\":\"TAL2606F25DB16B22C168AEFA700831E04E8476\",\"devid\":\"TAL2606F25DB16B22C168AEFA700831E04E8476\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":43,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Mate 70 Air\",\"pro\":\"\"}} | network_apm_17962036589660.7ukr67q5cq7 | POST | https://xesapi.speiyou.com/v1/py/kuaBao/term |\n| 1796203628404 | network_apm_17962036283420.t5mly5eojog | 183.202.15.212 | 1796203633 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"62\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17962036283420.t5mly5eojog\",\"resPonseBodySize\":\"106\",\"startTime\":\"1796203628342\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":62,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":62,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":62,\\\"callId\\\":1}]\",\"requestStatus\":1},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796203628404\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"3636429\",\"vn\":\"1791669570\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/02 17:27:08\",\"session\":86,\"access\":\"WIFI\",\"ver\":\"7.106.0\",\"clientIdentifier\":\"TAL2606E6AEF98F4A3D2C7B29E45DAC813D3C91\",\"devid\":\"TAL2606E6AEF98F4A3D2C7B29E45DAC813D3C91\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":93,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Mate 80 Pro\",\"pro\":\"\"}} | network_apm_17962036283420.t5mly5eojog | GET | https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey |\n| 1796203628339 | network_apm_17962036282610.mfikgkocmaf | 183.202.15.212 | 1796203633 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"78\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/term\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17962036282610.mfikgkocmaf\",\"resPonseBodySize\":\"347\",\"startTime\":\"1796203628261\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":78,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":78,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":78,\\\"callId\\\":1}]\",\"requestStatus\":1},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796203628339\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"3636429\",\"vn\":\"1791669570\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/02 17:27:08\",\"session\":86,\"access\":\"WIFI\",\"ver\":\"7.106.0\",\"clientIdentifier\":\"TAL2606E6AEF98F4A3D2C7B29E45DAC813D3C91\",\"devid\":\"TAL2606E6AEF98F4A3D2C7B29E45DAC813D3C91\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":92,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Mate 80 Pro\",\"pro\":\"\"}} | network_apm_17962036282610.mfikgkocmaf | POST | https://xesapi.speiyou.com/v1/py/kuaBao/term |\n| 1796203593805 | network_apm_17962035937200.fwvee7fedc8 | 218.26.159.47 | 1796203596 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"85\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17962035937200.fwvee7fedc8\",\"resPonseBodySize\":\"106\",\"startTime\":\"1796203593720\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":85,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":85,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":85,\\\"callId\\\":1}]\",\"requestStatus\":1},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796203593805\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"19201399\",\"vn\":\"1791669570\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/02 17:26:33\",\"session\":34,\"access\":\"CELLULAR\",\"ver\":\"7.106.0\",\"clientIdentifier\":\"TAL260635E664D1A2D7F451ABEC236B0E015020\",\"devid\":\"TAL260635E664D1A2D7F451ABEC236B0E015020\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":55,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Mate 70\",\"pro\":\"\"}} | network_apm_17962035937200.fwvee7fedc8 | GET | https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey |\n| 1796203593717 | network_apm_17962035935910.h26pr6b8w0g | 218.26.159.47 | 1796203596 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"126\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/term\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17962035935910.h26pr6b8w0g\",\"resPonseBodySize\":\"347\",\"startTime\":\"1796203593591\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":126,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":126,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":126,\\\"callId\\\":1}]\",\"requestStatus\":1},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796203593717\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"19201399\",\"vn\":\"1791669570\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/02 17:26:33\",\"session\":34,\"access\":\"CELLULAR\",\"ver\":\"7.106.0\",\"clientIdentifier\":\"TAL260635E664D1A2D7F451ABEC236B0E015020\",\"devid\":\"TAL260635E664D1A2D7F451ABEC236B0E015020\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":53,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Mate 70\",\"pro\":\"\"}} | network_apm_17962035935910.h26pr6b8w0g | POST | https://xesapi.speiyou.com/v1/py/kuaBao/term |\n| 1796203435369 | network_apm_17962034353050.nihdpmifgas | 59.49.96.147 | 1796203436 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"64\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17962034353050.nihdpmifgas\",\"resPonseBodySize\":\"106\",\"startTime\":\"1796203435305\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":64,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":64,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":64,\\\"callId\\\":1}]\",\"requestStatus\":1},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796203435369\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"24737683\",\"vn\":\"1791669570\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/02 17:23:55\",\"session\":41,\"access\":\"WIFI\",\"ver\":\"7.106.0\",\"clientIdentifier\":\"TAL2606A24D0F4185799335F2456AB418EFFEA4\",\"devid\":\"TAL2606A24D0F4185799335F2456AB418EFFEA4\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":89,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Mate 70 Pro+\",\"pro\":\"\"}} | network_apm_17962034353050.nihdpmifgas | GET | https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey |\n| 1796203435301 | network_apm_17962034350950.fziyh1usbm4 | 59.49.96.147 | 1796203436 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"206\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/term\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17962034350950.fziyh1usbm4\",\"resPonseBodySize\":\"347\",\"startTime\":\"1796203435095\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":206,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":206,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":206,\\\"callId\\\":1}]\",\"requestStatus\":1},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796203435301\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"24737683\",\"vn\":\"1791669570\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/02 17:23:55\",\"session\":41,\"access\":\"WIFI\",\"ver\":\"7.106.0\",\"clientIdentifier\":\"TAL2606A24D0F4185799335F2456AB418EFFEA4\",\"devid\":\"TAL2606A24D0F4185799335F2456AB418EFFEA4\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":88,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Mate 70 Pro+\",\"pro\":\"\"}} | network_apm_17962034350950.fziyh1usbm4 | POST | https://xesapi.speiyou.com/v1/py/kuaBao/term |\n| 1796203430257 | network_apm_17962034301220.lktvktnpm0b | 117.136.90.149 | 1796203435 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"135\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/getMyPressList\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17962034301220.lktvktnpm0b\",\"resPonseBodySize\":\"1253\",\"startTime\":\"1796203430122\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":135,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":135,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":135,\\\"callId\\\":1}]\",\"requestStatus\":1},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796203430257\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"24928036\",\"vn\":\"1791669570\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/02 17:23:50\",\"session\":12,\"access\":\"CELLULAR\",\"ver\":\"7.106.0\",\"clientIdentifier\":\"TAL260613D41B6812A5261C0C64250810446318\",\"devid\":\"TAL260613D41B6812A5261C0C64250810446318\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":183,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Mate X6\",\"pro\":\"\"}} | network_apm_17962034301220.lktvktnpm0b | POST | https://xesapi.speiyou.com/v1/py/kuaBao/getMyPressList |\n| 1796203421600 | network_apm_17962034214600.t39mnf8l5lm | 117.136.90.149 | 1796203426 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"140\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/Origin\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17962034214600.t39mnf8l5lm\",\"resPonseBodySize\":\"1347\",\"startTime\":\"1796203421460\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":140,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":140,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":140,\\\"callId\\\":1}]\",\"requestStatus\":1},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796203421600\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"24928036\",\"vn\":\"1791669570\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/02 17:23:41\",\"session\":12,\"access\":\"CELLULAR\",\"ver\":\"7.106.0\",\"clientIdentifier\":\"TAL260613D41B6812A5261C0C64250810446318\",\"devid\":\"TAL260613D41B6812A5261C0C64250810446318\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":182,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Mate X6\",\"pro\":\"\"}} | network_apm_17962034214600.t39mnf8l5lm | POST | https://xesapi.speiyou.com/v1/py/kuaBao/Origin |\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "14482449 and kuaBao",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 50,
+        "time": "3d",
+        "topic": "prod-ios",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-ios（2 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795944539 end=1796203739 total=2 progress=Complete elapsed_ms=103 count=2 returned_count=2 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n公共：__time__=1796113082; __source__=HarmonyOS; __topic__=HarmonyOS; __tag__:__client_ip__=219.142.117.170; eventid=network_apm; eventname=network_apm; status=success; desc=network_apm; httpCode=200; requestStatus=1; monitorLogType=1\n\n| timestamp | traceId | cc | customtraceid | httpType | requestUrl |\n|---|---|---|---|---|---|\n| 1796113077943 | network_apm_17961130778970.zeyn07jo1oo | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"46\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"0.218\",\"dnsTime\":\"\",\"ipList\":\"0.218\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17961130778970.zeyn07jo1oo\",\"resPonseBodySize\":\"106\",\"startTime\":\"1796113077897\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":46,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":46,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":46,\\\"callId\\\":1}]\",\"requestStatus\":1,\"sysErrorCode\":0,\"sysErrorMsg\":\"\"},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796113077943\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"14482449\",\"vn\":\"1756557878\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/01 16:17:57\",\"session\":43,\"access\":\"WIFI\",\"ver\":\"7.107.0\",\"clientIdentifier\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"devid\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":191,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura 70\",\"pro\":\"\"}} | network_apm_17961130778970.zeyn07jo1oo | GET | https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey |\n| 1796113077896 | network_apm_17961130778070.gczmqhm1jf | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"89\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"0.142\",\"dnsTime\":\"\",\"ipList\":\"0.142\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/term\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961130778070.gczmqhm1jf\",\"resPonseBodySize\":\"211\",\"startTime\":\"1796113077807\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":89,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":89,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":89,\\\"callId\\\":1}]\",\"requestStatus\":1,\"sysErrorCode\":0,\"sysErrorMsg\":\"\"},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796113077896\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"14482449\",\"vn\":\"1756557878\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/01 16:17:57\",\"session\":43,\"access\":\"WIFI\",\"ver\":\"7.107.0\",\"clientIdentifier\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"devid\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":190,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura 70\",\"pro\":\"\"}} | network_apm_17961130778070.gczmqhm1jf | POST | https://xesapi.speiyou.com/v1/py/kuaBao/term |\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "14482449 and kuaBao",
+        "region": "cn-beijing",
+        "reverse": true,
+        "size": 40,
+        "time": "3d",
+        "topic": "prod-ios",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-ios（0 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1796119865 end=1796379065 total=0 progress=Complete elapsed_ms=234 count=0 returned_count=0 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n（无日志）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "search_services",
+      "args": {
+        "env": "prod",
+        "keyword": "kuabao"
+      },
+      "result_text": "{\"source\":\"logcenter\",\"result_type\":\"not_found\",\"services\":[]}",
+      "fidelity": "full"
+    },
+    {
+      "tool": "search_both_logs",
+      "args": {
+        "cloud": {},
+        "env": "prod",
+        "keyword": "kuaBao",
+        "max_services": 10,
+        "max_topics": 20,
+        "page": 1,
+        "per_service_size": 20,
+        "query": "kuaBao",
+        "serviceId": null,
+        "time": "3d"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n- logcenter.scanned_services: 0\n- logcenter.matched_services: 0\n- logcenter.results: []\n- logcenter.elapsed_ms: 199\n- logcenter.truncated.services_skipped: 0\n- logcenter.truncated.topics_skipped: 0\n- logcenter.truncated.logs_omitted: 0\n- cloud.scanned_topics: 13\n- cloud.matched_topics: 2\n\n## prod-ios（18 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing total=20 elapsed_ms=633 logs_omitted=2\n公共：eventid=network_apm; eventname=network_apm; status=success; desc=network_apm; monitorLogType=1; httpCode=200; requestStatus=1; __topic__=HarmonyOS; __source__=HarmonyOS\n\n| timestamp | traceId | __tag__:__client_ip__ | __tag__:__pack_id__ | __tag__:__receive_time__ | __time__ | cc | customtraceid | httpType | requestUrl |\n|---|---|---|---|---|---|---|---|---|---|\n| 1796378952388 | network_apm_17963789523160.ot3ozmigiy | 120.208.127.93 | BF671DE605187192-3 | 1796378957 | 1796378957 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"72\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17963789523160.ot3ozmigiy\",\"resPonseBodySize\":\"106\",\"startTime\":\"1796378952316\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"t… | network_apm_17963789523160.ot3ozmigiy | GET | https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey |\n| 1796378952315 | network_apm_17963789522130.eh407gmdxf | 120.208.127.93 | BF671DE605187192-3 | 1796378957 | 1796378957 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"102\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/term\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963789522130.eh407gmdxf\",\"resPonseBodySize\":\"211\",\"startTime\":\"1796378952213\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\"… | network_apm_17963789522130.eh407gmdxf | POST | https://xesapi.speiyou.com/v1/py/kuaBao/term |\n| 1796378809312 | network_apm_17963788092540.95robz9srzm | 221.204.133.23 | 0BD4CBFA39DE94AF-2 | 1796378813 | 1796378814 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"58\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17963788092540.95robz9srzm\",\"resPonseBodySize\":\"106\",\"startTime\":\"1796378809254\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"… | network_apm_17963788092540.95robz9srzm | GET | https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey |\n| 1796378809253 | network_apm_17963788091720.wdivle4fvdj | 221.204.133.23 | 0BD4CBFA39DE94AF-2 | 1796378813 | 1796378814 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"81\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/term\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963788091720.wdivle4fvdj\",\"resPonseBodySize\":\"211\",\"startTime\":\"1796378809172\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\"… | network_apm_17963788091720.wdivle4fvdj | POST | https://xesapi.speiyou.com/v1/py/kuaBao/term |\n| 1796378637641 | network_apm_17963786375120.mke9jbju7c8 | 117.188.3.132 | F18539F766B05BE8-9 | 1796378641 | 1796378641 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"129\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17963786375120.mke9jbju7c8\",\"resPonseBodySize\":\"106\",\"startTime\":\"1796378637512\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\… | network_apm_17963786375120.mke9jbju7c8 | GET | https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey |\n| 1796378637511 | network_apm_17963786373740.aikbyrnvcgi | 117.188.3.132 | F18539F766B05BE8-9 | 1796378641 | 1796378641 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"137\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/term\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963786373740.aikbyrnvcgi\",\"resPonseBodySize\":\"211\",\"startTime\":\"1796378637374\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\… | network_apm_17963786373740.aikbyrnvcgi | POST | https://xesapi.speiyou.com/v1/py/kuaBao/term |\n| 1796378634370 | network_apm_17963786342520.c72ww8vleht | 117.188.3.132 | F18539F766B05BE8-8 | 1796378637 | 1796378637 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"118\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17963786342520.c72ww8vleht\",\"resPonseBodySize\":\"106\",\"startTime\":\"1796378634252\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\… | network_apm_17963786342520.c72ww8vleht | GET | https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey |\n| 1796378634251 | network_apm_17963786341150.ycoq0nakzy | 117.188.3.132 | F18539F766B05BE8-8 | 1796378637 | 1796378637 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"136\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/term\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963786341150.ycoq0nakzy\",\"resPonseBodySize\":\"211\",\"startTime\":\"1796378634115\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\"… | network_apm_17963786341150.ycoq0nakzy | POST | https://xesapi.speiyou.com/v1/py/kuaBao/term |\n| 1796377715332 | network_apm_17963777152890.y9bhluqwcwm | 221.196.97.65 | BB36605733AFA7F9-1B | 1796377720 | 1796377720 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"43\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17963777152890.y9bhluqwcwm\",\"resPonseBodySize\":\"106\",\"startTime\":\"1796377715289\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"… | network_apm_17963777152890.y9bhluqwcwm | GET | https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey |\n| 1796377715289 | network_apm_17963777152380.doz8p9mhcte | 221.196.97.65 | BB36605733AFA7F9-1B | 1796377720 | 1796377720 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"51\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/term\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963777152380.doz8p9mhcte\",\"resPonseBodySize\":\"211\",\"startTime\":\"1796377715238\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\"… | network_apm_17963777152380.doz8p9mhcte | POST | https://xesapi.speiyou.com/v1/py/kuaBao/term |\n| 1796377087718 | network_apm_17963770876380.8t42q43bxcq | 223.12.75.18 | 7EC6B6CEBDA6622B-1 | 1796377089 | 1796377089 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"80\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17963770876380.8t42q43bxcq\",\"resPonseBodySize\":\"106\",\"startTime\":\"1796377087638\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"… | network_apm_17963770876380.8t42q43bxcq | GET | https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey |\n| 1796377087637 | network_apm_17963770875640.3rlqx7eorn3 | 223.12.75.18 | 7EC6B6CEBDA6622B-1 | 1796377089 | 1796377089 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"73\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/term\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963770875640.3rlqx7eorn3\",\"resPonseBodySize\":\"211\",\"startTime\":\"1796377087564\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\"… | network_apm_17963770875640.3rlqx7eorn3 | POST | https://xesapi.speiyou.com/v1/py/kuaBao/term |\n| 1796377034737 | network_apm_17963770346340.wjooghyz14f | 117.136.90.248 | 45FF19A0C6BC20E4-3 | 1796377039 | 1796377039 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"103\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17963770346340.wjooghyz14f\",\"resPonseBodySize\":\"106\",\"startTime\":\"1796377034634\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\… | network_apm_17963770346340.wjooghyz14f | GET | https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey |\n| 1796377034631 | network_apm_17963770344610.ewdo1z3cg8b | 117.136.90.248 | 45FF19A0C6BC20E4-3 | 1796377039 | 1796377039 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"170\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/term\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963770344610.ewdo1z3cg8b\",\"resPonseBodySize\":\"211\",\"startTime\":\"1796377034461\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\… | network_apm_17963770344610.ewdo1z3cg8b | POST | https://xesapi.speiyou.com/v1/py/kuaBao/term |\n| 1796376793206 | network_apm_17963767931500.wnhnnd5rdsf | 221.204.133.23 | 17590F123B41B820-1 | 1796376794 | 1796376795 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"56\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17963767931500.wnhnnd5rdsf\",\"resPonseBodySize\":\"106\",\"startTime\":\"1796376793150\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"… | network_apm_17963767931500.wnhnnd5rdsf | GET | https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey |\n| 1796376793150 | network_apm_17963767929240.ut9gusadd9l | 221.204.133.23 | 17590F123B41B820-1 | 1796376794 | 1796376795 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"226\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/term\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963767929240.ut9gusadd9l\",\"resPonseBodySize\":\"211\",\"startTime\":\"1796376792924\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\… | network_apm_17963767929240.ut9gusadd9l | POST | https://xesapi.speiyou.com/v1/py/kuaBao/term |\n| 1796376468893 | network_apm_17963764687870.ou9ivpf57r | 112.93.223.76 | 5A97F4CBDF801D76-4 | 1796376471 | 1796376471 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"106\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17963764687870.ou9ivpf57r\",\"resPonseBodySize\":\"106\",\"startTime\":\"1796376468787\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"… | network_apm_17963764687870.ou9ivpf57r | GET | https://xesapi.speiyou.com/v1/py/kuaBao/getQueryKey |\n| 1796376468787 | network_apm_17963764686620.jhhk7lfpkcb | 112.93.223.76 | 5A97F4CBDF801D76-4 | 1796376471 | 1796376471 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"125\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/kuaBao/term\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17963764686620.jhhk7lfpkcb\",\"resPonseBodySize\":\"211\",\"startTime\":\"1796376468662\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\… | network_apm_17963764686620.jhhk7lfpkcb | POST | https://xesapi.speiyou.com/v1/py/kuaBao/term |\n\n## test-ios（1 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing total=6 elapsed_ms=557 logs_omitted=5\n公共：eventid=network_apm; eventname=network_apm; customtraceid=network_apm_17963687755150.g6drvlhgt9b; timestamp=1796368775597; status=success; desc=network_apm; cc={\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"82\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"gamma-xesapi.speiyou.com\",\"dns\":\"0.062\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"gamma-xesapi.speiyou.com\",\"requestUrl\":\"https://gamma-xesapi.speiyou.com/v1/py/kuaBao/getQueryKey\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17963687755150.g6drvlhgt9b\",\"resPonseBodySize\":\"106\",\"startTime\":\"1796368775515\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag…; monitorLogType=1; traceId=network_apm_17963687755150.g6drvlhgt9b; requestUrl=https://gamma-xesapi.speiyou.com/v1/py/kuaBao/getQueryKey; httpType=GET; httpCode=200; requestStatus=1; __topic__=HarmonyOS; __tag__:__pack_id__=22417BA14F89711A-E; __tag__:__client_ip__=111.202.152.35; __tag__:__receive_time__=1796368780; __time__=1796368780; __source__=HarmonyOS\n\n（全部字段恒定，每行内容同上「公共」块）\n- cloud.elapsed_ms: 1049\n- cloud.truncated.services_skipped: 0\n- cloud.truncated.topics_skipped: 0\n- cloud.truncated.logs_omitted: 7\n- partial_failures: []\n- truncated.services_skipped: 0\n- truncated.topics_skipped: 0\n- truncated.logs_omitted: 7\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "query": "14482449 and transfer",
+        "time": "3d",
+        "from_": 0,
+        "size": 50,
+        "reverse": false,
+        "full": false,
+        "vendor": "aliyun",
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "region": "cn-beijing",
+        "topic": "prod-harmony"
+      },
+      "result_text": "",
+      "fidelity": "full",
+      "is_error": true
+    },
+    {
+      "tool": "cloud_topics",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "vendor": "aliyun"
+      },
+      "result_text": "{\"source\":\"cloud\",\"vendor\":\"aliyun\",\"account\":\"1743276692096170\",\"topics\":[{\"topic_id\":\"prod-android\",\"topic_name\":\"prod-android\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"prod-cloudlearn\",\"topic_name\":\"prod-cloudlearn\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"prod-cloudlearn-human\",\"topic_name\":\"prod-cloudlearn-human\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"prod-cloudlearn-words\",\"topic_name\":\"prod-cloudlearn-words\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"prod-evaluation\",\"topic_name\":\"prod-evaluation\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"prod-ios\",\"topic_name\":\"prod-ios\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"prod-print\",\"topic_name\":\"prod-print\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"test-android\",\"topic_name\":\"test-android\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"test-cloudlearn\",\"topic_name\":\"test-cloudlearn\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"test-cloudlearn-human\",\"topic_name\":\"test-cloudlearn-human\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"test-evaluation\",\"topic_name\":\"test-evaluation\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"test-ios\",\"topic_name\":\"test-ios\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"test-print\",\"topic_name\":\"test-print\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"}],\"total\":13}",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log",
+        "from_": 0,
+        "full": false,
+        "query": "14482449 and changeClass",
+        "region": "cn-beijing",
+        "reverse": false,
+        "size": 50,
+        "time": "3d",
+        "topic": "prod-ios",
+        "vendor": "aliyun"
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-ios（11 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=3d start=1795944396 end=1796203596 total=50 progress=Complete elapsed_ms=161 count=11 returned_count=11 truncated=true content_truncated=false omitted_count=39 has_more=true next_from=11\n公共：__source__=HarmonyOS; __topic__=HarmonyOS; eventid=network_apm; eventname=network_apm; status=success; desc=network_apm; httpType=POST; httpCode=200; requestStatus=1; monitorLogType=1\n\n| timestamp | traceId | __tag__:__client_ip__ | __time__ | cc | customtraceid | requestUrl |\n|---|---|---|---|---|---|---|\n| 1796120500734 | network_apm_17961204997770.5v4snjx7zn | 111.202.152.40 | 1796120503 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"957\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"307.021\",\"dnsTime\":\"\",\"ipList\":\"307.021\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/list\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961204997770.5v4snjx7zn\",\"resPonseBodySize\":\"3660\",\"startTime\":\"1796120499777\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":957,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":957,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":957,\\\"callId\\\":1}]\",\"requestStatus\":1,\"sysErrorCode\":0,\"sysErrorMsg\":\"\"},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796120500734\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"14482449\",\"vn\":\"1756557878\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/01 18:21:39\",\"session\":44,\"access\":\"WIFI\",\"ver\":\"7.107.0\",\"clientIdentifier\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"devid\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":69,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura 70\",\"pro\":\"\"}} | network_apm_17961204997770.5v4snjx7zn | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/list |\n| 1796116836558 | network_apm_17961168364320.lyngst3q7vb | 111.202.152.40 | 1796120500 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"126\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"0.176\",\"dnsTime\":\"\",\"ipList\":\"0.176\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/list\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961168364320.lyngst3q7vb\",\"resPonseBodySize\":\"3660\",\"startTime\":\"1796116836432\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":126,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":126,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":126,\\\"callId\\\":1}]\",\"requestStatus\":1,\"sysErrorCode\":0,\"sysErrorMsg\":\"\"},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796116836558\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"14482449\",\"vn\":\"1756557878\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/01 17:20:36\",\"session\":44,\"access\":\"WIFI\",\"ver\":\"7.107.0\",\"clientIdentifier\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"devid\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":68,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura 70\",\"pro\":\"\"}} | network_apm_17961168364320.lyngst3q7vb | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/list |\n| 1796116824787 | network_apm_17961168240900.c4maccikguw | 219.142.117.170 | 1796116829 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"697\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"30.252\",\"dnsTime\":\"\",\"ipList\":\"30.252\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/list\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961168240900.c4maccikguw\",\"resPonseBodySize\":\"3660\",\"startTime\":\"1796116824090\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":697,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":697,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":697,\\\"callId\\\":1}]\",\"requestStatus\":1,\"sysErrorCode\":0,\"sysErrorMsg\":\"\"},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796116824787\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"14482449\",\"vn\":\"1756557878\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/01 17:20:24\",\"session\":44,\"access\":\"WIFI\",\"ver\":\"7.107.0\",\"clientIdentifier\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"devid\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":63,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura 70\",\"pro\":\"\"}} | network_apm_17961168240900.c4maccikguw | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/list |\n| 1796113280495 | network_apm_17961132803380.vjlb0mg5deh | 111.202.152.40 | 1796113284 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"157\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"0.582\",\"dnsTime\":\"\",\"ipList\":\"0.582\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/list\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961132803380.vjlb0mg5deh\",\"resPonseBodySize\":\"3660\",\"startTime\":\"1796113280338\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":157,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":157,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":157,\\\"callId\\\":1}]\",\"requestStatus\":1,\"sysErrorCode\":0,\"sysErrorMsg\":\"\"},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796113280495\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"14482449\",\"vn\":\"1756557878\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/01 16:21:20\",\"session\":44,\"access\":\"WIFI\",\"ver\":\"7.107.0\",\"clientIdentifier\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"devid\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":62,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura 70\",\"pro\":\"\"}} | network_apm_17961132803380.vjlb0mg5deh | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/list |\n| 1796113279343 | network_apm_17961132791850.7xaoawiupyk | 111.202.152.40 | 1796113284 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"158\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"0\",\"dnsTime\":\"\",\"ipList\":\"0\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/searchCondition\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961132791850.7xaoawiupyk\",\"resPonseBodySize\":\"2766\",\"startTime\":\"1796113279185\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":158,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":158,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":158,\\\"callId\\\":1}]\",\"requestStatus\":1,\"sysErrorCode\":0,\"sysErrorMsg\":\"\"},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796113279343\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"14482449\",\"vn\":\"1756557878\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/01 16:21:19\",\"session\":44,\"access\":\"WIFI\",\"ver\":\"7.107.0\",\"clientIdentifier\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"devid\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":61,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura 70\",\"pro\":\"\"}} | network_apm_17961132791850.7xaoawiupyk | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/searchCondition |\n| 1796113279291 | network_apm_17961132791840.xjbgtipsfo8 | 111.202.152.40 | 1796113284 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"107\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"0\",\"dnsTime\":\"\",\"ipList\":\"0\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/targetList\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961132791840.xjbgtipsfo8\",\"resPonseBodySize\":\"5806\",\"startTime\":\"1796113279184\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":107,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":107,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":107,\\\"callId\\\":1}]\",\"requestStatus\":1,\"sysErrorCode\":0,\"sysErrorMsg\":\"\"},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796113279291\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"14482449\",\"vn\":\"1756557878\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/01 16:21:19\",\"session\":44,\"access\":\"WIFI\",\"ver\":\"7.107.0\",\"clientIdentifier\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"devid\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":60,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura 70\",\"pro\":\"\"}} | network_apm_17961132791840.xjbgtipsfo8 | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/targetList |\n| 1796113279222 | network_apm_17961132790830.8g7llp33yqu | 111.202.152.40 | 1796113284 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"139\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"0\",\"dnsTime\":\"\",\"ipList\":\"0\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/searchCondition\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961132790830.8g7llp33yqu\",\"resPonseBodySize\":\"434\",\"startTime\":\"1796113279083\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":139,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":139,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":139,\\\"callId\\\":1}]\",\"requestStatus\":1,\"sysErrorCode\":0,\"sysErrorMsg\":\"\"},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796113279222\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"14482449\",\"vn\":\"1756557878\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/01 16:21:19\",\"session\":44,\"access\":\"WIFI\",\"ver\":\"7.107.0\",\"clientIdentifier\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"devid\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":59,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura 70\",\"pro\":\"\"}} | network_apm_17961132790830.8g7llp33yqu | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/searchCondition |\n| 1796113279174 | network_apm_17961132790530.sf6s0nn4dce | 111.202.152.40 | 1796113284 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"121\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"0\",\"dnsTime\":\"\",\"ipList\":\"0\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/targetList\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961132790530.sf6s0nn4dce\",\"resPonseBodySize\":\"5806\",\"startTime\":\"1796113279053\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":121,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":121,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":121,\\\"callId\\\":1}]\",\"requestStatus\":1,\"sysErrorCode\":0,\"sysErrorMsg\":\"\"},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796113279174\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"14482449\",\"vn\":\"1756557878\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/01 16:21:19\",\"session\":44,\"access\":\"WIFI\",\"ver\":\"7.107.0\",\"clientIdentifier\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"devid\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":58,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura 70\",\"pro\":\"\"}} | network_apm_17961132790530.sf6s0nn4dce | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/targetList |\n| 1796113279168 | network_apm_17961132790830.rugzobbrcvr | 111.202.152.40 | 1796113284 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"85\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"0\",\"dnsTime\":\"\",\"ipList\":\"0\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/targetList\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961132790830.rugzobbrcvr\",\"resPonseBodySize\":\"357\",\"startTime\":\"1796113279083\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":85,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":85,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":85,\\\"callId\\\":1}]\",\"requestStatus\":1,\"sysErrorCode\":0,\"sysErrorMsg\":\"\"},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796113279168\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"14482449\",\"vn\":\"1756557878\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/01 16:21:19\",\"session\":44,\"access\":\"WIFI\",\"ver\":\"7.107.0\",\"clientIdentifier\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"devid\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":57,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura 70\",\"pro\":\"\"}} | network_apm_17961132790830.rugzobbrcvr | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/targetList |\n| 1796113279163 | network_apm_17961132790530.2x7neg0cy7l | 111.202.152.40 | 1796113284 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"110\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"0.164\",\"dnsTime\":\"\",\"ipList\":\"0.164\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/targetList\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961132790530.2x7neg0cy7l\",\"resPonseBodySize\":\"357\",\"startTime\":\"1796113279053\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":110,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":110,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":110,\\\"callId\\\":1}]\",\"requestStatus\":1,\"sysErrorCode\":0,\"sysErrorMsg\":\"\"},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796113279163\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"14482449\",\"vn\":\"1756557878\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/01 16:21:19\",\"session\":44,\"access\":\"WIFI\",\"ver\":\"7.107.0\",\"clientIdentifier\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"devid\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":56,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura 70\",\"pro\":\"\"}} | network_apm_17961132790530.2x7neg0cy7l | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/targetList |\n| 1796113279160 | network_apm_17961132790530.lvikhabkwu | 111.202.152.40 | 1796113284 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"107\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"0\",\"dnsTime\":\"\",\"ipList\":\"0\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/targetList\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17961132790530.lvikhabkwu\",\"resPonseBodySize\":\"357\",\"startTime\":\"1796113279053\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":107,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":107,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":107,\\\"callId\\\":1}]\",\"requestStatus\":1,\"sysErrorCode\":0,\"sysErrorMsg\":\"\"},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1796113279160\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"14482449\",\"vn\":\"1756557878\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/12/01 16:21:19\",\"session\":44,\"access\":\"WIFI\",\"ver\":\"7.107.0\",\"clientIdentifier\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"devid\":\"TAL2606F3A276E5962C63AA1B1A56340B76D037\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":55,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura 70\",\"pro\":\"\"}} | network_apm_17961132790530.lvikhabkwu | https://xesapi.speiyou.com/backstage/xes/changeClass/v1/course/targetList |\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    }
+  ],
+  "dropped": []
+}

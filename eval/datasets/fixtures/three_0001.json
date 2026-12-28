@@ -1,0 +1,667 @@
+{
+  "case_id": "three_0001",
+  "source_conversation": "conv-e9b6523a5a",
+  "source_conversations": [
+    "conv-e9b6523a5a"
+  ],
+  "captured_at": "2026-12-28T04:57:42.291Z",
+  "tool_schemas": {
+    "search_services": {
+      "type": "object",
+      "properties": {
+        "keyword": {
+          "description": "服务名 / topic / username / uid 模糊匹配",
+          "minLength": 1,
+          "title": "Keyword",
+          "type": "string"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "keyword"
+      ],
+      "title": "search_servicesArguments"
+    },
+    "list_services": {
+      "type": "object",
+      "properties": {
+        "permission": {
+          "default": "authorized",
+          "description": "authorized（默认）/ unauthorized",
+          "title": "Permission",
+          "type": "string"
+        },
+        "page": {
+          "default": 1,
+          "description": "页码，从 1 起",
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "size": {
+          "default": 20,
+          "description": "每页条数，上限 100",
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Size",
+          "type": "integer"
+        },
+        "keyword": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "可选过滤",
+          "title": "Keyword"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "title": "list_servicesArguments"
+    },
+    "get_fields": {
+      "type": "object",
+      "properties": {
+        "serviceId": {
+          "description": "由 search_services / list_services 返回",
+          "minimum": 1,
+          "title": "Serviceid",
+          "type": "integer"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "serviceId"
+      ],
+      "title": "get_fieldsArguments"
+    },
+    "get_storage_type": {
+      "type": "object",
+      "properties": {
+        "serviceId": {
+          "minimum": 1,
+          "title": "Serviceid",
+          "type": "integer"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "serviceId"
+      ],
+      "title": "get_storage_typeArguments"
+    },
+    "count": {
+      "type": "object",
+      "properties": {
+        "serviceId": {
+          "minimum": 1,
+          "title": "Serviceid",
+          "type": "integer"
+        },
+        "time": {
+          "default": "15m",
+          "description": "时间范围。支持：15m/1h/7d/昨天/今天/近7天；今天9:00到10:00；2026-11-11 07:00-07:40；2026-11-11 07:00:00 to 2026-11-11 07:40:00。分隔符可用 到/-/至/to/~，时间可带秒。",
+          "title": "Time",
+          "type": "string"
+        },
+        "query": {
+          "default": "*",
+          "description": "Lucene",
+          "title": "Query",
+          "type": "string"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "serviceId"
+      ],
+      "title": "countArguments"
+    },
+    "query": {
+      "type": "object",
+      "properties": {
+        "serviceId": {
+          "minimum": 1,
+          "title": "Serviceid",
+          "type": "integer"
+        },
+        "time": {
+          "default": "15m",
+          "description": "时间范围。支持：15m/1h/7d/昨天/今天/近7天；今天9:00到10:00；2026-11-11 07:00-07:40；2026-11-11 07:00:00 to 2026-11-11 07:40:00。分隔符可用 到/-/至/to/~，时间可带秒。",
+          "title": "Time",
+          "type": "string"
+        },
+        "query": {
+          "default": "*",
+          "description": "Lucene",
+          "title": "Query",
+          "type": "string"
+        },
+        "page": {
+          "default": 1,
+          "description": "页码（非偏移）",
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "full": {
+          "default": false,
+          "description": "是否返回全字段（仍过脱敏）",
+          "title": "Full",
+          "type": "boolean"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "serviceId"
+      ],
+      "title": "queryArguments"
+    },
+    "dsl_search": {
+      "type": "object",
+      "properties": {
+        "serviceId": {
+          "minimum": 1,
+          "title": "Serviceid",
+          "type": "integer"
+        },
+        "dsl": {
+          "additionalProperties": true,
+          "description": "ES Query Body",
+          "title": "Dsl",
+          "type": "object"
+        },
+        "size": {
+          "anyOf": [
+            {
+              "maximum": 200,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "与 from 之和 ≤ 10000",
+          "title": "Size"
+        },
+        "from_": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "偏移量（DSL 语义）",
+          "title": "From"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "serviceId",
+        "dsl"
+      ],
+      "title": "dsl_searchArguments"
+    },
+    "cloud_accounts": {
+      "type": "object",
+      "properties": {
+        "vendor": {
+          "default": "aliyun",
+          "description": "aliyun（默认）/ tencent（当前报错）",
+          "title": "Vendor",
+          "type": "string"
+        }
+      },
+      "title": "cloud_accountsArguments"
+    },
+    "cloud_collections": {
+      "type": "object",
+      "properties": {
+        "account": {
+          "description": "账号 ID（覆盖配置默认时必传）",
+          "minLength": 1,
+          "title": "Account",
+          "type": "string"
+        },
+        "vendor": {
+          "default": "aliyun",
+          "description": "aliyun（默认）/ tencent（当前报错）",
+          "title": "Vendor",
+          "type": "string"
+        }
+      },
+      "required": [
+        "account"
+      ],
+      "title": "cloud_collectionsArguments"
+    },
+    "cloud_topics": {
+      "type": "object",
+      "properties": {
+        "account": {
+          "description": "账号 ID",
+          "minLength": 1,
+          "title": "Account",
+          "type": "string"
+        },
+        "collection": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "可选过滤",
+          "title": "Collection"
+        },
+        "vendor": {
+          "default": "aliyun",
+          "description": "aliyun（默认）/ tencent（当前报错）",
+          "title": "Vendor",
+          "type": "string"
+        }
+      },
+      "required": [
+        "account"
+      ],
+      "title": "cloud_topicsArguments"
+    },
+    "cloud_count": {
+      "type": "object",
+      "properties": {
+        "topic": {
+          "description": "主题 ID",
+          "minLength": 1,
+          "title": "Topic",
+          "type": "string"
+        },
+        "time": {
+          "default": "15m",
+          "description": "时间范围。支持：15m/1h/7d/昨天/今天/近7天；今天9:00到10:00；2026-11-11 07:00-07:40；2026-11-11 07:00:00 to 2026-11-11 07:40:00。分隔符可用 到/-/至/to/~，时间可带秒。",
+          "title": "Time",
+          "type": "string"
+        },
+        "vendor": {
+          "default": "aliyun",
+          "description": "aliyun（默认）/ tencent（当前报错）",
+          "title": "Vendor",
+          "type": "string"
+        },
+        "account": {
+          "default": "1743276692096170",
+          "description": "账号 ID",
+          "title": "Account",
+          "type": "string"
+        },
+        "collection": {
+          "default": "pysy-front-log",
+          "description": "集合 ID",
+          "title": "Collection",
+          "type": "string"
+        },
+        "region": {
+          "default": "cn-beijing",
+          "description": "地域，跨 region 时由调用方显式传",
+          "title": "Region",
+          "type": "string"
+        }
+      },
+      "required": [
+        "topic"
+      ],
+      "title": "cloud_countArguments"
+    },
+    "cloud_search": {
+      "type": "object",
+      "properties": {
+        "topic": {
+          "description": "主题 ID",
+          "minLength": 1,
+          "title": "Topic",
+          "type": "string"
+        },
+        "time": {
+          "default": "15m",
+          "description": "时间范围。支持：15m/1h/7d/昨天/今天/近7天；今天9:00到10:00；2026-11-11 07:00-07:40；2026-11-11 07:00:00 to 2026-11-11 07:40:00。分隔符可用 到/-/至/to/~，时间可带秒。",
+          "title": "Time",
+          "type": "string"
+        },
+        "query": {
+          "default": "*",
+          "description": "检索条件，默认关键词。查人相关传学员 uid 裸数字（如 5570040），不要学员编号/card，不要 uid:/card: 字段语法。日常排查不要用 | select * / select … from log。默认 compact（full=false）；窄条件缺细节时再 full=true。",
+          "title": "Query",
+          "type": "string"
+        },
+        "size": {
+          "default": 30,
+          "description": "每页条数，最大 1000",
+          "maximum": 1000,
+          "minimum": 1,
+          "title": "Size",
+          "type": "integer"
+        },
+        "from_": {
+          "default": 0,
+          "description": "偏移量（非页码）",
+          "minimum": 0,
+          "title": "From",
+          "type": "integer"
+        },
+        "reverse": {
+          "default": false,
+          "description": "是否倒序",
+          "title": "Reverse",
+          "type": "boolean"
+        },
+        "full": {
+          "default": false,
+          "description": "是否返回完整日志条目；默认 false=compact，窄条件缺细节时再 true",
+          "title": "Full",
+          "type": "boolean"
+        },
+        "vendor": {
+          "default": "aliyun",
+          "description": "aliyun（默认）/ tencent（当前报错）",
+          "title": "Vendor",
+          "type": "string"
+        },
+        "account": {
+          "default": "1743276692096170",
+          "description": "账号 ID",
+          "title": "Account",
+          "type": "string"
+        },
+        "collection": {
+          "default": "pysy-front-log",
+          "description": "集合 ID",
+          "title": "Collection",
+          "type": "string"
+        },
+        "region": {
+          "default": "cn-beijing",
+          "description": "地域",
+          "title": "Region",
+          "type": "string"
+        }
+      },
+      "required": [
+        "topic"
+      ],
+      "title": "cloud_searchArguments"
+    },
+    "cloud_probe": {
+      "type": "object",
+      "properties": {
+        "region": {
+          "description": "地域（必填，无配置默认）",
+          "minLength": 1,
+          "title": "Region",
+          "type": "string"
+        },
+        "account": {
+          "description": "账号 ID",
+          "minLength": 1,
+          "title": "Account",
+          "type": "string"
+        },
+        "collection": {
+          "description": "集合 ID",
+          "minLength": 1,
+          "title": "Collection",
+          "type": "string"
+        },
+        "vendor": {
+          "default": "aliyun",
+          "description": "aliyun（默认）/ tencent（当前报错）",
+          "title": "Vendor",
+          "type": "string"
+        }
+      },
+      "required": [
+        "region",
+        "account",
+        "collection"
+      ],
+      "title": "cloud_probeArguments"
+    },
+    "search_both_logs": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "description": "两侧共用时间窗。时间范围。支持：15m/1h/7d/昨天/今天/近7天；今天9:00到10:00；2026-11-11 07:00-07:40；2026-11-11 07:00:00 to 2026-11-11 07:40:00。分隔符可用 到/-/至/to/~，时间可带秒。",
+          "title": "Time",
+          "type": "string"
+        },
+        "keyword": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "日志中心搜服务用（发现 service_id）",
+          "title": "Keyword"
+        },
+        "serviceId": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "已知 service_id 时直接查",
+          "title": "Serviceid"
+        },
+        "query": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "检索条件。日志中心侧作 Lucene；云日志侧作关键词。查人相关请传学员 uid 裸数字（如 5570040），不要传学员编号/card，不要写 uid:/card: 字段语法。若同时传了 cloud 且未设置 cloud.query，则云日志侧也使用该值（勿只传 cloud={}）。",
+          "title": "Query"
+        },
+        "page": {
+          "default": 1,
+          "description": "日志中心页码（1 起）",
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "per_service_size": {
+          "default": 20,
+          "description": "每个命中 service 返回条数",
+          "maximum": 200,
+          "minimum": 1,
+          "title": "Per Service Size",
+          "type": "integer"
+        },
+        "cloud": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "云日志参数，缺省即不查云日志",
+          "title": "Cloud"
+        },
+        "max_services": {
+          "default": 10,
+          "description": "日志中心最多查多少个命中 service",
+          "minimum": 1,
+          "title": "Max Services",
+          "type": "integer"
+        },
+        "max_topics": {
+          "default": 20,
+          "description": "云日志最多扫多少个 topic",
+          "minimum": 1,
+          "title": "Max Topics",
+          "type": "integer"
+        },
+        "env": {
+          "default": "prod",
+          "description": "日志中心环境 prod/test；缺省=启动 LOG_MCP_ENV",
+          "title": "Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "time"
+      ],
+      "title": "search_both_logsArguments"
+    }
+  },
+  "entries": [
+    {
+      "tool": "search_both_logs",
+      "args": {
+        "time": "近7天",
+        "query": "2592373",
+        "cloud": {}
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n- logcenter.scanned_services: 0\n- logcenter.matched_services: 0\n- logcenter.results: []\n- logcenter.elapsed_ms: 0\n- logcenter.truncated.services_skipped: 0\n- logcenter.truncated.topics_skipped: 0\n- cloud.scanned_topics: 13\n- cloud.matched_topics: 2\n\n## prod-evaluation（2 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing total=2 elapsed_ms=851\n公共：appid=log-eagle-0014-prod; cardId=165010784572; core=1; currenthref=https://evaluation.speiyou.com/h5/list/mylist?examineeCode=165010784572&examineeName=%E5%88%98%E4%BD%B3%E6%80%A1; customtraceid=e45f5c18-3bd1-4b71-8d77-620895d170a0; eventid=studentLoginModule; eventname=学员登录; exception={\"env\":\"app\"}; gid=; pageid=诊断系统; rsd=Mozilla/5.0 (Phone; OpenHarmony 7.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36  ArkWeb/7.0.0.111 Mobile XesApp/7.106.0 lang=China dv=TAL260609992D9E7192FC97A3FA9B1715AECD31 version=7.106.0 cityCode=010 clientType=102 buildDeviceType=HarmonyOS currentDeviceType=phone isOnline: true screenWidth: 440 screenHeight: 707; sn=tal260609992d9e7192fc97a3fa9b1715aecd31; status=success; ua=Mozilla/5.0 (Phone; OpenHarmony 7.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36  ArkWeb/7.0.0.111 Mobile XesApp/7.106.0 lang=China dv=TAL260609992D9E7192FC97A3FA9B1715AECD31 version=7.106.0 cityCode=010 clientType=102 buildDeviceType=HarmonyOS currentDeviceType=phone; uid=2592373; __topic__=; __tag__:__client_ip__=120.244.164.122; __tag__:__receive_time__=1795053534; __time__=1795053534; __source__=120.244.164.122\n\n| timestamp | clickid | desc |\n|---|---|---|\n| 1795053534434 | studentSetUserInfo | 学员登陆成功-设置用户信息 |\n| 1795053534455 | studentLogin | 学员登录完成 |\n\n## prod-ios（15 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing total=20 elapsed_ms=784 logs_omitted=5\n公共：eventid=network_apm; eventname=network_apm; desc=network_apm; monitorLogType=1; httpCode=200; __topic__=HarmonyOS; __tag__:__client_ip__=120.244.164.122; __source__=HarmonyOS\n\n| timestamp | traceId | __tag__:__pack_id__ | __tag__:__receive_time__ | __time__ | cc | customtraceid | httpType | requestStatus | requestUrl | status |\n|---|---|---|---|---|---|---|---|---|---|---|\n| 1795055451701 | network_apm_17950554515800.sxr1vy9nz8n | A127A9FF51780FC4-24 | 1795055454 | 1795055454 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"121\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/futurePay/doTrade\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17950554515800.sxr1vy9nz8n\",\"resPonseBodySize\":\"296\",\"startTime\":\"1795055451580\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\… | network_apm_17950554515800.sxr1vy9nz8n | POST | 1 | https://xesapi.speiyou.com/v1/py/futurePay/doTrade | success |\n| 1795055444070 | network_apm_17950554439850.xnrgongpr2b | A127A9FF51780FC4-23 | 1795055444 | 1795055444 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"85\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/pay/v1/getTypeList\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17950554439850.xnrgongpr2b\",\"resPonseBodySize\":\"476\",\"startTime\":\"1795055443985\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseSt… | network_apm_17950554439850.xnrgongpr2b | GET | 1 | https://xesapi.speiyou.com/backstage/xes/pay/v1/getTypeList | success |\n| 1795055443983 | network_apm_17950554437850.lww84rbx3v | A127A9FF51780FC4-23 | 1795055444 | 1795055444 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"198\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/pay/v1/splitPayDetail\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17950554437850.lww84rbx3v\",\"resPonseBodySize\":\"716\",\"startTime\":\"1795055443785\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"respons… | network_apm_17950554437850.lww84rbx3v | GET | 1 | https://xesapi.speiyou.com/backstage/xes/pay/v1/splitPayDetail | success |\n| 1795055443783 | network_apm_17950554435560.dtgwpk4nes | A127A9FF51780FC4-23 | 1795055444 | 1795055444 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"227\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/pay/v1/promptInfo\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17950554435560.dtgwpk4nes\",\"resPonseBodySize\":\"1232\",\"startTime\":\"1795055443556\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseSt… | network_apm_17950554435560.dtgwpk4nes | GET | 1 | https://xesapi.speiyou.com/backstage/xes/pay/v1/promptInfo | success |\n| 1795055443619 | network_apm_17950554435550.mey8ljjbx2n | A127A9FF51780FC4-23 | 1795055444 | 1795055444 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"64\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/common/clientIp\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17950554435550.mey8ljjbx2n\",\"resPonseBodySize\":\"81\",\"startTime\":\"1795055443555\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\… | network_apm_17950554435550.mey8ljjbx2n | GET | 1 | https://xesapi.speiyou.com/backstage/xes/common/clientIp | success |\n| 1795055443539 | network_apm_17950554432910.1ditr9lf59l | A127A9FF51780FC4-23 | 1795055444 | 1795055444 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"248\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/pay/v1/unpay/show\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17950554432910.1ditr9lf59l\",\"resPonseBodySize\":\"6350\",\"startTime\":\"1795055443291\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseS… | network_apm_17950554432910.1ditr9lf59l | GET | 1 | https://xesapi.speiyou.com/backstage/xes/pay/v1/unpay/show | success |\n| 1795055442187 | network_apm_17950554419510.548y18dv5bo | A127A9FF51780FC4-23 | 1795055444 | 1795055444 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"236\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/order/v1/wait/list\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17950554419510.548y18dv5bo\",\"resPonseBodySize\":\"4746\",\"startTime\":\"1795055441951\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"respons… | network_apm_17950554419510.548y18dv5bo | POST | 1 | https://xesapi.speiyou.com/backstage/xes/order/v1/wait/list | success |\n| 1795055441915 | network_apm_17950554417370.5hnv40mnelr | A127A9FF51780FC4-23 | 1795055444 | 1795055444 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"178\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/pay/v1/getPayState\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17950554417370.5hnv40mnelr\",\"resPonseBodySize\":\"\",\"startTime\":\"1795055441737\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseSta… | network_apm_17950554417370.5hnv40mnelr | POST | 0 | https://xesapi.speiyou.com/backstage/xes/pay/v1/getPayState | fail |\n| 1795055305338 | network_apm_17950553046790.cktnwnqj72g | A127A9FF51780FC4-22 | 1795055308 | 1795055308 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"659\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/futurePay/doTrade\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17950553046790.cktnwnqj72g\",\"resPonseBodySize\":\"296\",\"startTime\":\"1795055304679\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\… | network_apm_17950553046790.cktnwnqj72g | POST | 1 | https://xesapi.speiyou.com/v1/py/futurePay/doTrade | success |\n| 1795055303557 | network_apm_17950553034930.zdtxypcah5h | A127A9FF51780FC4-22 | 1795055308 | 1795055308 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"64\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/pay/v1/getTypeList\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17950553034930.zdtxypcah5h\",\"resPonseBodySize\":\"476\",\"startTime\":\"1795055303493\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseSt… | network_apm_17950553034930.zdtxypcah5h | GET | 1 | https://xesapi.speiyou.com/backstage/xes/pay/v1/getTypeList | success |\n| 1795055303492 | network_apm_17950553033720.4hhsq88rmtl | A127A9FF51780FC4-22 | 1795055308 | 1795055308 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"120\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/pay/v1/splitPayDetail\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17950553033720.4hhsq88rmtl\",\"resPonseBodySize\":\"716\",\"startTime\":\"1795055303372\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"respon… | network_apm_17950553033720.4hhsq88rmtl | GET | 1 | https://xesapi.speiyou.com/backstage/xes/pay/v1/splitPayDetail | success |\n| 1795055303370 | network_apm_17950553031660.klq6yky42sk | A127A9FF51780FC4-22 | 1795055308 | 1795055308 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"204\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/pay/v1/promptInfo\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17950553031660.klq6yky42sk\",\"resPonseBodySize\":\"1232\",\"startTime\":\"1795055303166\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseS… | network_apm_17950553031660.klq6yky42sk | GET | 1 | https://xesapi.speiyou.com/backstage/xes/pay/v1/promptInfo | success |\n| 1795055303212 | network_apm_17950553031650.678go65an2w | A127A9FF51780FC4-22 | 1795055308 | 1795055308 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"47\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/common/clientIp\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17950553031650.678go65an2w\",\"resPonseBodySize\":\"81\",\"startTime\":\"1795055303165\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\… | network_apm_17950553031650.678go65an2w | GET | 1 | https://xesapi.speiyou.com/backstage/xes/common/clientIp | success |\n| 1795055303145 | network_apm_17950553029090.uavfalrybmo | A127A9FF51780FC4-22 | 1795055308 | 1795055308 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"236\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/pay/v1/unpay/show\",\"httpType\":\"GET\",\"traceId\":\"network_apm_17950553029090.uavfalrybmo\",\"resPonseBodySize\":\"6350\",\"startTime\":\"1795055302909\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseS… | network_apm_17950553029090.uavfalrybmo | GET | 1 | https://xesapi.speiyou.com/backstage/xes/pay/v1/unpay/show | success |\n| 1795055302060 | network_apm_17950553016490.dga6jz9qnp5 | A127A9FF51780FC4-21 | 1795055302 | 1795055302 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"411\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/order/v1/wait/list\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17950553016490.dga6jz9qnp5\",\"resPonseBodySize\":\"4746\",\"startTime\":\"1795055301649\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"respons… | network_apm_17950553016490.dga6jz9qnp5 | POST | 1 | https://xesapi.speiyou.com/backstage/xes/order/v1/wait/list | success |\n- cloud.elapsed_ms: 1780\n- cloud.truncated.services_skipped: 0\n- cloud.truncated.topics_skipped: 0\n- cloud.truncated.logs_omitted: 5\n- partial_failures.0.side: logcenter\n- partial_failures.0.error.code: bad_request\n- partial_failures.0.error.message: keyword 或 serviceId 至少传一个\n- truncated.services_skipped: 0\n- truncated.topics_skipped: 0\n- truncated.logs_omitted: 5\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "topic": "prod-ios",
+        "query": "futurePay/doTrade 2592373",
+        "time": "近7天",
+        "full": true,
+        "size": 20
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-ios（8 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=近7天 start=1794931200 end=1795573077 total=8 progress=Complete elapsed_ms=438 count=8 returned_count=8 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n公共：eventid=network_apm; eventname=network_apm; desc=network_apm; monitorLogType=1; requestUrl=https://xesapi.speiyou.com/v1/py/futurePay/doTrade; httpType=POST; httpCode=200; __topic__=HarmonyOS; __tag__:__client_ip__=120.244.164.122; __source__=HarmonyOS\n\n| timestamp | traceId | __tag__:__pack_id__ | __tag__:__receive_time__ | __time__ | cc | customtraceid | requestStatus | status |\n|---|---|---|---|---|---|---|---|---|\n| 1795055451701 | network_apm_17950554515800.sxr1vy9nz8n | A127A9FF51780FC4-24 | 1795055454 | 1795055454 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"121\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/futurePay/doTrade\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17950554515800.sxr1vy9nz8n\",\"resPonseBodySize\":\"296\",\"startTime\":\"1795055451580\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":121,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":121,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":121,\\\"callId\\\":1}]\",\"requestStatus\":1},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1795055451701\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"2592373\",\"vn\":\"1791669570\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/11/19 10:30:51\",\"session\":1,\"access\":\"WIFI\",\"ver\":\"7.106.0\",\"clientIdentifier\":\"TAL260609992D9E7192FC97A3FA9B1715AECD31\",\"devid\":\"TAL260609992D9E7192FC97A3FA9B1715AECD31\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":220,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura X\",\"pro\":\"\"}} | network_apm_17950554515800.sxr1vy9nz8n | 1 | success |\n| 1795055305338 | network_apm_17950553046790.cktnwnqj72g | A127A9FF51780FC4-22 | 1795055308 | 1795055308 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"659\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/futurePay/doTrade\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17950553046790.cktnwnqj72g\",\"resPonseBodySize\":\"296\",\"startTime\":\"1795055304679\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":659,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":659,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":659,\\\"callId\\\":1}]\",\"requestStatus\":1},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1795055305338\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"2592373\",\"vn\":\"1791669570\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/11/19 10:28:24\",\"session\":1,\"access\":\"WIFI\",\"ver\":\"7.106.0\",\"clientIdentifier\":\"TAL260609992D9E7192FC97A3FA9B1715AECD31\",\"devid\":\"TAL260609992D9E7192FC97A3FA9B1715AECD31\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":212,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura X\",\"pro\":\"\"}} | network_apm_17950553046790.cktnwnqj72g | 1 | success |\n| 1795053747280 | network_apm_17950537472010.maesw94lias | A127A9FF51780FC4-1F | 1795053750 | 1795053750 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"79\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/futurePay/doTrade\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17950537472010.maesw94lias\",\"resPonseBodySize\":\"\",\"startTime\":\"1795053747201\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":79,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":79,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":79,\\\"callId\\\":1}]\",\"requestStatus\":0},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1795053747280\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"2592373\",\"vn\":\"1791669570\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/11/19 10:02:27\",\"session\":1,\"access\":\"WIFI\",\"ver\":\"7.106.0\",\"clientIdentifier\":\"TAL260609992D9E7192FC97A3FA9B1715AECD31\",\"devid\":\"TAL260609992D9E7192FC97A3FA9B1715AECD31\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":205,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura X\",\"pro\":\"\"}} | network_apm_17950537472010.maesw94lias | 0 | fail |\n| 1795053744041 | network_apm_17950537439640.uuvbo50e5ca | A127A9FF51780FC4-1E | 1795053744 | 1795053744 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"77\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/futurePay/doTrade\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17950537439640.uuvbo50e5ca\",\"resPonseBodySize\":\"\",\"startTime\":\"1795053743964\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":77,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":77,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":77,\\\"callId\\\":1}]\",\"requestStatus\":0},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1795053744041\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"2592373\",\"vn\":\"1791669570\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/11/19 10:02:23\",\"session\":1,\"access\":\"WIFI\",\"ver\":\"7.106.0\",\"clientIdentifier\":\"TAL260609992D9E7192FC97A3FA9B1715AECD31\",\"devid\":\"TAL260609992D9E7192FC97A3FA9B1715AECD31\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":200,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura X\",\"pro\":\"\"}} | network_apm_17950537439640.uuvbo50e5ca | 0 | fail |\n| 1795053738766 | network_apm_17950537386900.kt968fvnu9n | A127A9FF51780FC4-1D | 1795053741 | 1795053741 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"76\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/futurePay/doTrade\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17950537386900.kt968fvnu9n\",\"resPonseBodySize\":\"\",\"startTime\":\"1795053738690\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":76,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":76,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":76,\\\"callId\\\":1}]\",\"requestStatus\":0},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1795053738766\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"2592373\",\"vn\":\"1791669570\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/11/19 10:02:18\",\"session\":1,\"access\":\"WIFI\",\"ver\":\"7.106.0\",\"clientIdentifier\":\"TAL260609992D9E7192FC97A3FA9B1715AECD31\",\"devid\":\"TAL260609992D9E7192FC97A3FA9B1715AECD31\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":195,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura X\",\"pro\":\"\"}} | network_apm_17950537386900.kt968fvnu9n | 0 | fail |\n| 1795053675552 | network_apm_17950536754750.mvyjs2fc6nd | A127A9FF51780FC4-19 | 1795053678 | 1795053678 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"77\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/futurePay/doTrade\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17950536754750.mvyjs2fc6nd\",\"resPonseBodySize\":\"\",\"startTime\":\"1795053675475\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":77,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":77,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":77,\\\"callId\\\":1}]\",\"requestStatus\":0},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1795053675552\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"2592373\",\"vn\":\"1791669570\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/11/19 10:01:15\",\"session\":1,\"access\":\"WIFI\",\"ver\":\"7.106.0\",\"clientIdentifier\":\"TAL260609992D9E7192FC97A3FA9B1715AECD31\",\"devid\":\"TAL260609992D9E7192FC97A3FA9B1715AECD31\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":184,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura X\",\"pro\":\"\"}} | network_apm_17950536754750.mvyjs2fc6nd | 0 | fail |\n| 1795053670663 | network_apm_17950536705810.k6rdzhzgkg | A127A9FF51780FC4-18 | 1795053673 | 1795053673 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"82\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/futurePay/doTrade\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17950536705810.k6rdzhzgkg\",\"resPonseBodySize\":\"\",\"startTime\":\"1795053670581\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":82,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":82,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":82,\\\"callId\\\":1}]\",\"requestStatus\":0},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1795053670663\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"2592373\",\"vn\":\"1791669570\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/11/19 10:01:10\",\"session\":1,\"access\":\"WIFI\",\"ver\":\"7.106.0\",\"clientIdentifier\":\"TAL260609992D9E7192FC97A3FA9B1715AECD31\",\"devid\":\"TAL260609992D9E7192FC97A3FA9B1715AECD31\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":179,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura X\",\"pro\":\"\"}} | network_apm_17950536705810.k6rdzhzgkg | 0 | fail |\n| 1795053662425 | network_apm_17950536623440.uhnkag9sb5p | A127A9FF51780FC4-17 | 1795053667 | 1795053667 | {\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"81\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/v1/py/futurePay/doTrade\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17950536623440.uhnkag9sb5p\",\"resPonseBodySize\":\"\",\"startTime\":\"1795053662344\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":81,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":81,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":81,\\\"callId\\\":1}]\",\"requestStatus\":0},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1795053662425\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"2592373\",\"vn\":\"1791669570\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/11/19 10:01:02\",\"session\":1,\"access\":\"WIFI\",\"ver\":\"7.106.0\",\"clientIdentifier\":\"TAL260609992D9E7192FC97A3FA9B1715AECD31\",\"devid\":\"TAL260609992D9E7192FC97A3FA9B1715AECD31\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":174,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura X\",\"pro\":\"\"}} | network_apm_17950536623440.uhnkag9sb5p | 0 | fail |\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_search",
+      "args": {
+        "topic": "prod-ios",
+        "query": "getPayState 2592373",
+        "time": "近7天",
+        "full": true,
+        "size": 20
+      },
+      "result_text": "# 日志检索结果（投影：仅格式优化，字段无删减）\n\n## prod-ios（1 条）；source=cloud vendor=aliyun account=1743276692096170 collection=pysy-front-log region=cn-beijing time=近7天 start=1794931200 end=1795573078 total=1 progress=Complete elapsed_ms=57 count=1 returned_count=1 truncated=false content_truncated=false omitted_count=0 has_more=false next_from=null\n公共：eventid=network_apm; eventname=network_apm; customtraceid=network_apm_17950554417370.5hnv40mnelr; timestamp=1795055441915; status=fail; desc=network_apm; cc={\"netWorkLogEntity\":{\"speed\":\"\",\"requestBodySize\":\"\",\"costTime\":\"178\",\"mediaType\":\"application/json\",\"pageIndex\":\"\",\"httpCode\":200,\"domain\":\"xesapi.speiyou.com\",\"dns\":\"\",\"ipList\":\"\",\"scene\":\"\",\"host\":\"xesapi.speiyou.com\",\"requestUrl\":\"https://xesapi.speiyou.com/backstage/xes/pay/v1/getPayState\",\"httpType\":\"POST\",\"traceId\":\"network_apm_17950554417370.5hnv40mnelr\",\"resPonseBodySize\":\"\",\"startTime\":\"1795055441737\",\"linkTrace\":\"[{\\\"tag\\\":\\\"callStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestStart\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"requestEnd\\\",\\\"time\\\":0,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseStart\\\",\\\"time\\\":178,\\\"callId\\\":1},{\\\"tag\\\":\\\"responseEnd\\\",\\\"time\\\":178,\\\"callId\\\":1},{\\\"tag\\\":\\\"callEnd\\\",\\\"time\\\":178,\\\"callId\\\":1}]\",\"requestStatus\":0},\"monitorLogType\":\"1\",\"pp\":{\"subVer\":\"1\",\"time\":\"1795055441915\",\"cit\":\"\",\"imsi\":\"\",\"apmVer\":\"\",\"user_id\":\"2592373\",\"vn\":\"1791669570\",\"cr\":\"\",\"os\":\"OpenHarmony-7.0.0.111\",\"lt\":\"2026/11/19 10:30:41\",\"session\":1,\"access\":\"WIFI\",\"ver\":\"7.106.0\",\"clientIdentifier\":\"TAL260609992D9E7192FC97A3FA9B1715AECD31\",\"devid\":\"TAL260609992D9E7192FC97A3FA9B1715AECD31\",\"appid\":\"log-har-001-prod\",\"app_clientid\":\"log-har-001-prod\",\"seqId\":213,\"br\":\"HUAWEI\",\"dm\":\"HUAWEI Pura X\",\"pro\":\"\"}}; monitorLogType=1; traceId=network_apm_17950554417370.5hnv40mnelr; requestUrl=https://xesapi.speiyou.com/backstage/xes/pay/v1/getPayState; httpType=POST; httpCode=200; requestStatus=0; __topic__=HarmonyOS; __tag__:__pack_id__=A127A9FF51780FC4-23; __tag__:__client_ip__=120.244.164.122; __tag__:__receive_time__=1795055444; __time__=1795055444; __source__=HarmonyOS\n\n（全部字段恒定，每行内容同上「公共」块）\n\n> 投影说明：组内恒等字段已提升到「公共」块；重复 stack 以 [S#] 编号引用；⏎ 表示原文换行；\\| 表示原文竖线；空数组与 null 原样标注；所有字段值与源 JSON 一致、无删减。",
+      "fidelity": "full"
+    },
+    {
+      "tool": "search_both_logs",
+      "args": {
+        "keyword": "futurePay",
+        "query": "2592373",
+        "time": "近7天"
+      },
+      "result_text": "{\"logcenter\":{\"scanned_services\":0,\"matched_services\":0,\"results\":[],\"elapsed_ms\":166,\"partial_failures\":[],\"truncated\":{\"services_skipped\":0,\"topics_skipped\":0,\"logs_omitted\":0}},\"cloud\":null,\"partial_failures\":[],\"truncated\":{\"services_skipped\":0,\"topics_skipped\":0}}",
+      "fidelity": "full"
+    },
+    {
+      "tool": "cloud_topics",
+      "args": {
+        "account": "1743276692096170",
+        "collection": "pysy-front-log"
+      },
+      "result_text": "{\"source\":\"cloud\",\"vendor\":\"aliyun\",\"account\":\"1743276692096170\",\"topics\":[{\"topic_id\":\"prod-android\",\"topic_name\":\"prod-android\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"prod-cloudlearn\",\"topic_name\":\"prod-cloudlearn\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"prod-cloudlearn-human\",\"topic_name\":\"prod-cloudlearn-human\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"prod-cloudlearn-words\",\"topic_name\":\"prod-cloudlearn-words\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"prod-evaluation\",\"topic_name\":\"prod-evaluation\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"prod-ios\",\"topic_name\":\"prod-ios\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"prod-print\",\"topic_name\":\"prod-print\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"test-android\",\"topic_name\":\"test-android\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"test-cloudlearn\",\"topic_name\":\"test-cloudlearn\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"test-cloudlearn-human\",\"topic_name\":\"test-cloudlearn-human\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"test-evaluation\",\"topic_name\":\"test-evaluation\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"test-ios\",\"topic_name\":\"test-ios\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"},{\"topic_id\":\"test-print\",\"topic_name\":\"test-print\",\"collection_id\":\"pysy-front-log\",\"region\":\"cn-beijing\"}],\"total\":13}",
+      "fidelity": "full"
+    },
+    {
+      "tool": "search_services",
+      "args": {
+        "keyword": "pay"
+      },
+      "result_text": "{\"source\":\"logcenter\",\"result_type\":\"unauthorized_found\",\"services\":[{\"id\":11902,\"name\":\"parent-pay-rpc\",\"topic\":\"container_parent-pay-rpc\",\"username\":\"孙卓标\",\"uid\":\"034474\",\"log_type\":null,\"status\":null},{\"id\":2488,\"name\":\"paymentapi\",\"topic\":\"container-paymentapi_12_2488\",\"username\":\"冯凯\",\"uid\":\"225588\",\"log_type\":null,\"status\":null},{\"id\":4356,\"name\":\"monkey-pay-service日志收集\",\"topic\":\"container-trace_14_4356\",\"username\":\"周聪\",\"uid\":\"148014\",\"log_type\":null,\"status\":null},{\"id\":6170,\"name\":\"nextscmqueuepaymsg\",\"topic\":\"container-trace_77_6170\",\"username\":\"杨成林\",\"uid\":\"175501\",\"log_type\":null,\"status\":null},{\"id\":1684,\"name\":\"paymentv2api日志\",\"topic\":\"container-paymentv2api_12_1684\",\"username\":\"肖涛\",\"uid\":\"171784\",\"log_type\":null,\"status\":null},{\"id\":10706,\"name\":\"science-pay-rpc\",\"topic\":\"container_science-pay-rpc\",\"username\":\"宋文波\",\"uid\":\"363482\",\"log_type\":null,\"status\":null},{\"id\":10879,\"name\":\"container_learning-prod-pay\",\"topic\":\"container_learning-prod-pay\",\"username\":\"陈广超\",\"uid\":\"177652\",\"log_type\":null,\"status\":null},{\"id\":8876,\"name\":\"container_math_pay\",\"topic\":\"container_math_pay\",\"username\":\"尤家荞\",\"uid\":\"370540\",\"log_type\":null,\"status\":null},{\"id\":7837,\"name\":\"pay-rpc\",\"topic\":\"container_pay_rpc\",\"username\":\"周志\",\"uid\":\"148614\",\"log_type\":null,\"status\":null},{\"id\":9393,\"name\":\"gz-campaign-daemon-cpm-paydataproccess\",\"topic\":\"container_gz-camp-dm-paydataproccessxeslog_8_9393\",\"username\":\"曹志宏\",\"uid\":\"293671\",\"log_type\":null,\"status\":null},{\"id\":8406,\"name\":\"pay-rpc-wx-channels-callback\",\"topic\":\"container_pay-rpc-wx-channels-callback\",\"username\":\"周志\",\"uid\":\"148614\",\"log_type\":null,\"status\":null},{\"id\":8407,\"name\":\"pay-rpc-wx-channel\",\"topic\":\"container_77_8407\",\"username\":\"周志\",\"uid\":\"148614\",\"log_type\":null,\"status\":null},{\"id\":8408,\"name\":\"pay-rpc-wx\",\"topic\":\"container_77_8408\",\"username\":\"周志\",\"uid\":\"148614\",\"log_type\":null,\"status\":null},{\"id\":8409,\"name\":\"pay-rpc-wx-channel-1\",\"topic\":\"container_77_8409\",\"username\":\"周志\",\"uid\":\"148614\",\"log_type\":null,\"status\":null},{\"id\":10180,\"name\":\"yw_pay-rpc\",\"topic\":\"container_yw_pay-rpc\",\"username\":\"王一晨\",\"uid\":\"132519\",\"log_type\":null,\"status\":null},{\"id\":5261,\"name\":\"payment\",\"topic\":\"container-trace_76_5261\",\"username\":\"王志鹏\",\"uid\":\"278367\",\"log_type\":null,\"status\":null},{\"id\":5262,\"name\":\"paymentapi\",\"topic\":\"container-trace_76_5262\",\"username\":\"王志鹏\",\"uid\":\"278367\",\"log_type\":null,\"status\":null},{\"id\":5270,\"name\":\"paymentv2api\",\"topic\":\"container-trace_76_5270\",\"username\":\"王志鹏\",\"uid\":\"278367\",\"log_type\":null,\"status\":null},{\"id\":1683,\"name\":\"payment日志服务\",\"topic\":\"container-payment.xueersi.com_12_1683\",\"username\":\"肖涛\",\"uid\":\"171784\",\"log_type\":null,\"status\":null},{\"id\":5593,\"name\":\"pay-trade-txprod\",\"topic\":\"container-catalinarolling_78_5593\",\"username\":\"陈闯\",\"uid\":\"129903\",\"log_type\":null,\"status\":null}]}",
+      "fidelity": "full"
+    },
+    {
+      "tool": "search_services",
+      "args": {
+        "keyword": "xesapi"
+      },
+      "result_text": "{\"source\":\"logcenter\",\"result_type\":\"not_found\",\"services\":[]}",
+      "fidelity": "full"
+    },
+    {
+      "tool": "search_services",
+      "args": {
+        "keyword": "order"
+      },
+      "result_text": "{\"source\":\"logcenter\",\"result_type\":\"unauthorized_found\",\"services\":[{\"id\":809,\"name\":\"order_api\",\"topic\":\"basiclog-trace_14_10000276\",\"username\":\"周聪\",\"uid\":\"148014\",\"log_type\":null,\"status\":null},{\"id\":12259,\"name\":\"dm-order-consumer\",\"topic\":\"container_12_12259\",\"username\":\"李闯\",\"uid\":\"094799\",\"log_type\":null,\"status\":null},{\"id\":12168,\"name\":\"tf-replay-recorder\",\"topic\":\"container_1_12168\",\"username\":\"杨志伟\",\"uid\":\"403296\",\"log_type\":null,\"status\":null},{\"id\":8287,\"name\":\"【kf-binlog】wx_kfgzt_workbench_server->xes_workorders\",\"topic\":\"topic\",\"username\":\"槐永太\",\"uid\":\"048886\",\"log_type\":null,\"status\":null},{\"id\":7525,\"name\":\"wms_return_stock_orders\",\"topic\":\"topic\",\"username\":\"赵一鸣\",\"uid\":\"085809\",\"log_type\":null,\"status\":null},{\"id\":4466,\"name\":\"ads-bury-order-paid\",\"topic\":\"container-adengineburyorderpaid_8_4466\",\"username\":\"马运运\",\"uid\":\"086718\",\"log_type\":null,\"status\":null},{\"id\":10103,\"name\":\"eye_script_dy_order\",\"topic\":\"container_eye_script_dy_order\",\"username\":\"杨兴亚\",\"uid\":\"081471\",\"log_type\":null,\"status\":null},{\"id\":10117,\"name\":\"eye_script_dy-order-50591207\",\"topic\":\"container_eye_script_dy-order-50591207\",\"username\":\"杨兴亚\",\"uid\":\"081471\",\"log_type\":null,\"status\":null},{\"id\":10119,\"name\":\"eye_script_wx-order-wx5a6ba2986eaa4e62\",\"topic\":\"container_wx-order-wx5a6ba2986eaa4e62\",\"username\":\"杨兴亚\",\"uid\":\"081471\",\"log_type\":null,\"status\":null},{\"id\":11655,\"name\":\"dy-order-195598619\",\"topic\":\"container_98_11655\",\"username\":\"李闯\",\"uid\":\"094799\",\"log_type\":null,\"status\":null},{\"id\":10120,\"name\":\"eye_script_wx-order-wxd06cde3e7bd0dbf3\",\"topic\":\"container_eye_script_wx-order-wxd06cde3e7bd0dbf3\",\"username\":\"杨兴亚\",\"uid\":\"081471\",\"log_type\":null,\"status\":null},{\"id\":10121,\"name\":\"eye_script_ks-order-2922019663\",\"topic\":\"container_eye_script_ks-order-2922019663\",\"username\":\"杨兴亚\",\"uid\":\"081471\",\"log_type\":null,\"status\":null},{\"id\":10122,\"name\":\"eye_script_ks-order-3197432736\",\"topic\":\"container_eye_script_ks-order-3197432736\",\"username\":\"杨兴亚\",\"uid\":\"081471\",\"log_type\":null,\"status\":null},{\"id\":10123,\"name\":\"eye_script_red-order-6151a06cec474e0001cfc3b6\",\"topic\":\"container_eye_script_red-order-6151a06cec474e0001cfc3b6\",\"username\":\"杨兴亚\",\"uid\":\"081471\",\"log_type\":null,\"status\":null},{\"id\":10124,\"name\":\"eye_script_red-order-63d4daf6783b7900010d1cc5\",\"topic\":\"container_eye_script_red-order-63d4daf6783b7900010d1cc5\",\"username\":\"杨兴亚\",\"uid\":\"081471\",\"log_type\":null,\"status\":null},{\"id\":7335,\"name\":\"wms-svc-sale-order-pack-other-out\",\"topic\":\"container_40_7335\",\"username\":\"赵一鸣\",\"uid\":\"085809\",\"log_type\":null,\"status\":null},{\"id\":9709,\"name\":\"be_member_rights_command_clean_book_order\",\"topic\":\"container_be_member_rights_command_clean_book_order\",\"username\":\"杨兴亚\",\"uid\":\"081471\",\"log_type\":null,\"status\":null},{\"id\":3117,\"name\":\"orderserverprod\",\"topic\":\"container_8_3117\",\"username\":\"刘鹏飞\",\"uid\":\"264106\",\"log_type\":null,\"status\":null},{\"id\":11700,\"name\":\"order-timeout-cancel-script\",\"topic\":\"container_order-timeout-cancel-script\",\"username\":\"隋同贤\",\"uid\":\"107320\",\"log_type\":null,\"status\":null},{\"id\":4594,\"name\":\"porder-api\",\"topic\":\"container-trace_71_4594\",\"username\":\"程川川\",\"uid\":\"264560\",\"log_type\":null,\"status\":null},{\"id\":7648,\"name\":\"scm-order-daemon\",\"topic\":\"container_trace_40_7645\",\"username\":\"刘恩松\",\"uid\":\"171534\",\"log_type\":null,\"status\":null},{\"id\":7823,\"name\":\"prep-class-job-orderConsumer\",\"topic\":\"container_prep-class-job-orderconsumer\",\"username\":\"刘李晶\",\"uid\":\"311104\",\"log_type\":null,\"status\":null},{\"id\":10106,\"name\":\"kf-workorder-task-online-json\",\"topic\":\"container_kf-workorder-task-online-json\",\"username\":\"辛育全\",\"uid\":\"234780\",\"log_type\":null,\"status\":null},{\"id\":1031,\"name\":\"[续报]orderv2api日志\",\"topic\":\"container-trace_12_1031\",\"username\":\"郭绍民\",\"uid\":\"142191\",\"log_type\":null,\"status\":null},{\"id\":5824,\"name\":\"kf-workorders-api\",\"topic\":\"container-trace_12_5824\",\"username\":\"曾强\",\"uid\":\"226145\",\"log_type\":null,\"status\":null},{\"id\":1096,\"name\":\"交易orderapi日志\",\"topic\":\"basiclog-trace_12_1096\",\"username\":\"郭绍民\",\"uid\":\"142191\",\"log_type\":null,\"status\":null},{\"id\":4211,\"name\":\"monkey-order-api日志收集\",\"topic\":\"container-trace_14_4211\",\"username\":\"周聪\",\"uid\":\"148014\",\"log_type\":null,\"status\":null},{\"id\":11274,\"name\":\"orderapi灰度\",\"topic\":\"container_orderapi_12_11274\",\"username\":\"杜芝若\",\"uid\":\"349513\",\"log_type\":null,\"status\":null},{\"id\":9152,\"name\":\"xes_plarform_order_4\",\"topic\":\"topic\",\"username\":\"郭绍民\",\"uid\":\"142191\",\"log_type\":null,\"status\":null},{\"id\":9150,\"name\":\"xes_plarform_order_2\",\"topic\":\"topic\",\"username\":\"郭绍民\",\"uid\":\"142191\",\"log_type\":null,\"status\":null},{\"id\":9151,\"name\":\"xes_plarform_order_3\",\"topic\":\"topic\",\"username\":\"郭绍民\",\"uid\":\"142191\",\"log_type\":null,\"status\":null},{\"id\":9149,\"name\":\"xes_plarform_order_1\",\"topic\":\"topic\",\"username\":\"郭绍民\",\"uid\":\"142191\",\"log_type\":null,\"status\":null},{\"id\":8632,\"name\":\"recorder-online\",\"topic\":\"container_9_8632\",\"username\":\"崔文超\",\"uid\":\"349340\",\"log_type\":null,\"status\":null},{\"id\":10495,\"name\":\"gm_tal_after_sale_order_binlog_gray\",\"topic\":\"topic\",\"username\":\"刘恩松\",\"uid\":\"171534\",\"log_type\":null,\"status\":null},{\"id\":10496,\"name\":\"gm_platform_after_sale_order_binlog_fz\",\"topic\":\"topic\",\"username\":\"刘恩松\",\"uid\":\"171534\",\"log_type\":null,\"status\":null},{\"id\":10494,\"name\":\"gm_platform_after_sale_order_binlog_gray\",\"topic\":\"topic\",\"username\":\"刘恩松\",\"uid\":\"171534\",\"log_type\":null,\"status\":null},{\"id\":10492,\"name\":\"gm_platform_after_sale_order_binlog\",\"topic\":\"topic\",\"username\":\"刘恩松\",\"uid\":\"171534\",\"log_type\":null,\"status\":null},{\"id\":10497,\"name\":\"gm_tal_after_sale_order_binlog_fz\",\"topic\":\"topic\",\"username\":\"刘恩松\",\"uid\":\"171534\",\"log_type\":null,\"status\":null},{\"id\":10493,\"name\":\"gm_tal_after_sale_order_binlog\",\"topic\":\"topic\",\"username\":\"刘恩松\",\"uid\":\"171534\",\"log_type\":null,\"status\":null},{\"id\":10481,\"name\":\"拉旺店通订单定时任务\",\"topic\":\"container_ls-pull-wdt-order\",\"username\":\"赵志刚\",\"uid\":\"373936\",\"log_type\":null,\"status\":null},{\"id\":10443,\"name\":\"business-order-provider-doublealive-gray\",\"topic\":\"container_businessorderprovidergray\",\"username\":\"宗召展\",\"uid\":\"146970\",\"log_type\":null,\"status\":null},{\"id\":10442,\"name\":\"business-order-server-doublealive-gray\",\"topic\":\"container_businessorderservergray\",\"username\":\"宗召展\",\"uid\":\"146970\",\"log_type\":null,\"status\":null},{\"id\":9373,\"name\":\"kf-workorder-job-online\",\"topic\":\"container_kf-workorder-job-online\",\"username\":\"辛育全\",\"uid\":\"234780\",\"log_type\":null,\"status\":null},{\"id\":9374,\"name\":\"kf-workorder-job-online-json\",\"topic\":\"container_kf-workorder-job-online-json\",\"username\":\"辛育全\",\"uid\":\"234780\",\"log_type\":null,\"status\":null},{\"id\":8889,\"name\":\"order2es-gray\",\"topic\":\"container_order2es_12_8889\",\"username\":\"王明\",\"uid\":\"V0029684\",\"log_type\":null,\"status\":null},{\"id\":9467,\"name\":\"invoice-orders-equal-online\",\"topic\":\"container_check-invoices-orders-equal\",\"username\":\"何晓东\",\"uid\":\"297933\",\"log_type\":null,\"status\":null},{\"id\":5641,\"name\":\"porder_pts\",\"topic\":\"container-trace_12_5641\",\"username\":\"赵泽溥\",\"uid\":\"255986\",\"log_type\":null,\"status\":null},{\"id\":8731,\"name\":\"order2es-sync-diffdata-db2es-online\",\"topic\":\"container_order2es_12_8731\",\"username\":\"王明\",\"uid\":\"V0029684\",\"log_type\":null,\"status\":null},{\"id\":7972,\"name\":\"scm-order-product-gray\",\"topic\":\"container_scm-order-product-gray\",\"username\":\"韩青松\",\"uid\":\"119436\",\"log_type\":null,\"status\":null},{\"id\":7219,\"name\":\"赠品订单对外服务api\",\"topic\":\"container_scm-order_40_7219\",\"username\":\"吴冰洋\",\"uid\":\"290899\",\"log_type\":null,\"status\":null},\"[…44 more items]\"]}",
+      "fidelity": "full"
+    },
+    {
+      "tool": "search_services",
+      "args": {
+        "keyword": "peiyou"
+      },
+      "result_text": "{\"source\":\"logcenter\",\"result_type\":\"unauthorized_found\",\"services\":[{\"id\":2910,\"name\":\"培优-测试环境埋点日志\",\"topic\":\"basiclog-peiyou_test_buriedlog_2910\",\"username\":\"宋超\",\"uid\":\"076969\",\"log_type\":null,\"status\":null},{\"id\":2443,\"name\":\"培优埋点日志-迁移[只用kafka]\",\"topic\":\"speiyou_analytics\",\"username\":\"石富锋\",\"uid\":\"028840\",\"log_type\":null,\"status\":null},{\"id\":5590,\"name\":\"日志中心培优测试\",\"topic\":\"container-logcenter-peiyou_59_5590\",\"username\":\"韩文杰\",\"uid\":\"096162\",\"log_type\":null,\"status\":null},{\"id\":11215,\"name\":\"培优客户端通用服务日志\",\"topic\":\"container_peiyou-app-api-_44_11215\",\"username\":\"李翔\",\"uid\":\"143574\",\"log_type\":null,\"status\":null},{\"id\":9804,\"name\":\"tck3-es6-peiyou-cluster-es\",\"topic\":\"container_logcenter-tck3-es6-peiyou-cluster-es\",\"username\":\"张华勋\",\"uid\":\"186615\",\"log_type\":null,\"status\":null},{\"id\":1113,\"name\":\"学而思培优线下网校网关-access日志\",\"topic\":\"basiclog-ali-online-speiyouofflineclass-app-access\",\"username\":\"王帅\",\"uid\":\"223146\",\"log_type\":null,\"status\":null},{\"id\":2163,\"name\":\"阿里云生产环境-培优学而思APP-B端网关错误日志\",\"topic\":\"basiclog-ali-online-speiyouxesapp-app-b-common-error\",\"username\":\"王帅\",\"uid\":\"223146\",\"log_type\":null,\"status\":null},{\"id\":5357,\"name\":\"素质-阿里云生产环境-培优学而思APP-新增长网关访问日志\",\"topic\":\"basiclog-ali-online-speiyouxesapp-growth-new-common-access\",\"username\":\"纪春洋\",\"uid\":\"300524\",\"log_type\":null,\"status\":null},{\"id\":1114,\"name\":\"学而思培优线下网校网关-error日志\",\"topic\":\"basiclog-ali-online-speiyouofflineclass-app-error\",\"username\":\"王宇\",\"uid\":\"106190\",\"log_type\":null,\"status\":null},{\"id\":2996,\"name\":\"培优安全相关日志-sls日志\",\"topic\":\"basiclog-peiyou_security_2996\",\"username\":\"赵波\",\"uid\":\"248749\",\"log_type\":null,\"status\":null}]}",
+      "fidelity": "full"
+    }
+  ],
+  "dropped": []
+}
