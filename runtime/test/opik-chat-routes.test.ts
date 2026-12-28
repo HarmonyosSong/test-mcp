@@ -86,7 +86,7 @@ test('POST /opik/chat/messages: 无 conversation_id 时自动建会话并 SSE', 
         };
       },
     } as unknown as DiagnosisAgent,
-    { createKnowledgeSession: async () => null } as unknown as CapabilityMcp,
+    {} as unknown as CapabilityMcp,
     { enabled: true } as ModelConfiguration,
     { opikEvalToken: TOKEN },
   );
@@ -136,7 +136,7 @@ test('POST /opik/chat/messages: 可指定已有 conversation_id', async () => {
         };
       },
     } as unknown as DiagnosisAgent,
-    { createKnowledgeSession: async () => null } as unknown as CapabilityMcp,
+    {} as unknown as CapabilityMcp,
     { enabled: true } as ModelConfiguration,
     { opikEvalToken: TOKEN },
   );
@@ -172,7 +172,7 @@ test('POST /opik/chat/messages: 无 Bearer 时 401，不建会话', async () => 
         yield { type: 'completed', text: 'x', report: null, evidence_state: {}, messages_state: [], tool_usage: {} };
       },
     } as unknown as DiagnosisAgent,
-    { createKnowledgeSession: async () => null } as unknown as CapabilityMcp,
+    {} as unknown as CapabilityMcp,
     { enabled: true } as ModelConfiguration,
     { opikEvalToken: TOKEN },
   );

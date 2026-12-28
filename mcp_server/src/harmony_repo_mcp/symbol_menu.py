@@ -54,7 +54,9 @@ def build_symbol_menu(inspector: ProjectInspector, relative_paths: list[str]) ->
         if not isinstance(raw, str) or not raw.strip():
             continue
         rel = raw.strip()
-        entry: dict[str, Any] = {"relative_path": rel, "symbols": [], "fields": [], "route_urls": []}
+        entry: dict[str, Any] = {
+            "relative_path": rel, "symbols": [], "fields": [], "route_urls": [],
+        }
         try:
             safe_rel = inspector.validate_project_text_file(rel)
             if not safe_rel.endswith(BUILTIN_EXTENSIONS):
@@ -84,7 +86,9 @@ def build_symbol_menu(inspector: ProjectInspector, relative_paths: list[str]) ->
                     if getattr(symbol, "initializer", False):
                         fstart, fend = int(symbol.start), int(symbol.end)
                         if fend >= fstart and fend - fstart + 1 <= 20 and len(fields) < 30:
-                            fields.append({"name": str(symbol.name), "start_line": fstart, "end_line": fend})
+                            fields.append(
+                                {"name": str(symbol.name), "start_line": fstart, "end_line": fend}
+                            )
                         continue
                     kind = "method" if symbol.owner and not symbol.namespace else "function"
                     start, end = int(symbol.start), int(symbol.end)

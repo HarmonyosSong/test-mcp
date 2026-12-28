@@ -37,7 +37,7 @@
 
 ## 已复核案例复用
 
-通过 `cases review` 确认并经 `cases link` 或 `cases apply` 关联规范事实后，归档目录下的 `reviewed-links/` 保存匿名关联。后续 `lookup_issue` 按原排序和跨域引用返回候选，仅对已命中的规范条目附上已复核案例数。其他会话看不到案例正文、身份或日志，历史次数不能作为本轮证据。撤销确认或修改根因会清除关联。旧档案如需纳入，可再次执行 `cases link`。
+通过 `cases review` 确认案例后，可用 `cases link CASE --name ID` 在案例 JSON 上写入 `knowledge_entry` 标签（`linked_at` 同步记录时间）供统计，`cases list` 会返回该字段。知识检索已下线，标签仅保存在案例文件本身（不再生成 `reviewed-links/` 索引，也不注入模型上下文）。修改根因或撤销确认会自动清空 `knowledge_entry` 与 `linked_at`。
 
 ## 核对报障版本与日志版本
 

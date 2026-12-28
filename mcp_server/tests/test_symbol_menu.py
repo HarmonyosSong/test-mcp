@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 from fastmcp import Client
+from fastmcp.exceptions import ToolError
 
 from harmony_repo_mcp.server import create_mcp_server
 
@@ -91,5 +92,7 @@ async def test_symbol_menu_handles_missing_and_path_escape(tmp_path: Path):
         bad = res.data["files"]
         assert len(bad) == 2
         assert all(f["outline_degraded"] for f in bad)
-        with pytest.raises(Exception):
-            await client.call_tool("get_symbol_menu", {"relative_paths": []}, raise_on_error=True)
+        with pytest.raises(ToolError, match="relative_paths"):
+            await client.call_tool(
+                "get_symbol_menu", {"relative_paths": []}, raise_on_error=True
+            )

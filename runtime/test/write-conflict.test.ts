@@ -20,7 +20,6 @@ import { saveWithRetry } from '../src/product/write-retry.js';
  */
 
 const fakeCapabilities = {
-  async createKnowledgeSession() { return null; },
   async createLogSession() { return null; },
   async createCodeIndexSession() { return null; },
 } as unknown as CapabilityMcp;
@@ -72,7 +71,6 @@ async function withStore(
 
 function makeOptions(directory: string) {
   return {
-    knowledgeQueryLog: join(directory, 'knowledge-queries.jsonl'),
     caseArchiveDir: join(directory, 'knowledge-cases'),
   };
 }

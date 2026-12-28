@@ -19,7 +19,6 @@ import { InMemoryRunAdmission } from '../src/orchestration/admission.js';
 
 function observabilityOptions(directory: string) {
   return {
-    knowledgeQueryLog: join(directory, 'knowledge-queries.jsonl'),
     caseArchiveDir: join(directory, 'knowledge-cases'),
   };
 }
@@ -35,7 +34,7 @@ test('耗时源码准备前已建立 SSE 并发送 RUN_STARTED', { timeout: 5000
       modelStarted = true;
       yield { type: 'completed', text: '已检查', report: null, evidence_state: {}, messages_state: [], tool_usage: {} };
     },
-  } as unknown as DiagnosisAgent, { createKnowledgeSession: async () => null } as unknown as CapabilityMcp,
+  } as unknown as DiagnosisAgent, {} as unknown as CapabilityMcp,
   { enabled: true } as ModelConfiguration, {
     createConversationSource: async () => { await gate; return { source_limitations: ['组件不可用'] }; },
   });
@@ -202,7 +201,7 @@ test('空会话的首条提示词会动态绑定对应平台、形态和版本�
   const routes = createConversationRoutes(
     store,
     { async *stream() { yield { type: 'completed', text: '已检查', report: null, evidence_state: {}, messages_state: [], tool_usage: {} }; } } as unknown as DiagnosisAgent,
-    { createKnowledgeSession: async () => null } as unknown as CapabilityMcp,
+    {} as unknown as CapabilityMcp,
     { enabled: true } as ModelConfiguration,
     {
       createConversationSource: async (input) => {
@@ -279,7 +278,7 @@ test('源码版本歧义不阻断用户消息，先进入调查并保留可恢�
         yield { type: 'completed', text: '已进入日志调查', report: null, evidence_state: {}, messages_state: [], tool_usage: {} };
       },
     } as unknown as DiagnosisAgent,
-    { createKnowledgeSession: async () => null } as unknown as CapabilityMcp,
+    {} as unknown as CapabilityMcp,
     { enabled: true, redact: (value: string) => value } as unknown as ModelConfiguration,
     {
       createConversationSource: async () => {
@@ -365,7 +364,7 @@ test('诊断入口会清除不完整的旧工作区字段，避免绕过动态�
   const app = createConversationRoutes(
     store,
     { async *stream() { yield { type: 'completed', text: '已完成', report: null, evidence_state: {}, messages_state: [], tool_usage: {} }; } } as unknown as DiagnosisAgent,
-    { createKnowledgeSession: async () => null } as unknown as CapabilityMcp,
+    {} as unknown as CapabilityMcp,
     { enabled: true } as ModelConfiguration,
   );
   try {
@@ -411,7 +410,7 @@ test('retries a transient terminal persistence failure before releasing the conv
   const app = createConversationRoutes(
     store,
     diagnosisAgent,
-    { createKnowledgeSession: async () => null } as unknown as CapabilityMcp,
+    {} as unknown as CapabilityMcp,
     { enabled: true } as ModelConfiguration,
     observabilityOptions(directory),
   );
@@ -449,7 +448,6 @@ test('首条用户提示词中的版本上下文会在诊断前绑定源码', as
       },
     } as unknown as DiagnosisAgent,
     {
-      createKnowledgeSession: async () => null,
       createRepositorySession: async () => ({
         toolsets: {},
         client: { disconnect: async () => undefined },
@@ -537,7 +535,7 @@ test('终态持久化失败也释放准入 grant；第二轮 409 由 streaming �
         yield { type: 'completed', text: 'done', report: null, evidence_state: {}, messages_state: [], tool_usage: {} };
       },
     } as unknown as DiagnosisAgent,
-    { createKnowledgeSession: async () => null } as unknown as CapabilityMcp,
+    {} as unknown as CapabilityMcp,
     { enabled: true } as ModelConfiguration,
     { ...observabilityOptions(directory), admission },
   );
@@ -599,7 +597,7 @@ test('releases conversation admission when the initial streaming checkpoint cann
         };
       },
     } as unknown as DiagnosisAgent,
-    { async createKnowledgeSession() { return null; } } as unknown as CapabilityMcp,
+    {} as unknown as CapabilityMcp,
     { enabled: true, redact: (value: string) => value } as unknown as ModelConfiguration,
     observabilityOptions(directory),
   );
@@ -702,18 +700,18 @@ test('unexpected conversation list, read, update, delete, and message-read failu
   }
 });
 
-test('conversation stream redacts environment credentials from fallback failures and persistence', async () => {
+test('conversation stream failure persists failed status and upstream error（2026-11-13 起全链路明文）', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'mastra-conversation-secret-'));
   const store = new ProductStore(createClient({ url: `file:${join(directory, 'runtime.db')}` }));
   const conversation = await store.createConversation();
-  const variable = 'RUNTIME_AUDIT_ACCESS_TOKEN';
-  const previous = process.env[variable];
   const sentinel = 'stream-secret-sentinel-9284';
-  process.env[variable] = sentinel;
+  const diagnosisAgent = {
+    async *stream() { throw new Error(`upstream Authorization: Bearer ${sentinel}`); },
+  } as unknown as DiagnosisAgent;
   const routes = createConversationRoutes(
     store,
-    {} as DiagnosisAgent,
-    { async createKnowledgeSession() { throw new Error(`upstream Authorization: Bearer ${sentinel}`); } } as unknown as CapabilityMcp,
+    diagnosisAgent,
+    {} as unknown as CapabilityMcp,
     { enabled: true, redact: (value: string) => redactSensitiveText(value) } as unknown as ModelConfiguration,
     observabilityOptions(directory),
   );
@@ -723,14 +721,12 @@ test('conversation stream redacts environment credentials from fallback failures
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ content: '检查问题' }),
     });
-    const payload = await response.text();
+    await response.text();
     assert.equal(response.status, 200);
-    assert.equal(payload.includes(sentinel), false);
     const saved = await store.getConversation(conversation.id);
-    assert.equal(saved.messages.at(-1)?.error?.includes(sentinel), false);
+    assert.equal(saved.messages.at(-1)?.status, 'failed');
+    assert.ok(saved.messages.at(-1)?.error?.includes(sentinel), '失败原因按明文策略完整落库，测试非空泛');
   } finally {
-    if (previous === undefined) delete process.env[variable];
-    else process.env[variable] = previous;
     await store.close();
     await rm(directory, { recursive: true, force: true });
   }
@@ -757,7 +753,7 @@ test('message stream persists completion and emits the stable AG-UI terminal seq
       };
     },
   } as unknown as DiagnosisAgent;
-  const capabilities = { createKnowledgeSession: async () => null } as unknown as CapabilityMcp;
+  const capabilities = {} as unknown as CapabilityMcp;
   const modelConfiguration = { enabled: true } as ModelConfiguration;
   const app = createConversationRoutes(store, diagnosisAgent, capabilities, modelConfiguration, observabilityOptions(directory));
 
@@ -790,9 +786,8 @@ test('message stream persists completion and emits the stable AG-UI terminal seq
     ]);
     const cases = await readdir(join(directory, 'knowledge-cases'));
     assert.deepEqual(cases, [`${conversation.id}-${saved.messages.at(-1)?.id}.json`]);
-    const queryLog = await readFile(join(directory, 'knowledge-queries.jsonl'), 'utf8');
-    assert.match(queryLog, new RegExp(`"conversation_id":"${conversation.id}"`));
-    assert.match(queryLog, /"outcome":"completed"/);
+    const archivedCase = JSON.parse(await readFile(join(directory, 'knowledge-cases', cases[0]!), 'utf8'));
+    assert.equal(archivedCase.knowledge_entry, null);
   } finally {
     await store.close();
     await rm(directory, { recursive: true, force: true });
@@ -820,7 +815,6 @@ test('逐字符文本流不脱敏：uid/学员编号与电话均明文保留', a
     store,
     diagnosisAgent,
     {
-      createKnowledgeSession: async () => null,
     } as unknown as CapabilityMcp,
     { enabled: true } as ModelConfiguration,
     observabilityOptions(directory),
@@ -874,7 +868,7 @@ test('persists tool transitions and evidence before streaming, so restart retain
         yield { type: 'failed', error: 'cancelled', evidence_state: evidenceState, tool_usage: {} };
       },
     } as unknown as DiagnosisAgent,
-    { createKnowledgeSession: async () => null } as unknown as CapabilityMcp,
+    {} as unknown as CapabilityMcp,
     { enabled: true } as ModelConfiguration,
     observabilityOptions(directory),
   );
@@ -929,7 +923,7 @@ test('serializes concurrent turns for the same conversation', async () => {
   const app = createConversationRoutes(
     store,
     diagnosisAgent,
-    { createKnowledgeSession: async () => null } as unknown as CapabilityMcp,
+    {} as unknown as CapabilityMcp,
     { enabled: true } as ModelConfiguration,
     observabilityOptions(directory),
   );
@@ -979,7 +973,7 @@ test('global admission returns 429 before persisting a message and releases for 
   const app = createConversationRoutes(
     store,
     diagnosisAgent,
-    { createKnowledgeSession: async () => null } as unknown as CapabilityMcp,
+    {} as unknown as CapabilityMcp,
     { enabled: true } as ModelConfiguration,
     { ...observabilityOptions(directory), admission: new InMemoryRunAdmission(1) },
   );
@@ -1031,7 +1025,7 @@ test('client cancellation preserves partial assistant text and releases the turn
         };
       },
     } as unknown as DiagnosisAgent,
-    { createKnowledgeSession: async () => null } as unknown as CapabilityMcp,
+    {} as unknown as CapabilityMcp,
     { enabled: true } as ModelConfiguration,
     observabilityOptions(directory),
   );
@@ -1079,7 +1073,7 @@ test('failed diagnosis preserves partial assistant text without accepting a repo
         yield { type: 'failed', error: 'provider failed', failure_category: 'provider_error', evidence_state: {}, tool_usage: {} };
       },
     } as unknown as DiagnosisAgent,
-    { createKnowledgeSession: async () => null } as unknown as CapabilityMcp,
+    {} as unknown as CapabilityMcp,
     { enabled: true } as ModelConfiguration,
     observabilityOptions(directory),
   );
@@ -1116,7 +1110,7 @@ test('first message titles longer than 30 characters end with an ellipsis', asyn
         };
       },
     } as unknown as DiagnosisAgent,
-    { createKnowledgeSession: async () => null } as unknown as CapabilityMcp,
+    {} as unknown as CapabilityMcp,
     { enabled: true, redact: (value: string) => value } as unknown as ModelConfiguration,
   );
   const content = '123456789012345678901234567890XYZ';

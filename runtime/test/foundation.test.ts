@@ -228,12 +228,3 @@ test('A2A 调试提供端默认关闭，只允许本地模式且必须配置本�
     HARMONY_AGENT_A2A_DEBUG_ENABLED: 'true',
   }), /TOKEN/);
 });
-
-test('loads knowledge retrieval and preview strategy settings from environment', () => {
-  const config = loadRuntimeConfig({
-    HARMONY_AGENT_KNOWLEDGE_RETRIEVAL_MODE: 'v2',
-    HARMONY_AGENT_KNOWLEDGE_PREVIEW_STRATEGY: 'ranked',
-  });
-  assert.equal(config.knowledgeRetrievalMode, 'v2');
-  assert.equal(config.knowledgePreviewStrategy, 'ranked');
-});

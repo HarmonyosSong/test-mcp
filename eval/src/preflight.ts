@@ -42,7 +42,7 @@ const defaultExists = async (path: string): Promise<boolean> => {
 };
 
 /**
- * 默认检查集：镜像目录、log-mcp、judge 端点（要求返回非空文本）、知识 MCP 目录。
+ * 默认检查集：镜像目录、log-mcp、judge 端点（要求返回非空文本）。
  * EVAL_PRODUCTION_PREFLIGHT=1 时追加生产能力检查（镜像非空、jadx 在位），缺项报「生产能力缺项」。
  */
 export function defaultPreflightChecks(
@@ -56,7 +56,6 @@ export function defaultPreflightChecks(
   // env 里的路径多为相对值（.env 按仓库根书写），而 promptfoo 的 cwd 是 eval/：一律锚到 projectRoot。
   const fromRoot = (path: string) => resolve(projectRoot, path);
   const mirrorDir = fromRoot(env.HARMONY_AGENT_MIRROR_DIR ?? '.data/mirrors');
-  const knowledgeRoot = fromRoot(env.HARMONY_AGENT_KNOWLEDGE_ROOT ?? 'knowledge');
   const judgeBaseUrl = env.OPENAI_BASE_URL ?? '';
   const judgeApiKey = env.OPENAI_API_KEY ?? '';
 
@@ -64,12 +63,6 @@ export function defaultPreflightChecks(
     {
       name: '仓库镜像目录',
       run: async () => (await exists(mirrorDir)) ? null : `镜像目录不存在：${mirrorDir}`,
-    },
-    {
-      name: '知识 MCP',
-      run: async () => (await exists(resolve(projectRoot, 'mcp_server'))) && (await exists(knowledgeRoot))
-        ? null
-        : 'mcp_server 或知识库目录缺失',
     },
     {
       name: 'log-mcp',

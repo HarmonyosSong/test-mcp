@@ -51,17 +51,6 @@ export function repositoryServerEnvironment(
   };
 }
 
-export function knowledgeServerEnvironment(config: RuntimeConfig, conversationId: string, messageId: string): Record<string, string> {
-  return {
-    HARMONY_AGENT_KNOWLEDGE_ROOT: resolve(config.projectRoot, config.knowledgeRoot),
-    HARMONY_AGENT_KNOWLEDGE_QUERY_LOG: resolve(config.projectRoot, config.knowledgeQueryLog),
-    HARMONY_AGENT_QUERY_CONVERSATION_ID: conversationId,
-    HARMONY_AGENT_QUERY_MESSAGE_ID: messageId,
-    ...(config.knowledgeRetrievalMode ? { HARMONY_AGENT_KNOWLEDGE_RETRIEVAL_MODE: config.knowledgeRetrievalMode } : {}),
-    ...(config.knowledgePreviewStrategy ? { HARMONY_AGENT_KNOWLEDGE_PREVIEW_STRATEGY: config.knowledgePreviewStrategy } : {}),
-  };
-}
-
 export function codeIndexServerEnvironment(config: RuntimeConfig): Record<string, string> {
   return {
     HARMONY_AGENT_CODE_INDEX_FILE: resolve(config.codeIndexFile),
@@ -125,37 +114,6 @@ export async function discoverLocalTools(client: MCPClient, timeoutMs = MCP_TOOL
 
 export class CapabilityMcp {
   constructor(private readonly config: RuntimeConfig) {}
-
-  async createKnowledgeSession(conversationId: string, messageId: string): Promise<{
-    client: MCPClient;
-    toolsets: MastraToolsets;
-  } | null> {
-    const client = new MCPClient({
-      id: `troubleshoot-knowledge-${conversationId}-${messageId}`,
-      timeout: 30_000,
-      registerProcessHooks: false,
-      servers: {
-        knowledge: {
-          command: this.config.mcpCommand,
-          args: ['run', '--project', resolve(this.config.projectRoot, 'mcp_server'), 'harmony-knowledge-mcp'],
-          cwd: resolve(this.config.projectRoot),
-          stderr: 'pipe',
-          logger: () => undefined,
-          env: knowledgeServerEnvironment(this.config, conversationId, messageId),
-          timeout: 30_000,
-        },
-      },
-    });
-    client.__setLogger(noopLogger);
-    try {
-      const discovered = await discoverLocalTools(client);
-      if (discovered.errors.knowledge) throw new Error(`knowledge MCP unavailable: ${discovered.errors.knowledge}`);
-      return { client, toolsets: discovered.toolsets };
-    } catch {
-      await client.disconnect().catch(() => undefined);
-      return null;
-    }
-  }
 
   async createCodeIndexSession(): Promise<{
     client: MCPClient;

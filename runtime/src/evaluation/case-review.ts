@@ -2,7 +2,6 @@ import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { mkdir, open, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { z } from 'zod';
-import { updateCaseReference } from '../diagnosis/reviewed-cases.js';
 import { observedIds, reviewFingerprint } from './reviewed-turn.js';
 
 export const archiveId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/);
@@ -35,7 +34,7 @@ export async function readArchive(path: string) {
 }
 
 // Serialize writers across the CLI and HTTP server. Keep the original archive
-// readable until the replacement is ready, including during knowledge validation.
+// readable until the replacement is ready during archive rewrite.
 export async function withCaseEdit<T>(path: string, edit: () => Promise<T>) {
   const lock = path + '.edit';
   try {
@@ -88,6 +87,5 @@ export async function reviewCase(path: string, input: {
       delete value.linked_at;
     }
     await atomicJson(path, value);
-    await updateCaseReference(path, value);
   });
 }

@@ -10,7 +10,12 @@
 `RoundGuard` 同步移除知识工具缓存/并发特判、`locator_hint` 定位提示与 `lookup_issue` 的 `case_hints` 注入。
 取证入口收敛为源码（`read_project_file` / `search_project_text` / Ontology×AST `ontology_map`/`ontology_read`）、
 日志（log-mcp / `parse_hilog`）与 Compass 协查。`knowledge/` 数据目录、Python `harmony_knowledge_mcp` 包与
-案例归档/复核链接（`archiveDiagnosisCase`、`linkCase`/`updateCaseReference`）暂时保留，留待 Stage 2 物理清理。
+案例归档（`archiveDiagnosisCase`）暂时保留。
+2026-12-28 修订（知识层下线 Stage 2）：`knowledge/` 目录、`harmony_knowledge_mcp` 包及入口脚本、
+知识查询/outcome 遥测日志（`knowledge-queries.jsonl`、`appendDiagnosisOutcome`、`knowledgeQueryLog`）、
+`reviewed-links` 链接索引（`updateCaseReference`）与知识提案生产链（`draftCase`/`applyDraft`/`cases draft`/`cases apply`）已全部物理删除。
+仅保留案例归档（`caseArchiveDir`，默认 `<dataRoot>/knowledge-cases`）和案例 JSON 上的 `knowledge_entry` 统计字段
+（`cases link` 只校验 kebab-case 格式并写入该字段，`listCases` 返回该字段，`reviewCase` 在根因变化或撤销确认时清空）。
 
 ## 职责与入口
 

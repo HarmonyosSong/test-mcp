@@ -1,7 +1,5 @@
 import {
-  applyDraft,
   captureCase,
-  draftCase,
   listCases,
   linkCase,
   resolveCasePath,
@@ -10,7 +8,6 @@ import {
 import { reviewQuality } from './review-quality.js';
 import { reviewFields } from './case-review.js';
 import { loadRuntimeConfig } from '../config.js';
-import { isAbsolute, resolve } from 'node:path';
 import { redactConfiguredError } from '../security/configured-redaction.js';
 
 function value(args: string[], name: string): string | undefined {
@@ -22,11 +19,9 @@ async function main() {
   const args = process.argv.slice(2);
   const config = loadRuntimeConfig();
   const directory = value(args, '--directory') ?? config.caseArchiveDir;
-  const knowledge = value(args, '--knowledge');
-  if (knowledge) config.knowledgeRoot = isAbsolute(knowledge) ? knowledge : resolve(config.projectRoot, knowledge);
   const command = args[0];
   if (!command || command === '--help' || command === '-h') {
-    console.log('Usage: cases list [--directory DIR]\n       cases quality [--directory DIR]\n       cases capture --conversation ID --message ID\n       cases review CASE --outcome confirmed|rejected|uncertain --root-cause TEXT --reviewer NAME [--evidence-id ID ...] [--diagnosis correct|incorrect|unrated]\n       cases draft CASE --name ID --domain DOMAIN\n       cases apply CASE\n       cases link CASE --name ID');
+    console.log('Usage: cases list [--directory DIR]\n       cases quality [--directory DIR]\n       cases capture --conversation ID --message ID\n       cases review CASE --outcome confirmed|rejected|uncertain --root-cause TEXT --reviewer NAME [--evidence-id ID ...] [--diagnosis correct|incorrect|unrated]\n       cases link CASE --name ID  (在已确认案例上写入 knowledge_entry 标签供统计)');
     return;
   }
   if (command === 'quality') {
@@ -54,17 +49,10 @@ async function main() {
     if (!outcome || !rootCause || !reviewer) throw new Error('review requires outcome, root cause, and reviewer');
     const diagnosis = reviewFields.shape.diagnosis.parse(value(args, '--diagnosis'));
     await reviewCase(path, { outcome, rootCause, reviewer, diagnosis, evidenceIds: args.flatMap((item, index) => item === '--evidence-id' && args[index + 1] ? [args[index + 1]] : []) });
-  } else if (command === 'draft') {
-    const name = value(args, '--name');
-    const domain = value(args, '--domain');
-    if (!name || !domain) throw new Error('draft requires --name and --domain');
-    console.log(await draftCase(path, config, name, domain));
-  } else if (command === 'apply') {
-    console.log(await applyDraft(path, config));
   } else if (command === 'link') {
     const name = value(args, '--name');
     if (!name) throw new Error('link requires --name');
-    await linkCase(path, config, name);
+    await linkCase(path, name);
   } else {
     throw new Error(`unknown command: ${command}`);
   }

@@ -35,7 +35,7 @@ ProductStore → LibSQL（会话、快照、协查记录、观测元数据）
 ```
 
 Mastra 负责模型与 Agent 流执行；Hono 只暴露产品定义的 REST/SSE 路由。Python 进程只提供
-Repository/code_index MCP（Knowledge MCP 包与入口暂保留但诊断轮不再挂载），不再拥有产品 Agent 或 HTTP 服务。Runtime 不提供 Shell、
+Repository/code_index MCP（Knowledge MCP 已删除），不再拥有产品 Agent 或 HTTP 服务。Runtime 不提供 Shell、
 业务仓库写入、构建或设备操作。
 
 ### `turn/` 模块化骨架与 Ontology-First 取证
@@ -71,7 +71,7 @@ Repository/code_index MCP（Knowledge MCP 包与入口暂保留但诊断轮不�
   - 协查核验**彻底移除中文时态/倒装正则**（`claimsConsultInFlight` 及其正则常量已删除），只查 `consultationRequested === true` 时本轮 `calledTools` 是否真含 `request_compass_followup`/`consult_compass`（交叉核验防自报撒谎）；历史在途/完成协查状态由会话真实状态在展示层呈现；
   - 放行给用户的 `text` 只含干净正文，契约块绝不经 SSE/消息正文外发；结构化 `claims` 经 `completed` 事件写入 `ChatMessage.evidence_claims` 并由 `investigationFor` 汇入 `investigation.claims`（同时 `claims` 的 ID 计入 `evidence[].cited`，每条 evidence 附 `end_line`）；
   - 前端两层展示：正文只渲染干净中文（残留 `ev-` 时仍兼容转 `[n]` 角标），折叠面板“排查过程”放工具调用链、“复核依据”放逐条要点 `claims`（结论→证据角标）与完整文件行号区间（`location` + `end_line`）。
-- 数据目录与本地日志环境：`config.ts` 返回的 `dataRoot` 统一归一为绝对路径；`run-round.ts` 归档/查询记录去掉裸相对 `.data` 兜底（统一 `dataRoot` 下 `knowledge-cases`/`knowledge-queries.jsonl`）；`evaluation/cli.ts` 默认输出写 `<dataRoot>/evals/latest.json`；`Makefile dev-log-mcp` 使用 `LOG_MCP_ENV ?= test`（未设置时默认 `test`，不再从 `.env` 偷带 prod；部署环境显式导出的 `LOG_MCP_ENV` 与命令行传参均生效），本地连生产须显式 `make dev-log-mcp LOG_MCP_ENV=prod` 或 `LOG_MCP_ENV=prod make start`，`.env.example` 默认改 `test`。
+- 数据目录与本地日志环境：`config.ts` 返回的 `dataRoot` 统一归一为绝对路径；`run-round.ts` 案例归档去掉裸相对 `.data` 兜底（统一 `dataRoot` 下 `knowledge-cases`）；`evaluation/cli.ts` 默认输出写 `<dataRoot>/evals/latest.json`；`Makefile dev-log-mcp` 使用 `LOG_MCP_ENV ?= test`（未设置时默认 `test`，不再从 `.env` 偷带 prod；部署环境显式导出的 `LOG_MCP_ENV` 与命令行传参均生效），本地连生产须显式 `make dev-log-mcp LOG_MCP_ENV=prod` 或 `LOG_MCP_ENV=prod make start`，`.env.example` 默认改 `test`。
 - 终稿校验与降级契约（`final-answer-validator.ts` / `turn/answer-loop.ts`）：
   - `routeReadCitationIssue` 采用**文章级底线**（`answer-loop.ts` 统一 `requireReadPageCitation: true`，与实验开关解耦）：本轮读过源码页的肯定性结论（`已定位`/`可能定位`）至少引用一个真实 `read_project_file` 读页 `ev-ID`（附读页清单供直接选用）；纯现场观测结论豁免（未引用源码证据但已引用有效未截断且相关的日志/协查观测 `ev-ID`，或本轮根本未读源码页），零引用由通用 `hasEvidence` 规则拦截；只引搜索命中仍提示补读源码；`info_lookup` 仅在引用源码搜索/读页证据时套用本底线，其余交给 `singleSourceReadCitationIssue` 等专门规则。全程不做逐句行号猜测；
   - 校验重试用满原有 2 次；最终仍未通过时，**引用了真实观测的草稿保留正文并记降级（`verdict=null`）**，只有零有效观测引用的肯定根因才返回保守兜底文案，不再把长报告整篇替换为模板。
@@ -82,7 +82,7 @@ Repository/code_index MCP（Knowledge MCP 包与入口暂保留但诊断轮不�
    streaming 占位。同会话并发返回 409，全局容量不足返回 429。
 2. 轮首最佳努力绑定源码：用户显式带版本时省一轮工具往返；歧义/缺口转为 limitations 文本。
 3. `createRoundCapabilitySession()` 按轮并行创建可选日志目录、code_index、学员与模拟登录工具（Stage 1 起不再
-   创建 knowledge 会话、不暴露知识检索工具），统一传播 AbortSignal，结束时逆序清理。学员身份经 Runtime 私有内存上下文传给日志工具，不进入模型 schema。
+   不创建 knowledge 会话、不暴露知识检索工具；Knowledge MCP 已物理删除），统一传播 AbortSignal，结束时逆序清理。学员身份经 Runtime 私有内存上下文传给日志工具，不进入模型 schema。
 4. 模型自主决定排查路径：日志观察 / 粘贴 hilog 解析 / 源码取证（Ontology 模块优先 `ontology_map` →
    `ontology_read` 按 AST 符号读整段方法，非模块或 Ontology 未命中走 `search_project_text` / `read_project_file`，
    未绑定快照时按需 `prepare_source`）→ 本地证据不足且指向服务端时协查。技能正文（skills/）承载业务流程指引，模型按需 load_skill。
@@ -138,7 +138,7 @@ Repository/code_index MCP（Knowledge MCP 包与入口暂保留但诊断轮不�
 
 `product_conversations` 保存消息、观测元数据快照、协查记录、外部结论和 Slot 审计；
 `product_snapshots` 保存动态版本登记产生的固定快照元数据。`product_repositories` 仅为旧数据
-迁移保留。`<dataRoot>/knowledge-queries.jsonl` 与 `<dataRoot>/knowledge-cases/` 是可重建的观测产物，
+迁移保留。`<dataRoot>/knowledge-cases/` 是可重建的案例归档产物，
 不是对话事实源；案例归档体为 steps + 注册表元数据 + messages_state。
 
 模型配置保存在 owner-only `.data/model-config.json`，不进入产品数据库。2026-11-13 起全链路

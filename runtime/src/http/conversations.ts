@@ -40,7 +40,6 @@ import { clearSimulationLoginTokens } from '../capabilities/simulation-login-tok
 
 interface ConversationRouteOptions {
   config?: RuntimeConfig;
-  knowledgeQueryLog?: string;
   caseArchiveDir?: string;
   /** 调试面板读取已落盘 AI trace（.data/observability）；缺省不提供 ai-traces 接口。 */
   observabilityDir?: string;
@@ -170,7 +169,6 @@ export function createConversationRoutes(
             content,
             abortSignal: signal,
             options: {
-              knowledgeQueryLog: options.knowledgeQueryLog,
               caseArchiveDir: options.caseArchiveDir,
               slotRegistry: options.slotRegistry,
               compassAvailable: options.compassAvailable,

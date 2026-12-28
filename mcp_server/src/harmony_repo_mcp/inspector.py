@@ -186,7 +186,11 @@ class ProjectInspector:
         safe_limit = max(1, min(limit, MAX_SEARCH_LIMIT))
         file_glob = self._normalize_file_glob(file_glob)
         allowed = self._normalize_allowed_files(allowed_files)
-        allowed_key = hashlib.sha256("\0".join(sorted(allowed)).encode()).hexdigest() if allowed is not None else ""
+        allowed_key = (
+            hashlib.sha256("\0".join(sorted(allowed)).encode()).hexdigest()
+            if allowed is not None
+            else ""
+        )
         offset, skip = (
             self._decode_cursor(
                 cursor, query=query, file_glob=file_glob, allowed_key=allowed_key

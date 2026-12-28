@@ -43,7 +43,7 @@ import type { ModelConfiguration } from '../model/configuration.js';
 import type { ProductStore } from '../product/store.js';
 import { saveWithRetry } from '../product/write-retry.js';
 import { redactRecord, redactRecordInPlace, redactSensitiveText } from '../security/redaction.js';
-import { appendDiagnosisOutcome, archiveDiagnosisCase } from '../observability/cases.js';
+import { archiveDiagnosisCase } from '../observability/cases.js';
 import { recordConversationEvent } from '../observability/conversation-span-file-exporter.js';
 import { DiagnosisAgent, type DiagnosisStreamEvent, type ToolTraceEntry } from './agent.js';
 import type { SourceRouteModuleHint, SourceRouteTableComponent } from './source-scope-router.js';
@@ -59,7 +59,6 @@ const DEFAULT_INVESTIGATION_BUDGET: InvestigationBudget = { maxSeconds: 900, max
 const FINALIZE_WINDOW_SECONDS = 180;
 
 export interface RunDiagnosisRoundOptions {
-  knowledgeQueryLog?: string;
   caseArchiveDir?: string;
   /** 缺省归档目录的根：强制走 dataRoot，不再回退到 cwd 相对 .data。 */
   dataRoot?: string;
@@ -316,17 +315,12 @@ async function recordTerminalCase(
   options: RunDiagnosisRoundOptions,
   conversation: ConversationRecord,
   messageId: string,
-  verdict: string | null,
-  outcome: 'completed' | 'failed',
   redact: (text: string) => string,
 ): Promise<void> {
   // 未显式配置归档目标时不写任何隐式目录（生产 app.ts 必传 dataRoot 派生的绝对路径；单测不传则不落盘）。
-  if (!options.caseArchiveDir && !options.knowledgeQueryLog && !options.dataRoot) return;
+  if (!options.caseArchiveDir && !options.dataRoot) return;
   const dataRoot = options.dataRoot ?? defaultArchiveDataRoot();
-  await Promise.allSettled([
-    archiveDiagnosisCase(options.caseArchiveDir ?? join(dataRoot, 'knowledge-cases'), conversation, messageId, redact),
-    appendDiagnosisOutcome(options.knowledgeQueryLog ?? join(dataRoot, 'knowledge-queries.jsonl'), conversation.id, messageId, verdict, outcome),
-  ]);
+  await archiveDiagnosisCase(options.caseArchiveDir ?? join(dataRoot, 'knowledge-cases'), conversation, messageId, redact).catch(() => undefined);
 }
 
 /** 会话时间线事件：settle 流程的编排事实落盘（协查发起/回执/分析轮跳过等），best-effort。 */
@@ -1000,7 +994,7 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
         await persistTerminalConversation(saveConversation, conversation);
         terminalPersisted = true;
         // verdict 由最终答案的「判定：」锚点解析而来（agent 内已完成校验）。
-        await recordTerminalCase(options, conversation, assistantMessage.id, event.verdict ?? null, 'completed', redact);
+        await recordTerminalCase(options, conversation, assistantMessage.id, redact);
         terminal = 'completed';
         text = assistantMessage.content;
       } else if (event.type === 'failed' && !terminal) {
@@ -1022,7 +1016,7 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
         conversation.updated_at = new Date().toISOString();
         await persistTerminalConversation(saveConversation, conversation);
         terminalPersisted = true;
-        await recordTerminalCase(options, conversation, assistantMessage.id, null, 'failed', redact);
+        await recordTerminalCase(options, conversation, assistantMessage.id, redact);
         terminal = 'failed';
       }
       await onEvent?.(redactRecord(event, redact));
@@ -1046,7 +1040,7 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
       try {
         await persistTerminalConversation(saveConversation, conversation);
         terminalPersisted = true;
-        await recordTerminalCase(options, conversation, assistantMessage.id, null, 'failed', redact);
+        await recordTerminalCase(options, conversation, assistantMessage.id, redact);
       } catch {
         console.error('Conversation terminal state persistence failed; restart recovery is required');
       }

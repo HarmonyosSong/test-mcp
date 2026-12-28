@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
 import { loadRuntimeConfig } from '../src/config.js';
-import { applyDraft, draftCase, linkCase, resolveCasePath, reviewCase } from '../src/evaluation/cases.js';
+import { linkCase, listCases, resolveCasePath, reviewCase } from '../src/evaluation/cases.js';
 
 const sample = {
   id: 'case-sample',
@@ -51,46 +51,6 @@ test('review requires observed source/log evidence for confirmation', async () =
   }
 });
 
-test('Mastra case proposals preserve auto authority and only apply after full knowledge validation', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'mastra-cases-proposal-'));
-  const projectRoot = loadRuntimeConfig().projectRoot;
-  const knowledgeRoot = join(directory, 'knowledge');
-  const config = { ...loadRuntimeConfig(), projectRoot, knowledgeRoot, knowledgeQueryLog: join(directory, 'knowledge-queries.jsonl') };
-  try {
-    await cp(join(projectRoot, 'knowledge'), knowledgeRoot, { recursive: true });
-    const path = join(directory, 'case.json');
-    await writeFile(path, JSON.stringify({ ...sample, input:'【群聊近期上下文】旧消息【当前提问】没让我签合同', review: { outcome: 'confirmed', root_cause: 'verified', evidence_ids: ['source-1'] } }));
-    const draft = await draftCase(path, config, 'mastra-case-proposal', 'shared');
-    const generated = await readFile(draft, 'utf8');
-    assert.match(generated, /authority: auto/);
-    assert.match(generated, /请核实适用端后填写 applies_to/);
-    assert.ok(JSON.parse(await readFile(path,'utf8')).proposal.similar_entries.includes('cannot-sign-contract'));
-    assert.doesNotMatch(generated, /^applies_to:/m, '不得把未知端自动猜成 Harmony');
-    await assert.rejects(applyDraft(path, config), /待提炼/);
-    const content = generated
-      .replaceAll('待提炼', 'reviewed case-derived mapping content')
-      .replace('description: "reviewed case-derived mapping content：填写可复用的现象与判据"', 'description: "Reviewed reusable mapping"');
-    await writeFile(draft, content);
-    const symptomPath = join(knowledgeRoot, 'symptoms', 'app-entry-content-missing.md');
-    const originalSymptom = await readFile(symptomPath, 'utf8');
-    await writeFile(symptomPath, `${originalSymptom}\n\n## Case proposal regression\n\n- 关联新事实：[[mastra-case-proposal]]。\n`);
-    await assert.rejects(applyDraft(path, config), /applies_to/);
-    const completed = content.replace('# 请核实适用端后填写 applies_to','applies_to: [ios]');
-    await writeFile(draft,completed);
-    const target = await applyDraft(path, config);
-    assert.equal(await readFile(target,'utf8'),completed);
-    assert.equal(target, join(knowledgeRoot, 'facts', 'shared', 'mastra-case-proposal.md'));
-    const saved = JSON.parse(await readFile(path, 'utf8'));
-    assert.equal(saved.knowledge_entry, 'mastra-case-proposal');
-    await linkCase(path, config, 'mastra-case-proposal');
-    await reviewCase(path,{outcome:'confirmed',reviewer:'test',rootCause:'changed',evidenceIds:['source-1']});
-    await assert.rejects(applyDraft(path,config),/根因或关联证据已变化/);
-    assert.equal(await readFile(draft,'utf8'),completed);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-});
-
 test('新会话按轮归档原问与观测，只能用该轮登记的日志和源码确认根因', async t => {
   const { archiveDiagnosisCase } = await import('../src/observability/cases.js');
   const { ConversationRecordSchema } = await import('../src/domain/schemas.js');
@@ -119,17 +79,31 @@ test('新会话按轮归档原问与观测，只能用该轮登记的日志和�
   assert.equal(JSON.parse(await readFile(path,'utf8')).review.outcome,'confirmed');
 });
 
-test('已确认案例关联规范事实并在撤销确认后清理复核链接', async t => {
+test('已确认案例保留 knowledge_entry 统计标签（不依赖知识库目录），根因变更或撤销确认时清空', async t => {
   const { readdir } = await import('node:fs/promises');
-  const dir = await mkdtemp(join(tmpdir(),'case-links-'));
+  const dir = await mkdtemp(join(tmpdir(),'case-knowledge-field-'));
   t.after(()=>rm(dir,{recursive:true,force:true}));
   const file = join(dir,'case.json');
   await writeFile(file, JSON.stringify(sample));
-  const review = { outcome:'confirmed', reviewer:'private-name', rootCause:'private-text', evidenceIds:['source-1'] };
+  await assert.rejects(linkCase(file,'custom-stat-topic-1'),/只有确认案例/);
+  const review = { outcome:'confirmed', reviewer:'tester', rootCause:'根因A', evidenceIds:['source-1'] };
   await reviewCase(file, review);
-  await linkCase(file,loadRuntimeConfig({}),'coursestate-mapping');
-  const linksDir = join(dir,'reviewed-links');
-  assert.equal((await readdir(linksDir)).length,1);
+  await assert.rejects(linkCase(file,'Bad Slug'),/kebab-case/);
+  await linkCase(file,'custom-stat-topic-1');
+  let saved = JSON.parse(await readFile(file,'utf8'));
+  assert.equal(saved.knowledge_entry, 'custom-stat-topic-1');
+  assert.ok(saved.linked_at);
+  assert.equal(await readdir(join(dir,'reviewed-links')).catch(()=>null), null, '不再生成 reviewed-links 死索引');
+  assert.equal((await listCases(dir))[0]?.knowledge_entry, 'custom-stat-topic-1');
+
+  await reviewCase(file, review);
+  assert.equal(JSON.parse(await readFile(file,'utf8')).knowledge_entry, 'custom-stat-topic-1', '相同复核重复提交保留标签');
+
+  await reviewCase(file,{...review,rootCause:'根因B'});
+  assert.equal(JSON.parse(await readFile(file,'utf8')).knowledge_entry, null, '根因变化清空旧标签');
+
+  await linkCase(file,'custom-stat-topic-2');
   await reviewCase(file,{...review,outcome:'rejected'});
-  assert.deepEqual(await readdir(linksDir).catch(()=>[]),[]);
+  saved = JSON.parse(await readFile(file,'utf8'));
+  assert.equal(saved.knowledge_entry, null, '撤销确认清空标签');
 });

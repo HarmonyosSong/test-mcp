@@ -78,7 +78,6 @@ test('实验运行器契约：传入 createConversationSource 时暴露 prepare_
           search_code_symbols: { execute: async () => ({ navigation: { rows: [] } }) },
         });
       },
-      async createKnowledgeSession() { return null; },
       async createLogSession() { return null; },
       async createCodeIndexSession() { return null; },
     } as unknown as CapabilityMcp;
@@ -136,7 +135,6 @@ test('回归：旧实验运行器未传 createConversationSource 时不暴露 pr
           read_project_file: { execute: async () => ({ status: 'unbound' }) },
         });
       },
-      async createKnowledgeSession() { return null; },
       async createLogSession() { return null; },
       async createCodeIndexSession() { return null; },
     } as unknown as CapabilityMcp;

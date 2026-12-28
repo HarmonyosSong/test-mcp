@@ -80,7 +80,7 @@ test('Web 首轮终态释放名额、保留改名，迟到回执仅分析原快�
     },
   } as unknown as ModelConfiguration, {
     admission, followupCapacity, slotRegistry, compassAvailable: true,
-    knowledgeQueryLog: join(directory, 'query.jsonl'), caseArchiveDir: join(directory, 'cases'),
+    caseArchiveDir: join(directory, 'cases'),
   });
   const send = (id: string, content: string) => app.request('/conversations/' + id + '/messages', {
     method: 'POST', body: JSON.stringify({ content }),

@@ -64,13 +64,9 @@ export const runtimeConfigSchema = z.object({
   legacyRepositoriesFile: z.string().optional(),
   legacySnapshotDir: z.string().optional(),
   modelConfigFile: z.string().optional(),
-  knowledgeQueryLog: z.string().optional(),
   caseArchiveDir: z.string().optional(),
   mastraObservabilityDir: z.string().optional(),
   projectRoot: z.string().default(repositoryRoot),
-  knowledgeRoot: z.string().default('knowledge'),
-  knowledgeRetrievalMode: z.string().optional(),
-  knowledgePreviewStrategy: z.string().optional(),
   corsOrigins: z.array(z.string()).default([
     'http://localhost:5173',
     'http://127.0.0.1:5173',
@@ -206,7 +202,6 @@ export type RuntimeConfig = Omit<
   | 'legacyRepositoriesFile'
   | 'legacySnapshotDir'
   | 'modelConfigFile'
-  | 'knowledgeQueryLog'
   | 'caseArchiveDir'
   | 'mastraObservabilityDir'
   | 'snapshotDir'
@@ -220,7 +215,6 @@ export type RuntimeConfig = Omit<
   legacyRepositoriesFile: string;
   legacySnapshotDir: string;
   modelConfigFile: string;
-  knowledgeQueryLog: string;
   caseArchiveDir: string;
   mastraObservabilityDir: string;
   snapshotDir: string;
@@ -246,13 +240,9 @@ export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env): Runtime
     legacyRepositoriesFile: optionalEnvPath(env.HARMONY_MASTRA_LEGACY_REPOSITORIES_FILE),
     legacySnapshotDir: optionalEnvPath(env.HARMONY_MASTRA_LEGACY_SNAPSHOT_DIR),
     modelConfigFile: optionalEnvPath(env.HARMONY_AGENT_MODEL_CONFIG_FILE),
-    knowledgeQueryLog: optionalEnvPath(env.HARMONY_AGENT_KNOWLEDGE_QUERY_LOG),
     caseArchiveDir: optionalEnvPath(env.HARMONY_AGENT_KNOWLEDGE_CASES_DIR),
     mastraObservabilityDir: optionalEnvPath(env.HARMONY_AGENT_MASTRA_OBSERVABILITY_DIR),
     projectRoot: env.HARMONY_MASTRA_PROJECT_ROOT,
-    knowledgeRoot: env.HARMONY_AGENT_KNOWLEDGE_ROOT,
-    knowledgeRetrievalMode: env.HARMONY_AGENT_KNOWLEDGE_RETRIEVAL_MODE,
-    knowledgePreviewStrategy: env.HARMONY_AGENT_KNOWLEDGE_PREVIEW_STRATEGY,
     corsOrigins: env.HARMONY_AGENT_CORS_ORIGINS?.split(',').map((value) => value.trim()).filter(Boolean),
     mcpCommand: env.HARMONY_MASTRA_MCP_COMMAND,
     codeIndexCommand: env.HARMONY_AGENT_CODE_INDEX_COMMAND,
@@ -399,13 +389,11 @@ export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env): Runtime
     legacyRepositoriesFile: underDataRoot(config.legacyRepositoriesFile, 'repositories.json'),
     legacySnapshotDir: underDataRoot(config.legacySnapshotDir, 'workspaces'),
     modelConfigFile: underDataRoot(config.modelConfigFile, 'model-config.json'),
-    knowledgeQueryLog: underDataRoot(config.knowledgeQueryLog, 'knowledge-queries.jsonl'),
     caseArchiveDir: underDataRoot(config.caseArchiveDir, 'knowledge-cases'),
     yachSessionMappingFile: underDataRoot(config.yachSessionMappingFile, 'yach-session-mapping.json'),
     mastraObservabilityDir: config.mastraObservabilityDir
       ? fromRoot(config.mastraObservabilityDir)
       : resolve(dataDir, 'observability'),
-    knowledgeRoot: fromRoot(config.knowledgeRoot),
     skillsDir: fromRoot(config.skillsDir),
     codeIndexCacheDir: config.codeIndexCacheDir === '.data/codebase-memory'
       ? resolve(dataRoot, 'codebase-memory')

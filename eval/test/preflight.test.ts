@@ -41,17 +41,14 @@ test('defaultPreflightChecks：相对 env 路径按 projectRoot 解析，且镜�
     {
       // custom/mirrors 与默认值 .data/mirrors 不同：若读错变量名或漏解析，断言都会炸。
       HARMONY_AGENT_MIRROR_DIR: 'custom/mirrors',
-      HARMONY_AGENT_KNOWLEDGE_ROOT: 'knowledge',
     },
     '/repo',
     { exists: async (path) => { seen.push(path); return true; } },
   );
   const byName = new Map(checks.map((check) => [check.name, check]));
   assert.equal(await byName.get('仓库镜像目录')!.run(), null);
-  assert.equal(await byName.get('知识 MCP')!.run(), null);
+  assert.equal(byName.has('知识 MCP'), false);
   assert.ok(seen.includes('/repo/custom/mirrors'), `seen=${seen.join(',')}`);
-  assert.ok(seen.includes('/repo/mcp_server'), `seen=${seen.join(',')}`);
-  assert.ok(seen.includes('/repo/knowledge'), `seen=${seen.join(',')}`);
 });
 
 /**
@@ -111,7 +108,7 @@ test('生产开关非 1（未设置/0/true）：检查集与现状完全一致�
     );
     assert.deepEqual(
       checks.map((check) => check.name),
-      ['仓库镜像目录', '知识 MCP', 'log-mcp', 'judge 端点（qwen4-max）'],
+      ['仓库镜像目录', 'log-mcp', 'judge 端点（qwen4-max）'],
       `flag=${flag}`,
     );
     assert.equal(readdirCalls, 0, `flag=${flag} 不应触发 readdir`);
@@ -180,8 +177,8 @@ test('生产能力齐备（镜像有内容 + jadx 在位）：全部检查通过
       readdir: async (path) => { seen.push(path); return ['some-repo']; },
     }),
   );
-  // 现状 4 项 + 生产 2 项
-  assert.equal(checks.length, 6);
+  // 现状 3 项 + 生产 2 项
+  assert.equal(checks.length, 5);
   await runPreflight(checks);
   assert.ok(seen.includes('/repo/custom/mirrors'), `seen=${seen.join(',')}`);
   assert.ok(seen.includes('/repo/tools/jadx/bin/jadx'), `seen=${seen.join(',')}`);
@@ -197,7 +194,7 @@ test('jadx 配置为裸命令：按 PATH 逐目录查找可执行', async () => 
     },
     '/repo',
     passingIo({
-      // 仅 /opt/tools/bin/jadx 命中；其余 jadx 候选不存在，非 jadx 路径（镜像/知识库）一律在位。
+      // 仅 /opt/tools/bin/jadx 命中；其余 jadx 候选不存在，非 jadx 路径（如镜像目录）一律在位。
       exists: async (path) => { seen.push(path); return !path.endsWith('/jadx') || path === '/opt/tools/bin/jadx'; },
     }),
   );

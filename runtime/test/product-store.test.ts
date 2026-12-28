@@ -152,10 +152,9 @@ test("product store owns conversation CRUD and repairs stale streaming messages"
         };
       },
     } as unknown as DiagnosisAgent,
-    { createKnowledgeSession: async () => null } as unknown as CapabilityMcp,
+    {} as unknown as CapabilityMcp,
     { enabled: true } as ModelConfiguration,
     {
-      knowledgeQueryLog: join(dataDir, "queries.jsonl"),
       caseArchiveDir: join(dataDir, "cases"),
     },
   );

@@ -1,14 +1,13 @@
 # Project Instructions
 
-## Knowledge Changes
+## Build & Test
 
-When changing `knowledge/`, the knowledge MCP, or knowledge retrieval instructions:
+- Runtime TypeScript tests and typecheck: `npm --prefix runtime test` and `npm --prefix runtime run typecheck`.
+- Python MCP tests: `uv run --project mcp_server pytest -q mcp_server/tests`.
+- Case archive CLI: `npm --prefix runtime run cases -- --help` (`list` / `quality` / `capture` / `review` / `link`).
 
-- Read `knowledge/AGENTS.md` and `knowledge/_schema.md` before editing.
-- Keep facts at `facts/<domain>/<name>.md`, with one canonical entry and a globally unique, stable ID.
-- Treat domain preferences as ranking context, never as a hard retrieval filter or evidence authority.
-- Preserve cross-domain references and the global fallback described in `knowledge/README.md`.
-- For runtime or Skill integration, follow `docs/decisions/0002-runtime-knowledge-budget.md`:
-  preserve tool-call pairs, require observed evidence, and evaluate cost alongside diagnosis quality.
-- Run `make knowledge-validate`. For loader, retriever, or MCP changes, also run
-  `uv run --project mcp_server pytest -q mcp_server/tests/test_knowledge_base.py mcp_server/tests/test_query_log.py`.
+## Diagnosis Architecture
+
+- Diagnosis rounds run on the modular Mastra skeleton under `runtime/src/diagnosis/turn/`; keep `agent.ts` free of hidden precheck orchestration.
+- The legacy Markdown knowledge base (`knowledge/`) and its MCP (`harmony_knowledge_mcp`) have been removed. Do not reintroduce knowledge retrieval tools into `createRoundCapabilitySession`.
+- Case archiving (`caseArchiveDir`, default `<dataRoot>/knowledge-cases`) and the per-case `knowledge_entry` statistics tag are retained; `cases link` writes only that field.

@@ -38,11 +38,10 @@ test('parseSseEvents：按块解析事件名与 JSON 载荷', () => {
   assert.equal(events[2]!.data.conversation_id, 'c1');
 });
 
-test('buildRunConfig：覆盖五个会话态目录，快照/镜像/模型配置保持共享', () => {
+test('buildRunConfig：覆盖会话态目录与运行库路径，快照/镜像/模型配置保持共享', () => {
   const base = {
     dataDir: '/data',
     databaseUrl: 'file:/data/runtime.db',
-    knowledgeQueryLog: '/data/kq.jsonl',
     caseArchiveDir: '/data/cases',
     mastraObservabilityDir: '/data/obs',
     snapshotDir: '/data/snapshots',
@@ -52,7 +51,6 @@ test('buildRunConfig：覆盖五个会话态目录，快照/镜像/模型配置�
   const config = buildRunConfig(base, '/tmp/scratch-1');
   assert.equal(config.dataDir, '/tmp/scratch-1/data');
   assert.equal(config.databaseUrl, 'file:/tmp/scratch-1/data/runtime.db');
-  assert.equal(config.knowledgeQueryLog, '/tmp/scratch-1/knowledge-queries.jsonl');
   assert.equal(config.caseArchiveDir, '/tmp/scratch-1/cases');
   assert.equal(config.mastraObservabilityDir, '/tmp/scratch-1/observability');
   assert.equal(config.snapshotDir, '/data/snapshots');
@@ -65,7 +63,6 @@ test('buildRunConfig：相对 mirrorDir 锚到 projectRoot（runtime 原样保�
     projectRoot: '/repo',
     dataDir: '/data',
     databaseUrl: 'file:/data/runtime.db',
-    knowledgeQueryLog: '/data/kq.jsonl',
     caseArchiveDir: '/data/cases',
     mastraObservabilityDir: '/data/obs',
     mirrorDir: '.data/mirrors',
@@ -79,7 +76,6 @@ test('buildRunConfig：mirrorDir 为空（镜像未启用）保持为空', () =>
     projectRoot: '/repo',
     dataDir: '/data',
     databaseUrl: 'file:/data/runtime.db',
-    knowledgeQueryLog: '/data/kq.jsonl',
     caseArchiveDir: '/data/cases',
     mastraObservabilityDir: '/data/obs',
     mirrorDir: '',
@@ -630,7 +626,6 @@ test('buildRunConfig：logMcpUrlOverride 覆盖 logMcpUrl；缺省保持原值',
     projectRoot: '/repo',
     dataDir: '/data',
     databaseUrl: 'file:/data/runtime.db',
-    knowledgeQueryLog: '/data/kq.jsonl',
     caseArchiveDir: '/data/cases',
     mastraObservabilityDir: '/data/obs',
     logMcpUrl: 'http://127.0.0.1:8766/mcp',

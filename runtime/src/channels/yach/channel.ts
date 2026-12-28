@@ -636,7 +636,6 @@ export class YachChannel {
         abortSignal: abort.signal,
         options: {
           ...sharedDiagnosisOptions,
-          knowledgeQueryLog: this.deps.config.knowledgeQueryLog,
           caseArchiveDir: this.deps.config.caseArchiveDir,
         },
         onEvent: (streamEvent) => {

@@ -1,4 +1,4 @@
-.PHONY: setup check-node dev-api dev-server dev-web dev-mcp dev-log-mcp stop-log-mcp bootstrap-sources code-index-build registry-backfill bootstrap test test-runtime test-mcp knowledge-validate lint build build-runtime build-web start live-eval knowledge-querylog knowledge-cases
+.PHONY: setup check-node dev-api dev-server dev-web dev-mcp dev-log-mcp stop-log-mcp bootstrap-sources code-index-build registry-backfill bootstrap test test-runtime test-mcp lint build build-runtime build-web start live-eval knowledge-cases
 
 setup: check-node
 	uv sync --project mcp_server --index-url https://pypi.org/simple
@@ -23,11 +23,11 @@ code-index-build: check-node
 	npx tsx code-index/prepare-sources.ts
 	python3 code-index/generate.py
 
-# 首次部署一键初始化：运行时快照预热 → 代码索引生成 → 知识库校验。
+# 首次部署一键初始化：运行时快照预热 → 代码索引生成。
 # 幂等，版本登记表/sources.json 更新后整条重跑即可。
 # 同上，超时默认 180s，更慢网络可 HARMONY_AGENT_GITLAB_TIMEOUT_MS=300000
-bootstrap: bootstrap-sources code-index-build knowledge-validate
-	@echo "bootstrap: 源码快照、代码索引、知识库校验全部就绪"
+bootstrap: bootstrap-sources code-index-build
+	@echo "bootstrap: 源码快照、代码索引全部就绪"
 
 
 check-node:
@@ -76,10 +76,7 @@ dev-web:
 dev-mcp:
 	uv run --project mcp_server harmony-repository-mcp
 
-knowledge-validate:
-	uv run --project mcp_server harmony-knowledge-validate
-
-test: test-runtime test-mcp knowledge-validate
+test: test-runtime test-mcp
 
 test-runtime: check-node
 	npm --prefix runtime test
@@ -92,7 +89,7 @@ lint:
 	npm --prefix runtime run typecheck
 	npm --prefix web run build
 	uv run --project mcp_server ruff check --ignore I001 mcp_server
-	uv run --project mcp_server ruff format --check --exclude 'mcp_server/src/harmony_knowledge_mcp/retrieval_rules.py' mcp_server
+	uv run --project mcp_server ruff format --check mcp_server
 
 build: build-runtime build-web
 
@@ -111,9 +108,6 @@ start: build-runtime build-web check-node
 # Live evaluation fails when the model is absent; it never silently skips.
 live-eval: check-node
 	npm --prefix runtime run live-eval -- --live runtime/src/evaluation/datasets/live_chat.jsonl --output .data/evals/latest.json
-
-knowledge-querylog:
-	uv run --project mcp_server harmony-knowledge-querylog
 
 knowledge-cases:
 	npm --prefix runtime run cases -- list

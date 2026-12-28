@@ -330,7 +330,6 @@ export async function runLive(datasetPath: string, outputPath: string, timeoutSe
     opikEnabled: false, yachEnabled: false, evalSeedDir: '',
     dataDir: resolve(scratch, 'data'),
     databaseUrl: `file:${resolve(scratch, 'data', 'runtime.db')}`,
-    knowledgeQueryLog: resolve(scratch, 'knowledge-queries.jsonl'),
     caseArchiveDir: resolve(scratch, 'cases'),
     snapshotDir: resolve(scratch, 'snapshots'),
     // 评测的观测 trace 也留在临时目录，避免污染真实 .data 下的会话观测。

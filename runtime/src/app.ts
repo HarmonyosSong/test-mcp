@@ -394,7 +394,6 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
       model_prices: MODEL_PRICES,
     }));
     const diagnosisRoundOptions = {
-      knowledgeQueryLog: config.knowledgeQueryLog,
       caseArchiveDir: config.caseArchiveDir,
       slotRegistry,
       followupCapacity: new FollowupCapacity(config.maxConcurrentFollowups),

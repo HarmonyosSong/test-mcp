@@ -134,7 +134,6 @@ export function buildRunConfig(base: RuntimeConfig, scratch: string, logMcpUrlOv
     ...base,
     dataDir,
     databaseUrl: `file:${join(dataDir, 'runtime.db')}`,
-    knowledgeQueryLog: join(scratch, 'knowledge-queries.jsonl'),
     caseArchiveDir: join(scratch, 'cases'),
     mastraObservabilityDir: join(scratch, 'observability'),
     // runtime 对 mirrorDir 原样保留相对值（消费端按 cwd 解析），而 promptfoo 的 cwd 是 eval/：

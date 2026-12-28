@@ -77,8 +77,7 @@ $HARMONY_AGENT_DATA_ROOT/
 ├── mastra/                  # 原 HARMONY_MASTRA_DATA_DIR；内含 runtime.db
 ├── workspaces/              # 版本登记表生成的固定 commit 快照
 ├── model-config.json        # 原 HARMONY_AGENT_MODEL_CONFIG_FILE
-├── knowledge-queries.jsonl  # 原 HARMONY_AGENT_KNOWLEDGE_QUERY_LOG
-└── knowledge-cases/         # 原 HARMONY_AGENT_KNOWLEDGE_CASES_DIR
+└── knowledge-cases/         # 原 HARMONY_AGENT_KNOWLEDGE_CASES_DIR（案例归档目录，名称沿用历史）
 ```
 
 `HARMONY_MASTRA_DATABASE_URL` 未设置时仍为 `file:<dataDir>/runtime.db`，其中 `dataDir` 为上述 `mastra/`。
@@ -96,7 +95,6 @@ $HARMONY_AGENT_DATA_ROOT/
 - `HARMONY_MASTRA_DATA_DIR`
 - `HARMONY_MASTRA_SNAPSHOT_DIR`
 - `HARMONY_AGENT_MODEL_CONFIG_FILE`
-- `HARMONY_AGENT_KNOWLEDGE_QUERY_LOG`
 - `HARMONY_AGENT_KNOWLEDGE_CASES_DIR`
 
 本地 `.env.example`：增加 `HARMONY_AGENT_DATA_ROOT` 注释（默认省略）；原相对路径单项改为注释示例并注明「可省略，由数据根派生；一旦设置则优先于数据根」。README 配置表同步。
@@ -135,7 +133,6 @@ HARMONY_AGENT_DATA_ROOT=/data/troubleshoot-odyssey
 HARMONY_MASTRA_DATA_DIR=.data/mastra
 HARMONY_MASTRA_SNAPSHOT_DIR=.data/workspaces
 HARMONY_AGENT_MODEL_CONFIG_FILE=.data/model-config.json
-HARMONY_AGENT_KNOWLEDGE_QUERY_LOG=.data/knowledge-queries.jsonl
 HARMONY_AGENT_KNOWLEDGE_CASES_DIR=.data/knowledge-cases
 ```
 

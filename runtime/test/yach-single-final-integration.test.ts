@@ -19,7 +19,6 @@ import { FollowupCapacity } from '../src/orchestration/compass-budget.js';
 import { ProductStore } from '../src/product/store.js';
 
 const fakeCapabilities = {
-  async createKnowledgeSession() { return null; },
   async createLogSession() { return null; },
   async createCodeIndexSession() { return null; },
 } as unknown as CapabilityMcp;

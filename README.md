@@ -23,7 +23,7 @@ React/Vite 网页 -> Mastra + Hono runtime -> 只读 MCP 能力 -> 模型供应�
 - 多轮对话和 SSE 流式回复；单进程 runtime 的中断状态修复与重启续聊已通过自动化和生产冒烟验证，多进程并发准入尚不支持。
 - 证据账本：正向根因只能引用本轮或历史工具实际观测到的源码/日志证据；绑定固定快照时，源码证据还携带 `repository_id + resolved_commit + path`，避免跨版本混用。
 - 声明式 `skills/*/SKILL.md` 与 Ontology × AST 模块取证（`ontology_map` 符号菜单/页面流转图、`ontology_read` 按方法名取完整方法体）。
-- 诊断轮不再挂载本地 Markdown 知识库检索工具（知识层下线 Stage 1）；服务端或跨域知识问题通过 Compass A2A 对端 Agent 协查。本地 `knowledge/` 目录与 Knowledge MCP 包暂留供独立工具与案例提炼命令使用，留待 Stage 2 清理。
+- 本地 Markdown 知识库与 Knowledge MCP 已移除；服务端或跨域知识问题通过 Compass A2A 对端 Agent 协查。案例归档（`knowledge-cases/`）与案例上的 `knowledge_entry` 统计标签保留。
 - 动态源码绑定：按平台、产品线、形态、版本和构建号选择 `version-registry/` 中已核验的 ref/commit；缺少版本时选择唯一范围内最新已核验构建，产品线或形态只有在无法唯一判断时才追问。
 - 可选的 codebase-memory-mcp 已封装在 Repository MCP 内部，提供符号搜索、文件 outline 和调用路径候选；未配置时继续使用文本搜索，任何图结果都必须回读源码后才能成为证据。
 - 正式支持 DeepSeek `deepseek-flash`；同时保留 OpenAI、通义千问、Moonshot/Kimi、智谱 GLM、火山方舟/豆包及 OpenAI-compatible 配置入口作为实验/未验收选项。可配置不等于正式支持；评估入口和口径见 [`docs/triage-feedback-and-evaluation.md`](docs/triage-feedback-and-evaluation.md)。
@@ -166,11 +166,7 @@ HARMONY_MASTRA_SERVE_WEB=true npm --prefix runtime start
 | `HARMONY_AGENT_GITLAB_BASE_URL` | `https://git.100tal.com` | 版本快照 GitLab API 地址 |
 | `HARMONY_AGENT_GITLAB_TOKEN` | 空 | GitLab API 只读 token；为空时只复用已有精确快照，禁止提交到仓库 |
 | `HARMONY_AGENT_GITLAB_TIMEOUT_MS` | `180000` | GitLab commit/archive 请求超时（聚合组件仓快照实测 ~87s，默认 3 分钟留余量） |
-| `HARMONY_AGENT_KNOWLEDGE_ROOT` | `knowledge` | 知识库根目录（仅独立知识工具/案例提炼使用；诊断轮不挂载） |
-| `HARMONY_AGENT_KNOWLEDGE_RETRIEVAL_MODE` | `legacy` | 知识召回模式（仅独立知识工具使用；诊断轮不挂载） |
-| `HARMONY_AGENT_KNOWLEDGE_PREVIEW_STRATEGY` | 随召回模式 | 知识正文预览策略（仅独立知识工具使用） |
-| `HARMONY_AGENT_KNOWLEDGE_QUERY_LOG` | `<data-root>/knowledge-queries.jsonl` | 诊断 outcome 的 JSONL 归档日志；设置后优先于数据根 |
-| `HARMONY_AGENT_KNOWLEDGE_CASES_DIR` | `<data-root>/knowledge-cases` | 终态诊断案例归档目录；设置后优先于数据根 |
+| `HARMONY_AGENT_KNOWLEDGE_CASES_DIR` | `<data-root>/knowledge-cases` | 终态诊断案例归档目录（沿用历史目录名）；设置后优先于数据根 |
 | `HARMONY_AGENT_MODEL` | `deepseek:deepseek-flash` | 环境模式使用的正式支持模型；其他 provider/model 仍可配置但处于实验或未验收状态 |
 | `HARMONY_AGENT_MODEL_CONFIG_FILE` | `<data-root>/model-config.json` | 本地模型配置文件；设置后优先于数据根 |
 | `HARMONY_AGENT_RUN_MODE` | `server` | `local` 本机免登；`server` 走知音楼 SSO（生产必须） |
@@ -194,7 +190,7 @@ HARMONY_MASTRA_SERVE_WEB=true npm --prefix runtime start
 
 网页设置写入 `<data-root>/model-config.json`（默认 `.data/model-config.json`），文件权限为 `0600`。容器部署见 [`spec/data-root-persistence.md`](spec/data-root-persistence.md)：只设 `HARMONY_AGENT_DATA_ROOT=/data/troubleshoot-odyssey`，由平台挂卷，勿再写相对 `.data/...` 单项。runtime 会在应用管理的会话、报告、工具摘要、SSE 和评测产物边界脱敏已配置的 API Key。默认开启官方 Mastra Observability（`Observability` + `SensitiveDataFilter`），并由按会话落盘的 exporter 写入可读 JSON：`.data/mastra/observability/conversations/<年月日>_<时分秒>_<会话ID>/traces/*.json`（另有 `manifest.jsonl` 索引；目录名里的时刻是**会话创建时刻**，同一会话多轮 trace 落同一目录，字典序即会话先后顺序；启动时会把历史的 `<日期>_<会话ID>` 旧目录自动升级成新命名）。文件按「用户输入 → steps[]（每轮模型话术 + 工具入出参）→ 最终回答」组织；`processor_run` / `mapping` / `model_chunk` 视为噪音丢弃。终端默认安静（`logger: false`）。不改 knowledge JSONL/cases。需要关闭时设 `HARMONY_AGENT_MASTRA_OBSERVABILITY_CONSOLE=false`。应用异常和 CLI 错误会经过脱敏。第三方 provider 库及部署采集日志仍需在目标环境验证。环境变量配置优先于本地文件配置。模型设置中禁用模型后，聊天恢复为未配置状态。
 
-诊断轮自知识层 Stage 1 起不再挂载知识 MCP，聊天取证依赖源码（含 Ontology×AST）、日志与 Compass 协查。源码 MCP 只按当前会话动态解析出的固定 archive 快照启动；源码检查需要 Python/uv 已安装，并已通过 `make setup` 安装 `mcp_server/` 依赖。
+诊断轮不挂载知识 MCP（Knowledge MCP 已删除），聊天取证依赖源码（含 Ontology×AST）、日志与 Compass 协查。源码 MCP 只按当前会话动态解析出的固定 archive 快照启动；源码检查需要 Python/uv 已安装，并已通过 `make setup` 安装 `mcp_server/` 依赖。
 
 Repository MCP 可按需挂载三个只读导航工具。用 `search_code_symbols` 或 `get_code_outline` 找到当前快照内的限定名 `qn`，再用 `trace_code_path` 查调用关系。调用候选只能用于定位，引用代码前仍须通过 `read_project_file` 回读。索引不可用或没有命中时保留文本检索。
 
@@ -233,14 +229,13 @@ npm --prefix runtime run migrate -- --mode rollback --migration-id <id>
 ```bash
 make test-runtime
 make test-mcp
-make knowledge-validate
 make lint
 make build
 ```
 
 默认离线测试不会访问模型供应商。`make live-eval` 使用 Mastra runtime 与当前配置的真实模型运行固定诊断数据集，结果逐轮写入 `.data/evals/latest.json`；需要有效模型凭据，调用可能产生费用。provider 明确报告额度耗尽时，评测会停止后续请求，并在产物中记录 `complete: false` 和停止原因。评测指标口径见 [`docs/triage-feedback-and-evaluation.md`](docs/triage-feedback-and-evaluation.md)。
 
-人工复核诊断案例和提炼知识可运行 `npm --prefix runtime run cases -- --help` 查看命令；案例默认保存在 `.data/knowledge-cases/`。确认根因必须关联报告里实际观察到的源码或日志证据，知识提案只有通过整库校验后才会写入 `knowledge/`。流程说明见 [`docs/triage-feedback-and-evaluation.md`](docs/triage-feedback-and-evaluation.md)。
+人工复核诊断案例可运行 `npm --prefix runtime run cases -- --help` 查看命令；案例默认保存在 `<data-root>/knowledge-cases/`。确认根因必须关联报告里实际观察到的源码或日志证据；`cases link CASE --name ID` 可在已确认案例上写入 `knowledge_entry` 标签供统计（不校验本地知识库文件）。流程说明见 [`docs/triage-feedback-and-evaluation.md`](docs/triage-feedback-and-evaluation.md)。
 
 ## 常见启动问题
 
@@ -254,8 +249,7 @@ make build
 ```text
 runtime/      Mastra Agent、Hono API、LibSQL、模型配置和迁移
 web/          React/Vite 工作台
-mcp_server/   Python FastMCP 仓库与知识服务
-knowledge/    Markdown 知识库
+mcp_server/   Python FastMCP 仓库与代码索引服务
 skills/       声明式诊断 Skill
 docs/         当前架构、迁移规格、运维文档和历史设计记录
 ```

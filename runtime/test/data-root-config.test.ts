@@ -23,7 +23,6 @@ test('defaults data paths under projectRoot/.data when DATA_ROOT is unset', () =
   assert.equal(config.snapshotDir, resolve(dataRoot, 'workspaces'));
   assert.equal(config.legacySnapshotDir, resolve(dataRoot, 'workspaces'));
   assert.equal(config.modelConfigFile, resolve(dataRoot, 'model-config.json'));
-  assert.equal(config.knowledgeQueryLog, resolve(dataRoot, 'knowledge-queries.jsonl'));
   assert.equal(config.caseArchiveDir, resolve(dataRoot, 'knowledge-cases'));
   assert.equal(config.mastraObservabilityDir, resolve(dataRoot, 'mastra', 'observability'));
   assert.equal(config.legacyConversationsFile, resolve(dataRoot, 'conversations.json'));
@@ -40,7 +39,6 @@ test('absolute DATA_ROOT derives all runtime data paths', () => {
   assert.equal(config.dataDir, resolve(dataRoot, 'mastra'));
   assert.equal(config.snapshotDir, resolve(dataRoot, 'workspaces'));
   assert.equal(config.modelConfigFile, resolve(dataRoot, 'model-config.json'));
-  assert.equal(config.knowledgeQueryLog, resolve(dataRoot, 'knowledge-queries.jsonl'));
   assert.equal(config.caseArchiveDir, resolve(dataRoot, 'knowledge-cases'));
   assert.equal(config.databaseUrl, `file:${resolve(dataRoot, 'mastra', 'runtime.db')}`);
 });

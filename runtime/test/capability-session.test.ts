@@ -204,15 +204,13 @@ test('round factory 不挂载 knowledge；mounts learner，log 降级时记 unav
     HARMONY_AGENT_A2A_TOKEN: 'test-a2a-token',
     HARMONY_AGENT_UCENTER_BASE_URL: 'https://ucenter.example.test',
   }));
-  let knowledgeCalls = 0;
-  provider.createKnowledgeSession = async () => { knowledgeCalls += 1; return null; };
   provider.createLogSession = async () => null;
   const session = await createRoundCapabilitySession(provider, {
     conversationId: 'conv-1', messageId: 'msg-1', runId: 'run-1', workspacePath: null,
   });
   try {
-    assert.equal(knowledgeCalls, 0);
     assert.equal(Object.hasOwn(session.toolsets, 'knowledge'), false);
+    assert.ok(!session.unavailable.includes('knowledge'));
     assert.deepEqual(Object.keys(session.toolsets).sort(), ['code_index', 'learner']);
     assert.deepEqual(Object.keys(session.toolsets.code_index!), [
       'list_code_index_scopes',
