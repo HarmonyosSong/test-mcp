@@ -175,7 +175,7 @@ test("源码未绑定但命中模块 Ontology 时保留 prepare_source 并提示
   assert.ok(unbound.systemText.includes("先调用 prepare_source"), "系统指引应明确要求先 prepare_source");
   assert.ok(unbound.systemText.includes("但当前会话尚未绑定源码快照"), "未绑定提示段应说明快照未绑定");
   assert.ok(!unbound.systemText.includes("工作区与证据纪律：本模块三端源码在同一主工作区"), "未绑定时不得注入已绑定合并工作区指引");
-  assert.ok(unbound.systemText.includes("version_ambiguous"), "指引应写明 version_ambiguous 的 form_factor 重试方法");
+  assert.ok(unbound.systemText.includes("最新已登记版本"), "未绑定指引应写明缺省取最新已登记版本规则");
 
   const bound = await runWithCapture([
     { text: "判定：信息查询\n直接读。" },

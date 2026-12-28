@@ -557,3 +557,78 @@ test('安卓接口 hit 合成 selection：按模块逐个挂载 mount_path=compo
     );
   });
 });
+
+test('默认最新规则：两段 7.106 取 7.106.* 最新小版本传给打包接口，未给版本取手机/平板各自线最新并标注非现场精确', async () => {
+  await withRegistry(async (registry) => {
+    await mkdir(join(registry.root, 'android'), { recursive: true });
+    const entryOf = (version: string, form: string, build: string, tag: string) => ({
+      version, form_factor: form,
+      builds: [{
+        build, tag, source: 'tag-scan', verified: true,
+        repos: [{ repository_id: 'peiyou_xueersiapp_XesApp/xesApp_Android', role: 'shell', ref: tag, expected_commit: PKG_SHELL_COMMIT }],
+      }],
+    });
+    await writeFile(join(registry.root, 'android', 'xueersi.yaml'), JSON.stringify([
+      entryOf('7.106.0', 'phone', '55347', 'V7.106.0-55347-CUSTOM'),
+      entryOf('7.106.5', 'phone', '55373', 'V7.106.5-55373-TEST'),
+      entryOf('7.107.0', 'phone', '56000', 'V7.107.0-56000-TEST'),
+      entryOf('5.107.0', 'pad', '2300', 'V5.107.0-2300-TEST'),
+    ]));
+    await registry.load();
+
+    const seenProbeVersions: string[] = [];
+    const options = {
+      ...packageGitOptions(async (_input, init) => {
+        const body = JSON.parse(String(init?.body ?? '{}')) as { version?: string; package_name?: string };
+        seenProbeVersions.push(String(body.version));
+        return Response.json(packageGitPayload({
+          app_version: body.version || (body.package_name === 'com.xes.cloudlearning.hd' ? '5.108.0' : '7.107.0'),
+          app_git_url: 'https://git.100tal.com/peiyou_xueersiapp_XesApp/xesApp_Android.git',
+          app_build_num: '55373',
+          modules: [{
+            module_name: 'com.tal.xes.app:apphome', module_version: String(body.version), branch: 'release/261105',
+            commit: PKG_COMPONENT_COMMIT,
+            gitRepoUrl: 'https://git.100tal.com/peiyou_xueersiapp_XesApp/XesApp_Business_Modules.git',
+          }],
+        }));
+      }),
+      rules: [
+        {
+          platform: 'android' as const, productLine: 'xueersi' as const, formFactor: 'phone' as const,
+          packageName: 'com.tal.xes.app',
+        },
+        {
+          platform: 'android' as const, productLine: 'xueersi' as const, formFactor: 'pad' as const,
+          packageName: 'com.xes.cloudlearning.hd',
+        },
+      ],
+    };
+
+    const partial = await resolveVersionSource(registry, null, {
+      platform: 'android', productLine: 'xueersi', version: '7.106',
+    }, undefined, undefined, options);
+    assert.equal(seenProbeVersions.at(-1), '7.106.5', '两段 7.106 向接口探测具体最新小版本 7.106.5');
+    assert.equal(partial.selection.entry.version, '7.106.5');
+    assert.match(partial.limitations.join(), /两段版本 7\.106.*7\.106\.5.*非现场精确/);
+
+    const latestPhone = await resolveVersionSource(registry, null, {
+      platform: 'android', productLine: 'xueersi',
+    }, undefined, undefined, options);
+    assert.equal(seenProbeVersions.at(-1), '', '未给版本时以空 version 向打包接口查询当前最新包');
+    assert.equal(latestPhone.selection.entry.version, '7.107.0');
+    assert.match(latestPhone.limitations.join(), /当前最新 Release 包 7\.107\.0.*非现场精确版本确认/);
+
+    const latestPadProbe = await resolveVersionSource(registry, null, {
+      platform: 'android', productLine: 'xueersi', formFactor: 'pad',
+    }, undefined, undefined, options);
+    assert.equal(latestPadProbe.selection.entry.version, '5.108.0', '明确平板时取打包接口实时最新 pad 包（优先于静态登记表 5.107.0）');
+    assert.equal(latestPadProbe.selection.entry.form_factor, 'pad');
+
+    const latestPad = await resolveVersionSource(registry, null, {
+      platform: 'android', productLine: 'xueersi', formFactor: 'pad',
+    }, undefined, undefined, undefined);
+    assert.equal(latestPad.selection.entry.form_factor, 'pad');
+    assert.equal(latestPad.selection.entry.version, '5.107.0');
+    assert.match(latestPad.limitations.join(), /平板\(HD\)最新已登记版本 5\.107\.0/);
+  });
+});

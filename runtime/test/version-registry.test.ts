@@ -165,7 +165,7 @@ test('先按明确形态筛选再选择最新版本，避免 HD 误绑定手机�
   assert.equal(selected.repositories[0]?.repository_id, 'pad');
 });
 
-test('未说明形态且同一产品线有手机和平板版本时拒绝猜测', () => {
+test('未说明形态且同一产品线有手机和平板版本时默认手机最新（不再因形态报歧义），明确 pad 时选平板最新', () => {
   const entries = [
     {
       platform: 'android' as const,
@@ -177,18 +177,17 @@ test('未说明形态且同一产品线有手机和平板版本时拒绝猜测',
     {
       platform: 'android' as const,
       product_line: 'xueersi' as const,
-      version: '5.106.5',
+      version: '5.107.0',
       form_factor: 'pad' as const,
       builds: [{ build: '1', tag: 'pad', source: 'manual' as const, verified: true, repos: [{ repository_id: 'pad', role: 'shell' as const, ref: 'pad', expected_commit: COMMIT }] }],
     },
   ];
-  assert.throws(
-    () => selectVersionRegistryEntry(entries, { platform: 'android', productLine: 'xueersi' }),
-    (error: unknown) => error instanceof VersionRegistryError && error.code === 'version_ambiguous',
-  );
-  assert.equal(selectVersionRegistryEntry(entries, {
-    platform: 'android', productLine: 'xueersi', formFactor: 'phone',
-  }).entry.form_factor, 'phone');
+  const defaultPhone = selectVersionRegistryEntry(entries, { platform: 'android', productLine: 'xueersi' });
+  assert.equal(defaultPhone.entry.form_factor, 'phone');
+  assert.equal(defaultPhone.entry.version, '7.106.5', '手机线最新取 7.106.5，不受平板 5.107.0 数字干扰');
+  const pad = selectVersionRegistryEntry(entries, { platform: 'android', productLine: 'xueersi', formFactor: 'pad' });
+  assert.equal(pad.entry.form_factor, 'pad');
+  assert.equal(pad.entry.version, '5.107.0', '明确平板时取平板 5.x 最新');
 });
 
 test('多仓登记要求唯一 shell、安全挂载路径和不重复挂载点', async () => {
@@ -229,13 +228,20 @@ test('多仓登记要求唯一 shell、安全挂载路径和不重复挂载点',
   }
 });
 
-test('两段版本号 7.106 在选择时归一为 7.106.0，不因 phone/pad 都登记而误报形态歧义', () => {
+test('两段版本 7.106 在选择时取该系列最新已登记小版本，且不混入平板 5.x 版本', () => {
   const entries = [
     {
       platform: 'android' as const, product_line: 'xueersi' as const, version: '7.106.0', form_factor: 'phone' as const,
       builds: [{
         build: '55347', tag: 'V7.106.0-55347-CUSTOM', source: 'tag-scan' as const, verified: true,
         repos: [{ repository_id: 'group/app', role: 'shell' as const, mount_path: '', ref: 'V7.106.0-55347-CUSTOM', expected_commit: COMMIT }],
+      }],
+    },
+    {
+      platform: 'android' as const, product_line: 'xueersi' as const, version: '7.106.5', form_factor: 'phone' as const,
+      builds: [{
+        build: '55373', tag: 'V7.106.5-55373-TEST', source: 'tag-scan' as const, verified: true,
+        repos: [{ repository_id: 'group/app', role: 'shell' as const, mount_path: '', ref: 'V7.106.5-55373-TEST', expected_commit: COMMIT }],
       }],
     },
     {
@@ -247,7 +253,7 @@ test('两段版本号 7.106 在选择时归一为 7.106.0，不因 phone/pad 都
     },
   ];
   const selected = selectVersionRegistryEntry(entries, { platform: 'android', productLine: 'xueersi', version: '7.106' });
-  assert.equal(selected.entry.version, '7.106.0');
+  assert.equal(selected.entry.version, '7.106.5');
   assert.equal(selected.entry.form_factor, 'phone');
-  assert.equal(selected.build.build, '55347');
+  assert.equal(selected.build.build, '55373');
 });

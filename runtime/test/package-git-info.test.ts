@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 
 import {
+  fetchLatestPackageGitInfo,
   fetchPackageGitInfo,
   loadAppPackageRules,
   resolvePackageName,
@@ -379,4 +380,34 @@ test('壳 commit 非 40 位 hex 时归 error 而非带病合成（接口字段�
   });
   assert.equal(result.kind, 'error');
   assert.match(result.kind === 'error' ? result.message : '', /壳 commit/);
+});
+
+test('fetchLatestPackageGitInfo 以空 version 查最新包并取回真实 appVersion，走短缓存且不污染持久缓存 Map', async () => {
+  let calls = 0;
+  const bodies: Array<Record<string, unknown>> = [];
+  const fetchFn = (async (_input: unknown, init?: { body?: unknown }) => {
+    calls += 1;
+    bodies.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
+    return Response.json(samplePayload({ app_version: '7.107.0' }));
+  }) as unknown as typeof fetch;
+  const cache = new Map<string, PackageGitResult>();
+  const args = {
+    packageName: 'com.xes.jazhanghui.activity',
+    version: '',
+    isRelease: 1 as const,
+    secret: SECRET,
+    baseUrl: BASE_URL,
+    gitlabOrigin: GITLAB_ORIGIN,
+    cache,
+    fetchFn,
+  };
+
+  const first = await fetchLatestPackageGitInfo(args);
+  const second = await fetchLatestPackageGitInfo(args);
+  assert.equal(first.kind, 'hit');
+  assert.equal(first.kind === 'hit' ? first.data.appVersion : '', '7.107.0');
+  assert.equal(second.kind, 'hit');
+  assert.equal(bodies[0]?.version, '', '请求体 version 为空串以查询最新 Release 包');
+  assert.equal(calls, 1, '5 分钟进程内短缓存命中，不重复请求接口');
+  assert.equal(cache.size, 0, '不写入持久缓存（避免无 TTL 的通配键把最新版本永久冻结）');
 });

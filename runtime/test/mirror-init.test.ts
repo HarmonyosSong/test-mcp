@@ -40,6 +40,7 @@ function hit(packageName: string, repos: string[]): PackageGitResult {
   return {
     kind: 'hit',
     data: {
+      appVersion: '7.106.0',
       shell: { gitUrl: `https://git.example.test/group/${packageName}.git`, commit: SHA, branch: 'release/x', buildNum: '100', packageEnv: 'Release' },
       exactComponents: repos.map((repositoryId, index) => ({
         moduleName: `Pod${index}`, version: '1.0.0', repositoryId, commit: SHA, branch: 'release/x',

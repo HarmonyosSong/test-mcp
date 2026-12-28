@@ -2,6 +2,7 @@ import type { GitLabArchiveClient } from './gitlab-archive.js';
 import type { DistIndex } from './dist-index.js';
 import { gitlabRepository } from './ios-components.js';
 import {
+  fetchLatestPackageGitInfo,
   fetchPackageGitInfo,
   resolvePackageName,
   type AppPackageRule,
@@ -10,6 +11,7 @@ import {
 } from './package-git-info.js';
 import {
   normalizeClientVersion,
+  resolveConcreteVersionString,
   selectVersionRegistryEntry,
   VersionRegistryError,
   type FormFactor,
@@ -46,16 +48,76 @@ export async function resolveVersionSource(
   distIndex?: DistIndex | null,
   packageGit?: PackageGitProbeOptions,
 ): Promise<{ selection: VersionSelection; limitations: string[]; approximate: boolean }> {
-  if (!packageGit || !packageGit.rules.length || !packageGit.secret.trim() || !input.version) {
+  const withAssumptionNotes = (legacy: { selection: VersionSelection; limitations: string[] }, extra?: string) => {
+    const notes: string[] = [];
+    if (!input.version) {
+      const formDesc = input.formFactor === 'pad' ? '平板(HD)' : (!input.formFactor ? '默认手机端(phone)' : '指定形态');
+      notes.push(`未指定版本号，已按${formDesc}最新已登记版本 ${legacy.selection.entry.version}（build ${legacy.selection.build.build ?? 'unknown'}）绑定；该小版本非现场精确确认，若现场版本不同请补充完整版本号重绑。`);
+    } else if (/^v?\d+\.\d+$/i.test(input.version.trim())) {
+      notes.push(`用户仅给出两段版本 ${input.version.trim()}，已按该系列最新已登记版本 ${legacy.selection.entry.version} 绑定（小版本非现场精确确认，如需指定小版本请补充完整版本号）。`);
+    }
+    const limitations = [...notes, ...legacy.limitations, ...(extra ? [extra] : [])];
+    return { selection: legacy.selection, limitations, approximate: legacy.limitations.length > 0 || notes.length > 0 };
+  };
+
+  if (!packageGit || !packageGit.rules.length || !packageGit.secret.trim()) {
     const legacy = await resolveLegacyVersionSource(registry, client, input, signal, distIndex);
-    return { ...legacy, approximate: legacy.limitations.length > 0 };
+    return withAssumptionNotes(legacy);
+  }
+  // 未提供版本号：优先取打包记录接口返回的当前最新 Release 包（接口空 version 查询），接口失败再回退登记表最新版本。
+  if (!input.version) {
+    const latestPkg = resolvePackageName(packageGit.rules, input);
+    if (latestPkg) {
+      const latestProbe = await fetchLatestPackageGitInfo({
+        packageName: latestPkg.packageName,
+        version: '',
+        isRelease: 1,
+        secret: packageGit.secret,
+        baseUrl: packageGit.baseUrl,
+        gitlabOrigin: packageGit.gitlabOrigin,
+        fetchFn: packageGit.fetchFn,
+        cache: packageGit.cache,
+        signal,
+      });
+      if (latestProbe.kind === 'hit' && latestProbe.data.appVersion) {
+        const version = normalizeClientVersion(latestProbe.data.appVersion);
+        const productLine = (input.productLine ?? packageGit.rules.find(
+          (rule) => rule.platform === input.platform && rule.packageName === latestPkg.packageName,
+        )?.productLine) as ProductLine;
+        const synthesized = synthesizePackageGitSelection(latestProbe.data, input, version, productLine, packageGit.gitlabOrigin);
+        const limitations = [
+          ...(latestPkg.note ? [`${latestPkg.note}。`] : []),
+          `用户未指定版本号，已按打包记录接口返回的当前最新 Release 包 ${latestProbe.data.appVersion}（build ${latestProbe.data.shell.buildNum || 'unknown'}）绑定；该“最新”为分发平台最新打包而非现场精确版本确认，若现场版本不同请补充完整版本号重绑。`,
+          ...synthesized.limitations,
+        ];
+        return { selection: synthesized.selection, limitations, approximate: false };
+      }
+      const legacy = await resolveLegacyVersionSource(registry, client, input, signal, distIndex);
+      const why = latestProbe.kind === 'empty' ? '接口返回空数据' : latestProbe.kind === 'error' ? latestProbe.message : '接口返回缺少版本号';
+      return withAssumptionNotes(legacy, `打包记录接口查询当前最新包失败（${why}），回退按登记表最新已登记版本 ${legacy.selection.entry.version} 绑定。`);
+    }
   }
   const resolved = resolvePackageName(packageGit.rules, input);
   if (!resolved) {
     const legacy = await resolveLegacyVersionSource(registry, client, input, signal, distIndex);
-    return { ...legacy, approximate: legacy.limitations.length > 0 };
+    return withAssumptionNotes(legacy);
   }
-  const version = normalizeClientVersion(input.version);
+  // 未给版本或只给两段版本时，先从登记表解析出具体小版本再去探测打包接口，保证接口按真实包版本查 commit。
+  let probeVersion: string | null = input.version
+    ? resolveConcreteVersionString(registry.entries(), input)
+    : null;
+  if (!probeVersion) {
+    try {
+      probeVersion = registry.select(input).entry.version;
+    } catch {
+      probeVersion = null;
+    }
+  }
+  if (!probeVersion) {
+    const legacy = await resolveLegacyVersionSource(registry, client, input, signal, distIndex);
+    return withAssumptionNotes(legacy);
+  }
+  const version = normalizeClientVersion(probeVersion);
   const probe = await fetchPackageGitInfo({
     packageName: resolved.packageName,
     version,
@@ -67,9 +129,15 @@ export async function resolveVersionSource(
     cache: packageGit.cache,
     signal,
   });
+  const versionNote = !input.version
+    ? `用户未指定版本号，已按该产品线默认最新已登记版本 ${version} 查询打包记录并绑定（版本号非现场精确确认，若现场版本不同请补充重绑）。`
+    : /^v?\d+\.\d+$/i.test(input.version.trim())
+      ? `用户仅给出两段版本 ${input.version.trim()}，已按该系列最新已登记版本 ${version} 查询打包记录并绑定（小版本非现场精确确认）。`
+      : undefined;
   if (probe.kind === 'hit') {
     const limitations: string[] = [];
     if (resolved.note) limitations.push(`${resolved.note}。`);
+    if (versionNote) limitations.push(versionNote);
     if (input.build?.trim() && probe.data.shell.buildNum && input.build.trim() !== probe.data.shell.buildNum) {
       limitations.push(`打包记录 build=${probe.data.shell.buildNum}，现场 build=${input.build.trim()}，按打包记录绑定源码；build 差异可能来自同版本多次打包。`);
     }
@@ -87,7 +155,7 @@ export async function resolveVersionSource(
   const tail = legacy.limitations.length === 0
     ? `${reason}，按登记表绑定。`
     : `${reason}，按 registry/tag 近似绑定。`;
-  return { selection: legacy.selection, limitations: [...legacy.limitations, tail], approximate: legacy.limitations.length > 0 };
+  return withAssumptionNotes(legacy, tail);
 }
 
 /**

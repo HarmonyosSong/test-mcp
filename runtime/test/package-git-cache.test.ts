@@ -14,6 +14,7 @@ import type { PackageGitResult } from '../src/capabilities/package-git-info.js';
 const HIT: PackageGitResult = {
   kind: 'hit',
   data: {
+    appVersion: '7.106.0',
     shell: { gitUrl: 'https://git.example.test/group/app.git', commit: 'a'.repeat(40), branch: 'release/261105', buildNum: '100', packageEnv: 'Release' },
     exactComponents: [{ moduleName: 'com.xes.app:home', version: '5.106.0', repositoryId: 'group/BaseLib', commit: 'c'.repeat(40), branch: 'release/261105' }],
     noInfoComponents: ['com.xes.home:home'],

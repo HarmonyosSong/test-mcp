@@ -9,6 +9,8 @@ export type PackageGitResult =
   | { kind: 'error'; message: string };
 
 export type PackageGitData = {
+  /** 接口返回的 app_version：按具体版本查时等于请求版本，按最新查（version=""）时返回当前最新包真实版本号。 */
+  appVersion: string;
   shell: { gitUrl: string; commit: string; branch: string; buildNum: string; packageEnv: string };
   exactComponents: Array<{ moduleName: string; version: string; repositoryId: string; commit: string; branch: string }>;
   noInfoComponents: string[];
@@ -93,7 +95,7 @@ function parseData(payload: unknown, gitlabOrigin: string): PackageGitData | nul
     }
     // 无冒号且无有效 git 信息：合成标记（PY_IM_VERSION 型）或 iOS 三方/本地路径 Pod，剔除不进任何集合与分母。
   }
-  return { shell, exactComponents, noInfoComponents };
+  return { shell, appVersion: String(record.app_version ?? '').trim(), exactComponents, noInfoComponents };
 }
 
 /**
@@ -143,6 +145,31 @@ export async function fetchPackageGitInfo(options: PackageGitOptions): Promise<P
       return { kind: 'error', message: retryError instanceof Error ? retryError.message : '未知错误' };
     }
   }
+}
+
+const LATEST_TTL_MS = 5 * 60_000;
+const latestCacheByFetcher = new WeakMap<typeof fetch, Map<string, { result: PackageGitResult; expiresAt: number }>>();
+
+/**
+ * 查询该包当前最新 Release 包 Git 记录：接口对空 version 直接返回最新一条打包记录（含真实 app_version）。
+ * 注意持久缓存（PersistentPackageGitCache）按 key 永久缓存不设 TTL，若用 `packageName@` 落盘会把“最新”永久冻结；
+ * 因此这里绕过传入持久 cache（用一次性内存 Map），只保留 5 分钟进程内短缓存（按 fetchFn 隔离）。
+ */
+export async function fetchLatestPackageGitInfo(options: PackageGitOptions): Promise<PackageGitResult> {
+  const fetchFn = options.fetchFn ?? fetch;
+  let cache = latestCacheByFetcher.get(fetchFn);
+  if (!cache) {
+    cache = new Map();
+    latestCacheByFetcher.set(fetchFn, cache);
+  }
+  const key = `${options.packageName}#release${options.isRelease}#${options.gitlabOrigin}#${options.baseUrl}`;
+  const now = Date.now();
+  const cached = cache.get(key);
+  if (cached && cached.expiresAt > now) return cached.result;
+
+  const result = await fetchPackageGitInfo({ ...options, version: '', cache: new Map() });
+  if (result.kind === 'hit') cache.set(key, { result, expiresAt: now + LATEST_TTL_MS });
+  return result;
 }
 
 // ===== 包名登记表（Task 2） =====

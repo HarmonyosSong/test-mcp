@@ -180,14 +180,15 @@ export function selectVersionRegistryEntry(
   if (requestedVersion && /^v?\d+\.\d+\.\d+\.\d+$/i.test(requestedVersion) && !input.build?.trim()) {
     throw new VersionRegistryError('build_required', `四段版本 ${input.version} 必须提供构建号或渠道信息`);
   }
-  const formFactor = input.formFactor;
-  const scopedEntries = entries.filter((entry) =>
+  const baseScoped = entries.filter((entry) =>
     entry.platform === input.platform &&
-    (!input.productLine || entry.product_line === input.productLine) &&
-    (formFactor === undefined || entry.form_factor === formFactor || entry.form_factor === 'universal'),
+    (!input.productLine || entry.product_line === input.productLine),
   );
-  const versionInput = requestedVersion && /^v?\d+\.\d+$/i.test(requestedVersion) ? `${requestedVersion}.0` : requestedVersion;
-  const version = versionInput ? normalizeClientVersion(versionInput) : null;
+  const formFactor = resolveEffectiveFormFactor(baseScoped, input.formFactor);
+  const scopedEntries = baseScoped.filter((entry) =>
+    formFactor === undefined || entry.form_factor === formFactor || entry.form_factor === 'universal',
+  );
+  const version = resolveConcreteVersionString(entries, input);
   const candidates = version
     ? scopedEntries.filter((entry) => normalizeClientVersion(entry.version) === version)
     : latestEntriesForFormFactor(scopedEntries, formFactor);
@@ -251,6 +252,46 @@ export function selectVersionRegistryEntry(
     build: builds[0]!,
     repositories: builds[0]!.repos,
   };
+}
+
+/** 未指定端形态时默认手机（phone）线（有已核验手机版本时），避免 phone/pad 并存直接报形态歧义。 */
+function resolveEffectiveFormFactor(
+  baseScoped: readonly VersionRegistryEntry[],
+  formFactor: FormFactor | undefined,
+): FormFactor | undefined {
+  if (formFactor) return formFactor;
+  const hasVerifiedPhone = baseScoped.some((entry) => entry.form_factor === 'phone' && entry.builds.some((b) => b.verified));
+  return hasVerifiedPhone ? 'phone' : undefined;
+}
+
+/**
+ * 把输入版本解析为具体三段版本字符串（供登记表选择与 packageGitInfo 接口探测共用同一口径）：
+ * - 两段版本（如 7.106）：在该产品线与形态范围内已登记的 7.106.* 中取数值最大（最新）的已核验小版本；
+ *   无匹配回退 x.y.0（供 tag 扫描与版本未登记报错）。
+ * - 三段/四段：沿用 normalizeClientVersion（四段去构建段，四段构建校验由调用方负责）。
+ */
+export function resolveConcreteVersionString(
+  entries: readonly VersionRegistryEntry[],
+  input: VersionSelectionInput,
+): string | null {
+  const requestedVersion = input.version?.trim() || null;
+  if (!requestedVersion) return null;
+  if (!/^v?\d+\.\d+$/i.test(requestedVersion)) return normalizeClientVersion(requestedVersion);
+  const short = requestedVersion.replace(/^v/i, '');
+  const baseScoped = entries.filter((entry) =>
+    entry.platform === input.platform &&
+    (!input.productLine || entry.product_line === input.productLine),
+  );
+  const formFactor = resolveEffectiveFormFactor(baseScoped, input.formFactor);
+  const scoped = baseScoped.filter((entry) =>
+    formFactor === undefined || entry.form_factor === formFactor || entry.form_factor === 'universal',
+  );
+  const matches = scoped.filter((entry) =>
+    entry.builds.some((b) => b.verified) &&
+    normalizeClientVersion(entry.version).startsWith(`${short}.`)
+  );
+  if (!matches.length) return `${short}.0`;
+  return matches.reduce((latest, entry) => compareVersions(entry.version, latest) > 0 ? entry.version : latest, matches[0]!.version);
 }
 
 function latestEntriesForFormFactor(

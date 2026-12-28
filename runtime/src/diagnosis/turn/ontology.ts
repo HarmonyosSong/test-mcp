@@ -379,7 +379,7 @@ export function formatOntologyUnboundGuide(ctx: OntologyModuleContext): string {
   const counts = Object.entries(ctx.perPlatform).map(([p, n]) => `${p} ${n}`).join("，");
   return `${ONTOLOGY_GUIDE_PREFIX}已命中模块「${ctx.moduleName}」（${ctx.moduleId}），已预载 curated 页面清单 ${ctx.pages.length} 个（${counts}），但当前会话尚未绑定源码快照（AST 菜单暂为静态占位、ontology_read 与源码搜索暂不可读）。
 源码绑定纪律（先绑定再取证）：
-1. 先调用 prepare_source 绑定事故平台快照（建议显式传 platform、version、form_factor；form_factor 取 "phone" 手机或 "pad" 平板）。若返回 version_ambiguous（端形态歧义）而用户未明确平板/HD，直接带 form_factor="phone" 重试，不要停在“等用户补充手机/平板”上。
+1. 先调用 prepare_source 绑定事故平台快照（可显式传 platform、version、form_factor）。缺省规则：未传 version 默认绑该产品线当前最新 Release 包（优先打包记录接口实时最新包，不可用时取登记表最新已登记版本；手机 phone 线 7.x，平板/HD 传 form_factor="pad" 走 5.x）；只给 7.106 两段版本自动取该系列最新小版本；未指明端形态默认手机 phone，不要因缺版本号或端形态反复追问用户。
 2. 绑定成功后，本模块三端源码在同一主工作区，直接调用 ontology_map() / ontology_read 读取源码，不要重复调用 prepare_source；直调 read_project_file / search_project_text 时不要传 target。
 3. summary 只是线索，结论必须有实际读源码的 ev_id 支撑（E# 句柄写进末尾 diagnosis-meta）；不要把未绑定状态下的 outline_degraded / 空 symbols 当成真实 AST 方法菜单。`;
 }
