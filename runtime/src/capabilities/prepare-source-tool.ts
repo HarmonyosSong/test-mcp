@@ -98,7 +98,8 @@ export function createPrepareSourceTool(options: {
       '多端查阅：显式传 platform（与主绑定平台不同）即绑定该端对照快照，各端各绑一次、互不顶掉；' +
       '同版本优先、未登记则回落最近已登记版本并标注；此后源码工具传 target=平台名查阅该端。' +
       '主绑定平台未确定时（无端信息查询、多端逻辑对比）：显式传 platform 直接把该端绑为主绑定端，' +
-      '版本缺省回落最近已登记版本；此后再传另一 platform 即绑该端对照快照。',
+      '版本缺省回落最近已登记版本；此后再传另一 platform 即绑该端对照快照。' +
+      '返回 version_ambiguous 端形态歧义时可用 form_factor="phone"（用户未指明平板/HD 时默认手机）或 "pad" 重试，两段版本如 7.106 会自动按 7.106.0 匹配。',
     inputSchema: z.object({
       hint: z.string().optional().describe('可选的补充说明（如用户刚确认的版本号），并入解析输入'),
       platform: z.enum(['harmony', 'android', 'ios']).optional().describe(

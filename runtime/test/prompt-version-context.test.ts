@@ -22,6 +22,21 @@ test('从用户提示词读取平台、产品线和精确版本', () => {
   });
 });
 
+test('两段版本号紧邻版本字样时归一为 x.y.0，普通小数不误判为版本', () => {
+  assert.deepEqual(
+    resolvePromptSourceContext('分析下学而思 App 安卓端7.106版本招商银行支付为什么启动不了招商银行 App', {
+      platform: null, product_line: null, form_factor: null, version: null, build: null,
+    }),
+    { platform: 'android', productLine: 'xueersi', formFactor: null, version: '7.106.0', build: null },
+  );
+  assert.equal(resolvePromptSourceContext('版本 7.105 打开慢', {
+    platform: null, product_line: null, form_factor: null, version: null, build: null,
+  })?.version, '7.105.0');
+  assert.equal(resolvePromptSourceContext('页面耗时 3.15 秒才打开', {
+    platform: null, product_line: null, form_factor: null, version: null, build: null,
+  })?.version ?? null, null, '普通小数不带版本字样不识别为版本');
+});
+
 test('提示词没有版本时沿用会话端上下文，让登记表选择最新版本', () => {
   assert.deepEqual(resolvePromptSourceContext('请排查英语绘本阅读排行榜接口问题', {
     platform: 'ios',

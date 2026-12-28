@@ -6,6 +6,7 @@ import {
   extractStringListPayload,
   formatOntologyCodeGuide,
   formatOntologyGuide,
+  formatOntologyUnboundGuide,
   type OntologyModuleContext,
 } from "../ontology.js";
 
@@ -131,8 +132,15 @@ export class SourceRouteCapability implements DiagnosisCapability {
     };
   }
 
+  /** 真实运行时按 sourceHolder 主槽绑定状态判断；未传 holder 的直接 stream 单测沿用原模块态约定。 */
+  private isWorkspaceBound(ctx: TurnDeps): boolean {
+    const holder = ctx.input.sourceHolder as { bound?: (slot?: string) => boolean } | undefined;
+    if (!holder || typeof holder.bound !== "function") return Boolean(ctx.ontology);
+    return Boolean(holder.bound("incident"));
+  }
+
   wrapTool(ctx: TurnDeps, server: string, name: string, tool: ToolLike): ToolLike {
-    const shouldStripTarget = Boolean(ctx.ontology) && server === "repository" && Boolean(tool.execute)
+    const shouldStripTarget = Boolean(ctx.ontology) && this.isWorkspaceBound(ctx) && server === "repository" && Boolean(tool.execute)
       && (name === "read_project_file" || name === "search_project_text" || name === "list_project_files");
     if (!shouldStripTarget) return tool;
     const inner = tool.execute!.bind(tool) as (args: Record<string, unknown>, context: unknown) => Promise<unknown>;
@@ -146,7 +154,9 @@ export class SourceRouteCapability implements DiagnosisCapability {
   }
 
   systemSections(ctx: TurnDeps): string[] {
-    if (ctx.ontology) return [formatOntologyGuide(ctx.ontology)];
+    if (ctx.ontology) {
+      return [this.isWorkspaceBound(ctx) ? formatOntologyGuide(ctx.ontology) : formatOntologyUnboundGuide(ctx.ontology)];
+    }
     return ctx.codeBackbone ? [formatOntologyCodeGuide()] : [];
   }
 }

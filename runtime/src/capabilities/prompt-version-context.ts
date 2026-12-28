@@ -96,7 +96,15 @@ function detectFormFactor(content: string): ClientFormFactor | null {
 
 function detectVersion(content: string): string | null {
   const { versions, conflict } = appVersions(content);
-  return conflict?.observed ?? uniqueOrThrow(versions, '版本号') ?? null;
+  if (conflict?.observed) return conflict.observed;
+  const found = new Set<string>(versions.map(normalizeVersion));
+  // 两段版本号（如「7.106版本」「版本 7.106」）：仅紧邻“版本/version”字样时识别并归一为 x.y.0，
+  // 避免把普通小数（如耗时 3.15）误判为客户端版本。
+  for (const match of content.matchAll(/(?:版本(?:号)?|version)\s*(?:为|是|[:：=])?\s*v?(\d+\.\d+)(?![\d.])|v?(\d+\.\d+)\s*版本/gi)) {
+    const short = match[1] ?? match[2];
+    if (short) found.add(normalizeVersion(short));
+  }
+  return uniqueOrThrow([...found], '版本号') ?? null;
 }
 
 function detectBuild(content: string, version: string | null): string | null {
@@ -110,7 +118,9 @@ function detectBuild(content: string, version: string | null): string | null {
 }
 
 function normalizeVersion(value: string): string {
-  return value.trim().replace(/^v/i, '').replace(/^(\d+\.\d+\.\d+)(?:\.\d+)?$/, '$1');
+  return value.trim().replace(/^v/i, '')
+    .replace(/^(\d+\.\d+)$/, '$1.0')
+    .replace(/^(\d+\.\d+\.\d+)(?:\.\d+)?$/, '$1');
 }
 
 function uniqueOrThrow<T extends string>(values: readonly T[], label: string): T | undefined {

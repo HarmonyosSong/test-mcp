@@ -228,3 +228,26 @@ test('多仓登记要求唯一 shell、安全挂载路径和不重复挂载点',
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('两段版本号 7.106 在选择时归一为 7.106.0，不因 phone/pad 都登记而误报形态歧义', () => {
+  const entries = [
+    {
+      platform: 'android' as const, product_line: 'xueersi' as const, version: '7.106.0', form_factor: 'phone' as const,
+      builds: [{
+        build: '55347', tag: 'V7.106.0-55347-CUSTOM', source: 'tag-scan' as const, verified: true,
+        repos: [{ repository_id: 'group/app', role: 'shell' as const, mount_path: '', ref: 'V7.106.0-55347-CUSTOM', expected_commit: COMMIT }],
+      }],
+    },
+    {
+      platform: 'android' as const, product_line: 'xueersi' as const, version: '5.106.5', form_factor: 'pad' as const,
+      builds: [{
+        build: '2225', tag: 'V5.106.5-2225-TEST', source: 'tag-scan' as const, verified: true,
+        repos: [{ repository_id: 'group/pad', role: 'shell' as const, mount_path: '', ref: 'V5.106.5-2225-TEST', expected_commit: COMMIT }],
+      }],
+    },
+  ];
+  const selected = selectVersionRegistryEntry(entries, { platform: 'android', productLine: 'xueersi', version: '7.106' });
+  assert.equal(selected.entry.version, '7.106.0');
+  assert.equal(selected.entry.form_factor, 'phone');
+  assert.equal(selected.build.build, '55347');
+});

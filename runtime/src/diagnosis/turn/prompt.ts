@@ -107,7 +107,7 @@ function promptFor(
 7. 工具失败时如实说明失败原因和影响范围；同一签名调用失败后不要原样重试，调整有依据的参数或改换来源。
 ${readEvidenceAvailable ? `8. 上下文控制：体积较大的旧工具结果会被系统自动压缩——保留开头与结尾摘录、完整版外置为 [ev-file:...] 指针；指针中的 ev- 观测 ID 依然有效可直接引用，外置不等于丢失。仅当外置结果中被省略的细节是定案必需时，才用 read_evidence 按 offset/limit 分段取回（每次 ≤4000 字符，取到所需即停）；不要整段全拉，也不要反复读取同一文件。更早的排查过程可能被系统压缩为「上下文检查点」，其中保留的 ev- ID 与 ev-file 指针同样有效。
 ` : ""}${prepareSourceAvailable && codeBackbone ? `
-源码快照：当前会话尚未绑定源码快照，需要读代码时先调用 prepare_source 绑定快照（显式 platform 可指定 ios/android/harmony）；绑定成功后直接用 ontology_map / ontology_read 查源码，不要反复换绑。
+源码快照：当前会话尚未绑定源码快照，需要读代码时先调用 prepare_source 绑定快照（可显式传 platform=ios/android/harmony、version 版本、form_factor="phone" 手机或 "pad" 平板）。若返回 version_ambiguous（端形态歧义）而用户未明确平板/HD，直接带 form_factor="phone" 重试，不要停在“等用户补充手机/平板”上；绑定成功后直接用 ontology_map / ontology_read 查源码，不要反复换绑。
 ` : prepareSourceAvailable && !ontologyActive && !codeBackbone ? `
 源码快照：
 - 需要查阅项目源码时调用 prepare_source：按用户描述与已确认的日志观测从版本登记表绑定只读快照；绑定成功后 read_project_file / search_project_text 等源码工具立即可用。

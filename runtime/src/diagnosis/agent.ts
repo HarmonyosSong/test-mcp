@@ -268,7 +268,9 @@ export class DiagnosisAgent {
       }
       const holder = (input.sourceHolder as { bound?: (slot?: string) => boolean } | undefined);
       const workspaceAlreadyBound = Boolean(holder?.bound?.("incident"));
-      if (deps.ontology || (ontologyActive && workspaceAlreadyBound)) {
+      // 只有源码主槽已绑定时才摘除 prepare_source（未提供 holder 的直接 stream 单测沿用原模拟约定）。
+      // 未绑定源码时即便命中模块预载了 Ontology 地图，也必须保留 prepare_source 供模型自救绑定。
+      if (workspaceAlreadyBound || (!holder && Boolean(deps.ontology))) {
         for (const tools of Object.values(copy)) {
           delete tools.prepare_source;
           delete tools.prepare_h5_source;

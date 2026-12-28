@@ -375,6 +375,15 @@ export function formatOntologyGuide(ctx: OntologyModuleContext): string {
 工作区与证据纪律：本模块三端源码在同一主工作区，不要重复调用 prepare_source 去绑定 android/ios；直接调用 read_project_file / search_project_text 时不要传 target（运行时统一走主工作区）。summary 只是线索，结论必须有读源码的 ev_id 支撑；ev_id/E# 写进末尾 diagnosis-meta 契约块 evidence_ids 与 claims[].evidence_ids，正文不要贴编号，逻辑类问题首行用「判定：信息查询」。`;
 }
 
+export function formatOntologyUnboundGuide(ctx: OntologyModuleContext): string {
+  const counts = Object.entries(ctx.perPlatform).map(([p, n]) => `${p} ${n}`).join("，");
+  return `${ONTOLOGY_GUIDE_PREFIX}已命中模块「${ctx.moduleName}」（${ctx.moduleId}），已预载 curated 页面清单 ${ctx.pages.length} 个（${counts}），但当前会话尚未绑定源码快照（AST 菜单暂为静态占位、ontology_read 与源码搜索暂不可读）。
+源码绑定纪律（先绑定再取证）：
+1. 先调用 prepare_source 绑定事故平台快照（建议显式传 platform、version、form_factor；form_factor 取 "phone" 手机或 "pad" 平板）。若返回 version_ambiguous（端形态歧义）而用户未明确平板/HD，直接带 form_factor="phone" 重试，不要停在“等用户补充手机/平板”上。
+2. 绑定成功后，本模块三端源码在同一主工作区，直接调用 ontology_map() / ontology_read 读取源码，不要重复调用 prepare_source；直调 read_project_file / search_project_text 时不要传 target。
+3. summary 只是线索，结论必须有实际读源码的 ev_id 支撑（E# 句柄写进末尾 diagnosis-meta）；不要把未绑定状态下的 outline_degraded / 空 symbols 当成真实 AST 方法菜单。`;
+}
+
 export function formatOntologyCodeGuide(): string {
   return `【Ontology + AST 源码主干】查客户端代码实现统一走 Ontology 两步：
 1. ontology_map 查 AST 方法菜单：按页面名/类名/关键词传 query（如 {"query":"MessagePage"}），或已知文件路径传 paths；返回各文件真实 AST 方法名与精确起止行。命中模块时也可直接 ontology_map() 看模块地图。
@@ -495,15 +504,18 @@ export function createOntologyMapTool(
         let targetPaths: string[] = [];
         let mode: "query" | "paths" = "paths";
         if (paths?.length) {
+          // 文件索引暂不可得（如尚未绑定）时退回 curated 页面路径池，保持 paths 与 query 的候选口径一致。
+          const pool = allFiles.length ? allFiles : (ctx?.pages.map((p) => p.relativePath) ?? []);
+          const poolSet = new Set(pool);
           const resolved = new Set<string>();
           for (const raw of paths.slice(0, 30)) {
             const clean = raw.trim().replace(/^\.\//, "");
             if (!clean) continue;
-            const exact = allSet.has(clean) ? clean : matchWorkspacePath(clean, allFiles);
-            if (allSet.has(exact)) {
+            const exact = poolSet.has(clean) ? clean : matchWorkspacePath(clean, pool);
+            if (poolSet.has(exact)) {
               resolved.add(exact);
             } else {
-              for (const p of matchWorkspacePathsByName(clean, allFiles)) resolved.add(p);
+              for (const p of matchWorkspacePathsByName(clean, pool)) resolved.add(p);
             }
           }
           targetPaths = [...resolved].slice(0, 30);

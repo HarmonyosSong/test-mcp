@@ -167,6 +167,16 @@ test("FinalResponseBudgetCapability：缺省开启并在步数预留区关闭全
   assert.equal(disabled.isActive(offDeps), false);
 });
 
+test("serializeToolError：Error 对象序列化为含 message 的纯对象而非只剩 name", async () => {
+  const { serializeToolError } = await import("../src/diagnosis/turn/stream-consumer.js");
+  assert.deepEqual(serializeToolError(new Error("Error converting tool call input to JSON")), {
+    name: "Error", message: "Error converting tool call input to JSON",
+  });
+  assert.deepEqual(serializeToolError({ name: "ValidationError", message: "bad input" }), {
+    name: "ValidationError", message: "bad input",
+  });
+});
+
 test("SourceRouteCapability：主干下给静态 Ontology 指引且不包装搜索过滤", () => {
   const rawTool = { execute: async (args: Record<string, unknown>) => args };
   const on = new SourceRouteCapability({ question: "MessagePage 怎么加载" });

@@ -19,6 +19,7 @@ async function runWithCapture(turns: Turn[], options: {
   toolsets: Record<string, Record<string, unknown>>;
   content: string;
   sourceRouteModules?: readonly SourceRouteModuleHint[];
+  sourceHolder?: unknown;
 }) {
   const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
   const skills = new SkillRegistry(resolve(projectRoot, "skills"));
@@ -57,6 +58,7 @@ async function runWithCapture(turns: Turn[], options: {
     content: options.content,
     toolsets: options.toolsets as never,
     sourceRouteModules: options.sourceRouteModules,
+    sourceHolder: options.sourceHolder as never,
   })) {
     events.push(ev);
     if (ev.type === "tool-end") toolEndTexts.push(JSON.stringify(ev.event));
@@ -145,4 +147,45 @@ test("模块 Ontology：模型面摘除 prepare_source/code_index/旧图/内部�
   assert.ok(!systemText.includes("- dynamic-source-context:"), "技能目录不得列出流程型 dynamic-source-context");
   assert.ok(!systemText.includes("代码导航工具约束"), "Ontology 模式不应再注入旧图导航约束 prompt");
   assert.ok(toolEndTexts.some((t) => t.includes("dynamic-source-context") && t.includes("unavailable skill")), "load_skill 应对已删除流程型 skill 拒绝加载");
+});
+
+test("源码未绑定但命中模块 Ontology 时保留 prepare_source 并提示先绑定；主槽已绑定才摘除 prepare_source", async () => {
+  const modules: SourceRouteModuleHint[] = [{
+    id: "payment",
+    name: "支付",
+    aliases: ["支付", "收银台"],
+    business: "支付模块",
+    platforms: {
+      android: {
+        components: ["purchase"],
+        pages: [{ name: "CheckstandActivity", component: "purchase", source: "purchase/CheckstandActivity.kt:10", route: "/CheckstandActivity" }],
+      },
+    },
+  }];
+  const unbound = await runWithCapture([
+    { text: "判定：信息查询\n先绑定。" },
+  ], {
+    toolsets: fullFakeToolsets(),
+    content: "帮我梳理一下支付模块的逻辑",
+    sourceRouteModules: modules,
+    sourceHolder: { bound: () => false },
+  });
+  assert.ok(unbound.offeredTools.includes("ontology_map") && unbound.offeredTools.includes("ontology_read"));
+  assert.ok(unbound.offeredTools.includes("prepare_source"), "未绑定源码时 prepare_source 必须可用");
+  assert.ok(unbound.systemText.includes("先调用 prepare_source"), "系统指引应明确要求先 prepare_source");
+  assert.ok(unbound.systemText.includes("但当前会话尚未绑定源码快照"), "未绑定提示段应说明快照未绑定");
+  assert.ok(!unbound.systemText.includes("工作区与证据纪律：本模块三端源码在同一主工作区"), "未绑定时不得注入已绑定合并工作区指引");
+  assert.ok(unbound.systemText.includes("version_ambiguous"), "指引应写明 version_ambiguous 的 form_factor 重试方法");
+
+  const bound = await runWithCapture([
+    { text: "判定：信息查询\n直接读。" },
+  ], {
+    toolsets: fullFakeToolsets(),
+    content: "帮我梳理一下支付模块的逻辑",
+    sourceRouteModules: modules,
+    sourceHolder: { bound: () => true },
+  });
+  assert.ok(!bound.offeredTools.includes("prepare_source"), "主槽已绑定合并快照后不重复提供 prepare_source");
+  assert.ok(bound.systemText.includes("不要重复调用 prepare_source"));
+  assert.ok(!bound.systemText.includes("但当前会话尚未绑定源码快照"));
 });

@@ -186,7 +186,8 @@ export function selectVersionRegistryEntry(
     (!input.productLine || entry.product_line === input.productLine) &&
     (formFactor === undefined || entry.form_factor === formFactor || entry.form_factor === 'universal'),
   );
-  const version = requestedVersion ? normalizeClientVersion(requestedVersion) : null;
+  const versionInput = requestedVersion && /^v?\d+\.\d+$/i.test(requestedVersion) ? `${requestedVersion}.0` : requestedVersion;
+  const version = versionInput ? normalizeClientVersion(versionInput) : null;
   const candidates = version
     ? scopedEntries.filter((entry) => normalizeClientVersion(entry.version) === version)
     : latestEntriesForFormFactor(scopedEntries, formFactor);
@@ -216,7 +217,7 @@ export function selectVersionRegistryEntry(
     if (formFactors.size > 1) {
       throw new VersionRegistryError(
         'version_ambiguous',
-        `${input.platform}/${input.productLine ?? '*'} 同时登记了多个端形态，请在提示词中说明手机或 HD/平板`,
+        `${input.platform}/${input.productLine ?? '*'} 同时登记了多个端形态，请在提示词中说明手机或 HD/平板（调用 prepare_source 也可显式传 form_factor="phone" 或 "pad"；用户未指明平板/HD 时可传 phone）`,
       );
     }
   }

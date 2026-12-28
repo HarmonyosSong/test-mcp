@@ -68,7 +68,7 @@ flowchart TD
 - **非模块白名单已整体删除**：`source-scope-router.ts` 从 2,133 行精简为模块匹配纯函数与遥测类型；不再注入 `allowed_files`、不再过滤搜索结果行、不再打 `out_of_scope_read` 标签、不再后台 `callHidden` 预读源码算 import 依赖，旧的 `filterTraceRecord`/图工具 wrapper 全部物理删除。搜索工具默认扫描窗口 `max_search_files` 从 5,000 提升至 50,000（覆盖全仓文本文件一次扫完，消除宽搜假 0 命中）。
 - **模型可见源码工具面**（`codeBackbone` 下统一）：
   - 保留：`ontology_map`（默认模块地图；`query` 按页面/类/文件名查全仓 AST 菜单；`paths` 直接拉文件 AST 菜单；`page` 拉指定模块页完整菜单）、`ontology_read`（`items`+`symbols` 精确整段方法、`pages` 核心方法打包、`start_line/end_line` 行窗口）、兜底 `search_project_text` 与 `read_project_file`；
-  - 移除：`search_code_symbols`/`get_code_outline`/`trace_code_path`（旧图三件套）、`search_code_index` 目录、`list_project_files`、`load_business_context`、内部 `get_symbol_menu`/`snapshot_file_index`、`record_investigation`；模块模式或 holder 已绑定时还移除 `prepare_source`/`prepare_h5_source`（避免无意义重绑与多起子槽 MCP 进程）。
+  - 移除：`search_code_symbols`/`get_code_outline`/`trace_code_path`（旧图三件套）、`search_code_index` 目录、`list_project_files`、`load_business_context`、内部 `get_symbol_menu`/`snapshot_file_index`、`record_investigation`；holder 主槽已绑定源码时才移除 `prepare_source`/`prepare_h5_source`（避免无意义重绑；源码未绑定时即使命中模块预载地图也保留 `prepare_source` 供模型自救绑定，系统指引给未绑定版并提示 `version_ambiguous` 时按 `form_factor="phone"` 重试）。
 - 模块合并快照下 `SourceRouteCapability.wrapTool` 对直调 `read_project_file`/`search_project_text` 剥离 `target`（统一走主工作区，避免传 `target=android` 落到未绑定子槽报 `unbound`）；非模块模式保留 `target` 语义供多平台槽位对照。
 - `ontology_read` 内部调用已包 `RoundGuard` 的 `read_project_file`（自身外层不重复 `guard.wrap` 以免死锁），证据写入 `ObservationRegistry` 返回真实 `ev_id` 与 `E#` 短句柄（`deps.expandHandles` 在终稿校验前展开）；`ontology_read` 在 `STATE_TOOLS` 中不被上下文外置。软时限或预算耗尽时，`ontology_map`/`ontology_read` 通过 `isClosed` 与 `RoundGuard` **同步返回 `soft_closed` 关闭**，不再出现普通工具已关而 Ontology 工具还能读的假象。
 

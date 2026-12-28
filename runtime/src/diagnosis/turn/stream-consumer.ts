@@ -6,6 +6,17 @@ import type { RoundModelUsage } from "../model-usage.js";
 import type { ToolEvent } from "../../domain/schemas.js";
 import type { TurnDeps } from "./deps.js";
 
+export function serializeToolError(error: unknown): { name: string; message: string } {
+  if (error instanceof Error) return { name: error.name || "Error", message: error.message || String(error) };
+  if (error && typeof error === "object") {
+    const record = error as { name?: unknown; message?: unknown };
+    const name = typeof record.name === "string" && record.name ? record.name : "Error";
+    const message = typeof record.message === "string" && record.message ? record.message : JSON.stringify(error);
+    return { name, message: message || "工具执行失败" };
+  }
+  return { name: "Error", message: String(error ?? "工具执行失败") };
+}
+
 export interface ModelStreamConsumption {
   bufferedText: string;
   lastStepInputTokens: number | null;
@@ -125,17 +136,18 @@ try {
                 args: (deps.modelToolArgs).get(chunk.payload.toolCallId) ?? {},
                 value: chunk.payload.error, isError: true, kind: "error",
             });
+            const serializedError = serializeToolError(chunk.payload.error);
             const event: ToolEvent = {
                 ...prior,
                 status: "failed",
-                result_summary: truncate(chunk.payload.error),
+                result_summary: truncate(serializedError),
                 duration_ms: Math.max(0, Date.now() - ((deps.toolStartedAt).get(prior.id) ?? Date.now())),
             };
             (deps.steps).set(event.id, event);
             (deps.toolStartedAt).delete(prior.id);
             (deps.input).onToolTrace?.({
                 phase: 'response', call_id: event.id, tool: event.tool, status: 'failed',
-                result: null, error: chunk.payload.error, duration_ms: event.duration_ms, created_at: new Date().toISOString(),
+                result: null, error: serializedError, duration_ms: event.duration_ms, created_at: new Date().toISOString(),
             });
             yield { type: "tool-end", event, evidence_state: (deps.registry).snapshot() };
         }
