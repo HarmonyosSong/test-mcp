@@ -2,7 +2,6 @@ import type { Progress } from './investigation.js';
 import type { Platform } from './source-binding.js';
 import { comparisonHint, requestHint, type RequestTarget } from './request-evidence.js';
 import { investigationScopeHint, type InvestigationScopeAssessment } from './investigation-scope.js';
-import type { SourceNavigationPlan } from './source-navigation-plan.js';
 
 type PlanState = {
   request?: { targets: RequestTarget[]; matched: number; serverOutcome: boolean; ambiguousAttempt?:boolean };
@@ -15,7 +14,6 @@ type PlanState = {
   failuresLeft: number;
   millisecondsLeft?: number;
   scope?: InvestigationScopeAssessment;
-  navigation?: SourceNavigationPlan;
 };
 
 // Only static instructions, counts and normalized platform names reach system messages.
@@ -24,12 +22,10 @@ export const PLAN_PREFIX = '【当前调查提示】';
 export function investigationHint(state: PlanState): string {
   const { progress, callsLeft, failuresLeft, millisecondsLeft } = state;
   const scopeHint = state.scope ? investigationScopeHint(state.scope) : '';
-  const navigationHint = state.navigation?.suggested ? state.navigation.hint : '';
   if (callsLeft <= 0 || failuresLeft <= 0 || (millisecondsLeft ?? Infinity) <= 0) {
     return PLAN_PREFIX + [scopeHint, '工具预算已用尽。用现有证据收尾，明确未验证项。'].filter(Boolean).join('');
   }
   const hints: string[] = scopeHint ? [scopeHint] : [];
-  if (navigationHint) hints.push(navigationHint);
   if (state.request?.ambiguousAttempt) hints.push('同一编号下有多个 attempt 且分支不同。逐次引用日志并保留差异，未指定实际尝试时判定证据不足，追问 attempt 或时间。');
   else if (state.request?.serverOutcome) hints.push('本轮核实服务端结果。客户端发送标记只证明本地步骤；没有对应响应或远端依据时判定证据不足，重引对应日志和源码。');
   else if (state.request) hints.push(state.request.targets.length > 1

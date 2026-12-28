@@ -39,7 +39,7 @@ flowchart TD
    - `learner` / `simulation_login`（可选）：学员查询与模拟登录工具；
    - **不再挂载 Knowledge MCP**（知识库与 `harmony_knowledge_mcp` 包已物理删除）。
    - 所有可选能力失败记入 `session.unavailable` 并继续本轮，不阻断诊断；`close()` 逆序断开客户端并触发 `AbortSignal`。
-3. **模型单 loop 与 Ontology 唯一源码主干**（`RoundGuard`）：有源码工具且 `sourceScopeRouting !== false` 时 `deps.codeBackbone = true`：模型源码取证统一走 `ontology_map`（AST 方法菜单）+ `ontology_read`（按 `symbols` 精确读源码），`search_project_text`/`read_project_file` 仅作定位/直读兜底。流程编排型 5 个 Skill（`locate-app-issue`/`investigate-app-evidence`/`dynamic-source-context`/`report-app-diagnosis`/`compare-cross-platform`）不开放加载也不进目录；`InvestigationPlanCapability` 动态提示与 `SearchCandidatesCapability` 候选附加在主干下均关闭。日志/取人/Token/协查等外部工具手册型 Skill 仍可 `load_skill` 并按步重注入。
+3. **模型单 loop 与 Ontology 唯一源码主干**（`RoundGuard`）：有源码工具（`read_project_file`/`search_project_text`）时 `deps.codeBackbone = true`，模型源码取证统一走 `ontology_map`（AST 方法菜单）+ `ontology_read`（按 `symbols` 精确读源码），`search_project_text`/`read_project_file` 仅作定位/直读兜底。流程编排型 5 个 Skill（`locate-app-issue`/`investigate-app-evidence`/`dynamic-source-context`/`report-app-diagnosis`/`compare-cross-platform`）与非 Ontology 对照臂开关（`sourceScopeRouting`/`navigationPlanning`/`searchNavigationCandidates`）及旧候选/源码导航规划（`SearchCandidatesCapability`/`source-navigation-plan`/`search-navigation-candidates`）已物理删除。保留的外部手册型 Skill（`query-platform-logs`/`lookup-learner-profile`/`get-simulation-login-token`/`escalate-compass`）仍可 `load_skill` 并按步重注入；非源码主干会话（纯日志/知识排查，`!codeBackbone`）保留 `InvestigationHintCapability` 动态调查提示。
 4. **终稿循环**（`turn/answer-loop.ts`）：
    - 模型输出正文 + 末尾唯一 `diagnosis-meta` JSON 代码块；
    - 运行时先 `expandHandles`（把 `E#` 句柄替换为真实 `ev-ID`），再剥离 `diagnosis-meta`；
@@ -50,19 +50,19 @@ flowchart TD
 
 - `agent.ts` 只负责 `TurnDeps` 初始化、`RoundGuard` 创建、Mastra `Agent` 组装、capability 列表装配与流事件转发。
 - `turn/capability.ts`：`DiagnosisCapability` 接口（`systemSections`、`wrapTool`、`onModelToolCall`/`onToolResult` 等）与两个桥接器。`createPrepareStepBridge` 记录自己产出的 system 片段并在下一步从入参剔除，防止 Mastra 持久化 `systemMessages` 后跨步重复叠加。
-- `agent.ts` 装配的核心 capabilities：`SourceRouteCapability`（模块路由匹配、全量文件索引缓存、静态 Ontology 指引、模块合并快照剥离 `target`）、`InvestigationPlanCapability`（`codeBackbone` 下 `systemSections` 直接返回空，仅保留统计 tracker）、`SearchCandidatesCapability`（主干下 `inputOptIn=false`，不改动搜索返回）、`SkillsCapability`、`FinalResponseBudgetCapability`（默认开启：进入 `maxSteps` 预留收尾区后关工具要求收尾，`finalResponseBudget.enabled: false` 可关）。
+- `agent.ts` 装配的核心 capabilities：`SourceRouteCapability`（无条件启用：模块路由匹配、全量文件索引缓存、静态 Ontology 指引、模块合并快照剥离 `target`）、`InvestigationHintCapability`（仅 `!codeBackbone` 的非源码排查轮注入调查提示，源码主干下为空）、`SkillsCapability`、`FinalResponseBudgetCapability`（默认开启：进入 `maxSteps` 预留收尾区后关工具要求收尾，`finalResponseBudget.enabled: false` 可关）。
 
 ## 4. `RoundGuard` 保留的护栏（只防失控，不指挥流程）
 
 - 独立只读调用有界并发（`READ_CONCURRENCY = 4`）；会改变绑定/会话状态的工具按提交顺序独占执行，前序状态变更完成后重新解析路由签名。
 - 调用次数与失败次数硬上限（防烧钱兜底）；同签名失败禁原样重试（上游标记 transient 允许一次）。
-- 可复用只读结果缓存（带 `evidence_refs` 存在性校验，引用已失效则不命中缓存）。
+- 可复用只读结果缓存（带 `evidence_refs` 存在性校验，引用已失效则不命中缓存）；签名前剔除值为 `null` 的 nullish 参数（`target: null` 等价省略），同一源码路由 + `query` + `file_glob` 完整扫描 0 命中后短路不带 `cursor` 的换 `limit` 重搜（不重复扫描、不耗调用预算）。
 - 连续无进展达到阈值只在结果里附 `round_guard_reminder` 软提醒，不硬阻断进收尾。
 - 软时限到期关闭全部工具并返回 `SOFT_DEADLINE_MESSAGE` 提示立即收尾（带 `soft_closed`），由调用方在收尾窗后硬 abort 兜底。
 
 ## 5. Ontology × AST 唯一源码主干（详见 [`ontology-modules.md`](ontology-modules.md)）
 
-- **模块与非模块统一走 Ontology**：只要会话有源码工具且 `sourceScopeRouting !== false`（默认开启），就挂载 `ontology_map` 与 `ontology_read`；`sourceScopeRouting: false` 为显式关闭 Ontology 的对照臂。模块命中（`matchSourceRouteModule` 纯函数匹配 `routeModules`）时额外预载 curated `OntologyModuleContext`。
+- **模块与非模块统一走 Ontology**：只要会话有源码工具，就挂载 `ontology_map` 与 `ontology_read`（`sourceScopeRouting: false` 对照臂已删除，无开关）。模块命中（`matchSourceRouteModule` 纯函数匹配 `routeModules`）时额外预载 curated `OntologyModuleContext`。
 - **全量文件索引与真实路径解析**：Python 仓库 MCP 新增内部元数据工具 `snapshot_file_index`（`ProjectInspector.all_project_files`：先收集全部文本文件再按字典序排序，**绝不再用 `list_project_files(limit=500)` 的遍历序前 500 截断列表**做路由或补路径前缀）。该工具与 `get_symbol_menu` 都只供后端内部调用，模型工具面删除，不占 `RoundGuard` 模型工具次数也不登记为证据。
   - 修复前 500 截断使模块 `allowedFiles` 只剩 11～236 个随机残存文件，66% YAML `source` 缺顶层前缀的页面 `matchWorkspacePath` 解析到不存在的裸路径（全量索引下 246/246 = 100% 可解析），导致 `outline_degraded` 大面积假死；现在 `enrichOntologyWithAstMenu`/`ensureContextReady` 始终按全量索引重解析 `relativePath`。
 - **非模块白名单已整体删除**：`source-scope-router.ts` 从 2,133 行精简为模块匹配纯函数与遥测类型；不再注入 `allowed_files`、不再过滤搜索结果行、不再打 `out_of_scope_read` 标签、不再后台 `callHidden` 预读源码算 import 依赖，旧的 `filterTraceRecord`/图工具 wrapper 全部物理删除。搜索工具默认扫描窗口 `max_search_files` 从 5,000 提升至 50,000（覆盖全仓文本文件一次扫完，消除宽搜假 0 命中）。

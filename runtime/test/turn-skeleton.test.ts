@@ -167,14 +167,9 @@ test("FinalResponseBudgetCapability：缺省开启并在步数预留区关闭全
   assert.equal(disabled.isActive(offDeps), false);
 });
 
-test("SourceRouteCapability：关闭时无提示不包工具；主干下给静态 Ontology 指引且不包装搜索过滤", () => {
-  const off = new SourceRouteCapability({ enabled: false, question: "课程入口" });
-  const offDeps = makeDeps();
-  assert.deepEqual(off.systemSections(offDeps), []);
+test("SourceRouteCapability：主干下给静态 Ontology 指引且不包装搜索过滤", () => {
   const rawTool = { execute: async (args: Record<string, unknown>) => args };
-  assert.equal(off.wrapTool(offDeps, "repository", "search_project_text", rawTool), rawTool);
-
-  const on = new SourceRouteCapability({ enabled: true, question: "MessagePage 怎么加载" });
+  const on = new SourceRouteCapability({ question: "MessagePage 怎么加载" });
   const onDeps = makeDeps({ content: "MessagePage 怎么加载" });
   onDeps.codeBackbone = true;
   const sections = on.systemSections(onDeps);
@@ -202,7 +197,7 @@ test("createPrepareStepBridge：模拟 Mastra 持久化回传 systemMessages 时
 });
 
 test("SourceRouteCapability：Ontology 合并快照模式下剥离读/搜 target 走主槽，非 Ontology 保留 target", async () => {
-  const cap = new SourceRouteCapability({ enabled: false, question: "测试" });
+  const cap = new SourceRouteCapability({ question: "测试" });
   const seen: Array<Record<string, unknown>> = [];
   const fakeTool = {
     execute: async (args: Record<string, unknown>) => {

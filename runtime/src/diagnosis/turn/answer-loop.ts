@@ -29,8 +29,6 @@ export interface AnswerLoopOptions {
     id: string; name: string; args: Record<string, unknown>;
     value: unknown; isError: boolean; kind: "result" | "error";
   }) => void;
-  navigationTracker: import("../source-navigation-plan.js").NavigationObservationTracker;
-  searchCandidateTracker: import("../search-navigation-candidates.js").SearchNavigationCandidateTracker;
   receipts: ReturnType<typeof restoreReceipts>;
   receiptTasks: Map<string, string>;
   checkpointBudgetChars: number;
@@ -117,8 +115,6 @@ export async function* runAnswerLoop(
       missingIncident: deps.missingIncident,
       sharedPaths: sharedSourcePaths(deps.currentQuestion),
       platformReferences: roundReferences,
-      navigation: options.navigationTracker.state(),
-      searchCandidates: options.searchCandidateTracker.state(),
       calledTools,
       scope: deps.input.conversation,
       structuredEvidenceIds: envelope.hasEnvelope ? envelope.evidenceIds : undefined,

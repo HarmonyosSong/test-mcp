@@ -12,7 +12,6 @@ import {
 type RawToolMap = Record<string, { execute?: (args: Record<string, unknown>, context?: unknown) => Promise<unknown> }>;
 
 export interface SourceRouteCapabilityOptions {
-  enabled: boolean;
   question: string;
   rawRepositoryTools?: RawToolMap;
   routeTable?: readonly SourceRouteTableComponent[];
@@ -30,7 +29,6 @@ export interface SourceRouteCapabilityOptions {
 export class SourceRouteCapability implements DiagnosisCapability {
   readonly id = "source-scope-route";
   readonly tracker: SourceRouteTracker;
-  private readonly enabled: boolean;
   private readonly question: string;
   private readonly rawRepositoryTools?: RawToolMap;
   private readonly routeTable?: readonly SourceRouteTableComponent[];
@@ -43,21 +41,19 @@ export class SourceRouteCapability implements DiagnosisCapability {
   private decision: SourceRouteDecision | null = null;
 
   constructor(options: SourceRouteCapabilityOptions) {
-    this.enabled = options.enabled;
     this.question = options.question;
     this.rawRepositoryTools = options.rawRepositoryTools;
     this.routeTable = options.routeTable;
     this.routeModules = options.routeModules ?? [];
     this.signal = options.signal;
-    this.tracker = new SourceRouteTracker(options.enabled);
+    this.tracker = new SourceRouteTracker(true);
   }
 
   isEnabled(): boolean {
-    return this.enabled;
+    return true;
   }
 
   async init(): Promise<void> {
-    if (!this.enabled) return;
     try {
       await this.ensureFileUniverse();
     } catch {
@@ -77,7 +73,6 @@ export class SourceRouteCapability implements DiagnosisCapability {
 
   /** 全量排序文本相对路径；未取到非空列表时不长期缓存，便于轮内 prepare_source 绑定后再取。 */
   async ensureFileUniverse(): Promise<string[]> {
-    if (!this.enabled) return [];
     if (this.files.length) return this.files;
     if (this.filesPromise) return this.filesPromise;
     this.filesPromise = (async () => {
@@ -118,7 +113,7 @@ export class SourceRouteCapability implements DiagnosisCapability {
   }
 
   buildOntologyForRun(): OntologyModuleContext | null {
-    return this.enabled ? this.ontologyMap : null;
+    return this.ontologyMap;
   }
 
   navigationContext(): {
@@ -151,7 +146,6 @@ export class SourceRouteCapability implements DiagnosisCapability {
   }
 
   systemSections(ctx: TurnDeps): string[] {
-    if (!this.enabled) return [];
     if (ctx.ontology) return [formatOntologyGuide(ctx.ontology)];
     return ctx.codeBackbone ? [formatOntologyCodeGuide()] : [];
   }

@@ -162,7 +162,6 @@ async function run(
     toolsets?: DiagnosisRunInput['toolsets'];
     softDeadlineAt?: number | null;
     onToolTrace?: DiagnosisRunInput['onToolTrace'];
-    sourceScopeRouting?: boolean;
   } = {},
 ): Promise<DiagnosisStreamEvent[]> {
   const events: DiagnosisStreamEvent[] = [];
@@ -172,7 +171,6 @@ async function run(
     toolsets: options.toolsets,
     softDeadlineAt: options.softDeadlineAt,
     onToolTrace: options.onToolTrace,
-    sourceScopeRouting: options.sourceScopeRouting,
   })) events.push(event);
   return events;
 }
@@ -804,36 +802,6 @@ test('技能指引按可用性写入提示：日志/模拟登录技能不可用�
   assert.doesNotMatch(prompt, /load_skill\(\\"get-simulation-login-token\\"\)/);
   // 不可用时改写为如实说明，防编造 Token。
   assert.match(prompt, /该能力当前未配置不可用/);
-});
-
-test('代码导航约束写入提示：导航只是线索，失败回退文本检索', async () => {
-  const { diagnosis, scripted } = await setup([
-    { text: anchored('insufficient_evidence', '需要读取命中源码并验证观察范围。') },
-  ]);
-  const navigationTool = (id: string) => createTool({
-    id,
-    description: 'Read-only code navigation hint.',
-    inputSchema: z.object({}),
-    execute: async () => ({}),
-  });
-  const events = await run(diagnosis, '请定位 refresh 的调用路径。', {
-    sourceScopeRouting: false,
-    toolsets: {
-      repository: {
-        search_code_symbols: navigationTool('search_code_symbols'),
-        get_code_outline: navigationTool('get_code_outline'),
-        trace_code_path: navigationTool('trace_code_path'),
-        read_project_file: navigationTool('read_project_file'),
-        search_project_text: navigationTool('search_project_text'),
-      },
-    },
-  });
-
-  assert.equal(events.at(-1)?.type, 'completed');
-  const prompt = JSON.stringify(scripted.prompts);
-  assert.match(prompt, /不得引用为证据/);
-  assert.match(prompt, /read_project_file 核实对应文件内容/);
-  assert.match(prompt, /回退到 search_project_text/);
 });
 
 test('仅文本源码工具时提示不注入代码导航约束', async () => {

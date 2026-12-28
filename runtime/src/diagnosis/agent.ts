@@ -33,9 +33,8 @@ import { createReadEvidenceTool, createRecordInvestigationTool } from "./turn/to
 import { AstMenuCache, createOntologyMapTool, createOntologyReadTool, enrichOntologyWithAstMenu } from "./turn/ontology.js";
 import { SkillsCapability } from "./turn/capabilities/skills.js";
 import { FinalResponseBudgetCapability } from "./turn/capabilities/final-response-budget.js";
-import { InvestigationPlanCapability } from "./turn/capabilities/investigation-plan.js";
 import { SourceRouteCapability } from "./turn/capabilities/source-route.js";
-import { SearchCandidatesCapability } from "./turn/capabilities/search-candidates.js";
+import { InvestigationHintCapability } from "./turn/capabilities/investigation-hint.js";
 
 export type {
   DiagnosisFailureCategory,
@@ -49,15 +48,6 @@ const MAX_TOOL_FAILURES = 40;
 const MAX_TOOL_CALLS = 120;
 const MAX_STEPS = 96;
 const DEFAULT_HISTORY_BUDGET_CHARS = 24_000;
-
-/** 源码 Ontology 主干下屏蔽的流程编排型 Skill（避免与 ontology_map/ontology_read 主路径争抢路线）。 */
-const FLOW_SKILL_NAMES = new Set([
-  "locate-app-issue",
-  "investigate-app-evidence",
-  "dynamic-source-context",
-  "report-app-diagnosis",
-  "compare-cross-platform",
-]);
 
 /**
  * 学而思 App 诊断 Agent 外观：Mastra 作为底层模型循环内核，
@@ -216,18 +206,10 @@ export class DiagnosisAgent {
     const rawRepositoryTools = (input.toolsets as Record<string, unknown> | undefined)?.repository as
       Record<string, { execute?: (args: Record<string, unknown>, context: unknown) => Promise<unknown> }> | undefined;
     const hasSourceTools = Boolean(rawRepositoryTools?.read_project_file?.execute || rawRepositoryTools?.search_project_text?.execute);
-    const codeBackbone = input.sourceScopeRouting !== false && hasSourceTools;
+    const codeBackbone = hasSourceTools;
     deps.codeBackbone = codeBackbone;
 
-    const availableTools = new Set<string>();
-    for (const tools of Object.values(input.toolsets ?? {})) {
-      for (const name of Object.keys(tools)) availableTools.add(name);
-    }
-    const codeNavigationAvailable = availableTools.has("search_code_symbols")
-      || availableTools.has("get_code_outline") || availableTools.has("trace_code_path");
-
     const sourceRoute = new SourceRouteCapability({
-      enabled: input.sourceScopeRouting !== false,
       question: deps.currentQuestion,
       rawRepositoryTools,
       routeTable: input.sourceRouteTable,
@@ -236,19 +218,6 @@ export class DiagnosisAgent {
     });
     await sourceRoute.init();
     deps.ontology = sourceRoute.buildOntologyForRun();
-    const navigationPlanningEnabled = !codeBackbone && !deps.ontology && input.navigationPlanning !== false && codeNavigationAvailable;
-    const searchCandidates = new SearchCandidatesCapability({
-      deps,
-      enabledByInput: !codeBackbone && !deps.ontology && input.searchNavigationCandidates === true,
-      signal: input.abortSignal,
-      sourceRoute,
-    });
-    searchCandidates.initCandidateTools({
-      search_code_symbols: rawRepositoryTools?.search_code_symbols,
-      get_code_outline: rawRepositoryTools?.get_code_outline,
-      trace_code_path: rawRepositoryTools?.trace_code_path,
-    });
-    const planCapability = new InvestigationPlanCapability({ enabled: navigationPlanningEnabled });
     const allowedSkillNames = new Set<string>();
     const skillsCapability = new SkillsCapability({
       skills: this.skills, deps, availableSkillNames: allowedSkillNames,
@@ -258,8 +227,7 @@ export class DiagnosisAgent {
 
     const capabilities: DiagnosisCapability[] = [
       sourceRoute,
-      planCapability,
-      searchCandidates,
+      new InvestigationHintCapability(),
       skillsCapability,
       finalBudget,
     ];
@@ -313,9 +281,7 @@ export class DiagnosisAgent {
     for (const tools of Object.values(modelToolsets)) {
       for (const name of Object.keys(tools as Record<string, unknown>)) modelVisibleToolNames.add(name);
     }
-    for (const name of this.skills.available("chat", modelVisibleToolNames)
-      .map((skill) => skill.name)
-      .filter((name) => !(codeBackbone && FLOW_SKILL_NAMES.has(name)) && !(deps.ontology && name === "dynamic-source-context"))) {
+    for (const name of this.skills.available("chat", modelVisibleToolNames).map((skill) => skill.name)) {
       allowedSkillNames.add(name);
     }
 
@@ -401,6 +367,7 @@ export class DiagnosisAgent {
     const priorOffload = evictor && topic.messages.some((message) =>
       message.role === "assistant" && message.status === "completed" && Number(message.tool_usage.evicted_results) > 0);
     const prepareStep = createPrepareStepBridge(deps, capabilities, {
+      // 兼容清理历史会话中遗留的旧调查提示片段；本轮不再注入新的 PLAN_PREFIX 内容。
       replacePrefixes: [PLAN_PREFIX],
       extraActiveTools: (_ctx, toolNames) => {
         if (!evictor || !toolNames || !toolNames.includes("read_evidence")) return undefined;
@@ -440,8 +407,6 @@ export class DiagnosisAgent {
         watermark,
         onModelToolCall,
         onToolResult,
-        navigationTracker: planCapability.navigationTracker,
-        searchCandidateTracker: searchCandidates.tracker,
         receipts,
         receiptTasks,
         checkpointBudgetChars: this.historyBudgetChars,
@@ -466,13 +431,7 @@ export class DiagnosisAgent {
         context_cache_read_tokens: watermark.cacheReadTokens,
         tool_usage: buildToolUsage({
           deps,
-          navigationTracker: planCapability.navigationTracker,
-          searchCandidateTracker: searchCandidates.tracker,
           sourceRouteTracker: sourceRoute.tracker,
-          codeNavigationAvailable,
-          sourceAstHiddenCalls: searchCandidates.sourceAstHiddenCalls,
-          sourceAstHiddenDurationMs: searchCandidates.sourceAstHiddenDurationMs,
-          finalText,
           evictor,
           modelRequests: deps.counters.modelRequests,
           usage,
@@ -501,13 +460,7 @@ export class DiagnosisAgent {
         tool_usage: {
           ...buildToolUsage({
             deps,
-            navigationTracker: planCapability.navigationTracker,
-            searchCandidateTracker: searchCandidates.tracker,
             sourceRouteTracker: sourceRoute.tracker,
-            codeNavigationAvailable,
-            sourceAstHiddenCalls: searchCandidates.sourceAstHiddenCalls,
-            sourceAstHiddenDurationMs: searchCandidates.sourceAstHiddenDurationMs,
-            finalText,
             evictor,
             modelRequests: deps.counters.modelRequests,
             usage,

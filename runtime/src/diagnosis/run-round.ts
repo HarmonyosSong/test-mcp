@@ -85,17 +85,11 @@ export interface RunDiagnosisRoundOptions {
     boundSource?: BoundSourceContext;
     signal?: AbortSignal;
   }) => Promise<Partial<Pick<ConversationRecord, 'workspace_path' | 'repository_id' | 'repository_name' | 'requested_ref' | 'resolved_commit' | 'source_repositories' | 'source_completeness' | 'source_limitations' | 'platform' | 'product_line' | 'form_factor' | 'version' | 'build'>>>;
-  /** 只有代码索引已配置时才向模型暴露 search_code_symbols/get_code_outline/trace_code_path。 */
+  /** 是否挂载底层代码图导航工具（模型面在 Ontology 主干下统一不暴露）；缺省 true。 */
   codeNavigationEnabled?: boolean;
-  /** 是否在调查规划中注入可选源码导航建议；缺省开启，评测 control 臂可关闭。 */
-  navigationPlanning?: boolean;
-  /** 是否在成功的 search_project_text 结果旁附带受限 AST 关系候选；缺省开启。 */
-  searchNavigationCandidates?: boolean;
-  /** 源码范围路由 / Ontology；缺省开启，显式 false 关闭（仅对照实验使用）。 */
-  sourceScopeRouting?: boolean;
-  /** 可选静态路由表提示（组件业务描述 + 页面 source/route），仅实验性范围路由使用。 */
+  /** Ontology 源码路由表提示（组件业务描述 + 页面 source/route）；缺省加载默认路由表。 */
   sourceRouteTable?: readonly SourceRouteTableComponent[];
-  /** 可选模块/能力路由提示（中文 alias + 多端组件/页面），仅实验性范围路由使用。 */
+  /** Ontology 模块/能力路由提示（中文 alias + 多端组件/页面）；缺省加载默认路由表。 */
   sourceRouteModules?: readonly SourceRouteModuleHint[];
   /** 每步在 system 提示重注入已加载 Skill 正文；默认开启。 */
   skillReinjection?: boolean;
@@ -912,8 +906,7 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
       ...(Object.keys(roundTools).length > 0 ? { round: roundTools } : {}),
     } as unknown as ToolsetsInput;
 
-    const routeDefaults = options.sourceScopeRouting !== false
-      && (options.sourceRouteTable === undefined || options.sourceRouteModules === undefined)
+    const routeDefaults = options.sourceRouteTable === undefined || options.sourceRouteModules === undefined
       ? await loadDefaultRouteTables()
       : undefined;
     for await (const event of diagnosisAgent.stream({
@@ -927,9 +920,6 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
       toolsets,
       abortSignal,
       softDeadlineAt,
-      navigationPlanning: options.navigationPlanning,
-      searchNavigationCandidates: options.searchNavigationCandidates,
-      sourceScopeRouting: options.sourceScopeRouting,
       sourceRouteTable: options.sourceRouteTable ?? routeDefaults?.components,
       sourceRouteModules: options.sourceRouteModules ?? routeDefaults?.modules,
       skillReinjection: options.skillReinjection,

@@ -18,7 +18,6 @@ type Turn = { text: string } | { tool: string; args: Record<string, unknown> };
 async function runWithCapture(turns: Turn[], options: {
   toolsets: Record<string, Record<string, unknown>>;
   content: string;
-  sourceScopeRouting?: boolean;
   sourceRouteModules?: readonly SourceRouteModuleHint[];
 }) {
   const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -57,7 +56,6 @@ async function runWithCapture(turns: Turn[], options: {
     conversation: { id: "tool-surface", messages: [], evidence_state: {} },
     content: options.content,
     toolsets: options.toolsets as never,
-    sourceScopeRouting: options.sourceScopeRouting,
     sourceRouteModules: options.sourceRouteModules,
   })) {
     events.push(ev);
@@ -134,7 +132,7 @@ test("模块 Ontology：模型面摘除 prepare_source/code_index/旧图/内部�
   const { events, offeredTools, systemText, toolEndTexts } = await runWithCapture([
     { tool: "load_skill", args: { name: "dynamic-source-context" } },
     { text: "判定：信息查询\n已完成模块梳理。" },
-  ], { toolsets: fullFakeToolsets(), content: "帮我梳理一下设置模块的逻辑", sourceScopeRouting: true, sourceRouteModules: modules });
+  ], { toolsets: fullFakeToolsets(), content: "帮我梳理一下设置模块的逻辑", sourceRouteModules: modules });
 
   const completed = events.at(-1);
   assert.equal(completed?.type, "completed");
@@ -146,14 +144,5 @@ test("模块 Ontology：模型面摘除 prepare_source/code_index/旧图/内部�
   }
   assert.ok(!systemText.includes("- dynamic-source-context:"), "技能目录不得列出流程型 dynamic-source-context");
   assert.ok(!systemText.includes("代码导航工具约束"), "Ontology 模式不应再注入旧图导航约束 prompt");
-  assert.ok(toolEndTexts.some((t) => t.includes("dynamic-source-context") && t.includes("unavailable skill")), "load_skill 应对流程型 skill 拒绝加载");
-});
-
-test("sourceScopeRouting=false 显式关闭：回到非 Ontology 工具面（保留图导航与内部列表等旧工具供对照）", async () => {
-  const { offeredTools } = await runWithCapture([
-    { text: "判定：信息查询\n知识回答。" },
-  ], { toolsets: fullFakeToolsets(), content: "简单问一下规则", sourceScopeRouting: false });
-  assert.ok(!offeredTools.includes("ontology_map"));
-  assert.ok(!offeredTools.includes("ontology_read"));
-  assert.ok(offeredTools.includes("search_code_symbols"));
+  assert.ok(toolEndTexts.some((t) => t.includes("dynamic-source-context") && t.includes("unavailable skill")), "load_skill 应对已删除流程型 skill 拒绝加载");
 });

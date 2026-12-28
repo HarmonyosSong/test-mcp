@@ -1,35 +1,19 @@
-import { citationIds } from "../investigation.js";
-import type { NavigationObservationTracker } from "../source-navigation-plan.js";
 import type { RoundModelUsage } from "../model-usage.js";
-import type { SearchNavigationCandidateTracker } from "../search-navigation-candidates.js";
 import type { SourceRouteTracker } from "../source-scope-router.js";
 import type { ToolResultEvictor } from "../context-eviction.js";
 import type { TurnDeps } from "./deps.js";
 
 export interface ToolUsageStatsOptions {
   deps: TurnDeps;
-  navigationTracker: NavigationObservationTracker;
-  searchCandidateTracker: SearchNavigationCandidateTracker;
   sourceRouteTracker: SourceRouteTracker;
-  codeNavigationAvailable: boolean;
-  sourceAstHiddenCalls: number;
-  sourceAstHiddenDurationMs: number;
-  finalText: string;
   evictor: ToolResultEvictor | null;
   modelRequests: number;
   usage: RoundModelUsage;
 }
 
 export function buildToolUsage(options: ToolUsageStatsOptions): Record<string, number | string> {
-  const {
-    deps, evictor, codeNavigationAvailable, sourceAstHiddenCalls, sourceAstHiddenDurationMs,
-    finalText, modelRequests, usage,
-  } = options;
-  const navigationState = options.navigationTracker.state();
-  const candidateState = options.searchCandidateTracker.state();
+  const { deps, evictor, modelRequests, usage } = options;
   const routeState = options.sourceRouteTracker.state();
-  const candidateCited = citationIds(finalText);
-  const candidateUsed = options.searchCandidateTracker.claimUsed(finalText, candidateCited);
 return {
     attempted: (deps.counters.attempted),
     failed: (deps.counters.failed),
@@ -60,20 +44,6 @@ return {
     server_consult_fallbacks: (deps.counters.serverConsultFallbacks),
     server_claim_downgraded: (deps.counters.serverClaimDowngraded),
     server_claim_without_remote_evidence: (deps.counters.serverClaimWithoutRemoteEvidence),
-    navigation_suggested: navigationState.suggested ? 1 : 0,
-    navigation_called: navigationState.called ? 1 : 0,
-    navigation_result_nonempty: navigationState.resultNonempty ? 1 : 0,
-    navigation_followed_by_read: navigationState.followedByRead ? 1 : 0,
-    navigation_claim_used: (options.navigationTracker).claimUsed((finalText), candidateCited) ? 1 : 0,
-    navigation_fallback_to_text: navigationState.fallbackToText ? 1 : 0,
-    navigation_candidate_eligible: candidateState.eligible ? 1 : 0,
-    navigation_candidate_attached: candidateState.attached ? 1 : 0,
-    navigation_candidate_followed_by_read: candidateState.followedByRead ? 1 : 0,
-    navigation_candidate_used_in_answer: candidateUsed ? 1 : 0,
-    navigation_candidate_rejected_or_ignored: candidateState.attached && !candidateUsed ? 1 : 0,
-    navigation_candidate_fallback_reason: candidateState.fallbackReason,
-    navigation_candidate_chars: candidateState.chars,
-    navigation_candidate_token_estimate: candidateState.tokenEstimate,
     source_ontology_available: routeState.ontologyAvailable ? 1 : 0,
     source_route_enabled: routeState.enabled ? 1 : 0,
     source_route_applicable: routeState.applicable ? 1 : 0,
@@ -128,14 +98,6 @@ return {
     source_route_symbol_search_scoped_calls: routeState.symbolSearchScopedCalls,
     source_route_outline_calls: routeStateCounter(routeState, 'outlineCalls'),
     source_route_outline_out_of_scope: routeStateCounter(routeState, 'outOfScopeOutlines', 'outOfScopeOutlineCalls'),
-    source_ast_enabled: (codeNavigationAvailable)
-        ? 1 : 0,
-    source_ast_queried: navigationState.called || (sourceAstHiddenCalls)
-        > 0 ? 1 : 0,
-    source_ast_nonempty: navigationState.resultNonempty || candidateState.attached ? 1 : 0,
-    source_ast_candidate_returned: candidateState.attached ? 1 : 0,
-    source_ast_hidden_calls: (sourceAstHiddenCalls),
-    source_ast_hidden_duration_ms: (sourceAstHiddenDurationMs),
     resolved_source_citations: (deps.counters.resolvedSourceCitations),
     ...((deps.targetRequests).length ? { request_targets: (deps.targetRequests).length, request_evidence_matched: (deps.matchedRequests)() } : {}),
     model_requests: (modelRequests)

@@ -170,10 +170,7 @@ export interface DiagnosisRunInput {
     external_findings?: ReadonlyArray<{ consultation_id: string; text: string; truncated: boolean }>;
   };
   content: string;
-  navigationPlanning?: boolean;
-  searchNavigationCandidates?: boolean;
-  /** 源码范围路由 / Ontology：缺省开启；显式传 false 关闭（仅对照实验使用）。 */
-  sourceScopeRouting?: boolean;
+  /** Ontology 源码路由表组件提示；缺省由运行时加载默认路由表。 */
   sourceRouteTable?: readonly SourceRouteTableComponent[];
   sourceRouteModules?: readonly SourceRouteModuleHint[];
   /** 每步在 system 提示中重注入已加载 Skill 正文；默认开启，传 false 可关闭（用于对照实验）。 */

@@ -12,7 +12,7 @@ Ontology 与 AST 各司其职，避免两种极端（纯人工维护大段 summa
 
 ## 2. 模型可见工具
 
-> 2026-12-28 更新：Ontology 已升级为**唯一源码取证主干**。只要会话挂载源码工具且 `sourceScopeRouting !== false`，**模块和非模块都挂载 `ontology_map` 与 `ontology_read`**；非模块白名单路由（`allowed_files` 搜索收窄、结果后过滤、越界打标、后台依赖预读）与旧图导航三件套/`search_code_index` 已从模型工具面摘除。显式 `sourceScopeRouting: false` 保留为非 Ontology 对照臂。
+> 2026-12-28 更新：Ontology 已升级为**无条件唯一源码取证主干**。只要会话挂载源码工具，**模块和非模块都挂载 `ontology_map` 与 `ontology_read`**；非模块白名单路由（`allowed_files` 搜索收窄、结果后过滤、越界打标、后台依赖预读）、旧图导航三件套/`search_code_index`（模型面）、5 个流程编排型 Skill、`sourceScopeRouting: false` 非 Ontology 对照臂与 `SearchCandidatesCapability`/源码导航规划均已物理删除。下文涉及 `expansion_off` / `sourceScopeRouting=false` 的表格为删除前的历史实验记录。
 
 ### `ontology_map`
 
@@ -37,7 +37,7 @@ Ontology 与 AST 各司其职，避免两种极端（纯人工维护大段 summa
 
 - 参与匹配的别名：模块 `name`、顶层 `aliases` 以及各 `platforms.<plat>.aliases`（如有），长度小于 2 的别名忽略。
 - **ASCII 别名前缀词边界**：纯 `[A-Za-z0-9_]` 组成的别名要求匹配位置前面不是字母/数字/下划线（`(?<![A-Za-z0-9_])` 不区分大小写），避免 `ChangeCourse` 误命中 `ExchangeCourse`、`order` 误命中 `border`、`mine` 误命中 `determine`；中文/混合别名仍用子串匹配。
-- 打分方式：对每个模块找“在本轮问题中出现的**最长命中 alias 长度**”作为该模块得分；不同模块最高分若**完全相同**则判 `module_ambiguous`，不进入模块 Ontology（`sourceScopeRouting !== false` 时仍可用通用 `ontology_map(query/paths)` 取证）；不同分则取最高分模块。
+- 打分方式：对每个模块找“在本轮问题中出现的**最长命中 alias 长度**”作为该模块得分；不同模块最高分若**完全相同**则判 `module_ambiguous`，不预载单一模块地图（仍可用通用 `ontology_map(query/paths)` 取证）；不同分则取最高分模块。
 - `scopeKind === 'module'` 后，模块路由 `allowedFiles` 仅作遥测记录（组件在全量索引中的真实文件），**不再注入 `search_project_text` 的 `allowed_files`**（顺带避免全量下模块文件数超过 Python `allowed_files ≤ 1024` 上限导致搜索报错）。curated 页面 `relativePath` 用**全量快照文件索引**经 `matchWorkspacePath` 后缀解析，100% 指向磁盘真实文件。
 
 别名设计纪律：

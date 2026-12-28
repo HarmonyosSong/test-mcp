@@ -62,7 +62,6 @@ async function runWithCapture(opts: {
   turns: Turn[];
   files: Map<string, string>;
   routeModules?: readonly SourceRouteModuleHint[];
-  sourceScopeRouting?: boolean;
   workspaceBound?: boolean;
 }) {
   const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -210,7 +209,6 @@ async function runWithCapture(opts: {
     } as never,
     content: opts.content,
     toolsets: toolsets as never,
-    sourceScopeRouting: opts.sourceScopeRouting,
     sourceRouteModules: opts.routeModules,
     onFixtureRejection: (f: string) => { rejections.push(f); },
   } as never)) {
@@ -346,20 +344,6 @@ test("终稿校验打回重答时保留上一轮工具源码上下文，不再�
   const retryPromptStr = JSON.stringify(r.modelPrompts[2]);
   assert.ok(retryPromptStr.includes("SESSION_LIST_TOKEN_777"), "retry prompt must still contain previous source read content");
   assert.equal((r.completed as Extract<DiagnosisStreamEvent, { type: "completed" }>).text.includes("未通过证据校验"), false);
-});
-
-test("sourceScopeRouting=false 显式对照臂：不挂 ontology_map/ontology_read，回到非 Ontology 工具面", async () => {
-  const ws = buildWorkspace();
-  const r = await runWithCapture({
-    content: "简单问一下规则",
-    files: ws.files,
-    sourceScopeRouting: false,
-    workspaceBound: false,
-    turns: [{ text: "判定：信息查询\n规则说明。" }],
-  });
-  assert.equal(r.completed?.type, "completed");
-  assert.ok(!r.firstTools.includes("ontology_map"));
-  assert.ok(!r.firstTools.includes("ontology_read"));
 });
 
 test("ontology_map / ontology_read 在 isClosed 时与 RoundGuard 同步关闭，不再返回半成品源码", async () => {

@@ -29,7 +29,6 @@ const MODULES: readonly SourceRouteModuleHint[] = [{
 async function runScenario(opts: {
   content: string;
   turns: Turn[];
-  sourceScopeRouting?: boolean;
   routeModules?: readonly SourceRouteModuleHint[];
   routeTable?: Array<{ name: string; business?: string; pages?: Array<{ name?: string; route?: string; source?: string }> }>;
 }) {
@@ -119,8 +118,6 @@ async function runScenario(opts: {
     },
     content: opts.content,
     toolsets: toolsets as never,
-    navigationPlanning: false,
-    sourceScopeRouting: opts.sourceScopeRouting,
     sourceRouteTable: opts.routeTable,
     sourceRouteModules: opts.routeModules,
   })) {
@@ -131,42 +128,28 @@ async function runScenario(opts: {
   return { events, terminal, offeredTools, firstTools: offeredTools[0] ?? [], searchArgs };
 }
 
-test('非模块 Ontology 主干开启（默认/显式 true）：不注入 allowed_files 不收窄搜索，旧图工具不进模型面', async () => {
-  for (const ssr of [undefined, true] as const) {
-    const r = await runScenario({
-      content: '请查 XesAppSettingViewController 的列表配置逻辑',
-      sourceScopeRouting: ssr,
-      turns: [
-        { tool: 'search_project_text', args: { query: 'Setting', file_glob: '**/*' } },
-        { text: '判定：信息查询\n搜索仅作定位线索。' },
-      ],
-    });
-    assert.equal(r.terminal.type, 'completed', JSON.stringify(r.terminal));
-    assert.equal(r.searchArgs.length, 1);
-    assert.equal(r.searchArgs[0]!.file_glob, '**/*');
-    assert.equal(r.searchArgs[0]!.allowed_files, undefined, 'route must never inject allowed_files');
-    const tu = r.terminal.tool_usage;
-    assert.equal(tu.source_route_narrowed_searches, 0);
-    assert.equal(tu.source_route_search_results_filtered_rows, 0);
-    assert.equal(tu.source_route_read_out_of_scope, 0);
-    assert.equal(tu.source_route_scope_kind, '');
-    assert.equal(tu.source_route_module_id, undefined);
-    assert.ok(r.firstTools.includes('ontology_map') && r.firstTools.includes('ontology_read'));
-    for (const t of ['search_code_symbols', 'get_code_outline', 'trace_code_path', 'search_code_index', 'list_project_files']) {
-      assert.ok(!r.firstTools.includes(t), `${t} should not be in model tool surface`);
-    }
-  }
-});
-
-test('显式 sourceScopeRouting=false 对照臂：不挂 ontology_map/ontology_read', async () => {
+test('非模块 Ontology 主干无条件开启：不注入 allowed_files 不收窄搜索，旧图工具不进模型面', async () => {
   const r = await runScenario({
-    content: '请查 SettingPage 配置逻辑',
-    sourceScopeRouting: false,
-    turns: [{ text: '判定：信息查询\n说明。' }],
+    content: '请查 XesAppSettingViewController 的列表配置逻辑',
+    turns: [
+      { tool: 'search_project_text', args: { query: 'Setting', file_glob: '**/*' } },
+      { text: '判定：信息查询\n搜索仅作定位线索。' },
+    ],
   });
-  assert.equal(r.terminal.type, 'completed');
-  assert.ok(!r.firstTools.includes('ontology_map'));
-  assert.ok(!r.firstTools.includes('ontology_read'));
+  assert.equal(r.terminal.type, 'completed', JSON.stringify(r.terminal));
+  assert.equal(r.searchArgs.length, 1);
+  assert.equal(r.searchArgs[0]!.file_glob, '**/*');
+  assert.equal(r.searchArgs[0]!.allowed_files, undefined, 'route must never inject allowed_files');
+  const tu = r.terminal.tool_usage;
+  assert.equal(tu.source_route_narrowed_searches, 0);
+  assert.equal(tu.source_route_search_results_filtered_rows, 0);
+  assert.equal(tu.source_route_read_out_of_scope, 0);
+  assert.equal(tu.source_route_scope_kind, '');
+  assert.equal(tu.source_route_module_id, undefined);
+  assert.ok(r.firstTools.includes('ontology_map') && r.firstTools.includes('ontology_read'));
+  for (const t of ['search_code_symbols', 'get_code_outline', 'trace_code_path', 'search_code_index', 'list_project_files']) {
+    assert.ok(!r.firstTools.includes(t), `${t} should not be in model tool surface`);
+  }
 });
 
 test('命中模块 Ontology：观测暴露 module 字段、挂载 Ontology 工具、不做模块搜索白名单收窄', async () => {

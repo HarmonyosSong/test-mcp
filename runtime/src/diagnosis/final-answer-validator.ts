@@ -2,8 +2,6 @@ import { citationIds, isRelevantObservation } from './investigation.js';
 import { matchesRequest, requestTargets, type RequestTarget } from './request-evidence.js';
 import type { ObservationEntry, ObservationRegistry } from './observations.js';
 import type { Platform } from './source-binding.js';
-import type { NavigationObservationState } from './source-navigation-plan.js';
-import type { SearchCandidateObservationState } from './search-navigation-candidates.js';
 
 /**
  * 终稿硬规则校验器（Ontology 主干版）：
@@ -92,8 +90,6 @@ export type FinalAnswerValidationContext = {
   comparisonTargets?: ReadonlySet<Platform>;
   platformReferences?: ReadonlyMap<Platform, ReadonlySet<string>>;
   sharedPaths?: readonly string[];
-  navigation?: Pick<NavigationObservationState, 'suggested' | 'called' | 'resultNonempty' | 'followedByRead' | 'paths' | 'tokens'>;
-  searchCandidates?: Pick<SearchCandidateObservationState, 'eligible' | 'attached' | 'followedByRead' | 'paths' | 'tokens'>;
   requireReadPageCitation?: boolean;
   structuredEvidenceIds?: readonly string[];
   structuredClaimEvidenceIds?: readonly string[];

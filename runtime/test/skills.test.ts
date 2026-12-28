@@ -26,30 +26,18 @@ Use the source instructions.
   assert.deepEqual(skill.requiredTools, ['lookup_issue']);
 });
 
-test('diagnosis report Skill keeps knowledge leads out of unsupported root-cause candidates', async () => {
+test('流程编排型 Skill 已退役，仅保留外部手册型 Skill', async () => {
   const registry = new SkillRegistry(resolve(process.cwd(), '../skills'));
   await registry.load();
-  const skill = registry.get('report-app-diagnosis');
-
-  assert.ok(skill);
-  // 自由文本契约：判定锚点首行强制、ev-ID 引用纪律、条件行为与已观察事故区分。
-  assert.match(skill.instructions, /判定：已定位/);
-  assert.match(skill.instructions, /禁止自创/);
-  assert.match(skill.instructions, /判定：信息查询/);
-  assert.doesNotMatch(skill.instructions, /四者之一|lookup_issue|search_knowledge/);
-  assert.match(skill.instructions, /区分条件行为与已观察事故/);
-  assert.match(skill.instructions, /判定至多为 `可能定位`/);
-});
-
-test('location Skill preserves conflicting static rules as unresolved', async () => {
-  const registry = new SkillRegistry(resolve(process.cwd(), '../skills'));
-  await registry.load();
-  const locate = registry.get('locate-app-issue');
-  assert.ok(locate);
-  assert.deepEqual(locate.requiredTools, []);
-  assert.doesNotMatch(locate.instructions, /lookup_issue|search_knowledge|get_knowledge_entry/);
-  assert.match(locate.instructions, /If relevant sources or observations conflict, do not choose one as the current rule/);
-  assert.match(locate.instructions, /Do not fill a location with a list of plausible components/);
+  for (const removed of [
+    'locate-app-issue', 'investigate-app-evidence', 'dynamic-source-context',
+    'report-app-diagnosis', 'compare-cross-platform',
+  ]) {
+    assert.equal(registry.get(removed), undefined, `${removed} 应已从 skills/ 删除`);
+  }
+  for (const kept of ['lookup-learner-profile', 'query-platform-logs', 'get-simulation-login-token', 'escalate-compass']) {
+    assert.ok(registry.get(kept), `${kept} 应保留`);
+  }
 });
 
 test('lookup-learner-profile Skill 闭环：编号/uid 分流与信息查询模板', async () => {
