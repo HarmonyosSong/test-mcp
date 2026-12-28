@@ -9,7 +9,7 @@ coverage:
   android: components=XesApp_Business_Modules 107 tags (14 active modules; 4 legacy
     commented out in settings.gradle); pages=Activity/Fragment class inventory (229)
     + ARouter @Route path where resolvable (106; remaining pages may use Intent/scheme/explicit
-    navigation)
+    navigation)；另补入 cloudlearning 仓 2 个经真实 tag 与源码核实组件（classlearn、ahome，共 3 个学习资料页）
   ios: components=107 Podfile local pods (incl. pod_cloudlearn_hd _HD pods, pod_other,
     explicit :path local pods); pages=@XesAppCurrentClassService + XESRouterModel
     registerURLModel scanned from each Pod 107 tag per app variant; identical page
@@ -5440,6 +5440,44 @@ components:
     route_source: child_tab_verified
   module_ids:
   - homework-task
+- platform: android
+  name: classlearn
+  type: android_gradle_module
+  source_path: cloudlearning/classlearn
+  business: 课程学习/学习资料列表（cloudlearning 仓 classlearn 模块）
+  source_ref: classlearn-V7.106.0.0-290
+  source_commit: 7e3d06d707d61e3f0274efa54aa290bb50269d5d
+  pages:
+  - name: ClassResourceActivity
+    kind: activity
+    source: classlearn/src/main/java/com/xes/cloudlearning/classlearn/view/ClassResourceActivity.kt
+    route: "/ClassLearn/ClassResource"
+    route_source: ARouter @Route
+    route_line: 49
+  module_ids:
+  - study-data
+- platform: android
+  name: ahome
+  type: android_gradle_module
+  source_path: cloudlearning/ahome
+  business: 首页/课程资料入口（cloudlearning 仓 ahome 模块）
+  source_ref: ahome-V7.106.0.0-290
+  source_commit: 7e3d06d707d61e3f0274efa54aa290bb50269d5d
+  pages:
+  - name: CourseResourceActivity
+    kind: activity
+    source: ahome/src/main/java/com/xes/cloudlearning/home/courselearn/view/CourseResourceActivity.kt
+    route: "/home/CourseResourceActivity"
+    route_source: ARouter @Route
+    route_line: 56
+  - name: CourseResourceChildActivity
+    kind: activity
+    source: ahome/src/main/java/com/xes/cloudlearning/home/courselearn/view/CourseResourceChildActivity.kt
+    route: "/home/CourseResourceChildActivity"
+    route_source: ARouter @Route
+    route_line: 47
+  module_ids:
+  - study-data
 modules:
 - id: appraise
   name: 评价
@@ -8664,20 +8702,40 @@ modules:
       - 视频播放底层复用媒体播放模块（XesMediaModule/XesPlayerPage），不在本模块重复收录。
     android:
       components:
+      - classlearn
       - commonbusiness
+      - ahome
       pages:
+      - name: ClassResourceActivity
+        component: classlearn
+        source: classlearn/src/main/java/com/xes/cloudlearning/classlearn/view/ClassResourceActivity.kt
+        route: "/ClassLearn/ClassResource"
+        role: entry
+        summary: Android 学习资料列表主页（标题“学习资料”，ARouter /ClassLearn/ClassResource）
+      - name: CourseResourceActivity
+        component: ahome
+        source: ahome/src/main/java/com/xes/cloudlearning/home/courselearn/view/CourseResourceActivity.kt
+        route: "/home/CourseResourceActivity"
+        role: entry
+        summary: ahome 侧课程/学习资料列表 Activity（标题“学习资料”，ARouter /home/CourseResourceActivity）
+      - name: CourseResourceChildActivity
+        component: ahome
+        source: ahome/src/main/java/com/xes/cloudlearning/home/courselearn/view/CourseResourceChildActivity.kt
+        route: "/home/CourseResourceChildActivity"
+        role: list
+        summary: ahome 侧学习资料二级子列表 Activity（ARouter /home/CourseResourceChildActivity）
       - name: PdfViewerAndPrintActivity
         component: commonbusiness
         source: commonbusiness/src/main/java/com/xes/business/pdf/PdfViewerAndPrintActivity.java
         route: ''
         role: detail
         summary: 资料 PDF 预览与打印 Activity（无独立 URL 路由）
-      summary: Android PDF 预览在 commonbusiness/PdfViewerAndPrintActivity；课程学习资料列表主体在
-        cloudlearning 聚合仓的 classlearn 与 ahome 模块（见 known_gaps）。
+      summary: Android 学习资料列表主类在 cloudlearning 仓（classlearn/ClassResourceActivity
+        与 ahome/CourseResourceActivity，标题均为“学习资料”），PDF 预览在 commonbusiness/PdfViewerAndPrintActivity。
       known_gaps:
-      - Android 学习资料列表主类为 cloudlearning 仓的 classlearn/.../ClassResourceActivity.kt
-        与 ahome/.../CourseResourceActivity.kt、CourseResourceChildActivity.kt（模块未进
-        107 组件库存；挂载 cloudlearning 快照后可按类名检索）。
+      - classlearn/ahome 在打包接口 packageGitInfo 中无 git commit，运行时可挂载性依赖其列入 active_exceptions
+        后由出包记录（module_info 版本号或 *_VERSION 属性）反查 per-module tag 回填 commit；若某现场版本 tag
+        反查失败未挂载，以 source_limitations 为准。
     ios:
       components:
       - CloudLearning_CourseLearn

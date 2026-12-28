@@ -92,6 +92,11 @@ export async function resolvePlatformComponents(options: {
   if (options.platform === 'android') {
     try {
       const rules = await loadAndroidComponentRules(resolve(options.contractsDir, 'android-components.yaml'));
+      const interfaceSubdirs = options.packageExactRepoIds
+        ? options.selectionRepositories
+          .filter((item) => item.role !== 'shell' && item.source_subdir)
+          .map((item) => item.source_subdir!.toLowerCase().replace(/[-_]/g, ''))
+        : [];
       const components = await resolveAndroidComponents({
         workspacePath: options.shellWorkspacePath,
         client: options.client,
@@ -99,6 +104,7 @@ export async function resolvePlatformComponents(options: {
         signal: options.signal,
         distVersions: options.distVersions,
         exactRepoIds: options.packageExactRepoIds,
+        exactSubdirs: interfaceSubdirs.length ? new Set(interfaceSubdirs) : undefined,
       });
       limitations.push(...components.limitations);
       for (const component of components.repositories) {

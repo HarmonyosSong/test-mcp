@@ -115,7 +115,7 @@ export async function rematerializeWorkspaceWithH5(options: {
       { baseUrl: gitlabBaseUrl, ref: binding.requested_ref },
     );
     const snapshot = await repositories.getPreparedSnapshot(record.id, binding.requested_ref, binding.resolved_commit);
-    items.push({ snapshot, role: binding.role, mountPath: binding.mount_path });
+    items.push({ snapshot, role: binding.role, mountPath: binding.mount_path, sourceSubdir: binding.source_subdir });
   }
 
   const survivors: H5SourceBinding[] = [];

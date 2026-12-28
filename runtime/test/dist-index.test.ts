@@ -95,7 +95,7 @@ test('describe 输出证据文案；无记录返回 null', async () => {
   });
 });
 
-test('androidModuleVersions 只收 Maven 坐标条目，模块名归一化，build 精确匹配优先', async () => {
+test('androidModuleVersions 收 Maven 坐标与组件 *_VERSION 属性（排除壳级属性与 0 值），模块名归一化，build 精确匹配优先', async () => {
   const androidEntry = {
     app_name: '学而思App',
     platform: 'android',
@@ -109,6 +109,10 @@ test('androidModuleVersions 只收 Maven 坐标条目，模块名归一化，bui
           { module_name: 'com.tal.xes.app:common-ktx', module_version: '7.106.0.0' },
           { module_name: 'APP_VERSION', module_version: '7.106.0' },
           { module_name: 'com.tal.xes.app:empty' },
+          { module_name: 'CLASSLEARN_VERSION', module_version: '7.106.0.0' },
+          { module_name: 'HOME_VERSION', module_version: '7.106.0.0' },
+          { module_name: 'PY_IM_VERSION', module_version: '1.1.3.24' },
+          { module_name: 'MATH_VERSION', module_version: '0' },
         ],
       },
       {
@@ -124,7 +128,11 @@ test('androidModuleVersions 只收 Maven 坐标条目，模块名归一化，bui
     const exact = index.androidModuleVersions({ ...input, build: '55347' });
     assert.equal(exact.get('course'), '7.106.0.0');
     assert.equal(exact.get('commonktx'), '7.106.0.0', '连字符归一化');
-    assert.ok(!exact.has('app_version') && !exact.has('appversion'), '非坐标条目不收录');
+    assert.equal(exact.get('classlearn'), '7.106.0.0', '组件 *_VERSION 属性键补入');
+    assert.equal(exact.get('home'), '7.106.0.0');
+    assert.ok(!exact.has('pyim'), 'PY_IM_VERSION 合成标记不收录');
+    assert.ok(!exact.has('math'), '值为 0 的非版本项不收录');
+    assert.ok(!exact.has('app_version') && !exact.has('appversion'), '壳级 APP_VERSION 不收录');
     assert.ok(!exact.has('empty'), '无版本条目不收录');
     // 不传 build 取 latest；精确匹配旧 build 取旧清单
     assert.equal(index.androidModuleVersions(input).get('course'), '7.106.0.0');

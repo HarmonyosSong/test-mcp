@@ -15,12 +15,16 @@ const RulesSchema = z.object({
   repo_map: z.record(z.string().regex(REPO_DIR), z.string().regex(REPOSITORY_ID)),
   max_components: z.number().int().min(1).max(200).optional(),
   active_exceptions: z.array(z.string().min(1)).default([]),
+  dist_name_aliases: z.record(z.string().min(1), z.array(z.string().min(1))).default({}),
 });
-export type AndroidComponentRules = Omit<z.infer<typeof RulesSchema>, 'active_exceptions'> & { activeExceptions: string[] };
+export type AndroidComponentRules = Omit<z.infer<typeof RulesSchema>, 'active_exceptions' | 'dist_name_aliases'> & {
+  activeExceptions: string[];
+  distNameAliases?: Record<string, string[]>;
+};
 
 export async function loadAndroidComponentRules(path: string): Promise<AndroidComponentRules> {
-  const { active_exceptions, ...rest } = RulesSchema.parse(parseYaml(await readFile(path, 'utf8')));
-  return { ...rest, activeExceptions: active_exceptions };
+  const { active_exceptions, dist_name_aliases, ...rest } = RulesSchema.parse(parseYaml(await readFile(path, 'utf8')));
+  return { ...rest, activeExceptions: active_exceptions, distNameAliases: dist_name_aliases };
 }
 
 /** 从 settings.gradle 提取本地组件声明（只读文本，绝不执行 Groovy）。
@@ -118,6 +122,8 @@ export async function resolveAndroidComponents(options: {
   distVersions?: ReadonlyMap<string, string>;
   /** 打包记录接口已精确注入的仓库集合：命中即跳过（防同仓双 commit）；集合出现时非例外模块默认不挂载。 */
   exactRepoIds?: ReadonlySet<string>;
+  /** 打包记录接口已精确注入的模块 source_subdir（归一化）：提供时按模块粒度跳过接口已注入项，不误伤同仓其它模块/例外模块。 */
+  exactSubdirs?: ReadonlySet<string>;
 }): Promise<{ repositories: VersionRegistryRepository[]; limitations: string[] }> {
   let settings: string;
   let properties: string;
@@ -148,12 +154,16 @@ export async function resolveAndroidComponents(options: {
   for (const { repoDir, module } of localModules) {
     const repositoryId = options.rules.repo_map[repoDir];
     if (!repositoryId) { unmappedRepos.add(repoDir); continue; }
-    // 三分合并（仅接口注入集合存在时生效）：接口已绑仓跳过，活跃例外放行，其余按未录入/疑似废弃丢弃。
+    // 三分合并（仅接口注入集合存在时生效）：接口已绑模块（提供 exactSubdirs 时按模块粒度，否则按仓兜底）跳过，
+    // 活跃例外放行，其余按未录入/疑似废弃丢弃。
     // 例外放行只标记资格——无钉版本时 tag 反查无从谈起，落入 unpinned/distFilled 如实记，
     // 不得同时报「经 tag 反查近似绑定」（conv-1b6f0aaaed 实测两条矛盾文案并存且实际未挂载）。
     let exception = false;
-    if (options.exactRepoIds) {
-      if (options.exactRepoIds.has(repositoryId)) { interfaceBound.push(module); continue; }
+    if (options.exactSubdirs || options.exactRepoIds) {
+      const alreadyBound = options.exactSubdirs
+        ? options.exactSubdirs.has(normalizeModule(module))
+        : Boolean(options.exactRepoIds?.has(repositoryId));
+      if (alreadyBound) { interfaceBound.push(module); continue; }
       if (options.rules.activeExceptions.includes(module)) {
         exception = true;
       } else {
@@ -161,8 +171,12 @@ export async function resolveAndroidComponents(options: {
         continue;
       }
     }
-    const version = pinned.get(module);
-    const distVersion = options.distVersions?.get(normalizeModule(module));
+    // 目录名与出包坐标 artifact 名可能不同（如目录 ahome 对应坐标 home、subjectivequestion 对应 subjective）：
+    // 先查模块本名，再按 dist_name_aliases 顺序兜底，本名永远优先。
+    const candidates = [module, ...(options.rules.distNameAliases?.[module] ?? [])];
+    const pinnedHit = candidates.map((name) => pinned.get(name)).find((v): v is string => Boolean(v));
+    const version = pinnedHit;
+    const distVersion = candidates.map((name) => options.distVersions?.get(normalizeModule(name))).find((v): v is string => Boolean(v));
     if (!version) {
       if (distVersion) {
         resolvable.push({ module, repositoryId, version: distVersion });
@@ -181,7 +195,7 @@ export async function resolveAndroidComponents(options: {
   if (unmappedRepos.size) limitations.push(`以下组件目录未配置仓库映射，未挂载：${[...unmappedRepos].join('、')}。`);
   if (unpinned.length) limitations.push(`以下组件没有钉版本（gradle.properties），未挂载：${unpinned.join('、')}。`);
   if (distFilled.length) limitations.push(`以下组件的钉版本取自分发平台出包记录（gradle.properties 未钉）：${distFilled.join('、')}。`);
-  if (interfaceBound.length) limitations.push(`以下组件所在仓库已由分发平台打包记录绑定 commit，跳过 tag 反查：${interfaceBound.join('、')}。`);
+  if (interfaceBound.length) limitations.push(`以下组件已由分发平台打包记录绑定 commit，跳过 tag 反查：${interfaceBound.join('、')}。`);
   if (notInPackageList.length) limitations.push(`该模块不在打包记录 git 清单内（平台未录入或已废弃），未挂载：${notInPackageList.join('、')}。`);
   if (exceptionModules.length) limitations.push(`以下活跃例外组件经 tag 反查近似绑定：${exceptionModules.join('、')}。`);
   const maxComponents = options.rules.max_components ?? 40;

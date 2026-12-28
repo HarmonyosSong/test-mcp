@@ -69,7 +69,7 @@ Ontology 与 AST 各司其职，避免两种极端（纯人工维护大段 summa
 | `schedule` | 课表 | 4 / 4 / 2 |
 | `search` | 课程搜索 | 4 / 4 / 2 |
 | `service-center` | 服务中心 | 3 / 4 / 3 |
-| `study-data` | 学习资料 | 5 / 1 / 1 |
+| `study-data` | 学习资料 | 5 / 4 / 1 |
 | `transfer-class` | 转班 | 10 / 10 / 7 |
 | `xiaosi-ai` | 小思AI | 1 / 3 / 0 |
 

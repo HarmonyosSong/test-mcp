@@ -524,3 +524,52 @@ test('轮首重组失败不阻断：保留纯 App 工作区并记 limitation，h
     await rm(fixture.snapshotDir, { recursive: true, force: true });
   }
 });
+
+test('H5 重组保留 App mono-repo 条目的 source_subdir（只复制选中子目录，不退化整仓）', async () => {
+  const fixture = await makeH5Fixture();
+  try {
+    const bmCommit = 'd'.repeat(40);
+    const bm = await prepareAppRepo(
+      fixture.repositories, 'group/android-bm', 'release-7.106.0', bmCommit,
+      {
+        'ucenter/src/main/Uc.kt': 'class Uc\n',
+        'course/src/main/Course.kt': 'class Course\n',
+      },
+    );
+    const shell = await prepareAppRepo(
+      fixture.repositories, 'group/android-shell', 'release-7.106.0', 'e'.repeat(40),
+      { 'app/src/main/Shell.kt': 'class Shell\n' },
+    );
+    const ucBinding = {
+      ...shell.binding,
+      repository_id: bm.record.id,
+      repository_name: bm.binding.repository_name,
+      role: 'component' as const,
+      mount_path: 'components/ucenter',
+      source_subdir: 'ucenter',
+      requested_ref: 'ucenter-V7.106.0.0-1',
+      resolved_commit: bmCommit,
+    };
+    const conversation = ConversationRecordSchema.parse({});
+    conversation.source_repositories = [shell.binding, ucBinding];
+    const prepared = await prepareH5Snapshot({
+      rule: GRINDING_EAR_RULE, client: fixture.client,
+      repositories: fixture.repositories, gitlabBaseUrl: GITLAB_BASE_URL,
+    });
+    await mountH5ToConversation({
+      conversation, rule: GRINDING_EAR_RULE, commit: prepared.commit, snapshot: prepared.snapshot,
+      repositories: fixture.repositories, snapshotDir: fixture.snapshotDir, gitlabBaseUrl: GITLAB_BASE_URL,
+    });
+    // App 换绑/轮首重组再次触发 rematerializeWorkspaceWithH5
+    const workspace = await rematerializeWorkspaceWithH5({
+      conversation, repositories: fixture.repositories,
+      snapshotDir: fixture.snapshotDir, gitlabBaseUrl: GITLAB_BASE_URL,
+    });
+    assert.ok(workspace);
+    assert.equal(await readFile(join(workspace, 'components/ucenter/ucenter/src/main/Uc.kt'), 'utf8'), 'class Uc\n');
+    await assert.rejects(readFile(join(workspace, 'components/ucenter/course/src/main/Course.kt'), 'utf8'), '未选中模块 course 不得混入');
+    assert.equal(await readFile(join(workspace, 'h5/grinding_ear/src/player.ts'), 'utf8'), 'export const player = 1;\n');
+  } finally {
+    await rm(fixture.snapshotDir, { recursive: true, force: true });
+  }
+});

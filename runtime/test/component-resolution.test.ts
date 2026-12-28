@@ -438,3 +438,39 @@ test('packageExactRepoIdsOf：接口 hit 提取组件集合，非接口来源返
   const legacySelection = { ...hitSelection, build: { ...hitSelection.build, source: 'manual' as const } };
   assert.equal(packageExactRepoIdsOf(legacySelection), undefined);
 });
+
+test('resolvePlatformComponents 传递模块级 exactSubdirs：同仓已绑一个模块不阻断另一个活跃例外模块挂载', async () => {
+  const settings = `
+project(':apphome').setProjectDir(new File('../XesApp_Business_Modules/apphome'))
+project(':course').setProjectDir(new File('../XesApp_Business_Modules/course'))
+`;
+  const rules = `
+repo_map:
+  XesApp_Business_Modules: group/BusinessModules
+active_exceptions: [course]
+`;
+  await fixture({
+    'settings.gradle': settings,
+    'gradle.properties': 'course_PACKAGE_VERSION=7.105.0.5\n',
+    'contracts/android-components.yaml': rules,
+  }, async ({ workspace, contractsDir }) => {
+    const client = mockClient({
+      'course-V7.105.0.5': [{ name: 'course-V7.105.0.5-2771', commit: SHA_B }],
+    });
+    const interfaceAppHome: VersionRegistryRepository = {
+      repository_id: 'group/BusinessModules', role: 'component', mount_path: 'components/apphome',
+      source_subdir: 'apphome', ref: 'release/261105', expected_commit: SHA_IF,
+    };
+    const result = await resolvePlatformComponents({
+      platform: 'android',
+      shellWorkspacePath: workspace,
+      selectionRepositories: [SHELL, interfaceAppHome],
+      client,
+      gitlabBaseUrl: 'https://git.example.test',
+      contractsDir,
+      packageExactRepoIds: new Set(['group/BusinessModules']),
+    });
+    const mounts = result.componentRepositories.map((r) => `${r.mount_path}@${r.expected_commit.slice(0, 4)}`).sort();
+    assert.deepEqual(mounts, [`components/apphome@${SHA_IF.slice(0, 4)}`, `components/course@${SHA_B.slice(0, 4)}`].sort());
+  });
+});

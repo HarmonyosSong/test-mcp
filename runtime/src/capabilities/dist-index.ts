@@ -185,11 +185,17 @@ export class DistIndex {
   }
 
   /**
-   * 安卓组件钉版本旁证：出包记录 module_info 里的 Maven 坐标版本。
-   * 返回归一化模块名（小写、-/_ 不敏感）→ 版本；非坐标条目（APP_VERSION 等）不收录。
+   * 安卓组件钉版本旁证：出包记录 module_info 里的 Maven 坐标版本，并补组件 `*_VERSION` 属性键
+   * （如部分 build 的 `CLASSLEARN_VERSION` / `HOME_VERSION`，排除 `APP_VERSION` 等壳级属性与 `0` 等非版本值）。
+   * 返回归一化模块名（小写、-/_ 不敏感）→ 版本；坐标条目优先于属性键。
    * build 精确匹配优先，否则用该版本最新一次 Release 构建。
    */
   androidModuleVersions(input: DistLookupInput): Map<string, string> {
+    const pinPattern = /^\d+(?:\.\d+){2,4}(?:-SNAPSHOT)?$/;
+    const excludedProps = new Set([
+      'APP_VERSION', 'APP_ONLINE_VERSION', 'PY_IM_VERSION', 'TINKER_VERSION',
+      'ANDROIDAOP_PLUGIN_VERSION', 'ANDROIDAOP_VERSION',
+    ]);
     const versions = new Map<string, string>();
     for (const match of this.lookup(input)) {
       // builds 已按上传时间倒序，[0] 即最新构建；与 latest 字段同源但不依赖其冗余副本
@@ -199,9 +205,18 @@ export class DistIndex {
         const sep = component.name.indexOf(':');
         if (sep < 0) continue;
         const artifact = component.name.slice(sep + 1).trim();
-        if (!artifact || !component.version) continue;
+        const version = component.version?.trim() ?? '';
+        if (!artifact || !pinPattern.test(version)) continue;
         const key = artifact.toLowerCase().replace(/[-_]/g, '');
-        if (!versions.has(key)) versions.set(key, component.version);
+        if (key && !versions.has(key)) versions.set(key, version);
+      }
+      for (const component of record.components) {
+        const name = component.name.trim();
+        if (name.includes(':') || !name.endsWith('_VERSION') || excludedProps.has(name)) continue;
+        const version = component.version?.trim() ?? '';
+        if (!pinPattern.test(version)) continue;
+        const key = name.slice(0, -'_VERSION'.length).toLowerCase().replace(/[-_]/g, '');
+        if (key && !versions.has(key)) versions.set(key, version);
       }
     }
     return versions;

@@ -242,9 +242,55 @@ test('缺少构建文件或未配置凭据时不抛错，返回缺口说明', as
   });
 });
 
-test('真实 android-components.yaml 解析出活跃例外清单', async () => {
+test('真实 android-components.yaml 解析出活跃例外清单与子目录别名表', async () => {
   const rules = await loadAndroidComponentRules(resolve(REAL_CONTRACTS_DIR, 'android-components.yaml'));
-  assert.deepEqual(rules.activeExceptions.sort(), ['ahome', 'subjectivequestion'].sort());
+  assert.deepEqual(rules.activeExceptions.sort(), ['ahome', 'classlearn', 'subjectivequestion'].sort());
+  assert.deepEqual(rules.distNameAliases, { ahome: ['home'], subjectivequestion: ['subjective'] });
+});
+
+test('活跃例外模块版本别名兜底：ahome 按 home 坐标查 distVersions，模块本名优先于别名', async () => {
+  const settings = `
+project(':ahome').setProjectDir(new File('../cloudlearning/ahome'))
+project(':subjectivequestion').setProjectDir(new File('../cloudlearning/subjectivequestion'))
+`;
+  const rules = {
+    repo_map: { cloudlearning: 'group/cloudlearning' },
+    activeExceptions: ['ahome', 'subjectivequestion'],
+    distNameAliases: { ahome: ['home'], subjectivequestion: ['subjective'] },
+  };
+  await workspace(async (path) => {
+    const client = mockClient({
+      'ahome-V7.106.0.0': [{ name: 'ahome-V7.106.0.0-290', commit: SHA_A }],
+      'subjectivequestion-V7.105.0.18': [{ name: 'subjectivequestion-V7.105.0.18-1512', commit: SHA_B }],
+    });
+    const result = await resolveAndroidComponents({
+      workspacePath: path, client, rules,
+      distVersions: new Map([['home', '7.106.0.0'], ['subjectivequestion', '7.105.0.18'], ['subjective', '7.106.0.9']]),
+    });
+    const bySubdir = Object.fromEntries(result.repositories.map((repo) => [repo.source_subdir, repo]));
+    assert.equal(bySubdir['ahome']?.expected_commit, SHA_A, 'ahome 通过别名 home 查到出包版本并命中 tag');
+    assert.equal(bySubdir['ahome']?.mount_path, 'components/ahome');
+    assert.equal(bySubdir['subjectivequestion']?.expected_commit, SHA_B, '模块本名在 distVersions 中存在时优先于别名');
+    assert.ok(!/没有钉版本/.test(result.limitations.join()));
+  }, { settings, properties: '' });
+});
+
+test('exactSubdirs 按模块粒度跳过接口已注入项：同仓未注入的例外模块仍走 tag 反查挂载', async () => {
+  await workspace(async (path) => {
+    const client = mockClient({
+      'classgroup-V7.105.0.5': [{ name: 'classgroup-V7.105.0.5-2771', commit: SHA_B }],
+    });
+    const rules = { repo_map: RULES.repo_map, activeExceptions: ['classgroup'] };
+    const result = await resolveAndroidComponents({
+      workspacePath: path, client, rules,
+      exactRepoIds: new Set(['group/XesApp_Business_Modules']),
+      exactSubdirs: new Set(['apphome']),
+    });
+    assert.deepEqual(result.repositories.map((repo) => [repo.source_subdir, repo.expected_commit]), [['classgroup', SHA_B]]);
+    const text = result.limitations.join();
+    assert.match(text, /已由分发平台打包记录绑定 commit，跳过 tag 反查：apphome/);
+    assert.ok(!text.includes('未挂载：classgroup'), '同仓未被接口注入的例外模块不被仓级跳过误伤');
+  });
 });
 
 test('缺省 active_exceptions 字段时为空数组', async () => {

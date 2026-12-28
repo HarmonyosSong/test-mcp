@@ -51,20 +51,40 @@ module:
       - 视频播放底层复用媒体播放模块（XesMediaModule/XesPlayerPage），不在本模块重复收录。
     android:
       components:
+      - classlearn
       - commonbusiness
+      - ahome
       pages:
+      - name: ClassResourceActivity
+        component: classlearn
+        source: classlearn/src/main/java/com/xes/cloudlearning/classlearn/view/ClassResourceActivity.kt
+        route: /ClassLearn/ClassResource
+        role: entry
+        summary: Android 学习资料列表主页（标题“学习资料”，ARouter /ClassLearn/ClassResource）
+      - name: CourseResourceActivity
+        component: ahome
+        source: ahome/src/main/java/com/xes/cloudlearning/home/courselearn/view/CourseResourceActivity.kt
+        route: /home/CourseResourceActivity
+        role: entry
+        summary: ahome 侧课程/学习资料列表 Activity（标题“学习资料”，ARouter /home/CourseResourceActivity）
+      - name: CourseResourceChildActivity
+        component: ahome
+        source: ahome/src/main/java/com/xes/cloudlearning/home/courselearn/view/CourseResourceChildActivity.kt
+        route: /home/CourseResourceChildActivity
+        role: list
+        summary: ahome 侧学习资料二级子列表 Activity（ARouter /home/CourseResourceChildActivity）
       - name: PdfViewerAndPrintActivity
         component: commonbusiness
         source: commonbusiness/src/main/java/com/xes/business/pdf/PdfViewerAndPrintActivity.java
         route: ''
         role: detail
         summary: 资料 PDF 预览与打印 Activity（无独立 URL 路由）
-      summary: Android PDF 预览在 commonbusiness/PdfViewerAndPrintActivity；课程学习资料列表主体在
-        cloudlearning 聚合仓的 classlearn 与 ahome 模块（见 known_gaps）。
+      summary: Android 学习资料列表主类在 cloudlearning 仓（classlearn/ClassResourceActivity
+        与 ahome/CourseResourceActivity，标题均为“学习资料”），PDF 预览在 commonbusiness/PdfViewerAndPrintActivity。
       known_gaps:
-      - Android 学习资料列表主类为 cloudlearning 仓的 classlearn/.../ClassResourceActivity.kt
-        与 ahome/.../CourseResourceActivity.kt、CourseResourceChildActivity.kt（模块未进
-        107 组件库存；挂载 cloudlearning 快照后可按类名检索）。
+      - classlearn/ahome 在打包接口 packageGitInfo 中无 git commit，运行时可挂载性依赖其列入 active_exceptions
+        后由出包记录（module_info 版本号或 *_VERSION 属性）反查 per-module tag 回填 commit；若某现场版本 tag
+        反查失败未挂载，以 source_limitations 为准。
     ios:
       components:
       - CloudLearning_CourseLearn
