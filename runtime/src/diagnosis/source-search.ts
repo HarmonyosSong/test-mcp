@@ -14,6 +14,9 @@ function readable(page: SourceSearchPage) {
 
 export function searchHint(page: SourceSearchPage) {
   if (page.unreadable_files) return '部分文件读取失败，不能据此排除实现。请核对候选文件或明确说明缺口。';
+  if (typeof page.scanned_files === 'number' && page.scanned_files === 0) {
+    return '当前 file_glob 未匹配到任何可扫描文件（不等于目录内没有该代码，常见原因是 glob 只匹配了目录而未递归文件）。请改用真实子目录相对路径或省略 file_glob 重查，不要据此断言该端或该模块未实现。';
+  }
   if (page.next_cursor) return '当前仅扫描了部分结果。即使本页为空，也可保持 target、query、file_glob 不变，将 next_cursor 作为 cursor 续查。';
   if (page.scan_limit_reached || page.truncated) return '检索范围不完整，请缩小 file_glob 核实。';
 }

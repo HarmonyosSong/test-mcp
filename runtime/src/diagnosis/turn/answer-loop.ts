@@ -185,7 +185,11 @@ export async function* runAnswerLoop(
     }
     deps.counters.validationRetries += 1;
     if (sourceReadRejected) deps.counters.sourceReadValidationRetries += 1;
-    const retryFeedback = check.feedback + "\n请基于上文已返回的源码工具结果修正证据引用并完整重答；上文未覆盖的细节可再调用工具核实。";
+    const toolsClosed = Boolean((deps.guard as unknown as { stats?: { softClosed?: boolean } })?.stats?.softClosed)
+      || (typeof deps.input.softDeadlineAt === "number" && Date.now() >= deps.input.softDeadlineAt);
+    const retryFeedback = toolsClosed
+      ? check.feedback + "\n本轮工具已关闭，不要再调用任何工具。请仅基于上文已返回的源码工具结果修正证据引用并完整重答：只能引用上文实际出现过的 ev-ID 或工具返回的句柄 E#，未覆盖的细节如实写入缺口。"
+      : check.feedback + "\n请基于上文已返回的源码工具结果修正证据引用并完整重答；上文未覆盖的细节可再调用工具核实。";
     transcript.push({ role: "assistant", content: rawBuffered }, { role: "user", content: retryFeedback });
     history = buildRetryHistory(
       initialHistory,

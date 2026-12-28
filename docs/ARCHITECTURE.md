@@ -43,7 +43,7 @@ flowchart TD
 4. **终稿循环**（`turn/answer-loop.ts`）：
    - 模型输出正文 + 末尾唯一 `diagnosis-meta` JSON 代码块；
    - 运行时先 `expandHandles`（把 `E#` 句柄替换为真实 `ev-ID`），再剥离 `diagnosis-meta`；
-   - 对干净正文跑 `validateFinalAnswer`；不合格且还有重试次数时用 `buildRetryHistory` 把**上一轮真实的 tool-call 与 tool 源码结果消息**连同 `check.feedback` 一起交给下一轮 `agent.stream`（不再丢掉工具源码只给 ev-ID 目录让模型盲写）；
+   - 对干净正文跑 `validateFinalAnswer`；不合格且还有重试次数时用 `buildRetryHistory` 按 `toolCallId` 配对保留**当轮全部闭合的 tool-call 与 tool 源码结果消息**（即使中间夹有 `user` 角色注入提醒也不丢失）连同 `check.feedback` 一起交给下一轮 `agent.stream`；工具已软关闭时重试提示不再建议继续调用工具；每次打回可通过 `RunDiagnosisRoundOptions.onFixtureRejection` 回调拿到原始 `check.feedback`；
    - 通过（`check.ok === true`）才提交双轨检查点并持久化终态；最终仍未通过的降级行为见 `answer-loop.ts`（不整篇模板替换有真实观测的草稿）。
 
 ## 3. 骨架模块（`runtime/src/diagnosis/turn/` 与 `turn/capabilities/`）
@@ -56,7 +56,7 @@ flowchart TD
 
 - 独立只读调用有界并发（`READ_CONCURRENCY = 4`）；会改变绑定/会话状态的工具按提交顺序独占执行，前序状态变更完成后重新解析路由签名。
 - 调用次数与失败次数硬上限（防烧钱兜底）；同签名失败禁原样重试（上游标记 transient 允许一次）。
-- 可复用只读结果缓存（带 `evidence_refs` 存在性校验，引用已失效则不命中缓存）；签名前剔除值为 `null` 的 nullish 参数（`target: null` 等价省略），同一源码路由 + `query` + `file_glob` 完整扫描 0 命中后短路不带 `cursor` 的换 `limit` 重搜（不重复扫描、不耗调用预算）。
+- 可复用只读结果缓存（带 `evidence_refs` 存在性校验，引用已失效则不命中缓存）；签名前剔除值为 `null` 的 nullish 参数（`target: null` 等价省略），同一源码路由 + `query` + `file_glob` 完整扫描（`scanned_files > 0`）0 命中后短路不带 `cursor` 的换 `limit` 重搜（不重复扫描、不耗调用预算）；`scanned_files = 0` 的 glob 未匹配返回 `coverage_hint` 提示修正 `file_glob`，不计入完整空搜。Python 侧 `file_glob` 尾部 `/**` 自动归一为 `/**/*`；主槽已绑定时，模型传向未绑定子槽的 `target` 在 `SourceRouteCapability` 中回退到已绑定主工作区（已绑定对照槽仍保留 `target`）。
 - 连续无进展达到阈值只在结果里附 `round_guard_reminder` 软提醒，不硬阻断进收尾。
 - 软时限到期关闭全部工具并返回 `SOFT_DEADLINE_MESSAGE` 提示立即收尾（带 `soft_closed`），由调用方在收尾窗后硬 abort 兜底。
 

@@ -57,7 +57,10 @@ def create_mcp_server(workspace: Path) -> FastMCP:
 
     @server.tool(annotations={"readOnlyHint": True, "destructiveHint": False})
     def snapshot_file_index(pattern: str = "**/*", max_files: int = 50_000) -> dict:
-        """Return full sorted text file paths for Ontology path resolution (metadata only, internal)."""
+        """Return full sorted text file paths for Ontology path resolution.
+
+        Metadata only, for internal Runtime use.
+        """
         return inspector.all_project_files(pattern=pattern, max_files=max_files)
 
     register_file_reader_tools(server, inspector)

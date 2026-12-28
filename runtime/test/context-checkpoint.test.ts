@@ -10,6 +10,7 @@ import { z } from "zod";
 
 import {
   buildCommittedCheckpoint,
+  buildRetryHistory,
   initialModelHistory,
   validateCheckpointPairing,
   modelMessagesOfStreamOutput,
@@ -200,4 +201,114 @@ test("主终稿硬规则校验：不再因中文措辞正则误杀，但保留�
     { consultationRequested: false },
   ).ok, true);
   void meta;
+});
+
+test("buildRetryHistory 在尾部注入 user 提醒后仍保留当轮全部完整工具结果", () => {
+  const initial = [{ role: "user", content: "本轮原问题" }];
+  const call1 = { role: "assistant", content: [{ type: "tool-call", toolCallId: "t1", toolName: "read_project_file", input: { relative_path: "A.ets" } }] };
+  const res1 = { role: "tool", content: [{ type: "tool-result", toolCallId: "t1", output: { type: "text", value: "源码 A:123-200" } }] };
+  const call2 = { role: "assistant", content: [{ type: "tool-call", toolCallId: "t2", toolName: "ontology_read", input: { page: "X" } }] };
+  const res2 = { role: "tool", content: [{ type: "tool-result", toolCallId: "t2", output: { type: "text", value: "方法 B 完整方法体" } }] };
+  const raw = [
+    ...initial,
+    call1, res1,
+    { role: "user", content: "注入式进度提醒（user 角色，位于部分工具结果之后）" },
+    call2, res2,
+    { role: "user", content: "另一条尾部 user 提示" },
+    { role: "assistant", content: "引用不存在的 ev-0000000000000000 的初稿" },
+  ];
+  const out = buildRetryHistory(initial, raw, "回答引用了不存在的观测 ID：ev-0000000000000000");
+  const text = JSON.stringify(out);
+  assert.ok(text.includes("源码 A:123-200"), "第一组源码工具结果必须保留");
+  assert.ok(text.includes("方法 B 完整方法体"), "尾部 user 提示之前的第二组工具结果也必须保留");
+  assert.equal(out.at(-1)!.role, "user");
+  assert.ok(String(out.at(-1)!.content).includes("回答引用了不存在的观测 ID"));
+  assert.equal(validateCheckpointPairing(out), true, "重试历史工具配对完整");
+  assert.equal(out[0]!.role, "user", "首条消息为 user");
+});
+
+test("buildRetryHistory 剔除未闭合残缺工具块，但保留其他已闭合工具块", () => {
+  const initial = [{ role: "user", content: "问题" }];
+  const raw = [
+    ...initial,
+    { role: "assistant", content: [{ type: "tool-call", toolCallId: "ok1", toolName: "r", input: {} }] },
+    { role: "tool", content: [{ type: "tool-result", toolCallId: "ok1", output: { type: "text", value: "保留我" } }] },
+    { role: "assistant", content: [{ type: "tool-call", toolCallId: "dangling", toolName: "r", input: {} }] },
+    { role: "user", content: "中间插入的 user 消息打断工具块" },
+    { role: "assistant", content: [{ type: "tool-call", toolCallId: "ok2", toolName: "r", input: {} }] },
+    { role: "tool", content: [{ type: "tool-result", toolCallId: "ok2", output: { type: "text", value: "也保留我" } }] },
+    { role: "assistant", content: [{ type: "tool-call", toolCallId: "never_closed", toolName: "r", input: {} }] },
+  ];
+  const out = buildRetryHistory(initial, raw, "修正引用");
+  const text = JSON.stringify(out);
+  assert.ok(text.includes("保留我") && text.includes("也保留我"));
+  assert.ok(!text.includes("never_closed"), "末尾未闭合 tool-call 不得进入重试上下文");
+  assert.equal(validateCheckpointPairing(out), true);
+});
+
+test("buildRetryHistory 当轮确实无工具调用时返回 initialHistory 与反馈", () => {
+  const initial = [{ role: "user", content: "纯对话问题" }];
+  const raw = [...initial, { role: "assistant", content: "直接答复但违反格式" }];
+  const out = buildRetryHistory(initial, raw, "请补契约块");
+  assert.deepEqual(out.map((m) => m.role), ["user", "user"]);
+  assert.equal(out[0]!.content, "纯对话问题");
+});
+
+test("DiagnosisAgent.stream 端到端：未知 ev-ID 打回触发 onFixtureRejection 且重试上下文保留当轮读页源码", async () => {
+  const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+  const skills = new SkillRegistry(resolve(projectRoot, "skills"));
+  await skills.load();
+
+  const prompts: Array<Array<{ role: string; content: unknown }>> = [];
+  const queue: Array<{ tool?: string; bad?: boolean }> = [
+    { tool: "read_project_file" },
+    { bad: true },
+    {},
+  ];
+  const mock = new MastraLanguageModelV2Mock({
+    doStream: async (call: { prompt?: Array<{ role: string; content: unknown }> }) => {
+      prompts.push(call.prompt ?? []);
+      const turn = queue.shift()!;
+      const chunks: any[] = [{ type: "stream-start", warnings: [] }];
+      if (turn.tool) {
+        chunks.push({ type: "tool-call", toolCallId: "call-retry-1", toolName: turn.tool, input: JSON.stringify({ relative_path: "src/A.ets", start_line: 1, end_line: 2 }) });
+      } else {
+        const evIds = turn.bad ? ["ev-ffffffffffffffff"] : [];
+        const body = turn.bad ? "判定：信息查询\n初稿引用了幻觉 ID" : "判定：信息查询\n重答后无伪造引用";
+        const meta = JSON.stringify({ consultation_requested: false, server_claim: false, evidence_ids: evIds });
+        chunks.push({ type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: `${body}\n\`\`\`diagnosis-meta\n${meta}\n\`\`\`` }, { type: "text-end", id: "t" });
+      }
+      const hasTool = Boolean(turn.tool);
+      chunks.push({ type: "finish", finishReason: hasTool ? "tool-calls" : "stop", usage: { inputTokens: 100, outputTokens: 10, totalTokens: 110 } });
+      return { stream: new ReadableStream({ start(c) { for (const ch of chunks) c.enqueue(ch); c.close(); } }) };
+    },
+  });
+  const configuration = new ModelConfiguration({ filePath: "/tmp/unused-retry-callback-test.json", env: {} });
+  Object.defineProperty(configuration, "languageModel", { value: async () => mock, configurable: true });
+  const diagnosis = new DiagnosisAgent(configuration, skills, new Mastra({ logger: false }));
+
+  const readTool = createTool({
+    id: "read_project_file", description: "read",
+    inputSchema: z.object({ relative_path: z.string(), start_line: z.number().optional(), end_line: z.number().optional() }),
+    execute: async ({ relative_path }: { relative_path: string }) => ({
+      path: relative_path, start_line: 1, end_line: 1,
+      content: "1: const RETRY_CONTEXT_KEEP_TOKEN = 'keep-tool-result-xyz';\n",
+    }),
+  });
+
+  const rejections: string[] = [];
+  const texts: string[] = [];
+  for await (const ev of diagnosis.stream({
+    conversation: { id: "cp-retry-conv", messages: [], evidence_state: {} },
+    content: "触发一次未知 ID 打回", toolsets: { repository: { read_project_file: readTool } },
+    onFixtureRejection: (feedback: string) => { rejections.push(feedback); },
+  })) {
+    if (ev.type === "text") texts.push(ev.delta);
+  }
+
+  assert.equal(rejections.length, 1, "第一次未知 ID 打回应触发一次 onFixtureRejection");
+  assert.ok(rejections[0]!.includes("ev-ffffffffffffffff"), "回调携带具体不存在的观测 ID");
+  const retryPromptText = JSON.stringify(prompts.at(-1));
+  assert.ok(retryPromptText.includes("keep-tool-result-xyz"), "重试模型输入仍能看到当轮读到的源码内容");
+  assert.ok(texts.join("").includes("重答后无伪造引用"), "用户流只收到修正后的终稿正文");
 });

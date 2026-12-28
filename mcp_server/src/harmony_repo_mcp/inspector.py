@@ -174,13 +174,16 @@ class ProjectInspector:
     def _normalize_file_glob(file_glob: str | None) -> str:
         """file_glob 归一为递归形态（ripgrep 语义）。
 
-        pathlib glob 不递归："*"/"*.h" 只匹配根目录一层——模型按直觉这么传会让全仓搜索
-        只扫几个根目录文件（2026-12-02 conv-906e7c6fc7 假阴性：iOS 对照端 scanned_files=6
-        被误判「无该实现」）。无斜杠 pattern 补 **/ 前缀；"null"/None/空按默认全量。
+        pathlib glob 两处非直觉语义：无斜杠 "*"/"*.h" 只匹配根目录一层；尾部 "/**" 只匹配
+        目录本身而不递归文件（过滤 is_file 后 scanned_files=0 造成假空）。分别补 **/ 与 /*。
         """
         value = (file_glob or "").strip()
-        if not value or value.lower() in {"null", "none"}:
+        if not value or value.lower() in {"null", "none"} or value == "**":
             return "**/*"
+        if value.endswith("/**"):
+            value = f"{value}/*"
+        elif value.endswith("/"):
+            value = f"{value}**/*"
         if "/" not in value:
             return f"**/{value}"
         return value

@@ -159,3 +159,40 @@ test('回归：旧实验运行器未传 createConversationSource 时不暴露 pr
     await store.close();
   }
 });
+
+test('onFixtureRejection 从 runDiagnosisRound options 透传至 agent.stream 入参并可被回调', async () => {
+  const store = await makeStore();
+  try {
+    const conversation = await store.createConversation({ ...binding(), title: 'rejection callback wiring' });
+    const capabilities = {
+      async createRepositorySession() { return repositorySession({}); },
+      async createLogSession() { return null; },
+      async createCodeIndexSession() { return null; },
+    } as unknown as CapabilityMcp;
+    let seenInputCallback: unknown;
+    const diagnosisAgent = {
+      async *stream(input: { onFixtureRejection?: (feedback: string) => void }) {
+        seenInputCallback = input.onFixtureRejection;
+        input.onFixtureRejection?.('回答引用了不存在的观测 ID：ev-00000000000000ff');
+        yield completedEvent();
+      },
+    } as unknown as DiagnosisAgent;
+    const received: string[] = [];
+    await runDiagnosisRound({
+      store,
+      diagnosisAgent,
+      capabilities,
+      modelConfiguration: { enabled: true } as ModelConfiguration,
+      conversation,
+      content: '测试打回回调接线',
+      options: {
+        createConversationSource: async () => ({ ...binding() } as never),
+        onFixtureRejection: (feedback: string) => { received.push(feedback); },
+      },
+    });
+    assert.equal(typeof seenInputCallback, 'function', 'stream 入参收到 onFixtureRejection 函数');
+    assert.deepEqual(received, ['回答引用了不存在的观测 ID：ev-00000000000000ff']);
+  } finally {
+    await store.close();
+  }
+});

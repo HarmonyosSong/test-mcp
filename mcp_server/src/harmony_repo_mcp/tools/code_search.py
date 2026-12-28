@@ -30,9 +30,11 @@ def register_code_search_tools(server: FastMCP, inspector: ProjectInspector) -> 
     ) -> SearchPage:
         """Search snapshot text files for a literal, case-insensitive string.
 
-        Pass next_cursor with the same query, file_glob and allowed_files to continue,
-        even on an empty page. A scan limit or unreadable files leave the search
-        incomplete. Excerpts are verbatim slices of at most 500 characters around the
+        file_glob is matched recursively (e.g. "*.h" matches all subdirectories and
+        "**/dir/**" is normalized to "**/dir/**/*"). Pass next_cursor with the same
+        query, file_glob and allowed_files to continue, even on an empty page.
+        A scan limit or unreadable files leave the search incomplete.
+        Excerpts are verbatim slices of at most 500 characters around the
         first match on each line. Read the file to inspect the complete statement.
         allowed_files is an optional exact relative-path allowlist supplied by Runtime
         source routing; normally omit it.

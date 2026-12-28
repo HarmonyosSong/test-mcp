@@ -513,7 +513,7 @@ export class RoundGuard {
     }
   }
 
-  /** 仅当整条游标链每一页均为 0 命中且终端页完整扫完时，才把该 (route, query, file_glob) 记为完整空搜。 */
+  /** 仅当整条游标链每一页均完整扫描过文件（scanned_files > 0）且 0 命中、终端页完整扫完时，才把该 (route, query, file_glob) 记为完整空搜。 */
   private observeEmptySearchCompletion(routeKey: string, args: Record<string, unknown>, page: SourceSearchPage): void {
     if (!Array.isArray(page.matches) || page.matches.length) return;
     if (typeof page.scanned_files !== 'number' || !Number.isSafeInteger(page.scanned_files) || page.scanned_files <= 0 ||

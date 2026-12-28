@@ -456,3 +456,29 @@ test('部分窗口空页不短路；全空游标链走到完整终端页后才�
   assert.equal(afterDone.already_scanned_empty, true);
   assert.equal(calls, 3, '整条游标链全空且完整走完后才短路');
 });
+
+test('file_glob 扫到 0 个文件时不计入完整空搜、不换 limit 短路，并返回 glob 未匹配提示', async () => {
+  const guard = guardWith();
+  let calls = 0;
+  const tool = guard.wrap(fakeTool(async () => {
+    calls += 1;
+    return {
+      matches: [], scanned_files: 0, unreadable_files: 0,
+      truncated: false, scan_limit_reached: false, next_cursor: null,
+    };
+  }), 'repository', 'search_project_text');
+
+  const r1 = JSON.stringify(await tool.execute({ query: '签到', file_glob: '**/ucenter/**', limit: 30 }, undefined));
+  assert.ok(r1.includes('未匹配到任何可扫描文件'), 'coverage_hint 明确告知是 glob 未匹配到文件而非目录无代码');
+  await tool.execute({ query: '签到', file_glob: '**/ucenter/**', limit: 100 }, undefined);
+  assert.equal(calls, 2, 'scanned_files=0 不得被当成完整空搜短路换 limit 重查');
+
+  calls = 0;
+  const legacy = guard.wrap(fakeTool(async () => {
+    calls += 1;
+    return { matches: [], scanned_files: 0, next_cursor: null };
+  }), 'repository', 'search_project_text');
+  await legacy.execute({ query: 'abc', file_glob: '**/dir/**' }, undefined);
+  await legacy.execute({ query: 'abc', file_glob: '**/dir/**', limit: 50 }, undefined);
+  assert.equal(calls, 2, '即使缺省 truncated 字段的旧形态返回 scanned_files=0 也不写入完整空搜缓存');
+});

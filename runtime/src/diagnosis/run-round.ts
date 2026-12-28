@@ -99,6 +99,8 @@ export interface RunDiagnosisRoundOptions {
   codeCatalogEnabled?: boolean;
   /** 评测观察：接收未截断的完整工具请求/响应轨迹。 */
   onToolTrace?: (entry: ToolTraceEntry) => void;
+  /** 终稿硬规则校验未通过时的原始反馈文本回调（每次打回触发一次）。 */
+  onFixtureRejection?: (feedback: string) => void;
   /** 配置完成才挂载 decompile_binary 工具（三方 SDK 二进制反编译；工具可用性即能力边界）。 */
   decompileBinary?: {
     jadxPath: string;
@@ -928,6 +930,7 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
       onToolTrace: options.onToolTrace
         ? (entry) => options.onToolTrace!(redactRecord(entry, redact))
         : undefined,
+      onFixtureRejection: options.onFixtureRejection,
     })) {
       if (event.type === 'text') {
         const delta = streamRedactor.push(event.delta);

@@ -139,14 +139,33 @@ export class SourceRouteCapability implements DiagnosisCapability {
     return Boolean(holder.bound("incident"));
   }
 
+  private shouldFallbackUnboundTarget(ctx: TurnDeps, target: unknown): boolean {
+    if (target == null) return false;
+    const holder = ctx.input.sourceHolder as {
+      resolveSlot?: (t: unknown) => { slot: string } | { unbound: unknown };
+    } | undefined;
+    if (typeof holder?.resolveSlot !== "function") return false;
+    try {
+      return "unbound" in holder.resolveSlot(target);
+    } catch {
+      return false;
+    }
+  }
+
   wrapTool(ctx: TurnDeps, server: string, name: string, tool: ToolLike): ToolLike {
-    const shouldStripTarget = Boolean(ctx.ontology) && this.isWorkspaceBound(ctx) && server === "repository" && Boolean(tool.execute)
+    const wrapBase = this.isWorkspaceBound(ctx) && server === "repository" && Boolean(tool.execute)
       && (name === "read_project_file" || name === "search_project_text" || name === "list_project_files");
-    if (!shouldStripTarget) return tool;
+    if (!wrapBase) return tool;
+    const stripAll = Boolean(ctx.ontology);
+    if (!stripAll) {
+      const holder = ctx.input.sourceHolder as { resolveSlot?: unknown } | undefined;
+      if (!ctx.codeBackbone || typeof holder?.resolveSlot !== "function") return tool;
+    }
     const inner = tool.execute!.bind(tool) as (args: Record<string, unknown>, context: unknown) => Promise<unknown>;
     return {
       ...tool,
       execute: async (args: Record<string, unknown>, context: unknown) => {
+        if (!stripAll && !this.shouldFallbackUnboundTarget(ctx, args?.target)) return inner(args ?? {}, context);
         const { target: _target, ...rest } = args ?? {};
         return inner(rest, context);
       },

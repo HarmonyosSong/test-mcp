@@ -394,28 +394,41 @@ async def test_mcp_search_delivers_long_line_match_and_preserves_pagination(tmp_
 
 
 def test_search_file_glob_normalizes_to_recursive(tmp_path: Path) -> None:
-    """file_glob 宽容化（2026-12-02 线上假阴性 conv-906e7c6fc7）：模型按直觉传
-    "*"/"*.h"/"null"/None，pathlib glob 不递归导致只扫根目录一层（scanned_files=6），
-    全仓搜索假空被误判「iOS 无该实现」。归一为 ripgrep 语义：无斜杠 pattern 补 **/ 前缀。"""
+    """file_glob 宽容化：无斜杠 pattern 补 **/ 前缀；尾部 /** 或 / 补递归文件匹配，
+    避免 pathlib 只返回目录、经 is_file 过滤后 scanned_files=0 造成目录假空。"""
     project = tmp_path / "project"
     (project / "components" / "CompCode").mkdir(parents=True)
     (project / "root.h").write_text("// root target\n", encoding="utf-8")
     (project / "components" / "CompCode" / "Impl.h").write_text(
         "// nested target\n", encoding="utf-8"
     )
+    (project / "components" / "CompCode" / "sub").mkdir(parents=True)
+    (project / "components" / "CompCode" / "sub" / "Deep.h").write_text(
+        "// deep target\n", encoding="utf-8"
+    )
     inspector = ProjectInspector(project)
 
-    for glob_value in ("*", "*.h", "null", None):
+    glob_cases = (
+        "*", "*.h", "null", None,
+        "**/CompCode/**", "components/CompCode/**", "components/CompCode/", "**",
+    )
+    for glob_value in glob_cases:
         page = inspector.search_project_text("target", glob_value)  # type: ignore[arg-type]
         paths = {match.path for match in page.matches}
         assert "components/CompCode/Impl.h" in paths, (
             f"file_glob={glob_value!r} 应递归命中子目录文件"
         )
         assert page.scanned_files >= 2, f"file_glob={glob_value!r} 应扫描多个文件而非根目录一层"
+        if isinstance(glob_value, str) and glob_value.endswith(("/**", "/")):
+            assert "components/CompCode/sub/Deep.h" in paths, (
+                f"file_glob={glob_value!r} 应递归命中多层子目录文件而非只扫一层"
+            )
 
     # 已含斜杠的 pattern 保持原语义不改动
     nested = inspector.search_project_text("target", "**/*.h")
-    assert {m.path for m in nested.matches} == {"components/CompCode/Impl.h", "root.h"}
+    assert {m.path for m in nested.matches} == {
+        "components/CompCode/Impl.h", "components/CompCode/sub/Deep.h", "root.h",
+    }
 
 
 def test_hilog_retains_request_status_without_displacing_errors() -> None:
@@ -468,8 +481,10 @@ def test_allowed_files_limits_list_and_search_and_cursor(tmp_path) -> None:
 
 
 @pytest.mark.asyncio
-async def test_all_project_files_and_snapshot_file_index_return_full_sorted_index(tmp_path: Path) -> None:
-    # Create >600 text files where filesystem glob order cannot be trusted to include all pages in first 500.
+async def test_all_project_files_and_snapshot_file_index_return_full_sorted_index(
+    tmp_path: Path,
+) -> None:
+    # Create >600 text files so filesystem glob order cannot fit all pages in first 500.
     for group in ["z_dir", "a_dir", "m_dir"]:
         d = tmp_path / group
         d.mkdir()

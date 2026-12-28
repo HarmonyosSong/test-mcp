@@ -104,6 +104,47 @@ function trimByGroups(messages: readonly CheckpointMessage[], maxChars: number):
  * 终稿校验打回后的重试历史：保留本轮真实产生的 assistant tool-call 与 tool 源码结果消息，
  * 避免模型只剩 ev-ID 目录却看不到源码而盲写或重复全量搜索。
  */
+function extractCompleteToolBlocks(messages: readonly CheckpointMessage[]): CheckpointMessage[] {
+  const out: CheckpointMessage[] = [];
+  let cur: CheckpointMessage[] = [];
+  let pending = new Set<string>();
+  const reset = () => {
+    cur = [];
+    pending = new Set<string>();
+  };
+  const flushIfClosed = () => {
+    if (cur.length && pending.size === 0) out.push(...cur);
+    reset();
+  };
+  for (const msg of messages) {
+    if (msg.role === "assistant" && hasToolCallPart(msg)) {
+      if (pending.size > 0) reset();
+      cur.push(msg);
+      for (const part of msg.content as unknown[]) {
+        if (isRecord(part) && part.type === "tool-call" && typeof part.toolCallId === "string") {
+          pending.add(part.toolCallId);
+        }
+      }
+      continue;
+    }
+    if (msg.role === "tool" && cur.length > 0) {
+      cur.push(msg);
+      if (Array.isArray(msg.content)) {
+        for (const part of msg.content) {
+          if (isRecord(part) && part.type === "tool-result" && typeof part.toolCallId === "string") {
+            pending.delete(part.toolCallId);
+          }
+        }
+      }
+      flushIfClosed();
+      continue;
+    }
+    if (pending.size > 0) reset();
+  }
+  flushIfClosed();
+  return out;
+}
+
 export function buildRetryHistory(
   initialHistory: readonly CheckpointMessage[],
   rawModelMessages: unknown[],
@@ -117,15 +158,16 @@ export function buildRetryHistory(
       .map(asCheckpointMessage)
       .filter((m): m is CheckpointMessage => m !== null && m.role !== "system");
     const cleaned = cleanJsonMessages(filtered);
-    const lastUserIdx = cleaned.map((m) => m.role).lastIndexOf("user");
-    const afterLastUser = lastUserIdx >= 0 ? cleaned.slice(lastUserIdx + 1) : cleaned;
-    const toolSegment = afterLastUser.filter((m) => (m.role === "assistant" && hasToolCallPart(m)) || m.role === "tool");
-    if (!toolSegment.length) return fallback();
-    const candidate = [...baseClean, ...toolSegment, { role: "user", content: feedback }];
-    if (!validateCheckpointPairing(candidate)) return fallback();
+    let prefix = 0;
+    const limit = Math.min(baseClean.length, cleaned.length);
+    while (prefix < limit && JSON.stringify(baseClean[prefix]) === JSON.stringify(cleaned[prefix])) prefix += 1;
+    const toolBlocks = extractCompleteToolBlocks(cleaned.slice(prefix));
+    if (!toolBlocks.length) return fallback();
+    const head = baseClean.length ? baseClean : [{ role: "user", content: "本轮任务问题" }];
     const budget = Math.max(maxChars, 160_000);
-    const trimmed = trimByGroups(candidate, budget);
-    return trimmed.length && validateCheckpointPairing(trimmed) ? trimmed : candidate;
+    const trimmedCore = trimByGroups([...head, ...toolBlocks], budget);
+    const candidate = [...(trimmedCore.length ? trimmedCore : head), { role: "user", content: feedback }];
+    return validateCheckpointPairing(candidate) ? candidate : fallback();
   } catch {
     return fallback();
   }

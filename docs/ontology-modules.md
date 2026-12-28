@@ -149,9 +149,9 @@ Ontology 与 AST 各司其职，避免两种极端（纯人工维护大段 summa
 
 ### 同步落地的其他结构性修复
 
-- 上下文/终稿：终稿校验移除多端绑定完整性/逐端引用配额、`asksActualServerOutcome` 正则、旧图/候选未回读与读页 25% 比例规则，并把 `claims[].evidence_ids` 与顶层 `evidence_ids` 等价计入；重答改用 `buildRetryHistory` 保留上一轮真实 tool-call 与 tool 源码结果消息，不再丢源码只给 ev-ID 目录。
+- 上下文/终稿：终稿校验移除多端绑定完整性/逐端引用配额、`asksActualServerOutcome` 正则、旧图/候选未回读与读页 25% 比例规则，并把 `claims[].evidence_ids` 与顶层 `evidence_ids` 等价计入；重答改用 `buildRetryHistory` 按 `toolCallId` 配对保留当轮全部闭合的真实 tool-call 与 tool 源码结果消息（抗 `user` 角色注入提醒截断与配对校验误回退），不再丢源码只给 ev-ID 目录。
 - 流程 Skill 与平行提示源解耦：源码主干下不开放 5 个流程编排型 Skill（只保留日志/取人/Token/协查工具手册型 Skill），`InvestigationPlanCapability` 与 `SearchCandidatesCapability` 不再往模型上下文注入动态提示或候选；`formatOntologyGuide` 静态瘦身且不再每步注入“尚未读页面清单”催读，`InvestigationPlanCapability` 的 `investigationHint` 在主干下同步关闭。
-- 防打转兜底：文本搜索 `max_search_files` 默认 5,000 → 50,000（全仓文本一次扫完，消除 `**/*` 前 5,000 窗口假 0 命中；历史 5,000 窗口回放脚本显式固定 `5_000`）；`search_project_text` 工具契约明确“纯字面量、不加引号、完整空结果即不存在、1～2 次换词后写快照缺口收尾”；懒代理支持可选参数 `null` 并下发前剥掉 `null`；`ontology_map`/`ontology_read` 与 `RoundGuard` 共享 `isClosed` 软关闭状态，工具全关后模型看到一致的 `soft_closed` 信号立即收尾。
+- 防打转兜底：文本搜索 `max_search_files` 默认 5,000 → 50,000（全仓文本一次扫完，消除 `**/*` 前 5,000 窗口假 0 命中；历史 5,000 窗口回放脚本显式固定 `5_000`）；`search_project_text` 工具契约明确“纯字面量、不加引号、完整扫描（`scanned_files > 0`）且 0 命中才记为完整空结果、1～2 次换词后写快照缺口收尾”，`file_glob` 尾部 `/**` 自动归一为 `/**/*`，`scanned_files=0` 时提示 glob 未匹配文件而非断言不存在；懒代理支持可选参数 `null` 并下发前剥掉 `null`；`ontology_map`/`ontology_read` 与 `RoundGuard` 共享 `isClosed` 软关闭状态，工具全关后模型看到一致的 `soft_closed` 信号立即收尾。
 
 ### 改造后全量测试与真实模型抽样验证
 

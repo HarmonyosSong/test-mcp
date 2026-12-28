@@ -227,3 +227,44 @@ test("SourceRouteCapability：Ontology 合并快照模式下剥离读/搜 target
   await plainWrapped.execute({ relative_path: "Classes/PayVC.m", target: "ios" }, {});
   assert.deepEqual(seen[1], { relative_path: "Classes/PayVC.m", target: "ios" });
 });
+
+test("SourceRouteCapability：非模块主干下未绑定 target 回退已绑定主槽，已绑定对照槽保留 target", async () => {
+  const cap = new SourceRouteCapability({ question: "userinfo 字段入参对比" });
+  const seen: Array<Record<string, unknown>> = [];
+  const fakeTool = {
+    execute: async (args: Record<string, unknown>) => {
+      seen.push(args);
+      return { ok: true };
+    },
+  };
+  const holder = {
+    main: "harmony",
+    androidBound: false,
+    bound(slot = "incident") { return slot === "incident" || (slot === "android" && this.androidBound); },
+    resolveSlot(target: unknown) {
+      if (target === "harmony" || target == null) return { slot: "incident" };
+      if (target === "android" && this.androidBound) return { slot: "android" };
+      if (target === "android") return { unbound: "android" };
+      return { unbound: "compare" };
+    },
+  };
+  const deps = makeDeps({ sourceHolder: holder });
+  deps.ontology = null;
+  deps.codeBackbone = true;
+  const wrapped = cap.wrapTool(deps, "repository", "search_project_text", fakeTool as never) as {
+    execute: (a: unknown, c?: unknown) => Promise<unknown>;
+  };
+
+  await wrapped.execute({ query: "talModifyTime", target: "android" }, {});
+  assert.deepEqual(seen[0], { query: "talModifyTime" }, "未绑定 android 槽剥离 target 回退已绑定主槽，避免引导调用已删除的 prepare_source");
+
+  await wrapped.execute({ query: "talModifyTime", target: "compare" }, {});
+  assert.deepEqual(seen[1], { query: "talModifyTime" }, "未绑定 compare 别名同样回退主槽");
+
+  await wrapped.execute({ query: "talModifyTime" }, {});
+  assert.deepEqual(seen[2], { query: "talModifyTime" }, "未传 target 原样执行");
+
+  holder.androidBound = true;
+  await wrapped.execute({ query: "talModifyTime", target: "android" }, {});
+  assert.deepEqual(seen[3], { query: "talModifyTime", target: "android" }, "android 对照槽真实已绑定时必须保留 target");
+});
