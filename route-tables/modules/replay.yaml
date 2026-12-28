@@ -1,0 +1,68 @@
+schema_version: 1
+module:
+  id: replay
+  name: 回放
+  aliases:
+  - 回放
+  - 课程回放
+  - 回放列表
+  - 直播回放
+  - 视频回放
+  - 回看
+  - 课程回看
+  - 回放课程
+  - Replay
+  - Playback
+  - ReplayClass
+  business: 课程回放业务：回放课程列表页（按讲次/时间筛选回放讲次、下拉刷新、选中回放条目并跳转播放），以及进入回放后的课程播放承接。三端回放列表页结构高度一致（类名/方法名对齐：如 getReplayClassList、requestSelect、compareData
+    等）。边界：首页短视频推荐详情（VideoDetailComponent）不是课程回放，刻意不纳入；音频磨耳朵听单播放归 audio 模块；本模块聚焦课程回放讲次列表与回放入口。
+  platforms:
+    harmony:
+      components:
+      - XesCourseCenter
+      pages:
+      - name: ReplayClassPage
+        component: XesCourseCenter
+        source: XesCourseCenter/src/main/ets/replayclass/view/ReplayClassPage.ets:35
+        route: talxesapp://CourseCenter/ReplayClass
+        role: entry
+        summary: 鸿蒙课程回放列表主页（`talxesapp://CourseCenter/ReplayClass`）：`aboutToAppear`/`setParameter` 初始化参数，`getReplayClassList`
+          拉取回放讲次列表，`requestSelect`/`selectDetailList` 处理讲次筛选与选中，选中后与现有列表对比合并（`compareData`），`refreshBySelect` 按选中刷新内容，`contentListUI`
+          渲染回放列表（599 行页面，点击后进入具体回放播放链路）。
+      summary: 鸿蒙课程回放入口与讲次列表为 XesCourseCenter 的 replayclass/view/ReplayClassPage（路由 talxesapp://CourseCenter/ReplayClass），回放具体播放页与请求管理在同目录
+        replayclass 包内。
+      known_gaps:
+      - 回放列表页负责讲次筛选与跳转，真正视频播放解码在独立视频播放器组件/播放器 View 封装中（非本路由页），replayclass 目录下其它非 @XESEntry 文件均在模块工作区文件内，可用 search_project_text
+        搜 Replay 或播放参数名继续阅读。
+    android:
+      components:
+      - course
+      pages:
+      - name: ReplayClassActivity
+        component: course
+        source: course/src/main/java/com/tal/xes/business/course/mvvm/replayclass/ReplayClassActivity.kt
+        route: /course/ReplayClassActivity
+        role: entry
+        summary: 安卓课程回放主页面（ARouter `/course/ReplayClassActivity`）：`initView` 初始化列表视图，`requestList` 与 `getReplayClassList`
+          请求回放列表，`requestSelect` 与 `getSelectReplay` 处理筛选选中，`compareData` 对比新旧数据，`refreshList` 刷新列表并用 `showEmptyView`
+          处理空态（同时包含页面浏览与栏位点击埋点 trackPageView/trackBarClick）。
+      summary: 安卓回放主页为 course 模块的 ReplayClassActivity（/course/ReplayClassActivity），列表 Fragment/Presenter 与播放封装位于
+        course/mvvm/replayclass/ 目录下。
+      known_gaps:
+      - 回放列表子 Fragment 与回放详情/播放控制类（非 Activity 命名文件）未单独列入 curated pages，但 course 组件文件已在本模块工作区内，可搜索 ReplayClass 或
+        replayclass 包名定位全部子类；与 h5 网页视频播放器（NormalVideoPlayerActivity）区分开。
+    ios:
+      components:
+      - XesAppBusinessService
+      pages:
+      - name: XesAppPlayBackClassViewController
+        component: XesAppBusinessService
+        source: XesAppBusinessService/Classes/CourseCommon/Controller/XesAppPlayBackClassViewController.m:47
+        route: talxesapp://BusinessService/PlayBackClassVC
+        role: entry
+        summary: iOS 课程回放列表与选择页（路由 `talxesapp://BusinessService/PlayBackClassVC`）：`+initWithParam:callBack:` 接收回放参数，`-loadData`
+          拉取回放数据，`-setUpUI` 配置分组列表 UI（多 section header/footer 高度与视图），`-showChooseView:` 展示选择面板，`-confirmButtonClick`
+          确认选择并 `-updateBottomButtonState` 更新底部按钮状态。
+      summary: iOS 课程回放入口为 XesAppBusinessService 的 XesAppPlayBackClassViewController（talxesapp://BusinessService/PlayBackClassVC），承载回放讲次列表与筛选选择面板。
+      known_gaps:
+      - 点击确认后进入的视频播放内核为独立的播放器组件/全屏播放器 VC（不在本地 107 路由库存的 PlayBackClass 页内），可在模块工作区内搜 PlayBack / Player 相关类追踪播放器挂载与播放记录上报。

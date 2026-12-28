@@ -1,0 +1,94 @@
+schema_version: 1
+module:
+  id: error-book
+  name: 错题本
+  aliases:
+  - 错题本
+  - 错题
+  - 错题集
+  - 错题本模块
+  - 错题本分享
+  - 错题分享
+  - 错题相机
+  - 错题导出
+  - 错题打印
+  - 错题重练
+  - 我的错题
+  - ErrorBook
+  - WrongBook
+  - wrongbook
+  business: 错题本业务的客户端承载与桥接结构：错题列表/题库主体以 H5 页面为主，原生客户端负责入口路由分发、错题拍照/相册录入（相机与回调给 H5）、错题 PDF/截图分享（微信分享、下载保存）以及 H5 与原生之间的错题相机桥接。边界：普通主观作业作答/视频作业归
+    homework-task 模块；纯 WebView 通用桥接机制见 h5 模块，本模块聚焦错题本专用入口、相机与分享链路。
+  platforms:
+    harmony:
+      components:
+      - XesClassLearn
+      pages:
+      - name: CameraAndAlbumPage
+        component: XesClassLearn
+        source: XesClassLearn/src/main/ets/page/camera/CameraAndAlbumPage.ets:28
+        route: talxesapp://classLearn/CameraAndAlbumPage
+        role: entry
+        summary: 鸿蒙错题相机与相册录入页（`talxesapp://classLearn/CameraAndAlbumPage`）：接收错题相机参数（源码含 `/xes/wrong_book` 业务标识与
+          `XesAppWrongBookCamera` 类型），`aboutToAppear` 初始化相机/相册流程，结果通过 `callbackToH5` 回调给错题本 H5 页面。
+      - name: ClassLearnErrorBookSharePage
+        component: XesClassLearn
+        source: XesClassLearn/src/main/ets/page/ClassLearnErrorBookSharePage.ets:19
+        route: talxesapp://classLearn/ClassLearnErrorBookSharePage
+        role: detail
+        summary: 鸿蒙错题本分享落地页（`talxesapp://classLearn/ClassLearnErrorBookSharePage`）：`parseParams` 解析分享链接参数，`getRandomTip`/`getCurrentDate`
+          生成日期与提示文案，`build` 渲染错题本分享海报/内容页。
+      summary: 鸿蒙错题本列表与题库主体为 H5（在通用 WebView 容器内打开）；原生 XesClassLearn 负责错题拍照相机页（CameraAndAlbumPage）与错题分享页（ClassLearnErrorBookSharePage），相机数据
+        ViewModel 在同目录 camera/WrongBookViewModel.ets。
+      known_gaps:
+      - 错题本列表/错题详情刷题主体是 H5 前端工程（不在原生快照内），错题 H5 容器（XesWebview）内的错题 PDF 分享与打开错题本相机桥接注释见 XesWebview.ets（XesWebView
+        组件未列入本模块默认 components，需要时直接 read_project_file 搜索阅读）；非页面核心 WrongBookViewModel.ets 已在 XesClassLearn 模块工作区文件内。
+    android:
+      components:
+      - apphome
+      pages:
+      - name: AppWebViewActivity
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/web/AppWebViewActivity.java
+        route: /xes/app/AppWebViewActivity
+        role: entry
+        summary: 安卓错题本 H5 容器与相机桥接宿主（`/xes/app/AppWebViewActivity`）：错题本 H5 在此 WebView 中加载；错题本专用 JSBridge `xesApp_business_wrongBookOpenTakePicture`
+          由 H5 触发并调用原生拍照逻辑，同时源码包含错题 PDF 路径拼接与 `wrongBookPictureUpload` 上传结果回调通知 H5 的逻辑（在该 5600 行大文件中用 symbols 按
+          handler 相关方法补读）。
+      - name: SchemeManagerActivity
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/web/SchemeManagerActivity.java
+        route: /xes/app/SchemeManagerActivity
+        role: action
+        summary: 安卓错题本路由分发入口（`/xes/app/SchemeManagerActivity`）：`jumFromSchemeUrl` 分发 URL 时显式判断 `url.contains("subjective/WrongBookActivity")`（源码行
+          818）并跳转 ARouter 路径 `/subjective/WrongBookActivity`（行 819），是识别错题本 H5 链接转原生路由的关键分支。
+      - name: DynamicTabH5Fragment
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/dynamic_tab/DynamicTabH5Fragment.kt
+        route: /xes/app/DynamicTabH5Fragment
+        role: helper
+        summary: 安卓动态 H5 Tab 中的错题本桥接实现（`/xes/app/DynamicTabH5Fragment`）：`setBridgeHandler` 注册桥接，内部包含 `xesApp_business_wrongBookOpenTakePicture`
+          拍照 handler 与错题图片上传结果 `wrongBookPictureUpload` 回传逻辑（说明动态 Tab 壳也承载错题本拍照链路）。
+      summary: 安卓错题本呈 H5 + 桥接架构：SchemeManagerActivity 将含 subjective/WrongBookActivity 的 URL 分发到 ARouter /subjective/WrongBookActivity；错题
+        H5 容器（AppWebViewActivity）与动态 H5 Tab（DynamicTabH5Fragment）承担拍照与上传桥接。
+      known_gaps:
+      - ARouter /subjective/WrongBookActivity 的目标页面类不在 XesApp_Business_Modules 的 14 个库存组件内（属于外部 subjective 模块仓，本机实验工作区未挂载该仓源码），故不编造其页面类路径；若实际合并快照挂载了
+        subjective 组件，可用 search_project_text 搜 "/subjective/WrongBookActivity" 直接定位目标 Activity/Fragment。
+      - AppWebViewActivity 为 5600 行大文件，AST 菜单按上限截前 120 个方法，错题本 handler 字符串在 registerHandler 段（约 1839 行、3230-3245
+        行附近），可用 start_line/end_line 窗口或搜字符串精确读。
+    ios:
+      components:
+      - CloudLearning_CommonPaper
+      pages:
+      - name: XesAppErrorBookBrowserViewController
+        component: CloudLearning_CommonPaper
+        source: CloudLearning_CommonPaper/ErrorBookH5/XesAppErrorBookBrowserViewController.m:25
+        route: talxesapp://xclApp/subjective/WrongBookActivity
+        role: entry
+        summary: iOS 错题本 H5 容器控制器（路由 `talxesapp://xclApp/subjective/WrongBookActivity`）：通过 `+getErrorBookHostURL`
+          获取错题本 H5 域名，`-customWebViewConfiguration:` 与 `-registerHybrid` 配置并注册 Hybrid 桥接；原生还提供错题分享面板（`-showShareViewWithClassName:fragmentNum:answerMode:rightQuesNum:discoverWrongQuesNum:totalWrongQuesNum:solveWrongQuesNum:callback:`
+          长参数方法接收错题数/做对题数等统计、`-showSnapshotImageView` 快照展示与 `-showShareControllerCallback:` 分享回调）。
+      summary: iOS 错题本原生入口是 CloudLearning_CommonPaper 的 ErrorBookH5 目录中的 XesAppErrorBookBrowserViewController（H5
+        Hybrid 容器 + 错题统计分享原生面板）。
+      known_gaps:
+      - 错题本题库列表与作答主体在错题本 H5 前端工程中；ErrorBookH5 目录下其它非路由视图/桥接辅助文件已包含在 CloudLearning_CommonPaper 组件工作区范围内，可通过模块内源码搜索继续阅读。

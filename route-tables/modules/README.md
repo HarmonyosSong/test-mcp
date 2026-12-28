@@ -22,21 +22,27 @@ python3 scripts/merge_module_ontology.py --check --strict
 - 从零重算 `components[].module_ids` 并刷新 `coverage.modules`，不写隐式路径或机器绝对路径；
 - 使用 Ruby Psych 输出（与现有 `current.yaml` 序列化格式一致，不产生无关格式 diff）。
 
-## 当前模块清单（11 个）
+## 当前模块清单（17 个）
 
-| id | 名称 | 源文件 |
+| id | 名称与范围 | 源文件 |
 | --- | --- | --- |
-| `course-adjust` | 调课 | `course-adjust.yaml` |
-| `cross-report` | 跨报 | `cross-report.yaml` |
-| `order` | 订单（订单确认/列表/详情、退费退款、电子合同、优惠券） | `order.yaml` |
-| `transfer-class` | 转班 | `transfer-class.yaml` |
-| `login` | 登录（账号/验证码/密码/学生免密/换绑认证） | `login.yaml` |
-| `payment` | 支付（收银台、支付通道拉起、支付结果、支付记录） | `payment.yaml` |
-| `schedule` | 课表（班课课表、未来课表、日历与已结课；1v1 排课作对照） | `schedule.yaml` |
-| `home` | 首页（首页主框架、弹窗、选课楼层/学科频道、动态 H5 Tab） | `home.yaml` |
-| `h5` | H5（通用 WebView 容器、语音 Web 容器、JSBridge、Scheme 路由分发） | `h5.yaml` |
+| `appraise` | 评价（师生课程评价、校区/场馆评价、历史评价列表） | `appraise.yaml` |
 | `audio` | 音频（音频播放器、播放列表、英语磨耳朵） | `audio.yaml` |
-| `xiaosi-ai` | 小思AI（小思对话容器与 WS 会话、悬浮球桥接；严格排除 AI 搜索/拍搜） | `xiaosi-ai.yaml` |
+| `contract` | 合同（电子合同 H5 与签署触发、手写签名板、合同列表） | `contract.yaml` |
+| `course-adjust` | 调课（同班调讲次流程；与转班区分） | `course-adjust.yaml` |
+| `cross-report` | 跨报（跨报/联报订单与结算） | `cross-report.yaml` |
+| `error-book` | 错题本（错题 H5 容器桥接、错题相机与错题分享） | `error-book.yaml` |
+| `h5` | H5（通用 WebView、语音容器、JSBridge 与路由分发） | `h5.yaml` |
+| `home` | 首页（首页主框架、弹窗、选课楼层/学科频道、H5 Tab） | `home.yaml` |
+| `homework-task` | 作业任务（作业作答/视频录制/分享、任务中心链路） | `homework-task.yaml` |
+| `login` | 登录（密码/验证码/学生免密/找回改密码与换绑） | `login.yaml` |
+| `mine` | 个人中心（我的 Tab、设置、账号安全、资料/学员/地址、隐私权限） | `mine.yaml` |
+| `order` | 订单（订单确认/列表/详情、退费退款、优惠券；合同归 contract） | `order.yaml` |
+| `payment` | 支付（收银台、支付通道拉起、支付结果与记录） | `payment.yaml` |
+| `replay` | 回放（课程回放讲次列表与筛选跳转；不含首页短视频） | `replay.yaml` |
+| `schedule` | 课表（班课课表、日历、未来/已结课；1v1 排课作对照） | `schedule.yaml` |
+| `transfer-class` | 转班（更换班级/调班流程） | `transfer-class.yaml` |
+| `xiaosi-ai` | 小思AI（小思对话容器/WS 弹窗/悬浮球；排除 AI 搜索拍搜） | `xiaosi-ai.yaml` |
 
 ## 字段规范
 

@@ -1,0 +1,117 @@
+schema_version: 1
+module:
+  id: contract
+  name: 合同
+  aliases:
+  - 合同
+  - 合同模块
+  - 电子合同
+  - 合同签署
+  - 签合同
+  - 签约
+  - 协议签署
+  - 查看合同
+  - 我的合同
+  - 合同列表
+  - 电子协议
+  - ElectronicContract
+  - Contract
+  business: 电子合同查看、签署与签名桥接：订单确认页的签署入口与“移到收银台签署”判断、已付订单合同链接拉取并在通用 WebView 打开合同 H5、我的电子合同列表页、手写签名板（签名画布）与签名图片上传、合同签署成功回跳及签署回调。合同正文签署页在三端均含
+    H5/内嵌签名板形态，原生侧重点是签署状态字段、页面跳转与 JSBridge 签名回调。边界：订单状态与订单列表/详情/退费归 order；支付渠道拉起归 payment（确认页可判断 shouldMoveContractSignToCashier
+    把签署移到收银台）。
+  platforms:
+    harmony:
+      components:
+      - XesOrder
+      - XesWebView
+      pages:
+      - name: ConfirmOrderPage
+        component: XesOrder
+        source: XesOrder/src/main/ets/components/orderBusiness/ConfirmOrderPage.ets:66
+        route: talxesapp://Order/ConfirmOrder
+        role: entry
+        summary: 鸿蒙确认订单页中的合同签署分支（`talxesapp://Order/ConfirmOrder`，合同相关代码最集中的原生页）：`signContract` 执行签署跳转，`createSignContractDialog`
+          弹出合同确认弹窗，`shouldMoveContractSignToCashier` 判断合同签署是否移到收银台进行（决定留在确认页签还是去 `talxesapp://xesorder/XesAppCashierDesk`）。
+      - name: AfterPayPage
+        component: XesOrder
+        source: XesOrder/src/main/ets/components/orderBusiness/AfterPayPage.ets:42
+        route: talxesapp://Order/AfterPay
+        role: action
+        summary: 鸿蒙已付订单页的合同查看/补签入口（`talxesapp://Order/AfterPay`）：列表项操作（`handleAfterOrderAction`）中组装 `contractUrl`
+          并通过 `pushForResult` 以参数 `url` 打开通用浏览器路由 `talxesapp://Main/Browser` 加载合同 H5（源码约 702-724 行），用回调接收签署结果。
+      - name: XesWebview
+        component: XesWebView
+        source: XesWebView/src/main/ets/components/XesWebview.ets:150
+        route: talxesapp://Main/Browser
+        role: helper
+        summary: 鸿蒙承载电子合同 H5 的通用 WebView（`talxesapp://Main/Browser`）：合同 H5 在这里加载（`reloadUrl` 重载链接）；同组件的 RegisterHandlerUtil.ets
+          包含电子合同签名成功 JSBridge 回调（源码“电子合同 签名成功回调”注释处，回传结果前先恢复竖屏避免上一页继承横屏）。
+      summary: 鸿蒙电子合同正文签署是 H5 页面（通过 talxesapp://Main/Browser 带 url 参数打开），原生侧逻辑分布在 ConfirmOrderPage（signContract/shouldMoveContractSignToCashier）、AfterPayPage（contractUrl
+        查看跳转）与 XesWebView 的签名回调桥接中。
+      known_gaps:
+      - 鸿蒙没有独立原生“电子合同正文 Page”类（git 全仓检索确认合同正文在 H5）；关键非路由文件已包含在本模块工作区（XesOrder、XesWebView 组件范围内）：XesWebView/src/main/ets/components/RegisterHandlerUtil.ets（电子合同签名成功
+        JSBridge 回调）、XesOrder 下 OrderModel.ets/OrderDetailModel.ets（needSignContract 状态字段，注意与开课须知 needSign 注释区分）。
+    android:
+      components:
+      - purchase
+      pages:
+      - name: MyElectronicAgreementActivity
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/MyElectronicAgreementActivity.java
+        route: ''
+        role: entry
+        summary: 安卓我的电子合同列表页（无独立 ARouter route，显式 Intent 进入）：`initEventAndData` 初始化合同列表，`getContractListSucceed`
+          回调渲染合同列表数据（配套 `MyElectronicAgreementPresenter`/`MyElectronicAgreementContact` 与 `GetContractListRequestBean`/`ContractResponse`
+          模型在同包内可读），支持 `doRetry` 重试与 `stateError` 错误态。
+      - name: AppWebViewActivity
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/web/AppWebViewActivity.java
+        route: /xes/app/AppWebViewActivity
+        role: entry
+        summary: 安卓合同 H5 承载与签名桥接宿主（`/xes/app/AppWebViewActivity`）：电子合同 H5 在此加载；注册手写板跳转 handler `xesApp_electronicContract_openTablets`（源码
+          2425 行，通过显式 Intent 打开 `PaintActivity` 手写画板）与合同签订成功跳转 handler `xesApp_electronicContract_openElectronicContractSigning`（2435
+          行，以 `SIGN_SUCCEED` 类型带 `orderNo` 打开 `PaySuccessActivity` 并 finish 自身）。
+      - name: PaintActivity
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/common/activity/PaintActivity.java
+        route: ''
+        role: action
+        summary: 安卓手写签名画板 Activity（无独立 ARouter route，由合同手写板桥接 handler 显式 Intent 跳入）：`initData` 初始化画笔与画板参数（`getResizeWidth`/`getResizeHeight`），`save`
+          保存签名画布内容并调用 `uploadPic` 上传签名图片，`onOperateStatusChanged` 更新操作状态。
+      - name: PaySuccessActivity
+        component: purchase
+        source: purchase/src/main/java/com/tal/xes/business/purchase/mvp/order/activity/PaySuccessActivity.java
+        route: /purchase/PaySuccessActivity
+        role: detail
+        summary: 安卓支付/签约结果承接页（`/purchase/PaySuccessActivity`）：既承接支付成功也承接合同签署成功（合同 handler 以 fromWhereType 等于 `SIGN_SUCCEED`
+          跳入）；页面通过 `queryNeedContractSuccees` 查询合同签署状态，并处理 `onActivityResult` 结果返回。
+      summary: 安卓合同列表为原生 MyElectronicAgreementActivity，合同正文在 WebView H5 中打开，手写签名使用原生 PaintActivity 画板并上传图片，签成后跳
+        PaySuccessActivity（SIGN_SUCCEED），桥接 handler 集中在 AppWebViewActivity。
+      known_gaps:
+      - MyElectronicAgreementActivity、PaintActivity 无独立 ARouter @Route（route 留空，显式 Intent 跳转）；AppWebViewActivity
+        中合同 handler 字符串不在前 120 个 AST 方法菜单内，可直接按源码行号窗口（2420-2450 行）或 search_project_text 搜 electronicContract 精读；合同签署
+        H5 前端在独立 H5 工程。
+    ios:
+      components:
+      - XesAppOrder
+      pages:
+      - name: XesAppTheElectronicContractViewController
+        component: XesAppOrder
+        source: XesAppOrder/Classes/OrderBusiness/TheElectronicContract/Controller/XesAppTheElectronicContractViewController.m:39
+        route: mediator://Main/TheElectronicContract
+        role: entry
+        summary: iOS 单份电子合同查看与手写签署页（注册路由 `mediator://Main/TheElectronicContract`）：`+initWithParam:callBack:` 接收参数，`-preparaView`/`-updateViewWithIsContent:`
+          构建合同内容；内置手写签名板视图 `-writingBoardView` 并响应 `-writingBoardViewWillBeginWriting`/`-writingBoardViewDidEndWritten`
+          签名开始结束，完成后 `-uploadImageWithImage:` 上传签名图片，横竖屏方向受控（`-supportedInterfaceOrientations`）。
+      - name: XesAppMyElectronicContractViewController
+        component: XesAppOrder
+        source: XesAppOrder/Classes/OrderBusiness/TheElectronicContract/Controller/XesAppMyElectronicContractViewController.m:27
+        route: ''
+        role: list
+        summary: iOS 我的电子合同列表页（原生 push/入口页，无独立 URL scheme route）：`-loadMyElectronicContract` 首屏拉取我的合同列表，`-loadMoreMyElectronicContract`
+          与 `-loadMoreMyElectronicContractWithPage:` 分页加载更多，`-tableView:didSelectRowAtIndexPath:` 点击合同项进入合同详情/签署页。
+      summary: iOS 合同有两层原生 VC：我的电子合同列表 XesAppMyElectronicContractViewController（分页列表）→ 点击进单份合同 XesAppTheElectronicContractViewController（mediator://Main/TheElectronicContract，内置
+        writingBoardView 手写签名与上传）。
+      known_gaps:
+      - XesAppMyElectronicContractViewController 无独立 URL scheme route（route 留空，已作为源码核实页面补入组件库存）；XesAppOrder 内还有非页面协作类
+        XesAppContractPlugin.m（合同桥接插件）、XesAppCheckContractView.m、XesAppMyElectronicContractViewModel/Model，均在本模块工作区内可读。

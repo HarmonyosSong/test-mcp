@@ -30,21 +30,22 @@ const workspaceFiles = Array.from(new Set([
   ...modulePageSources,
 ])).filter(Boolean) as string[];
 
-test("current.yaml 包含 11 个已合并 Ontology 模块且组件/页面引用零未解析", () => {
+test("current.yaml 包含 17 个已合并 Ontology 模块且组件/页面引用零未解析", () => {
   const ids = new Set((doc.modules ?? []).map((m) => m.id));
   for (const expected of [
     "course-adjust", "cross-report", "order", "transfer-class",
     "login", "payment", "schedule", "home", "h5", "audio", "xiaosi-ai",
+    "error-book", "homework-task", "contract", "mine", "appraise", "replay",
   ]) {
     assert.ok(ids.has(expected), `missing module ${expected}`);
   }
-  assert.equal(ids.size, 11);
-  assert.match(doc.coverage?.modules ?? "", /modules=11/);
+  assert.equal(ids.size, 17);
+  assert.match(doc.coverage?.modules ?? "", /modules=17/);
   assert.match(doc.coverage?.modules ?? "", /unresolved_components=0/);
   assert.match(doc.coverage?.modules ?? "", /unresolved_pages=0/);
 });
 
-test("新增 7 个模块的自然语言问题命中对应 module scope 且页面路径在模块文件范围内全部可解析", () => {
+test("新增模块的自然语言问题命中对应 module scope 且页面路径在模块文件范围内全部可解析", () => {
   const cases: Array<[string, string]> = [
     ["帮我梳理一下三端登录模块的逻辑和验证码流程", "login"],
     ["登录失败收不到验证码怎么处理", "login"],
@@ -60,6 +61,18 @@ test("新增 7 个模块的自然语言问题命中对应 module scope 且页面
     ["磨耳朵听单播放是怎么工作的", "audio"],
     ["帮我梳理一下小思AI模块的逻辑", "xiaosi-ai"],
     ["小思悬浮窗弹不出来怎么排查", "xiaosi-ai"],
+    ["帮我梳理一下三端错题本模块的逻辑", "error-book"],
+    ["错题相机拍照上传和错题本分享怎么实现的", "error-book"],
+    ["帮我梳理一下三端作业任务模块的逻辑", "homework-task"],
+    ["视频作业录制和任务中心列表怎么实现的", "homework-task"],
+    ["帮我梳理一下三端电子合同签署模块的逻辑", "contract"],
+    ["合同列表和手写签名板跳转怎么实现的", "contract"],
+    ["帮我梳理一下三端个人中心模块的逻辑", "mine"],
+    ["设置页里的隐私设置和权限设置在哪里实现", "mine"],
+    ["帮我梳理一下三端课程评价模块的逻辑", "appraise"],
+    ["老师评价和校区评价提交怎么实现的", "appraise"],
+    ["帮我梳理一下三端课程回放模块的逻辑", "replay"],
+    ["直播回放列表和回看页面怎么实现的", "replay"],
   ];
   for (const [prompt, expectedId] of cases) {
     const route = buildSourceScopeRoute(prompt, workspaceFiles, doc.components, doc.modules);
@@ -88,4 +101,10 @@ test("模块别名边界：订单详情/退费归 order，收银台归 payment�
   assert.notEqual(aiSearch.moduleId, "xiaosi-ai");
   const aiPhoto = routeOf("AI 拍照搜索怎么识别题目");
   assert.notEqual(aiPhoto.moduleId, "xiaosi-ai");
+  assert.equal(routeOf("电子合同签署流程怎么走").moduleId, "contract");
+  assert.equal(routeOf("查看我的合同列表").moduleId, "contract");
+  assert.equal(routeOf("我的订单怎么查").moduleId, "order");
+  assert.equal(routeOf("我的课表怎么展示").moduleId, "schedule");
+  assert.equal(routeOf("修改密码流程怎么实现").moduleId, "login");
+  assert.equal(routeOf("首页短视频详情怎么播放").moduleId, "home");
 });

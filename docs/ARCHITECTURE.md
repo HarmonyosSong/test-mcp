@@ -125,7 +125,7 @@ flowchart TD
 
 ## 11. 能力状态与已知边界
 
-- **Ontology 模块覆盖有限但正在扩充**：`route-tables/current.yaml` 当前有 11 个模块 Ontology（见 [`ontology-modules.md`](ontology-modules.md)）；未命中模块的问题仍走通用源码路由/搜索路径（`source-scope-router.ts`、`InvestigationPlanCapability`、`SearchCandidatesCapability` 仍在非模块路径活跃），这是后续可继续收敛的区域。
+- **Ontology 模块覆盖有限但正在扩充**：`route-tables/current.yaml` 当前有 17 个模块 Ontology（见 [`ontology-modules.md`](ontology-modules.md)）；未命中模块的问题仍走通用源码路由/搜索路径（`source-scope-router.ts`、`InvestigationPlanCapability`、`SearchCandidatesCapability` 仍在非模块路径活跃），这是后续可继续收敛的区域。
 - **单进程运行约束**：多进程并发准入 lease/CAS 尚不支持（见根 `README.md` 功能节）；会话内串行由 admission 与 slot 保护。
 - **案例 `knowledge_entry` 仅为统计标签**：知识检索已下线，`knowledge_entry` 不反查任何知识条目，也不注入模型上下文。
 - **本地源码镜像与 GitLab 下载**：绑定快照依赖本机 mirror 缓存或 `HARMONY_AGENT_GITLAB_TOKEN` 在线拉取；缺 token 且本地无精确快照时会返回缺口而非猜测版本。

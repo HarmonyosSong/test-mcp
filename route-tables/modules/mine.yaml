@@ -1,0 +1,215 @@
+schema_version: 1
+module:
+  id: mine
+  name: 个人中心
+  aliases:
+  - 个人中心
+  - 个人中心与设置
+  - 设置
+  - 个人设置
+  - 我的设置
+  - 设置页
+  - 设置模块
+  - 账号设置
+  - 个人资料
+  - 编辑资料
+  - 学员信息
+  - 收货地址
+  - 隐私设置
+  - 权限设置
+  - 账号安全
+  - 账号管理
+  - 应用锁
+  - 我的页面
+  - Mine
+  - Settings
+  - UserCenter
+  - MineTabPage
+  business: 个人中心（我的 Tab）与应用设置：我的主页菜单与未读角标/游客态刷新、设置主页（缓存清理、通知开关、退出登录、关于页）、账号安全与账号管理（绑定手机、注销/移除账号）、个人资料与学员信息编辑（头像/昵称/年级/城市/家长联系方式）、收货地址管理、权限与隐私设置（系统权限开关、AI
+    开关、跨应用学习数据开关、隐私授权列表、屏幕锁/应用锁）。边界：账号登录认证、密码重置与换绑手机主流程归 login（设置内跳转登录域页面时可交叉引用）；订单/优惠券页归 order，服务中心/校区详情不纳入本模块
+    curated。
+  platforms:
+    harmony:
+      components:
+      - XesMine
+      pages:
+      - name: MineTabPage
+        component: XesMine
+        source: XesMine/src/main/ets/components/mainpage/MineTabPage.ets:53
+        route: talxesapp://Main/Mine
+        role: entry
+        summary: 鸿蒙个人中心我的 Tab 主页（`talxesapp://Main/Mine`）：`onPageShow`/`requestData`/`getUseInfo` 拉取并刷新个人信息，`watchMineUnreadCount`
+          监听消息未读角标，`resetToGuestState` 处理未登录游客态，`goToEditUser` 跳编辑资料 `talxesapp://main/editUser`，未登录跳登录页。
+      - name: SettingsPage
+        component: XesMine
+        source: XesMine/src/main/ets/components/settings/pages/SettingsPage.ets:60
+        route: talxesapp://settings/SettingsPage
+        role: entry
+        summary: 鸿蒙设置主页（`talxesapp://settings/SettingsPage`）：`getSettingList`/`preparePageData` 组装设置项，`settingRowItem`
+          渲染行，`calcCacheSize` 计算缓存并清理，`checkNoticationStatus`/`reportNoticationStatus` 处理通知开关状态，`confirmLogoutComponent`/`bottomOperations`
+          处理退出登录；内含去账号安全 `talxesapp://settings/AccountSecurity` 与隐私 `talxesapp://settings/PrivacyListPage` 跳转。
+      - name: AccountSecurity
+        component: XesMine
+        source: XesMine/src/main/ets/components/settings/pages/AccountSecurity.ets:15
+        route: talxesapp://settings/AccountSecurity
+        role: list
+        summary: 鸿蒙账号与安全页（`talxesapp://settings/AccountSecurity`）：提供 `bindPhoneNumber` 绑定手机、`resetPasswd` 重置密码（跳
+          `talxesapp://settings/ResetPasswd`）、`removeAccount` 注销/移除账号、`openAppAuthorization` 打开授权设置（含 `/appAuth/home`
+          授权管理相关入口）。
+      - name: StudentInfoPage
+        component: XesMine
+        source: XesMine/src/main/ets/components/student/StudentInfoPage.ets:23
+        route: talxesapp://main/studentInfo
+        role: list
+        summary: 鸿蒙学员信息主页（`talxesapp://main/studentInfo`）：展示头像（`avatarView`）、姓名（`nameView`）与资料审核状态（`getUserInfoAuditStatus`），支持更换头像上传（`changeAvatar`/`uploadImage`）、修改性别（`changeSex`）、跳年级选择与地址（`talxesapp://main/deliveryAddress`）及收货/家长联系方式（`getFirstContactInfo`）。
+      - name: EditUserInfoPage
+        component: XesMine
+        source: XesMine/src/main/ets/components/student/EditUserInfoPage.ets:43
+        route: talxesapp://main/editUser
+        role: action
+        summary: 鸿蒙编辑个人资料页（`talxesapp://main/editUser`）：`getUserInfoConfig` 读取资料配置，`getCityList` 拉取城市列表，`onSubmit`/`updateBtnState`
+          提交保存并同步用户中心（`syncUserCenter`），可更新第一联系人信息（`updateFirstContactInfo`）。
+      - name: DeliveryAddress
+        component: XesMine
+        source: XesMine/src/main/ets/components/student/DeliveryAddress.ets:14
+        route: talxesapp://main/deliveryAddress
+        role: list
+        summary: 鸿蒙收货地址列表页（`talxesapp://main/deliveryAddress`）：`getAddressListInfo` 获取地址列表、`getAddressDetailInfo`
+          取详情，`addressItem` 渲染地址卡片，`onChange` 处理地址选择变化并跳新增地址 `talxesapp://main/deliveryAddressAdd`。
+      - name: PermissionSettingPage
+        component: XesMine
+        source: XesMine/src/main/ets/components/settings/pages/PermissionSettingPage.ets:61
+        route: talxesapp://settings/PermissionSettingPage
+        role: action
+        summary: 鸿蒙权限与功能开关设置页（`talxesapp://settings/PermissionSettingPage`）：管理屏幕锁相关项（`handleFullScreenLockClick`/`refreshFullScreenLockItem`）、AI
+          开关（`buildAiModel`/`refreshAiSwitchItem`）以及跨应用学习数据开关（`updateCrossAppStudyDataSwitch`），`updatePermission`
+          提交权限更新。
+      - name: PrivacyListPage
+        component: XesMine
+        source: XesMine/src/main/ets/components/settings/pages/PrivacyListPage.ets:35
+        route: talxesapp://settings/PrivacyListPage
+        role: list
+        summary: 鸿蒙隐私授权列表页（`talxesapp://settings/PrivacyListPage`）：`loadData` 加载隐私授权项，`userAuthorizationChanged`
+          处理授权状态变化，`shutAuthorization`/`cancelShutAuthorization` 关闭或取消关闭某项隐私授权，`cellClicked` 处理点击跳转。
+      summary: 鸿蒙个人中心与设置几乎全部集中在 XesMine 组件：mainpage/MineTabPage、settings/ 下的 SettingsPage/AccountSecurity/PermissionSettingPage/PrivacyListPage，以及
+        student/ 下的学员资料与地址页。
+      known_gaps:
+      - 新增地址页（DeliveryAddressAdd）、修改密码/换绑手机页（ResetPasswd/ResetPhoneNumber）等未单独列入本模块 curated pages（避免与 login 重叠或保持紧凑），均在
+        XesMine 组件工作区文件内，可用 read_project_file / search_project_text 直接读取。
+    android:
+      components:
+      - ucenter
+      pages:
+      - name: UserCenterFragment
+        component: ucenter
+        source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/fragment/UserCenterFragment.java
+        route: ''
+        role: entry
+        summary: 安卓个人中心 Fragment（无独立 ARouter route，由主 Tab 容器装载）：`initHeader` 渲染个人头部，`syncUnreadCount` 同步未读数，处理顶部栏随滚动样式变化（`onScrolled`/`handleTopViewStyleChange`），包含待付款/转班/学员资料完善等快捷跳转（如
+          `/transf/TransfClassActivity`、`/xeslogin/CompleteBusinessActivity`）。
+      - name: MyAccountActivity
+        component: ucenter
+        source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/MyAccountActivity.java
+        route: ''
+        role: action
+        summary: 安卓我的账号页（无独立 ARouter route）：`initEventAndData` 加载账号信息，提供账号授权管理（`/appAuth/home`）与退出相关路径（`/help/logout`），并可跳实名认证页
+          `/xeslogin/AuthenticateActivity`。
+      - name: PermissionManageActivity
+        component: ucenter
+        source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/PermissionManageActivity.java
+        route: /ucenter/PermissionManageActivity
+        role: action
+        summary: 安卓权限管理设置页（ARouter `/ucenter/PermissionManageActivity`）：`onGetSettingCatalogue` 拉取设置目录，`onGetSwitchState`
+          查询开关状态并处理更新成功/失败回调（`onUpdateSwitchStateSuccess`/`Failure`），含屏幕锁状态（`setScreenLockStatus`）与 AI 开关设置结果（`onAiSwitchSetSuccess`）。
+      - name: PrivacyActivity
+        component: ucenter
+        source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/PrivacyActivity.kt
+        route: /center/PrivacyActivity
+        role: list
+        summary: 安卓隐私设置页（`/center/PrivacyActivity`）：`getPrivacyPolicyListSucc` 接收隐私政策列表数据并渲染，`showAuthorizationDialog`
+          弹出隐私授权确认框。
+      - name: ScreenLockConfigActivity
+        component: ucenter
+        source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/ScreenLockConfigActivity.kt
+        route: /center/screenLockConfigActivity
+        role: action
+        summary: 安卓屏幕锁/应用锁设置页（`/center/screenLockConfigActivity`）：`handleScreenLock`/`handleScreenUnlock` 开启或关闭应用锁，`handleScreenUnlock`
+          解锁验证流程，`resetPwd` 重置锁屏密码。
+      - name: LanguageActivity
+        component: ucenter
+        source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/LanguageActivity.java
+        route: ''
+        role: action
+        summary: 安卓语言设置页（无独立 ARouter route）：`showChangeLanguageDialog` 弹出语言切换选择，`changeTalAccLanguage` 调用账号体系接口切换语言，`initData`
+          初始化当前语言项。
+      - name: PYStudentInfoActivity
+        component: ucenter
+        source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/PYStudentInfoActivity.java
+        route: ''
+        role: action
+        summary: 安卓学员信息编辑页（无独立 ARouter route，1200+ 行）：维护学员资料缓存（`convertToCache`）、修改姓名/年级（`changeNameAndGradInfo`）、性别（`changeUserSex`）、城市（`changeCityInfo`）与出生日期选择（`showPickerDateView`），查询资料审核状态（`querygetAuditStatus`/`avatarAuditStatus`）与港澳台家长信息。
+      - name: AddressSelectActivity
+        component: ucenter
+        source: ucenter/src/main/java/com/tal/xes/business/ucenter/view/activity/AddressSelectActivity.java
+        route: /center/AddressSelectActivity
+        role: list
+        summary: 安卓收货地址选择/管理页（`/center/AddressSelectActivity`）：`getAddressSuccess` 回调刷新地址页，`selectAddressSucc`/`setDefaultAddressSuc`
+          处理选中与设为默认地址，`deleteAddressSucc` 删除地址，`jumpAddAddressActivity` 跳新增地址。
+      summary: 安卓个人中心与设置在 ucenter 模块：UserCenterFragment 我的主 Fragment、MyAccountActivity 账号页，设置项分散在 PermissionManageActivity、PrivacyActivity、ScreenLockConfigActivity、LanguageActivity
+        等独立 Activity 中。
+      known_gaps:
+      - UserCenterFragment、MyAccountActivity、LanguageActivity、PYStudentInfoActivity 无独立 ARouter @Route（route 留空）；安卓主“设置”首页在
+        107 ucenter Activity 库存中没有单独以 SettingActivity 命名的路由页（设置项入口多由个人中心 Fragment 菜单分发到上述各子设置 Activity），如需菜单映射可搜
+        UserCenterFragment 点击事件。
+    ios:
+      components:
+      - XesAppUserCenter
+      - XesAppMain
+      pages:
+      - name: XesAppMineController
+        component: XesAppMain
+        source: XesAppMain/XesAppMain/Class/Mine/Mine/Controller/XesAppMineController.m:80
+        route: ''
+        role: entry
+        summary: iOS 个人中心（我的 Tab）主控制器（Tab 根页面，无独立 URL scheme route）：`-viewDidLoad` 与 `-createUI` 构建我的页面表格与导航，处理头像随滚动渐变（`-updateMineNavAvatarAlphaForScrollOffsetY:`）和未读/消息等跳转（源码含服务中心
+          `talxesapp://Main/ServiceCenter`、优惠券 `talxesapp://mine/coupon`、扫码 `xclapp://myinfo/scancode` 等入口 URL）。
+      - name: XesAppMyAccountVC
+        component: XesAppUserCenter
+        source: XesAppUserCenter/Classes/ViewController/Account/XesAppMyAccountVC.m:44
+        route: talxesapp://UserCenter/MyAccountVC
+        role: list
+        summary: iOS 我的账号/多账号管理页（`talxesapp://UserCenter/MyAccountVC`）：`-loadData` 加载账号列表，`-changeAccount:` 切换账号，`-unbindAccount:isMain:`
+          解绑账号，`-managerStudentClick:` 管理学员与 `-addStudentClick:` 添加学员，`-gotoEditUserInfo:` 跳编辑资料。
+      - name: XesAppStudentInfoViewController
+        component: XesAppUserCenter
+        source: XesAppUserCenter/Classes/ViewController/Account/XesAppStudentInfoViewController.m:81
+        route: talxesapp://UserCenter/studentInfo
+        role: list
+        summary: iOS 学员信息页（`talxesapp://UserCenter/studentInfo`）：`-viewDidLoad` 初始化表格，`-getStudentSchoolData` 与
+          `-getFirstContactInfoData` 分别拉取学校/学员数据与第一联系人信息，并提供地址选择跳转（`talxesapp://UserCenter/SelectAddress`）。
+      - name: XesAppSelectAddressVC
+        component: XesAppUserCenter
+        source: XesAppUserCenter/Classes/ViewController/ShoppingAddress/XesAppSelectAddressVC.m:43
+        route: talxesapp://UserCenter/SelectAddress
+        role: list
+        summary: iOS 收货地址列表选择页（`talxesapp://UserCenter/SelectAddress`）：`-loadData` 加载地址列表，`-getPlaintextPhoneWithAddressModel:success:`
+          获取明文联系电话展示，`-addReceiveAdress:` 新增地址，支持设默认地址（`-getSelectedPlaintextPhoneWithAddressId:isDefaultAddress:`）。
+      - name: XesAppChangeNameViewController
+        component: XesAppUserCenter
+        source: XesAppUserCenter/Classes/ViewController/Account/XesAppChangeNameViewController.m:23
+        route: ''
+        role: action
+        summary: iOS 修改姓名页（原生 push，无独立 URL route）：`-onDidTextfieldTextChange:` 监听输入并通过 `-updatRightBtnState` 控制右上角保存按钮可用态，`-onSubmit`
+          提交修改后 `-navigationControllerPopBack:` 返回。
+      - name: XesAppAddAddressVC
+        component: XesAppUserCenter
+        source: XesAppUserCenter/Classes/ViewController/ShoppingAddress/XesAppAddAddressVC.m:34
+        route: ''
+        role: action
+        summary: iOS 新增/编辑收货地址页（原生 push，无独立 URL route）：`-loadEditData`/`-loadAddressData` 加载地址编辑数据与省市区数据，`-saveAdress`
+          保存地址（组装参数 `-getAddressParams`/`-getCheckAddressParams` 并经 `-checkAddress:` 校验与地址错误弹窗）。
+      summary: iOS 个人中心主页在 XesAppMain 的 XesAppMineController，账号/学员/地址设置在 XesAppUserCenter Pod 的 Account 与 ShoppingAddress
+        目录下（库存 URL route 页 + 已核实的原生 push 子页）。
+      known_gaps:
+      - XesAppMineController（Tab 根页）、XesAppChangeNameViewController、XesAppAddAddressVC 无独立 URL scheme route（route
+        留空，已核实源码补入组件库存）；iOS 设置内的隐私政策/关于页部分通过 WebView H5 打开（可在 XesAppMineController 或通用 Browser 中查 URL）。

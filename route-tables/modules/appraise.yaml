@@ -1,0 +1,105 @@
+schema_version: 1
+module:
+  id: appraise
+  name: 评价
+  aliases:
+  - 评价
+  - 课程评价
+  - 老师评价
+  - 教师评价
+  - 校区评价
+  - 场馆评价
+  - 评价列表
+  - 师生评价
+  - Appraise
+  - Evaluate
+  business: 课程与师生/校区/场馆评价体系：课后评价页（评分星级、标签选择、评价文案、切换老师/校区）、班级与场馆合并评价容器、历史评价列表页以及换老师后的补充评价。边界：口语评测（英语发音打分 OralEvaluate）不属于本模块；个人学习报告类页面不归本模块，本模块聚焦用户对老师/课程/场馆的点评。
+  platforms:
+    harmony:
+      components:
+      - XesCourseCenter
+      pages:
+      - name: AppraisePage
+        component: XesCourseCenter
+        source: XesCourseCenter/src/main/ets/courseAndVenueAppraise/AppraisePage.ets:38
+        route: talxesapp://CourseAndVenue/AppraisePage
+        role: entry
+        summary: 鸿蒙课程与校区评价主页面（`talxesapp://CourseAndVenue/AppraisePage`）：`getCurriculum` 拉取课程信息、`getEvaluateTabsInfo`
+          获取评价 Tab 配置，`labelListBuilder` 渲染标签，`getScoreLevel` 处理评分等级，`submitAppraiseInfo` 与 `submitVenueAppraiseInfo`
+          分别提交课程评价与校区评价。
+      - name: VenueEvaluationPage
+        component: XesMine
+        source: XesMine/src/main/ets/components/venueEvaluation/VenueEvaluationPage.ets:15
+        route: talxesapp://Mine/VenueEvaluationPage
+        role: list
+        summary: 鸿蒙校区/场馆评价页（`talxesapp://Mine/VenueEvaluationPage`）：`getVenueEvaluateInfo` 获取校区评价信息，`evaluationLabel`
+          渲染评价标签，`build` 构建校区评价页（位于 XesMine 的 venueEvaluation 目录，已随页面组件纳入模块工作区）。
+      summary: 鸿蒙师生课程评价在 XesCourseCenter 的 AppraisePage（同时支持课程与校区提交），另有 XesMine 下的 VenueEvaluationPage 校区评价页。
+      known_gaps:
+      - 评价接口定义与标签/星级子组件在 AppraisePage 同目录 courseAndVenueAppraise 下的非页面文件中，已随组件工作区可读；口语评测 OralEvaluate 属英语学科评测，刻意未混入。
+    android:
+      components:
+      - classgroup
+      pages:
+      - name: ClassAndVenueAppraiseActivity
+        component: classgroup
+        source: classgroup/src/main/java/com/tal/xes/app/message/mvp/view/ClassAndVenueAppraiseActivity.java
+        route: /evaluate/classAndVenueAppraise
+        role: entry
+        summary: 安卓班级与场馆合并评价容器 Activity（ARouter `/evaluate/classAndVenueAppraise`）：`isClassAppraiseType` 判断当前是课程还是场馆评价并切换展示（`switchVenueClassShow`），`submitAppraise`
+          提交评价，源码含 `native://teaching_venue_appraise` 协议标识。
+      - name: ClassAppraiseActivity
+        component: classgroup
+        source: classgroup/src/main/java/com/tal/xes/app/message/mvp/view/ClassAppraiseActivity.java
+        route: /Business/XesAppCourseAppraiseVC
+        role: list
+        summary: 安卓课程评价页（ARouter `/Business/XesAppCourseAppraiseVC`）：支持 `startItsSelf`/`startItsSeft` 启动与多状态布局（空态
+          `stateEmpty`/错误 `stateError`/`doRetry` 重试），`isCanSubmit` 校验提交条件，隐藏/显示换老师与场馆相关布局（`hideShowOldTeacherLayout`/`hideShowOldVenueLayout`）。
+      - name: EvaluateListActivity
+        component: classgroup
+        source: classgroup/src/main/java/com/tal/xes/app/message/mvp/view/EvaluateListActivity.java
+        route: /evaluate/list
+        role: list
+        summary: 安卓历史评价列表页（ARouter `/evaluate/list`）：`parseIntent` 解析参数，`initAdapter` 配置列表适配器，`getEvaluateListSuc`/`getEvaluateListFail`
+          处理评价列表加载结果，`loadStatus` 管理分页加载状态。
+      - name: ClassEvaluateActivity
+        component: course
+        source: course/src/main/java/com/tal/xes/business/course/mvvm/detail/ClassEvaluateActivity.kt
+        route: /course/ClassEvaluateActivity
+        role: detail
+        summary: 安卓课程评价结果/查看页（`/course/ClassEvaluateActivity`，位于 course 模块）：`initView` 初始化视图，`setListener` 设置交互监听，`onEvaluateResult`
+          接收并处理评价结果回调（235 行轻量页，在 classgroup 评价流程旁对照阅读）。
+      summary: 安卓评价主体在 classgroup 模块（班级+场馆合并评价容器、课程评价页、评价列表页），course 模块另有 ClassEvaluateActivity 评价页/结果承接。
+      known_gaps:
+      - 评分星级自定义控件与评价 Presenter/Model 在 classgroup mvp 目录非 Activity 文件中（本模块工作区可搜读）；课程页内嵌的简易评价弹窗类未全部塞入 curated pages，可搜
+        submitAppraise 或 EvaluateList 追踪。
+    ios:
+      components:
+      - XesAppMain
+      pages:
+      - name: XesAppAppraiseTeacherVC
+        component: XesAppMain
+        source: XesAppMain/XesAppMain/Class/Business/Appraise/Controller/XesAppAppraiseTeacherVC.m:44
+        route: talxesapp://Business/XesAppAppraiseTeacherVC
+        role: entry
+        summary: iOS 教师/课程评价控制器（`talxesapp://Business/XesAppAppraiseTeacherVC`）：`-requestCourseCardData` 请求课程卡片数据，`-requestTagAndStarData`
+          拉取标签与星级配置，`-checkoutSubmitBtnEnabled` 控制提交按钮可用态，`-submitAppraiseWithText:` 提交含文字的评价并做埋点（`-anaCommitAppraiseWithIsResult:toastStr:`）。
+      - name: XesAppAppraiseVenueVC
+        component: XesAppMain
+        source: XesAppMain/XesAppMain/Class/Business/Appraise/Controller/XesAppAppraiseVenueVC.m:44
+        route: talxesapp://Business/XesAppAppraiseVenueVC
+        role: list
+        summary: iOS 校区/场馆评价控制器（`talxesapp://Business/XesAppAppraiseVenueVC`）：`-requestVenueListData` 拉取校区列表，`-openVenueList`
+          打开校区选择列表，`-requestTagAndStarData` 获取标签星级，`-submitAppraiseWithText:` 提交场馆评价并在成功后走 `-appraiseSuccessActionWithShowMessage:`。
+      - name: XesAppChangeTeacherAppraiseVC
+        component: XesAppMain
+        source: XesAppMain/XesAppMain/Class/Business/Appraise/Controller/XesAppChangeTeacherAppraiseVC.m:40
+        route: talxesapp://Business/XesAppChangeTeacherAppraiseVC
+        role: action
+        summary: iOS 更换老师后的评价控制器（`talxesapp://Business/XesAppChangeTeacherAppraiseVC`）：`-requestAppraiseDataWithStuID:cardID:`
+          按学员与卡/班级 ID 拉取待评价数据，`-submitEvaluateInfo` 提交评价，成功后 `-refreshCardAppraiseWithShowMessage:` 刷新卡片评价状态。
+      summary: iOS 评价三个 VC 均集中在 XesAppMain 的 Class/Business/Appraise/Controller 目录：老师评价、场馆评价、换老师评价，统一走 Mediator
+        参数入口与标签星级请求、文案提交。
+      known_gaps:
+      - 评价标签/星级 UI 子视图与网络请求封装在 Appraise 目录的 View/ViewModel/Network 文件中（均在本模块工作区文件内可读），可搜索 submitAppraise 或 requestTagAndStarData
+        追到底层接口。

@@ -1,0 +1,142 @@
+schema_version: 1
+module:
+  id: homework-task
+  name: 作业任务
+  aliases:
+  - 作业
+  - 作业任务
+  - 作业模块
+  - 课后作业
+  - 在线作业
+  - 作业作答
+  - 主观题作业
+  - 视频作业
+  - 作业录制
+  - 作业分享
+  - 作业视频
+  - 任务中心
+  - 我的任务
+  - 学习任务
+  - 任务列表
+  - Homework
+  - TaskCenter
+  - HomeworkTask
+  business: 作业与学习任务：课后主观题作业作答、视频作业/作业视频录制与贴纸背景、作业相机浮层、作业分享（微信分享与保存相册），以及任务中心（全部任务/班级任务/周期任务等 Tab）与课堂学习任务主页。边界：错题本拍照与错题分享归
+    error-book 模块；普通课表查询归 schedule；本模块聚焦作业作答/录制/分享与任务中心容器链路。
+  platforms:
+    harmony:
+      components:
+      - XesClassLearn
+      pages:
+      - name: ClassLearnSubjectiveAnswerPage
+        component: XesClassLearn
+        source: XesClassLearn/src/main/ets/page/ClassLearnSubjectiveAnswerPage.ets:13
+        route: talxesapp://classLearn/ClassLearnSubjectiveAnswerPage
+        role: entry
+        summary: 鸿蒙主观作业/主观题作答页（`talxesapp://classLearn/ClassLearnSubjectiveAnswerPage`）：`parseParams` 解析作答页参数，`aboutToAppear`/`aboutToDisappear`
+          管理作答生命周期，`build` 组装主观题作答界面（72 行轻量页面壳，具体作答子组件在同包内可读）。
+      - name: ClassLearnVideoAnswerPage
+        component: XesClassLearn
+        source: XesClassLearn/src/main/ets/page/ClassLearnVideoAnswerPage.ets:19
+        route: talxesapp://classLearn/ClassLearnVideoAnswerPage
+        role: action
+        summary: 鸿蒙视频作业作答页（`talxesapp://classLearn/ClassLearnVideoAnswerPage`）：`initVideoUrl` 初始化视频地址，`starPlay`
+          控制播放，`getPoint` 获取知识点/标记点，`dialogBuild` 弹窗与 `eventListeners` 事件监听处理作答过程交互。
+      - name: ClassLearnHomeWorkSharePage
+        component: XesClassLearn
+        source: XesClassLearn/src/main/ets/page/ClassLearnHomeWorkSharePage.ets:19
+        route: talxesapp://classLearn/ClassLearnHomeWorkSharePage
+        role: detail
+        summary: 鸿蒙作业分享页（`talxesapp://classLearn/ClassLearnHomeWorkSharePage`）：`getSnapshotImagePixelMap` 获取作业海报截图，`shareWeChatAction`
+          分享到微信，`downloadAndSaveAction` 下载保存图片，`showDownloadSaveButton` 控制保存按钮显隐（通用 XesWebview 也会 push 到此路由）。
+      summary: 鸿蒙原生侧重作业作答与分享落地：主观题作答（ClassLearnSubjectiveAnswerPage）、视频作业（ClassLearnVideoAnswerPage）、作业分享（ClassLearnHomeWorkSharePage）都在
+        XesClassLearn/page 下；作答具体子组件在同目录 page/ 或 components/ 内。
+      known_gaps:
+      - 作业/任务列表首页（课后作业列表、任务中心首页）主要是 H5 页面或学习 Tab 内嵌页，原生页面壳较薄（作答页多为 parseParams 后交给子组件）；XesClassLearn 内非路由作答子组件文件均在本模块工作区中可搜索阅读。
+    android:
+      components:
+      - apphome
+      - commonbusiness
+      pages:
+      - name: HomeworkVideoRecordActivity
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/web/videohomework/HomeworkVideoRecordActivity.java
+        route: ''
+        role: action
+        summary: 安卓作业视频录制页（无独立 ARouter route，显式 Intent 进入）：`start` 静态启动入口，`checkPermission` 检查相机/录音权限，`initTextureView`
+          初始化相机预览，支持旋转（`rotateView`）与录制 UI 刷新（`refreshRecordingUI`），页面逻辑关联 `/ClassLearn/VideoHomeWorkPlayer` 路径。
+      - name: NewHomeworkVideoRecordActivity
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/web/videohomework/magical/NewHomeworkVideoRecordActivity.java
+        route: ''
+        role: action
+        summary: 安卓新版（魔法）作业视频录制页（videohomework/magical 包，无独立 ARouter route）：在录制基础上增加虚拟背景列表（`getVirtualBgList`/`showBgDialog`）与贴纸列表（`getStickerList`/`showStickerDialog`），同样经
+          `checkPermission` 检查权限并管理录制 UI。
+      - name: HomeworkOverlayFragment
+        component: commonbusiness
+        source: commonbusiness/src/main/java/com/xes/business/camera/overlay/HomeworkOverlayFragment.kt
+        route: ''
+        role: helper
+        summary: 安卓作业相机 Overlay 浮层 Fragment（无独立 ARouter route，58 行容器 Fragment）：`newInstance` 创建实例，`onViewCreated`
+          初始化视图，`getCurrentTabPosition` 与 `setTabLayoutVisible` 控制多 Tab 相机浮层显隐；作业判断逻辑在同文件 HomeworkCheck 相关结构中。
+      - name: AppWebViewActivity
+        component: apphome
+        source: apphome/src/main/java/com/xes/jazhanghui/activity/mvp/web/AppWebViewActivity.java
+        route: /xes/app/AppWebViewActivity
+        role: entry
+        summary: 安卓在线作业 H5 宿主与任务桥接（`/xes/app/AppWebViewActivity`）：大量 import `zuoyeonline`（作业在线）请求/响应 Bean 处理 H5
+          作业提交与刷题交互；源码含 `startHomeWorkListActivity` 作业列表跳转方法与 `xesApp_base_task_go_practice`（开始学习练习）JSBridge handler（文件
+          1849 行附近）。
+      summary: 安卓作业原生侧覆盖视频作业录制（HomeworkVideoRecordActivity 与带虚拟背景/贴纸的 NewHomeworkVideoRecordActivity）、相机浮层（HomeworkOverlayFragment），在线作业数据交互与作业列表跳转集中在
+        AppWebViewActivity 的 zuoyeonline 桥接段。
+      known_gaps:
+      - HomeworkVideoRecordActivity、NewHomeworkVideoRecordActivity、HomeworkOverlayFragment 均无独立 ARouter @Route（route
+        留空），通过显式 Intent 或父容器创建；AppWebViewActivity 很大，作业相关 handler 可用 search_project_text 搜 zuoyeonline 或 base_task
+        定位行号后按窗口读。
+    ios:
+      components:
+      - CloudLearning_TaskCenter
+      - CloudLearning_CourseLearn
+      pages:
+      - name: XCLMissionHomeMiddlePageVC
+        component: CloudLearning_TaskCenter
+        source: CloudLearning_TaskCenter/XCLMissionHome/Controller/XCLMissionHomeMiddlePageVC.m:21
+        route: talxesapp://mytask/home/hometaskmiddlepage
+        role: entry
+        summary: iOS 任务中心路由中间页（注册路由 `talxesapp://mytask/home/hometaskmiddlepage`）：`-viewDidLoad` 触发跳转，`+jumpToMissonHomeWithNavController:page:`
+          内部通过 alloc init 创建并 push `XCLMissionViewController`（源码还使用 `xclapp://study/AllTask` 路径常量）。
+      - name: XCLMissionViewController
+        component: CloudLearning_TaskCenter
+        source: CloudLearning_TaskCenter/XCLMissionHome/Controller/XCLMissionViewController.m:25
+        route: xclapp://study/AllTask
+        role: list
+        summary: iOS 任务中心主页（源码通过 XesAppRouterTool 注册资源名 `TaskCenter` 到路由 `xclapp://study/AllTask`）：`-viewDidLoad`
+          装配主视图 `-homeView` 与约束，支持横竖屏方向适配（`-orientationDidChange:` 等），`-changeTabWithPageIndex:` 切换任务 Tab。
+      - name: XCLMissionClassViewController
+        component: CloudLearning_TaskCenter
+        source: CloudLearning_TaskCenter/XCLMissionHome/Controller/XCLMissionClassViewController.m:54
+        route: ''
+        role: list
+        summary: iOS 班级任务列表 Tab 子控制器（由 XCLMissionHomeView 内部创建 classVC 属性实例，无独立 URL route）：`-requestMissionsData:`
+          与 `-requestSubjectsData` 拉取任务与学科数据，`-refreshTaskList` 刷新任务列表并监听学科通知（`-subjectNoti:`）。
+      - name: XesAppClassLearnNewViewController
+        component: CloudLearning_CourseLearn
+        source: CloudLearning_CourseLearn/ClassLearn/XesAppClassLearnNewViewController.m:39
+        route: talxesapp://ClassLearn/ClassLearnDetail/init
+        role: entry
+        summary: iOS 课堂学习/班级作业主页（`talxesapp://ClassLearn/ClassLearnDetail/init`）：`-firstGetData` 与 `-getData` 拉取课堂/任务详情数据，`-setUpUI`
+          构建学习页，页面内含跳转课程资源 H5/原生与教师评价等入口（与作业任务关联的主承载页）。
+      - name: XesAppTaskShareViewController
+        component: CloudLearning_CourseLearn
+        source: CloudLearning_CourseLearn/TaskShare/ViewController/XesAppTaskShareViewController.m:40
+        route: xclapp://courselearn/taskShare
+        role: detail
+        summary: iOS 任务分享页（`xclapp://courselearn/taskShare`）：`-showTaskShareController`/`-showShareView` 展示任务分享面板，`-savaSharedImageToAlbum:`
+          将分享海报保存到相册并处理相册权限回调（`-imageSavedToPhotosAlbum:didFinishSavingWithError:contextInfo:`）。
+      summary: iOS 任务中心在 CloudLearning_TaskCenter Pod（XCLMissionHomeMiddlePageVC 中间页 → push XCLMissionViewController
+        主页 → XCLMissionHomeView 内嵌 XCLMissionClassViewController 等 Tab 子 VC），课堂任务主页在 CloudLearning_CourseLearn，任务分享在
+        TaskShare 目录。
+      known_gaps:
+      - CloudLearning_TaskCenter 组件及其 3 个已核实页面是按本地真实源码与路由注册（含 XesAppRouterTool registerODR）补入 current.yaml 组件库存的（原
+        107 扫描只收了 HD 变体命名下的一页中间页）；XCLMissionClassViewController 为内部 Tab 子 VC（route 留空）。周期任务 Tab（XCLMissionCycleViewController）在同
+        Pod 目录内未单独列入 curated pages，可按需直接读。
