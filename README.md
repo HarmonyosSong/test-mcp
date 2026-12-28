@@ -164,7 +164,11 @@ HARMONY_MASTRA_SERVE_WEB=true npm --prefix runtime start
 | `HARMONY_AGENT_VERSION_REGISTRY_ROOT` | `version-registry` | 多端版本登记表根目录；只加载 `verified: true` 的精确 commit 映射 |
 | `HARMONY_AGENT_DIST_INDEX_FILE` | `dist-index/release-index.json.gz` | 分发平台 Release 包索引（仓库内置 gzip 产物，随镜像分发）；未登记版本的旁证来源，文件缺失时降级为无索引 |
 | `HARMONY_AGENT_GITLAB_BASE_URL` | `https://git.100tal.com` | 版本快照 GitLab API 地址 |
-| `HARMONY_AGENT_GITLAB_TOKEN` | 空 | GitLab API 只读 token；为空时只复用已有精确快照，禁止提交到仓库 |
+| `HARMONY_AGENT_GITLAB_TOKEN` | 空（回退读 `ANALYSIS_GIT_TOKEN`） | GitLab API 只读 token；为空时只复用已有精确快照或本地 mirror，禁止提交到仓库 |
+| `HARMONY_AGENT_PACKAGE_GIT_SECRET` | 空 | 打包记录接口 `packageGitInfo` 签名密钥；非空才启用组件精确 commit 优先链与“未给版本查接口实时最新包”（基地址 `HARMONY_AGENT_PACKAGE_GIT_BASE_URL` 默认 `https://store.speiyou.com`） |
+| `HARMONY_AGENT_MIRROR_DIR` | 空 | 本地 git mirror 目录；配置后优先从 mirror 物化 worktree 快照，失败再回退 GitLab archive |
+| `HARMONY_AGENT_SNAPSHOT_GC_ENABLED` 等 | `true` | 快照缓存清理（`HARMONY_AGENT_SNAPSHOT_GC_INTERVAL_HOURS` 默认 `6`、`PROTECT_HOURS` 默认 `72`，多仓/单仓/派生配额默认 4096/6144/2048 MB） |
+| `LOG_MCP_CLIENT_TIMEOUT_MS` | `60000` | Runtime 调用 log-mcp 的客户端超时（区别于 log-mcp 服务端 `LOG_MCP_TIMEOUT_MS` 默认 `30000`） |
 | `HARMONY_AGENT_GITLAB_TIMEOUT_MS` | `180000` | GitLab commit/archive 请求超时（聚合组件仓快照实测 ~87s，默认 3 分钟留余量） |
 | `HARMONY_AGENT_KNOWLEDGE_CASES_DIR` | `<data-root>/knowledge-cases` | 终态诊断案例归档目录（沿用历史目录名）；设置后优先于数据根 |
 | `HARMONY_AGENT_MODEL` | `deepseek:deepseek-flash` | 环境模式使用的正式支持模型；其他 provider/model 仍可配置但处于实验或未验收状态 |
