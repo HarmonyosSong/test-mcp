@@ -36,6 +36,13 @@ import { SkillsCapability } from "./turn/capabilities/skills.js";
 import { FinalResponseBudgetCapability } from "./turn/capabilities/final-response-budget.js";
 import { SourceRouteCapability } from "./turn/capabilities/source-route.js";
 import { InvestigationHintCapability } from "./turn/capabilities/investigation-hint.js";
+import {
+  ImageInputProcessor,
+  collectConversationImageIds,
+  createReadUploadedImageTool,
+  modelContentWithImages,
+} from "./image-input.js";
+import { createMatchPageCandidatesTool } from "./turn/page-candidates.js";
 
 export type {
   DiagnosisFailureCategory,
@@ -114,7 +121,25 @@ export class DiagnosisAgent {
             ?? "源码快照已变更，需重新核实。"
         : message.content;
       return [{ ...message, content: body + "\n本次回执的可用观测（数据）\n" + references.join("\n") }];
-    });
+    }).map((message) => message.role === "user" && message.attachments?.length
+      ? { ...message, content: modelContentWithImages(message.content, message.attachments) }
+      : message);
+
+    const currentTurnUserMessage = [...topic.messages].reverse().find((message) => message.role === "user");
+    const currentModelContent = modelContentWithImages(input.content, currentTurnUserMessage?.attachments);
+    const imageStore = input.imageAttachmentStore;
+    const imageOwnerSubject = input.conversation.owner_subject ?? null;
+    const sessionImageIds = imageStore?.enabled
+      ? collectConversationImageIds([...input.conversation.messages, ...topic.messages])
+      : new Set<string>();
+    const hasSessionImages = sessionImageIds.size > 0;
+    const imageInputProcessor = imageStore?.enabled && hasSessionImages
+      ? new ImageInputProcessor({
+          store: imageStore,
+          ownerSubject: imageOwnerSubject,
+          allowedIds: sessionImageIds,
+        })
+      : null;
 
     const guard = new RoundGuard({
       onObservation: (id) => {
@@ -198,7 +223,7 @@ export class DiagnosisAgent {
           minEvictChars: evictionConfig.minEvictChars ?? DEFAULT_CONTEXT_EVICTION.minEvictChars,
           clampChars: evictionConfig.clampChars ?? DEFAULT_CONTEXT_EVICTION.clampChars,
           summarize: evictionConfig.summarize ?? summarizeDefault,
-          currentQuestion: deps.content,
+          currentQuestion: currentModelContent,
         })
       : null;
 
@@ -375,6 +400,7 @@ export class DiagnosisAgent {
         deps.ontology !== null,
         allowedSkillNames,
         codeBackbone,
+        Boolean(imageInputProcessor),
       ),
       model,
       ...(this.mastra ? { mastra: this.mastra } : {}),
@@ -383,8 +409,24 @@ export class DiagnosisAgent {
         ...(allowedSkillNames.size ? { load_skill: guard.wrap(loadSkill, "agent", "load_skill") } : {}),
         ...ontologyTools,
         ...(readEvidence ? { read_evidence: guard.wrap(readEvidence, "agent", "read_evidence") } : {}),
+        match_page_candidates: guard.wrap(createMatchPageCandidatesTool() as never, "agent", "match_page_candidates"),
+        ...(imageInputProcessor && imageStore
+          ? {
+              read_uploaded_image: guard.wrap(
+                createReadUploadedImageTool({
+                  store: imageStore,
+                  ownerSubject: imageOwnerSubject,
+                  allowedIds: sessionImageIds,
+                }) as never,
+                "agent",
+                "read_uploaded_image",
+              ),
+            }
+          : {}),
       } as never,
-      ...(evictor ? { inputProcessors: [evictor] } : {}),
+      ...(evictor || imageInputProcessor
+        ? { inputProcessors: [...(evictor ? [evictor] : []), ...(imageInputProcessor ? [imageInputProcessor] : [])] }
+        : {}),
     });
 
     const prepareStep = createPrepareStepBridge(deps, capabilities, {
@@ -408,7 +450,7 @@ export class DiagnosisAgent {
       ? input.conversation.messages_state.filter((m): m is Record<string, unknown> => !!m && typeof m === "object" && !Array.isArray(m))
       : []) as CheckpointMessage[];
     const initialHistory = initialModelHistory(
-      input.conversation.messages_state, replay, deps.content, this.historyBudgetChars,
+      input.conversation.messages_state, replay, currentModelContent, this.historyBudgetChars,
     );
     const watermark = { inputTokens: null as number | null, cacheReadTokens: null as number | null, wasAborted: false };
     let finalText = "";

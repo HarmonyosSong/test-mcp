@@ -147,6 +147,7 @@ export interface DiagnosisRunInput {
     id: string;
     created_at?: string | null;
     model_override?: string | null;
+    owner_subject?: string | null;
     messages: ChatMessage[];
     messages_state?: Array<Record<string, unknown>>;
     evidence_state: unknown;
@@ -173,6 +174,7 @@ export interface DiagnosisRunInput {
   /** Ontology 源码路由表组件提示；缺省由运行时加载默认路由表。 */
   sourceRouteTable?: readonly SourceRouteTableComponent[];
   sourceRouteModules?: readonly SourceRouteModuleHint[];
+  imageAttachmentStore?: import('../../capabilities/image-attachment-store.js').ImageAttachmentStore;
   /** 每步在 system 提示中重注入已加载 Skill 正文；默认开启，传 false 可关闭（用于对照实验）。 */
   skillReinjection?: boolean;
   toolsets?: ToolsetsInput;

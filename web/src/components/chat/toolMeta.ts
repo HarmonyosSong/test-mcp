@@ -6,6 +6,8 @@ export interface ToolActionInfo {
 const EXACT_TOOL_ACTIONS: Record<string, ToolActionInfo> = {
   ontology_map: { title: '查看模块地图与代码菜单', group: 'source' },
   ontology_read: { title: '按方法读取源码', group: 'source' },
+  match_page_candidates: { title: '匹配截图候选页面', group: 'source' },
+  read_uploaded_image: { title: '查看用户上传的图片', group: 'source' },
   read_project_file: { title: '读取源码文件', group: 'source' },
   search_project_text: { title: '搜索代码文本', group: 'source' },
   list_project_files: { title: '列出项目文件', group: 'source' },
@@ -125,6 +127,20 @@ export function toolArgumentSubtitle(
     const cleaned = (stepSummary || '').replace(/^调用\s+\S+\s*/, '').trim();
     return shortText(cleaned || toolArgumentFallbackLabel(tool), 72);
   };
+
+  if (tool === 'match_page_candidates') {
+    const title = str('title');
+    const query = str('query');
+    const buttons = Array.isArray(args.buttons) ? args.buttons.filter((b): b is string => typeof b === 'string') : [];
+    const platform = str('platform');
+    const head = title ? `标题「${title}」` : query ? `关键词「${query}」` : buttons.length ? `按钮「${buttons.slice(0, 2).join('、')}」` : '界面文字线索';
+    return shortText(`${platform ? `${platformLabel(platform)} · ` : ''}${head}`, 72);
+  }
+
+  if (tool === 'read_uploaded_image') {
+    const id = str('attachment_id');
+    return id ? `重看用户图片 ${id.slice(0, 8)}…` : '按 ID 重新读取用户图片';
+  }
 
   if (tool === 'ontology_map') {
     const page = str('page');

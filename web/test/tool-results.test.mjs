@@ -9,6 +9,8 @@ import {
   extractMetrics,
   extractSearchResult,
   parseNumberedLines,
+  extractPageCandidates,
+  extractUploadedImageId,
 } from '../src/components/chat/toolResultParsing.ts';
 
 test('中文动作映射覆盖核心源码/日志/协查工具，未知工具给友好兜底', () => {
@@ -197,4 +199,36 @@ test('真实 query Markdown 投影标题拆分为来源名 + total/count 公共�
   assert.equal(t.groups[0].title, 'logcenter（40 条）');
   assert.ok(t.groups[0].commonLines.some((l) => l.includes('total=212') && l.includes('count=40')));
   assert.equal(t.groups[0].rows[0][1], 'hello | world');
+});
+
+test('截图相关工具：中文动作、参数副标、候选页卡片与已读图片提取', () => {
+  assert.equal(toolActionInfo('match_page_candidates').title, '匹配截图候选页面');
+  assert.equal(toolActionInfo('read_uploaded_image').title, '查看用户上传的图片');
+  const sub = toolArgumentSubtitle('match_page_candidates', '', JSON.stringify({ title: '跨报成功记录', buttons: ['去结算', '重新跨报'] }));
+  assert.ok(sub.includes('跨报成功记录'), sub);
+
+  const model = extractPageCandidates('match_page_candidates', {
+    count: 1,
+    candidates: [{
+      name: 'CrossReportSucceedListPage',
+      platform: 'harmony',
+      component: 'XesOrder',
+      route: 'talxesapp://order/CrossReportSucceedListPage',
+      source: 'XesOrder/.../CrossReportSucceedListPage.ets:32',
+      module_id: 'cross-report',
+      summary: '跨报成功记录页',
+      score: 86,
+      matched_clues: ['按钮:去结算'],
+    }],
+  });
+  assert.ok(model);
+  assert.equal(model.candidates.length, 1);
+  assert.equal(model.candidates[0].name, 'CrossReportSucceedListPage');
+  assert.equal(model.candidates[0].matchedClues[0], '按钮:去结算');
+  assert.equal(extractPageCandidates('ontology_map', { candidates: [] }), null);
+
+  const id = '9b8f7d6c-1234-4abc-8def-0123456789ab';
+  assert.equal(extractUploadedImageId('read_uploaded_image', `[用户图片附件 id=${id}]`), id);
+  assert.equal(extractUploadedImageId('read_uploaded_image', { content: [{ type: 'text', text: `[用户图片附件 id=${id}]` }] }), id);
+  assert.equal(extractUploadedImageId('read_project_file', 'x'), null);
 });

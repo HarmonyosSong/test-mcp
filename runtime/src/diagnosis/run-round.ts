@@ -11,10 +11,12 @@ import { join } from 'node:path';
 import { loadRuntimeConfig } from '../config.js';
 
 import type {
+  ChatAttachment,
   ChatMessage,
   ConversationRecord,
 } from '../domain/schemas.js';
 import type { CapabilityMcp } from '../capabilities/mcp.js';
+import type { ImageAttachmentStore } from '../capabilities/image-attachment-store.js';
 import { createRoundCapabilitySession, type CapabilitySession, type CapabilityContext } from '../capabilities/session.js';
 import type { ToolsetsInput } from '@mastra/core/agent';
 import { createLazySourceToolset, LazySourceHolder } from '../capabilities/lazy-source.js';
@@ -118,6 +120,7 @@ export interface RunDiagnosisRoundOptions {
     contractsDir: string;
     snapshotDir: string;
   };
+  imageAttachmentStore?: ImageAttachmentStore;
 }
 
 export interface RunDiagnosisRoundInput {
@@ -127,6 +130,7 @@ export interface RunDiagnosisRoundInput {
   modelConfiguration: ModelConfiguration;
   conversation: ConversationRecord;
   content: string;
+  attachments?: ChatAttachment[];
   runId?: string;
   abortSignal?: AbortSignal;
   onPrepared?: (info: {
@@ -653,7 +657,7 @@ function roundRedactor(
 
 /** Persist admission before Web sends HTTP 200 or starts any capability clients. */
 export async function prepareDiagnosisRound(
-  input: Pick<RunDiagnosisRoundInput, 'store' | 'modelConfiguration' | 'content' | 'conversation' | 'runId'>,
+  input: Pick<RunDiagnosisRoundInput, 'store' | 'modelConfiguration' | 'content' | 'attachments' | 'conversation' | 'runId'>,
 ): Promise<PreparedDiagnosisRound> {
   const { store, modelConfiguration } = input;
   const redact = roundRedactor(modelConfiguration, input.conversation, input.content);
@@ -664,6 +668,7 @@ export async function prepareDiagnosisRound(
     id: `msg-${randomUUID().replaceAll('-', '').slice(0, 10)}`,
     role: 'user',
     content,
+    ...(input.attachments?.length ? { attachments: input.attachments } : {}),
     steps: [],
     status: 'completed',
     error: null,
@@ -697,7 +702,8 @@ export async function prepareDiagnosisRound(
     if (!latest.messages.some((message) => message.id === userMessage.id)) latest.messages.push(userMessage);
     if (!latest.messages.some((message) => message.id === assistantMessage.id)) latest.messages.push(assistantMessage);
     if (latest.title === '新会话') {
-      latest.title = content.length > 30 ? `${content.slice(0, 30)}…` : content;
+      const titleSource = content || (input.attachments?.length ? '图片分析' : '');
+      latest.title = titleSource.length > 30 ? `${titleSource.slice(0, 30)}…` : titleSource;
     }
     latest.updated_at = new Date().toISOString();
     // 绑定字段整组施加：调用方（web 路由的 clearIncompleteSourceBinding 等）在内存副本上的
@@ -925,6 +931,7 @@ export async function runDiagnosisRound(input: RunDiagnosisRoundInput): Promise<
       softDeadlineAt,
       sourceRouteTable: options.sourceRouteTable ?? routeDefaults?.components,
       sourceRouteModules: options.sourceRouteModules ?? routeDefaults?.modules,
+      imageAttachmentStore: options.imageAttachmentStore,
       skillReinjection: options.skillReinjection,
       finalResponseBudget: options.finalResponseBudget,
       messageId: assistantMessage.id,

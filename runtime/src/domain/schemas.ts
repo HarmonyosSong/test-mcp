@@ -315,6 +315,29 @@ export const FinalDeliverySchema = z.object({
 });
 export type FinalDelivery = z.infer<typeof FinalDeliverySchema>;
 
+export const VideoFrameMetaSchema = z.object({
+  group_id: z.string().min(1).max(64),
+  filename: z.string().min(1).max(200),
+  duration_ms: z.number().int().min(0),
+  timestamp_ms: z.number().int().min(0),
+  index: z.number().int().min(0),
+  total: z.number().int().min(1).max(16),
+});
+export type VideoFrameMeta = z.infer<typeof VideoFrameMetaSchema>;
+
+export const ChatAttachmentSchema = z.object({
+  id: z.string().uuid(),
+  kind: z.enum(['image', 'video_frame']).default('image'),
+  filename: z.string().min(1).max(200),
+  media_type: z.enum(['image/png', 'image/jpeg', 'image/webp']),
+  size: z.number().int().positive(),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  url: z.string().min(1).max(500),
+  video: VideoFrameMetaSchema.optional(),
+});
+export type ChatAttachment = z.infer<typeof ChatAttachmentSchema>;
+
 export const ChatMessageSchema = z.object({
   response_context: ResponseContextSchema.optional(),
   final_delivery: FinalDeliverySchema.optional(),
@@ -324,6 +347,7 @@ export const ChatMessageSchema = z.object({
   id: z.string().default(defaultMessageId),
   role: z.enum(['user', 'assistant']),
   content: z.string().default(''),
+  attachments: z.array(ChatAttachmentSchema).max(16).optional(),
   steps: z.array(ToolEventSchema).default([]),
   status: ChatMessageStatusSchema.default('completed'),
   error: nullableText.default(null),
@@ -495,7 +519,10 @@ export const CreateConversationRequestSchema = z.strictObject({
 });
 
 export const SendMessageRequestSchema = z.object({
-  content: z.string().trim().min(1).max(20_000),
+  content: z.string().trim().max(20_000).default(''),
+  attachment_ids: z.array(z.string().uuid()).max(16).default([]),
+}).refine((value) => value.content.length > 0 || value.attachment_ids.length > 0, {
+  message: '请输入文字或添加图片',
 });
 
 /** Opik 固定 SSE 入口：可省略 conversation_id，由服务端自动建会话。 */

@@ -620,6 +620,54 @@ export interface OntologyMenuModel {
   knownGaps: string[];
 }
 
+export interface PageCandidateItem {
+  name: string;
+  platform: string;
+  component: string;
+  route: string | null;
+  source: string | null;
+  moduleId: string | null;
+  summary: string;
+  score: number;
+  matchedClues: string[];
+}
+
+export interface PageCandidateModel {
+  candidates: PageCandidateItem[];
+}
+
+export function extractPageCandidates(tool: string, rawOutput: unknown): PageCandidateModel | null {
+  if (tool !== 'match_page_candidates') return null;
+  const output = unwrapToolOutput(rawOutput);
+  if (!isRecord(output) || !Array.isArray(output.candidates)) return null;
+  const candidates: PageCandidateItem[] = [];
+  for (const item of output.candidates) {
+    if (!isRecord(item) || typeof item.name !== 'string') continue;
+    candidates.push({
+      name: item.name,
+      platform: typeof item.platform === 'string' ? item.platform : '',
+      component: typeof item.component === 'string' ? item.component : '',
+      route: typeof item.route === 'string' ? item.route : null,
+      source: typeof item.source === 'string' ? item.source : null,
+      moduleId: typeof item.module_id === 'string' ? item.module_id : null,
+      summary: typeof item.summary === 'string' ? item.summary : '',
+      score: Number(item.score) || 0,
+      matchedClues: Array.isArray(item.matched_clues)
+        ? item.matched_clues.filter((c): c is string => typeof c === 'string').slice(0, 8)
+        : [],
+    });
+  }
+  return { candidates };
+}
+
+export function extractUploadedImageId(tool: string, rawOutput: unknown): string | null {
+  if (tool !== 'read_uploaded_image') return null;
+  const unwrapped = unwrapToolOutput(rawOutput);
+  const text = typeof unwrapped === 'string' ? unwrapped : JSON.stringify(unwrapped ?? '');
+  const match = text.match(/\[用户图片附件 id=([0-9a-fA-F-]{36})\]/);
+  return match ? match[1]!.toLowerCase() : null;
+}
+
 export function extractOntologyMenu(tool: string, rawOutput: unknown): OntologyMenuModel | null {
   if (tool !== 'ontology_map') return null;
   const output = unwrapToolOutput(rawOutput);

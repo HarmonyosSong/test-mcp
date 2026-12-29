@@ -138,6 +138,7 @@ export async function streamChatMessage(
   content: string,
   options: {
     signal?: AbortSignal;
+    attachmentIds?: string[];
     onEvent?: (event: AguiEvent, conversation: ChatConversation | null) => void;
     /** 事件流彻底结束（含终态后的后台协查补推阶段）时触发。 */
     onClose?: () => void;
@@ -145,7 +146,10 @@ export async function streamChatMessage(
 ): Promise<ChatConversation> {
   return readEventStream<ChatConversation>(
     apiPath(`/conversations/${conversationId}/messages`),
-    { content },
+    {
+      content,
+      ...(options.attachmentIds?.length ? { attachment_ids: options.attachmentIds } : {}),
+    },
     {
       signal: options.signal,
       onEvent: options.onEvent,

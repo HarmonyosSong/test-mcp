@@ -8,16 +8,23 @@ import {
   LoaderCircle,
   ScanSearch,
   Wrench,
+  X,
+  Film,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ChatProgress } from '../../hooks/useChatSessions';
 import { api } from '../../api';
+import { apiPath } from '../../auth/paths';
 import { CaseReviewForm } from './CaseReviewForm';
 import { estimateCost, formatCost, formatDate, formatTokens } from '../../format';
 import type {
   ChatConversation,
   FailureReason,
   ResolutionState,
+  ChatImageAttachment,
   ChatMessage,
   ModelStatus,
 } from '../../types';
@@ -56,7 +63,7 @@ interface ChatThreadProps {
   modelStatus: ModelStatus;
   contextWindows: Record<string, number>;
   modelPrices: Record<string, { input: number; output: number }>;
-  onSend: (content: string) => void;
+  onSend: (content: string, attachmentIds?: string[]) => void;
   onStop: () => void;
   onModelChange: (spec: string) => void;
   progress: ChatProgress | null;
@@ -72,9 +79,10 @@ function inferContextWindow(modelName: string): number | undefined {
   return match[2] === 'm' ? value * 1_048_576 : value * 1_024;
 }
 
-/** 用户消息气泡:支持拖选复制,也提供一键复制按钮(深色气泡上选区不明显)。 */
+/** 用户消息气泡:支持图片网格与视频关键帧组展示、翻页大图预览与文本复制。 */
 function UserMessage({ message }: { message: ChatMessage }) {
   const [copied, setCopied] = useState(false);
+  const [preview, setPreview] = useState<{ list: ChatImageAttachment[]; index: number } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
@@ -83,6 +91,28 @@ function UserMessage({ message }: { message: ChatMessage }) {
     },
     [],
   );
+
+  useEffect(() => {
+    if (!preview) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPreview(null);
+      if (event.key === 'ArrowLeft') {
+        setPreview((prev) => (prev && prev.list.length > 1 ? { ...prev, index: (prev.index - 1 + prev.list.length) % prev.list.length } : prev));
+      }
+      if (event.key === 'ArrowRight') {
+        setPreview((prev) => (prev && prev.list.length > 1 ? { ...prev, index: (prev.index + 1) % prev.list.length } : prev));
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [preview]);
+
+  const attachments = message.attachments ?? [];
+  const plainImages = attachments.filter((att) => att.kind !== 'video_frame' || !att.video);
+  const videoFrames = attachments
+    .filter((att) => att.kind === 'video_frame' && att.video)
+    .sort((a, b) => (a.video!.timestamp_ms - b.video!.timestamp_ms) || (a.video!.index - b.video!.index));
+  const videoMeta = videoFrames[0]?.video;
 
   const copyContent = async () => {
     try {
@@ -104,25 +134,107 @@ function UserMessage({ message }: { message: ChatMessage }) {
     timer.current = setTimeout(() => setCopied(false), 1500);
   };
 
+  const currentPreview = preview?.list[preview.index];
+
   return (
     <div className="chat-message chat-message-user">
       <div className="chat-bubble-wrap">
-        <div className="chat-bubble" id={`user-bubble-${message.id}`}>
-          {message.content}
-        </div>
-        <MagneticButton
-          type="button"
-          className="chat-copy-button"
-          onClick={copyContent}
-          title={copied ? '已复制' : '复制'}
-          aria-label={copied ? '已复制' : '复制这条消息'}
-        >
-          <span className="copy-icon-swap" key={copied ? 'copied' : 'copy'}>
-            {copied ? <Check size={14} /> : <Copy size={14} />}
-          </span>
-        </MagneticButton>
+        {plainImages.length ? (
+          <div className="chat-attachment-grid">
+            {plainImages.map((att, idx) => (
+              <button
+                type="button"
+                key={att.id}
+                className="chat-attachment-thumb"
+                onClick={() => setPreview({ list: plainImages, index: idx })}
+                title={`${att.filename}（${att.width}×${att.height}，点击放大）`}
+              >
+                <img src={apiPath(att.url)} alt={att.filename} loading="lazy" />
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {videoMeta && videoFrames.length ? (
+          <div className="chat-video-card">
+            <div className="chat-video-card-head">
+              <Film size={14} />
+              <strong title={videoMeta.filename}>{videoMeta.filename}</strong>
+              <span>{(videoMeta.duration_ms / 1000).toFixed(1)}s · {videoFrames.length} 帧关键画面</span>
+            </div>
+            <div className="chat-video-strip">
+              {videoFrames.map((att, idx) => (
+                <button
+                  type="button"
+                  key={att.id}
+                  className="chat-video-frame-thumb"
+                  onClick={() => setPreview({ list: videoFrames, index: idx })}
+                  title={`第 ${idx + 1} 帧 · ${(att.video!.timestamp_ms / 1000).toFixed(1)}s（点击放大，左右方向键切换）`}
+                >
+                  <img src={apiPath(att.url)} alt={`第 ${idx + 1} 帧`} loading="lazy" />
+                  <span className="chat-video-frame-time">{(att.video!.timestamp_ms / 1000).toFixed(1)}s</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        {message.content ? (
+          <div className="chat-bubble" id={`user-bubble-${message.id}`}>
+            {message.content}
+          </div>
+        ) : null}
+        {message.content ? (
+          <MagneticButton
+            type="button"
+            className="chat-copy-button"
+            onClick={copyContent}
+            title={copied ? '已复制' : '复制'}
+            aria-label={copied ? '已复制' : '复制这条消息'}
+          >
+            <span className="copy-icon-swap" key={copied ? 'copied' : 'copy'}>
+              {copied ? <Check size={14} /> : <Copy size={14} />}
+            </span>
+          </MagneticButton>
+        ) : null}
       </div>
       <time className="chat-message-time">{formatDate(message.created_at)}</time>
+      {preview && currentPreview && createPortal(
+        <div className="chat-image-lightbox" role="dialog" aria-modal="true" aria-label={currentPreview.filename} onClick={() => setPreview(null)}>
+          <div className="chat-image-lightbox-inner" onClick={(event) => event.stopPropagation()}>
+            <div className="chat-image-lightbox-bar">
+              <span>
+                {currentPreview.video
+                  ? `第 ${preview.index + 1}/${preview.list.length} 帧 · 时间点 ${(currentPreview.video.timestamp_ms / 1000).toFixed(1)}s · ${currentPreview.video.filename}`
+                  : `${currentPreview.filename}（${currentPreview.width}×${currentPreview.height}）${preview.list.length > 1 ? ` · ${preview.index + 1}/${preview.list.length}` : ''}`}
+              </span>
+              <button type="button" onClick={() => setPreview(null)} aria-label="关闭大图预览"><X size={16} /> 关闭</button>
+            </div>
+            <div className="chat-image-lightbox-stage">
+              {preview.list.length > 1 && (
+                <button
+                  type="button"
+                  className="chat-lightbox-nav is-prev"
+                  onClick={() => setPreview({ ...preview, index: (preview.index - 1 + preview.list.length) % preview.list.length })}
+                  aria-label="上一帧"
+                >
+                  <ChevronLeft size={24} />
+                </button>
+              )}
+              <img src={apiPath(currentPreview.url)} alt={currentPreview.filename} />
+              {preview.list.length > 1 && (
+                <button
+                  type="button"
+                  className="chat-lightbox-nav is-next"
+                  onClick={() => setPreview({ ...preview, index: (preview.index + 1) % preview.list.length })}
+                  aria-label="下一帧"
+                >
+                  <ChevronRight size={24} />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }
@@ -784,7 +896,7 @@ export function ChatThread({
         onChange={onDraftChange}
         sending={sending}
         toolbarExtra={toolbarExtra}
-        onSend={(content) => { following.current = true; onSend(content); }}
+        onSend={(content, attachmentIds) => { following.current = true; onSend(content, attachmentIds); }}
         onStop={onStop}
       />
       </div>

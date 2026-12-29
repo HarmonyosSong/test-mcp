@@ -23,6 +23,7 @@ import {
 } from './bug-evaluation/index.js';
 import { EVAL_LAB_API_MOUNT, createEvalLabModule, type EvalLabModule } from './eval-lab/index.js';
 import { RepositoryCapability, SnapshotNotReadyError } from './capabilities/repository.js';
+import { ImageAttachmentStore } from './capabilities/image-attachment-store.js';
 import { CapabilityMcp, codeIndexConfigured } from './capabilities/mcp.js';
 import { loadCodeIndexScopeSummary } from './capabilities/code-index-scope.js';
 import { SkillRegistry } from './diagnosis/skills.js';
@@ -420,6 +421,7 @@ export async function createRuntimeApp(config: RuntimeConfig): Promise<RuntimeAp
         jadxPath: config.jadxPath,
         cacheRoot: resolve(config.snapshotDir, 'derived'),
       },
+      imageAttachmentStore: new ImageAttachmentStore({ config }),
     };
     app.route('/api', createConversationRoutes(store, diagnosisAgent, capabilities, modelConfiguration, {
       ...diagnosisRoundOptions,

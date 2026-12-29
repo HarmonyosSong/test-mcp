@@ -11,8 +11,21 @@ import {
   SendMessageRequestSchema,
   OpikChatMessageRequestSchema,
   SubmitMessageFeedbackSchema,
+  type ChatAttachment,
   type ConversationRecord,
+  VideoFrameMetaSchema,
+  type VideoFrameMeta,
 } from '../domain/schemas.js';
+import {
+  IMAGE_MEDIA_TYPES,
+  ImageAttachmentError,
+  ImageAttachmentStore,
+  MAX_ATTACHMENTS_PER_MESSAGE,
+  MAX_IMAGE_BYTES,
+  MAX_MODEL_IMAGE_BYTES,
+  MAX_VIDEO_FRAMES,
+  MAX_VIDEO_SOURCE_BYTES,
+} from '../capabilities/image-attachment-store.js';
 import { ConversationWriteConflictError, ProductNotFoundError, ProductStore } from '../product/store.js';
 import { saveWithRetry } from '../product/write-retry.js';
 import { DiagnosisAgent } from '../diagnosis/agent.js';
@@ -70,6 +83,7 @@ interface ConversationRouteOptions {
    * 传入后挂载 POST /opik/chat/messages；空字符串表示入口关闭（503）。
    */
   opikEvalToken?: string;
+  imageAttachmentStore?: ImageAttachmentStore;
 }
 
 function publicConversation(value: ReturnType<typeof ConversationRecordSchema.parse>) {
@@ -77,7 +91,7 @@ function publicConversation(value: ReturnType<typeof ConversationRecordSchema.pa
   return publicValue;
 }
 
-function jsonError(message: string, status: 400 | 403 | 404 | 409 | 422 | 503) {
+function jsonError(message: string, status: 400 | 403 | 404 | 409 | 413 | 415 | 422 | 503) {
   return new Response(JSON.stringify({ detail: message }), {
     status,
     headers: { 'content-type': 'application/json' },
@@ -106,6 +120,8 @@ export function createConversationRoutes(
 ): Hono<{ Variables: AuthVariables }> {
   const routes = new Hono<{ Variables: AuthVariables }>();
   const admission = options.admission ?? new InMemoryRunAdmission(4);
+  const imageStore = options.imageAttachmentStore
+    ?? (options.config ? new ImageAttachmentStore({ config: options.config }) : undefined);
   const redact = (text: string) => modelConfiguration?.redact?.(text) ?? redactSensitiveText(text);
   const publicView = (conversation: Awaited<ReturnType<ProductStore['getConversation']>>) =>
     publicConversation(redactRecord(conversation, redact));
@@ -179,6 +195,7 @@ export function createConversationRoutes(
               codeNavigationEnabled: options.config ? codeIndexConfigured(options.config) : undefined,
               decompileBinary: options.decompileBinary,
               h5Source: options.h5Source,
+              imageAttachmentStore: imageStore,
               onCompassFollowupSettled: ({ message }) => followupResolve(message.id),
               onCompassFollowupClosed: stopWaiting,
             },
@@ -598,14 +615,113 @@ export function createConversationRoutes(
     }
   });
 
+  routes.get('/attachments/config', (context) => {
+    return context.json({
+      enabled: Boolean(imageStore?.enabled),
+      mediaTypes: IMAGE_MEDIA_TYPES,
+      maxFiles: MAX_ATTACHMENTS_PER_MESSAGE,
+      maxFileBytes: MAX_IMAGE_BYTES,
+      video: {
+        enabled: Boolean(imageStore?.enabled),
+        mediaTypes: ['video/mp4', 'video/quicktime', 'video/webm'],
+        maxBytes: MAX_VIDEO_SOURCE_BYTES,
+        maxFrames: MAX_VIDEO_FRAMES,
+      },
+    });
+  });
+
+  routes.post('/attachments', async (context) => {
+    if (!imageStore?.enabled) return jsonError('图片存储（COS）尚未配置', 503);
+    const contentLength = Number(context.req.header('content-length') ?? 0);
+    if (Number.isFinite(contentLength) && contentLength > MAX_IMAGE_BYTES) {
+      return jsonError('单张图片不能超过 10MB', 413);
+    }
+    const rawBody = await context.req.arrayBuffer();
+    const body = Buffer.from(rawBody);
+    const rawFilename = context.req.header('x-filename') ?? 'image';
+    let videoFrame: VideoFrameMeta | undefined;
+    const rawVideoHeader = context.req.header('x-video-frame');
+    if (rawVideoHeader) {
+      let decoded: unknown;
+      try {
+        decoded = JSON.parse(decodeURIComponent(rawVideoHeader));
+      } catch {
+        return jsonError('X-Video-Frame 请求头不是合法编码 JSON', 400);
+      }
+      const parsedVideo = VideoFrameMetaSchema.safeParse(decoded);
+      if (!parsedVideo.success) return jsonError('视频帧元数据格式无效', 422);
+      const meta = parsedVideo.data;
+      if (meta.index >= meta.total || meta.timestamp_ms > meta.duration_ms + 1_000) {
+        return jsonError('视频帧序号或时间点越界', 422);
+      }
+      videoFrame = meta;
+    }
+    try {
+      const stored = await imageStore.put(
+        context.get('identity')?.subject,
+        rawFilename,
+        body,
+        context.req.header('content-type') ?? undefined,
+        videoFrame,
+      );
+      return context.json(stored.meta, 201);
+    } catch (error) {
+      if (error instanceof ImageAttachmentError) return jsonError(error.message, error.status);
+      throw error;
+    }
+  });
+
+  routes.get('/attachments/:attachmentId', async (context) => {
+    if (!imageStore?.enabled) return jsonError('图片存储（COS）尚未配置', 503);
+    const attachmentId = context.req.param('attachmentId');
+    try {
+      const found = await imageStore.readBytes(context.get('identity')?.subject, attachmentId);
+      if (!found) return jsonError('图片附件不存在', 404);
+      return new Response(new Uint8Array(found.bytes), {
+        status: 200,
+        headers: {
+          'content-type': found.meta.media_type,
+          'content-disposition': 'inline',
+          'x-content-type-options': 'nosniff',
+          'cache-control': 'private, no-store',
+        },
+      });
+    } catch (error) {
+      if (error instanceof ImageAttachmentError) return jsonError(error.message, error.status);
+      throw error;
+    }
+  });
+
   const startMessageStream = async (input: {
     conversationId: string;
     content: string;
+    attachmentIds?: string[];
     requestSignal: AbortSignal;
     ownerSubject?: string;
   }): Promise<Response> => {
     if (!diagnosisAgent || !capabilities || !modelConfiguration?.enabled) {
       return jsonError('聊天需要先在模型设置中配置模型', 409);
+    }
+    const attachments: ChatAttachment[] = [];
+    if (input.attachmentIds?.length) {
+      if (!imageStore?.enabled) return jsonError('图片存储（COS）尚未配置', 503);
+      let totalBytes = 0;
+      for (const attachmentId of input.attachmentIds) {
+        const stored = await imageStore.get(input.ownerSubject, attachmentId);
+        if (!stored) return jsonError('图片附件不存在或无权访问', 404);
+        totalBytes += stored.meta.size;
+        attachments.push(stored.meta);
+      }
+      if (totalBytes > MAX_MODEL_IMAGE_BYTES) return jsonError('单条消息图片总大小不能超过 40MB', 422);
+      const videoAttachments = attachments.filter((item) => item.kind === 'video_frame');
+      if (videoAttachments.length) {
+        const groupIds = new Set(videoAttachments.map((item) => item.video?.group_id));
+        if (videoAttachments.length !== attachments.length || groupIds.size !== 1 || videoAttachments.length > MAX_VIDEO_FRAMES) {
+          return jsonError(`视频消息一次只能携带 1 个视频的关键帧（最多 ${MAX_VIDEO_FRAMES} 帧），请单独发送视频`, 422);
+        }
+      } else if (attachments.length > MAX_ATTACHMENTS_PER_MESSAGE) {
+        return jsonError(`单条消息最多携带 ${MAX_ATTACHMENTS_PER_MESSAGE} 张图片`, 422);
+      }
     }
     const id = input.conversationId;
     let conversation;
@@ -638,6 +754,7 @@ export function createConversationRoutes(
         modelConfiguration,
         conversation,
         content: input.content,
+        ...(attachments.length ? { attachments } : {}),
         runId: admissionGrant.runId,
       });
     } catch (error) {
@@ -667,6 +784,7 @@ export function createConversationRoutes(
     return startMessageStream({
       conversationId: context.req.param('id'),
       content: parsedInput.data.content,
+      attachmentIds: parsedInput.data.attachment_ids,
       requestSignal: context.req.raw.signal,
       ownerSubject: context.get('identity')?.subject,
     });

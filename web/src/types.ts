@@ -109,7 +109,40 @@ export type CaseReview = {
   diagnosis?: 'correct' | 'incorrect' | 'unrated';
 };
 
+export interface ChatImageAttachment {
+  id: string;
+  kind: 'image' | 'video_frame';
+  filename: string;
+  media_type: 'image/png' | 'image/jpeg' | 'image/webp';
+  size: number;
+  width: number;
+  height: number;
+  url: string;
+  video?: {
+    group_id: string;
+    filename: string;
+    duration_ms: number;
+    timestamp_ms: number;
+    index: number;
+    total: number;
+  };
+}
+
+export interface AttachmentConfig {
+  enabled: boolean;
+  mediaTypes: string[];
+  maxFiles: number;
+  maxFileBytes: number;
+  video?: {
+    enabled: boolean;
+    mediaTypes: string[];
+    maxBytes: number;
+    maxFrames: number;
+  };
+}
+
 export interface ChatMessage {
+  attachments?: ChatImageAttachment[];
   followup_evidence?: {
     question_id: string;
     scope: Investigation['scope'];

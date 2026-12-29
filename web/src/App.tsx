@@ -346,7 +346,7 @@ function App() {
                   modelStatus={modelStatus}
                   contextWindows={meta.context_windows || {}}
                   modelPrices={meta.model_prices || {}}
-                  onSend={(content) => void chat.send(content)}
+                  onSend={(content, attachmentIds) => void chat.send(content, attachmentIds)}
                   onStop={chat.stop}
                   onModelChange={(spec) => void chat.setModelOverride(spec)}
                   progress={chat.progress}

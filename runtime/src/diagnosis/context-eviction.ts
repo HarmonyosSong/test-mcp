@@ -82,6 +82,7 @@ function buildSummaryUser(previousCheckpoint: string | null, historyText: string
 硬性要求：
 - 所有 ev-、ev-user- ID 必须原样保留并注明支撑的事实（最终回答要引用它们）；
 - 保留 uid、学员编号、订单号、traceId、serviceId、topic、版本号、commit、错误码、仓库/文件路径与代码符号原文；
+- 图片引用标记 [用户图片附件 id=...] 原样保留；未实际查看图片不得编造或转述图片内容；
 - 区分事实与推测，不臆造。
 
 <messages>

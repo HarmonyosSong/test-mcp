@@ -46,7 +46,7 @@ export interface ChatController {
   /** 仅刷新侧栏会话摘要（不重载当前详情）。 */
   refreshList: () => Promise<void>;
   remove: (id: string) => Promise<void>;
-  send: (content: string) => Promise<void>;
+  send: (content: string, attachmentIds?: string[]) => Promise<void>;
   stop: () => void;
   setModelOverride: (spec: string) => Promise<void>;
 }
@@ -201,7 +201,7 @@ export function useChatSessions({
     }
   }, [onNotice, refreshSummaries, show]);
 
-  const send = async (content: string) => {
+  const send = async (content: string, attachmentIds?: string[]) => {
     // 闭包绑定可见详情，按钮和 Enter 共享同步防重锁。
     const id = activeId;
     if (!id || id !== activeIdRef.current || switching || streamPending || requests.current.has(id)) return;
@@ -212,6 +212,7 @@ export function useChatSessions({
     try {
       await streamChatMessage(id, content, {
         signal: controller.signal,
+        attachmentIds,
         onEvent: (event, conversation) => {
           // 上轮结束后 SSE 仍可能补发协查快照。由本轮快照与轮询接管，避免回盖新消息。
           if (requests.current.get(id) !== current) return;

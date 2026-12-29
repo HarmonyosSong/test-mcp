@@ -58,6 +58,7 @@ function promptFor(
   ontologyActive = false,
   allowedSkillNamesFilter?: ReadonlySet<string>,
   codeBackbone = false,
+  imageAttachmentsAvailable = false,
 ): string {
   const availableTools = new Set(["load_skill"]);
   if (readEvidenceAvailable) availableTools.add("read_evidence");
@@ -138,6 +139,11 @@ ${readEvidenceAvailable ? `8. 上下文控制：体积较大的旧工具结果�
 - 用户只问产品规则时不必调用代码索引；用户问实现、代码位置或模块归属时优先调用代码索引。
 ` : ""}
 ${remoteLogAvailabilityNotice(availableTools)}
+
+截图与视频画面识别：
+- 文本 [用户图片附件 id=<uuid>] 是图片引用标记：若同位置已附真实图片则直接看图；若只有该占位文字，需要看图时用 read_uploaded_image(attachment_id) 取回（图片会随下一次模型请求展示），严禁凭 ID 臆造图片内容。用户只问「这是哪个页面/截图内容是什么」时首行用「判定：信息查询」。
+- 用户上传视频时，系统已抽取关键画面帧并按「第k帧（Xs）[用户图片附件 id=<uuid>]」顺序给出：帧顺序就是播放顺序，Xs 是该帧在视频里的时间点（秒），首帧与末帧必定保留。分析录屏问题时按相邻帧的变化还原「用户在哪个页面点了什么 → 随后出现什么提示/页面」；问「最后出现了什么」必须以最后一帧画面为准，不要凭中间帧猜测。某帧文字太小或需放大核对时，对该帧 ID 调 read_uploaded_image。
+- 认页面可先调用 match_page_candidates，把截图里看到的标题 title、特色按钮 buttons、界面文案 labels、底部 Tab tabs 等真实文字传入核对候选页面与端（platform 不确定就留空，看返回的各端候选；录屏涉及多个页面流转时可对不同时间点的帧分别调用核对）。候选页只是定位线索：涉及代码逻辑、跳转条件或接口字段的结论仍须 ontology_read 读取源码拿真实读页 ev_id 支撑。
 
 ${conversation.channel === "yach_im" ? YACH_ADAPTIVE_REPLY_INSTRUCTIONS : `输出规范：
 1. 最终回答直接面向提问者（多为非研发角色），用简洁自然的中文陈述结论、依据与必要缺口；不复述排查过程，正文里不贴 ev- 内部编号、不输出完整调用链行号或内部 ID 清单（用户明确要求详细技术报告时除外）。

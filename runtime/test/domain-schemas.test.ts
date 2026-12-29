@@ -288,7 +288,9 @@ test('conversation records preserve consultations, findings, and audits', () => 
 test('request schemas normalize text and expose Python None defaults as null', async () => {
   const { CreateConversationRequestSchema, SendMessageRequestSchema, UpdateConversationRequestSchema } = await import('../src/domain/schemas.js');
   assert.deepEqual(CreateConversationRequestSchema.parse({}), { title: null });
-  assert.deepEqual(SendMessageRequestSchema.parse({ content: '  hello  ' }), { content: 'hello' });
+  assert.deepEqual(SendMessageRequestSchema.parse({ content: '  hello  ' }), { content: 'hello', attachment_ids: [] });
+  assert.equal(SendMessageRequestSchema.safeParse({ attachment_ids: ['00000000-0000-4000-8000-000000000001'] }).success, true);
+  assert.equal(SendMessageRequestSchema.safeParse({ content: '', attachment_ids: [] }).success, false);
   assert.deepEqual(UpdateConversationRequestSchema.parse({}), {});
 });
 

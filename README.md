@@ -23,6 +23,7 @@ React/Vite 网页 -> Mastra + Hono runtime -> 只读 MCP 能力 -> 模型供应�
 - 多轮对话和 SSE 流式回复；单进程 runtime 的中断状态修复与重启续聊已通过自动化和生产冒烟验证，多进程并发准入尚不支持。
 - 证据账本：正向根因只能引用本轮或历史工具实际观测到的源码/日志证据；绑定固定快照时，源码证据还携带 `repository_id + resolved_commit + path`，避免跨版本混用。
 - Ontology × AST 模块取证主干：内置 **22 个业务模块 Ontology**（`route-tables/modules/*.yaml` 合并入 `route-tables/current.yaml`，模块清单见 [`docs/ontology-modules.md`](docs/ontology-modules.md)），模块与非模块统一走 `ontology_map`（AST 方法菜单/页面流转图）与 `ontology_read`（按方法名取完整方法体与 `ev-ID`）。
+- 识图/识视频与认页面：输入框支持选图/粘贴/拖拽上传静态图片（PNG/JPEG/WebP，禁动图）或录屏（MP4/MOV/WebM；浏览器本地抽 ≤12 个带时间戳关键帧，首尾与画面突变帧优先，不上传原视频），帧/图片字节存 COS、本地只存小元数据，模型直接看图作答，并可用 `match_page_candidates` 按界面文字线索匹配三端候选页面、`read_uploaded_image` 重看单帧/图片；持久化历史只存图片文本标记，预签名 URL 仅在单次出站模型请求前临时替换（详见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) 5.1 节）。
 - 声明式 `skills/*/SKILL.md` 仅保留 4 个外部工具手册型 Skill（`query-platform-logs`、`lookup-learner-profile`、`get-simulation-login-token`、`escalate-compass`）；流程编排型 5 个 Skill、非 Ontology 对照臂开关（`sourceScopeRouting` 等）、旧候选附加与源码导航规划均已物理删除，非源码排查轮保留轻量 `InvestigationHintCapability` 提示。
 - 本地 Markdown 知识库与 Knowledge MCP 已移除；服务端或跨域知识问题通过 Compass A2A 对端 Agent 协查。案例归档（`knowledge-cases/`）与案例上的 `knowledge_entry` 统计标签保留。
 - 动态源码绑定：显式完整版本按 `packageGitInfo` 打包接口精确 commit 优先、`version-registry/` 与发布 tag 回退；未提供版本时默认绑该产品线当前最新 Release 包（接口实时最新优先，接口不可用时取登记表最新已登记版本），两段版本 `7.106` 取 `7.106.*` 最新小版本，未指明端形态默认手机 `phone`（不再因手机/平板并存报形态歧义），所有默认版本假设都会写入 `source_limitations` 标注非现场精确确认。

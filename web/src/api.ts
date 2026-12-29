@@ -1,6 +1,8 @@
 import { apiPath } from './auth/paths';
 import { authenticatedFetch } from './auth/session-fetch';
 import type {
+  AttachmentConfig,
+  ChatImageAttachment,
   AiTraceSummary,
   AiTraceOrEventDetail,
   ChatConversation,
@@ -72,7 +74,48 @@ async function request<T>(
   }
 }
 
+export interface VideoFrameUploadMeta {
+  group_id: string;
+  filename: string;
+  duration_ms: number;
+  timestamp_ms: number;
+  index: number;
+  total: number;
+}
+
+export async function uploadAttachmentImage(
+  file: File | Blob,
+  filename = 'image.png',
+  signal?: AbortSignal,
+  videoFrame?: VideoFrameUploadMeta,
+): Promise<ChatImageAttachment> {
+  const timeoutSignal = AbortSignal.timeout(60_000);
+  const response = await authenticatedFetch(apiPath('/attachments'), {
+    method: 'POST',
+    headers: {
+      'Content-Type': file.type || 'application/octet-stream',
+      'X-Filename': encodeURIComponent(filename || 'image.png'),
+      ...(videoFrame ? { 'X-Video-Frame': encodeURIComponent(JSON.stringify(videoFrame)) } : {}),
+    },
+    body: file,
+    signal: signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal,
+  });
+  if (!response.ok) {
+    let message = `图片上传失败 (${response.status})`;
+    try {
+      const body = (await response.json()) as { detail?: string; message?: string };
+      message = body.detail || body.message || message;
+    } catch {
+      // 保留状态码错误文案
+    }
+    throw new ApiError(message, response.status);
+  }
+  return (await response.json()) as ChatImageAttachment;
+}
+
 export const api = {
+  attachmentConfig: () => request<AttachmentConfig>('/attachments/config'),
+  uploadAttachmentImage,
   health: () => request<HealthResponse>('/health'),
   meta: () => request<MetaResponse>('/meta'),
   modelProviders: () => request<ModelProviderPreset[]>('/model/providers'),

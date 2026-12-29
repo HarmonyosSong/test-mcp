@@ -2,13 +2,16 @@ import { AlertTriangle, Check, ChevronDown, ChevronRight, ClipboardCopy, Code2, 
 import { useMemo, useState } from 'react';
 import type { ToolStepResultResponse } from '../../types';
 import { platformLabel } from './toolMeta';
+import { apiPath } from '../../auth/paths';
 import {
   extractCodeBlocks,
   extractKeyValues,
   extractLogTable,
   extractMetrics,
   extractOntologyMenu,
+  extractPageCandidates,
   extractSearchResult,
+  extractUploadedImageId,
   prettyJsonText,
   type LogGroupModel,
 } from './toolResultParsing';
@@ -212,6 +215,8 @@ export function ToolResultView({
 
   const codeBlocks = useMemo(() => (available ? extractCodeBlocks(tool, output) : []), [tool, output, available]);
   const ontologyMenu = useMemo(() => (available ? extractOntologyMenu(tool, output) : null), [tool, output, available]);
+  const pageCandidates = useMemo(() => (available ? extractPageCandidates(tool, output) : null), [tool, output, available]);
+  const uploadedImageId = useMemo(() => (available ? extractUploadedImageId(tool, output) : null), [tool, output, available]);
   const searchModel = useMemo(
     () => (available && tool === 'search_project_text' ? extractSearchResult(tool, output) : null),
     [tool, output, available],
@@ -249,6 +254,8 @@ export function ToolResultView({
 
   const hasSmartContent = Boolean(
     ontologyMenu
+    || pageCandidates
+    || uploadedImageId
     || codeBlocks.length
     || searchModel
     || (logTable && logTable.groups.length)
@@ -336,6 +343,45 @@ export function ToolResultView({
             <div className="tr-error-card" role="alert">
               <AlertTriangle size={14} />
               <code className="tr-error-text">{errorText}</code>
+            </div>
+          )}
+          {!errorText && uploadedImageId && (
+            <div className="tr-section">
+              <div className="tr-summary-line">
+                <strong>已重新载入用户图片</strong>
+              </div>
+              <a href={apiPath(`/attachments/${uploadedImageId}`)} target="_blank" rel="noreferrer" className="tr-uploaded-image-link">
+                <img src={apiPath(`/attachments/${uploadedImageId}`)} alt="用户上传的图片" className="tr-uploaded-image" loading="lazy" />
+              </a>
+            </div>
+          )}
+          {!errorText && pageCandidates && (
+            <div className="tr-section">
+              <div className="tr-summary-line">
+                <strong>候选页面匹配结果</strong>
+                <span>{pageCandidates.candidates.length} 个候选</span>
+              </div>
+              {pageCandidates.candidates.length === 0 && (
+                <div className="tr-muted">当前界面线索未匹配到候选页面，可补充标题或特色按钮文字重试。</div>
+              )}
+              {pageCandidates.candidates.map((page, idx) => (
+                <div className="tr-onto-card" key={`${page.platform}-${page.name}-${idx}`}>
+                  <div className="tr-onto-head">
+                    <strong>{idx + 1}. {page.name}</strong>
+                    {page.platform && <span className="ev-badge ev-badge-platform">{platformLabel(page.platform)}</span>}
+                    {page.moduleId && <span className="tr-chip">{page.moduleId}</span>}
+                    <span className="tr-muted">匹配分 {page.score}</span>
+                  </div>
+                  {page.summary && <p className="tr-onto-summary">{page.summary}</p>}
+                  {page.component && <div className="tr-onto-path">组件：{page.component}{page.source ? ` · ${page.source}` : ''}</div>}
+                  {page.route && <div className="tr-routes-line"><span className="tr-muted">路由：</span><code>{page.route}</code></div>}
+                  {page.matchedClues.length > 0 && (
+                    <div className="tr-sym-chips">
+                      {page.matchedClues.map((clue) => <span className="tr-sym-chip" key={clue}>{clue}</span>)}
+                    </div>
+                  )}
+                </div>
+              ))}
             </div>
           )}
           {!errorText && ontologyMenu && (
