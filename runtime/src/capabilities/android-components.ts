@@ -187,17 +187,17 @@ export async function resolveAndroidComponents(options: {
       continue;
     }
     if (distVersion && distVersion !== version) {
-      limitations.push(`组件 ${module} 钉版本 ${version} 与出包记录 ${distVersion} 不一致；以钉版本为准，出包记录供对照。`);
+      limitations.push(`组件 ${module} 钉版本 ${version} 与出包记录 ${distVersion} 不一致（按钉版本挂载）`);
     }
     if (exception) exceptionModules.push(module);
     resolvable.push({ module, repositoryId, version });
   }
   if (unmappedRepos.size) limitations.push(`以下组件目录未配置仓库映射，未挂载：${[...unmappedRepos].join('、')}。`);
-  if (unpinned.length) limitations.push(`以下组件没有钉版本（gradle.properties），未挂载：${unpinned.join('、')}。`);
-  if (distFilled.length) limitations.push(`以下组件的钉版本取自分发平台出包记录（gradle.properties 未钉）：${distFilled.join('、')}。`);
-  if (interfaceBound.length) limitations.push(`以下组件已由分发平台打包记录绑定 commit，跳过 tag 反查：${interfaceBound.join('、')}。`);
-  if (notInPackageList.length) limitations.push(`该模块不在打包记录 git 清单内（平台未录入或已废弃），未挂载：${notInPackageList.join('、')}。`);
-  if (exceptionModules.length) limitations.push(`以下活跃例外组件经 tag 反查近似绑定：${exceptionModules.join('、')}。`);
+  if (unpinned.length) limitations.push(`以下组件无钉版本，未挂载：${unpinned.join('、')}`);
+  if (distFilled.length) limitations.push(`以下组件版本取自出包记录（未钉版本）：${distFilled.join('、')}`);
+  if (interfaceBound.length) limitations.push(`以下组件版本来自出包记录精确绑定：${interfaceBound.join('、')}`);
+  if (notInPackageList.length) limitations.push(`以下组件未录入出包清单，未挂载：${notInPackageList.join('、')}`);
+  if (exceptionModules.length) limitations.push(`以下组件按 tag 反查近似绑定：${exceptionModules.join('、')}`);
   const maxComponents = options.rules.max_components ?? 40;
   if (resolvable.length > maxComponents) {
     limitations.push(`组件数量超过上限 ${maxComponents}，未处理：${resolvable.slice(maxComponents).map((item) => item.module).join('、')}。`);
@@ -245,7 +245,7 @@ export async function resolveAndroidComponents(options: {
     }
   }
   for (const [ref, modules] of snapshotGroups) {
-    limitations.push(`组件 ${modules.join('、')} 该版本只有 SNAPSHOT 构建 tag（${ref}），供实现对照。`);
+    limitations.push(`以下组件仅有 SNAPSHOT tag 对照：${modules.join('、')}`);
   }
   return { repositories, limitations };
 }

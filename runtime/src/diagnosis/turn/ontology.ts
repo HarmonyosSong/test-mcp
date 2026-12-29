@@ -11,7 +11,7 @@ const CLIENT_PLATFORMS = new Set(["harmony", "android", "ios"]);
 
 export function ontologyUnboundPlatformHint(platform: string): string {
   const label = PLATFORM_LABELS[platform] ?? platform;
-  return `${label}（${platform}）端源码快照尚未绑定。跨端对照请先调用 prepare_source({ platform: "${platform}" }) 绑定该端对照快照（不顶掉事故端主绑定），绑定后用 target="${platform}"（读/搜工具）或 platform="${platform}"（Ontology 工具）查阅；未绑定前不要用其他端代码代替该端实现下结论。`;
+  return `${label}（${platform}）端源码快照尚未绑定`;
 }
 
 function extPlatform(path: string | undefined): string | undefined {
@@ -485,8 +485,6 @@ const ONTOLOGY_CLOSED_RESULT = {
   message: "本轮工具已关闭（到达收尾时间或预算上限），请立即用已有证据给出当前结论并写明缺口，不要再调用任何工具。",
 };
 
-const ONTOLOGY_MAP_READ_HINT = "用 ontology_read 的 items: [{ relative_path, platform, symbols: [...] }] 按上面菜单里的方法名读完整源码与 ev_id（platform 可照抄菜单项的 platform；模块内页面也可传 page 页面名）；方法名以菜单 name 原文照抄。known_gaps 仅为文字备注，勿把其中字符串直接当 relative_path。";
-
 function fileMenuEntry(relativePath: string, menu: FileMenu, platformOverride?: string): Record<string, unknown> {
   return {
     name: fileStemOf(relativePath),
@@ -639,7 +637,6 @@ export function createOntologyMapTool(
           if (!targetPairs.length) {
             return {
               mode: mode2, platform: platform ?? null, query: query ?? null, files: [],
-              hint: `${platform ? `${PLATFORM_LABELS[platform] ?? platform}端已绑定快照，但` : ""}未匹配到目标文件。可换更短的类名/页面名（或去掉后缀）重试 query；也可用 search_project_text 传 target 在该端搜字符串定位文件路径后，用 ontology_map 的 paths 拉菜单。`,
             };
           }
           const byHandle = new Map<OntologyPlatformHandle, string[]>();
@@ -653,7 +650,7 @@ export function createOntologyMapTool(
             const menu = await handle.astCache.get(relPath);
             return fileMenuEntry(relPath, menu, handle.platform);
           }));
-          return { mode: mode2, platform: platform ?? null, query: query ?? null, files, hint: ONTOLOGY_MAP_READ_HINT };
+          return { mode: mode2, platform: platform ?? null, query: query ?? null, files };
         }
 
         if (!fileIndex && !ctx) {
@@ -695,7 +692,6 @@ export function createOntologyMapTool(
         if (!targetPaths.length) {
           return {
             mode: mode2, query: query ?? null, files: [],
-            hint: "未匹配到目标文件。可换更短的类名/页面名（或去掉后缀）重试 query；也可用 search_project_text 搜方法名/URL 字符串定位文件路径后，用 ontology_map 的 paths 拉菜单。",
           };
         }
         if (astCache) {
@@ -706,7 +702,7 @@ export function createOntologyMapTool(
           if (menu) return fileMenuEntry(relPath, menu);
           return { name: fileStemOf(relPath), relative_path: relPath, platform: platformForSourcePath(relPath), outline_degraded: true, total_symbols: 0, symbols: [], route_urls: [] };
         }));
-        return { mode: mode2, query: query ?? null, files, hint: ONTOLOGY_MAP_READ_HINT };
+        return { mode: mode2, query: query ?? null, files };
       }
 
       if (!ctx) {
@@ -743,7 +739,6 @@ export function createOntologyMapTool(
         known_gaps: ctx.knownGaps,
         ...(unboundPlatforms.length ? {
           unbound_platforms: unboundPlatforms,
-          platforms_hint: `以下平台快照尚未绑定：${unboundPlatforms.map((pl) => `${PLATFORM_LABELS[pl] ?? pl}(${pl})`).join("、")}；其页面 snapshot_bound=false、暂不显示 AST 方法。需要对照时先 prepare_source 传对应 platform 绑定对照快照。`,
         } : {}),
         verified_page_links: ctx.pageLinks.slice(0, 30).map((e) => `${e.platform}: ${e.from_page} → ${e.to_page}`),
         pages: filtered.map((pg) => {
@@ -1122,10 +1117,7 @@ export function createOntologyReadTool(
             blocks.push(`=== ${label} · ${seg.tag} (${seg.start_line}-${seg.end_line}) [${handle}] ===\n${seg.content}`);
           }
         }
-        return {
-          evidence_text: blocks.join("\n"),
-          note: "以上每段标题里的 [E#] 是读页证据句柄：把对应段的 E#（或真实 ev_id）写进末尾 diagnosis-meta 契约块的 evidence_ids / claims[].evidence_ids 即可（系统自动替换成真实 ev-ID），正文不要贴编号；若需更细的方法或区间可用 items 模式按 symbols 补读。",
-        };
+        return { evidence_text: blocks.join("\n") };
       }
       const resolvedItems = items ?? [];
       const settled = await Promise.all(resolvedItems.map(async (item) => {
@@ -1215,7 +1207,7 @@ export function createOntologyReadTool(
                 value: {
                   relative_path: relPath, platform: outPlatform, symbol: symName,
                   unmatched_symbol: true,
-                  message: menu?.outlineDegraded ? "该文件 AST 菜单降级，可改用 start_line/end_line 窗口" : `未找到 ${symName}，请从 available_symbols 里照抄名字重试`,
+                  message: menu?.outlineDegraded ? "该文件 AST 菜单降级" : `方法名 ${symName} 不在该文件菜单中`,
                   available_symbols: (fuzzy.length ? fuzzy : menuNames).slice(0, 12),
                 },
               });
@@ -1236,9 +1228,6 @@ export function createOntologyReadTool(
       return {
         items: settled.flatMap((group) => group.filter((r) => r.kind === "ok").map((r) => r.value)),
         failed: settled.flatMap((group) => group.filter((r) => r.kind === "fail").map((r) => r.value)),
-        ...(settled.some((group) => group.some((r) => r.kind === "ok"))
-          ? { note: "每条返回的 ev_id（或 handle 字段 E# 句柄）写进末尾 diagnosis-meta 契约块 evidence_ids / claims[].evidence_ids，正文不要贴编号。" }
-          : {}),
       };
     },
   }) as unknown as ToolLike;

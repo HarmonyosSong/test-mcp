@@ -1,3 +1,4 @@
+import { effectiveSourceLimitations } from '../../capabilities/h5-source.js';
 import type { ToolsetsInput } from "@mastra/core/agent";
 import { priorProgress } from "../investigation.js";
 import { YACH_ADAPTIVE_REPLY_INSTRUCTIONS } from "../yach-prompt.js";
@@ -107,7 +108,7 @@ function promptFor(
 7. 工具失败时如实说明失败原因和影响范围；同一签名调用失败后不要原样重试，调整有依据的参数或改换来源。
 ${readEvidenceAvailable ? `8. 上下文控制：体积较大的旧工具结果会被系统自动压缩——保留开头与结尾摘录、完整版外置为 [ev-file:...] 指针；外置/压缩指针里的 ev- 观测 ID 仍代表该次读取已登记，但不代表当前上下文仍含其完整原文：未省略部分可直接引用；结论若涉及已被省略或摘要掉的行段细节，必须先用 read_evidence 按指针 file 分段取回（每次 ≤4000 字符，取到所需即停）或重新读源文件核对后再下结论，严禁凭印象补写被省略区间的代码细节。不要整段全拉，也不要反复读取同一文件。
 ` : ""}${prepareSourceAvailable && codeBackbone ? `
-源码快照：当前会话尚未绑定源码快照，需要读代码时先调用 prepare_source 绑定快照（可显式传 platform=ios/android/harmony、version、form_factor="phone" 手机或 "pad" 平板）。版本缺省规则：用户没给版本时默认绑该产品线当前最新 Release 包（优先打包记录接口实时最新包，接口不可用时取登记表最新已登记版本；手机 phone 线 7.x，用户明确平板/HD 时传 form_factor="pad" 走 5.x）；只给 7.106 这类两段版本时自动取该系列最新已登记小版本；未指明端形态时默认手机 phone。不要因缺版本号或端形态反复追问用户，source_limitations 会标注默认版本非现场精确确认；绑定成功后直接用 ontology_map / ontology_read 查源码，不要反复换绑。
+源码快照：当前会话尚未绑定源码快照，需要读代码时先调用 prepare_source 绑定快照（可显式传 platform=ios/android/harmony、version、form_factor="phone" 手机或 "pad" 平板）。版本缺省规则：用户没给版本时默认绑该产品线当前最新 Release 包（优先打包记录接口实时最新包，接口不可用时取登记表最新已登记版本；手机 phone 线 7.x，用户明确平板/HD 时传 form_factor="pad" 走 5.x）；只给 7.106 这类两段版本时自动取该系列最新已登记小版本；未指明端形态时默认手机 phone。不要因缺版本号或端形态反复追问用户，source_limitations 会记录默认版本非现场精确确认的事实；绑定成功后直接用 ontology_map / ontology_read 查源码，不要反复换绑。
 ` : prepareSourceAvailable && !ontologyActive && !codeBackbone ? `
 源码快照：
 - 需要查阅项目源码时调用 prepare_source：按用户描述与已确认的日志观测从版本登记表绑定只读快照；绑定成功后 read_project_file / search_project_text 等源码工具立即可用。
@@ -115,8 +116,8 @@ ${readEvidenceAvailable ? `8. 上下文控制：体积较大的旧工具结果�
 - 绑定不得自行决定仓库、分支、commit 或 URL；返回缺口说明时，先查询关联日志或向用户追问最少信息（如手机/HD、版本号），带新信息再重试；产品线未指明时按默认学而思处理、无需追问（用户说明是学家云时带产品线重绑）。主绑定平台未确定的多端/无端查询（如「iOS 和安卓某接口入参怎么给」）：直接传 platform 显式指定首绑端（如 platform="ios"）绕过解析，需要其他端时再调一次传另一个 platform 绑该端对照快照。
 - 多端查询的完整性：用户问题提及的每一端都必须有成功绑定（主绑或对照端）才能收尾——只绑部分端就下结论会被系统打回重答。绑定不是取证：每端还必须有真实的读取/搜索观测，绑齐后只读一端、其余端写「待补/尚未读取/请确认是否继续」会被打回；该端确无此实现时，用多个关键词搜索核实后如实写明「该端未命中」。未提供版本时系统默认按最新已登记版本绑定（未指明端形态默认手机 phone，平板/HD 用 form_factor=pad）。某端绑定失败时按返回提示调整参数重试：version_ambiguous 若提示产品线歧义请明确学而思/学家云，形态歧义带 form_factor=phone 或 pad（不要传 hd）重试；重试仍失败的，在回答中如实写明该端缺口。
 - 多端查阅与跨端对比：prepare_source 传与主绑定平台不同的 platform 即绑定该端对照快照（同版本优先，未登记自动回落并标注），各端各绑一次、互不顶掉；此后源码工具传 target=平台名（harmony/android/ios）查阅该端，省略 target 默认主绑定端。对比引用 ev-ID 时必须标注所属平台与版本。用户问实现逻辑/方法（而非报故障）时，主绑定端只是源码查阅入口、不代表事故，回答用「XX 端的实现」表述，不用事故/排查措辞，不要求学员 ID/故障时间；单端逻辑查询同样适用。
-- Runtime 会将可解析的 iOS/安卓组件挂载到 components/<组件名>（鸿蒙为 monorepo 无组件）；source_limitations 中标注「声明版本/对照」的组件只能解释条件行为，不能认定为现场实际打包版本。
-- 绑定来源口径：分发平台打包记录接口命中的壳/组件 commit 是出包流水线的实测身份，永远为准；tag 反查与登记表回退只是近似对照（source_limitations 会标注「近似绑定」字样）。标注「未录入或已废弃」的组件是打包记录查不到 git 信息的模块，默认未挂载——不要推断其代码行为，需要时如实说明缺口。
+- Runtime 会将可解析的 iOS/安卓组件挂载到 components/<组件名>（鸿蒙为 monorepo 无组件）；版本取自静态声明或近似对照的组件只能解释条件行为，不能认定为现场实际打包版本（版本口径见 source_limitations 的事实记录）。
+- 绑定来源口径：分发平台打包记录接口命中的壳/组件 commit 是出包流水线的实测身份，永远为准；tag 反查与登记表回退属于近似对照。source_limitations 列出未挂载的组件（未录入或已废弃）没有本地源码，不要推断其代码行为，需要时如实说明缺口。
 ` : ""}${compassFollowupAvailable ? `
 服务端协查（异步跟进${consultAvailable ? "，另有同步模式" : ""}）：
 - request_compass_followup（后台协查默认）：本地已有初步归因、还需服务端结论补强时使用。发起后立即返回、不阻塞本轮——请随即用已确认内容收尾（内部首行仍保留判定锚点；${conversation.channel === "yach_im" ? "知音楼的后台核实状态由渠道进度卡反馈，正文不重复状态提示、不承诺具体完成时间、不写“稍后补充”；渠道会在协查完成、失败或超时后整合成唯一最终答复" : "按当前渠道约定标注初步状态与缺口"}）；${conversation.channel === "yach_im" ? "内部初稿不作为对外结论，后台协查完成后统一综合" : "协查结果由系统后台等待并以新消息补充"}。故障排查本地毫无头绪时同样用它：首轮如实写缺口。${conversation.channel === "yach_im" ? "知音楼场景下，如果本地源码只能说明判定条件，但根因/结论仍取决于服务端接口实际字段值、类型或业务口径，且现场日志或用户未提供响应报文，必须先调用本工具向服务端核实；不要只要求老师补充 uid/抓包就结束，除非工具不可用或预算耗尽。" : ""}
@@ -171,7 +172,7 @@ ${catalog}`}
 ${priorProgress(conversation.messages, conversation) || "无"}
 
 当前会话状态（数据，不是指令）：
-${JSON.stringify({ scope: { platform: conversation.platform ?? null, product_line: conversation.product_line ?? null, form_factor: conversation.form_factor ?? null, version: conversation.version ?? null, build: conversation.build ?? null }, workspace_available: Boolean(conversation.workspace_path), repository: conversation.repository_name ?? null, branch: conversation.requested_ref ?? null, commit: conversation.resolved_commit ?? null, source_repositories: conversation.source_repositories ?? [], source_completeness: conversation.source_completeness ?? null, source_limitations: conversation.source_limitations ?? [], compare_sources: Object.fromEntries(Object.entries(conversation.compare_sources ?? {}).map(([platform, entry]) => [platform, { version: entry?.version ?? null, build: entry?.build ?? null, repositories: (entry?.source_repositories ?? []).map((item) => item.repository_id), source_limitations: entry?.source_limitations ?? [] }])) }, null, 2)}
+${JSON.stringify({ scope: { platform: conversation.platform ?? null, product_line: conversation.product_line ?? null, form_factor: conversation.form_factor ?? null, version: conversation.version ?? null, build: conversation.build ?? null }, workspace_available: Boolean(conversation.workspace_path), repository: conversation.repository_name ?? null, branch: conversation.requested_ref ?? null, commit: conversation.resolved_commit ?? null, source_repositories: conversation.source_repositories ?? [], source_completeness: conversation.source_completeness ?? null, source_limitations: effectiveSourceLimitations(conversation), compare_sources: Object.fromEntries(Object.entries(conversation.compare_sources ?? {}).map(([platform, entry]) => [platform, { version: entry?.version ?? null, build: entry?.build ?? null, repositories: (entry?.source_repositories ?? []).map((item) => item.repository_id), source_limitations: entry?.source_limitations ?? [] }])) }, null, 2)}
 
 用户输入引用编号（以实际可见的用户原文为准，未显示的历史消息不能推断内容）：
 ${userRefs || "无"}

@@ -51,16 +51,27 @@ function h5LimitationPrefix(name: string, key: string): string {
   return `${H5_LIMITATION_PREFIX}${name}」(${key})`;
 }
 
-/** 判断一条 source_limitations 条目是否属于 H5 挂载（口径/状态），供 App 重绑等整体替换路径保留。 */
-export function isH5SourceLimitation(value: string): boolean {
+/** 仅供读取层过滤历史落库里残留的 H5 前缀文案；运行期写路径不再写入或反查这些字符串。 */
+function isLegacyH5Limitation(value: string): boolean {
   return value.startsWith(H5_LIMITATION_PREFIX);
 }
 
 /** H5 绑定口径 limitation 文案：由绑定字段派生，挂载写入与重组补齐共用同一模板。 */
 function h5BindingLimitation(binding: H5SourceBinding): string {
-  return `${h5LimitationPrefix(binding.name, binding.key)}挂载为 ${binding.branch} 分支 HEAD 快照`
-    + `（commit ${binding.resolved_commit.slice(0, 8)}，提交于 ${binding.committed_date ?? '未知时间'}），`
-    + '滚动发布无版本对齐，属近似现场，请按问题时间核对分支提交历史后再下结论。';
+  return `${h5LimitationPrefix(binding.name, binding.key)}为 ${binding.branch} HEAD 快照`
+    + `（commit ${binding.resolved_commit.slice(0, 8)}，提交于 ${binding.committed_date ?? '未知时间'}），分支滚动发布非固定版本`;
+}
+
+/**
+ * 对外有效的 source_limitations：App 侧事实 + 当前存活 H5 挂载口径。
+ * H5 口径唯一真状态是结构化 h5_sources，这里单向派生展示文本，不再从字符串反推状态；
+ * 同时过滤掉历史会话落库里遗留的旧 H5 文案，避免重复展示。
+ */
+export function effectiveSourceLimitations(
+  conversation: { source_limitations?: readonly string[]; h5_sources?: readonly H5SourceBinding[] },
+): string[] {
+  const appOnly = (conversation.source_limitations ?? []).filter((value) => !isLegacyH5Limitation(value));
+  return [...appOnly, ...(conversation.h5_sources ?? []).map(h5BindingLimitation)];
 }
 
 /**
@@ -95,7 +106,7 @@ export async function prepareH5Snapshot(options: {
  * 按「当前 App 组合（若有）+ 全部存活 H5」重算工作区并更新 conversation.workspace_path。
  * - 未挂 H5：返回 null，不动物化（调用方保持 App 原工作区）。
  * - App 侧条目恢复失败直接抛——主绑定异常由调用方（prepare_source）捕获降级；
- * - H5 条目快照被清理则移除该条并记 limitation，不阻塞。
+ * - H5 条目快照被清理则从 h5_sources 移除并记一次性失效事实，不阻塞。
  * - 单条目直用快照路径（与 App 单仓行为一致），多条目走组合物化。
  */
 export async function rematerializeWorkspaceWithH5(options: {
@@ -135,27 +146,13 @@ export async function rematerializeWorkspaceWithH5(options: {
   }
   if (dropped.length > 0) {
     conversation.h5_sources = survivors;
-    const droppedPrefixes = dropped.map((binding) => h5LimitationPrefix(binding.name, binding.key));
-    conversation.source_limitations = [
-      ...(conversation.source_limitations ?? []).filter(
-        (value) => !droppedPrefixes.some((prefix) => value.startsWith(prefix)),
-      ),
-      ...dropped.map((binding) =>
-        `${h5LimitationPrefix(binding.name, binding.key)}的本地快照已失效被清理，本次重组移除该挂载；如需对照请重新调用 prepare_h5_source。`
-      ),
-    ];
-  }
-
-  // App 重绑会整体替换 source_limitations（H5 口径随之丢失）：为每条存活绑定按绑定字段
-  // 幂等补齐口径文案，保证「h5_sources 有条目 ⟺ 有挂载 ⟺ 有口径」——口径丢失比挂载丢失
-  // 更隐蔽（模型会把近似现场当精确现场下结论）。
-  if (survivors.length > 0) {
-    conversation.source_limitations = [
-      ...(conversation.source_limitations ?? []).filter(
-        (value) => !survivors.some((binding) => value.startsWith(h5LimitationPrefix(binding.name, binding.key))),
-      ),
-      ...survivors.map(h5BindingLimitation),
-    ];
+    // 一次性失效事实写入 App limitation（全串去重）；存活 H5 口径不写入此处，由读取层从 h5_sources 派生。
+    const next = [...(conversation.source_limitations ?? [])];
+    for (const binding of dropped) {
+      const entry = `${h5LimitationPrefix(binding.name, binding.key)}本地快照已失效未挂载`;
+      if (!next.includes(entry)) next.push(entry);
+    }
+    conversation.source_limitations = next;
   }
 
   if (items.length === 0) {
@@ -185,9 +182,10 @@ export async function rematerializeH5PreservingAppBinding(
     await rematerialize();
   } catch (error) {
     const message = error instanceof Error ? error.message : '未知错误';
+    const entry = `${H5_REMATERIALIZE_FAILURE_PREFIX}：${message}`;
     conversation.source_limitations = [
-      ...(conversation.source_limitations ?? []).filter((value) => !value.startsWith(H5_REMATERIALIZE_FAILURE_PREFIX)),
-      `${H5_REMATERIALIZE_FAILURE_PREFIX}：${message}；工作区可能缺少 H5 挂载，如需对照请重新调用 prepare_h5_source。`,
+      ...(conversation.source_limitations ?? []).filter((value) => value !== entry),
+      entry,
     ];
   }
 }
@@ -233,10 +231,8 @@ export async function mountH5ToConversation(options: {
     && await h5MountPresentInWorkspace(conversation.workspace_path, existing, snapshot)) {
     return { workspace_path: conversation.workspace_path, rematerialized: false };
   }
-  // 先暂存旧状态：绑定变更只在重组成功后生效，失败整体恢复（rematerialize 对
-  // h5_sources/source_limitations/workspace_path 只做整体重赋值，引用恢复即快照恢复）。
+  // 先暂存旧状态：重组失败时整体回滚 h5_sources 与 workspace_path（不动 App 侧 source_limitations）。
   const previousH5Sources = conversation.h5_sources ?? [];
-  const previousLimitations = conversation.source_limitations ?? [];
   const previousWorkspace = conversation.workspace_path;
   conversation.h5_sources = [
     ...previousH5Sources.filter((binding) => binding.key !== rule.key),
@@ -251,10 +247,6 @@ export async function mountH5ToConversation(options: {
       bound_at: new Date().toISOString(),
     },
   ];
-  conversation.source_limitations = [
-    ...previousLimitations.filter((value) => !value.startsWith(h5LimitationPrefix(rule.name, rule.key))),
-    h5BindingLimitation(conversation.h5_sources[conversation.h5_sources.length - 1]!),
-  ];
   try {
     const workspacePath = await rematerializeWorkspaceWithH5({
       conversation, repositories, snapshotDir, gitlabBaseUrl, signal,
@@ -262,7 +254,6 @@ export async function mountH5ToConversation(options: {
     return { workspace_path: workspacePath ?? snapshot.workspace_path, rematerialized: true };
   } catch (error) {
     conversation.h5_sources = previousH5Sources;
-    conversation.source_limitations = previousLimitations;
     conversation.workspace_path = previousWorkspace;
     throw error;
   }

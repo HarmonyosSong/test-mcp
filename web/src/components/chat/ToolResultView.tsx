@@ -219,6 +219,15 @@ export function ToolResultView({
   const logTable = useMemo(() => (available ? extractLogTable(tool, output) : null), [tool, output, available]);
   const metrics = useMemo(() => (available ? extractMetrics(tool, output) : null), [tool, output, available]);
   const keyValues = useMemo(() => (available ? extractKeyValues(tool, output) : []), [tool, output, available]);
+  const errorText = useMemo(() => {
+    if (!available || !output || typeof output !== 'object') return '';
+    const rec = output as Record<string, unknown>;
+    if (full?.success === false || rec.name === 'Error' || rec.isError === true) {
+      if (typeof rec.message === 'string' && rec.message) return rec.message;
+      if (typeof rec.error === 'string' && rec.error) return rec.error;
+    }
+    return '';
+  }, [available, output, full?.success]);
 
   const rawText = useMemo(() => {
     if (available) return prettyJsonText(output);
@@ -245,7 +254,8 @@ export function ToolResultView({
     || (logTable && logTable.groups.length)
     || metrics
     || typeof output === 'string'
-    || keyValues.length,
+    || keyValues.length
+    || Boolean(errorText),
   );
 
   const fallbackSummaries = (
@@ -274,7 +284,9 @@ export function ToolResultView({
           {loading ? (
             <span className="tr-muted"><LoaderCircle className="spin" size={12} /> 正在加载完整结果…</span>
           ) : available ? (
-            <span className="tr-badge-ok">完整结果</span>
+            errorText || full?.success === false
+              ? <span className="tr-badge-warn">执行失败</span>
+              : <span className="tr-badge-ok">完整结果</span>
           ) : (
             <span className="tr-badge-warn">摘要视图</span>
           )}
@@ -309,7 +321,7 @@ export function ToolResultView({
 
       {!available && !loading && (
         <div>
-          {full?.reason && <div className="tr-warnings"><AlertTriangle size={14} /><div>{full.reason}</div></div>}
+          <div className="tr-muted tr-fallback-note">{full?.reason || '未保留完整落盘记录，以下显示会话内摘要'}</div>
           {viewMode === 'smart' ? fallbackSummaries : <pre className="tr-raw-pre">{rawText || '（无内容）'}</pre>}
         </div>
       )}
@@ -320,7 +332,13 @@ export function ToolResultView({
 
       {available && viewMode === 'smart' && (
         <div className="tr-smart-body">
-          {ontologyMenu && (
+          {errorText && (
+            <div className="tr-error-card" role="alert">
+              <AlertTriangle size={14} />
+              <code className="tr-error-text">{errorText}</code>
+            </div>
+          )}
+          {!errorText && ontologyMenu && (
             <div className="tr-section">
               <div className="tr-summary-line">
                 <strong>{ontologyMenu.moduleName ? `模块「${ontologyMenu.moduleName}」页面地图` : ontologyMenu.query ? `菜单检索：${ontologyMenu.query}` : 'AST 方法菜单'}</strong>
@@ -378,7 +396,6 @@ export function ToolResultView({
                   )}
                 </div>
               ))}
-              {ontologyMenu.hint && <div className="tr-muted tr-hint">{ontologyMenu.hint}</div>}
               {ontologyMenu.knownGaps.length > 0 && (
                 <details className="tr-links-details tr-known-gaps-details">
                   <summary>模块边界备注（{ontologyMenu.knownGaps.length} 条，供研发参考）</summary>
@@ -390,7 +407,7 @@ export function ToolResultView({
             </div>
           )}
 
-          {!ontologyMenu && codeBlocks.length > 0 && (
+          {!errorText && !ontologyMenu && codeBlocks.length > 0 && (
             <div className="tr-section">
               {codeBlocks.map((block, idx) => (
                 <div className="tr-code-card" key={`${block.path}-${block.startLine}-${idx}`}>
@@ -422,11 +439,11 @@ export function ToolResultView({
             </div>
           )}
 
-          {!ontologyMenu && !codeBlocks.length && searchModel && (
+          {!errorText && !ontologyMenu && !codeBlocks.length && searchModel && (
             <SearchHitsView tool={tool} output={output} onInspectEvidence={onInspectEvidence} />
           )}
 
-          {!ontologyMenu && !codeBlocks.length && !searchModel && logTable && logTable.groups.length > 0 && (
+          {!errorText && !ontologyMenu && !codeBlocks.length && !searchModel && logTable && logTable.groups.length > 0 && (
             <div className="tr-section">
               <div className="tr-summary-line">
                 <strong>共 {logTable.totalRows.toLocaleString('zh-CN')} 条记录</strong>
@@ -446,7 +463,7 @@ export function ToolResultView({
             </div>
           )}
 
-          {!ontologyMenu && !codeBlocks.length && !searchModel && !(logTable && logTable.groups.length) && metrics && (
+          {!errorText && !ontologyMenu && !codeBlocks.length && !searchModel && !(logTable && logTable.groups.length) && metrics && (
             <div className="tr-section">
               {metrics.cards.length > 0 && (
                 <div className="tr-metric-cards">
@@ -474,11 +491,11 @@ export function ToolResultView({
             </div>
           )}
 
-          {available && typeof output === 'string' && !ontologyMenu && !codeBlocks.length && !logTable && (
+          {available && typeof output === 'string' && !errorText && !ontologyMenu && !codeBlocks.length && !logTable && (
             <pre className="tr-text-pre">{output}</pre>
           )}
 
-          {available && keyValues.length > 0 && !ontologyMenu && !codeBlocks.length && !searchModel && !(logTable && logTable.groups.length) && (
+          {available && keyValues.length > 0 && !errorText && !ontologyMenu && !codeBlocks.length && !searchModel && !(logTable && logTable.groups.length) && (
             <div className="tr-section">
               <div className="tr-kv-grid tr-kv-standalone">
                 {keyValues
@@ -493,7 +510,7 @@ export function ToolResultView({
             </div>
           )}
 
-          {available && !hasSmartContent && (
+          {available && !hasSmartContent && !errorText && (
             <pre className="tr-raw-pre">{rawText || '（空结果）'}</pre>
           )}
         </div>

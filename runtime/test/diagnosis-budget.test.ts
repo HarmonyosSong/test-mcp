@@ -124,8 +124,8 @@ test("导航结果行去重计入无进展：达到阈值只提醒不阻断", as
       last = (await repeated.execute({ query }, undefined)) as Record<string, unknown>;
     }
     assert.equal(calls, 6, "无进展不再硬阻断，调用始终执行");
-    assert.ok(guard.stats.nudges > 0, "达到阈值后注入提醒文本");
-    assert.match(String(last.round_guard_reminder ?? ""), /未取得新的有效信息/);
+    assert.ok(guard.stats.nudges > 0, "达到阈值累计 nudges 计数");
+    assert.ok(!("round_guard_reminder" in last), "结果不再附 long reminder 文案");
   }
 });
 

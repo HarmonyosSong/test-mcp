@@ -269,3 +269,76 @@ test('HTTP 路由：证据代码与工具结果接口返回 JSON，未知会话 
     await store.close();
   }
 });
+
+
+test('getToolStepResult：失败 span（无 output_preview 但有 error）按参数与 error 精确配对，返回可用错误结果', async () => {
+  const { mkdtemp, mkdir, writeFile } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { getToolStepResult } = await import('../src/http/evidence-code.js');
+  const root = await mkdtemp(join(tmpdir(), 'ev-code-err-'));
+  const convDir = join(root, 'conversations', '2026-12-29_10-00-00_conv-err01');
+  await mkdir(join(convDir, 'traces'), { recursive: true });
+  const errorMsg = "Error calling tool 'read_project_file': ranges must be ordered, disjoint and start within the file";
+  await writeFile(join(convDir, 'traces', 't1.json'), JSON.stringify({
+    steps: [{ step_index: 0, tools: [
+      { name: 'read_project_file', success: false, started_at: '2026-12-29T10:00:01Z', duration_ms: 12,
+        input_preview: '{"relative_path":"A.xml","start_line":60}', error: errorMsg },
+    ] }],
+  }), 'utf8');
+  await writeFile(join(convDir, 'manifest.jsonl'), '{"trace_id":"t1","file":"traces/t1.json"}\n', 'utf8');
+
+  const conversation = {
+    id: 'conv-err01',
+    messages: [{ role: 'assistant', steps: [{
+      id: 'call_failed_1', tool: 'read_project_file', status: 'failed',
+      arguments_summary: '{"relative_path":"A.xml","start_line":60}',
+      result_summary: JSON.stringify({ name: 'Error', message: errorMsg }),
+      created_at: '2026-12-29T10:00:01.010Z',
+    }] }],
+  } as never;
+
+  const res = await getToolStepResult({ conversation, observabilityDir: root, stepId: 'call_failed_1' });
+  assert.equal(res.available, true);
+  assert.equal(res.success, false);
+  assert.deepEqual(res.output, { name: 'Error', message: errorMsg });
+});
+
+test('getToolStepResult：结果含脱敏差异（[REDACTED] vs null）不误杀；被中止无输出的调用给出区分原因', async () => {
+  const { mkdtemp, mkdir, writeFile } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { getToolStepResult } = await import('../src/http/evidence-code.js');
+  const root = await mkdtemp(join(tmpdir(), 'ev-code-redact-'));
+  const convDir = join(root, 'conversations', '2026-12-29_10-00-00_conv-rd01');
+  await mkdir(join(convDir, 'traces'), { recursive: true });
+  await writeFile(join(convDir, 'traces', 't1.json'), JSON.stringify({
+    steps: [{ step_index: 0, tools: [
+      { name: 'lookup_learner', success: true, started_at: '2026-12-29T10:00:01Z', duration_ms: 30,
+        input_preview: '{"learner_id":"123"}', output_preview: '{"status":"ok","token":"[REDACTED]"}' },
+      { name: 'prepare_source', started_at: '2026-12-29T10:00:05Z',
+        input_preview: '{"platform":"android"}' },
+    ] }],
+  }), 'utf8');
+  await writeFile(join(convDir, 'manifest.jsonl'), '{"trace_id":"t1","file":"traces/t1.json"}\n', 'utf8');
+  const conversation = {
+    id: 'conv-rd01',
+    messages: [{ role: 'assistant', steps: [
+      { id: 's_learner', tool: 'lookup_learner', status: 'completed',
+        arguments_summary: '{"learner_id":"123"}', result_summary: '{"status":"ok","token":null}',
+        created_at: '2026-12-29T10:00:01.01Z' },
+      { id: 's_abort', tool: 'prepare_source', status: 'completed',
+        arguments_summary: '{"platform":"android"}', result_summary: 'Tool execution was aborted while running.',
+        created_at: '2026-12-29T10:00:05.01Z' },
+    ] }],
+  } as never;
+
+  const r1 = await getToolStepResult({ conversation, observabilityDir: root, stepId: 's_learner' });
+  assert.equal(r1.available, true);
+  assert.deepEqual(r1.output, { status: 'ok', token: '[REDACTED]' });
+
+  const r2 = await getToolStepResult({ conversation, observabilityDir: root, stepId: 's_abort' });
+  assert.equal(r2.available, false);
+  assert.ok(r2.reason?.includes('中止'), String(r2.reason));
+  assert.equal(r2.reason?.includes('观测未开启'), false);
+});

@@ -102,9 +102,9 @@ test('安卓三分合并：接口精确跳过 / 例外放行走 tag 反查 / 其
     );
     assert.equal(result.componentRepositories.filter((repo) => repo.repository_id === 'group/BusinessModules').length, 1);
     const text = result.limitations.join('\n');
-    assert.match(text, /commit 来自分发平台打包记录/);
+    assert.match(text, /出包记录精确绑定组件数/);
     assert.match(text, /tag 反查近似绑定：ahome/);
-    assert.match(text, /不在打包记录 git 清单内（平台未录入或已废弃），未挂载：classlearn/);
+    assert.match(text, /未录入出包清单，未挂载：classlearn/);
     assert.equal(/apphome 未挂载/.test(text), false, '接口仓内组件应静默跳过而非记缺口');
   });
 });
@@ -137,8 +137,8 @@ test('安卓三分：活跃例外组件无钉版本时不报「近似绑定」�
     );
     const text = result.limitations.join('\n');
     assert.equal(/tag 反查近似绑定/.test(text), false, '无钉版本的例外组件不得报「近似绑定」');
-    assert.match(text, /没有钉版本（gradle\.properties），未挂载：ahome/);
-    assert.match(text, /不在打包记录 git 清单内（平台未录入或已废弃），未挂载：classlearn/);
+    assert.match(text, /无钉版本，未挂载：ahome/);
+    assert.match(text, /未录入出包清单，未挂载：classlearn/);
   });
 });
 
@@ -166,7 +166,7 @@ test('安卓三分：例外组件无钉版本但出包记录有版本时按出�
     assert.deepEqual(ids, ['group/BusinessModules@aaaa', 'group/cloudlearning@cccc'].sort(), '出包记录版本兜底挂载');
     const text = result.limitations.join('\n');
     assert.equal(/tag 反查近似绑定/.test(text), false, '按出包记录精确版本挂载不得报「近似绑定」');
-    assert.match(text, /钉版本取自分发平台出包记录.*ahome/);
+    assert.match(text, /版本取自出包记录（未钉版本）：ahome/);
   });
 });
 
@@ -286,9 +286,9 @@ CHECKOUT OPTIONS:
     const ids = result.componentRepositories.map((repo) => repo.repository_id).sort();
     assert.deepEqual(ids, ['group/ExceptionPod', 'group/GoodPod'].sort());
     const text = result.limitations.join('\n');
-    assert.match(text, /commit 来自分发平台打包记录/);
+    assert.match(text, /出包记录精确绑定组件数/);
     assert.match(text, /tag 反查近似绑定：ExceptionPod/);
-    assert.match(text, /不在打包记录 git 清单内（平台未录入或已废弃），未挂载：ObsoletePod/);
+    assert.match(text, /未录入出包清单，未挂载：ObsoletePod/);
   });
 });
 
@@ -334,7 +334,7 @@ CHECKOUT OPTIONS:
     assert.deepEqual(ids, ['peiyou_xueersiapp_cloudlearning/XesAppCategory'], '推断同 Pod 组件应跳过，接口组件保留');
     const text = result.limitations.join('\n');
     assert.equal(/未挂载：XesAppCategory/.test(text), false, 'Pod 名命中接口集合的推断组件不得误报「未挂载」');
-    assert.match(text, /commit 来自分发平台打包记录/);
+    assert.match(text, /出包记录精确绑定组件数/);
   });
 });
 
@@ -419,8 +419,8 @@ CHECKOUT OPTIONS:
     });
     assert.deepEqual(result.componentRepositories, [], '空集合下推断组件全部丢弃');
     const text = result.limitations.join('\n');
-    assert.match(text, /不在打包记录 git 清单内（平台未录入或已废弃），未挂载：GhostPod/);
-    assert.equal(/commit 来自分发平台打包记录/.test(text), false, '零精确组件时不输出 provenance 行');
+    assert.match(text, /未录入出包清单，未挂载：GhostPod/);
+    assert.equal(/出包记录精确绑定组件数/.test(text), false, '零精确组件时不输出 provenance 行');
   });
 });
 

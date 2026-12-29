@@ -73,11 +73,11 @@ test('真实 MCP 截断页按游标续读搜索行，登记行范围不提前覆
       const read = guard.wrap(session.toolsets.repository!.read_project_file!, 'repository','read_project_file');
       assert.ok(read.execute);
       const args = {relative_path:'Call.ts',start_line:30,end_line:80,max_chars:2000};
-      type Page = {start_line:number;end_line:number;content:string;coverage_hint?:string};
+      type Page = {start_line:number;end_line:number;content:string;truncated?:boolean};
       type Result = {result:Page;evidence_refs:Array<{id:string}>};
       const first = await read.execute(args,{}) as Result;
       assert.ok(first.result.end_line < 50);
-      assert.match(first.result.coverage_hint!,/next_line/);
+      assert.equal(first.result.truncated, true);
       const firstRef = registry.get(first.evidence_refs[0]!.id)!;
       assert.ok(Number(firstRef.observation_context?.delivered_end_line) < 50);
       const next = continueToSearchHit(args,first.result,found.matches[0]?.line);

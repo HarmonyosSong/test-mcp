@@ -40,14 +40,14 @@ test('未绑定时代理工具返回 unbound 软提示而不是抛错', async ()
     status: 'unbound',
     limitation: (result as { limitation: string }).limitation,
   });
-  assert.match((result as { limitation: string }).limitation, /prepare_source/);
+  assert.match((result as { limitation: string }).limitation, /未绑定/);
 });
 
 test('parse_hilog 未绑定时的提示引导直接阅读粘贴日志', async () => {
   const holder = new LazySourceHolder(fakeProvider([]), 'conv-1');
   const toolset = createLazySourceToolset(holder);
   const result = await toolAt(toolset, 'parse_hilog').execute({ log_text: 'ERROR ...' }) as { limitation: string };
-  assert.match(result.limitation, /直接阅读/);
+  assert.match(result.limitation, /不可用/);
 });
 
 test('bind 后轮内立即可用：代理转发到真实会话工具', async () => {
@@ -93,7 +93,7 @@ test('已绑定但会话缺少导航工具时返回 unavailable 并引导回退�
   await holder.bind('/snapshots/abc');
   const result = await toolAt(toolset, 'search_code_symbols').execute({ query: 'Foo' }) as { status: string; limitation: string };
   assert.equal(result.status, 'unavailable');
-  assert.match(result.limitation, /search_project_text/);
+  assert.match(result.limitation, /代码导航索引/);
 });
 
 test('多平台槽位：各端各绑一次互不顶掉，target 传平台名直接路由', async () => {
@@ -132,7 +132,7 @@ test('未绑定平台明确报错：绝不静默回落事故端', async () => {
   const result = await toolAt(toolset, 'read_project_file').execute({ relative_path: 'a', target: 'ios' }) as { status: string; limitation: string };
   assert.equal(result.status, 'unbound');
   assert.match(result.limitation, /iOS/);
-  assert.match(result.limitation, /prepare_source/);
+  assert.match(result.limitation, /未绑定/);
 });
 
 test('compare 别名指向最近绑定的对照平台；换绑后跟随', async () => {

@@ -3,7 +3,6 @@ import { extractCurrentQuestion } from '../channels/yach/history.js';
 import type { ConversationRecord } from '../domain/schemas.js';
 import type { RunDiagnosisRoundOptions } from '../diagnosis/run-round.js';
 import {
-  isH5SourceLimitation,
   rematerializeH5PreservingAppBinding,
   rematerializeWorkspaceWithH5,
 } from './h5-source.js';
@@ -64,13 +63,11 @@ export async function prepareConversationSource(
         });
       }
     }
-    // 整体替换只换绑定类条目：H5 挂载口径（独立槽位）必须保留，否则失败窗口期口径静默丢失。
-    const preserved = (conversation.source_limitations ?? []).filter(isH5SourceLimitation);
-    if (error instanceof PromptVersionContextError) {
-      conversation.source_limitations = [...preserved, '源码绑定所需上下文暂未唯一确定，本轮先查询关联日志或追问缺失信息。'];
-    } else {
-      conversation.source_limitations = [...preserved, `源码快照暂未绑定：${error instanceof Error ? error.message : String(error)}。本轮先查询关联日志，补齐范围后可用 prepare_source 显式重试。`];
-    }
+    // source_limitations 只写 App/版本侧事实；存活 H5 口径由 h5_sources 经 effectiveSourceLimitations 派生，不受此替换影响。
+    const limitation = error instanceof PromptVersionContextError
+      ? '源码绑定所需上下文暂未唯一确定'
+      : `源码快照暂未绑定：${error instanceof Error ? error.message : String(error)}`;
+    conversation.source_limitations = [limitation];
   }
 }
 

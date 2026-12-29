@@ -56,8 +56,8 @@ flowchart TD
 
 - 独立只读调用有界并发（`READ_CONCURRENCY = 4`）；会改变绑定/会话状态的工具按提交顺序独占执行，前序状态变更完成后重新解析路由签名。
 - 调用次数与失败次数硬上限（防烧钱兜底）；同签名失败禁原样重试（上游标记 transient 允许一次）。
-- 可复用只读结果缓存（带 `evidence_refs` 存在性校验，引用已失效则不命中缓存）；签名前剔除值为 `null` 的 nullish 参数（`target: null` 等价省略），同一源码路由 + `query` + `file_glob` 完整扫描（`scanned_files > 0`）0 命中后短路不带 `cursor` 的换 `limit` 重搜（不重复扫描、不耗调用预算）；`scanned_files = 0` 的 glob 未匹配返回 `coverage_hint` 提示修正 `file_glob`，不计入完整空搜；完整空搜缓存短路的合成结果与真实 `observed` 同构（`{ result: { matches: [], ..., already_scanned_empty: true }, evidence_refs: [] }`）。Python 侧 `file_glob` 尾部 `/**` 自动归一为 `/**/*`；模型传向未绑定子槽的 `target` 由 `LazySourceHolder` 代理明确返回 `status: 'unbound'` 与绑定指引，**绝不回落事故端主工作区**（`SourceRouteCapability` 已彻底移除 `wrapTool`，不再剥离或改写 `target`）。
-- 连续无进展达到阈值只在结果里附 `round_guard_reminder` 软提醒，不硬阻断进收尾。
+- 可复用只读结果缓存（带 `evidence_refs` 存在性校验，引用已失效则不命中缓存）；签名前剔除值为 `null` 的 nullish 参数（`target: null` 等价省略），同一源码路由 + `query` + `file_glob` 完整扫描（`scanned_files > 0`）0 命中后短路不带 `cursor` 的换 `limit` 重搜（不重复扫描、不耗调用预算）；`scanned_files = 0` 的 glob 未匹配不计入完整空搜（用 `scanned_files`/`next_cursor`/`truncated` 等结构化字段表达，不再附加 `coverage_hint` 文案）；完整空搜缓存短路的合成结果与真实 `observed` 同构（`{ result: { matches: [], ..., already_scanned_empty: true }, evidence_refs: [] }`）。Python 侧 `file_glob` 尾部 `/**` 自动归一为 `/**/*`；模型传向未绑定子槽的 `target` 由 `LazySourceHolder` 代理明确返回 `status: 'unbound'` 与绑定指引，**绝不回落事故端主工作区**（`SourceRouteCapability` 已彻底移除 `wrapTool`，不再剥离或改写 `target`）。
+- 连续无进展达到阈值只累计 `stats.nudges` 观测计数，不硬阻断进收尾，也不再往工具结果塞 `round_guard_reminder` 劝导文案。工具结果的小作文治理契约：不往模型工具返回塞重复教学/使用说明（`ontology_map` 成功不再附教学 `hint`，`ontology_read` 成功不再附 `note`，规则统一在工具 schema description 与系统指引各说一处）；`limitation` 只写简短事实原因（已删除对照端失败时「可继续主绑定端分析」这类诱导拿主端冒充对照端的建议）；`source_limitations` 只写 App/组件短事实，存活 H5 口径由 `effectiveSourceLimitations` 从结构化 `h5_sources` 单向派生（系统 prompt 与 `prepare_source` 返回统一调用它），写路径不再用中文前缀反解析字符串状态。
 - 软时限到期关闭全部工具并返回 `SOFT_DEADLINE_MESSAGE` 提示立即收尾（带 `soft_closed`），由调用方在收尾窗后硬 abort 兜底。
 
 ## 5. Ontology × AST 唯一源码主干（详见 [`ontology-modules.md`](ontology-modules.md)）
@@ -120,8 +120,9 @@ flowchart TD
 
 - 主对话正文只展示面向提问者（多为非研发）的简洁中文结论、依据概述与必要缺口；`diagnosis-meta` 绝不经 SSE/消息正文外发。
 - 前端折叠面板“排查过程”展示工具调用链；“复核依据”展示 `claims`（`investigation.claims`，`claims[].evidence_ids` 也计入 `evidence[].cited`）以及对应 `evidence` 的文件路径、`location` 行号与 `end_line`。
+- **复核「待核实」口径**：`investigationFor` 只汇总模型/覆盖记录本身的事实缺口与轮次级异常（interrupted/degraded），不再把单个失败工具机械拼成 `${tool} 未能完成，相关信息有待核实。`（参数错误自愈后不再污染结论待核实，具体失败详情看工具卡片）；`scope_changed` 只按 `platform/version/build` 判定，首次绑定源码补上 `resolved_commit` 不再误报「调查范围已更改」。
 - **源码证据直看代码原文**：点击正文 `[n]` 角标、“复核依据”的“查看代码原文”或工具结果里的 `ev_id` 按钮，打开只读代码抽屉（`EvidenceCodeDrawer`：语法高亮、真实行号、多段读页分段切换、分页续读、复制代码/出处；搜索命中证据高亮命中行并标注非完整方法读页）。数据来自只读接口 `GET /conversations/:id/evidence/:evId/code`：优先从本地落盘 trace 的 `read_project_file` / `ontology_read` 输出精确切出当时交付的代码段（毫秒级），trace 缺失时回退到工作区绑定快照按 `location` 行段读取（`realpath` 校验防越界与 `.env*` 读取），再退化到命中行摘要或出处卡片；非源码证据明确提示不支持。
-- **工具步骤中文化与结构化结果**：`ToolStepCard` 标题使用中文业务动作（`toolMeta.ts`）+ 关键参数副标，英文工具 ID 缩小为右侧标签；“排查过程”展开时按需调用 `GET /conversations/:id/tool-steps/:stepId/result`（`evidence-code.ts` 按工具名 + 参数/结果前后缀匹配从落盘 trace 精确配对完整 `FlowTool` 输入输出，带 trace 文件 LRU 缓存），由 `ToolResultView` 渲染：`ontology_map` AST 菜单/跳转图（`known_gaps` 默认折叠在底部「模块边界备注」）、`ontology_read`/`read_project_file` 带行号代码块、`search_project_text` 按文件分组命中与截断/扫描上限警示、日志 Markdown/JSON 表格（≤6 列 + 点行展开全部字段 + `partial_failures`/`truncated` 非全量横幅）、`count` 指标卡与分布条、通用键值摘要；均支持“结构化视图 / 原始 JSON（文本）”切换与一键复制，拉不到完整 trace 时自动回退原 500 字摘要。
+- **工具步骤中文化与结构化结果**：`ToolStepCard` 标题使用中文业务动作（`toolMeta.ts`）+ 关键参数副标，英文工具 ID 缩小为右侧标签；“排查过程”展开时按需调用 `GET /conversations/:id/tool-steps/:stepId/result`（`evidence-code.ts` 从落盘 trace 按工具名 + 入参配对：结果摘要能匹配时优先精确匹配，脱敏差异不一致或失败 span 无 `output_preview` 时按 `tool.error` / 入参回退匹配，带 trace 文件 LRU 缓存；前端对失败调用渲染错误原因卡，仅在确无完整落盘时显示灰色小字说明而不弹黄色告警），由 `ToolResultView` 渲染：`ontology_map` AST 菜单/跳转图（`known_gaps` 默认折叠在底部「模块边界备注」）、`ontology_read`/`read_project_file` 带行号代码块、`search_project_text` 按文件分组命中与截断/扫描上限警示、日志 Markdown/JSON 表格（≤6 列 + 点行展开全部字段 + `partial_failures`/`truncated` 非全量横幅）、`count` 指标卡与分布条、通用键值摘要；均支持“结构化视图 / 原始 JSON（文本）”切换与一键复制，拉不到完整 trace 时自动回退原 500 字摘要。
 
 ## 10. 数据与安全边界（当前有效约定）
 

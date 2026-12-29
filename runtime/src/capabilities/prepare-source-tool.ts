@@ -6,6 +6,7 @@ import type { CompareSourceBinding, ConversationRecord } from '../domain/schemas
 import type { RunDiagnosisRoundOptions } from '../diagnosis/run-round.js';
 import { rematerializeH5PreservingAppBinding } from './h5-source.js';
 import { prepareConversationSource } from './prepare-source.js';
+import { effectiveSourceLimitations } from './h5-source.js';
 import { clearIncompleteSourceBinding } from './source-binding.js';
 import type { LazySourceHolder } from './lazy-source.js';
 
@@ -121,7 +122,7 @@ export function createPrepareSourceTool(options: {
       if (!bind) {
         return {
           status: 'unavailable',
-          limitation: '源码快照服务未配置，本轮无法查阅源码；可继续知识检索与日志分析。',
+          limitation: '源码快照服务未配置',
         };
       }
 
@@ -144,7 +145,7 @@ export function createPrepareSourceTool(options: {
             form_factor: conversation.form_factor ?? null,
             workspace_path: conversation.workspace_path,
             main_binding_already_bound: true,
-            limitation: `事故/主绑定端（${incidentPlatform}${conversation.version ? ` ${conversation.version}` : ''}）源码快照已绑定，无需重复换绑。需要对照其他端时请传不同的 platform（如 platform="android" 或 platform="ios"）绑定对照快照，之后用 target=平台名（读/搜工具）或 platform=平台名（Ontology 工具）查阅该端。`,
+            limitation: `主绑定端（${incidentPlatform}${conversation.version ? ` ${conversation.version}` : ''}）源码快照已绑定`,
           };
         }
       }
@@ -171,8 +172,8 @@ export function createPrepareSourceTool(options: {
           product_line: conversation.product_line ?? null,
           version: conversation.version ?? null,
           build: conversation.build ?? null,
-          source_limitations: conversation.source_limitations,
-          limitation: '源码绑定所需上下文暂未唯一确定。先查询关联日志确认平台/版本，或向用户追问后重试。',
+          source_limitations: effectiveSourceLimitations(conversation),
+          limitation: '源码绑定所需上下文暂未唯一确定',
         };
       }
 
@@ -192,7 +193,7 @@ export function createPrepareSourceTool(options: {
           mount_path: repository.mount_path,
         })),
         source_completeness: conversation.source_completeness ?? null,
-        source_limitations: conversation.source_limitations,
+        source_limitations: effectiveSourceLimitations(conversation),
       };
     },
   });
@@ -210,7 +211,7 @@ export function createPrepareSourceTool(options: {
   ): Promise<Record<string, unknown>> {
     const { conversation, bind, holder, abortSignal } = options;
     if (!bind) {
-      return { status: 'unavailable', limitation: '源码快照服务未配置，无法绑定源码。' };
+      return { status: 'unavailable', limitation: '源码快照服务未配置' };
     }
     const version = requestedVersion?.trim() || conversation.version || null;
     const formFactor = explicitFormFactor ?? conversation.form_factor;
@@ -229,7 +230,7 @@ export function createPrepareSourceTool(options: {
           status: 'unresolved',
           platform,
           version,
-          limitation: `${platform} ${version ?? '最近已登记版本'} 未解析出可用快照；可换版本重试，或继续无源码分析。`,
+          limitation: `${platform} ${version ?? '最近已登记版本'} 未解析出可用快照`,
         };
       }
       // 与 prepareConversationSource 成功路径同构：先写 scope，再并入绑定结果。
@@ -256,8 +257,7 @@ export function createPrepareSourceTool(options: {
           mount_path: repository.mount_path,
         })),
         source_completeness: conversation.source_completeness ?? null,
-        source_limitations: conversation.source_limitations,
-        usage: '已按显式指定的平台绑定主绑定端快照（未经文本解析）；需要查阅其他端时再调 prepare_source 传另一个 platform，各端各绑一次、互不顶掉。',
+        source_limitations: effectiveSourceLimitations(conversation),
       };
     } catch (error) {
       abortSignal?.throwIfAborted();
@@ -266,7 +266,7 @@ export function createPrepareSourceTool(options: {
         status: 'unresolved',
         platform,
         version,
-        limitation: `${platform} 快照绑定失败：${message}。可换版本/平台重试，或继续无源码分析。`,
+        limitation: `${platform} 快照绑定失败：${message}`,
       };
     }
   }
@@ -278,12 +278,12 @@ export function createPrepareSourceTool(options: {
   ): Promise<Record<string, unknown>> {
     const { conversation, bind, holder, abortSignal } = options;
     if (!bind) {
-      return { status: 'unavailable', limitation: '源码快照服务未配置，无法绑定对照端。' };
+      return { status: 'unavailable', limitation: '源码快照服务未配置' };
     }
     if (!conversation.product_line) {
       return {
         status: 'unresolved',
-        limitation: '产品线尚未确定，无法选择对照端仓库；先通过日志或追问确认产品线（学而思/学家云）。',
+        limitation: '产品线尚未确定',
       };
     }
     const version = requestedVersion?.trim() || conversation.version || null;
@@ -299,7 +299,7 @@ export function createPrepareSourceTool(options: {
       if (!source.workspace_path || !source.repository_id || !source.resolved_commit || !source.requested_ref) {
         return {
           status: 'unresolved',
-          limitation: `对照端 ${platform} ${version ?? ''} 未解析出可用快照；可换版本重试或继续主绑定端分析。`,
+          limitation: `对照端 ${platform}${version ? ` ${version}` : ''} 未解析出可用快照`,
         };
       }
       const binding: CompareSourceBinding = {
@@ -343,16 +343,13 @@ export function createPrepareSourceTool(options: {
           build: conversation.build,
         },
         bound_platforms: Object.keys(conversation.compare_sources),
-        usage: `对照端 ${platform} 快照已绑定：源码工具（read_project_file/search_project_text 等）传 target="${platform}" 查阅该端实现；` +
-          '省略 target 默认主绑定端。其他已绑对照端不受影响，可继续传别的 platform 绑定更多端。' +
-          '对比结论引用 ev-ID 时必须标注所属平台与版本；对照端版本与主绑定版本不一致时按「邻近版本参考」表述。',
       };
     } catch (error) {
       abortSignal?.throwIfAborted();
       const message = error instanceof Error ? error.message : '未知错误';
       return {
         status: 'unresolved',
-        limitation: `对照端 ${platform} 快照绑定失败：${message}。可继续主绑定端分析，或换平台/版本重试。`,
+        limitation: `对照端 ${platform} 快照绑定失败：${message}`,
       };
     }
   }

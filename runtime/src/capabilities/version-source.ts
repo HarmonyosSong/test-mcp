@@ -52,9 +52,9 @@ export async function resolveVersionSource(
     const notes: string[] = [];
     if (!input.version) {
       const formDesc = input.formFactor === 'pad' ? '平板(HD)' : (!input.formFactor ? '默认手机端(phone)' : '指定形态');
-      notes.push(`未指定版本号，已按${formDesc}最新已登记版本 ${legacy.selection.entry.version}（build ${legacy.selection.build.build ?? 'unknown'}）绑定；该小版本非现场精确确认，若现场版本不同请补充完整版本号重绑。`);
+      notes.push(`未指定版本号，已按${formDesc}最新已登记版本 ${legacy.selection.entry.version}（build ${legacy.selection.build.build ?? 'unknown'}）绑定，非现场精确版本`);
     } else if (/^v?\d+\.\d+$/i.test(input.version.trim())) {
-      notes.push(`用户仅给出两段版本 ${input.version.trim()}，已按该系列最新已登记版本 ${legacy.selection.entry.version} 绑定（小版本非现场精确确认，如需指定小版本请补充完整版本号）。`);
+      notes.push(`输入为两段版本 ${input.version.trim()}，已按该系列最新已登记版本 ${legacy.selection.entry.version} 绑定（小版本非现场精确确认）`);
     }
     const limitations = [...notes, ...legacy.limitations, ...(extra ? [extra] : [])];
     return { selection: legacy.selection, limitations, approximate: legacy.limitations.length > 0 || notes.length > 0 };
@@ -87,7 +87,7 @@ export async function resolveVersionSource(
         const synthesized = synthesizePackageGitSelection(latestProbe.data, input, version, productLine, packageGit.gitlabOrigin);
         const limitations = [
           ...(latestPkg.note ? [`${latestPkg.note}。`] : []),
-          `用户未指定版本号，已按打包记录接口返回的当前最新 Release 包 ${latestProbe.data.appVersion}（build ${latestProbe.data.shell.buildNum || 'unknown'}）绑定；该“最新”为分发平台最新打包而非现场精确版本确认，若现场版本不同请补充完整版本号重绑。`,
+          `用户未指定版本号，已按打包记录当前最新 Release 包 ${latestProbe.data.appVersion}（build ${latestProbe.data.shell.buildNum || 'unknown'}）绑定（非现场精确版本确认）`,
           ...synthesized.limitations,
         ];
         return { selection: synthesized.selection, limitations, approximate: false };
@@ -130,7 +130,7 @@ export async function resolveVersionSource(
     signal,
   });
   const versionNote = !input.version
-    ? `用户未指定版本号，已按该产品线默认最新已登记版本 ${version} 查询打包记录并绑定（版本号非现场精确确认，若现场版本不同请补充重绑）。`
+    ? `用户未指定版本号，已按该产品线默认最新已登记版本 ${version} 绑定（版本号非现场精确确认）`
     : /^v?\d+\.\d+$/i.test(input.version.trim())
       ? `用户仅给出两段版本 ${input.version.trim()}，已按该系列最新已登记版本 ${version} 查询打包记录并绑定（小版本非现场精确确认）。`
       : undefined;

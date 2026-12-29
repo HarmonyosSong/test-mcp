@@ -101,7 +101,8 @@ export function investigationFor(input: {
 }): Investigation {
   const { questionId, current, original, initialIds, message, verdict, progress } = input;
   const scope = scopeOf(current);
-  const scopeChanged = (['platform', 'version', 'build', 'resolved_commit'] as const)
+  // 只按业务 scope（平台/版本/构建）判断范围变化；首次绑定源码填上 resolved_commit 不算“调查范围已更改”。
+  const scopeChanged = (['platform', 'version', 'build'] as const)
     .some(key => !sameScopeValue(original[key], current[key]));
   const validation = message.status === 'streaming' ? 'pending'
     : message.status === 'failed' ? 'interrupted' : verdict ? 'accepted' : 'degraded';
@@ -147,9 +148,7 @@ export function investigationFor(input: {
   if (validation === 'degraded') gaps.add('结论未通过校验，请补充现场证据后继续。');
   if (scopeChanged) gaps.add('调查范围已更改，原版本结论需要重新核实。');
   for (const gap of progress?.gaps ?? []) gaps.add(gap);
-  for (const step of message.steps) {
-    if (step.status === 'failed') gaps.add(`${step.tool} 未能完成，相关信息有待核实。`);
-  }
+  // 单个工具调用失败不机械写入面向用户的「待核实」：参数纠正后模型可自愈，具体失败详情在排查过程工具卡片展示。
   const next = progress?.next_checks ?? [];
   return {
     question_id: questionId, scope, verdict, validation, evidence, scope_changed: scopeChanged,

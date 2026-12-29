@@ -173,7 +173,7 @@ test('连续无进展只提醒不阻断（去编排核心差异）', async () =>
   }
   assert.equal(calls, 5, '无进展不再硬阻断，调用仍然执行');
   assert.ok(guard.stats.nudges > 0, '达到阈值后注入提醒');
-  assert.match(String(lastResult.round_guard_reminder ?? ''), /未取得新的有效信息/);
+  assert.ok(!('round_guard_reminder' in lastResult), '结果不再附加劝导文案');
 });
 
 test('软时限到期后工具关闭并提示收尾，不抛错、不计失败', async () => {
@@ -248,13 +248,16 @@ test('源码局部空页给出续查提示，保留原游标且不制造引用',
     matches: [], scanned_files: 5000, scan_limit_reached: true, truncated: false,
     next_cursor: args.cursor ? null : 'continue',
   })), 'repository', 'search_project_text');
-  const first = await tool.execute({query:'key'}) as {result:{coverage_hint:string;next_cursor:string}; evidence_refs:unknown[]};
+  const first = await tool.execute({query:'key'}) as {result:{scan_limit_reached?:boolean;next_cursor:string;coverage_hint?:string}; evidence_refs:unknown[]};
   assert.deepEqual(first.evidence_refs, []);
   assert.equal(first.result.next_cursor, 'continue');
-  assert.match(first.result.coverage_hint, /next_cursor/);
+  assert.equal(first.result.scan_limit_reached, true);
+  assert.equal(first.result.coverage_hint, undefined);
   assert.equal(guard.remainingCalls, 1);
-  const old = await tool.execute({query:'key',cursor:'continue'}) as {result:{coverage_hint:string}};
-  assert.match(old.result.coverage_hint, /缩小 file_glob/);
+  const old = await tool.execute({query:'key',cursor:'continue'}) as {result:{scan_limit_reached?:boolean;next_cursor:string|null;coverage_hint?:string}};
+  assert.equal(old.result.next_cursor, null);
+  assert.equal(old.result.scan_limit_reached, true);
+  assert.equal(old.result.coverage_hint, undefined);
   assert.equal(guard.remainingCalls, 0);
 });
 
@@ -269,9 +272,10 @@ test('源码缺页提示经工具护栏和缓存返回，引用仍只覆盖实�
   }), 'repository', 'read_project_file');
   const args = {relative_path:'Call.ts',start_line:30,end_line:80,max_chars:2000};
   const first = await tool.execute(args) as {
-    evidence_refs:Array<{id:string}>;result:{coverage_hint:string;next_line:number};
+    evidence_refs:Array<{id:string}>;result:{truncated?:boolean;next_line:number;coverage_hint?:string};
   };
-  assert.match(first.result.coverage_hint,/start_line 设为 next_line/);
+  assert.equal(first.result.truncated, true);
+  assert.equal(first.result.coverage_hint, undefined);
   assert.equal(first.result.next_line,32);
   assert.equal(first.evidence_refs.length,1);
   assert.equal(observations.get(first.evidence_refs[0]!.id)?.observation_context?.delivered_end_line,31);
@@ -374,13 +378,11 @@ test('完整空搜短路：同路由同 query/file_glob 换 limit 重搜直接�
       already_scanned_empty?: boolean;
       matches?: unknown[];
       next_cursor?: string | null;
-      coverage_hint?: string;
     };
   };
   assert.equal(second.result?.already_scanned_empty, true);
   assert.deepEqual(second.result?.matches, []);
   assert.equal(second.result?.next_cursor, null);
-  assert.match(String(second.result?.coverage_hint), /已完整扫描且为 0 命中/);
   assert.equal(calls, 1, '换 limit 重搜不再触发真实扫描');
   assert.equal(guard.stats.attempts, 1, '空搜短路不消耗调用硬预算');
   assert.equal(guard.stats.cacheHits, 1);
@@ -470,8 +472,8 @@ test('file_glob 扫到 0 个文件时不计入完整空搜、不换 limit 短路
     };
   }), 'repository', 'search_project_text');
 
-  const r1 = JSON.stringify(await tool.execute({ query: '签到', file_glob: '**/ucenter/**', limit: 30 }, undefined));
-  assert.ok(r1.includes('未匹配到任何可扫描文件'), 'coverage_hint 明确告知是 glob 未匹配到文件而非目录无代码');
+  const r1 = await tool.execute({ query: '签到', file_glob: '**/ucenter/**', limit: 30 }, undefined) as { result: { scanned_files: number; matches: unknown[] } };
+  assert.equal(r1.result.scanned_files, 0, 'glob 未匹配到文件由 scanned_files=0 结构化字段如实表达');
   await tool.execute({ query: '签到', file_glob: '**/ucenter/**', limit: 100 }, undefined);
   assert.equal(calls, 2, 'scanned_files=0 不得被当成完整空搜短路换 limit 重查');
 

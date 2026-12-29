@@ -61,14 +61,14 @@ export function createPrepareH5SourceTool(options: {
         const message = error instanceof Error ? error.message : '未知错误';
         return {
           status: 'unavailable',
-          limitation: `H5 仓登记文件（h5-apps.yaml）解析失败：${message}；本轮无法挂载 H5 源码，可继续 App 侧分析。`,
+          limitation: `H5 仓登记文件（h5-apps.yaml）解析失败：${message}`,
         };
       }
       const rule = rules.find((item) => item.key === args.app);
       if (!rule) {
         return {
           status: 'unavailable',
-          limitation: `H5 仓登记缺失（h5-apps.yaml 未配置或无 ${args.app} 条目），本轮无法挂载 H5 源码；可继续 App 侧分析。`,
+          limitation: `H5 仓登记缺失：无 ${args.app} 条目`,
         };
       }
       try {
@@ -98,17 +98,14 @@ export function createPrepareH5SourceTool(options: {
           resolved_commit: commit.id,
           committed_date: commit.committed_date,
           workspace_path,
-          usage:
-            `H5 源码已挂载到工作区 h5/${rule.key}/ 目录；滚动发布仓，口径为 ${rule.branch} 分支 HEAD 快照` +
-            `（提交时间 ${commit.committed_date ?? '未知'}）——按问题发生时间核对是否近似现场。` +
-            '可结合 App 侧代码对照 JSBridge 调用与接口约定。',
+          mount_path: `h5/${rule.key}`,
         };
       } catch (error) {
         abortSignal?.throwIfAborted();
         const message = error instanceof Error ? error.message : '未知错误';
         return {
           status: 'failed',
-          limitation: `H5 仓「${rule.name}」挂载失败：${message}。可继续 App 侧分析或稍后重试。`,
+          limitation: `H5 仓「${rule.name}」挂载失败：${message}`,
         };
       }
     },

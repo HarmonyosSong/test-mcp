@@ -542,10 +542,20 @@ export async function getToolStepResult(input: {
   }
 
   const tools = await loadConversationTraceTools(observabilityDir, conversation.id);
-  const candidates = tools.filter((tool) =>
+  // 工具抛错时 trace span 只写 input_preview 与 error、不写 output_preview；此处统一映射成与 result_summary 同形的 JSON 串。
+  const comparableOutput = (tool: FlowToolLike): string | undefined => {
+    if (typeof tool.output_preview === 'string' && tool.output_preview.length > 0) return tool.output_preview;
+    if (typeof tool.error === 'string' && tool.error.length > 0) return JSON.stringify({ name: 'Error', message: tool.error });
+    return undefined;
+  };
+  const inputMatches = tools.filter((tool) =>
     tool.name === step.tool
-    && summaryMatchesFull(step.arguments_summary, tool.input_preview)
-    && summaryMatchesFull(step.result_summary, tool.output_preview));
+    && summaryMatchesFull(step.arguments_summary, tool.input_preview));
+  const outputCandidates = inputMatches.filter((tool) => comparableOutput(tool) !== undefined);
+  // 入参相同但结果因 redact 差异（如 "[REDACTED]" vs null）不完全相等时，退回按入参匹配，不让脱敏差异误杀完整落盘。
+  const resultMatches = outputCandidates.filter((tool) =>
+    summaryMatchesFull(step.result_summary, comparableOutput(tool)));
+  const candidates = resultMatches.length ? resultMatches : outputCandidates;
 
   let chosen: FlowToolLike | undefined;
   if (candidates.length === 1) {
@@ -567,19 +577,21 @@ export async function getToolStepResult(input: {
       tool: step.tool,
       fallback_arguments: step.arguments_summary ?? null,
       fallback_result: step.result_summary ?? null,
-      reason: '未找到该工具调用对应的完整落盘记录（可能观测未开启或 trace 已清理），下方展示会话内 500 字符摘要',
+      reason: inputMatches.length > 0
+        ? '该次工具调用被中止或无完整输出记录，以下显示会话内摘要'
+        : '未保留该次调用的完整工具落盘记录，以下显示会话内摘要',
     };
   }
 
+  const rawOutput = comparableOutput(chosen) ?? '';
   const inputParsed = parseJsonResult(chosen.input_preview);
-  const outputParsed = parseJsonResult(chosen.output_preview);
-  const rawOutput = chosen.output_preview ?? '';
+  const outputParsed = parseJsonResult(rawOutput);
   return {
     found_step: true,
     step_id: stepId,
     available: true,
     tool: step.tool,
-    success: chosen.success ?? (step.status === 'completed' ? true : null),
+    success: typeof chosen.error === 'string' && chosen.error ? false : (chosen.success ?? (step.status === 'completed' ? true : null)),
     duration_ms: chosen.duration_ms ?? step.duration_ms ?? null,
     input: inputParsed.ok ? inputParsed.value : (chosen.input_preview ?? null),
     output: outputParsed.ok ? outputParsed.value : rawOutput,

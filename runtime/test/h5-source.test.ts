@@ -9,6 +9,7 @@ import test from 'node:test';
 import { GitLabArchiveClient } from '../src/capabilities/gitlab-archive.js';
 import { prepareRoundStartSource } from '../src/capabilities/prepare-source.js';
 import {
+  effectiveSourceLimitations,
   loadH5AppRules,
   mountH5ToConversation,
   prepareH5Snapshot,
@@ -179,7 +180,7 @@ test('未绑 App 的会话挂载 H5：单仓直用快照路径并写入滚动发
     assert.equal(result.workspace_path, prepared.snapshot.workspace_path);
     assert.equal(conversation.workspace_path, prepared.snapshot.workspace_path);
     assert.equal(await readFile(join(result.workspace_path, 'packages/book/index.ts'), 'utf8'), 'export const book = 1;\n');
-    assert.ok(conversation.source_limitations.some((value) => value.includes('滚动发布')));
+    assert.ok(effectiveSourceLimitations(conversation).some((value) => value.includes('滚动发布')));
   } finally {
     await rm(fixture.snapshotDir, { recursive: true, force: true });
   }
@@ -226,7 +227,7 @@ test('已绑 App 的会话挂载 H5：重组后工作区同时含壳与 h5 挂�
     assert.equal(conversation.h5_sources.length, 1);
     assert.equal(again.workspace_path, result.workspace_path);
     assert.equal(
-      conversation.source_limitations.filter((value) => value.includes('(grinding_ear)')).length,
+      effectiveSourceLimitations(conversation).filter((value) => value.includes('(grinding_ear)')).length,
       1,
     );
   } finally {
@@ -370,7 +371,7 @@ test('重组为存活绑定幂等补齐口径 limitation：App 重绑整体替�
       conversation, rule: GRINDING_EAR_RULE, commit: prepared.commit, snapshot: prepared.snapshot,
       repositories: fixture.repositories, snapshotDir: fixture.snapshotDir, gitlabBaseUrl: GITLAB_BASE_URL,
     });
-    const original = conversation.source_limitations.find((value) => value.includes('(grinding_ear)'));
+    const original = effectiveSourceLimitations(conversation).find((value) => value.includes('(grinding_ear)'));
     assert.ok(original);
 
     // App 重绑整体替换 source_limitations（createConversationSource 只回 App 侧条目）。
@@ -379,9 +380,9 @@ test('重组为存活绑定幂等补齐口径 limitation：App 重绑整体替�
       conversation, repositories: fixture.repositories,
       snapshotDir: fixture.snapshotDir, gitlabBaseUrl: GITLAB_BASE_URL,
     });
-    const restored = conversation.source_limitations.filter((value) => value.includes('(grinding_ear)'));
+    const restored = effectiveSourceLimitations(conversation).filter((value) => value.includes('(grinding_ear)'));
     assert.deepEqual(restored, [original], '存活绑定的滚动发布口径必须按绑定字段原样补回');
-    assert.ok(conversation.source_limitations.includes('App 侧新绑定的 limitation'));
+    assert.ok(effectiveSourceLimitations(conversation).includes('App 侧新绑定的 limitation'));
 
     // 幂等：再重组一次不多一条、文案不变。
     await rematerializeWorkspaceWithH5({
@@ -389,7 +390,7 @@ test('重组为存活绑定幂等补齐口径 limitation：App 重绑整体替�
       snapshotDir: fixture.snapshotDir, gitlabBaseUrl: GITLAB_BASE_URL,
     });
     assert.deepEqual(
-      conversation.source_limitations.filter((value) => value.includes('(grinding_ear)')),
+      effectiveSourceLimitations(conversation).filter((value) => value.includes('(grinding_ear)')),
       [original],
     );
   } finally {
@@ -441,7 +442,7 @@ test('轮首准备恢复 H5-only 工作区：完整性清理抹掉 workspace 后
     assert.equal(bindCalled, false);
     assert.equal(conversation.workspace_path, h5Workspace);
     assert.equal(await readFile(join(h5Workspace, 'packages/book/index.ts'), 'utf8'), 'export const book = 1;\n');
-    assert.ok(conversation.source_limitations.some((value) => value.includes('(english_book)') && value.includes('滚动发布')));
+    assert.ok(effectiveSourceLimitations(conversation).some((value) => value.includes('(english_book)') && value.includes('滚动发布')));
   } finally {
     await rm(fixture.snapshotDir, { recursive: true, force: true });
   }
@@ -482,7 +483,7 @@ test('轮首重绑 App 成功时重组保留 H5 挂载与口径', async () => {
     assert.equal(await readFile(join(workspace, 'App/entry.ets'), 'utf8'), '// entry\n');
     assert.equal(await readFile(join(workspace, 'h5/english_book/packages/book/index.ts'), 'utf8'), 'export const book = 1;\n');
     assert.equal(conversation.h5_sources.length, 1);
-    assert.ok(conversation.source_limitations.some((value) => value.includes('(english_book)') && value.includes('滚动发布')));
+    assert.ok(effectiveSourceLimitations(conversation).some((value) => value.includes('(english_book)') && value.includes('滚动发布')));
   } finally {
     await rm(fixture.snapshotDir, { recursive: true, force: true });
   }
@@ -519,7 +520,7 @@ test('轮首重组失败不阻断：保留纯 App 工作区并记 limitation，h
     });
     assert.equal(conversation.workspace_path, '/pure-app-workspace');
     assert.equal(conversation.h5_sources.length, 1);
-    assert.ok(conversation.source_limitations.some((value) => value.includes('重组失败') && value.includes('prepare_h5_source')));
+    assert.ok(conversation.source_limitations.some((value) => value.includes('重组失败')));
   } finally {
     await rm(fixture.snapshotDir, { recursive: true, force: true });
   }

@@ -123,7 +123,7 @@ test('skipPods：接口已覆盖 Pod 不跑 findTag 不产误导「未挂载」�
     assert.deepEqual(result.repositories, [], '接口已覆盖 Pod 不再产出推断 repository');
     assert.equal(requests, 1, '跳过集合内 Pod 不请求 GitLab；集合外的 XesAppMissing 照常 findTag 一次');
     const text = result.limitations.join('\n');
-    assert.match(text, /已由分发平台打包记录精确绑定，推断链跳过：XesAppJSBridge/);
+    assert.match(text, /版本来自出包记录精确绑定：XesAppJSBridge/);
     assert.match(text, /XesAppMissing 未挂载：仓库或精确 tag/, '集合外 Pod 照常走 findTag 与失败文案');
     assert.equal(/XesAppJSBridge 未挂载/.test(text), false, '跳过 Pod 不产误导「未挂载」文案');
     assert.equal(/仅供实现对照/.test(text), false, '推断链零挂载时不产声明口径文案（conv-490d0c513f 接口精确绑定被误判「邻近参考」）');
@@ -168,7 +168,7 @@ test('skipPods：打包记录 repo 名（无 _HD）可跳过 Podfile 的 _HD 变
     });
     assert.equal(requests, 0, '已绑定的 _HD 变体不请求 GitLab');
     const text = result.limitations.join('\n');
-    assert.match(text, /已由分发平台打包记录精确绑定，推断链跳过：CloudLearning_StudyMerge_HD/);
+    assert.match(text, /版本来自出包记录精确绑定：CloudLearning_StudyMerge_HD/);
     assert.equal(/CloudLearning_StudyMerge_HD 未挂载/.test(text), false, '不产误导的 tag 失败文案');
   });
 });

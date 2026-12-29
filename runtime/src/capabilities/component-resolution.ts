@@ -164,9 +164,9 @@ export async function resolvePlatformComponents(options: {
   // 文案门控与分类执行条件一致（undefined 判定）：空集合 truthy 时分类照常执行，
   // 丢弃行必须输出——否则接口 hit 但零精确组件时推断组件被静默全丢弃（零挂载无日志）。
   if (options.packageExactRepoIds) {
-    if (options.packageExactRepoIds.size) limitations.push(`以下组件的 commit 来自分发平台打包记录（接口精确注入）：${[...options.packageExactRepoIds].join('、')}。`);
-    if (exceptionKept.length) limitations.push(`以下活跃例外组件经 tag 反查近似绑定：${exceptionKept.join('、')}。`);
-    if (dropped.length) limitations.push(`该模块不在打包记录 git 清单内（平台未录入或已废弃），未挂载：${dropped.join('、')}。`);
+    if (options.packageExactRepoIds.size) limitations.push(`出包记录精确绑定组件数：${options.packageExactRepoIds.size}`);
+    if (exceptionKept.length) limitations.push(`以下组件按 tag 反查近似绑定：${exceptionKept.join('、')}`);
+    if (dropped.length) limitations.push(`以下组件未录入出包清单，未挂载：${dropped.join('、')}`);
   }
   return { componentRepositories, limitations };
 }

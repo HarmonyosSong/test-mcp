@@ -70,7 +70,7 @@ test("跨端源码槽位契约：未绑定 android 时传 target=android 明确�
 
   const unboundRes = await searchTool.execute({ query: "去结算", target: "android" });
   assert.equal(unboundRes.status, "unbound");
-  assert.ok(String(unboundRes.limitation).includes("prepare_source"), String(unboundRes.limitation));
+  assert.match(String(unboundRes.limitation), /未绑定/);
   assert.equal(harmonySearches.length, 0, "未绑定的 android target 绝不能静默回落搜索鸿蒙工作区");
   assert.equal(androidSearches.length, 0);
 
@@ -241,12 +241,12 @@ test("Ontology 多平台槽位：未绑定平台提前拒绝且零读页/零菜�
   // 1) 未绑定 android：ontology_map / ontology_read 都明确 unbound，且零菜单调用、零读页调用
   const unboundMap = await mapTool.execute!({ platform: "android", query: "CrossReportSucRecordActivity" }) as Record<string, unknown>;
   assert.equal(unboundMap.unbound, true);
-  assert.ok(String(unboundMap.hint).includes("prepare_source"));
+  assert.deepEqual(unboundMap.files, []);
 
   const unboundRead = await readTool.execute!({ items: [{ page: "CrossReportSucRecordActivity", platform: "android", symbols: ["initView"] }] }) as { items: unknown[]; failed: Array<{ unbound?: boolean; error: string }> };
   assert.equal(unboundRead.items.length, 0);
   assert.equal(unboundRead.failed[0]!.unbound, true);
-  assert.ok(unboundRead.failed[0]!.error.includes("prepare_source"));
+  assert.ok(unboundRead.failed[0]!.error.includes("尚未绑定"));
 
   // 即使只传 .kt 路径未传 platform，也能按后缀识别为 android 槽未绑定而不去鸿蒙仓乱读
   const ktPathRead = await readTool.execute!({ items: [{ relative_path: androidKt, start_line: 103, end_line: 110 }] }) as { failed: Array<{ unbound?: boolean }> };
@@ -287,7 +287,7 @@ test("Ontology 多平台槽位：未绑定平台提前拒绝且零读页/零菜�
   assert.ok(readCalls.every((c) => c.target === "android"));
 
   // 4) 纯函数提示文案不含残缺路径要求
-  assert.ok(ontologyUnboundPlatformHint("ios").includes('platform: "ios"'));
+  assert.ok(ontologyUnboundPlatformHint("ios").includes("ios"));
 });
 
 test("buildConsultationBrief 附带服务端协查边界，约束 Compass 不输出客户端源码缺失甩锅段落", () => {
@@ -317,4 +317,44 @@ test("终稿校验 feedback 聚焦修正具体引用与无依据断言，不再�
     assert.equal(res.ok, false);
     assert.ok(!("feedback" in res && /改判「证据不足」|改为「证据不足」|请用「判定：证据不足」/.test(res.feedback)), `不应诱导改判证据不足：${res.ok ? "" : res.feedback}`);
   }
+});
+
+test('防小作文回流：RoundGuard 不再给读搜结果塞 coverage_hint/round_guard_reminder，Ontology 不再塞教学 hint/note', async () => {
+  const { RoundGuard } = await import("../src/diagnosis/round-guard.js");
+  const { ObservationRegistry } = await import("../src/diagnosis/observations.js");
+  const guard = new RoundGuard({ observations: new ObservationRegistry(), noProgressNudgeAt: 1 });
+  const readTool = guard.wrap({
+    execute: async () => ({ path: "A.ets", start_line: 1, end_line: 10, truncated: true, next_line: 11, content: "1: a" }),
+  } as never, "repository", "read_project_file") as { execute: (a: Record<string, unknown>) => Promise<unknown> };
+  const r = await readTool.execute({ relative_path: "A.ets", start_line: 1, end_line: 50 }) as { result: Record<string, unknown> };
+  assert.equal(r.result.truncated, true);
+  assert.equal(r.result.next_line, 11);
+  assert.equal("coverage_hint" in r.result, false, "截断续读提示用 next_line 字段表达，不塞 coverage_hint");
+
+  for (let i = 0; i < 3; i++) {
+    const sTool = guard.wrap({ execute: async () => ({ matches: [], scanned_files: 10, next_cursor: null }) } as never, "repository", "search_project_text") as { execute: (a: Record<string, unknown>) => Promise<unknown> };
+    const s = await sTool.execute({ query: `q${i}` }) as { result: Record<string, unknown> };
+    assert.equal("coverage_hint" in s.result, false);
+    assert.equal("round_guard_reminder" in s.result, false);
+  }
+  assert.ok(guard.stats.nudges > 0, "无进展观测计数仍保留");
+
+  const ctx = buildOntologyModuleContext({
+    id: "m", name: "模块",
+    platforms: { harmony: { pages: [{ name: "P", component: "C", source: "a.ets:1", route: "" }], known_gaps: [] } },
+  } as never, ["a.ets"]);
+  ctx.pages[0]!.symbols = [{ name: "build", owner: "P", kind: "method", start_line: 1, end_line: 3, lines: 3 }];
+  const deps = { observedIds: new Set<string>(), registry: { get: () => undefined } } as never;
+  const mapTool = createOntologyMapTool(() => ctx, deps);
+  const mOut = await mapTool.execute!({}) as Record<string, unknown>;
+  assert.equal("platforms_hint" in mOut, false);
+
+  const readOnto = createOntologyReadTool(() => ctx, async (args) => ({
+    result: { path: args.relative_path, start_line: args.start_line, end_line: args.end_line, content: `${args.start_line}: code` },
+    evidence_refs: [{ id: "ev-abcdef0123456789", observation_context: { delivered_end_line: args.end_line } }],
+  }));
+  const pagesOut = await readOnto.execute!({ pages: ["P"] }) as Record<string, unknown>;
+  assert.equal("note" in pagesOut, false, "pages 模式成功返回不附教学 note");
+  const itemsOut = await readOnto.execute!({ items: [{ page: "P", symbols: ["build"] }] }) as Record<string, unknown>;
+  assert.equal("note" in itemsOut, false, "items 模式成功返回不附教学 note");
 });

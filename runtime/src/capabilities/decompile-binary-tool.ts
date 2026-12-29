@@ -57,13 +57,13 @@ export function createDecompileBinaryTool(options: {
       if (!workspacePath) {
         return {
           status: 'unbound',
-          limitation: '尚未绑定源码快照，无法定位 SDK 二进制。先调用 prepare_source 绑定版本快照。',
+          limitation: '源码快照未绑定，无法定位二进制文件',
         };
       }
       if (!args.relative_path && !lastCacheDir) {
         return {
           status: 'unresolved',
-          limitation: '尚未反编译过任何二进制：请传 relative_path（如 purchase/libs/xxx.aar）指定目标。',
+          limitation: '尚未反编译过二进制文件且未指定 relative_path',
         };
       }
 
@@ -133,7 +133,7 @@ export function createDecompileBinaryTool(options: {
         const message = error instanceof Error ? error.message : String(error);
         return {
           status: 'unresolved',
-          limitation: `二进制反编译失败：${message}。可换具体类名/搜索词重试，或继续基于源码与日志分析。`,
+          limitation: `二进制反编译失败：${message}`,
         };
       }
     },

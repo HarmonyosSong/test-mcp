@@ -211,9 +211,9 @@ project(':sobot').setProjectDir(new File('../XesApp_Business_Modules/sobot'))
       'components/common_ktx', 'components/course', 'components/gametask',
     ]);
     const text = result.limitations.join();
-    assert.match(text, /course 钉版本 7\.106\.0\.0 与出包记录 9\.9\.9\.9 不一致；以钉版本为准/);
-    assert.match(text, /钉版本取自分发平台出包记录（gradle\.properties 未钉）：gametask、common_ktx/);
-    assert.match(text, /没有钉版本（gradle\.properties），未挂载：sobot/, '出包记录也没有的组件保持未挂载');
+    assert.match(text, /course 钉版本 7\.106\.0\.0 与出包记录 9\.9\.9\.9 不一致（按钉版本挂载）/);
+    assert.match(text, /版本取自出包记录（未钉版本）：gametask、common_ktx/);
+    assert.match(text, /无钉版本，未挂载：sobot/, '出包记录也没有的组件保持未挂载');
   }, { settings, properties: 'course_PACKAGE_VERSION=7.106.0.0\n' });
 });
 
@@ -288,7 +288,7 @@ test('exactSubdirs 按模块粒度跳过接口已注入项：同仓未注入的�
     });
     assert.deepEqual(result.repositories.map((repo) => [repo.source_subdir, repo.expected_commit]), [['classgroup', SHA_B]]);
     const text = result.limitations.join();
-    assert.match(text, /已由分发平台打包记录绑定 commit，跳过 tag 反查：apphome/);
+    assert.match(text, /版本来自出包记录精确绑定：.*apphome/);
     assert.ok(!text.includes('未挂载：classgroup'), '同仓未被接口注入的例外模块不被仓级跳过误伤');
   });
 });

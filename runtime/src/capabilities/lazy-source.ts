@@ -33,17 +33,11 @@ export type SourceSlot = 'incident' | ClientPlatform;
 
 const PLATFORM_LABEL: Record<ClientPlatform, string> = { harmony: '鸿蒙', android: '安卓', ios: 'iOS' };
 
-const UNBOUND_HINT =
-  '当前会话尚未绑定源码快照。请先调用 prepare_source 依据用户描述与已确认日志事实解析并绑定版本快照；' +
-  '若仅需分析用户粘贴的日志或知识检索，可直接进行，无需源码。';
-
-const COMPARE_UNBOUND_HINT =
-  '对照端源码快照尚未绑定。需要跨端实现对比时，先调用 prepare_source 并传入目标平台的 ' +
-  'platform（如 ios/android/harmony）绑定该端快照；之后源码工具传 target=平台名查阅，' +
-  '或传 target="compare" 查阅最近绑定的对照端。';
+const UNBOUND_HINT = '源码快照尚未绑定';
+const COMPARE_UNBOUND_HINT = '对照端源码快照尚未绑定';
 
 function platformUnboundHint(platform: ClientPlatform): string {
-  return `${PLATFORM_LABEL[platform]} 端源码快照尚未绑定。请先调用 prepare_source 并传 platform="${platform}" 绑定该端快照，再用 target="${platform}" 查阅。`;
+  return `${PLATFORM_LABEL[platform]}端源码快照尚未绑定`;
 }
 
 export class LazySourceHolder {
@@ -212,8 +206,7 @@ const PROXY_TOOLS: Record<string, ProxySpec> = {
       limit: z.number().int().positive().optional(),
     }),
     unboundHint:
-      '未绑定源码快照时 parse_hilog 不可用；用户粘贴的日志已在对话中，可直接阅读分析。' +
-      '确需结构化解析并登记观测时，先调用 prepare_source 绑定快照。',
+      '未绑定源码快照，parse_hilog 不可用',
   },
   load_business_context: {
     description: 'Load repository-local skills, contracts, and module references relevant to an issue.',
@@ -296,7 +289,7 @@ export function createLazySourceToolset(
           if (holder.bound(slot) && NAVIGATION_ONLY.has(name)) {
             return {
               status: 'unavailable',
-              limitation: '代码导航索引未配置或不可用；请回退到 search_project_text 文本搜索。',
+              limitation: '代码导航索引未配置或不可用',
             };
           }
           return {

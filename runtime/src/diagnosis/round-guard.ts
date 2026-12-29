@@ -1,6 +1,5 @@
 import { CODE_INDEX_MCP_TOOL_NAMES } from '../model/metadata.js';
-import { EmptySearchCoverage, lastSearchPage, nextEmptyWindow, searchHint, type SourceSearchPage } from './source-search.js';
-import { sourceReadHint } from './source-read.js';
+import { EmptySearchCoverage, lastSearchPage, nextEmptyWindow, type SourceSearchPage } from './source-search.js';
 import { projectLogResult, unwrapLogResult } from './log-projection.js';
 import type { ObservationRegistry } from './observations.js';
 
@@ -64,11 +63,6 @@ const PARALLEL_READ_TOOLS: Record<string, ReadonlySet<string>> = {
 export const READ_CONCURRENCY = 4;
 
 type DispatchWaiter = { kind: 'read' | 'exclusive'; resolve: () => void };
-
-const NO_PROGRESS_REMINDER =
-  '近期多次调用未取得新的有效信息（含重复命中或全仓空结果）。请立即停止继续换关键词、加引号、改 file_glob 或换 target 重搜同一目标：' +
-  '直接基于已读到的源码证据收尾回答，并在缺口中写明当前快照未检索到的环节（例如某事件订阅方或调用方不在当前挂载仓内）。' +
-  '若工具返回 soft_closed 或预算已耗尽，严禁再调用任何工具。';
 
 const SOFT_DEADLINE_MESSAGE =
   '本轮已到收尾时间，工具已关闭。请立即用已有证据给出当前结论，明确证据缺口和未完成事项；不得承诺稍后执行。';
@@ -419,8 +413,6 @@ export class RoundGuard {
           scan_limit_reached: false,
           next_cursor: null,
           already_scanned_empty: true,
-          coverage_hint: '该字面量在当前源码路由与 file_glob 下已完整扫描且为 0 命中（改 limit 重搜结果相同）。' +
-            '请勿换 limit、加引号或改大小写重搜同一目标；请换有依据的新符号/关键词，或直接基于已读证据收尾并写明缺口。',
         },
         evidence_refs: [],
       });
@@ -457,19 +449,13 @@ export class RoundGuard {
         }
       }
 
-      let guided = result;
+      const guided = result;
       if (name === 'search_project_text') {
         if (typeof result === 'object' && result !== null && !Array.isArray(result)) {
           const page = { ...result, matches: 'matches' in result && Array.isArray(result.matches) ? result.matches : undefined };
           if (route) this.searchCoverage.observe(route.key, args, page);
           this.observeEmptySearchCompletion(route?.key ?? '', args, page);
-          const coverage = searchHint(page);
-          if (coverage) guided = { ...result, coverage_hint: coverage };
         }
-      }
-      if (name === 'read_project_file') {
-        const hint = sourceReadHint(result);
-        if (hint && typeof result === 'object' && result !== null) guided = { ...result, coverage_hint: hint };
       }
 
       const observed = observations.capture(name, args, guided, route);
@@ -540,14 +526,11 @@ export class RoundGuard {
     this.consecutiveNoProgress = noProgress ? this.consecutiveNoProgress + 1 : 0;
   }
 
-  /** 连续无进展达到阈值时在结果里附提醒文本；不打断、不限制后续调用。 */
+  /** 连续无进展达到阈值只累计 nudges 观测计数，不打断调用、不往工具结果塞劝导文案。 */
   private maybeNudge(result: unknown): unknown {
     if (this.consecutiveNoProgress < this.noProgressNudgeAt) return result;
     this.stats.nudges += 1;
-    if (typeof result === 'object' && result !== null && !Array.isArray(result)) {
-      return { ...result, round_guard_reminder: NO_PROGRESS_REMINDER };
-    }
-    return { result, round_guard_reminder: NO_PROGRESS_REMINDER };
+    return result;
   }
 
   /** 日志工具（log 命名空间）的结果在送模型前做 Markdown 投影；其余原样。 */

@@ -132,7 +132,7 @@ export function createConsultCompassTool(options: {
       if (!budget.take()) {
         return {
           status: 'budget_exhausted',
-          limitation: `本轮外部协查已达到 ${budget.limit} 次上限。请基于已有远端结论与本地证据收尾，或在下一轮再发起协查。`,
+          limitation: `本轮外部协查已达 ${budget.limit} 次上限`,
         };
       }
 
@@ -157,7 +157,7 @@ export function createConsultCompassTool(options: {
       } catch (error) {
         return {
           status: 'unavailable',
-          limitation: `外部协查 Agent 不可用：${error instanceof Error ? error.message : String(error)}。请基于本地证据回答并说明该缺口。`,
+          limitation: `外部协查 Agent 不可用：${error instanceof Error ? error.message : String(error)}`,
         };
       }
 
@@ -218,7 +218,7 @@ export function createConsultCompassTool(options: {
         await saveConversation(conversation).catch(() => undefined);
         return {
           status: 'failed',
-          limitation: `外部协查失败或超时，远端状态待确认：${error instanceof Error ? error.message : String(error)}。请基于本地证据收尾并说明该缺口。`,
+          limitation: `外部协查失败或超时，远端状态待确认：${error instanceof Error ? error.message : String(error)}`,
           consultation_id: consultation.id,
         };
       }
@@ -323,21 +323,16 @@ export function createRequestCompassFollowupTool(options: {
     execute: async (args) => {
       capabilityContext.abortSignal?.throwIfAborted();
       if (followupState.handle) {
-        return {
-          status: 'already_started',
-          note: conversation.channel === 'yach_im'
-            ? '本轮已提交过后台核实，渠道会在完成或超时后统一答复；请直接用已确认内容完成本轮内部初稿，不要重复提交。'
-            : '本轮已发起过后台协查，结果稍后同步；请直接用初步判定收尾。',
-        };
+        return { status: 'already_started' };
       }
 
       const release = options.capacity?.tryAcquire();
       if (release === null) {
-        return { status: 'busy', limitation: '后台协查已满，本次未发出。请说明缺口，不要承诺回执或重复提交。' };
+        return { status: 'busy', limitation: '后台协查已满，本次未发出' };
       }
       try {
         if (options.budget && !options.budget.take()) {
-          return { status: 'budget_exhausted', limitation: '本轮协查预算已用完，未发出后台协查。' };
+          return { status: 'budget_exhausted', limitation: '本轮协查预算已用完，未发出后台协查' };
         }
         const brief = buildConsultationBrief(conversation, args.question, content);
         // 对账凭据区：逐条原样（仅做长度钳制），服务端按它核对，不做任何汇总改写。
@@ -363,7 +358,7 @@ export function createRequestCompassFollowupTool(options: {
         } catch (error) {
           return {
             status: 'unavailable',
-            limitation: `外部协查 Agent 不可用：${error instanceof Error ? error.message : String(error)}。请基于本地证据回答并说明该缺口。`,
+            limitation: `外部协查 Agent 不可用：${error instanceof Error ? error.message : String(error)}`,
           };
         }
 
@@ -424,12 +419,7 @@ export function createRequestCompassFollowupTool(options: {
       } finally {
         if (!followupState.handle) release?.();
       }
-      return {
-        status: 'started',
-        note: conversation.channel === 'yach_im'
-          ? '服务端核实请求已提交。请立即用已确认内容完成本轮内部初稿；后台核实状态由渠道进度卡反馈，正文不要写状态提示、不要承诺具体完成时间、不要写稍后补充。不要再调用 consult_compass 同步等待同一问题。'
-          : '服务端协查已在后台发起。请立即用初步判定收尾本轮：最终答复首行照常给判定锚点，正文标注「初步判定」并在【补充信息】写明「服务端协查进行中，结果稍后本会话内同步」。不要再调用 consult_compass 同步等待同一问题。',
-      };
+      return { status: 'started' };
     },
   });
 }

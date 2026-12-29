@@ -221,7 +221,7 @@ export async function resolveIosComponents(options: {
     }
   }
   if (unmapped.length) limitations.push(`以下依赖没有源码仓库映射，未挂载：${unmapped.join('、')}。`);
-  if (skipped.length) limitations.push(`以下组件已由分发平台打包记录精确绑定，推断链跳过：${skipped.join('、')}。`);
+  if (skipped.length) limitations.push(`以下组件版本来自出包记录精确绑定：${skipped.join('、')}`);
   const maxComponents = options.maxComponents ?? 40;
   if (mapped.length > maxComponents) limitations.push(`组件数量超过本轮上限 ${maxComponents}，未处理：${mapped.slice(maxComponents).map((item) => item.dependency.name).join('、')}。`);
   const repositories: VersionRegistryRepository[] = [];
@@ -249,7 +249,7 @@ export async function resolveIosComponents(options: {
     });
   }
   if (lockfile === undefined && repositories.length) {
-    limitations.push(`主工程未包含 Podfile.lock；以下推断链挂载组件的版本取自 Podfile 静态声明（可能位于未启用的分支），仅供实现对照，不能确认是现场实际打包版本：${repositories.map((repo) => (repo.mount_path ?? '').replace(/^components\//, '') || repo.repository_id).join('、')}。`);
+    limitations.push(`无 Podfile.lock，以下组件版本取自 Podfile 声明（仅供实现对照，非实际打包版本）：${repositories.map((repo) => (repo.mount_path ?? '').replace(/^components\//, '') || repo.repository_id).join('、')}`);
   }
   return { repositories, limitations };
 }

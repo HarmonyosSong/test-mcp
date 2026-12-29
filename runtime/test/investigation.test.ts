@@ -187,3 +187,21 @@ test('调查摘要超过 48 条时保留正文引用和每端至少一份已查�
   assert.equal(info.evidence[0].id, many[50].id);
   assert.deepEqual(info.platforms?.find(p => p.platform === 'ios')?.evidence_ids,[last.id]);
 });
+
+
+test('investigationFor 不再把单个失败工具机械写进用户「待核实」，首次填 resolved_commit 不算调查范围更改', async () => {
+  const { investigationFor } = await import('../src/diagnosis/investigation.js');
+  const { ChatMessageSchema } = await import('../src/domain/schemas.js');
+  const message = ChatMessageSchema.parse({
+    role: 'assistant', status: 'completed', content: '判定：可能定位\n已核实。',
+    steps: [{ id: 's1', tool: 'read_project_file', status: 'failed', summary: '参数重叠失败', created_at: new Date().toISOString() }],
+  });
+  const info = investigationFor({
+    questionId: 'q',
+    original: { platform: 'android', version: '7.106', build: null, resolved_commit: null },
+    current: { platform: 'android', version: '7.106', build: null, resolved_commit: 'a'.repeat(40), evidence_state: { entries: [] } },
+    initialIds: new Set(), message, verdict: 'probable',
+  });
+  assert.equal(info.scope_changed, false, '仅 resolved_commit 补齐不判调查范围更改');
+  assert.deepEqual(info.gaps, [], '失败工具步骤不注入「未能完成/待核实」文案');
+});

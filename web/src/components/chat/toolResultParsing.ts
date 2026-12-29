@@ -618,7 +618,6 @@ export interface OntologyMenuModel {
   pages: OntologyMenuPage[];
   pageLinks: string[];
   knownGaps: string[];
-  hint?: string | null;
 }
 
 export function extractOntologyMenu(tool: string, rawOutput: unknown): OntologyMenuModel | null {
@@ -690,6 +689,5 @@ export function extractOntologyMenu(tool: string, rawOutput: unknown): OntologyM
     pages,
     pageLinks,
     knownGaps,
-    hint: typeof output.hint === 'string' ? output.hint : null,
   };
 }

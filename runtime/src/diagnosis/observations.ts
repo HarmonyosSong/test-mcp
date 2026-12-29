@@ -435,7 +435,7 @@ export class ObservationRegistry {
         }
         : {}),
       ...(softLimitReached
-        ? { observation_soft_limit: true, limitation: '观测条目已超过 500 条软上限，请停止泛化取证、用已有观测收尾。' }
+        ? { observation_soft_limit: true, limitation: '观测条目已超过 500 条软上限' }
         : {}),
     };
   }
@@ -586,7 +586,7 @@ export class ObservationRegistry {
       evidence_refs: [entry],
       result,
       ...(softLimitReached
-        ? { observation_soft_limit: true, limitation: '观测条目已超过 500 条软上限，请停止泛化取证、用已有观测收尾。' }
+        ? { observation_soft_limit: true, limitation: '观测条目已超过 500 条软上限' }
         : {}),
     };
   }

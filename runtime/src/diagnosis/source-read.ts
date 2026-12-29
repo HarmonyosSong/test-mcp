@@ -55,19 +55,6 @@ export function sourceBatch(args:Record<string,unknown>, value:unknown):SourceSl
   return pages;
 }
 
-export function sourceReadHint(value: unknown): string | undefined {
-  const page = pageOf(value);
-  if (!page || page.truncated !== true) return;
-  if (page.truncation_reason === 'line_too_long') {
-    return 'skipped_lines 所列行超过硬上限，续读会越过这些行。缩小行范围或提高预算仍无法读取整行，勿将更窄的行范围当成解决方式。可查其他实现和调用点，不能从缺页推断逻辑一定存在或仅存在于该行。描述已读内容时列明实际交付的起止行，不将局部读取概括为文件其余部分。';
-  }
-  if (Number.isSafeInteger(page.next_line) && Number.isSafeInteger(page.end_line)
-      && Number(page.next_line) === Number(page.end_line) + 1) {
-    return '请求的源码范围尚未完整交付。保持 target、relative_path 和 end_line 不变，将 start_line 设为 next_line 续读。仅已返回的完整行可以作为依据。';
-  }
-  return '请求的源码范围尚未完整交付，续读位置无法确认。请核对实际返回行与截断原因，再调整读取范围。';
-}
-
 export function skippedSearchHit(args: Record<string, unknown>, value: unknown, hit: number | undefined) {
   const page = pageOf(value);
   return !!page && page.path === args.relative_path && page.start_line === args.start_line &&
